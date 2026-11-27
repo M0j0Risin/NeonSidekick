@@ -2251,6 +2251,16 @@ public sealed class AppSettingsData
 
     public const string DefaultPastedImagesFolder = "pasted";
 
+    /// <summary>
+    /// The folder <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> save into (2026-11-27, the user's ask: they wrote to
+    /// the working directory's top until then, unlike every other picture): under the profile's images folder, made on first use; empty =
+    /// the images folder itself. Kept off the Files tab and deleted by a private conversation, as the camera's photos are. A path that leaves
+    /// the folder is refused on the settings row and at every save. Read at each save. No variable. <c>render</c>.
+    /// </summary>
+    public string RenderOutputFolder { get; set; } = DefaultRenderOutputFolder;
+
+    public const string DefaultRenderOutputFolder = "render";
+
     // ─── GitLib ─────────────────────────────────────────────────────────────────
     // Renamed Git native … on 2026-09-21 (the user's call): the in-process LibGit2Sharp tools as
     // against git through the shell. The five keys followed their labels (no migration: the old
@@ -2387,7 +2397,7 @@ public sealed class AppSettingsData
     /// offered until a user manually picks one or more"; the add wizard's offer row ticks the new one; until then null was
     /// "not narrowed", every connection, and a profile saved so offers none now until ticked). A hidden connection is out of
     /// every tool, the rules, the <c>%</c>-mention and the default; <c>sql_connections</c> says how many are hidden,
-    /// never which. Still encrypted at startup and settable in <c>SQL add/edit connection</c>'s Password row. The SQL tab of <c>/tools</c>,
+    /// never which. Still encrypted at startup and settable in Edit in <c>SQL connections</c> (its Password row). The SQL tab of <c>/tools</c>,
     /// second row. No variable.
     /// </summary>
     public List<string>? SqlConnectionsOffered { get; set; }

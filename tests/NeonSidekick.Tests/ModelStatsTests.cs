@@ -136,7 +136,6 @@ public sealed class ModelStatsTests : IDisposable
         Assert.DoesNotContain("tok/s", narrow[narrowHeading].Text);   // dropped from the right
         Assert.Contains("Turns", narrow[narrowHeading].Text);
         Assert.Contains(UsageText.ModelsLoggingOff, string.Join(" ", narrow.Select(r => r.Text)));
-        Assert.Contains("tool calls", UsageText.ModelsCaption);   // what Errors count (#85)
         Assert.DoesNotContain("before this version", UsageText.ModelsUntaggedNote);
     }
     /// <summary>

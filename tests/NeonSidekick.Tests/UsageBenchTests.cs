@@ -107,33 +107,34 @@ public sealed class UsageBenchTests
         Assert.Contains("9/9", newest);
         Assert.EndsWith(BenchText.Elapsed(54), newest);   // nine results of 6 s
         Assert.Equal(UsageText.BenchRunsSaved(4), lines[^1]);
-        Assert.Equal("1 run saved · /bench history lists them with their sampling without the pane", UsageText.BenchRunsSaved(1));
+        Assert.Equal("1 run saved", UsageText.BenchRunsSaved(1));
     }
 
     [Fact]
-    public void TheCaption_ThenInUse_ThenTests_AndWithoutRunsNoRuns()
+    public void InUse_First_ThenTests_AndWithoutRunsNoRuns()
     {
+        // No caption over In use since 2026-11-27 (the user's ask).
         var lines = Lines([]);
-        Assert.Equal(UsageText.ModelsCaption, lines[0]);
-        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchInUseHeading, lines[2]);
-        Assert.StartsWith(UsageText.ModelsModelHeading, lines[3]);
+        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchInUseHeading, lines[0]);
+        Assert.StartsWith(UsageText.ModelsModelHeading, lines[1]);
         Assert.Equal(BenchText.NoRuns, lines[^1]);
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.BenchRecentHeading, lines);
 
         var empty = UsageText.BenchLines([], [], null, logging: true, 120).ToList();
         Assert.Equal([UsageText.ModelsEmpty, BenchText.NoRuns], empty);
-        Assert.Null(UsageText.BenchLayout([], [], null, true, 120).RecentLine);
     }
 
     [Fact]
-    public void TheLayout_NamesTheRecentRunsLine_AsDrawn()
+    public void TheTab_DrawsTheLinesAsListed_TheInUseRuleFirst()
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
-        var (content, line) = UsageText.BenchLayout([Stat("qwen")], runs, null, true, 100);
+        var content = UsageText.BenchTab([Stat("qwen")], runs, null, true, 100);
         using var console = new TestConsole();
         console.Profile.Width = 104;
         var drawn = ScreenPane.RenderLines(content, console, 104).Select(l => string.Concat(l.Select(s => s.Text))).ToList();
-        Assert.NotNull(line);
-        Assert.Contains(UsageText.BenchRecentHeading, drawn[line!.Value]);
+        Assert.Contains(UsageText.BenchInUseHeading, drawn[0]);
+        int recent = UsageText.BenchLines([Stat("qwen")], runs, null, logging: true, 100).ToList().IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
+        Assert.True(recent > 0);
+        Assert.Contains(UsageText.BenchRecentHeading, drawn[recent]);
     }
 }

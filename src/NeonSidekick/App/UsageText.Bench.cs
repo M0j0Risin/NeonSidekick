@@ -8,9 +8,9 @@ using Spectre.Console.Rendering;
 namespace NeonSidekick.App;
 
 // ── The Bench tab (2026-11-27, the user's idea: the Models tab named "Bench", with the /bench results) ─────────────────────────────────────
-// One tab answers how each model does in use and on the tests: the caption, In use (the Models table as it was), Tests (a grid, one row per
-// model and reasoning level, each test's latest verdict) and Recent runs. Every row is one line, so the Recent runs rule's line is its row's
-// index and /bench history can open the pane on it.
+// One tab answers how each model does in use and on the tests: In use (the Models table as it was), Tests (a grid, one row per model and
+// reasoning level, each test's latest verdict) and Recent runs. The caption over In use went on 2026-11-27 (the user's ask), with
+// /bench history (/usage bench opens the same tab).
 
 public static partial class UsageText
 {
@@ -58,32 +58,21 @@ public static partial class UsageText
         _ => id,
     };
 
-    /// <summary>The recent runs' note (2026-11-27): <c>12 runs saved · /bench history lists them with their sampling without the pane</c>.</summary>
+    /// <summary>The recent runs' note (2026-11-27): <c>12 runs saved</c> (its <c>/bench history</c> hint went with the command, the user's ask).</summary>
     public static string BenchRunsSaved(int count) =>
-        Plural(count, "run", "runs") + " saved · /bench history lists them with their sampling without the pane";
+        Plural(count, "run", "runs") + " saved";
 
     /// <summary>How many runs Recent runs shows, newest first.</summary>
     public const int BenchRecentShown = 8;
 
     private const int BenchGap = 2;
 
-    private sealed record BenchRow(string Plain, IRenderable Shown, bool Recent = false);
+    private sealed record BenchRow(string Plain, IRenderable Shown);
 
-    /// <summary>The pane's tab (2026-11-27, <see cref="BenchLayout"/>'s renderable).</summary>
+    /// <summary>The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none.</summary>
     public static IRenderable BenchTab(IReadOnlyList<ModelStat> stats, IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current,
-        bool logging, int width, bool isPrivate = false) => BenchLayout(stats, runs, current, logging, width, isPrivate).Content;
-
-    /// <summary>
-    /// The tab and the Recent runs rule's line (null without runs), for <c>/bench history</c>'s pane to open on it. Every row is one line,
-    /// so the line is the row's index. <paramref name="current"/> marks your setup's grid row; null marks none.
-    /// </summary>
-    public static (IRenderable Content, int? RecentLine) BenchLayout(IReadOnlyList<ModelStat> stats, IReadOnlyList<BenchRun> runs,
-        (string? Model, string Reasoning)? current, bool logging, int width, bool isPrivate = false)
-    {
-        var rows = BenchRows(stats, runs, current, logging, width, isPrivate);
-        int recent = rows.FindIndex(r => r.Recent);
-        return (new Rows(rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent))), recent >= 0 ? recent : null);
-    }
+        bool logging, int width, bool isPrivate = false) =>
+        new Rows(BenchRows(stats, runs, current, logging, width, isPrivate).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
 
     /// <summary>The tab's lines with no pane (a redirected console), at the transcript's width.</summary>
     public static IEnumerable<string> BenchLines(IReadOnlyList<ModelStat> stats, IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current,
@@ -99,8 +88,8 @@ public static partial class UsageText
         var rows = new List<BenchRow>();
         void Dim(string text) => rows.Add(new BenchRow(text, new Text(text, Theme.DimText)));
         void Blank() => rows.Add(new BenchRow("", new Text("")));
-        void Heading(string heading, bool recent = false) =>
-            rows.Add(new BenchRow(SectionRule.Lead + " " + heading, new SectionRule(SectionRule.Markup(heading)), recent));
+        void Heading(string heading) =>
+            rows.Add(new BenchRow(SectionRule.Lead + " " + heading, new SectionRule(SectionRule.Markup(heading))));
 
         var inUse = ModelsRows(stats, logging, width, isPrivate);
         if (stats.Count == 0 && runs.Count == 0)
@@ -114,12 +103,6 @@ public static partial class UsageText
             return rows;
         }
 
-        foreach (string line in TextCells.WrapWords(ModelsCaption, width))
-        {
-            Dim(line);
-        }
-
-        Blank();
         Heading(BenchInUseHeading);
         foreach (var (text, dim, rule) in inUse)
         {
@@ -136,7 +119,7 @@ public static partial class UsageText
 
         rows.AddRange(GridRows(BenchGrid.Rows(runs), current, width));
         Blank();
-        Heading(BenchRecentHeading, recent: true);
+        Heading(BenchRecentHeading);
         rows.AddRange(RecentRows(runs, width));
         Dim(BenchRunsSaved(runs.Count));
         return rows;

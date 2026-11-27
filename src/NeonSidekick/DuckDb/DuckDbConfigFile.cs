@@ -49,7 +49,7 @@ public sealed record DuckDbCatalog(IReadOnlyList<DuckDbNamedDatabase> Databases,
 {
     public static readonly DuckDbCatalog Empty = new([], []);
 
-    /// <summary>The catalog narrowed to the databases a profile offers (<c>DuckDB databases offered</c>): those named in <paramref name="names"/> (case-insensitive), <see cref="Hidden"/> counting the rest; null offers none. Pure.</summary>
+    /// <summary>The catalog narrowed to the databases a profile offers (<c>DuckDB databases</c>): those named in <paramref name="names"/> (case-insensitive), <see cref="Hidden"/> counting the rest; null offers none. Pure.</summary>
     public DuckDbCatalog Offered(IReadOnlyList<string>? names)
     {
         var wanted = ConnectionCatalog.Wanted(names);

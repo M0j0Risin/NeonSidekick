@@ -14,34 +14,13 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
 
-    /// <summary>The value of the <c>DuckDB add database</c> row. Pinned.</summary>
-    public const string DuckDbAddDatabaseLabel = "Enter to start database wizard";
-
-    /// <summary>The value of an edit row over one <c>duckdb.json</c>: how many databases it names and how many entries it skips, or <c>(none)</c>.</summary>
-    public static string DuckDbDatabasesLabel(string path)
-    {
-        var loaded = DuckDbConfigFile.Load(path);
-        string count = loaded.Databases.Count == 0 ? "(none)" : Sql.SqlText.Count(loaded.Databases.Count, "database");
-        return (loaded.Problems.Count == 0 ? count : count + ", " + Sql.SqlText.Count(loaded.Problems.Count, "problem")) + " · Enter edits duckdb.json";
-    }
-
-    /// <summary>The value of <c>DuckDB databases offered</c>: how many of the named databases the profile offers, <c>none of N</c> before any is ticked. Pinned.</summary>
+    /// <summary>The value of <c>DuckDB databases</c>: how many of the named databases the profile offers, <c>none of N</c> before any is ticked. Pinned.</summary>
     public static string DuckDbOfferedValue(IReadOnlyList<string>? offered, DuckDbCatalog loaded)
     {
         ArgumentNullException.ThrowIfNull(loaded);
         int kept = loaded.Offered(offered).Databases.Count;
         return (kept == 0 ? "none" : kept.ToString(CultureInfo.InvariantCulture)) + " of " + loaded.Databases.Count.ToString(CultureInfo.InvariantCulture);
     }
-
-    /// <summary>One row of the <c>DuckDB databases offered</c> checklist: the mark, the name, the file. Pinned.</summary>
-    public static string DuckDbOfferedRow(DuckDbNamedDatabase database, bool offered, int width)
-    {
-        ArgumentNullException.ThrowIfNull(database);
-        return Markup.Escape((offered ? "[x] " : "[ ] ") + database.Name.PadRight(width)) + Theme.DimMarkup(DuckDbText.MentionNote(database));
-    }
-
-    /// <summary>The status line after an edit row opened a <c>duckdb.json</c>. Pinned.</summary>
-    public static string DuckDbEditingNotice(string path) => $"Opened {path} in the editor; the DuckDB tools read it at their next call.";
 
     /// <summary>One row of the <c>DuckDB mode</c> pick: the name padded past <c>read-write</c>, then its hint, dim. Pinned.</summary>
     public static string DuckDbModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Markup.Escape(DuckDbModes.Describe(name)));
@@ -121,84 +100,7 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary><c>DuckDB databases offered</c>, SQLite's twin: every named database, ticked or not, Enter or Space flipping one until Esc. True when anything changed.</summary>
-    private async Task<bool> EditDuckDbOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = DuckDbConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
-            if (loaded.Databases.Count == 0)
-            {
-                Sink.Error(DuckDbText.NoDatabases);
-                return changed;
-            }
-
-            // A saved name no longer in the files is dropped as the list opens (SQLite's rule), unless a file could not be read or a problem
-            // still names it (OfferedNames.StaleConnections).
-            changed |= PruneStale(SettingsField.DuckDbDatabasesOffered, _settings.Current.DuckDbDatabasesOffered, OfferedNames.StaleConnections(_settings.Current.DuckDbDatabasesOffered, loaded.Databases.Select(d => d.Name), loaded.Problems), StringComparer.OrdinalIgnoreCase, (d, kept) => d.DuckDbDatabasesOffered = kept);
-
-            var offered = _settings.Current.DuckDbDatabasesOffered;
-            var on = loaded.Offered(offered).Databases.Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var databases = ByName(loaded.Databases, d => d.Name);   // A to Z
-            int width = databases.Max(d => d.Name.Length) + 2;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.DuckDbDatabasesOffered)), databases.Select(d => DuckDbOfferedRow(d, on.Contains(d.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, databases.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = databases[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? databases.Select(d => d.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : databases.Select(d => d.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;
-            }
-
-            // What is saved but not listed now survived the prune above: a name a problem still names, or every name while a
-            // file cannot be read. It stays until the file is mended, and the next opening decides.
-            if (offered is not null)
-            {
-                next.AddRange(offered.Where(n => !loaded.Databases.Any(d => string.Equals(d.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))));
-            }
-
-            Apply(SettingsField.DuckDbDatabasesOffered, d => d.DuckDbDatabasesOffered = next);
-            changed = true;
-        }
-    }
-
-    /// <summary>Opens one <c>duckdb.json</c> in the editor, made first when missing; without an opener or on an IO failure, the status line says so.</summary>
-    private void OpenDuckDbFile(string path)
-    {
-        try
-        {
-            DuckDbConfigFile.EnsureExists(path);
-            if (_openFile is null)
-            {
-                Sink.Error(SqlEditFailedError(path, "no editor to open it in"));
-                return;
-            }
-
-            _openFile(path);
-            Sink.Notice(DuckDbEditingNotice(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Sink.Error(SqlEditFailedError(path, Diagnostics.LogText.Excerpt(ex.Message)));
-        }
-    }
-
-    // ── DuckDB add/edit database ───────────────────────────────────────────
+    // ── Edit in DuckDB databases ───────────────────────────────────────────
 
     /// <summary>The wizard's rows, one per <see cref="DuckDbWizardStep"/> before the summary. Pinned.</summary>
     public static readonly IReadOnlyList<string> DuckDbWizardLabels = ["File", "Name", "Database file", "Description"];
@@ -210,7 +112,7 @@ internal sealed partial class SettingsMenu
         : "The database file: a full path (D:\\data\\sales.duckdb), or one relative to duckdb.json's folder.";
     public const string DuckDbWizardDescriptionQuestion = "What the database holds, in your words (optional): the model reads it to pick one.";
     public const string DuckDbWizardSummaryCaption = "Check the database: Test opens it read-only without saving; Enter on a row below changes it.";
-    public const string DuckDbWizardSaveHiddenRow = "Save, hidden from the model until you tick it in DuckDB databases offered";
+    public const string DuckDbWizardSaveHiddenRow = "Save, hidden from the model until you offer it in DuckDB databases";
     public const string DuckDbWizardTestRow = "Test the database";
     public const string DuckDbWizardPathRequired = "A file is required.";
     public const string DuckDbWizardCancelledNotice = "No database added.";
@@ -261,7 +163,7 @@ internal sealed partial class SettingsMenu
     private string DuckDbWizardPath(bool global) =>
         global ? DuckDbConfigFile.GlobalPath(_settings.StorageDirectory) : DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string DuckDbWizardTitle => Crumb(FieldName(SettingsField.DuckDbAddDatabase));
+    private string DuckDbWizardTitle => Crumb(FieldName(SettingsField.DuckDbDatabasesOffered));
 
     private string DuckDbWizardValue(DuckDbWizardStep step, DuckDbDraft draft) => step switch
     {
@@ -275,45 +177,6 @@ internal sealed partial class SettingsMenu
     {
         int width = DuckDbWizardLabels.Max(l => l.Length) + 2;
         return DuckDbWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + DuckDbWizardValue((DuckDbWizardStep)i, draft))).ToList();
-    }
-
-    /// <summary>
-    /// The visit (<c>DuckDB add/edit database</c>): the first page of the entries when there are any, then the wizard on its draft; Esc on its
-    /// first page back to that list. True when a setting changed.
-    /// </summary>
-    private async Task<bool> AddDuckDbDatabaseAsync(CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(DuckDbWizardPath(false), DuckDbWizardPath(true), path => DuckDbConfigFile.Load(path).Databases, c => c.Name);
-            var draft = new DuckDbDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(DuckDbWizardTitle, "database", entries.Select(e => (e.Named.Name, e.Global)).ToList(), DuckDbWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(DuckDbWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    var (named, global) = entries[picked];
-                    draft = new DuckDbDraft { Global = global, Name = named.Name, Original = named.Name, Config = CloneEntry(named.Config, DuckDbJsonContext.Default.DuckDbDatabaseConfig, _ => { }) };
-                    draft.Opened = DuckDbWizardStamp(draft);
-                }
-            }
-
-            if (await RunDuckDbWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(DuckDbWizardCancelledNotice);
-                return false;
-            }
-        }
     }
 
     /// <summary>The wizard: its steps in order, Esc one back (before the first — the File page, or an edit's Name: null), a change from the summary back to it. True when a setting changed.</summary>
@@ -487,7 +350,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, DuckDbWizardDirty(draft), "database", DuckDbWizardCancelledNotice, () => DuckDbWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, DuckDbWizardDirty(draft), "database", () => DuckDbWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -522,7 +385,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == 3)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, DuckDbWizardDirty(draft), "database", DuckDbWizardCancelledNotice, () => DuckDbWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, DuckDbWizardDirty(draft), "database", () => DuckDbWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

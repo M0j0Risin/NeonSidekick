@@ -238,9 +238,9 @@ public sealed class MadeFilesTests : IDisposable
         Assert.False(MadeFiles.IsUnder(@"E:\a.txt", Drive));
     }
 
-    /// <summary>A drawn chart (2026-11-16, plan sharded-hugging-puppy #9) is listed like any write: the tool saves through <c>WriteBytes</c>.</summary>
+    /// <summary>A drawn chart (2026-11-16, plan sharded-hugging-puppy #9) is never listed since 2026-11-27: the render tools save as the camera does.</summary>
     [Fact]
-    public async Task ARenderedChart_IsListed()
+    public async Task ARenderedChart_IsNotListed_AsACameraPhotoIsnt()
     {
         var browser = new Fakes.FakeHeadlessBrowser();
         var tool = new Llm.Tools.RenderChartTool(_files, new Render.PictureRendering(browser, () => ""));
@@ -251,7 +251,9 @@ public sealed class MadeFilesTests : IDisposable
             await tool.InvokeAsync(arguments);
         }
 
-        Assert.Equal(["chart.png"], Names());
+        // Saved under render/ since 2026-11-27, off the Files tab as the camera's photos are (the user's ask).
+        Assert.True(File.Exists(Path.Combine(_root, "render", "chart.png")));
+        Assert.Empty(Names());
     }
 
     /// <summary>A capture's write is never listed (the review's #127); the write itself still lands.</summary>

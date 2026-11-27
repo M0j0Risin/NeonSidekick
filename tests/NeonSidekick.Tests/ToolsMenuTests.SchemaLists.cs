@@ -18,14 +18,14 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, "{ \"connections\": { \"old\": { \"host\": \"localhost\", \"database\": \"shop\", \"user\": \"neon\", \"password\": \"pw\", \"schemas\": [\"sales\", \"gone\"] } } }");
         var (menu, _, settings) = PaneMenu();
         settings.ListPostgresSchemas = (c, _, _) => Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "shop", [new SqlGrid(["nspname"], [["public"], ["sales"]], false)], TimeSpan.Zero));
-        OpenPostgresRow(4);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 13), Keys.Enter]);      // from Save hidden to the Schemas row
         Push(Keys.Enter);                                             // sales ✓, gone ✓ (missing), public, Continue (the saved first, #31): sales off
         Push(Keys.Down, Keys.Char(' '));                              // gone off
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // Continue: none ticked, every schema
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on the row changed)
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -44,14 +44,14 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, "{ \"connections\": { \"old\": { \"dataSource\": \"localhost:1521/FREEPDB1\", \"user\": \"neon\", \"password\": \"pw\" } } }");
         var (menu, _, settings) = PaneMenu();
         settings.ListOracleSchemas = (c, _, _) => Task.FromResult(SqlRun.Refused(SqlOutcome.ConnectFailed, "ORA-12541: no listener", c.Name));
-        OpenOracleRow(4);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 10), Keys.Enter]);      // from Save hidden to the Schemas row
         Type("hr, oe, hr");                                           // refused: the same schema twice
         Push([.. Enumerable.Repeat(Keys.Backspace, 4)]);
         Push(Keys.Enter);                                             // hr, oe
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on the row changed)
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -81,8 +81,8 @@ public partial class ToolsMenuTests
             asked = saved;
             return Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "SYSTEM", [new SqlGrid(["username"], [["HR"], ["OE"], ["SH"]], false), new SqlGrid(["username", "m"], [["HR", "N"]], false)], TimeSpan.Zero));
         };
-        OpenOracleRow(4);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 10), Keys.Enter]);      // from Save hidden to the Schemas row
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // HR ✓, GONE ✓ (missing), SYSTEM (not allowed), OE, SH: SYSTEM refused
         Push(Keys.Char('n'), Keys.Char('a'));                         // none, then all: HR, OE and SH, never GONE or SYSTEM
@@ -91,7 +91,7 @@ public partial class ToolsMenuTests
         Push(Keys.Shift(ConsoleKey.Home));                            // to the top: SH, HR, GONE, SYSTEM, OE
         Push([.. Enumerable.Repeat(Keys.Down, 5), Keys.Enter]);       // Continue
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on the row changed)
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -116,13 +116,13 @@ public partial class ToolsMenuTests
         var (menu, _, settings) = PaneMenu();
         settings.ListPostgresSchemas = (c, saved, _) => Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "shop",
             [new SqlGrid(["nspname"], [["public"], ["sales"]], true), new SqlGrid(["nspname"], [.. saved.Where(s => s == "far").Select(s => new[] { s })], false)], TimeSpan.Zero));
-        OpenPostgresRow(4);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 13), Keys.Enter]);      // from Save hidden to the Schemas row
         Push(Keys.Down, Keys.Enter);                                  // far ✓, sales ✓, public: sales off
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // Continue: far alone
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on the row changed)
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -147,14 +147,14 @@ public partial class ToolsMenuTests
             users.Add(c.Config.User);
             return Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "shop", [new SqlGrid(["nspname"], [["public"], ["sales"]], false)], TimeSpan.Zero));
         };
-        OpenPostgresRow(4);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 8), Keys.Enter]);       // from Save hidden to the User row
         Push([.. Enumerable.Repeat(Keys.Backspace, 4)]);
         Type("reader");                                               // on to Schemas: sales ✓, public
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // Continue
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on the row changed)
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -179,6 +179,7 @@ public partial class ToolsMenuTests
         string path = NeonSidekick.Oracle.OracleConfigFile.ProfilePath(_settings.ProfileDirectory);
         var settings = PanelessSettings();
         settings.ListOracleSchemas = (c, _, _) => Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "NEON", [new SqlGrid(["username"], [["HR"], ["OE"], ["lab"]], false)], TimeSpan.Zero));
+        Push(Keys.Enter);                                             // + New connection (the list, 2026-11-27)
         Push(Keys.Enter);                                             // the profile's file
         Type("free");
         Type("localhost:1521/FREEPDB1");
@@ -195,8 +196,9 @@ public partial class ToolsMenuTests
         Push(Keys.Enter);                                             // read
         Push(Keys.Enter);                                             // no description
         Push(Keys.Enter);                                             // Save, and offer it
+        Push(Keys.Escape);                                            // the list
 
-        await settings.EditAsync(SettingsField.OracleAddConnection, _settings.Current, new MenuPage("Tools", [], ""), 0, CancellationToken.None);
+        await settings.EditAsync(SettingsField.OracleConnectionsOffered, _settings.Current, new MenuPage("Tools", [], ""), 0, CancellationToken.None);
 
         Assert.Contains(SettingsMenu.OracleWizardCurrentQuestion, Output);
         Assert.Contains(SettingsMenu.WizardSchemaNextQuestion, Output);
@@ -213,15 +215,16 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, "{ \"connections\": { \"old\": { \"host\": \"localhost\", \"database\": \"shop\", \"user\": \"neon\", \"password\": \"pw\", \"schemas\": [\"sales\", \"public\"] } } }");
         var settings = PanelessSettings();
         settings.ListPostgresSchemas = (c, _, _) => Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "shop", [new SqlGrid(["nspname"], [["archive"], ["public"], ["sales"]], false)], TimeSpan.Zero));
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        Push(Keys.Enter, Keys.Enter);                                 // old (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 13), Keys.Enter]);      // from Save hidden to the Schemas row
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // sales ✓, public ✓, archive, Continue: archive
         Push(Keys.Down, Keys.Enter);                                  // Continue
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // which comes first: archive
         Push(Keys.Down, Keys.Enter);                                  // which comes next: public (sales last)
         Push([.. Enumerable.Repeat(Keys.Up, 13), Keys.Enter]);        // Save, hidden: thirteen up (the cursor stayed on Schemas, 2026-11-26)
+        Push(Keys.Escape, Keys.Escape);                               // its actions, the list
 
-        await settings.EditAsync(SettingsField.PostgresAddConnection, _settings.Current, new MenuPage("Tools", [], ""), 0, CancellationToken.None);
+        await settings.EditAsync(SettingsField.PostgresConnectionsOffered, _settings.Current, new MenuPage("Tools", [], ""), 0, CancellationToken.None);
 
         Assert.Contains(SettingsMenu.PostgresWizardFirstQuestion, Output);
         Assert.Contains(SettingsMenu.WizardSchemaNextQuestion, Output);

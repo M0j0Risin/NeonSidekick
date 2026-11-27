@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>SQL add/edit connection</c> (2026-09-23, the user's ask: "a kind of wizard to step the user through all the choices
+/// The wizard behind Edit in <c>SQL connections</c> (the <c>SQL add/edit connection</c> row until 2026-11-27; 2026-09-23, the user's ask: "a kind of wizard to step the user through all the choices
 /// before updating whichever sql.json"): one page per choice — which file, the name, the server, the database, the
 /// sign-in, the account, where its password is kept, the password (masked), the TLS pair, the connect timeout, the access
 /// (2026-10-05: read, or readwrite for <c>sql_execute</c>), the description — every row of the draft on each page, the current one marked, the question in the caption; then a
@@ -19,9 +19,6 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     // ── Pinned statics ──────────────────────────────────────────────────────
-
-    /// <summary>The value column of the <c>SQL add/edit connection</c> action row. Pinned.</summary>
-    public const string SqlAddConnectionLabel = "Enter to start the connection wizard";
 
     /// <summary>The query the summary's test runs: one row, any login may read it.</summary>
     public const string SqlTestQuery = "SELECT @@VERSION";
@@ -72,7 +69,7 @@ internal sealed partial class SettingsMenu
         ["mandatory  encrypted, the certificate checked unless trusted below (the default)", "strict     TDS 8: TLS first, the certificate always checked", "optional   encrypted only if the server asks"];
 
     public const string SqlWizardSaveOfferedRow = "Save, and offer it to the model";
-    public const string SqlWizardSaveHiddenRow = "Save, hidden from the model until you tick it in SQL connections offered";
+    public const string SqlWizardSaveHiddenRow = "Save, hidden from the model until you offer it in SQL connections";
     public const string SqlWizardTestRow = "Test the connection";
     public const string SqlWizardCancelRow = "Cancel";
 
@@ -234,45 +231,7 @@ internal sealed partial class SettingsMenu
         return SqlWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + SqlWizardValue((SqlWizardStep)i, draft))).ToList();
     }
 
-    private string SqlWizardTitle => Crumb(FieldName(SettingsField.SqlAddConnection));
-
-    /// <summary>
-    /// The visit: the first page of the entries when there are any (new, or one to edit), then the wizard on its draft; ESC on
-    /// the wizard's first page back to that list, ESC there (or on the File page with no entries) the end with nothing written.
-    /// True when a setting changed: the offered list.
-    /// </summary>
-    private async Task<bool> AddSqlConnectionAsync(CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(SqlWizardPath(false), SqlWizardPath(true), path => SqlConfigFile.Load(path).Connections, c => c.Name);
-            var draft = new SqlDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(SqlWizardTitle, "connection", entries.Select(e => (e.Named.Name, e.Global)).ToList(), SqlWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(SqlWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    draft = SqlWizardDraftFrom(entries[picked].Named, entries[picked].Global);
-                }
-            }
-
-            if (await RunSqlWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(SqlWizardCancelledNotice);
-                return false;
-            }
-        }
-    }
+    private string SqlWizardTitle => Crumb(FieldName(SettingsField.SqlConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private SqlDraft SqlWizardDraftFrom(SqlNamedConnection named, bool global)
@@ -649,7 +608,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, SqlWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => SqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, SqlWizardDirty(draft), "connection", () => SqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -684,7 +643,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, SqlWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => SqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, SqlWizardDirty(draft), "connection", () => SqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

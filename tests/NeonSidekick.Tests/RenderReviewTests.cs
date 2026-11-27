@@ -114,7 +114,6 @@ public sealed class RenderReviewTests : IDisposable
         Assert.Equal(RenderText.BarOnly("stacked", "line"), await tool.InvokeAsync(Args(("kind", "line"), ("data", "a,b\nx,1"), ("x", "a"), ("y", "b"), ("stacked", true))));
         Assert.Equal(RenderText.YNotStrings, await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\nx,1"), ("x", "a"), ("y", 5))));
         Assert.Equal(RenderText.NoY, await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\nx,1"), ("x", "a"), ("y", Array.Empty<string>()))));
-        Assert.Equal(RenderText.OverwriteNeedsTo, await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\nx,1"), ("x", "a"), ("y", "b"), ("overwrite", true))));
         Assert.Empty(_browser.RenderJobs);
 
         string answer = TextOf(await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\nx,1\ny,2"), ("x", "a"), ("y", "b"), ("stacked", true))));
@@ -271,7 +270,7 @@ public sealed class RenderReviewTests : IDisposable
     {
         Put("semi.csv", "sep=;\nm;a\nJan;3\n"u8.ToArray());
         var tool = new RenderChartTool(_files, _rendering);
-        Assert.StartsWith("Drew chart.png", TextOf(await tool.InvokeAsync(Args(("kind", "bar"), ("from", "semi.csv"), ("x", "m"), ("y", "a")))), StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Path.Combine(_root, "render", "chart.png"), TextOf(await tool.InvokeAsync(Args(("kind", "bar"), ("from", "semi.csv"), ("x", "m"), ("y", "a")))), StringComparison.Ordinal);
         Assert.Contains(">Jan</text>", _browser.RenderJobs.Single().Html, StringComparison.Ordinal);
     }
 
@@ -401,13 +400,13 @@ public sealed class RenderReviewTests : IDisposable
         Put("bad.png", [1, 2, 3]);
         var tool = new RenderCollageTool(_files, _rendering);
         string answer = TextOf(await tool.InvokeAsync(Args(("paths", new[] { "a.png", "notes.txt", "b.png", "bad.png" }))));
-        Assert.StartsWith("Drew collage.jpg", answer, StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Path.Combine(_root, "render", "collage.jpg"), answer, StringComparison.Ordinal);
         Assert.Contains(RenderText.SkipNotPicture + ": notes.txt", answer, StringComparison.Ordinal);
         Assert.Contains("bad.png", answer, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task AFolderCollage_LeavesOutEarlierCollages_AtTheTopOnly()
+    public async Task AFolderCollage_LeavesOutEarlierCollages_AtTheTop_AndInTheRenderFolder()
     {
         Put("collage.jpg", FakeHeadlessBrowser.RenderPng);
         Put("collage-2.jpg", FakeHeadlessBrowser.RenderPng);
@@ -423,6 +422,21 @@ public sealed class RenderReviewTests : IDisposable
         Assert.True(RenderCollageTool.IsEarlierCollage("Collage.JPEG"));
         Assert.False(RenderCollageTool.IsEarlierCollage("collage-x.jpg"));
         Assert.False(RenderCollageTool.IsEarlierCollage("my-collage.jpg"));
+
+        // The render folder, where collages land since 2026-11-27: the last one there is never taken in either; another folder's are pictures.
+        string imagesRoot = Path.Combine(_dir, "images");
+        Directory.CreateDirectory(Path.Combine(imagesRoot, "render"));
+        Directory.CreateDirectory(Path.Combine(imagesRoot, "trip"));
+        File.WriteAllBytes(Path.Combine(imagesRoot, "render", "collage.jpg"), FakeHeadlessBrowser.RenderPng);
+        File.WriteAllBytes(Path.Combine(imagesRoot, "render", "chart.png"), FakeHeadlessBrowser.RenderPng);
+        File.WriteAllBytes(Path.Combine(imagesRoot, "trip", "collage.jpg"), FakeHeadlessBrowser.RenderPng);
+        var images = new WorkingDirectory(() => imagesRoot, TimeProvider.System);
+        var inImages = new RenderCollageTool(_files, _rendering, images);
+        answer = TextOf(await inImages.InvokeAsync(Args(("folder", Path.Combine(imagesRoot, "render")))));
+        Assert.Contains(RenderText.SkipEarlierCollage + ": collage.jpg", answer, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(_browser.RenderJobs[^1].Html!, "<img "));
+        answer = TextOf(await inImages.InvokeAsync(Args(("folder", Path.Combine(imagesRoot, "trip")))));
+        Assert.DoesNotContain(RenderText.SkipEarlierCollage, answer, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -477,15 +491,6 @@ public sealed class RenderReviewTests : IDisposable
         Assert.EndsWith(RenderText.PicturesLeftOut(["gone.png"]), answer, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ATargetThatsTaken_IsRefusedBeforeTheDraw()
-    {
-        Put("keep.png", [9]);
-        var tool = new RenderPictureTool(_files, _rendering);
-        Assert.StartsWith("Error:", TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD"), ("to", "keep.png")))), StringComparison.Ordinal);
-        Assert.Empty(_browser.RenderJobs);
-    }
-
     // ---- the words (#20) ----
 
     [Fact]
@@ -494,9 +499,9 @@ public sealed class RenderReviewTests : IDisposable
         string[] refusals =
         [
             RenderText.OneSource, RenderText.OneDataSource, RenderText.NoX, RenderText.NoY, RenderText.OnePictureSource, RenderText.NoPictures,
-            RenderText.PatternNeedsFolder, RenderText.OverwriteNeedsTo, RenderText.NoBrowser(""), RenderText.NoBrowser("C:\\x.exe"),
+            RenderText.PatternNeedsFolder, RenderText.NoBrowser(""), RenderText.NoBrowser("C:\\x.exe"),
             RenderText.BadNumber("scale", "9", "1–3"), RenderText.BadChoice("kind", "radar", ["bar"]), RenderText.BadList("y", "5"),
-            RenderText.BadBackground("bluish"), RenderText.BadExtension("a.gif", ".png"), RenderText.MermaidError("x"), RenderText.Failed("x"),
+            RenderText.BadBackground("bluish"), RenderText.MermaidError("x"), RenderText.Failed("x"),
             RenderText.TooLarge, RenderText.NoColumn("a", ["b"]), RenderText.AmbiguousColumn("a", 2), RenderText.RepeatedY("a"),
             RenderText.NotANumber("a", 1, "x"), RenderText.TooManySeries(12), RenderText.PieOneSeries, RenderText.PieNegative("a"), RenderText.NoRows,
             RenderText.BarOnly("stacked", "pie"), RenderText.YNotStrings, RenderText.NothingToDraw, RenderText.PieNothingAbove0,

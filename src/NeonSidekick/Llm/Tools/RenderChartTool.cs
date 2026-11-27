@@ -12,10 +12,10 @@ namespace NeonSidekick.Llm.Tools;
 /// itself, <see cref="ChartSvg"/>, and the browser only turns it into pixels): a bar, line or pie chart of a table given as text or read from a
 /// <c>.csv</c>, <c>.tsv</c> or <c>.json</c> file (<see cref="TableSource"/>, its columns typed as <c>convert_to_xlsx</c> types them, the file
 /// found by the same resolver). At most <see cref="ChartSvg.MaxPoints"/> rows and <see cref="ChartSvg.MaxSeries"/> series. Saved as
-/// <c>chart.png</c>, or at <c>to</c>. A chart that would come out empty or unreadable is refused with what to change (2026-11-17, the
+/// <c>chart.png</c> in the images folder's render folder. A chart that would come out empty or unreadable is refused with what to change (2026-11-17, the
 /// admin-themes-render review's #24, #67, #83, #200, #218).
 /// </summary>
-public sealed class RenderChartTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null) : RenderTool(files, images, rendering)
+public sealed class RenderChartTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
 {
     public const string ToolName = "render_chart";
 
@@ -50,8 +50,6 @@ public sealed class RenderChartTool(WorkingDirectory files, PictureRendering ren
             "x_label": { "type": "string", "description": "The label axis's title." },
             "y_label": { "type": "string", "description": "The value axis's title." },
             "style": { "type": "string", "enum": ["light", "dark"], "description": "light (default) or dark ground." },
-            "to": { "type": "string", "description": "The .png to write, relative to the working directory. Default: chart.png at the top, numbered when taken." },
-            "overwrite": { "type": "boolean", "description": "Only with to: replace a file already there. Default false." },
             "width": { "type": "integer", "minimum": {{MinWidth}}, "maximum": {{MaxWidth}}, "description": "The chart's width in CSS pixels. Default 1200; the height is three fifths of it." },
             "scale": { "type": "number", "minimum": 1, "maximum": 3, "description": "Pixels per CSS pixel. Default 2." }
           },
@@ -68,18 +66,13 @@ public sealed class RenderChartTool(WorkingDirectory files, PictureRendering ren
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
-        if (!ReadTarget(arguments, out string to, out bool overwrite, out string? error))
-        {
-            return error;
-        }
-
         var (job, notes, refused) = Prepare(arguments, cancellationToken);
         if (job is null)
         {
             return refused;
         }
 
-        return await DrawAndSaveAsync(job, to, overwrite, "chart", [".png"], notes, cancellationToken).ConfigureAwait(false);
+        return await DrawAndSaveAsync(job, "chart", ".png", notes, cancellationToken).ConfigureAwait(false);
     }
 
     // The table read, the data taken from it, and the chart's SVG as a page: the job, the notes for the answer, or the refusal.

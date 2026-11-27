@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>Event log add/edit computer</c> (2026-10-15, the event-log plan's phase 3, the UNC wizard's loop for <c>eventlog.json</c>): one page per
+/// The wizard behind Edit in <c>Event log computers</c> (the <c>Event log add/edit computer</c> row until 2026-11-27; 2026-10-15, the event-log plan's phase 3, the UNC wizard's loop for <c>eventlog.json</c>): one page per
 /// choice — which file, the name, the host, the sign-in, the account, where its password is kept, the password (masked), the auth method,
 /// the logs allowed, the detail, the description — then a summary that tests the unsaved draft (the newest System event read under its
 /// account, nothing written there or here) and saves it (<see cref="EventLogConfigFile.AddComputer"/>, the password after it through
@@ -15,8 +15,6 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The value column of the <c>Event log add/edit computer</c> action row. Pinned.</summary>
-    public const string EventLogAddComputerLabel = "Enter to start computer wizard";
 
     /// <summary>The wizard's rows, one per <see cref="EventLogWizardStep"/> before the summary, in its order. Pinned.</summary>
     public static readonly IReadOnlyList<string> EventLogWizardLabels =
@@ -44,7 +42,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The store picks, <c>file</c> then <c>credman</c>. Pinned.</summary>
     public static readonly IReadOnlyList<string> EventLogWizardStoreRows = SqlText.StoreRows("eventlog.json");
 
-    public const string EventLogWizardSaveHiddenRow = "Save, hidden from the model until you tick it in Event log computers offered";
+    public const string EventLogWizardSaveHiddenRow = "Save, hidden from the model until you offer it in Event log computers";
     public const string EventLogWizardTestRow = "Test the computer";
     public const string EventLogWizardHostRequired = "A host is required.";
     public const string EventLogWizardCancelledNotice = "No computer added.";
@@ -109,7 +107,7 @@ internal sealed partial class SettingsMenu
     private string EventLogWizardPath(bool global) =>
         global ? EventLogConfigFile.GlobalPath(_settings.StorageDirectory) : EventLogConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string EventLogWizardTitle => Crumb(FieldName(SettingsField.EventLogAddComputer));
+    private string EventLogWizardTitle => Crumb(FieldName(SettingsField.EventLogComputersOffered));
 
     /// <summary>Whether <paramref name="step"/> is asked: <c>local</c> only its file (when new), logs, detail and description; the account and password only under runas; the file never for an edit.</summary>
     private static bool EventLogWizardAsks(EventLogWizardStep step, EventLogDraft draft)
@@ -182,40 +180,6 @@ internal sealed partial class SettingsMenu
     {
         int width = EventLogWizardLabels.Max(l => l.Length) + 2;
         return EventLogWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + EventLogWizardValue((EventLogWizardStep)i, draft))).ToList();
-    }
-
-    /// <summary>The wizard: the first page of the entries (<c>local</c> among them), then its steps. True when a setting changed.</summary>
-    private async Task<bool> AddEventLogComputerAsync(CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(EventLogWizardPath(false), EventLogWizardPath(true), path => EventLogConfigFile.Load(path).Computers, c => c.Name);
-            bool localListed = entries.Any(e => e.Named.IsLocal);
-            var rows = new List<(string Name, bool Global)>();
-            if (!localListed)
-            {
-                rows.Add((EventLogText.LocalName, false));
-            }
-
-            rows.AddRange(entries.Select(e => (e.Named.Name, e.Global)));
-            var draft = new EventLogDraft();
-            if (await ConnectionWizardPickAsync(EventLogWizardTitle, "computer", rows, EventLogWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-            {
-                Sink.Notice(EventLogWizardCancelledNotice);
-                return false;
-            }
-
-            if (picked >= 0)
-            {
-                int at = localListed ? picked : picked - 1;
-                draft = at < 0 ? new EventLogDraft { Name = EventLogText.LocalName } : EventLogWizardDraftFrom(entries[at].Named, entries[at].Global);
-            }
-
-            if (await RunEventLogWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-        }
     }
 
     private EventLogDraft EventLogWizardDraftFrom(EventLogComputer named, bool global)
@@ -540,7 +504,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, EventLogWizardDirty(draft), "computer", EventLogWizardCancelledNotice, () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -575,7 +539,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, EventLogWizardDirty(draft), "computer", EventLogWizardCancelledNotice, () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

@@ -204,7 +204,7 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// <summary>
     /// A dim line before the <see cref="Caption"/>, wrapped the same way (2026-11-20, the user's pick: the fit marks' estimate with their
     /// legend; over it since later that day, the user's call). The first cut when the rows run out (<see cref="MenuPane.CaptionLines"/>).
-    /// Null for none.
+    /// A blank row sits over it, apart from the title (2026-11-27, the user's ask), outside the caption's room. Null for none.
     /// </summary>
     public string? CaptionNote { get; init; }
 
@@ -814,7 +814,8 @@ public sealed class MenuPane : INoticeSink
     /// dim, over the caption's rows (later on 2026-11-20, the user's call: the estimate above the legend), the caption's rows
     /// (<see cref="CaptionRows"/>, or each of its lines through it under <see cref="MenuPage.CaptionKeepLines"/>, a line past the room
     /// joined to the last row and cut with an ellipsis) still taking the room first, so the note is still the first cut. At most
-    /// <paramref name="maxRows"/>. A page with neither property gets <see cref="CaptionRows"/>' rows. Pure.
+    /// <paramref name="maxRows"/>, plus a blank row over a drawn note (2026-11-27, the user's ask: the estimate apart from the title),
+    /// which goes with the note. A page with neither property gets <see cref="CaptionRows"/>' rows. Pure.
     /// </summary>
     public static IReadOnlyList<(string Text, bool Dim)> CaptionLines(MenuPage page, int width, int maxRows)
     {
@@ -851,8 +852,8 @@ public sealed class MenuPane : INoticeSink
 
         if (page.CaptionNote is { } note && maxRows - rows.Count > 0)
         {
-            // The rows the caption left, drawn over it (2026-11-20, the user's call).
-            return [.. CaptionRows(note, width, maxRows - rows.Count).Select(row => (row, true)), .. rows];
+            // The rows the caption left, drawn over it (2026-11-20, the user's call), a blank row over them (2026-11-27, the user's ask).
+            return [("", true), .. CaptionRows(note, width, maxRows - rows.Count).Select(row => (row, true)), .. rows];
         }
 
         return rows;
@@ -1864,7 +1865,8 @@ public sealed class MenuPane : INoticeSink
         int captionMax = page.CaptionGrows ? CaptionRoom(content, _stripRows, _statusRows, footer, page.Rows.Count) : CaptionMaxRows;
         // The caption's rows, a note over them dim (2026-11-20, CaptionLines).
         var caption = CaptionLines(page, _listWidth, captionMax);
-        var captionLines = Drawn(caption.Select(row => (IRenderable)new Markup(Markup.Escape(row.Text), row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
+        // A blank row is a space: Rows adds a line break only after a child that rendered something.
+        var captionLines = Drawn(caption.Select(row => (IRenderable)new Markup(row.Text.Length == 0 ? " " : Markup.Escape(row.Text), row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
         int header = Header;
         // The band gives way to the list on a short window (2026-11-24, the last-7 review's #55: a 5-row band on a 6-row pane left no list).

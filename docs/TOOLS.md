@@ -241,9 +241,9 @@ Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File
 | `image_info` | `path?, paths?` | Format, size, frames, transparency, orientation and metadata (EXIF, GPS, XMP…) of up to 20 files, and what `image_edit` can write. |
 | `image_edit` | `path, to?, overwrite?, format?, quality?, max_kb?, width?, height?, scale?, fit?, anchor?, interpolation?, crop_x?, crop_y?, crop_width?, crop_height?, rotate?, flip?, filter?, brightness?, contrast?, saturation?, hue?, tint?, tint_amount?, blur?, sharpen?, pad?, background?, metadata?, dpi?, chroma?, colors?, dither?, interlace?, view?` | Resizes, crops, rotates, recolors or converts a picture into a new file ([Editing pictures](#editing-pictures)). |
 | `set_splash_image` | `path, name?` | Copies a picture into the profile's `images\splash` for the welcome splash; the first replaces the bundled set. |
-| `render_picture` | `mermaid? \| svg? \| html?, to?, overwrite?, width?, scale?, background?` | Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG ([Rendered pictures](#rendered-pictures)). |
-| `render_chart` | `kind, data? \| from?, x, y, horizontal?, stacked?, title?, x_label?, y_label?, style?, to?, overwrite?, width?, scale?` | Draws a bar, line or pie chart of a table: CSV or JSON text, or a `.csv`, `.tsv` or `.json` file. |
-| `render_collage` | `paths? \| folder?, pattern?, columns?, captions?, title?, style?, to?, overwrite?, width?, scale?` | Lays up to 48 pictures out in a grid with captions and a title, saved as a JPEG (or a PNG). |
+| `render_picture` | `mermaid? \| svg? \| html?, width?, scale?, background?` | Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG ([Rendered pictures](#rendered-pictures)). |
+| `render_chart` | `kind, data? \| from?, x, y, horizontal?, stacked?, title?, x_label?, y_label?, style?, width?, scale?` | Draws a bar, line or pie chart of a table: CSV or JSON text, or a `.csv`, `.tsv` or `.json` file. |
+| `render_collage` | `paths? \| folder?, pattern?, columns?, captions?, title?, style?, format?, width?, scale?` | Lays up to 48 pictures out in a grid with captions and a title, saved as a JPEG (or a PNG with `format: png`). |
 
 #### Editing pictures
 
@@ -261,7 +261,7 @@ The render tools draw in a headless Edge, Chrome or Brave (or the one *Web brows
 
 * **Safe by design:** the model's SVG and HTML run no script and fetch nothing; the browser has no network. Mermaid, shipped inside the app, runs in its strict mode, so web icons (`fa:`) don't draw.
 * **Pictures in a page** come only from the working directory (`<img src="photo.jpg">`) or, by full path, the profile's `images` folder. Any not found or over the size budget are named in the answer.
-* **Output:** `diagram.png`, `picture.png`, `chart.png` or `collage.jpg` at the working directory's top under a free name, or `to`, which replaces a file only with `overwrite`. `/undo` takes it back.
+* **Output:** `diagram.png`, `picture.png`, `chart.png` or `collage.jpg` under a free name in the profile's `images` folder, in *Render output folder* (`render`); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back.
 * **Limits:** at most 4,096 pixels a side (a taller or wider page is cut, and the answer says so); a chart takes 1,000 rows and 12 series, a pie 12 slices (the rest as Other).
 * **Collages** skip a file that isn't a picture, can't be read or is too large, and say why. A folder of more than 48 gives its first 48 in name order.
 
@@ -287,7 +287,7 @@ A file opens in its default app (QuickTime Player), or on the Web UI's Video tab
 
 Under *UNC tools*. They reach named network shares (`\\server\share`, or a folder under one) and local folders outside the working directory (`D:\Data`), as you (`windows`) or another account (`runas`, like `runas /netonly`).
 
-* **Setting up:** shares live in `unc.json`, in the home's or profile's `configs` folder like the [database connections](#managing-connections). *UNC add/edit share* adds and tests one (its Password row changes a password), *UNC shares offered* picks what the model sees.
+* **Setting up:** shares live in `unc.json`, in the home's or profile's `configs` folder like the [database connections](#managing-connections). *UNC shares* adds, tests, offers and deletes them as [the database lists](#managing-connections) do; Edit's Password row changes a password.
 * **Changes need two keys:** *UNC writes* on **and** the share's `access` `readwrite`; only then do the changing tools appear. Changes are logged, even one that failed partway; on a network share they're permanent (no trash). `unc_delete` starts off even then.
 * **Signing in:** `windows` uses what your sign-in has for that server (a mapped drive, a `cmdkey` entry); `runas` signs in fresh each call. Use server names, not IP addresses. The shell can't use a `runas` sign-in: `unc_fetch` the file.
 * **An entry:**
@@ -548,7 +548,7 @@ Checks on the network, and on computers' own records and machinery.
 * **Where they run:** the network tools and Active Directory work everywhere; on a Mac the event logs read the Mac's own logs; services and scheduled tasks are **Windows only**.
 * Each family has a command (`/net`, `/eventlog`, `/services`, `/tasks`, `/ad`) to run them yourself, even with the tools off.
 * **Where computers live:** `eventlog.json`, `services.json`, `tasks.json` and (domains) `ad.json`, in the home's or profile's `configs` folder like the [database connections](#managing-connections); the profile's wins a name clash.
-* **Nothing is reached until ticked** in its *… offered* setting. Its *add/edit* wizard adds and tests one.
+* **Nothing is reached until offered** in its list (*Event log computers*, *Service computers*, *Task computers*, *Directory domains*), which adds, tests and deletes entries as [the database lists](#managing-connections) do.
 
 ### Network
 
@@ -591,7 +591,7 @@ Under *Event log tools*. **Read-only:** what Windows recorded (a crash, a failed
 
 #### Event log computers
 
-`local` is the app's computer, built in, and the only one ticked in *Event log computers offered* until you change it (for the model and `/eventlog` alike). *Event log add/edit computer* adds and tests one, and its Password row changes a runas password.
+`local` is the app's computer, built in, and the only one offered in *Event log computers* until you change it (for the model and `/eventlog` alike). Edit's Password row there changes a runas password.
 
 * **`host`** (required): the name or address (`localhost` is a loopback session).
 * **`auth`**: `windows` (default, as you) or `runas`, with **`user`** (`DOMAIN\name`, `name@domain`, or `box\admin` for its own account) and **`passwordStore`** `file` or `credman` (`NeonSidekick/eventlog/<name>`). **`authMethod`**: `default`, `negotiate`, `kerberos` or `ntlm`.
@@ -640,7 +640,7 @@ The same four tools read the Mac's own logs: the unified log and the report file
 | `<name>.logarchive` | A saved unified log in the working directory (`log collect` makes one), read like `system`. | the archive's last hour (before its newest entry) |
 
 * **The unified log is vast,** so a read keeps to its window and *Event log scan limit*, says how far back it got, and names a process that filled most of it (with the `exclude_process` to drop it). With `until` and no `since`, it's the hour (day, week) before `until`.
-* **What's offered:** with `local` unticked in *Event log computers offered*, only `.logarchive` folders are read. `local`'s `logs` in `eventlog.json` (`"logs": ["system"]`) limits the other three; `eventlog_logs` lists the rest as not offered.
+* **What's offered:** with `local` not offered in *Event log computers*, only `.logarchive` folders are read. `local`'s `logs` in `eventlog.json` (`"logs": ["system"]`) limits the other three; `eventlog_logs` lists the rest as not offered.
 * **Detail:** only the `local` entry applies; `redacted` (the default) also writes your home folder as `~` and hides other accounts' names in `/Users/…` paths. `crashes` and `install` ignore `level`, `subsystem` and `category`, and say so.
 * **Permissions:** the unified log needs an administrator account, the system's report folder the `_analyticsusers` group (administrators are in it). A folder you can't read is named. `--eventlog-check local` tests them.
 
@@ -825,11 +825,13 @@ With *File tools* and `convert_to_xlsx` on, each `*_query` takes `to` and writes
 #### Managing connections
 
 * **The file:** `sql.json`, `mysql.json`, `sqlite.json`, `duckdb.json`, `postgres.json` or `oracle.json`. The home's (`%USERPROFILE%\.neonsidekick\configs\`, `~/.neonsidekick/configs/` on a Mac) serves every profile; the profile's (`…\profiles\<profile>\configs\`) wins a name clash. Comments and trailing commas are allowed.
-* **The wizard:** *… add/edit connection* (*SQLite/DuckDB add/edit database*). Its test writes nothing: it signs in, warns when the account could change data, and names what else it could reach.
-* ***… connections offered*** (*SQLite/DuckDB databases offered*) picks what the model sees: **nothing is offered until you tick it**. *… add/edit …*'s Password row changes a password.
+* **The list:** *… connections* (*SQLite/DuckDB databases*) shows both files' entries, refused ones under **Skipped**. Space offers one: **nothing is offered until you do**. **+ New** adds one; Enter opens Edit, Test, Duplicate, Rename, Move, Open the file and Delete.
+* **Edit** is the wizard. Its test writes nothing: it signs in, warns when the account could change data, and names what else it could reach. Its Password row changes a password.
+* **Delete** takes the entry out of its file, comments kept. Its password in Credential Manager (the Keychain on a Mac) goes too, unless another entry in any profile signs in with it; a custom `credential` always stays.
+* **Built in:** `local` (and the directory's `current`) can be offered and tested, never deleted, renamed, moved or duplicated.
 * **Every server family's entry** also takes **`connectTimeoutSeconds`** (1–120, default 15), **`access`** (`read`, the default, or `readwrite`), **`passwordStore`** (`file` or `credman`) and **`description`** (for the model).
 * **Passwords:** `passwordStore` `file` (default) encrypts a password typed into the file in place, for your Windows account, at the next read; `credman` keeps it in Windows Credential Manager as `NeonSidekick/<family>/<connection_name>` (`sql`, `mysql`, `postgres`, `oracle`). On a Mac both use the Keychain ([What differs](MAC.md#what-differs)).
-  * A password the app saved goes only to its host: change the host by hand and the connection is refused until you set it again in *… add/edit …*'s Password row. A custom `credential`, which entries may share, isn't tied to a host; it must start `NeonSidekick/<family>/`, else it's listed as a problem and not offered.
+  * A password the app saved goes only to its host: change the host by hand and the connection is refused until you set it again in Edit's Password row. A custom `credential`, which entries may share, isn't tied to a host; it must start `NeonSidekick/<family>/`, else it's listed as a problem and not offered.
   * After the server refuses a sign-in, that connection doesn't try again for 15 minutes, or until the password or entry changes, so the account isn't locked out.
 * **Unknown keys** are refused, naming the nearest known one, as is a name or section given twice; the entry is listed with its problem and not offered.
 
@@ -996,7 +998,7 @@ Server families take a connection in `connection`, SQLite and DuckDB a database 
 The SQLite tools read database **files**: no server, no password. Changes need only *SQLite mode*.
 
 * **A database** is a name from `sqlite.json` (a relative `path` counts from that file's `configs` folder) or, with *SQLite sandbox files* on, any file in the working directory.
-* *SQLite add/edit database* tests one by opening it read-only.
+* Edit in *SQLite databases* tests one by opening it read-only.
 
 ```json
 { "databases": { "chinook": { "path": "D:\\data\\chinook.db", "description": "The music store sample" } } }
@@ -1015,7 +1017,7 @@ The SQLite tools read database **files**: no server, no password. Changes need o
 The DuckDB tools read DuckDB database **files** and the CSV, Parquet and JSON files of the working directory: no server, no password. Changes need only *DuckDB mode*.
 
 * **A database** is a name from `duckdb.json` (a relative `path` counts from that file's `configs` folder) or, with *DuckDB sandbox files* on, any DuckDB file in the working directory. Leave `database` out to query data files alone.
-* *DuckDB add/edit database* tests one by opening it read-only.
+* Edit in *DuckDB databases* tests one by opening it read-only.
 
 ```json
 { "databases": { "lake": { "path": "D:\\data\\lake.duckdb", "description": "Sales history" } } }

@@ -10,8 +10,8 @@ internal sealed partial class ChatScreen
 {
     /// <summary>
     /// <c>/bench</c> (2026-09-28, the user's ask: LLMTester's tests run from here): a bare <c>/bench</c> lists the tests with
-    /// each one's latest verdict against the connected model; <c>/bench history</c> the saved runs; anything else names the
-    /// tests to run (<see cref="BenchCatalog.Resolve"/>). A run goes test by test under a spinner whose label counts them,
+    /// each one's latest verdict against the connected model; anything else names the tests to run (<c>/bench history</c> went on
+    /// 2026-11-27, the user's ask: <c>/usage bench</c> opens the same tab) (<see cref="BenchCatalog.Resolve"/>). A run goes test by test under a spinner whose label counts them,
     /// ESC stopping it the way it stops a compact; with the pane each test's line lands as it finishes, without it (the
     /// spinner owning the screen) they are written after. Then the table, and the run is saved in the profile's
     /// <c>tests.json</c> — a stopped one too, with what finished. Nothing enters the conversation.
@@ -33,26 +33,6 @@ internal sealed partial class ChatScreen
             var latest = model is null ? new Dictionary<string, (BenchResult, DateTimeOffset)>()
                 : level is null ? history.Latest(model) : history.Latest(model, level);
             WriteMarkdownReply(BenchText.Listing(latest, model, level));
-            return;
-        }
-
-        if (args.Equals(BenchCatalog.HistoryWord, StringComparison.OrdinalIgnoreCase))
-        {
-            var runs = history.Runs();
-            if (runs.Count == 0)
-            {
-                _transcript.Notice(BenchText.NoRuns);
-            }
-            else if (_pane.Enabled && !FromWebNow)
-            {
-                // The Bench tab at its recent runs (2026-11-27, the user's pick); from the page a pane at the PC would answer no one.
-                await ShowUsageAsync(UsageText.BenchTabIndex, cancellationToken, BenchRecentLine(runs)).ConfigureAwait(false);
-            }
-            else
-            {
-                WriteMarkdownReply(BenchText.History(runs, history.FilePath));
-            }
-
             return;
         }
 
@@ -150,16 +130,11 @@ internal sealed partial class ChatScreen
     private (string? Model, string Reasoning)? BenchCurrent() =>
         _session.Assistant is { } assistant ? (_session.ShownModelId, BenchText.ReasoningWord(assistant.Reasoning)) : null;
 
-    /// <summary>The Bench tab's Recent runs rule's line at the pane's body width, where <c>/bench history</c> opens the view.</summary>
-    private int? BenchRecentLine(IReadOnlyList<BenchRun> runs) =>
-        UsageText.BenchLayout(_sessions.ModelStats(), runs, BenchCurrent(), _effective().SessionLogging, UsageBodyWidth(), _private.IsPrivate).RecentLine;
-
-    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words, <c>all</c> and <c>history</c>.</summary>
+    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words and <c>all</c>.</summary>
     internal static IReadOnlyList<UI.CompletionItem> BenchChoices() =>
         BenchCatalog.All.Select(t => new UI.CompletionItem(t.Id, t.Name))
             .Concat(BenchCatalog.CategoryWords.Select(g => new UI.CompletionItem(g.Word, BenchText.GroupNote(g.Category))))
             .Append(new UI.CompletionItem(BenchCatalog.AllWord, BenchText.AllNote))
-            .Append(new UI.CompletionItem(BenchCatalog.HistoryWord, BenchText.HistoryNote))
             .ToList();
 
     /// <summary>One finished test: its line (a notice for a pass or a skip, a warning for a fail, an error for an error) and, under a fail, what the model answered.</summary>

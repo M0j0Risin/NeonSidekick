@@ -171,6 +171,40 @@ public partial class ChatScreenTests
         }
     }
 
+    /// <summary>
+    /// A picture a render tool drew while private lands in the images folder's render folder and goes at the end, as a camera photo does
+    /// (2026-11-27, the user's ask: it landed in the working directory, untracked, until then).
+    /// </summary>
+    [Fact]
+    public async Task Private_ARenderedPicture_IsDeletedAtTheEnd()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ImageTools = true; d.PrivatePictures = "delete"; });
+        _browser.Executable = OperatingSystem.IsWindows() ? @"C:\edge\msedge.exe" : "/Applications/Edge.app";
+        _chat.Enqueue(FakeChatClient.Call("c1", NeonSidekick.Llm.Tools.RenderPictureTool.ToolName, new Dictionary<string, object?> { ["mermaid"] = "graph TD\nA-->B" }))
+            .EnqueueText("Drawn.");
+        string drawn = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder, "diagram.png");
+        bool there = false;
+        StepsWhenIdle(
+            Line("/private"),
+            Line("draw a flowchart"),
+            input => { there = File.Exists(drawn); PushLine(input, "/private off"); },
+            Line("/exit"));
+
+        try
+        {
+            await RunAsync();
+
+            Assert.True(there);
+            Assert.False(File.Exists(drawn));
+        }
+        finally
+        {
+            PrivateMode.Active = false;
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
     /// <summary>While private and without Private learning, <c>save_memory</c> and <c>skill_editor</c> aren't offered; outside it they are.</summary>
     [Fact]
     public async Task Private_WithholdsTheLearningTools_UnlessPrivateLearningIsOn()

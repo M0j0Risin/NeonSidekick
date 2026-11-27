@@ -662,10 +662,8 @@ public sealed class InfoPane
     /// <summary>Told the pane's label as it opens (later on 2026-10-14, as <see cref="MenuPane.Opening"/>).</summary>
     public Action<string>? Opening { get; set; }
 
-    /// <param name="initialLine">The content line the initial tab's view starts at (2026-11-27, <c>/bench history</c> at the Bench tab's recent
-    /// runs), clamped to the last full page; other tabs open at their top as always.</param>
     /// <param name="initialStop">The initial tab's cursor stop (2026-11-27, a host reopening on the row it left); -1 for the tab's own start.</param>
-    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int? initialLine = null, int initialStop = -1)
+    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -690,7 +688,7 @@ public sealed class InfoPane
 
         int active = Math.Clamp(initial, 0, tabs.Count - 1);
         LastTab = active;
-        _first = Math.Max(0, initialLine ?? 0);
+        _first = 0;
         _tallestWidth = -1;
         _content = null;
         _contentTab = -1;

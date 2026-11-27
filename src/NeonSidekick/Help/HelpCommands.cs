@@ -29,7 +29,7 @@ public static class HelpCommands
         ]),
         new("/ad",
         [
-            new("/ad <name> [domain:<name>]", "Look up a name in Active Directory: users, groups and computers whose account name, display name, cn, mail, UPN or description holds it. The answer opens as a card in columns with **copy** and **ask**; a double-click on a row opens that object's card, Esc goes back. Read-only; it works with *Directory tools* off, reaches only the domains ticked in *Directory domains offered*. The key words (" + string.Join(", ", ActiveDirectory.DirectoryCommand.Keys.Select(k => "`" + k + ":`")) + ") may stand anywhere on the line."),
+            new("/ad <name> [domain:<name>]", "Look up a name in Active Directory: users, groups and computers whose account name, display name, cn, mail, UPN or description holds it. The answer opens as a card in columns with **copy** and **ask**; a double-click on a row opens that object's card, Esc goes back. Read-only; it works with *Directory tools* off, reaches only the domains offered in *Directory domains*. The key words (" + string.Join(", ", ActiveDirectory.DirectoryCommand.Keys.Select(k => "`" + k + ":`")) + ") may stand anywhere on the line."),
             new("/ad user <name>", "A user's card: enabled, locked and when (with the PDC emulator where Security event 4740 records the source machine, and a **Search 4740** button when that DC is a ticked event-log computer), bad passwords, password expiry, last sign-in, groups (nested security groups and direct distribution groups), manager, direct reports, title, department and OU. On the card **g** opens every group it is in."),
             new("/ad group <name> [nested] [members:users|computers|groups] [to:<file-or-folder>]", "A group's card (type, owner, the groups it is in) and its members, direct or (with `nested`) at any depth, each with the group it comes through, and the members by primary group; `members:` keeps one kind. On the card **n** switches nested and direct, **u** users only and all, **g** opens the groups it is in. `to:` saves every member (up to 10,000) as a CSV in the working directory, never over a file."),
             new("/ad memberof <name> [nested] [type:" + string.Join('|', ActiveDirectory.DirectoryQueries.MemberOfTypes) + "] [compare:<name>] [to:<file-or-folder>]", "Every group an account (a user, group, computer or service account) is in: its direct groups and its primary group, or (with `nested`) every group above them at any depth, security and distribution alike, each with the group it comes through. `type:` is " + ActiveDirectory.DirectoryText.Join(ActiveDirectory.DirectoryQueries.MemberOfTypes) + "; without it users are tried first, then groups, then computers and service accounts. On the card **n** switches nested and direct. `compare:` names a second account (quoted when it has spaces) and lists the groups only one is in and those both are. `to:` saves every group (up to 10,000) as a CSV in the working directory, never over a file; a compare's three lists go in one CSV with a `section` column."),
@@ -59,7 +59,7 @@ public static class HelpCommands
         ]),
         new("/bench",
         [
-            new("/bench [<id>|reasoning|structured|long|all|history]", "Run benchmark tests against the connected model and save the results: one test by its id, a group (`reasoning`, `structured`, or `long` for the needle and multi-hop tests; saturation is in none) or `all`. A run ends with a table by group, its time and what changed since the model's last run at the same reasoning level. `history` opens `/usage` › Bench at the recent runs (without the pane, or from the Web UI, it lists them). Alone, it lists the tests with their last verdicts at the current reasoning level. The ids are `grid`, `rule`, `mind`, `sycophancy`, `json`, `state`, `needle`, `multihop` and `saturation`."),
+            new("/bench [<id>|reasoning|structured|long|all]", "Run benchmark tests against the connected model and save the results: one test by its id, a group (`reasoning`, `structured`, or `long` for the needle and multi-hop tests; saturation is in none) or `all`. A run ends with a table by group, its time and what changed since the model's last run at the same reasoning level. `/usage bench` shows the saved runs. Alone, it lists the tests with their last verdicts at the current reasoning level. The ids are `grid`, `rule`, `mind`, `sycophancy`, `json`, `state`, `needle`, `multihop` and `saturation`."),
         ]),
         new("/botchat",
         [
@@ -174,7 +174,7 @@ public static class HelpCommands
         ]),
         new("/eventlog",
         [
-            new("/eventlog", "Show this PC's event logs on a pane (or the only ticked computer's): Application, System, Security and Setup as tabs, newest first, each on its usual view (Security's audit failures, the others' critical events, errors and warnings). `r` reads the tab again, `m` adds the next page, `c` picks another ticked computer. Enter on an event opens its page in full, with **copy** (`c`) and **ask** (`a`: a draft asking the model about it). Type to filter; Shift+letter starts a filter with `r`, `m` or `c`. It works with *Event log tools* off, reaches only the computers ticked in *Event log computers offered*, and shows full text. Windows only."),
+            new("/eventlog", "Show this PC's event logs on a pane (or the only ticked computer's): Application, System, Security and Setup as tabs, newest first, each on its usual view (Security's audit failures, the others' critical events, errors and warnings). `r` reads the tab again, `m` adds the next page, `c` picks another ticked computer. Enter on an event opens its page in full, with **copy** (`c`) and **ask** (`a`: a draft asking the model about it). Type to filter; Shift+letter starts a filter with `r`, `m` or `c`. It works with *Event log tools* off, reaches only the computers offered in *Event log computers*, and shows full text. Windows only."),
             new("/eventlog <log>|<evtx-file> [<term>…] [<words>]", "Open on that log (`app`, `sys`, `sec`, `setup`, `ps` for short; quote a name with spaces) or an `.evtx` file in the working directory, narrowed by terms: `computer:<name>`, `level:error,warning`, `id:41,1074` or `id:4700-4799`, `provider:<name>`, `field:<Name>=<value>`, `since:2h` or `since:2026-10-14T21:00`, `until:<time>`, `audit:failure|success`; other words are found in the provider, fields or message. Without the pane, and from the Web UI, it lists the events."),
         ]),
         new("/exit",
@@ -439,6 +439,12 @@ public static class HelpCommands
         new("/rename",
         [
             new("/rename [<name>]", "Rename the current session, as `/sessions title` does: a name is set at once (after the reply, under one); alone, it opens the rename box with the current name, and works while a reply runs. There is nothing to rename before the first reply. Ctrl+N runs it too."),
+        ]),
+        new("/render",
+        [
+            new("/render view", "Open the picture viewer on the *Render output folder*, where `render_picture`, `render_chart` and `render_collage` save their pictures. Works while a reply runs."),
+            new("/render thumbs", "Open the thumbnail browser on the *Render output folder*. Works while a reply runs."),
+            new("/render purge", "Delete every file in the *Render output folder*, to the Recycle bin while *File deletes to Recycle bin* is on (a drive with no bin deletes for good), else for good, after a yes. Refused when the folder is the profile's `images` folder itself. Waits for a running reply."),
         ]),
         new("/rewind",
         [

@@ -22,7 +22,10 @@ public partial class ToolsMenuTests
         Assert.Equal("Enter = choose · o = offered · Esc = back", SettingsMenu.OfferedToggleKeys);
     }
 
-    /// <summary>Every offered switch's page carries the button with its row's value; with nothing defined, O says so and the page comes back.</summary>
+    /// <summary>
+    /// Every offered switch's page carries the button with its row's count; with nothing defined, O opens the family's list, its add row alone
+    /// (2026-11-27, the connection managers: an error until then), and Esc comes back to the page.
+    /// </summary>
     [Theory]
     [InlineData(SettingsField.SqlTools, SettingsField.SqlConnectionsOffered)]
     [InlineData(SettingsField.OracleTools, SettingsField.OracleConnectionsOffered)]
@@ -34,16 +37,18 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, _) = PaneMenu();
         bool was = SettingsMenu.FieldValue(toolSwitch, _settings.Current, _settings.ProfileDirectory) == "on";
-        Push(Keys.Char('o'), Keys.Escape);
+        Push(Keys.Char('o'), Keys.Escape, Keys.Escape);
 
         await menu.ShowSwitchAsync(toolSwitch, CancellationToken.None);
 
-        string value = SettingsMenu.FieldValue(offered, _settings.Current, _settings.ProfileDirectory);
+        string row = SettingsMenu.FieldValue(offered, _settings.Current, _settings.ProfileDirectory);
+        Assert.EndsWith(SettingsMenu.OfferedSuffix, row, StringComparison.Ordinal);   // "none of 0 offered"; the button takes the count alone
+        string value = row[..^SettingsMenu.OfferedSuffix.Length];
         Assert.StartsWith("none of ", value, StringComparison.Ordinal);
         string page = "\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(toolSwitch) + " │ " + SettingsMenu.OfferedTitle(value) + " ") + "\n";
         int first = Output.IndexOf(page, StringComparison.Ordinal);
         Assert.True(first >= 0, Output);
-        Assert.True(Output.IndexOf(page, first + 1, StringComparison.Ordinal) > first, Output);   // back on the page after the error
+        Assert.True(Output.IndexOf(page, first + 1, StringComparison.Ordinal) > first, Output);   // back on the page after the list
         Assert.Contains(SettingsMenu.OfferedToggleKeys, Output);
         Assert.Equal(was, SettingsMenu.FieldValue(toolSwitch, _settings.Current, _settings.ProfileDirectory) == "on");
         Assert.False(pane.OverlayOpen);
@@ -80,7 +85,7 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" }, "prod": { "server": "y", "database": "db", "auth": "windows" } } }""");
         var (menu, pane, _) = PaneMenu();
-        Push(Keys.Char('o'), Keys.Enter, Keys.Escape, Keys.Escape);   // the button, aw ticked, back to the page, out
+        Push(Keys.Char('o'), Keys.Char(' '), Keys.Escape, Keys.Escape);   // the button, aw ticked (Space, 2026-11-27), back to the page, out
 
         await menu.ShowSwitchAsync(SettingsField.SqlTools, CancellationToken.None);
 

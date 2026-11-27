@@ -14,15 +14,8 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The value of an edit row over one <c>oracle.json</c>: how many connections it holds and how many entries it skips, or <c>(none)</c>.</summary>
-    public static string OracleConnectionsLabel(string path)
-    {
-        var loaded = OracleConfigFile.Load(path);
-        string count = loaded.Connections.Count == 0 ? "(none)" : Sql.SqlText.Count(loaded.Connections.Count, "connection");
-        return (loaded.Problems.Count == 0 ? count : count + ", " + Sql.SqlText.Count(loaded.Problems.Count, "problem")) + " · Enter edits oracle.json";
-    }
 
-    /// <summary>The value of <c>Oracle connections offered</c>: how many of the loaded connections the profile offers, <c>none of N</c> before any is ticked (2026-10-01: null offers none). Pinned.</summary>
+    /// <summary>The value of <c>Oracle connections</c>: how many of the loaded connections the profile offers, <c>none of N</c> before any is ticked (2026-10-01: null offers none). Pinned.</summary>
     public static string OracleOfferedValue(IReadOnlyList<string>? offered, OracleCatalog loaded)
     {
         ArgumentNullException.ThrowIfNull(loaded);
@@ -30,94 +23,4 @@ internal sealed partial class SettingsMenu
         return (kept == 0 ? "none" : kept.ToString(CultureInfo.InvariantCulture)) + " of " + loaded.Connections.Count.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>One row of the <c>Oracle connections offered</c> checklist: the mark, the name, where it points. Pinned.</summary>
-    public static string OracleOfferedRow(OracleNamedConnection connection, bool offered, int width)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        return Markup.Escape((offered ? "[x] " : "[ ] ") + connection.Name.PadRight(width)) + Theme.DimMarkup(OracleText.MentionNote(connection));
-    }
-
-    /// <summary>The status line after an edit row opened an <c>oracle.json</c>. Pinned.</summary>
-    public static string OracleEditingNotice(string path) => $"Opened {path} in the editor; the Oracle tools read it at their next call.";
-
-    /// <summary>
-    /// <c>Oracle connections offered</c>, <see cref="EditSqlOfferedAsync"/>'s twin: every connection the two files hold, ticked
-    /// or not, Enter or Space flipping one until ESC; nothing is ticked until the user ticks it (2026-10-01; a
-    /// never-narrowed profile started all ticked until then), so a connection added later stays hidden until ticked. True when anything changed.
-    /// </summary>
-    private async Task<bool> EditOracleOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = OracleConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
-            if (loaded.Connections.Count == 0)
-            {
-                Sink.Error(OracleText.NoConnections);
-                return changed;
-            }
-
-            // A saved name no longer in the files is dropped as the list opens (2026-10-04, the user's call; it was carried along
-            // unseen until then), unless a file could not be read or a problem still names it (OfferedNames.StaleConnections).
-            changed |= PruneStale(SettingsField.OracleConnectionsOffered, _settings.Current.OracleConnectionsOffered, OfferedNames.StaleConnections(_settings.Current.OracleConnectionsOffered, loaded.Connections.Select(c => c.Name), loaded.Problems), StringComparer.OrdinalIgnoreCase, (d, kept) => d.OracleConnectionsOffered = kept);
-
-            var offered = _settings.Current.OracleConnectionsOffered;
-            var on = loaded.Offered(offered).Connections.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var connections = ByName(loaded.Connections, c => c.Name);   // A to Z (2026-10-11, the user's ask)
-            int width = connections.Max(c => c.Name.Length) + 2;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.OracleConnectionsOffered)), connections.Select(c => OracleOfferedRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, connections.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = connections[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? connections.Select(c => c.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : connections.Select(c => c.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;   // null and empty both offer none (2026-10-01)
-            }
-
-            // What is saved but not listed now survived the prune above: a name a problem still names, or every name while a
-            // file cannot be read. It stays until the file is mended, and the next opening decides (2026-10-04).
-            if (offered is not null)
-            {
-                next.AddRange(offered.Where(n => !loaded.Connections.Any(c => string.Equals(c.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))));
-            }
-
-            Apply(SettingsField.OracleConnectionsOffered, d => d.OracleConnectionsOffered = next);
-            changed = true;
-        }
-    }
-
-    /// <summary>Opens one <c>oracle.json</c> in the editor, made first when missing; without an opener or on an IO failure, the status line says so.</summary>
-    private void OpenOracleFile(string path)
-    {
-        try
-        {
-            OracleConfigFile.EnsureExists(path);
-            if (_openFile is null)
-            {
-                Sink.Error(SqlEditFailedError(path, "no editor to open it in"));
-                return;
-            }
-
-            _openFile(path);
-            Sink.Notice(OracleEditingNotice(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Sink.Error(SqlEditFailedError(path, Diagnostics.LogText.Excerpt(ex.Message)));
-        }
-    }
 }

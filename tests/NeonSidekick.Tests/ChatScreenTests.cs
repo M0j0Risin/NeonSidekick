@@ -11671,7 +11671,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_HelpOpensTheInfoPane_AndEscClosesIt()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab
-        _console.Profile.Height = 197;   // /sampling off|on's form 2026-11-27; /project-init's form 2026-11-23; /advisor templates, /advisor new and /sys persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitor pc's form later on 2026-10-23; /monitor's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code-audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
+        _console.Profile.Height = 200;   // /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /project-init's form 2026-11-23; /advisor templates, /advisor new and /sys persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitor pc's form later on 2026-10-23; /monitor's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code-audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
         _geometry = new ScreenGeometry(() => null);
         PushLine("/help");
         _console.Input.PushKey(Keys.Right);   // Advanced, since later on 2026-09-27
@@ -13915,7 +13915,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         // The notice: the counts either side (the first turn's nine, the opener among them, became one), the summariser's read → wrote.
-        Assert.Contains("  · (🗜️ compacted: 11 messages → 9 · 300 → 20 tokens)", output);
+        Assert.Contains("  · (🗜️ compacted · messages 11 → 9 · tokens 300 → 20)", output);
         Assert.DoesNotContain("The user said a and b.", output);   // the summary itself is not shown unless LLM compact show summary is on (2026-09-21)
         Assert.Equal(4, _chat.Requests.Count);
 
@@ -13952,7 +13952,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ compacted: 11 messages → 9)\n", output);
+        Assert.Contains("  · (🗜️ compacted · messages 11 → 9)\n", output);
         Assert.Equal(ConversationCompactor.SummaryRequest("the second question"), _chat.Requests[2][^1].Text);
         Assert.Equal("Summarize the conversation above. Pay particular attention to: the second question", _chat.Requests[2][^1].Text);
     }
@@ -13974,7 +13974,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (✂️ compacted: 1 tool result pruned)\n", output);
+        Assert.Contains("  · (✂️ compacted · 1 tool result pruned)\n", output);
         Assert.Equal(4, _chat.Requests.Count);   // a (two requests: the call, the reply), b, c — no summariser
         var next = _chat.Requests[3];
         var stubbed = next.Single(m => m.Role == ChatRole.Tool && m.Contents.OfType<FunctionResultContent>().Any(r => r.CallId == "c1"));
@@ -14002,7 +14002,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         // … closed (later that day) by how many messages were protected: the three opening pairs, the one kept turn.
-        Assert.Contains("  · (🗜️ compacted: 11 messages → 9 · 300 → 20 tokens)\n  · The user said a.\n  · Then b.\n  · (🗜️ 6 messages protected at the start)\n  · (🗜️ 2 messages protected at the end)\n", output);
+        Assert.Contains("  · (🗜️ compacted · messages 11 → 9 · tokens 300 → 20)\n  · The user said a.\n  · Then b.\n  · (🗜️ 6 messages protected at the start)\n  · (🗜️ 2 messages protected at the end)\n", output);
     }
 
     [Fact]
@@ -14023,7 +14023,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         // The result's length is the tool's text (the file's 600 x's under the header line), so the line is matched by its shape.
-        Assert.Matches(@"  · \(✂️ compacted: 1 tool result pruned\)\n  · \(✂️ read_file · \d{3} characters\)\n  · \(🗜️ 6 messages protected at the start\)\n  · \(🗜️ 2 messages protected at the end\)\n", output);
+        Assert.Matches(@"  · \(✂️ compacted · 1 tool result pruned\)\n  · \(✂️ read_file · \d{3} characters\)\n  · \(🗜️ 6 messages protected at the start\)\n  · \(🗜️ 2 messages protected at the end\)\n", output);
     }
 
     [Fact]
@@ -14138,7 +14138,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ auto-compacted at 25%: 11 messages → 9 · 30 → 4 tokens)\n", output);
+        Assert.Contains("  · (🗜️ auto-compacted at 25% · messages 11 → 9 · tokens 30 → 4)\n", output);
         Assert.Equal(1, output.Split("auto-compacted").Length - 1);
         Assert.Equal(5, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[2][0].Text);   // between b and c
@@ -14333,8 +14333,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ auto-compacted at 73%: ", output);
-        Assert.Contains(" · 40 → 3 tokens)\n", output);
+        Assert.Contains("  · (🗜️ auto-compacted at 73% · ", output);
+        Assert.Contains(" · tokens 40 → 3)\n", output);
         Assert.Contains("  · The user said a.\n", output);                                                 // LLM compact show summary
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[2][0].Text);
@@ -14362,7 +14362,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(3, _chat.Requests.Count);                                   // a's two, b's one: no third request for a
         Assert.DoesNotContain("● read twice", output);
         Assert.Equal("b", _chat.Requests[2][^1].Text);
-        Assert.Contains("  · (✂️ auto-compacted at 30%: 1 tool result pruned)", output);
+        Assert.Contains("  · (✂️ auto-compacted at 30% · 1 tool result pruned)", output);
         Assert.Equal("(a 468-character result, pruned by /compact)", ResultOf(_chat.Requests[2], "c1").Result);
         Assert.EndsWith(new string('x', 450), (string)ResultOf(_chat.Requests[2], "c2").Result!);
     }
@@ -14431,7 +14431,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (✂️ auto-compacted at 35%: 1 tool result pruned)\n", output);
+        Assert.Contains("  · (✂️ auto-compacted at 35% · 1 tool result pruned)\n", output);
         Assert.Equal(4, _chat.Requests.Count);                                   // a's three, b's one: no summariser
         var next = _chat.Requests[3];
         Assert.Equal("(a 618-character result, pruned by /compact)", ResultOf(next, "c1").Result);
@@ -14456,7 +14456,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · (🗜️ auto-compacted at 35%: 15 messages → 13 · 30 → 4 tokens · 1 tool result pruned)\n", output);
+        Assert.Contains("  · (🗜️ auto-compacted at 35% · messages 15 → 13 · tokens 30 → 4 · 1 tool result pruned)\n", output);
         Assert.Equal(6, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[4][0].Text);
         var next = _chat.Requests[5];
@@ -14531,7 +14531,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(idle("25 / 100 · 25% · 3 tok/s"), output);
         Assert.Contains(idle("15 / 100 · 15% · 1 tok/s"), output);
         // After the compact: the row reads as before any reply until c's report, then the share again.
-        int compacted = output.IndexOf("(🗜️ compacted: 11 messages → 9 · 30 → 4 tokens)", StringComparison.Ordinal);
+        int compacted = output.IndexOf("(🗜️ compacted · messages 11 → 9 · tokens 30 → 4)", StringComparison.Ordinal);
         Assert.True(compacted > 0);
         int bare = output.IndexOf(idle(null), compacted, StringComparison.Ordinal);
         int measured = output.IndexOf(idle("24 / 100 · 24% · 1 tok/s"), compacted, StringComparison.Ordinal);

@@ -281,6 +281,13 @@ public static unsafe partial class WindowsCredentials
         }
     }
 
+    /// <summary>
+    /// Whether two targets name one item of the store (2026-11-27, the connection managers' case-only rename): Credential Manager matches a
+    /// target in any case, so <c>NeonSidekick/sql/AW</c> is <c>…/aw</c>'s credential; the Keychain matches its service exactly, so it is another item.
+    /// </summary>
+    public static bool SameCredentialItem(string a, string b) =>
+        string.Equals(a, b, OperatingSystem.IsMacOS() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Removes the Generic credential <paramref name="target"/>; one that is not there counts as removed.</summary>
     public static bool DeleteGeneric(string target)
     {

@@ -298,6 +298,7 @@ public static partial class HelpSettings
         SettingsField.ImageEditMode => "Where an edited picture goes: beside-original writes a new file; overwrite-original replaces the source. No confirmation either way.",
         SettingsField.ImageEditOutputFolder => "Where image_edit writes when the model names no file: a folder under the profile's images folder. Empty writes beside the source.",
         SettingsField.PastedImagesFolder => "The folder under the profile's images folder where pictures pasted from the clipboard, or sent from the Web UI, are saved. Empty uses the images folder itself.",
+        SettingsField.RenderOutputFolder => "The folder under the profile's images folder where the drawn diagrams, charts and collages are saved. Empty uses the images folder itself.",
 
         // /tools › Files › Video
         SettingsField.VideoTools => "Gives the model two tools that play a video file from the working folder for you, and pause, seek or close it. Never YouTube.",
@@ -306,11 +307,8 @@ public static partial class HelpSettings
         // /tools › Files › UNC
         SettingsField.UncTools => "Gives the model the share tools (list, search, read, fetch) over the shares in unc.json.",
         SettingsField.UncWrites => "The master switch for changes on shares. On, a readwrite share also gets the write, move, copy and delete tools. Changes there are permanent.",
-        SettingsField.UncSharesOffered => "A checklist of the shares in both unc.json files. Nothing is offered until you tick it.",
-        SettingsField.UncAddShare => "A wizard to add a share or edit a saved one. It can test the share before saving.",
+        SettingsField.UncSharesOffered => "Your shares from both unc.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
-        SettingsField.UncSharesProfile => "Opens this profile's unc.json in your editor (made with examples when missing).",
-        SettingsField.UncSharesGlobal => "Opens the global unc.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Files › GitLib
         SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the repository in the working directory. They run inside the app, with no git program.",
@@ -364,111 +362,81 @@ public static partial class HelpSettings
         SettingsField.NetworkCertificateStores => "Also offers net_certs, which lists this machine's certificate stores (subjects, issuers, end dates). Nothing is exported.",
 
         // /tools › Admin › EventLog
-        SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers ticked in Event log computers offered and the .evtx files in the working directory.",
-        SettingsField.EventLogComputersOffered => "A checklist of the computers the event log tools may read: local (this PC) first, then each computer in both eventlog.json files.",
-        SettingsField.EventLogAddComputer => "A wizard to add a computer or edit a saved one, with the logs it may read and their detail. It can test it before saving.",
+        SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers offered in Event log computers and the .evtx files in the working directory.",
+        SettingsField.EventLogComputersOffered => "The computers the event log tools may read: local (this PC) first, then both eventlog.json files. Enter edits, tests or deletes one.",
         SettingsField.EventLogMaxEvents => "The events eventlog_search lists when the model names no limit, and a page of /eventlog's list (1–100).",
         SettingsField.EventLogScanLimit => "The most events one search or summary reads before it stops and says how far back it got (1,000–30,000).",
-        SettingsField.EventLogComputersProfile => "Opens this profile's eventlog.json in your editor (made with examples when missing).",
-        SettingsField.EventLogComputersGlobal => "Opens the global eventlog.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Admin › Services
-        SettingsField.ServiceTools => "Gives the model service tools (list, details) over the computers ticked in Service computers offered. They only read unless Service writes is on.",
+        SettingsField.ServiceTools => "Gives the model service tools (list, details) over the computers offered in Service computers. They only read unless Service writes is on.",
         SettingsField.ServiceWrites => "Lets the model start, stop, restart or change the start type of allowed services, each call asking you first. Only where services.json allows it.",
-        SettingsField.ServiceComputersOffered => "A checklist of the computers the service tools may reach: local (this PC) first, then each computer in both services.json files.",
-        SettingsField.ServiceAddComputer => "A wizard to add a computer or edit a saved one: its sign-in, its access, the services it shows and what may change. It can test it.",
-        SettingsField.ServiceComputersProfile => "Opens this profile's services.json in your editor (made with examples when missing).",
-        SettingsField.ServiceComputersGlobal => "Opens the global services.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
+        SettingsField.ServiceComputersOffered => "The computers the service tools may reach: local (this PC) first, then both services.json files. Enter edits, tests or deletes one.",
 
         // /tools › Admin › Tasks
-        SettingsField.TaskTools => "Gives the model scheduled task tools (list, details) over the computers ticked in Task computers offered. They only read unless Task writes is on.",
+        SettingsField.TaskTools => "Gives the model scheduled task tools (list, details) over the computers offered in Task computers. They only read unless Task writes is on.",
         SettingsField.TaskWrites => "Lets the model run, end, enable or disable allowed scheduled tasks, each call asking you first. Only where tasks.json allows it.",
-        SettingsField.TaskComputersOffered => "A checklist of the computers the task tools may reach: local (this PC) first, then each computer in both tasks.json files.",
-        SettingsField.TaskAddComputer => "A wizard to add a computer or edit a saved one: its sign-in, its access, the folders it shows and what may change. It can test it.",
-        SettingsField.TaskComputersProfile => "Opens this profile's tasks.json in your editor (made with examples when missing).",
-        SettingsField.TaskComputersGlobal => "Opens the global tasks.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
+        SettingsField.TaskComputersOffered => "The computers the task tools may reach: local (this PC) first, then both tasks.json files. Enter edits, tests or deletes one.",
 
         // /tools › Admin › Directory
-        SettingsField.DirectoryTools => "Gives the model read-only Active Directory tools (users, groups, computers, OUs, the domain) over the domains ticked in Directory domains offered.",
-        SettingsField.DirectoryDomainsOffered => "A checklist of the domains the directory tools may read: current (this PC's own, when joined) first, then each domain in both ad.json files.",
-        SettingsField.DirectoryAddDomain => "A wizard to add a domain or edit a saved one: its name, server, search base, LDAPS and sign-in. It can test the sign-in before saving.",
-        SettingsField.DirectoryDomainsProfile => "Opens this profile's ad.json in your editor (made with examples when missing).",
-        SettingsField.DirectoryDomainsGlobal => "Opens the global ad.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
+        SettingsField.DirectoryTools => "Gives the model read-only Active Directory tools (users, groups, computers, OUs, the domain) over the domains offered in Directory domains.",
+        SettingsField.DirectoryDomainsOffered => "The domains the directory tools may read: current (this PC's own, when joined) first, then both ad.json files. Enter edits, tests or deletes one.",
 
         // /tools › Databases › SQL
         SettingsField.SqlTools => "Gives the model SQL Server tools (tables, columns, indexes, queries) over the connections in sql.json. Each reaches its own database only. They only read unless SQL mode is read-write.",
         SettingsField.SqlMode => "read-only: the SQL tools only read. read-write: sql_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.SqlStatementsAllowed => "Under SQL mode read-write, the kinds of statement sql_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.SqlConnectionsOffered => "A checklist of the connections in both sql.json files. Nothing is offered until you tick it, and a hidden one is invisible to every SQL tool.",
-        SettingsField.SqlAddConnection => "A wizard to add a connection or edit a saved one. The database is required. It can test the connection before saving.",
+        SettingsField.SqlConnectionsOffered => "Your connections from both sql.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.SqlPercentMention => "Typing % and part of a name on the input line lists the database connections; a pick writes %name.",
         SettingsField.SqlQueryMaxRows => "The rows sql_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.SqlQueryTimeoutSeconds => "The longest one SQL tool's batch may run on the server (1–600 s).",
         SettingsField.QueryResultMaxChars => "The most characters of table a database query result carries, every family (1,000–1,000,000). Rows past it are left off.",
-        SettingsField.SqlConnectionsProfile => "Opens this profile's sql.json in your editor (made with examples when missing).",
-        SettingsField.SqlConnectionsGlobal => "Opens the global sql.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Databases › MySQL
         SettingsField.MySqlTools => "Gives the model MySQL and MariaDB tools (tables, columns, queries) over the connections in mysql.json. Each reaches its own database only. They only read unless MySQL mode is read-write.",
         SettingsField.MySqlMode => "read-only: the MySQL tools only read. read-write: mysql_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.MySqlStatementsAllowed => "Under MySQL mode read-write, the kinds of statement mysql_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.MySqlConnectionsOffered => "A checklist of the connections in both mysql.json files. Nothing is offered until you tick it.",
-        SettingsField.MySqlAddConnection => "A wizard to add a connection or edit a saved one. The database is required. It can test the connection before saving.",
+        SettingsField.MySqlConnectionsOffered => "Your connections from both mysql.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.MySqlPercentMention => "Typing % and part of a name also lists the MySQL connections; a pick writes %name.",
         SettingsField.MySqlQueryMaxRows => "The rows mysql_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.MySqlQueryTimeoutSeconds => "The longest one MySQL statement may run (1–600 s).",
-        SettingsField.MySqlConnectionsProfile => "Opens this profile's mysql.json in your editor (made with examples when missing).",
-        SettingsField.MySqlConnectionsGlobal => "Opens the global mysql.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Databases › PostgreSQL
         SettingsField.PostgresTools => "Gives the model PostgreSQL tools (schemas, tables, columns, queries) over the connections in postgres.json. Each reaches its own database only. They only read unless PostgreSQL mode is read-write.",
         SettingsField.PostgresMode => "read-only: the PostgreSQL tools only read. read-write: postgres_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.PostgresStatementsAllowed => "Under PostgreSQL mode read-write, the kinds of statement postgres_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.PostgresConnectionsOffered => "A checklist of the connections in both postgres.json files. Nothing is offered until you tick it.",
-        SettingsField.PostgresAddConnection => "A wizard to add a connection or edit a saved one. The database is required; the schemas to hold it to are optional. It can test it before saving.",
+        SettingsField.PostgresConnectionsOffered => "Your connections from both postgres.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.PostgresPercentMention => "Typing % and part of a name also lists the PostgreSQL connections; a pick writes %name.",
         SettingsField.PostgresQueryMaxRows => "The rows postgres_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.PostgresQueryTimeoutSeconds => "The longest one PostgreSQL statement may run on the server (1–600 s).",
-        SettingsField.PostgresConnectionsProfile => "Opens this profile's postgres.json in your editor (made with examples when missing).",
-        SettingsField.PostgresConnectionsGlobal => "Opens the global postgres.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Databases › Oracle
         SettingsField.OracleTools => "Gives the model Oracle tools (tables, columns, indexes, queries) over the connections in oracle.json. Each is held to its schema or schemas. They only read unless Oracle mode is read-write.",
         SettingsField.OracleMode => "read-only: the Oracle tools only read. read-write: oracle_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.OracleStatementsAllowed => "Under Oracle mode read-write, the kinds of statement oracle_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.OracleConnectionsOffered => "A checklist of the connections in both oracle.json files. Nothing is offered until you tick it.",
-        SettingsField.OracleAddConnection => "A wizard to add a connection or edit a saved one, with the schemas it is held to. It can test the connection before saving.",
+        SettingsField.OracleConnectionsOffered => "Your connections from both oracle.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.OraclePercentMention => "Typing % and part of a name also lists the Oracle connections; a pick writes %name.",
         SettingsField.OracleQueryMaxRows => "The rows oracle_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.OracleQueryTimeoutSeconds => "The longest one Oracle statement may run on the server (1–600 s).",
-        SettingsField.OracleConnectionsProfile => "Opens this profile's oracle.json in your editor (made with examples when missing).",
-        SettingsField.OracleConnectionsGlobal => "Opens the global oracle.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Databases › SQLite
         SettingsField.SqliteTools => "Gives the model SQLite tools over sqlite.json's databases; they only read unless SQLite mode is read-write. While on, file tools never change a SQLite file and Shell police blocks commands to it.",
         SettingsField.SqliteMode => "read-only: the SQLite tools only read. read-write: sqlite_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.SqliteStatementsAllowed => "Under SQLite mode read-write, the kinds of statement sqlite_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.SqliteDatabasesOffered => "A checklist of the databases in both sqlite.json files. Nothing is offered until you tick it.",
+        SettingsField.SqliteDatabasesOffered => "Your databases from both sqlite.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.SqliteSandboxFiles => "Lets the model also open any SQLite file inside the working directory by its path.",
-        SettingsField.SqliteAddDatabase => "A wizard to add a database or edit a saved one. Its test opens the file read-only and counts the tables.",
         SettingsField.SqlitePercentMention => "Typing % and part of a name also lists the SQLite databases; a pick writes %name.",
         SettingsField.SqliteQueryMaxRows => "The rows sqlite_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.SqliteQueryTimeoutSeconds => "The longest one SQLite statement may run before it is interrupted (1–600 s).",
-        SettingsField.SqliteDatabasesProfile => "Opens this profile's sqlite.json in your editor (made with an example when missing).",
-        SettingsField.SqliteDatabasesGlobal => "Opens the global sqlite.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Databases › DuckDB
         SettingsField.DuckDbTools => "Gives the model DuckDB tools over duckdb.json's databases; they only read unless DuckDB mode is read-write. While on, file tools never change a DuckDB file and Shell police blocks commands to it.",
         SettingsField.DuckDbMode => "read-only: the DuckDB tools only read. read-write: duckdb_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.DuckDbStatementsAllowed => "Under DuckDB mode read-write, the kinds of statement duckdb_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
-        SettingsField.DuckDbDatabasesOffered => "A checklist of the databases in both duckdb.json files. Nothing is offered until you tick it.",
+        SettingsField.DuckDbDatabasesOffered => "Your databases from both duckdb.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.DuckDbSandboxFiles => "Lets the model also open any DuckDB file inside the working directory by its path, and query its CSV, Parquet and JSON files.",
-        SettingsField.DuckDbAddDatabase => "A wizard to add a database or edit a saved one. Its test opens the file read-only and counts the tables.",
         SettingsField.DuckDbPercentMention => "Typing % and part of a name also lists the DuckDB databases; a pick writes %name.",
         SettingsField.DuckDbQueryMaxRows => "The rows duckdb_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.DuckDbQueryTimeoutSeconds => "The longest one DuckDB statement may run before it is interrupted (1–600 s).",
-        SettingsField.DuckDbDatabasesProfile => "Opens this profile's duckdb.json in your editor (made with an example when missing).",
-        SettingsField.DuckDbDatabasesGlobal => "Opens the global duckdb.json, which every profile reads, in your editor. On a name clash, the profile's entry wins.",
 
         // /tools › Devices › Camera
         SettingsField.CameraTools => "Lets the model ask you for a photo (camera_capture). Not offered headless, or to an embedded model without vision.",

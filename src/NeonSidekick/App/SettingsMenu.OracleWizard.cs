@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>Oracle add/edit connection</c> (2026-09-30, the user's ask: an Oracle tab "and a wizard to set up new connections"), the
+/// The wizard behind Edit in <c>Oracle connections</c> (the <c>Oracle add/edit connection</c> row until 2026-11-27; 2026-09-30, the user's ask: an Oracle tab "and a wizard to set up new connections"), the
 /// <c>SQL add connection</c> wizard's shape over <c>oracle.json</c>: one page per choice — which file, the name, the data
 /// source, the default schema, the user, where its password is kept, the password (masked), the connect timeout, the access
 /// (2026-10-05: read, or readwrite for <c>oracle_execute</c>), the description — every row of the draft on each page, the current one marked, the question in the caption; then a summary
@@ -156,45 +156,7 @@ internal sealed partial class SettingsMenu
         return OracleWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + OracleWizardValue((OracleWizardStep)i, draft))).ToList();
     }
 
-    private string OracleWizardTitle => Crumb(FieldName(SettingsField.OracleAddConnection));
-
-    /// <summary>
-    /// The wizard: its steps in order, ESC one back (before the first: nothing written), a change from the summary back to
-    /// it. True when a setting changed: the offered list, for a connection saved and offered.
-    /// </summary>
-    private async Task<bool> AddOracleConnectionAsync(CancellationToken cancellationToken)
-    {
-        // The first page of the entries when there are any (2026-10-05, the user's ask), as the SQL wizard's.
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(OracleWizardPath(false), OracleWizardPath(true), path => OracleConfigFile.Load(path).Connections, c => c.Name);
-            var draft = new OracleDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(OracleWizardTitle, "connection", entries.Select(e => (e.Named.Name, e.Global)).ToList(), OracleWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(SqlWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    draft = OracleWizardDraftFrom(entries[picked].Named, entries[picked].Global);
-                }
-            }
-
-            if (await RunOracleWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(SqlWizardCancelledNotice);
-                return false;
-            }
-        }
-    }
+    private string OracleWizardTitle => Crumb(FieldName(SettingsField.OracleConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private OracleDraft OracleWizardDraftFrom(OracleNamedConnection named, bool global)
@@ -510,7 +472,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, OracleWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => OracleWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, OracleWizardDirty(draft), "connection", () => OracleWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -545,7 +507,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, OracleWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => OracleWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, OracleWizardDirty(draft), "connection", () => OracleWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;
@@ -562,7 +524,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>The summary's hidden-save row. Pinned.</summary>
-    public const string OracleWizardSaveHiddenRow = "Save, hidden from the model until you tick it in Oracle connections offered";
+    public const string OracleWizardSaveHiddenRow = "Save, hidden from the model until you offer it in Oracle connections";
 
     /// <summary>
     /// The draft tried as it stands, nothing written: a one-entry catalog of it, its password handed over as a plain

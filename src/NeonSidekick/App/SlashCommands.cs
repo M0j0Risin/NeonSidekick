@@ -427,7 +427,8 @@ public enum SlashCommand
     /// <c>/bench</c> (2026-09-28 as <c>/test</c>, the user's ask: LLMTester's tests run from here; <c>/bench</c> since 2026-11-26, with
     /// <c>/usage</c>'s Bench tab): <c>/bench &lt;id | reasoning | structured | long | all&gt;</c> runs them against the connected model
     /// (<see cref="Bench.BenchRunner"/>), a line per test and a table at the end, saved in the profile's <c>tests.json</c>;
-    /// <c>/bench history</c> opens the Bench tab at the recent runs, and a bare <c>/bench</c> lists the tests with their last verdicts.
+    /// a bare <c>/bench</c> lists the tests with their last verdicts, and <c>/usage bench</c> shows the saved runs (<c>/bench history</c> did until
+    /// 2026-11-27, the user's ask).
     /// Never in the conversation. Esc stops a run.
     /// </summary>
     Bench,
@@ -452,6 +453,13 @@ public enum SlashCommand
     /// (<c>Images.PastedCommand</c>). Bare or another word is the usage error. Not headless.
     /// </summary>
     Pasted,
+
+    /// <summary>
+    /// <c>/render view|thumbs|purge</c> (2026-11-27, the user's pick: <see cref="Pasted"/>'s three words): the <c>Render output folder</c>, where
+    /// the render tools save their pictures, in the picture viewer or the thumbnail browser, or emptied after a yes (<c>Render.RenderCommand</c>).
+    /// Bare or another word is the usage error. Not headless.
+    /// </summary>
+    Render,
 
     /// <summary>
     /// <c>/video &lt;path&gt;</c> (2026-11-12, the video-files plan): a video file from the working directory played where <c>Video files play in</c>
@@ -569,6 +577,7 @@ public static class SlashCommands
             new("/queue", "manage the queued messages"),
             new("/reasoning", "pick or set the reasoning effort"),
             new("/rename", "rename the current session"),
+            new(Render.RenderCommand.Word, "view, browse or purge rendered pictures"),   // 2026-11-27
             new("/sampling", "tune the model's sampling"),
             new("/server", "pick or set the LLM server"),
             new("/sessions", "restore, rename, export, purge sessions"),
@@ -691,7 +700,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/profile", "/prompts", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/profile", "/prompts", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -739,6 +748,7 @@ public static class SlashCommands
             "/new" => SlashCommand.New,
             "/splash" => SlashCommand.Splash,
             Images.PastedCommand.Word => SlashCommand.Pasted,
+            Render.RenderCommand.Word => SlashCommand.Render,
             "/rewind" => SlashCommand.Rewind,
             "/undo" => SlashCommand.Undo,
             "/theme" => SlashCommand.Theme,
@@ -896,6 +906,7 @@ public static class SlashCommands
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Rewind or SlashCommand.Undo
         or SlashCommand.Log or SlashCommand.Process or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi
         or SlashCommand.Splash or SlashCommand.Pasted   // 2026-10-18: view|thumbs|purge
+        or SlashCommand.Render   // 2026-11-27: view|thumbs|purge
         or SlashCommand.Usage   // 2026-11-01: /usage context opens the pane on its Context tab
         or SlashCommand.Update;   // 2026-11-04, self-update: notes, rollback, cancel
 }

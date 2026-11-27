@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>UNC add/edit share</c> (2026-09-30, the SQL wizard's walk for <c>unc.json</c>): one page per choice — which file, the name, the
+/// The wizard behind Edit in <c>UNC shares</c> (the <c>UNC add/edit share</c> row until 2026-11-27; 2026-09-30, the SQL wizard's walk for <c>unc.json</c>): one page per choice — which file, the name, the
 /// path, the sign-in, the account, where its password is kept, the password (masked), the access, the description — every row
 /// of the draft on each page, the current one marked, the question in the caption; then a summary that tests the unsaved draft
 /// (its root listed under its account, nothing written there or here) and saves it (<see cref="UncConfigFile.AddShare"/>, the
@@ -15,8 +15,6 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The value column of the <c>UNC add share</c> action row. Pinned.</summary>
-    public const string UncAddShareLabel = "Enter to start share wizard";
 
     /// <summary>The wizard's rows, one per <see cref="UncWizardStep"/> before the summary, in its order. Pinned.</summary>
     public static readonly IReadOnlyList<string> UncWizardLabels =
@@ -50,7 +48,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<string> UncWizardAccessRows =
         ["read       search and read only (the default)", "readwrite  also write, move and delete — permanently, while UNC writes is on"];
 
-    public const string UncWizardSaveHiddenRow = "Save, hidden from the model until you tick it in UNC shares offered";
+    public const string UncWizardSaveHiddenRow = "Save, hidden from the model until you offer it in UNC shares";
     public const string UncWizardTestRow = "Test the share";
     public const string UncWizardPathRequired = "A path is required.";
     public const string UncWizardCancelledNotice = "No share added.";
@@ -176,46 +174,7 @@ internal sealed partial class SettingsMenu
         return UncWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + UncWizardValue((UncWizardStep)i, draft))).ToList();
     }
 
-    private string UncWizardTitle => Crumb(FieldName(SettingsField.UncAddShare));
-
-    /// <summary>
-    /// The wizard: its steps in order, ESC one back (before the first: nothing written), a change from the summary back to it (by
-    /// the step the draft still lacks, when the change asks for one — a sign-in that now takes a password). True when a setting
-    /// changed: the offered list, for a share saved and offered.
-    /// </summary>
-    private async Task<bool> AddUncShareAsync(CancellationToken cancellationToken)
-    {
-        // The first page of the entries when there are any (2026-10-05, the user's ask), as the SQL wizard's.
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(UncWizardPath(false), UncWizardPath(true), path => UncConfigFile.Load(path).Shares, c => c.Name);
-            var draft = new UncDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(UncWizardTitle, "share", entries.Select(e => (e.Named.Name, e.Global)).ToList(), UncWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(UncWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    draft = UncWizardDraftFrom(entries[picked].Named, entries[picked].Global);
-                }
-            }
-
-            if (await RunUncWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(UncWizardCancelledNotice);
-                return false;
-            }
-        }
-    }
+    private string UncWizardTitle => Crumb(FieldName(SettingsField.UncSharesOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, under runas its stored password read.</summary>
     private UncDraft UncWizardDraftFrom(UncNamedShare named, bool global)
@@ -537,7 +496,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, UncWizardDirty(draft), "share", UncWizardCancelledNotice, () => UncWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, UncWizardDirty(draft), "share", () => UncWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -572,7 +531,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, UncWizardDirty(draft), "share", UncWizardCancelledNotice, () => UncWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, UncWizardDirty(draft), "share", () => UncWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

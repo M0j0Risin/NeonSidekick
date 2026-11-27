@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>MySQL add/edit connection</c> (2026-09-30), the <c>Oracle add connection</c> wizard's shape over <c>mysql.json</c>: one page per
+/// The wizard behind Edit in <c>MySQL connections</c> (the <c>MySQL add/edit connection</c> row until 2026-11-27; 2026-09-30), the <c>Oracle add connection</c> wizard's shape over <c>mysql.json</c>: one page per
 /// choice — which file, the name, the host, the port, the database, the user, where its password is kept, the password (masked),
 /// the TLS mode, the connect timeout, the access (2026-10-05: read, or readwrite for <c>mysql_execute</c>), the description — then a summary that tests the unsaved draft (who it signs in as, the
 /// server and its version, and a warning when <c>SHOW GRANTS</c> says the account could change data: the tools never will, but a
@@ -28,7 +28,7 @@ internal sealed partial class SettingsMenu
     public const string MySqlWizardTlsQuestion = "Encryption of the connection.";
     public const string MySqlWizardHostRequired = "A host is required.";
     public const string MySqlWizardDatabaseRequired = "A database is required: the connection reaches that one alone.";
-    public const string MySqlWizardSaveHiddenRow = "Save, hidden from the model until you tick it in MySQL connections offered";
+    public const string MySqlWizardSaveHiddenRow = "Save, hidden from the model until you offer it in MySQL connections";
 
     public static string MySqlWizardPortError(string typed) => $"'{typed}' is not a port (1 to 65535).";
 
@@ -146,42 +146,7 @@ internal sealed partial class SettingsMenu
         return MySqlWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + MySqlWizardValue((MySqlWizardStep)i, draft))).ToList();
     }
 
-    private string MySqlWizardTitle => Crumb(FieldName(SettingsField.MySqlAddConnection));
-
-    /// <summary>The wizard: its steps in order, ESC one back (before the first: nothing written), a change from the summary back to it. True when a setting changed.</summary>
-    private async Task<bool> AddMySqlConnectionAsync(CancellationToken cancellationToken)
-    {
-        // The first page of the entries when there are any (2026-10-05, the user's ask), as the SQL wizard's.
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(MySqlWizardPath(false), MySqlWizardPath(true), path => MySqlConfigFile.Load(path).Connections, c => c.Name);
-            var draft = new MySqlDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(MySqlWizardTitle, "connection", entries.Select(e => (e.Named.Name, e.Global)).ToList(), MySqlWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(SqlWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    draft = MySqlWizardDraftFrom(entries[picked].Named, entries[picked].Global);
-                }
-            }
-
-            if (await RunMySqlWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(SqlWizardCancelledNotice);
-                return false;
-            }
-        }
-    }
+    private string MySqlWizardTitle => Crumb(FieldName(SettingsField.MySqlConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private MySqlDraft MySqlWizardDraftFrom(MySqlNamedConnection named, bool global)
@@ -513,7 +478,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, MySqlWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => MySqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, MySqlWizardDirty(draft), "connection", () => MySqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -548,7 +513,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, MySqlWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => MySqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, MySqlWizardDirty(draft), "connection", () => MySqlWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

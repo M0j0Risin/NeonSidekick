@@ -991,7 +991,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.LlmCompactShowSummary, SettingsField.GitLibEmail, SettingsField.GitLibName, SettingsField.FileBrowserMode, SettingsField.ToolbarItems, SettingsField.ShellPolice,
                 SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount,
                 SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete,
-                SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.SqlConnectionsProfile, SettingsField.SqlConnectionsGlobal, SettingsField.SqlPercentMention, SettingsField.SqlConnectionsOffered, SettingsField.SqlAddConnection, SettingsField.Theme,
+                SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.SqlPercentMention, SettingsField.SqlConnectionsOffered, SettingsField.Theme,
                 SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyOutputFolder, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyTest, SettingsField.ImageEditor, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyCaretMention, SettingsField.ComfyPictureStrip,
                 SettingsField.ReflectionYieldsToTurns,
                 SettingsField.BotChatImageMode, SettingsField.BotChatImageAsync,   // BotChatImages and BotChatTxt2ImgWorkflow until later on 2026-10-04
@@ -1025,27 +1025,18 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.ClaudeCodeServer,   // 2026-09-30, the Claude Code server
                 SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed,   // 2026-09-30, the Oracle tab's ten
                 SettingsField.OracleConnectionsOffered,
-                SettingsField.OracleAddConnection,
                 SettingsField.OraclePercentMention,
                 SettingsField.OracleQueryMaxRows,
                 SettingsField.OracleQueryTimeoutSeconds,
-                SettingsField.OracleConnectionsProfile,
-                SettingsField.OracleConnectionsGlobal,
                 SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed,   // later on 2026-09-30, the MySQL tab's ten
                 SettingsField.MySqlConnectionsOffered,
-                SettingsField.MySqlAddConnection,
                 SettingsField.MySqlPercentMention,
                 SettingsField.MySqlQueryMaxRows,
                 SettingsField.MySqlQueryTimeoutSeconds,
-                SettingsField.MySqlConnectionsProfile,
-                SettingsField.MySqlConnectionsGlobal,
                 SettingsField.UncTools,
                 SettingsField.UncWrites,
                 SettingsField.UncSharesOffered,
-                SettingsField.UncAddShare,
                 SettingsField.UncStarMention,
-                SettingsField.UncSharesProfile,
-                SettingsField.UncSharesGlobal,
                 SettingsField.EmbeddedVramOnly,
                 SettingsField.MenuMaxHeight,
                 SettingsField.ProjectFile,   // 2026-10-01, the /skills Project tab's toggle as an Options row
@@ -1065,7 +1056,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.PdfEngine,   // later still on 2026-10-03, /tools' Print tab's last row: what makes a PDF
                 SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes,   // later still on 2026-10-03, the LLM tab after the compact rows: the picture budget
                 SettingsField.OpenAIApi, SettingsField.OpenAIApiKey, SettingsField.OpenAIApiMaxTokens, SettingsField.OpenAIApiOrganization, SettingsField.OpenAIApiProject,   // later still on 2026-10-03, /settings' OpenAI tab
-                SettingsField.BotChatLimitedTools, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenOutputFolder, SettingsField.ScreenKeepInSessions, SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqliteAddDatabase, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds, SettingsField.SqliteDatabasesProfile, SettingsField.SqliteDatabasesGlobal, SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresAddConnection, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds, SettingsField.PostgresConnectionsProfile, SettingsField.PostgresConnectionsGlobal,   // 2026-10-04, the Botchat tab
+                SettingsField.BotChatLimitedTools, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenOutputFolder, SettingsField.ScreenKeepInSessions, SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds, SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds,   // 2026-10-04, the Botchat tab
                 SettingsField.BotChatLimitedComfyWorkflows,   // later on 2026-10-04, the Botchat ComfyUI rows (its BotChatComfy switch retired 2026-10-27, as BotChatSkills was above)
                 SettingsField.DiffCollapseCount,   // later still on 2026-10-04, /tools' Options tab under Diff max lines: the diff's fold
                 SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditOutputFolder,   // later still on 2026-10-04, /tools' Files tab: image_edit's defaults
@@ -1098,8 +1089,8 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.WebUiReach,
                 SettingsField.WebUiCommands,           // later on 2026-10-14, under the reach: commands from the page
                 SettingsField.WebUiConnectionDetails,  // later on 2026-10-14: the % and * notes in the page's dropdown
-                SettingsField.EventLogTools, SettingsField.EventLogComputersOffered, SettingsField.EventLogAddComputer,   // 2026-10-15: the event logs
-                SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit, SettingsField.EventLogComputersProfile, SettingsField.EventLogComputersGlobal,
+                SettingsField.EventLogTools, SettingsField.EventLogComputersOffered,   // 2026-10-15: the event logs
+                SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit,
                 SettingsField.WebUiHomeControls,       // 2026-10-15, the Tabs run under the chat controls since 2026-10-16: the Home tab acts
                 SettingsField.WebUiProfileTheme,       // 2026-10-15: the pages wear the profile's theme (the Tabs run's first since 2026-10-16)
                 SettingsField.WebUiChatControls,       // later on 2026-10-15: the Chat tab only while on (the Tabs run, under the theme)
@@ -1109,9 +1100,9 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.WebUiSignInMode,    // later on 2026-10-15: how /webui browser signs the default browser in (/tools › Core › Web; /settings › Client › Web UI as Web UI sign in mode since 2026-11-20)
                 // later still on 2026-10-15, the admin-tools plan: the four admin families together (Admin › Network, Services, Tasks, Directory; Network on Core until 2026-10-16)
                 SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts, SettingsField.NetworkCertificateStores,
-                SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered, SettingsField.ServiceAddComputer, SettingsField.ServiceComputersProfile, SettingsField.ServiceComputersGlobal,
-                SettingsField.TaskTools, SettingsField.TaskWrites, SettingsField.TaskComputersOffered, SettingsField.TaskAddComputer, SettingsField.TaskComputersProfile, SettingsField.TaskComputersGlobal,
-                SettingsField.DirectoryTools, SettingsField.DirectoryDomainsOffered, SettingsField.DirectoryAddDomain, SettingsField.DirectoryDomainsProfile, SettingsField.DirectoryDomainsGlobal,
+                SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered,
+                SettingsField.TaskTools, SettingsField.TaskWrites, SettingsField.TaskComputersOffered,
+                SettingsField.DirectoryTools, SettingsField.DirectoryDomainsOffered,
                 SettingsField.YouTubeOpenLinksIn,   // 2026-10-16, /tools › Apps › YouTube first under Playing: where a video goes
                 SettingsField.WebUiYouTubeControls, // 2026-10-16, Client › Web UI under the shopping controls: the Video tab only while on
                 SettingsField.ReflectionMode,       // later on 2026-10-16, /skills › Reflection, What it may change's first row: create-update or update-only
@@ -1131,8 +1122,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.MonitorTools,
                 // 2026-10-25, the DuckDB plan: its tab on /tools › Databases after SQLite
                 SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles,
-                SettingsField.DuckDbAddDatabase, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds,
-                SettingsField.DuckDbDatabasesProfile, SettingsField.DuckDbDatabasesGlobal,
+                SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds,
                 SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes,   // 2026-10-28, the checkpoints plan
                 SettingsField.WebUiHttpsAddress,   // 2026-10-31, /webui's HTTPS tab
                 SettingsField.GradientRules,   // 2026-11-01, the gradient rules
@@ -1151,6 +1141,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.McpKeepInSessions,   // 2026-11-21, MCP pictures not kept by default
                 SettingsField.ProjectSkills,   // 2026-11-23, a repo's own skills once trusted
                 SettingsField.AskRepeatGuard,   // 2026-11-24, the ask_user plan's repeat guard
+                SettingsField.RenderOutputFolder,   // 2026-11-27, the render tools' pictures in the images folder
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -6168,7 +6159,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Questions", "Limits"], SettingsMenu.ToolsMenuSections[0].Select(s => s.Title));
         Assert.Equal(["Web", "Browser", "Search", "Metasearch", "SearXNG (external)", "Downloads"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.WebTabTitle)].Select(s => s.Title));
         Assert.Equal(["Policy", "Guards", "Commands", "Scripts"], SettingsMenu.ToolsMenuSections[2].Select(s => s.Title));
-        Assert.Equal(["Access", "Connections", "Queries", "Files"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SqlTabTitle)].Select(s => s.Title));
+        Assert.Equal(["Access", "Connections", "Queries"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SqlTabTitle)].Select(s => s.Title));
         Assert.Equal(["Connection", "Search", "Playing"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].Select(s => s.Title));
         Assert.Equal(["Mentions", "Folding", "Diffs"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OptionsTabTitle)].Select(s => s.Title));
         Assert.Equal(["Sources", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));

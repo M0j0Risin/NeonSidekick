@@ -1226,6 +1226,7 @@ public sealed class AppSettings : IDisposable
         VideoFilesPlayIn = source.VideoFilesPlayIn,
         ImageEditOutputFolder = source.ImageEditOutputFolder,
         PastedImagesFolder = source.PastedImagesFolder,
+        RenderOutputFolder = source.RenderOutputFolder,
         GitLibDiffMaxLines = source.GitLibDiffMaxLines,
         GitLibLogMaxCommits = source.GitLibLogMaxCommits,
         GitLibTools = source.GitLibTools,

@@ -125,7 +125,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ### Pane keys
 
 * **In every list** ↑/↓ move, Enter or a double-click picks, Esc closes; key letters act at once.
-* **Where rows can be removed**, Del removes the highlighted one, asking where that list asks. So do the settings' lists: the Docker server match words, the Network host lists, the *Advisor list*, your own advisor templates.
+* **Where rows can be removed**, Del removes the highlighted one, asking where that list asks. So do the settings' lists: the Docker server match words, the Network host lists, the connection lists, the *Advisor list*, your own advisor templates.
 
 | Pane | Keys |
 |---|---|
@@ -176,6 +176,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Files › Video | `p` *Video files play in* |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
+| The connection lists (*SQL connections* … *UNC shares*, *Event log computers*, *Service computers*, *Task computers*, *Directory domains*) | Space offers or hides · `a` all · `n` none · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
 | A ComfyUI workflow's LoRAs page | Enter strength · Space on/off · `t` trigger words · Del removes · Esc back |
 | A ComfyUI test or check under way | Esc cancels it |
 | A wizard's summary, a ComfyUI workflow's Edit | Enter on a row changes it, the cursor coming back to it · Esc or Cancel with unsaved changes asks: Save (offered or hidden as it was), Discard or Keep editing · Cancel on a new one asks first |
@@ -332,14 +333,14 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 ## Commands typed during a reply
 
 * **Open their pane over the reply:**
-  * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/bench history`, `/keycheck`, `/tree`, `/vault`, `/browse`
+  * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/browse`
   * Settings: `/settings`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
   * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/shopping`, `/browser list`, `/camera list`, `/ha states`, `/process`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
-  * Pictures: `/view <path>` (and `--thumbs`), and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted` or `/ha stills`
+  * Pictures: `/view <path>` (and `--thumbs`), and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
   * The reply's settings: `/reasoning <level>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
   * Others: `/update notes` and `cancel`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitor list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
 * **Stop the reply first:** `/clear`, `/new`, `/splash`, `/rewind`, `/undo` (`/undo purge` waits instead), `/exit`
@@ -500,7 +501,7 @@ What every window shares:
 
 ### The picture viewer
 
-* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder>` (following new pictures), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
+* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder>` (following new pictures), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
 * With no window, `/view` draws in the transcript; a PDF goes to [the Browser window](#the-browser-window).
 
 | Key | Action |
@@ -526,7 +527,7 @@ A right-click in the viewer or the thumbnail browser.
 
 ### The thumbnail browser
 
-`/view <folder> --thumbs`, `/comfy thumbs` (🪟), `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs` and `/ha stills thumbs` show a folder's pictures, oldest first, new ones at the end.
+`/view <folder> --thumbs`, `/comfy thumbs` (🪟), `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs` and `/ha stills thumbs` show a folder's pictures, oldest first, new ones at the end.
 
 | Key | Action |
 |---|---|

@@ -23,7 +23,7 @@ public sealed record SqlCatalog(IReadOnlyList<SqlNamedConnection> Connections, I
     public static readonly SqlCatalog Empty = new([], []);
 
     /// <summary>
-    /// The catalog narrowed to the connections a profile offers (later on 2026-09-23, <c>SQL connections offered</c>):
+    /// The catalog narrowed to the connections a profile offers (later on 2026-09-23, <c>SQL connections</c>):
     /// only those whose name is in <paramref name="names"/> (case-insensitive), in file order, <see cref="Hidden"/> counting
     /// the rest. Null offers none, as an empty list does (2026-10-01, the user's call: nothing is offered until ticked; until
     /// then null was "not narrowed", every connection). The problems are kept. Pure.
@@ -150,7 +150,7 @@ public sealed class SqlConfigFile
         "  // },\n" +
         "  //\n" +
         "  // Windows sign-in as another account (auth runas: runas /netonly's way, remote servers only), the password in\n" +
-        "  // Windows Credential Manager as NeonSidekick/sql/<name> — set it in SQL add/edit connection's Password row on /tools › Databases › SQL,\n" +
+        "  // Windows Credential Manager as NeonSidekick/sql/<name> — set it with Edit in SQL connections (its Password row) on /tools › Databases › SQL,\n" +
         "  // or: cmdkey /generic:NeonSidekick/sql/reports-admin /user:CONTOSO\\svc-reader /pass\n" +
         "  // \"reports-admin\": {\n" +
         "  //   \"server\": \"sqlhost01.example.com,1453\", \"database\": \"Reports\",\n" +

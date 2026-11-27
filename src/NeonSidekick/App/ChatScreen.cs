@@ -3495,11 +3495,11 @@ internal sealed partial class ChatScreen
     /// <para>Since 2026-11-27 the Context tab is the first and <c>/usage</c> and <c>/usage context</c> both open it: <paramref name="contextOnly"/>
     /// (the typed <c>context</c>) prints the breakdown alone without the pane, where a bare <c>/usage</c> prints the breakdown, the trend, the
     /// scopes and the records. The pane ignores it.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, int? initialLine = null, bool contextOnly = false)
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false)
     {
         if (_pane.Enabled)
         {
-            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken, initialLine).ConfigureAwait(false);
+            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -6221,7 +6221,7 @@ internal sealed partial class ChatScreen
                 return Office.DocxCommand.Complete(argText);
 
             case SlashCommand.Bench:
-                // The test ids, the group words, all and history (2026-09-28): one word, nothing after it.
+                // The test ids, the group words and all (2026-09-28): one word, nothing after it.
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(BenchChoices(), argText);
 
             case SlashCommand.Loop:
@@ -6320,6 +6320,9 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Pasted:
                 return Images.PastedCommand.Complete(argText);
+
+            case SlashCommand.Render:
+                return global::NeonSidekick.Render.RenderCommand.Complete(argText);
 
             case SlashCommand.Screen:
                 // The words, then the monitors after monitor: and the windows after window: (2026-10-04, the user's report).
@@ -7480,7 +7483,7 @@ internal sealed partial class ChatScreen
         var tools = new List<AIFunction> { new ViewImageTool(files, effective, images), new ImageInfoTool(files, effective, images), new ImageEditTool(files, effective, images) };
         if (rendering is not null)
         {
-            tools.AddRange([new RenderPictureTool(files, rendering, images), new RenderChartTool(files, rendering, images), new RenderCollageTool(files, rendering, images)]);
+            tools.AddRange([new RenderPictureTool(files, rendering, images, effective), new RenderChartTool(files, rendering, images, effective), new RenderCollageTool(files, rendering, images, effective)]);
         }
 
         if (splashDirectory is not null)
@@ -11845,6 +11848,7 @@ internal sealed partial class ChatScreen
     public const string CameraFolderLabel = "Camera output folder";
     public const string ScreenFolderLabel = "Screen output folder";
     public const string PastedFolderLabel = "Pasted images folder";
+    public const string RenderFolderLabel = "Render output folder";
     public const string SplashFolderLabel = "splash pictures folder";
     public const string HomeStillsFolderLabel = "Home Assistant stills folder";
 
@@ -15569,6 +15573,10 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Pasted:
                 await HandlePastedAsync(args, cancellationToken).ConfigureAwait(false);
+                return false;
+
+            case SlashCommand.Render:
+                await HandleRenderAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Splash:

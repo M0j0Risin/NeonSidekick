@@ -13,18 +13,18 @@ namespace NeonSidekick.Render;
 public static class RenderText
 {
     public const string PictureDescription =
-        "Draws a picture and saves it as a PNG in the working directory: a diagram from Mermaid text (flowchart, sequence, class, state, " +
+        "Draws a picture and saves it as a PNG in the user's images folder (the result gives its full path): a diagram from Mermaid text (flowchart, sequence, class, state, " +
         "timeline, mind map, gantt, pie…), or your own SVG or HTML (a poster, card, logo, icon, or anything with text laid out). Give exactly one " +
         "of mermaid, svg or html. Scripts don't run and nothing is fetched from the web: inline everything, and use pictures only from the " +
         "working directory by name. The picture comes back so you can look at it and fix it. This is the way to draw: never write a script for it.";
 
     public const string ChartDescription =
-        "Draws a bar, line or pie chart as a PNG in the working directory from a table: data (CSV text, or a JSON array of objects or of arrays) " +
+        "Draws a bar, line or pie chart from a table and saves it as a PNG in the user's images folder (the result gives its full path): data (CSV text, or a JSON array of objects or of arrays) " +
         "or from (a .csv, .tsv or .json file there; save a database query to one first with the query tool's to). x names the label column, y " +
         "the number columns, one series each. The chart comes back so you can look at it. This is the way to chart: never write a script for it.";
 
     public const string CollageDescription =
-        "Lays pictures out in a grid on one picture, with optional captions and a title, and saves it as a JPEG (or PNG) in the working directory. " +
+        "Lays pictures out in a grid on one picture, with optional captions and a title, and saves it as a JPEG (or PNG) in the user's images folder (the result gives its full path). " +
         "Give paths (pictures in the working directory, or full paths of saved pictures), or a folder and a pattern. The collage comes back so " +
         "you can look at it.";
 
@@ -40,9 +40,6 @@ public static class RenderText
 
     /// <summary><c>pattern</c> sent with <c>paths</c> (2026-11-17, #108): it filters a folder only.</summary>
     public const string PatternNeedsFolder = "Error: pattern goes with folder; with paths, name each picture.";
-
-    /// <summary><c>overwrite</c> sent without <c>to</c> (2026-11-17, #193).</summary>
-    public const string OverwriteNeedsTo = "Error: overwrite goes with to; without to the picture gets a new numbered name, never over a file.";
 
     /// <summary>No browser to draw with, per OS as <c>PdfText</c> words it (2026-11-17, #92): a configured path not found is named.</summary>
     public static string NoBrowser(string browser) =>
@@ -61,8 +58,6 @@ public static class RenderText
     /// <summary>A ground that is no color (2026-11-17, #210: what the one parser takes).</summary>
     public static string BadBackground(string raw) =>
         $"Error: background '{ArgumentText.Echo(raw)}' is not a color; give white, black, transparent, #rgb, #rrggbb, #rrggbbaa or a color name.";
-
-    public static string BadExtension(string to, string allowed) => $"Error: '{ArgumentText.Echo(to)}' must end in {allowed}.";
 
     public static string MermaidError(string message) => $"Error: Mermaid couldn't read the diagram: {message}. Fix the text and try again.";
 
@@ -164,9 +159,9 @@ public static class RenderText
     /// The answer: where it went and its size, and the notes after. A page past <see cref="BrowserPictureRenderer.MaxPixels"/> tall is cut at
     /// the bottom (<paramref name="cut"/>), one wider than it was laid out at the right (<paramref name="wide"/>, 2026-11-17, #2, #105).
     /// </summary>
-    public static string Written(string relative, int width, int height, long bytes, bool cut, bool wide = false)
+    public static string Written(string path, int width, int height, long bytes, bool cut, bool wide = false)
     {
-        string text = string.Create(CultureInfo.InvariantCulture, $"Drew {relative}: {width}×{height} pixels, {Files.FileText.Size(bytes)}.");
+        string text = string.Create(CultureInfo.InvariantCulture, $"Drew {path}: {width}×{height} pixels, {Files.FileText.Size(bytes)}.");
         if (!cut && !wide)
         {
             return text;

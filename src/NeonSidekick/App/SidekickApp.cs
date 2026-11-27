@@ -1718,6 +1718,12 @@ public sealed partial class SidekickApp
                     continue;
                 }
 
+                if (LineParse(text) is (SlashCommand.Render, _))
+                {
+                    await HeadlessLineAsync("[error] " + Render.RenderCommand.NeedsScreen).ConfigureAwait(false);
+                    continue;
+                }
+
                 // /clear, /new and /splash are one act here — there is no screen to keep, wipe or draw a picture on — under their own lines.
                 bool isClear = !messageLine && (text.Equals("/clear", StringComparison.OrdinalIgnoreCase) || text.Equals("/splash", StringComparison.OrdinalIgnoreCase));
                 if (isClear || (!messageLine && text.Equals("/new", StringComparison.OrdinalIgnoreCase)))
@@ -2160,7 +2166,7 @@ public sealed partial class SidekickApp
                     continue;
                 }
 
-                // /bench (2026-09-28): ahead of the server check, since the listing and the saved runs need no LLM; a run refuses without one.
+                // /bench (2026-09-28): ahead of the server check, since the listing needs no LLM; a run refuses without one.
                 if (LineParse(text) is (SlashCommand.Bench, var testArgs))
                 {
                     await HeadlessBenchAsync(session, testArgs, ForgetConversationAsync, cancellationToken).ConfigureAwait(false);
@@ -3310,7 +3316,7 @@ public sealed partial class SidekickApp
     }
 
     /// <summary>
-    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing, the saved runs, or a run with a <c>[notice]</c>
+    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing or a run with a <c>[notice]</c>
     /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
     /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
     /// </summary>
@@ -3324,13 +3330,6 @@ public sealed partial class SidekickApp
             var latest = model is null ? new Dictionary<string, (Bench.BenchResult, DateTimeOffset)>()
                 : level is null ? history.Latest(model) : history.Latest(model, level);
             await HeadlessLineAsync(Bench.BenchText.Listing(latest, model, level)).ConfigureAwait(false);
-            return;
-        }
-
-        if (args.Equals(Bench.BenchCatalog.HistoryWord, StringComparison.OrdinalIgnoreCase))
-        {
-            var runs = history.Runs();
-            await HeadlessLineAsync(runs.Count == 0 ? "[notice] " + Bench.BenchText.NoRuns : Bench.BenchText.History(runs, history.FilePath)).ConfigureAwait(false);
             return;
         }
 

@@ -522,23 +522,12 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains(SidekickApp.HeadlessNoAssistantReply, output);
     }
 
-    /// <summary>Headless <c>/bench history</c> (2026-11-27): no pane there, so the markdown list as before; with nothing saved, the notice.</summary>
+    /// <summary>Headless <c>/bench history</c> is gone with the screen's (2026-11-27, the user's ask): an unknown test, needing no server.</summary>
     [Fact]
-    public async Task Headless_BenchHistory_ListsTheRuns_OrSaysNoneAreSaved()
+    public async Task Headless_BenchHistory_IsAnUnknownTest()
     {
-        string none = await Headless("/bench history\n");
-        Assert.Contains("[notice] " + NeonSidekick.Bench.BenchText.NoRuns, none);
-
-        var history = new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory);
-        history.Append(new NeonSidekick.Bench.BenchRun
-        {
-            At = DateTimeOffset.UnixEpoch,
-            Model = "llama",
-            Results = [new NeonSidekick.Bench.BenchResult { Test = "grid", Verdict = NeonSidekick.Bench.BenchVerdict.Fail, Reason = "no" }],
-        });
-        string listed = await Headless("/bench history\n");
-        Assert.Contains("1 run saved in ", listed);
-        Assert.Contains("✗grid", listed);
+        string output = await Headless("/bench history\n", exitCode: SidekickApp.HeadlessFailedExitCode);
+        Assert.Contains("[error] " + NeonSidekick.Bench.BenchText.UnknownTest("history"), output);
     }
 
     [Fact]
@@ -1681,7 +1670,7 @@ public partial class SidekickAppTests : IDisposable
 
         string output = await Headless("first\nsecond\n/compact the first question\nthird\n");
 
-        Assert.Contains("Neon: (🗜️ compacted: 11 messages → 9 · 300 → 20 tokens)", output);
+        Assert.Contains("Neon: (🗜️ compacted · messages 11 → 9 · tokens 300 → 20)", output);
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryRequest("the first question"), _chat.Requests[2][^1].Text);
         Assert.Equal(new[] { ChatRole.System, ChatRole.User, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool, ChatRole.User, ChatRole.Assistant, ChatRole.User }, _chat.Requests[3].Select(m => m.Role));
@@ -1701,7 +1690,7 @@ public partial class SidekickAppTests : IDisposable
 
         string output = await Headless("first\nsecond\n/compact\nthird\n");
 
-        Assert.Contains("Neon: (🗜️ compacted: 11 messages → 9 · 300 → 20 tokens)" + Environment.NewLine + "[notice] A summary." + Environment.NewLine + "[notice] Of two lines." + Environment.NewLine + "[notice] (🗜️ 6 messages protected at the start)" + Environment.NewLine + "[notice] (🗜️ 2 messages protected at the end)" + Environment.NewLine, output);
+        Assert.Contains("Neon: (🗜️ compacted · messages 11 → 9 · tokens 300 → 20)" + Environment.NewLine + "[notice] A summary." + Environment.NewLine + "[notice] Of two lines." + Environment.NewLine + "[notice] (🗜️ 6 messages protected at the start)" + Environment.NewLine + "[notice] (🗜️ 2 messages protected at the end)" + Environment.NewLine, output);
     }
 
     /// <summary>
@@ -1757,7 +1746,7 @@ public partial class SidekickAppTests : IDisposable
 
         string output = await Headless("first\nsecond\nthird\n");
 
-        Assert.Contains("[notice] (🗜️ auto-compacted at 25%: 11 messages → 9 · 30 → 4 tokens)", output);
+        Assert.Contains("[notice] (🗜️ auto-compacted at 25% · messages 11 → 9 · tokens 30 → 4)", output);
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryInstruction, _chat.Requests[2][0].Text);
     }
@@ -1881,8 +1870,8 @@ public partial class SidekickAppTests : IDisposable
 
         string output = await Headless("first\nsecond\n");
 
-        Assert.Contains("[notice] (🗜️ auto-compacted at 73%: ", output);
-        Assert.Contains(" · 40 → 3 tokens)", output);
+        Assert.Contains("[notice] (🗜️ auto-compacted at 73% · ", output);
+        Assert.Contains(" · tokens 40 → 3)", output);
         Assert.Contains("read it", output);
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(ConversationCompactor.SummaryPreamble + "The user said first.", _chat.Requests[3][1].Text);

@@ -237,14 +237,19 @@ public sealed class DatabaseConnectionFilesTests : IDisposable
         Assert.Equal(ComputerText.CredentialOutsidePrefix(MySqlConnectionConfig.CredentialPrefix), Assert.Single(loaded.Problems).Reason);
     }
 
-    /// <summary>N12: a credential an entry of either file still reads is in use, so a rename does not delete it.</summary>
+    /// <summary>
+    /// N12: a credential an entry of either file still reads is in use, so a rename does not delete it. Since 2026-11-27 the check reads every
+    /// family's file raw (<see cref="ConnectionsFileEdit.CredentialTargets"/>); the manager tests walk the whole check.
+    /// </summary>
     [Fact]
     public void ACredentialAnotherFileStillReads_IsInUse()
     {
         File.WriteAllText(MySqlHome, """{ "connections": { "prod": { "host": "h", "database": "d", "user": "u", "passwordStore": "credman" } } }""");
         File.WriteAllText(MySqlProfile, MySqlConfigFile.EmptyText);
-        Assert.True(SettingsMenu.CredentialInUse(MySqlConfigFile.Family, "NeonSidekick/mysql/prod", MySqlProfile, MySqlHome));
-        Assert.False(SettingsMenu.CredentialInUse(MySqlConfigFile.Family, "NeonSidekick/mysql/gone", MySqlProfile, MySqlHome));
+        var targets = ConnectionsFileEdit.CredentialTargets(MySqlHome, "connections", MySqlConnectionConfig.CredentialPrefix).Entries.Select(e => e.Target).ToList();
+        Assert.Contains("NeonSidekick/mysql/prod", targets);
+        Assert.DoesNotContain("NeonSidekick/mysql/gone", targets);
+        Assert.Empty(ConnectionsFileEdit.CredentialTargets(MySqlProfile, "connections", MySqlConnectionConfig.CredentialPrefix).Entries);
     }
 
     /// <summary>N7: a choice page opens on the stored word whatever its case.</summary>

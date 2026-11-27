@@ -53,11 +53,13 @@ public static class CompactionText
     public const string CompactingLabel = "compacting";
 
     /// <summary>
-    /// <c>(🗜️ compacted: 38 messages → 7 · 41.2k → 3.1k tokens)</c> for a summary with a usage report,
-    /// <c>(🗜️ compacted: 38 messages → 7)</c> without one, <c>(✂️ compacted: 12 tool results pruned)</c> for
+    /// <c>(🗜️ compacted · messages 38 → 7 · tokens 41.2k → 3.1k)</c> for a summary with a usage report,
+    /// <c>(🗜️ compacted · messages 38 → 7)</c> without one, <c>(✂️ compacted · 12 tool results pruned)</c> for
     /// a prune (the scissors: nothing was summarised); <c>auto-compacted at 83%</c> in place of
     /// <c>compacted</c> when the threshold fired, and a summary that also stubbed the kept turns'
     /// results (the automatic compact) ends <c> · 12 tool results pruned</c> under the clamp still.
+    /// Dot-separated with each label before its figures since 2026-11-27 (the user's ask; was
+    /// <c>compacted: 38 messages → 7 · 41.2k → 3.1k tokens</c>).
     /// </summary>
     public static string Notice(ConversationCompactor.Result result, int? autoPercent)
     {
@@ -66,7 +68,7 @@ public static class CompactionText
     }
 
     /// <summary>
-    /// The mid-turn compact's second stage (2026-09-28): <c>(🗜️ compacted this turn at 91%: 24 messages → 5 · 60.1k → 1.2k tokens)</c>,
+    /// The mid-turn compact's second stage (2026-09-28): <c>(🗜️ compacted this turn at 91% · messages 24 → 5 · tokens 60.1k → 1.2k)</c>,
     /// this turn's earlier iterations having become a progress note. The first stage, the turns before this one, is
     /// <see cref="Notice"/>'s automatic line. Pinned.
     /// </summary>
@@ -87,10 +89,10 @@ public static class CompactionText
         }
         else
         {
-            body = result.MessagesBefore + " messages → " + result.MessagesAfter;
+            body = "messages " + result.MessagesBefore + " → " + result.MessagesAfter;
             if (result.Usage is { } usage)
             {
-                body += " · " + UsageText.CompactNumber(usage.Input) + " → " + UsageText.CompactNumber(usage.Output) + " tokens";
+                body += " · tokens " + UsageText.CompactNumber(usage.Input) + " → " + UsageText.CompactNumber(usage.Output);
             }
 
             if (result.Pruned + result.ArgumentsPruned > 0)
@@ -99,7 +101,7 @@ public static class CompactionText
             }
         }
 
-        return "(" + glyph + head + ": " + body + ")";
+        return "(" + glyph + head + " · " + body + ")";
     }
 
     /// <summary>

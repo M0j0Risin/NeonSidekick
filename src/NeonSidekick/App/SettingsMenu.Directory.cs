@@ -19,8 +19,6 @@ internal sealed partial class SettingsMenu
     /// <summary>This PC's joined domain (the screen sets it; null when not joined or off Windows).</summary>
     public Func<string?> JoinedDomain { get; set; } = () => null;
 
-    public const string DirectoryAddLabel = "Enter to start domain wizard";
-
     public static readonly IReadOnlyList<string> DirectoryWizardLabels = ["File", "Name", "Domain", "Server", "Base DN", "TLS", "Sign-in", "User", "Password store", "Password", "Detail", "Description"];
 
     public const string DirectoryWizardNameQuestion = "Its name: what the model passes as \"domain\".";
@@ -42,13 +40,6 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<string> DirectoryWizardDetailRows =
         ["redacted  phones, addresses and employee numbers left out (the default)", "full      every attribute the tools read, for the main chat"];
 
-    public static string DirectoryFileLabel(string path)
-    {
-        var (domains, problems) = DirectoryConfigFile.Load(path);
-        string count = domains.Count == 0 ? "(none)" : SqlText.Count(domains.Count, "domain");
-        return (problems.Count == 0 ? count : count + ", " + SqlText.Count(problems.Count, "problem")) + " · Enter edits ad.json";
-    }
-
     public static string DirectoryOfferedValue(IReadOnlyList<string>? offered, DirectoryCatalog loaded, bool joined)
     {
         ArgumentNullException.ThrowIfNull(loaded);
@@ -64,53 +55,6 @@ internal sealed partial class SettingsMenu
     }
 
     private DirectoryCatalog DirectoryLoaded() => DirectoryConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory, JoinedDomain());
-
-    /// <summary><c>Directory domains offered</c>: every domain, <c>current</c> first when joined; Enter or Space flips one until ESC.</summary>
-    private async Task<bool> EditDirectoryOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = DirectoryLoaded();
-            bool joined = JoinedDomain() is not null;
-            if (loaded.Domains.Count == 0)
-            {
-                Sink.Error(DirectoryText.NoDomainReason[..1].ToUpperInvariant() + DirectoryText.NoDomainReason[1..] + "; add one with " + FieldName(SettingsField.DirectoryAddDomain) + ".");
-                return changed;
-            }
-
-            var saved = _settings.Current.DirectoryDomainsOffered;
-            var on = loaded.Offered(saved, joined).Domains.Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var domains = loaded.Domains.Where(d => d.IsCurrent).Concat(ByName(loaded.Domains.Where(d => !d.IsCurrent), d => d.Name)).ToList();
-            int width = domains.Max(d => d.Name.Length) + 2;
-            var rows = domains.Select(d => Markup.Escape((on.Contains(d.Name) ? "[x] " : "[ ] ") + d.Name.PadRight(width)) + Theme.DimMarkup(DirectoryNote(d))).ToList();
-            var page = new MenuPage(Crumb(FieldName(SettingsField.DirectoryDomainsOffered)), rows, ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, domains.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = domains[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? domains.Select(d => d.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : domains.Select(d => d.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;
-            }
-
-            Apply(SettingsField.DirectoryDomainsOffered, d => d.DirectoryDomainsOffered = next);
-            changed = true;
-        }
-    }
 
     // ── The domain wizard ───────────────────────────────────────────────────
 
@@ -192,62 +136,6 @@ internal sealed partial class SettingsMenu
     {
         int width = DirectoryWizardLabels.Max(l => l.Length) + 2;
         return DirectoryWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + DirectoryWizardValue(i, draft))).ToList();
-    }
-
-    /// <summary><c>Directory add/edit domain</c>: the entries' first page, then the steps and the summary. True when a setting changed.</summary>
-    private async Task<bool> AddDirectoryDomainAsync(CancellationToken cancellationToken)
-    {
-        string title = Crumb(FieldName(SettingsField.DirectoryAddDomain));
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(DirectoryWizardPath(false), DirectoryWizardPath(true), path => DirectoryConfigFile.Load(path).Domains, d => d.Name);
-            // With no domain saved there is nothing to pick: straight to a new one, as the SQL wizard does (2026-10-15, the user's report:
-            // the pick page measured an empty list and the app crashed).
-            int picked = -1;
-            if (entries.Count > 0)
-            {
-                var rows = entries.Select(e => (e.Named.Name, e.Global)).ToList();
-                if (await ConnectionWizardPickAsync(title, "domain", rows, DirectoryWizardPath, cancellationToken).ConfigureAwait(false) is not { } chosen)
-                {
-                    Sink.Notice(DirectoryWizardCancelledNotice);
-                    return false;
-                }
-
-                picked = chosen;
-            }
-
-            var draft = new DirectoryDraft();
-            if (picked >= 0)
-            {
-                var named = entries[picked].Named;
-                draft = new DirectoryDraft
-                {
-                    Global = entries[picked].Global,
-                    Name = named.Name,
-                    Original = named.Name,
-                    OriginalTarget = named.Config.IsRunAs && named.Config.InCredentialManager && named.Config.Credential is null ? named.Config.CredentialTarget(named.Name) : null,
-                    Config = CloneEntry(named.Config, DirectoryJsonContext.Default.DirectoryDomainConfig, x => x.Password = null),
-                };
-                if (named.Config.IsRunAs)
-                {
-                    draft.Password = StoredPassword(DirectoryConfigFile.ResolvePassword(named));
-                    draft.PasswordKept = draft.Password.Length > 0;
-                }
-
-                draft.Opened = DirectoryWizardStamp(draft);
-            }
-
-            if (await RunDirectoryWizardAsync(draft, title, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(DirectoryWizardCancelledNotice);
-                return false;
-            }
-        }
     }
 
     private async Task<bool?> RunDirectoryWizardAsync(DirectoryDraft draft, string title, CancellationToken cancellationToken)
@@ -556,7 +444,7 @@ internal sealed partial class SettingsMenu
             var page = new MenuPage(title, rows, PickKeys) { Headings = ruled.Headings, Caption = DirectoryWizardSummaryCaption };
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, DirectoryWizardDirty(draft), "domain", DirectoryWizardCancelledNotice, () => DirectoryWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, DirectoryWizardDirty(draft), "domain", () => DirectoryWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -591,7 +479,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == 3)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, DirectoryWizardDirty(draft), "domain", DirectoryWizardCancelledNotice, () => DirectoryWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, DirectoryWizardDirty(draft), "domain", () => DirectoryWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

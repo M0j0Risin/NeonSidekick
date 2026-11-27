@@ -10,16 +10,17 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// What <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> share (2026-11-16, plan sharded-hugging-puppy #9): the picture's
-/// width, scale, ground and style read and held to their ranges, the draw through <see cref="PictureRendering"/>, and the save — at <c>to</c>
-/// (over a file only with <c>overwrite</c>, checked before anything is drawn), else the first free <c>diagram.png</c>, <c>diagram-2.png</c>… at
-/// the working directory's top, never over anything. The answer is always the picture fitted for the model beside the line
+/// width, scale, ground and style read and held to their ranges, the draw through <see cref="PictureRendering"/>, and the save — the first free
+/// <c>diagram.png</c>, <c>diagram-2.png</c>… in the profile's images folder under <c>Render output folder</c> (<c>render</c>), never over
+/// anything, off the Files tab and told to a private conversation by the images folder's own hook, as the camera's photos are (2026-11-27, the
+/// user's ask: no <c>to</c> or <c>overwrite</c> since; the working directory's top until then, and still its <c>render</c> folder where a
+/// tool has no images folder). The answer names the file's full path, which the picture tools take. The answer is always the picture fitted for the model beside the line
 /// (<see cref="ToolImageResult"/>), made from the bytes drawn: what reaches the model is the turn's picture budget's call, and the
 /// transcript's thumbnail reads it. <c>Image tools</c> rules them, offered while a browser is found (the turn's <c>Drawable</c>); not in plan
 /// mode. The model's text is held to <see cref="MaxChars"/> as it streams (<see cref="IArgumentCeiling"/>).
 /// </summary>
 public abstract class RenderTool : FileTool, IArgumentCeiling
 {
-    public const string ToArgument = "to";
     public const string WidthArgument = "width";
     public const string ScaleArgument = "scale";
     public const string BackgroundArgument = "background";
@@ -36,12 +37,22 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
 
     private static readonly string[] Styles = ["light", "dark"];
 
-    protected RenderTool(WorkingDirectory files, WorkingDirectory? images, PictureRendering rendering) : base(files, images)
+    private readonly Func<Settings.AppSettingsData>? _effective;
+
+    /// <param name="effective">The settings, read at each save for <c>Render output folder</c>; null reads its default.</param>
+    protected RenderTool(WorkingDirectory files, WorkingDirectory? images, PictureRendering rendering, Func<Settings.AppSettingsData>? effective = null) : base(files, images)
     {
         Rendering = rendering ?? throw new ArgumentNullException(nameof(rendering));
+        _effective = effective;
     }
 
     protected PictureRendering Rendering { get; }
+
+    /// <summary>Where the pictures are saved: the images folder, else the working directory.</summary>
+    protected WorkingDirectory SaveRoot => Images ?? Files;
+
+    /// <summary>The <c>Render output folder</c> setting as a folder under <see cref="SaveRoot"/> (<c>.</c> for its top), read now.</summary>
+    protected string RenderFolder => Camera.CameraCapture.OutputFolder(_effective?.Invoke().RenderOutputFolder ?? Settings.AppSettingsData.DefaultRenderOutputFolder);
 
     public int MaxArgumentChars => MaxChars;
 
@@ -124,31 +135,6 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
     }
 
     /// <summary>
-    /// <c>to</c> and <c>overwrite</c>: false with the refusal for an <c>overwrite</c> that is no boolean, or one sent without <c>to</c>
-    /// (2026-11-17, #193: an unnamed picture is never written over anything, so it would be ignored).
-    /// </summary>
-    protected static bool ReadTarget(AIFunctionArguments arguments, out string to, out bool overwrite, out string? error)
-    {
-        error = null;
-        to = ToolArguments.ReadString(arguments, ToArgument).Trim();
-        overwrite = false;
-        if (ReadOverwrite(arguments, out string raw) is not { } asked)
-        {
-            error = FileText.BadBoolean(OverwriteArgument, raw);
-            return false;
-        }
-
-        overwrite = asked;
-        if (overwrite && to.Length == 0)
-        {
-            error = RenderText.OverwriteNeedsTo;
-            return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
     /// The pictures a page names, read as the PDF tools read them (2026-11-17, #42, #46, #52, #165, #184): the working directory, or a full path
     /// in the profile's images folder; <see cref="ImageFile.MaxFileBytes"/> a picture and <see cref="PdfConverter.MaxInlineBytes"/> in all;
     /// what was left out is in <see cref="SandboxPictures.Missed"/> for the answer.
@@ -156,37 +142,12 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
     protected SandboxPictures Pictures() => new(Files, Files.Root, PdfConverter.MaxInlineBytes, Images);
 
     /// <summary>
-    /// The picture drawn and saved; the answer line (with <paramref name="notes"/> after it) and the picture, or the refusal. A named
-    /// <paramref name="to"/> must end in one of <paramref name="extensions"/> and is judged before anything is drawn (2026-11-17, #9: a write
-    /// the sandbox refuses, or a file there without <paramref name="overwrite"/>, cost a whole draw first); with none, <paramref name="stem"/>
-    /// plus the first extension, numbered as the camera's and the screenshots' are (#128).
+    /// The picture drawn and saved; the answer line (with <paramref name="notes"/> after it) and the picture, or the refusal. Saved as
+    /// <paramref name="stem"/> plus <paramref name="extension"/> in <see cref="RenderFolder"/>, numbered as the camera's and the screenshots' are
+    /// (#128), off the Files tab (2026-11-27, as <c>camera_capture</c>'s); the answer and the picture carry its full path.
     /// </summary>
-    protected async Task<object?> DrawAndSaveAsync(RenderJob job, string to, bool overwrite, string stem, IReadOnlyList<string> extensions, string notes, CancellationToken cancellationToken)
+    protected async Task<object?> DrawAndSaveAsync(RenderJob job, string stem, string extension, string notes, CancellationToken cancellationToken)
     {
-        if (to.Length > 0)
-        {
-            if (!extensions.Contains(Path.GetExtension(to), StringComparer.OrdinalIgnoreCase))
-            {
-                return RenderText.BadExtension(to, string.Join(" or ", extensions));
-            }
-
-            var outcome = FilesFor(to).Resolve(to, forWrite: true, out string full);
-            if (outcome != FileOutcome.Ok)
-            {
-                return FileText.Error(outcome, to, "write");
-            }
-
-            if (Directory.Exists(full))
-            {
-                return FileText.Error(FileOutcome.IsDirectory, to, "write");
-            }
-
-            if (!overwrite && File.Exists(full))
-            {
-                return FileText.Error(FileOutcome.Exists, to, "write");
-            }
-        }
-
         var drawn = await Rendering.RenderAsync(job, cancellationToken).ConfigureAwait(false);
         if (drawn.MermaidError is { } complaint)
         {
@@ -204,28 +165,20 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        WriteResult written;
-        if (to.Length > 0)
+        var root = SaveRoot;
+        string under = Camera.CameraCapture.Under(RenderFolder, stem);
+        var (written, failed) = MadeFiles.Unlisted(() => ImageOutput.WriteNumbered(root, under, extension, bytes));
+        if (failed is not null)
         {
-            written = FilesFor(to).WriteBytes(to, bytes, overwrite);
-            if (written.Outcome != FileOutcome.Ok)
-            {
-                return FileText.Error(written.Outcome, written.Relative, "write", written.Detail);
-            }
-        }
-        else
-        {
-            (written, string? failed) = ImageOutput.WriteNumbered(Files, stem, extensions[0], bytes);
-            if (failed is not null)
-            {
-                return failed;
-            }
+            return failed;
         }
 
+        string full = root.Resolve(written.Relative, forWrite: false, out string resolved) == FileOutcome.Ok ? resolved : written.Relative;
+
         // The model's copy from the bytes drawn (#199), not the file read back: a file changed meanwhile can't stand in for it.
-        string text = RenderText.Written(written.Relative, drawn.Width, drawn.Height, bytes.LongLength, drawn.Cut, drawn.Wide) + notes;
-        return ImageFile.TryLoad(bytes, written.Relative, out var image, out _) && image is not null
-            ? new ToolImageResult(text, [image with { Path = written.Relative }])
+        string text = RenderText.Written(full, drawn.Width, drawn.Height, bytes.LongLength, drawn.Cut, drawn.Wide) + notes;
+        return ImageFile.TryLoad(bytes, Path.GetFileName(full), out var image, out _) && image is not null
+            ? new ToolImageResult(text, [image with { Path = full }])
             : text;
     }
 

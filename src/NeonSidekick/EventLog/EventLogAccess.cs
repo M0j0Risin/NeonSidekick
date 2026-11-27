@@ -32,7 +32,7 @@ public sealed record EventLogSource(EventLogComputer Computer, EventLogTarget Ta
 
 /// <summary>
 /// The event logs' one way in (2026-10-15, the event-log plan), the tools' and <c>/eventlog</c>'s alike: the computer a call means among the
-/// ticked ones (<c>Event log computers offered</c>), the log (an alias resolved, the computer's <c>logs</c> checked; or an <c>.evtx</c> under
+/// ticked ones (<c>Event log computers</c>), the log (an alias resolved, the computer's <c>logs</c> checked; or an <c>.evtx</c> under
 /// the working directory, which needs no tick and takes <c>local</c>'s detail), the sign-in (a <c>runas</c> password resolved per call), and
 /// the read itself on a pool thread under a linked token — 30 s for this PC or a file, 60 s for a remote computer — with
 /// <see cref="Task.WaitAsync(CancellationToken)"/>, so a native call that will not end is abandoned rather than waited out. A reader
@@ -48,7 +48,7 @@ public sealed class EventLogAccess
 
     /// <param name="system">The reader; null where there is none (off Windows): every call says so.</param>
     /// <param name="loaded">Every computer the two files hold, <c>local</c> first, read afresh at each call.</param>
-    /// <param name="offered">The ticked names (<c>Event log computers offered</c>), read at each call.</param>
+    /// <param name="offered">The ticked names (<c>Event log computers</c>), read at each call.</param>
     /// <param name="files">The working directory an <c>.evtx</c> is found under.</param>
     /// <param name="time">The clock: the times a call names, the zone an answer shows, the scan's budget.</param>
     public EventLogAccess(IEventLogSystem? system, Func<EventLogCatalog> loaded, Func<IReadOnlyList<string>?> offered, WorkingDirectory files, TimeProvider time)

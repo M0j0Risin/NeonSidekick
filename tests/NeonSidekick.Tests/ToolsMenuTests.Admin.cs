@@ -28,8 +28,8 @@ public partial class ToolsMenuTests
             tested.Add((c, File.Exists(path)));
             return Task.FromResult((true, ServiceText.TestOk(c.Name, 120, 80)));
         };
-        OpenMenuRow(ToolsText.ServicesMenuTitle, SettingsField.ServiceAddComputer);
-        Push(Keys.Enter);                         // a new computer
+        OpenMenuRow(ToolsText.ServicesMenuTitle, SettingsField.ServiceComputersOffered);   // the list (2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New computer (the list opens on local, 2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("app01");
         Type("app01.corp.example");
@@ -46,7 +46,7 @@ public partial class ToolsMenuTests
         Type("app server");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -78,7 +78,8 @@ public partial class ToolsMenuTests
         string path = NeonSidekick.ActiveDirectory.DirectoryConfigFile.ProfilePath(_settings.ProfileDirectory);
         Assert.False(File.Exists(path));
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryAddDomain);
+        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryDomainsOffered);   // the list (2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New domain: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file: no "new or saved?" page before it
         Type("lab");
         Type("lab.example");
@@ -89,7 +90,7 @@ public partial class ToolsMenuTests
         Push(Keys.Enter);                         // redacted
         Type("the lab");
         Push(Keys.Down, Keys.Enter);              // Save, hidden from the model
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -107,9 +108,10 @@ public partial class ToolsMenuTests
     public async Task OnThePane_TheDirectoryWizard_WithNoDomainSaved_EscLeavesAndWritesNothing()
     {
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryAddDomain);
+        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryDomainsOffered);   // the list (2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New domain: the list first (2026-11-27)
         Push(Keys.Escape);                        // the file page: back out of the wizard
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -122,8 +124,8 @@ public partial class ToolsMenuTests
     {
         string path = TaskConfigFile.Family.ProfilePath(_settings.ProfileDirectory);
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.TasksMenuTitle, SettingsField.TaskAddComputer);
-        Push(Keys.Enter);                         // a new computer
+        OpenMenuRow(ToolsText.TasksMenuTitle, SettingsField.TaskComputersOffered);   // the list (2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New computer (the list opens on local, 2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("app02");
         Type(@"\\app02");                         // the leading backslashes dropped
@@ -133,7 +135,7 @@ public partial class ToolsMenuTests
         Push(Keys.Down, Keys.Enter);              // full
         Type("");
         Push(Keys.Down, Keys.Enter);              // Save, hidden from the model
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 

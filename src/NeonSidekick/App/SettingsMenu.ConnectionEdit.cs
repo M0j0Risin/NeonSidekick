@@ -8,17 +8,16 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// What the six connection wizards share for an edit (2026-10-05, the user's ask: "SQL add/edit connection", and its kin for
-/// Oracle, MySQL, PostgreSQL, SQLite and UNC — an existing entry picked and changed in the wizard rather than in the file). A
-/// first page lists <see cref="ConnectionWizardNewRow"/> and every entry of the profile's file and the home's, when there is
-/// any (none: the wizard opens on its File page as before); a pick opens the wizard's summary on that entry, prefilled (Enter
-/// on a row changes that one), its file fixed (the File row does nothing) and its stored password read into the draft, so a
-/// save writes the entry back in its place (<see cref="ConnectionsFileEdit.ReplaceConnection"/>) and the password through the
+/// What the connection wizards share for an edit (2026-10-05, the user's ask: "Edit in SQL connections", and its kin — an existing
+/// entry picked and changed in the wizard rather than in the file). Since 2026-11-27 each family's manager list
+/// (<see cref="EditConnectionsAsync"/>) starts them: <see cref="ConnectionWizardNewRow"/> a new one on its File page, an entry's Edit its
+/// summary, prefilled (Enter on a row changes that one), its file fixed (the File row does nothing) and its stored password read into the
+/// draft, so a save writes the entry back in its place (<see cref="ConnectionsFileEdit.ReplaceConnection"/>) and the password through the
 /// family's store as an add does — a renamed entry or a changed store included. A password that cannot be read is asked
-/// first. ESC on an edit's summary, or on a new one's File page, comes back to this list; ESC here ends the visit. An edit with unsaved
+/// first. ESC on an edit's summary, or on a new one's File page, goes back to where it came from. An edit with unsaved
 /// changes asks first at ESC and Cancel (2026-11-26, the user's ask: <see cref="ConnectionWizardLeaveAsync"/>), and a new one's Cancel asks a
 /// yes/no. Enter on a summary row comes back to that row (2026-11-26, the user's report: it jumped to a save row).
-/// An entry the loader refuses (a problem in it) is not listed: it is fixed in its file. The offered list follows a rename
+/// An entry the loader refuses (a problem in it) is the list's Skipped group: it is fixed in its file. The offered list follows a rename
 /// in its place (<see cref="ConnectionOfferedAfterSave"/>), and a Credential Manager entry under the old name's default
 /// target goes once the new one is written (<see cref="ForgetOldCredential"/>). Keys of an entry the wizard never asks
 /// (<c>credential</c>, MySQL's <c>allowPublicKeyRetrieval</c>) are carried through; the entry is written as its serialiser
@@ -26,8 +25,6 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The first page's caption. Pinned.</summary>
-    public const string ConnectionWizardPickQuestion = "Add a new one, or pick one to edit (an entry with a problem is fixed in its file).";
 
     /// <summary>The notice when an edit is cancelled from its summary. Pinned.</summary>
     public const string ConnectionWizardUnchangedNotice = "Nothing changed.";
@@ -40,10 +37,6 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The first page's first row: a new entry. Pinned.</summary>
     public static string ConnectionWizardNewRow(string noun) => "+ New " + noun;
-
-    /// <summary>An entry's row on the first page: its name padded to <paramref name="width"/>, then its file as the File page shows it. Pinned.</summary>
-    public static string ConnectionWizardEntryRow(string name, int width, bool global, string path) =>
-        name.PadRight(width) + "  " + SqlWizardFileRow(global, path);
 
     /// <summary>
     /// The offered list after a save (pure): <paramref name="original"/> (an edit's old name) and <paramref name="name"/> taken out,
@@ -90,14 +83,25 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The old Credential Manager entry of an edit removed (<paramref name="oldTarget"/>, set only for an entry under its name's
     /// default target) once the save has put the password elsewhere: another name, or the file store — unless an entry still reads it
-    /// (<paramref name="inUse"/>, 2026-10-24, the database review's N12: renaming the profile's <c>prod</c> deleted the default target the home's
-    /// <c>prod</c> still signed in with, for every profile).
+    /// (2026-10-24, the database review's N12: renaming the profile's <c>prod</c> deleted the default target the home's <c>prod</c> still
+    /// signed in with, for every profile). Since 2026-11-27 every wizard asks <see cref="TargetInUseAnywhere"/>, as the managers do: every
+    /// family's file in every profile, a refused entry and another family's custom <c>credential</c> included; a kept one is said.
     /// </summary>
-    private static void ForgetOldCredential(string? oldTarget, string? newTarget, Func<string, bool>? inUse = null)
+    private void ForgetOldCredential(string? oldTarget, string? newTarget)
     {
-        if (oldTarget is not null && !string.Equals(oldTarget, newTarget, StringComparison.OrdinalIgnoreCase) && inUse?.Invoke(oldTarget) != true)
+        if (oldTarget is null || (newTarget is not null && WindowsCredentials.SameCredentialItem(oldTarget, newTarget)))
+        {
+            return;
+        }
+
+        var use = TargetInUseAnywhere(oldTarget);
+        if (use.Free)
         {
             WindowsCredentials.DeleteGeneric(oldTarget);
+        }
+        else
+        {
+            Sink.Notice(ConnectionPasswordKeptNotice(oldTarget, use.Unreadable));
         }
     }
 
@@ -181,26 +185,8 @@ internal sealed partial class SettingsMenu
             Sink.Notice(storeNotice);
         }
 
-        ForgetOldCredential(originalTarget, config.NeedsPassword && config.InCredentialManager ? config.CredentialTarget(name) : null, target => CredentialInUse(family, target, path, otherPath));
+        ForgetOldCredential(originalTarget, config.NeedsPassword && config.InCredentialManager ? config.CredentialTarget(name) : null);
         return true;
-    }
-
-    /// <summary>Whether an entry of either file (usable or refused) still reads its password from <paramref name="target"/> (N12).</summary>
-    internal static bool CredentialInUse<TConfig, TNamed>(ConnectionFamily<TConfig, TNamed> family, string target, params string[] paths)
-        where TConfig : class, ISignInConfig
-        where TNamed : class, INamedConnection<TConfig>
-    {
-        foreach (string file in paths.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var (connections, problems) = family.Load(file);
-            var entries = connections.Select(c => (c.Name, c.Config)).Concat(problems.Where(p => p.Name is not null && p.Entry is TConfig).Select(p => (p.Name!, (TConfig)p.Entry!)));
-            if (entries.Any(e => e.Item2.InCredentialManager && string.Equals(e.Item2.CredentialTarget(e.Item1), target, StringComparison.OrdinalIgnoreCase)))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -269,7 +255,7 @@ internal sealed partial class SettingsMenu
     /// Save is <paramref name="save"/>, the family's save with the entry offered or hidden as it is now; a refused one (said) stays. A pane
     /// dismissed by a click off it, or the token, leaves without asking.
     /// </summary>
-    private async Task<WizardLeave> ConnectionWizardLeaveAsync(bool cancelRow, string? original, bool dirty, string noun, string cancelledNotice, Func<bool?> save, CancellationToken cancellationToken)
+    private async Task<WizardLeave> ConnectionWizardLeaveAsync(bool cancelRow, string? original, bool dirty, string noun, Func<bool?> save, CancellationToken cancellationToken)
     {
         bool Gone() => _pane.Dismissed || cancellationToken.IsCancellationRequested;
         if (original is null)
@@ -284,7 +270,7 @@ internal sealed partial class SettingsMenu
                 return WizardLeave.Kept;
             }
 
-            Sink.Notice(cancelledNotice);
+            Sink.Notice(ConnectionNoneAddedNotice(noun));   // the wizard's own constant until 2026-11-27; the list says it for a first page's ESC
             return WizardLeave.Left;
         }
 
@@ -315,37 +301,6 @@ internal sealed partial class SettingsMenu
         var copy = JsonSerializer.Deserialize(JsonSerializer.Serialize(config, info), info)!;
         dropPassword(copy);
         return copy;
-    }
-
-    /// <summary>
-    /// The entries the first page lists: the profile's file and the home's (when it is another file), each by its load, A to Z by
-    /// <paramref name="name"/> (2026-10-11, the user's ask, after the offered and password panes; <see cref="ByName"/> is stable, so
-    /// a name in both files lists the profile's first).
-    /// </summary>
-    private static List<(T Named, bool Global)> ConnectionWizardEntries<T>(string profilePath, string globalPath, Func<string, IEnumerable<T>> load, Func<T, string> name)
-    {
-        var entries = load(profilePath).Select(named => (named, false)).ToList();
-        if (!string.Equals(Path.GetFullPath(profilePath), Path.GetFullPath(globalPath), StringComparison.OrdinalIgnoreCase))
-        {
-            entries.AddRange(load(globalPath).Select(named => (named, true)));
-        }
-
-        return ByName<(T Named, bool Global)>(entries, e => name(e.Named));
-    }
-
-    /// <summary>The first page: <see cref="ConnectionWizardNewRow"/>, then each entry. -1 for new, the entry's index, or null for ESC.</summary>
-    private async Task<int?> ConnectionWizardPickAsync(string title, string noun, IReadOnlyList<(string Name, bool Global)> entries, Func<bool, string> pathOf, CancellationToken cancellationToken)
-    {
-        int width = entries.Count == 0 ? 0 : entries.Max(e => e.Name.Length);   // only the new row: never a crash on an empty list (2026-10-15)
-        // A rule between the new row and the entries (2026-11-24, the user's ask): the pick maps back through the ruled rows.
-        var ruled = RuledRows.Of([[Markup.Escape(ConnectionWizardNewRow(noun))], entries.Select(e => Markup.Escape(ConnectionWizardEntryRow(e.Name, width, e.Global, pathOf(e.Global)))).ToList()]);
-        var page = new MenuPage(title, ruled.Rows, PickKeys) { Caption = ConnectionWizardPickQuestion, Headings = ruled.Headings };
-        if (!_pane.Enabled)
-        {
-            Flow.Notice(ConnectionWizardPickQuestion);
-        }
-
-        return await PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is { } picked ? ruled.ItemOf(picked) - 1 : null;
     }
 
     /// <summary>An edit's stored password for its draft: the value, or "" with the reason as a warning (the Password page then asks).</summary>

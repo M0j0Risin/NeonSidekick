@@ -25,8 +25,8 @@ public partial class ToolsMenuTests
     /// <summary>aw's Name changed to adventure from its summary (aw not offered: the cursor opens on Save, hidden).</summary>
     private void RenameAwToAdventure()
     {
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                                  // aw, under + New connection
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // from Save hidden to the Name row
         Push(Keys.Backspace, Keys.Backspace);
         Type("adventure");
@@ -67,9 +67,9 @@ public partial class ToolsMenuTests
         RenameAwToAdventure();
         Push(Keys.Escape, Keys.Enter);                                // asks; Keep editing
         Push(Keys.Escape, Keys.Escape);                               // asks; Esc keeps editing too
-        Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);          // asks; Discard: back to the list
+        Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);          // asks; Discard: back to its actions
         Push(Keys.Escape);                                            // the list: the visit ends
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -77,7 +77,6 @@ public partial class ToolsMenuTests
         Assert.Contains(SettingsMenu.LeaveQuestion("aw"), Output);  // the saved name, not the draft's new one
         Assert.DoesNotContain(SettingsMenu.LeaveQuestion("adventure"), Output);
         Assert.Contains(SettingsMenu.ConnectionWizardDiscardedNotice, Output);
-        Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
     }
 
     /// <summary>Save on the question keeps the entry offered or hidden as it is now (2026-11-26, the user's pick).</summary>
@@ -89,13 +88,13 @@ public partial class ToolsMenuTests
         string path = WriteAw();
         _settings.Update(d => d.SqlConnectionsOffered = offered ? ["aw"] : null);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                                  // aw
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, offered ? 5 : 4), Keys.Enter]);   // the Name row, from the save the cursor opened on
         Push(Keys.Backspace, Keys.Backspace);
         Type("adventure");
         Push(Keys.Escape, Keys.Down, Keys.Enter);                     // asks; Save
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -112,7 +111,7 @@ public partial class ToolsMenuTests
         RenameAwToAdventure();
         Push(Keys.Up, Keys.Up, Keys.Enter);                           // Cancel, over File (the cursor stayed on Name)
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // Discard
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -130,9 +129,9 @@ public partial class ToolsMenuTests
         Push(Keys.Enter);                                             // Name again (the cursor stayed on it)
         Push([.. Enumerable.Repeat(Keys.Backspace, "adventure".Length)]);
         Type("aw");
-        Push(Keys.Escape);                                            // no question: back to the list
+        Push(Keys.Escape);                                            // no question: back to its actions
         Push(Keys.Escape);                                            // the visit ends
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -153,8 +152,8 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, Two);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                                  // aw, under + New connection
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // the Name row
         Push(Keys.Backspace, Keys.Backspace);
         Type("bw");                                                   // bw is taken
@@ -164,7 +163,7 @@ public partial class ToolsMenuTests
         Type("aw");
         Push(Keys.Escape);                                            // nothing changed: no question, back to the list
         Push(Keys.Escape);
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -184,7 +183,7 @@ public partial class ToolsMenuTests
         Push([.. Enumerable.Repeat(Keys.Backspace, "adventure".Length)]);
         Type("again");
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -199,8 +198,8 @@ public partial class ToolsMenuTests
         const string Before = """{ "databases": { "old": { "path": "notes.db", "description": "the notes" } } }""";
         File.WriteAllText(path, Before);
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(5);
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // from Save hidden to the Name row
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace);
         Type("renamed");
@@ -208,7 +207,7 @@ public partial class ToolsMenuTests
         Push([.. Enumerable.Repeat(Keys.Backspace, "renamed".Length)]);
         Type("again");
         Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);          // asks; Discard
-        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -226,13 +225,13 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, Before);
         _settings.Update(d => d.ServiceComputersOffered = ["local"]);
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.ServicesMenuTitle, SettingsField.ServiceAddComputer);
-        Push(Keys.Down, Keys.Down, Keys.Enter);                       // app01, under + New computer and local (listed first, not in the file)
+        OpenMenuRow(ToolsText.ServicesMenuTitle, SettingsField.ServiceComputersOffered);   // the list (2026-11-27)
+        Push(Keys.Down, Keys.Enter, Keys.Enter);                      // app01, under local (the list opens on local, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // from Save hidden to the Name row
         Push([.. Enumerable.Repeat(Keys.Backspace, "app01".Length)]);
         Type("app02");
         Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);          // asks; Discard
-        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -249,13 +248,13 @@ public partial class ToolsMenuTests
         const string Before = """{ "domains": { "lab": { "domain": "lab.example", "server": "localhost" } } }""";
         File.WriteAllText(path, Before);
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryAddDomain);
-        Push(Keys.Down, Keys.Enter);                                  // lab, under + New domain
+        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryDomainsOffered);   // the list (2026-11-27)
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // from Save hidden (lab isn't offered) to the Name row
         Push([.. Enumerable.Repeat(Keys.Backspace, "lab".Length)]);
         Type("lab2");
         Push(Keys.Escape, Keys.Down, Keys.Down, Keys.Enter);          // asks; Discard
-        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 

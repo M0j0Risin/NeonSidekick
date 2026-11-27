@@ -17,7 +17,7 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.SqliteTabTitle) + 1, ToolsText.MenuIndex(ToolsText.PostgresTabTitle));   // menus on Database since 2026-10-09
         Assert.True(InGroup(ToolsText.PostgresTabTitle));
         Assert.Equal(
-            [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresAddConnection, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds, SettingsField.PostgresConnectionsProfile, SettingsField.PostgresConnectionsGlobal],
+            [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
             TabFields(ToolsText.PostgresTabTitle));
     }
 
@@ -44,7 +44,8 @@ public partial class ToolsMenuTests
                 [new SqlGrid(["user", "database", "version"], [["postgres", "shop", "PostgreSQL 17.2"]], false), new SqlGrid(["p"], [["superuser"]], false),
                  new SqlGrid(["datname"], [["postgres"]], false), new SqlGrid(["srvname"], [], false), new SqlGrid(["nspname"], [["public"]], false)], TimeSpan.Zero));
         };
-        OpenPostgresRow(4);
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("shop");
         Type("localhost");
@@ -61,7 +62,7 @@ public partial class ToolsMenuTests
         Type("the sample shop");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -97,7 +98,7 @@ public partial class ToolsMenuTests
         Assert.Equal("read-only", _settings.Current.PostgresMode);
         Assert.StartsWith("read-write  ", SettingsMenu.WriteModeLabel("read-write", PostgresStatementKinds.Family), StringComparison.Ordinal);
         var (menu, _, _) = PaneMenu();
-        OpenPostgresRow(1);
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresMode);
         Push(Keys.Down, Keys.Enter);              // read-write
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
@@ -113,7 +114,7 @@ public partial class ToolsMenuTests
     {
         Assert.Equal(["data", "create", "read"], _settings.Current.PostgresStatementsAllowed);
         var (menu, _, _) = PaneMenu();
-        OpenPostgresRow(2);
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresStatementsAllowed);
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // dropping
         Push(Keys.Escape);
         Push(Keys.Escape);
@@ -123,7 +124,7 @@ public partial class ToolsMenuTests
         Assert.Contains("procedures and triggers", Output);
 
         (menu, _, _) = PaneMenu();
-        OpenPostgresRow(2);
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresStatementsAllowed);
         Push(Keys.Char('d'));
         Push(Keys.Escape);
         Push(Keys.Escape);
@@ -131,7 +132,7 @@ public partial class ToolsMenuTests
         Assert.Equal(["data", "create", "read"], _settings.Current.PostgresStatementsAllowed);
 
         (menu, _, _) = PaneMenu();
-        OpenPostgresRow(2);
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresStatementsAllowed);
         Push(Keys.Char('n'));
         Push(Keys.Char('a'));
         Push(Keys.Escape);

@@ -211,7 +211,9 @@ internal sealed partial class ChatScreen
         }
 
         string root = _settings.ProfileImagesDirectory;
-        var images = new WorkingDirectory(() => root, _time, WorkingDirectoryOptions.Images);
+        // Its saves tell the private conversation as the images folder's own do, so a still made while private is
+        // deleted at the end as ha_camera's is (2026-11-27, the user's ask; this pinned-root copy had no hook).
+        var images = new WorkingDirectory(() => root, _time, WorkingDirectoryOptions.Images) { Created = TrackCreatedPicture };
         _ = RunHomeCameraAsync(reference, name, id, fetch, images, generation, comingLine, _homeCameras.Token);
         return true;
     }

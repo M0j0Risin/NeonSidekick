@@ -14,34 +14,13 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
 
-    /// <summary>The value of the <c>SQLite add database</c> row. Pinned.</summary>
-    public const string SqliteAddDatabaseLabel = "Enter to start database wizard";
-
-    /// <summary>The value of an edit row over one <c>sqlite.json</c>: how many databases it names and how many entries it skips, or <c>(none)</c>.</summary>
-    public static string SqliteDatabasesLabel(string path)
-    {
-        var loaded = SqliteConfigFile.Load(path);
-        string count = loaded.Databases.Count == 0 ? "(none)" : Sql.SqlText.Count(loaded.Databases.Count, "database");
-        return (loaded.Problems.Count == 0 ? count : count + ", " + Sql.SqlText.Count(loaded.Problems.Count, "problem")) + " · Enter edits sqlite.json";
-    }
-
-    /// <summary>The value of <c>SQLite databases offered</c>: how many of the named databases the profile offers, <c>none of N</c> before any is ticked. Pinned.</summary>
+    /// <summary>The value of <c>SQLite databases</c>: how many of the named databases the profile offers, <c>none of N</c> before any is ticked. Pinned.</summary>
     public static string SqliteOfferedValue(IReadOnlyList<string>? offered, SqliteCatalog loaded)
     {
         ArgumentNullException.ThrowIfNull(loaded);
         int kept = loaded.Offered(offered).Databases.Count;
         return (kept == 0 ? "none" : kept.ToString(CultureInfo.InvariantCulture)) + " of " + loaded.Databases.Count.ToString(CultureInfo.InvariantCulture);
     }
-
-    /// <summary>One row of the <c>SQLite databases offered</c> checklist: the mark, the name, the file. Pinned.</summary>
-    public static string SqliteOfferedRow(SqliteNamedDatabase database, bool offered, int width)
-    {
-        ArgumentNullException.ThrowIfNull(database);
-        return Markup.Escape((offered ? "[x] " : "[ ] ") + database.Name.PadRight(width)) + Theme.DimMarkup(SqliteText.MentionNote(database));
-    }
-
-    /// <summary>The status line after an edit row opened a <c>sqlite.json</c>. Pinned.</summary>
-    public static string SqliteEditingNotice(string path) => $"Opened {path} in the editor; the SQLite tools read it at their next call.";
 
     /// <summary>One row of the <c>SQLite mode</c> pick: the name padded past <c>read-write</c>, then its hint, dim. Pinned.</summary>
     public static string SqliteModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Markup.Escape(SqliteModes.Describe(name)));
@@ -125,84 +104,7 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary><c>SQLite databases offered</c>, <see cref="EditMySqlOfferedAsync"/>'s twin: every named database, ticked or not, Enter or Space flipping one until ESC. True when anything changed.</summary>
-    private async Task<bool> EditSqliteOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = SqliteConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
-            if (loaded.Databases.Count == 0)
-            {
-                Sink.Error(SqliteText.NoDatabases);
-                return changed;
-            }
-
-            // A saved name no longer in the files is dropped as the list opens (2026-10-04, the user's call; it was carried along
-            // unseen until then), unless a file could not be read or a problem still names it (OfferedNames.StaleConnections).
-            changed |= PruneStale(SettingsField.SqliteDatabasesOffered, _settings.Current.SqliteDatabasesOffered, OfferedNames.StaleConnections(_settings.Current.SqliteDatabasesOffered, loaded.Databases.Select(d => d.Name), loaded.Problems), StringComparer.OrdinalIgnoreCase, (d, kept) => d.SqliteDatabasesOffered = kept);
-
-            var offered = _settings.Current.SqliteDatabasesOffered;
-            var on = loaded.Offered(offered).Databases.Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var databases = ByName(loaded.Databases, d => d.Name);   // A to Z (2026-10-11, the user's ask)
-            int width = databases.Max(d => d.Name.Length) + 2;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.SqliteDatabasesOffered)), databases.Select(d => SqliteOfferedRow(d, on.Contains(d.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, databases.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = databases[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? databases.Select(d => d.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : databases.Select(d => d.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;
-            }
-
-            // What is saved but not listed now survived the prune above: a name a problem still names, or every name while a
-            // file cannot be read. It stays until the file is mended, and the next opening decides (2026-10-04).
-            if (offered is not null)
-            {
-                next.AddRange(offered.Where(n => !loaded.Databases.Any(d => string.Equals(d.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))));
-            }
-
-            Apply(SettingsField.SqliteDatabasesOffered, d => d.SqliteDatabasesOffered = next);
-            changed = true;
-        }
-    }
-
-    /// <summary>Opens one <c>sqlite.json</c> in the editor, made first when missing; without an opener or on an IO failure, the status line says so.</summary>
-    private void OpenSqliteFile(string path)
-    {
-        try
-        {
-            SqliteConfigFile.EnsureExists(path);
-            if (_openFile is null)
-            {
-                Sink.Error(SqlEditFailedError(path, "no editor to open it in"));
-                return;
-            }
-
-            _openFile(path);
-            Sink.Notice(SqliteEditingNotice(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Sink.Error(SqlEditFailedError(path, Diagnostics.LogText.Excerpt(ex.Message)));
-        }
-    }
-
-    // ── SQLite add/edit database ───────────────────────────────────────────
+    // ── Edit in SQLite databases ───────────────────────────────────────────
 
     /// <summary>The wizard's rows, one per <see cref="SqliteWizardStep"/> before the summary. Pinned.</summary>
     public static readonly IReadOnlyList<string> SqliteWizardLabels = ["File", "Name", "Database file", "Description"];
@@ -214,7 +116,7 @@ internal sealed partial class SettingsMenu
         : "The database file: a full path (D:\\data\\app.db), or one relative to sqlite.json's folder.";
     public const string SqliteWizardDescriptionQuestion = "What the database holds, in your words (optional): the model reads it to pick one.";
     public const string SqliteWizardSummaryCaption = "Check the database: Test opens it read-only without saving; Enter on a row below changes it.";
-    public const string SqliteWizardSaveHiddenRow = "Save, hidden from the model until you tick it in SQLite databases offered";
+    public const string SqliteWizardSaveHiddenRow = "Save, hidden from the model until you offer it in SQLite databases";
     public const string SqliteWizardTestRow = "Test the database";
     public const string SqliteWizardPathRequired = "A file is required.";
     public const string SqliteWizardCancelledNotice = "No database added.";
@@ -265,7 +167,7 @@ internal sealed partial class SettingsMenu
     private string SqliteWizardPath(bool global) =>
         global ? SqliteConfigFile.GlobalPath(_settings.StorageDirectory) : SqliteConfigFile.ProfilePath(_settings.ProfileDirectory);
 
-    private string SqliteWizardTitle => Crumb(FieldName(SettingsField.SqliteAddDatabase));
+    private string SqliteWizardTitle => Crumb(FieldName(SettingsField.SqliteDatabasesOffered));
 
     private string SqliteWizardValue(SqliteWizardStep step, SqliteDraft draft) => step switch
     {
@@ -279,45 +181,6 @@ internal sealed partial class SettingsMenu
     {
         int width = SqliteWizardLabels.Max(l => l.Length) + 2;
         return SqliteWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + SqliteWizardValue((SqliteWizardStep)i, draft))).ToList();
-    }
-
-    /// <summary>
-    /// The visit (<c>SQLite add/edit database</c>, an edit since 2026-10-05, the user's ask): the first page of the entries when
-    /// there are any, then the wizard on its draft; ESC on its first page back to that list. True when a setting changed.
-    /// </summary>
-    private async Task<bool> AddSqliteDatabaseAsync(CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(SqliteWizardPath(false), SqliteWizardPath(true), path => SqliteConfigFile.Load(path).Databases, c => c.Name);
-            var draft = new SqliteDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(SqliteWizardTitle, "database", entries.Select(e => (e.Named.Name, e.Global)).ToList(), SqliteWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(SqliteWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    var (named, global) = entries[picked];
-                    draft = new SqliteDraft { Global = global, Name = named.Name, Original = named.Name, Config = CloneEntry(named.Config, SqliteJsonContext.Default.SqliteDatabaseConfig, _ => { }) };
-                    draft.Opened = SqliteWizardStamp(draft);
-                }
-            }
-
-            if (await RunSqliteWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(SqliteWizardCancelledNotice);
-                return false;
-            }
-        }
     }
 
     /// <summary>The wizard: its steps in order, ESC one back (before the first — the File page, or an edit's Name: null), a change from the summary back to it. True when a setting changed.</summary>
@@ -491,7 +354,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, SqliteWizardDirty(draft), "database", SqliteWizardCancelledNotice, () => SqliteWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, SqliteWizardDirty(draft), "database", () => SqliteWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -526,7 +389,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == 3)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, SqliteWizardDirty(draft), "database", SqliteWizardCancelledNotice, () => SqliteWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, SqliteWizardDirty(draft), "database", () => SqliteWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

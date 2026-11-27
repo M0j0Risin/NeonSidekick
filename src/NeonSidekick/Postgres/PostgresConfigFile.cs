@@ -12,7 +12,7 @@ public sealed record PostgresCatalog(IReadOnlyList<PostgresNamedConnection> Conn
     public static readonly PostgresCatalog Empty = new([], []);
 
     /// <summary>
-    /// The catalog narrowed to the connections a profile offers (<c>PostgreSQL connections offered</c>): only those whose name is in
+    /// The catalog narrowed to the connections a profile offers (<c>PostgreSQL connections</c>): only those whose name is in
     /// <paramref name="names"/> (case-insensitive), in file order, <see cref="Hidden"/> counting the rest; null offers none, as
     /// an empty list does (2026-10-01, the user's call; it was "all" until then). The problems are kept. Pure.
     /// </summary>
@@ -78,7 +78,7 @@ public sealed class PostgresConfigFile
         "  // },\n" +
         "  //\n" +
         "  // TLS checked against the host name, the password in Windows Credential Manager as NeonSidekick/postgres/<name> — set it\n" +
-        "  // in PostgreSQL add/edit connection's Password row on /tools › Databases › PostgreSQL, or: cmdkey /generic:NeonSidekick/postgres/billing /user:billing_ro /pass\n" +
+        "  // with Edit in PostgreSQL connections (its Password row) on /tools › Databases › PostgreSQL, or: cmdkey /generic:NeonSidekick/postgres/billing /user:billing_ro /pass\n" +
         "  // \"billing\": {\n" +
         "  //   \"host\": \"db01.example.com\", \"database\": \"billing\", \"schema\": \"invoices\", \"user\": \"billing_ro\",\n" +
         "  //   \"passwordStore\": \"credman\", \"sslMode\": \"verify-full\"\n" +

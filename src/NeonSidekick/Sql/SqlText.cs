@@ -142,7 +142,7 @@ public static class SqlText
 
     public static string NoCredential(string target) => $"no password in {CredentialStore} for {target}; set it on /tools › Databases › SQL, or: {CredentialCommand(target, "<account>")}";
     /// <summary>The row a password is set in (2026-11-26, the user's ask: the per-family "set password" rows went; an edit's Password row sets it). Pinned.</summary>
-    public const string EditRow = "SQL add/edit connection";
+    public const string EditRow = "Edit in SQL connections";
 
     public static string NoPassword(string name) => $"'{name}' has no password; set it with {EditRow} (its Password row) on {SqlMenuPath}";
     public static string ProfilesUnlistedLogLine(string root, string detail) => $"could not list the profiles in {root}, so only the home's sql.json was checked for plain passwords: {detail}";
@@ -154,6 +154,9 @@ public static class SqlText
     public static string PasswordSaveFailed(string name, string detail) => $"Could not save the password of '{name}': {detail}.";
     public static string ConnectionNotInFile(string name, string noun = "connection") => $"no {noun} '{name}' was found in the file to write to";
     public static string ConnectionAlreadyInFile(string name, string noun = "connection") => $"a {noun} named '{name}' is already in the file";
+
+    /// <summary>A remove or rename refused when two entries share the name (2026-11-27, the connection managers): fixed in the file first.</summary>
+    public static string ConnectionNamedTwice(string name, string noun = "connection") => $"two {noun}s in the file are named '{name}'; rename one in the file first";
     public const string FileNotAnObject = "the file does not hold a JSON object";
     public const string ConnectionsNotAnObject = "\"connections\" in the file is not an object";
 

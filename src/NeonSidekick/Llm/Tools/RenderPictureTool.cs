@@ -10,11 +10,11 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>render_picture(mermaid | svg | html, …)</c> (2026-11-16, plan sharded-hugging-puppy #9, the ideas file's #9: the model draws diagrams,
 /// posters, cards and logos): Mermaid text drawn by the embedded Mermaid in its strict mode, or the model's SVG or HTML rebuilt with no script
 /// and nothing fetched (<see cref="PicturePage"/>), each turned to a PNG in the headless browser (<see cref="BrowserPictureRenderer"/>). Saved as
-/// <c>diagram.png</c> (Mermaid) or <c>picture.png</c>, or at <c>to</c>; the picture comes back for the model to check (<see cref="RenderTool"/>).
+/// <c>diagram.png</c> (Mermaid) or <c>picture.png</c> in the images folder's render folder; the picture comes back for the model to check (<see cref="RenderTool"/>).
 /// A Markdown fence around the text is taken off (2026-11-17, the admin-themes-render review's #187); pictures the page names that weren't
 /// found are named in the answer (#165).
 /// </summary>
-public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null) : RenderTool(files, images, rendering)
+public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
 {
     public const string ToolName = "render_picture";
 
@@ -32,8 +32,6 @@ public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering r
             "mermaid": { "type": "string", "description": "A Mermaid diagram's text (flowchart, sequenceDiagram, classDiagram, stateDiagram, erDiagram, gantt, pie, mindmap, timeline…). Web icons (fa:) don't draw." },
             "svg": { "type": "string", "description": "Your own SVG document, inline: no script, no web addresses." },
             "html": { "type": "string", "description": "Your own HTML page with inline CSS: no script, no web fonts. Pictures from the working directory by name (<img src=\"photo.jpg\">)." },
-            "to": { "type": "string", "description": "The .png to write, relative to the working directory. Default: diagram.png (Mermaid) or picture.png at the top, numbered when taken." },
-            "overwrite": { "type": "boolean", "description": "Only with to: replace a file already there. Default false." },
             "width": { "type": "integer", "minimum": {{MinWidth}}, "maximum": {{MaxWidth}}, "description": "The page's width in CSS pixels. Default 1200; the height follows the content." },
             "scale": { "type": "number", "minimum": 1, "maximum": 3, "description": "Pixels per CSS pixel. Default 2, for crisp text." },
             "background": { "type": "string", "description": "white (default), transparent, black or a color (#RRGGBB, #RRGGBBAA or a name). A Mermaid diagram on a dark color takes its dark theme." }
@@ -86,12 +84,7 @@ public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering r
             return RenderText.OneSource;
         }
 
-        if (!ReadTarget(arguments, out string to, out bool overwrite, out string? error))
-        {
-            return error;
-        }
-
-        if (ReadWidth(arguments, DefaultWidth, out error) is not { } width || ReadScale(arguments, out error) is not { } scale)
+        if (ReadWidth(arguments, DefaultWidth, out string? error) is not { } width || ReadScale(arguments, out error) is not { } scale)
         {
             return error;
         }
@@ -108,6 +101,6 @@ public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering r
                 ? new RenderJob(null, PicturePage.ForModelSvg(svg, pictures.Bytes), PictureFormat.Png, width, scale, background, Svg: true)
                 : new RenderJob(null, PicturePage.ForModelHtml(html, pictures.Bytes), PictureFormat.Png, width, scale, background, Svg: false);
         string notes = pictures.Missed.Count > 0 ? RenderText.PicturesLeftOut(pictures.Missed) : "";
-        return await DrawAndSaveAsync(job, to, overwrite, mermaid.Trim().Length > 0 ? "diagram" : "picture", [".png"], notes, cancellationToken).ConfigureAwait(false);
+        return await DrawAndSaveAsync(job, mermaid.Trim().Length > 0 ? "diagram" : "picture", ".png", notes, cancellationToken).ConfigureAwait(false);
     }
 }

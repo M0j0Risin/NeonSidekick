@@ -251,8 +251,6 @@ internal sealed partial class ChatScreen
         SlashCommand.Private when string.Equals(args.Trim(), PrivateText.NewWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Cancel,
         SlashCommand.Private => MidTurnClass.Deferred,
         SlashCommand.Usage when UsageText.IsSysprompt(args) => MidTurnClass.Deferred,
-        // 2026-11-27: /bench history only reads, so its pane opens over the reply as /usage's does; a run or the listing waits, a run needing the server.
-        SlashCommand.Bench when string.Equals(args.Trim(), Bench.BenchCatalog.HistoryWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Pane,
         // 2026-11-04, review P7-1: it hashes for seconds under a pane Esc can close, and a Quick command runs through Post, which isn't built to read a pane's keys.
         SlashCommand.Update when string.Equals(args.Trim(), Updates.UpdateText.RollbackWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Pane,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.Purge => MidTurnClass.Deferred,
@@ -263,6 +261,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Screen when NeonSidekick.Screen.ScreenText.IsPurgeWord(args) => MidTurnClass.Deferred,
         SlashCommand.Splash when args.Trim().Length > 0 => UI.SplashCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Pasted => Images.PastedCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
+        SlashCommand.Render => global::NeonSidekick.Render.RenderCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,   // 2026-11-27, /pasted's
         SlashCommand.HomeAssistant when HomeAssistant.HaStillsCommand.TryParse(args, out var stills) => stills == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List => MidTurnClass.Pane,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb is not (Camera.CameraVerb.Shutter or Camera.CameraVerb.Snap) => MidTurnClass.Quick,
@@ -571,18 +570,6 @@ internal sealed partial class ChatScreen
                 break;
             case SlashCommand.Usage:
                 _flow.Error(UsageText.UsageError);
-                break;
-            case SlashCommand.Bench:
-                // /bench history over a reply (2026-11-27): the Bench tab at its recent runs, or the notice with none saved.
-                if (new Bench.BenchHistory(_settings.ProfileDirectory).Runs() is { Count: > 0 } benchRuns)
-                {
-                    await ShowUsagePaneAsync(UsageText.BenchTabIndex, Reply, cancellationToken, BenchRecentLine(benchRuns)).ConfigureAwait(false);
-                }
-                else
-                {
-                    _flow.Notice(Bench.BenchText.NoRuns);
-                }
-
                 break;
             case SlashCommand.KeyCheck:
                 // /keycheck (2026-10-04): its pane over the reply, as /usage's; an error through the flow sink.
@@ -1003,6 +990,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.Pasted:
                 // /splash and /pasted view | thumbs, and a word either does not know, alone reach here (2026-10-18): a window of its own or the error.
                 await (command == SlashCommand.Splash ? HandleSplashWordsAsync(args, cancellationToken) : HandlePastedAsync(args, cancellationToken)).ConfigureAwait(false);
+                break;
+            case SlashCommand.Render:
+                // /render view | thumbs, and a word it does not know, alone reach here (2026-11-27, /pasted's).
+                await HandleRenderAsync(args, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.HomeAssistant:
                 // /ha stills view | thumbs, and a bare or unknown stills word, alone reach here (2026-10-27): a window of its own or the error.

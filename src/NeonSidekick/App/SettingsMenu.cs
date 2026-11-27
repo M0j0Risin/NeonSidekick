@@ -353,11 +353,7 @@ public enum SettingsField
     /// <summary>Typed: seconds a SQL tool's batch may run, 1 to 600 (<see cref="Settings.AppSettingsData.SqlQueryTimeoutSeconds"/>). The SQL tab's fourth row (2026-09-23); no reconnect.</summary>
     SqlQueryTimeoutSeconds,
 
-    /// <summary>An edit row, no setting behind it: Enter opens the profile's <c>sql.json</c> in the editor (made with <see cref="Sql.SqlConfigFile.EmptyText"/> when missing); the value is its connection count. The SQL tab's fifth row (2026-09-23).</summary>
-    SqlConnectionsProfile,
 
-    /// <summary>The same for the home's <c>sql.json</c>, every profile's connections. The SQL tab's last row (2026-09-23).</summary>
-    SqlConnectionsGlobal,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQL connections on the chat line (<see cref="Settings.AppSettingsData.SqlPercentMention"/>). The SQL tab's fourth row (later on 2026-09-23); no reconnect (read at each keystroke). Last in the enum, as every newcomer.</summary>
     SqlPercentMention,
@@ -365,8 +361,6 @@ public enum SettingsField
     /// <summary>A checklist: which connections of <c>sql.json</c> this profile offers (<see cref="Settings.AppSettingsData.SqlConnectionsOffered"/>). The SQL tab's second row (later on 2026-09-23); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     SqlConnectionsOffered,
 
-    /// <summary>An action row, no setting behind it (later on 2026-09-23, the user's ask): Enter walks a new connection through every choice — the file, the name, the server, the sign-in, the password (masked), the TLS pair — tests it and adds it to that <c>sql.json</c> (<c>SettingsMenu.SqlWizard.cs</c>). The SQL tab's fourth row, under the offered checklist (its Password row sets a password, 2026-11-26). Last in the enum, as every newcomer.</summary>
-    SqlAddConnection,
 
     /// <summary>A pick among <see cref="UI.ThemeName.Names"/>: the look (<see cref="Settings.AppSettingsData.Theme"/>, 2026-09-23). The Chat tab's screen run's first row, after Copy user prompt (2026-10-01; its last row before); a change puts the theme in force at once (the pane re-colours) and raises <see cref="SettingsChanges.Theme"/>, so the screen is drawn again in it when the pane closes, the conversation kept (2026-11-16; it started over as <c>/splash</c> does until then). No reconnect. Last in the enum, as every newcomer.</summary>
     Theme,
@@ -646,8 +640,6 @@ public enum SettingsField
     OracleConnectionsOffered,
 
 
-    /// <summary>An action row, no setting behind it (2026-09-30, the user's ask: a wizard): Enter walks a new connection through every choice, tests it and adds it to that <c>oracle.json</c> (<c>SettingsMenu.OracleWizard.cs</c>). The Oracle tab's fifth row.</summary>
-    OracleAddConnection,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the Oracle connections too (<see cref="Settings.AppSettingsData.OraclePercentMention"/>). The Oracle tab's sixth row (2026-09-30); no reconnect.</summary>
     OraclePercentMention,
@@ -658,11 +650,7 @@ public enum SettingsField
     /// <summary>Typed: seconds an Oracle tool's statement may run, 1 to 600 (<see cref="Settings.AppSettingsData.OracleQueryTimeoutSeconds"/>). The Oracle tab (2026-09-30); no reconnect.</summary>
     OracleQueryTimeoutSeconds,
 
-    /// <summary>An edit row, no setting behind it: Enter opens the profile's <c>oracle.json</c> in the editor (made with <see cref="Oracle.OracleConfigFile.EmptyText"/> when missing). The Oracle tab (2026-09-30).</summary>
-    OracleConnectionsProfile,
 
-    /// <summary>An edit row, no setting behind it: Enter opens the home's <c>oracle.json</c>, every profile's. The Oracle tab's last row (2026-09-30).</summary>
-    OracleConnectionsGlobal,
 
     /// <summary>A toggle: whether a turn offers the eight MySQL tools (<see cref="Settings.AppSettingsData.MySqlTools"/>). The MySQL tab's first row (2026-09-30); no reconnect.</summary>
     MySqlTools,
@@ -677,8 +665,6 @@ public enum SettingsField
     MySqlConnectionsOffered,
 
 
-    /// <summary>An action row (2026-09-30): Enter walks a new connection through every choice, tests it and adds it to that <c>mysql.json</c> (<c>SettingsMenu.MySqlWizard.cs</c>). The MySQL tab.</summary>
-    MySqlAddConnection,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the MySQL connections too (<see cref="Settings.AppSettingsData.MySqlPercentMention"/>). The MySQL tab (2026-09-30).</summary>
     MySqlPercentMention,
@@ -689,11 +675,7 @@ public enum SettingsField
     /// <summary>Typed: seconds a MySQL tool's statement may run, 1 to 600 (<see cref="Settings.AppSettingsData.MySqlQueryTimeoutSeconds"/>). The MySQL tab (2026-09-30).</summary>
     MySqlQueryTimeoutSeconds,
 
-    /// <summary>An edit row: Enter opens the profile's <c>mysql.json</c> in the editor (made with <see cref="MySql.MySqlConfigFile.EmptyText"/> when missing). The MySQL tab (2026-09-30).</summary>
-    MySqlConnectionsProfile,
 
-    /// <summary>An edit row: Enter opens the home's <c>mysql.json</c>, every profile's. The MySQL tab's last row (2026-09-30).</summary>
-    MySqlConnectionsGlobal,
 
     /// <summary>A toggle: whether a turn offers the UNC tools over the shares of <c>unc.json</c> (<see cref="Settings.AppSettingsData.UncTools"/>). The UNC tab's first row (2026-09-30).</summary>
     UncTools,
@@ -705,17 +687,11 @@ public enum SettingsField
     UncSharesOffered,
 
 
-    /// <summary>An action row (2026-09-30): Enter walks a new share through every choice, tests it and adds it to that <c>unc.json</c> (<c>SettingsMenu.UncWizard.cs</c>). The UNC tab.</summary>
-    UncAddShare,
 
     /// <summary>A toggle: whether <c>*</c> and part of a name lists the UNC shares (<see cref="Settings.AppSettingsData.UncStarMention"/>). The UNC tab (2026-09-30; its own <c>*</c> since 2026-10-01, was <c>%</c>).</summary>
     UncStarMention,
 
-    /// <summary>An edit row: Enter opens the profile's <c>unc.json</c> in the editor (made with <see cref="Unc.UncConfigFile.EmptyText"/> when missing). The UNC tab (2026-09-30).</summary>
-    UncSharesProfile,
 
-    /// <summary>An edit row: Enter opens the home's <c>unc.json</c>, every profile's. The UNC tab's last row (2026-09-30).</summary>
-    UncSharesGlobal,
 
     /// <summary>
     /// A toggle: whether the embedded server must stay in VRAM, every layer on the GPU and a load that spilled into system
@@ -889,8 +865,6 @@ public enum SettingsField
     /// <summary>A toggle: whether a file in the working directory may be named by its path (<see cref="Settings.AppSettingsData.SqliteSandboxFiles"/>). The SQLite tab (2026-10-04).</summary>
     SqliteSandboxFiles,
 
-    /// <summary>An action row (2026-10-04): Enter walks a new database through its name, file and description, opens it and adds it to that <c>sqlite.json</c> (<c>SettingsMenu.SqliteWizard.cs</c>). The SQLite tab.</summary>
-    SqliteAddDatabase,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQLite databases too (<see cref="Settings.AppSettingsData.SqlitePercentMention"/>). The SQLite tab (2026-10-04).</summary>
     SqlitePercentMention,
@@ -901,11 +875,7 @@ public enum SettingsField
     /// <summary>Typed: seconds a SQLite tool's statement may run, 1 to 600 (<see cref="Settings.AppSettingsData.SqliteQueryTimeoutSeconds"/>). The SQLite tab (2026-10-04).</summary>
     SqliteQueryTimeoutSeconds,
 
-    /// <summary>An edit row: Enter opens the profile's <c>sqlite.json</c> in the editor (made with <see cref="Sqlite.SqliteConfigFile.EmptyText"/> when missing). The SQLite tab (2026-10-04).</summary>
-    SqliteDatabasesProfile,
 
-    /// <summary>An edit row: Enter opens the home's <c>sqlite.json</c>, every profile's. The SQLite tab's last row (2026-10-04).</summary>
-    SqliteDatabasesGlobal,
 
     /// <summary>A toggle: whether a turn offers the nine PostgreSQL tools (<see cref="Settings.AppSettingsData.PostgresTools"/>). The PostgreSQL tab's first row (2026-10-04); no reconnect.</summary>
     PostgresTools,
@@ -920,8 +890,6 @@ public enum SettingsField
     PostgresConnectionsOffered,
 
 
-    /// <summary>An action row (2026-10-04): Enter walks a new connection through every choice, tests it and adds it to that <c>postgres.json</c> (<c>SettingsMenu.Postgres.cs</c>). The PostgreSQL tab.</summary>
-    PostgresAddConnection,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the PostgreSQL connections too (<see cref="Settings.AppSettingsData.PostgresPercentMention"/>). The PostgreSQL tab (2026-10-04).</summary>
     PostgresPercentMention,
@@ -932,11 +900,7 @@ public enum SettingsField
     /// <summary>Typed: seconds a PostgreSQL tool's statement may run, 1 to 600 (<see cref="Settings.AppSettingsData.PostgresQueryTimeoutSeconds"/>). The PostgreSQL tab (2026-10-04).</summary>
     PostgresQueryTimeoutSeconds,
 
-    /// <summary>An edit row: Enter opens the profile's <c>postgres.json</c> in the editor (made with <see cref="Postgres.PostgresConfigFile.EmptyText"/> when missing). The PostgreSQL tab (2026-10-04).</summary>
-    PostgresConnectionsProfile,
 
-    /// <summary>An edit row: Enter opens the home's <c>postgres.json</c>, every profile's. The PostgreSQL tab's last row (2026-10-04).</summary>
-    PostgresConnectionsGlobal,
 
     /// <summary>A checklist (the <c>Botchat limited workflows</c> row, <c>Botchat ComfyUI limited workflows</c> until 2026-10-27): the installed ComfyUI workflows the <c>/botchat</c> bots get (<see cref="Settings.AppSettingsData.BotChatLimitedComfyWorkflows"/>). The Botchat tab, after the multi-embedded rows (later on 2026-10-04, the user's ask: in place of <c>Botchat images enabled</c> and the two workflow pickers; its <c>Botchat ComfyUI enabled</c> switch above it retired 2026-10-27); no reconnect (read per reply).</summary>
     BotChatLimitedComfyWorkflows,
@@ -1083,8 +1047,6 @@ public enum SettingsField
     /// <summary>A checklist: which computers the event-log tools and <c>/eventlog</c> may read, <c>local</c> first (<see cref="Settings.AppSettingsData.EventLogComputersOffered"/>). The EventLog menu (2026-10-15).</summary>
     EventLogComputersOffered,
 
-    /// <summary>An action row: the computer wizard, a new entry of <c>eventlog.json</c> or an edit of one. The EventLog menu (2026-10-15).</summary>
-    EventLogAddComputer,
 
     /// <summary>Typed: how many events a search lists by default and a page of <c>/eventlog</c>, 1 to 100 (<see cref="Settings.AppSettingsData.EventLogMaxEvents"/>). The EventLog menu (2026-10-15).</summary>
     EventLogMaxEvents,
@@ -1092,11 +1054,7 @@ public enum SettingsField
     /// <summary>Typed: the most events one search looks at, 1,000 to 30,000 (<see cref="Settings.AppSettingsData.EventLogScanLimit"/>). The EventLog menu (2026-10-15).</summary>
     EventLogScanLimit,
 
-    /// <summary>An edit row: this profile's <c>eventlog.json</c> in the editor. The EventLog menu (2026-10-15).</summary>
-    EventLogComputersProfile,
 
-    /// <summary>An edit row: the home's <c>eventlog.json</c> in the editor. The EventLog menu (2026-10-15).</summary>
-    EventLogComputersGlobal,
 
     /// <summary>A toggle: whether the Web UI's Home tab may act (<see cref="Settings.AppSettingsData.WebUiHomeControls"/>). The Web UI tab's Tabs run under <see cref="WebUiChatControls"/> (2026-10-15; under <see cref="WebUiConnectionDetails"/> until 2026-10-16); read at each request.</summary>
     WebUiHomeControls,
@@ -1151,14 +1109,8 @@ public enum SettingsField
     /// <summary>A checklist: which computers of <c>services.json</c> the services tools and <c>/services</c> may reach, <c>local</c> first.</summary>
     ServiceComputersOffered,
 
-    /// <summary>An action row: the computer wizard over <c>services.json</c>.</summary>
-    ServiceAddComputer,
 
-    /// <summary>An edit row: this profile's <c>services.json</c> in the editor.</summary>
-    ServiceComputersProfile,
 
-    /// <summary>An edit row: the home's <c>services.json</c> in the editor.</summary>
-    ServiceComputersGlobal,
 
     /// <summary>A toggle: whether a turn offers the task tools (<see cref="Settings.AppSettingsData.TaskTools"/>). The Tasks menu on <c>/tools</c> › Admin. Windows only.</summary>
     TaskTools,
@@ -1169,14 +1121,8 @@ public enum SettingsField
     /// <summary>A checklist: which computers of <c>tasks.json</c> the task tools and <c>/tasks</c> may reach, <c>local</c> first.</summary>
     TaskComputersOffered,
 
-    /// <summary>An action row: the computer wizard over <c>tasks.json</c>.</summary>
-    TaskAddComputer,
 
-    /// <summary>An edit row: this profile's <c>tasks.json</c> in the editor.</summary>
-    TaskComputersProfile,
 
-    /// <summary>An edit row: the home's <c>tasks.json</c> in the editor.</summary>
-    TaskComputersGlobal,
 
     /// <summary>A toggle: whether a turn offers the directory tools (<see cref="Settings.AppSettingsData.DirectoryTools"/>). The Directory menu on <c>/tools</c> › Admin. Windows, and a Mac since 2026-10-18 (the managed LDAP client).</summary>
     DirectoryTools,
@@ -1184,14 +1130,8 @@ public enum SettingsField
     /// <summary>A checklist: which domains the directory tools and <c>/ad</c> may read, <c>current</c> first on a joined PC.</summary>
     DirectoryDomainsOffered,
 
-    /// <summary>An action row: the domain wizard over <c>ad.json</c>.</summary>
-    DirectoryAddDomain,
 
-    /// <summary>An edit row: this profile's <c>ad.json</c> in the editor.</summary>
-    DirectoryDomainsProfile,
 
-    /// <summary>An edit row: the home's <c>ad.json</c> in the editor.</summary>
-    DirectoryDomainsGlobal,
 
     /// <summary>A picker over <see cref="YouTube.YouTubeOpenLinksIn.Names"/>: where a YouTube video goes, the video window, the Browser window, the default browser or the Web UI's Video tab (<see cref="Settings.AppSettingsData.YouTubeOpenLinksIn"/>). The YouTube tab, first under Playing (2026-10-16, the user's ask and words); no reconnect (read at each play). Last in the enum, as every newcomer.</summary>
     YouTubeOpenLinksIn,
@@ -1283,8 +1223,6 @@ public enum SettingsField
     /// <summary>A toggle: whether DuckDB files and data files in the working directory may be named by their paths (<see cref="Settings.AppSettingsData.DuckDbSandboxFiles"/>).</summary>
     DuckDbSandboxFiles,
 
-    /// <summary>An action row: Enter walks a database through its name, file and description, opens it and adds it to that <c>duckdb.json</c> (<c>SettingsMenu.DuckDb.cs</c>).</summary>
-    DuckDbAddDatabase,
 
     /// <summary>A toggle: whether <c>%</c> and part of a name lists the DuckDB databases too (<see cref="Settings.AppSettingsData.DuckDbPercentMention"/>).</summary>
     DuckDbPercentMention,
@@ -1295,11 +1233,7 @@ public enum SettingsField
     /// <summary>Typed: seconds a DuckDB tool's statement may run, 1 to 600 (<see cref="Settings.AppSettingsData.DuckDbQueryTimeoutSeconds"/>).</summary>
     DuckDbQueryTimeoutSeconds,
 
-    /// <summary>An edit row: Enter opens the profile's <c>duckdb.json</c> in the editor (made with <see cref="DuckDb.DuckDbConfigFile.EmptyText"/> when missing).</summary>
-    DuckDbDatabasesProfile,
 
-    /// <summary>An edit row: Enter opens the home's <c>duckdb.json</c>, every profile's. The DuckDB tab's last row.</summary>
-    DuckDbDatabasesGlobal,
 
     /// <summary>
     /// A toggle: whether a turn keeps file checkpoints of what the file tools change (<see cref="Settings.AppSettingsData.FileCheckpoints"/>), for
@@ -1420,9 +1354,16 @@ public enum SettingsField
     /// <summary>
     /// Toggle: whether <c>ask_user</c> refuses the same questions with the same choices asked again in one turn after the user declined them
     /// (<see cref="Settings.AppSettingsData.AskRepeatGuard"/>, 2026-11-24, the ask_user plan's F, the user's name). <c>/tools</c> › Ask, under
-    /// <see cref="AskUser"/>; read at each call, no reconnect. Last in the enum, as every newcomer.
+    /// <see cref="AskUser"/>; read at each call, no reconnect.
     /// </summary>
     AskRepeatGuard,
+
+    /// <summary>
+    /// Typed: the folder under the profile's images folder the render tools save into (<see cref="Settings.AppSettingsData.RenderOutputFolder"/>,
+    /// 2026-11-27, the user's ask). <c>/tools</c> › Image, under Folders after <see cref="PastedImagesFolder"/>; the Camera output folder's rule;
+    /// read at each save, no reconnect. Last in the enum, as every newcomer.
+    /// </summary>
+    RenderOutputFolder,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2033,17 +1974,17 @@ internal sealed partial class SettingsMenu
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
         [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
         [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults],
-        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder],
-        [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncAddShare, SettingsField.UncStarMention, SettingsField.UncSharesProfile, SettingsField.UncSharesGlobal],
+        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder],
+        [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
         [SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine],
         [SettingsField.CameraTools, SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraOutputFolder, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds],
         [SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenOutputFolder, SettingsField.ScreenKeepInSessions],
         [SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete],
-        [SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlAddConnection, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars, SettingsField.SqlConnectionsProfile, SettingsField.SqlConnectionsGlobal],
-        [SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlAddConnection, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds, SettingsField.MySqlConnectionsProfile, SettingsField.MySqlConnectionsGlobal],
-        [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqliteAddDatabase, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds, SettingsField.SqliteDatabasesProfile, SettingsField.SqliteDatabasesGlobal],
-        [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresAddConnection, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds, SettingsField.PostgresConnectionsProfile, SettingsField.PostgresConnectionsGlobal],
-        [SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OracleAddConnection, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds, SettingsField.OracleConnectionsProfile, SettingsField.OracleConnectionsGlobal],
+        [SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars],
+        [SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds],
+        [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
+        [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
+        [SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds],
         [SettingsField.DockerTools, SettingsField.DockerWrites, SettingsField.DockerEnginePipe],
         [SettingsField.HomeAssistantTools, SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent, SettingsField.HomeAssistantTimeoutSeconds],
         [SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip, SettingsField.ComfyOutputFolder],
@@ -2051,20 +1992,20 @@ internal sealed partial class SettingsMenu
         [SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName],
         [SettingsField.ToolsDollarMention, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount],
         [SettingsField.ShoppingTools, SettingsField.ShoppingList, SettingsField.ShoppingStores],
-        [SettingsField.EventLogTools, SettingsField.EventLogComputersOffered, SettingsField.EventLogAddComputer, SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit, SettingsField.EventLogComputersProfile, SettingsField.EventLogComputersGlobal],
+        [SettingsField.EventLogTools, SettingsField.EventLogComputersOffered, SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit],
         [SettingsField.TimerTools, SettingsField.TimerTone],   // the tone under the switch since 2026-10-18
         // The admin families (2026-10-15, the admin-tools plan): Services, Tasks and Directory on Admin after EventLog; Network on Core after Web, on Admin first since 2026-10-16 (the user's order).
         [SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts, SettingsField.NetworkCertificateStores],
-        [SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered, SettingsField.ServiceAddComputer, SettingsField.ServiceComputersProfile, SettingsField.ServiceComputersGlobal],
-        [SettingsField.TaskTools, SettingsField.TaskWrites, SettingsField.TaskComputersOffered, SettingsField.TaskAddComputer, SettingsField.TaskComputersProfile, SettingsField.TaskComputersGlobal],
-        [SettingsField.DirectoryTools, SettingsField.DirectoryDomainsOffered, SettingsField.DirectoryAddDomain, SettingsField.DirectoryDomainsProfile, SettingsField.DirectoryDomainsGlobal],
+        [SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered],
+        [SettingsField.TaskTools, SettingsField.TaskWrites, SettingsField.TaskComputersOffered],
+        [SettingsField.DirectoryTools, SettingsField.DirectoryDomainsOffered],
         // The standing groups' own switches (2026-10-18, the user's asks): Clock on Core after Shell, Help on Core after Ask.
         [SettingsField.ClockTools],
         [SettingsField.HelpTools],
         // The monitors (2026-10-23, the monitors plan): on Home after Shopping, Windows only (ToolsText.WindowsOnlyMenus).
         [SettingsField.MonitorTools],
         // DuckDB (2026-10-25, the DuckDB plan): on Databases after SQLite, SQLite's rows over duckdb.json.
-        [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbAddDatabase, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds, SettingsField.DuckDbDatabasesProfile, SettingsField.DuckDbDatabasesGlobal],
+        [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
         // Video (2026-11-12, the video-files plan): on Files after Image, the video tools' switch and where a file plays.
         [SettingsField.VideoTools, SettingsField.VideoFilesPlayIn],
         // Sessions (2026-11-21, the user's ask): on Core between Timers and Ask, the switch and the search cap off /settings' Sessions tab.
@@ -2598,6 +2539,7 @@ internal sealed partial class SettingsMenu
         SettingsField.VideoFilesPlayIn => "Video files play in",
         SettingsField.ImageEditOutputFolder => "Image edit output folder",
         SettingsField.PastedImagesFolder => "Pasted images folder",
+        SettingsField.RenderOutputFolder => "Render output folder",
         SettingsField.McpServers => "MCP servers enabled",
         SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout (s)",
         SettingsField.McpKeepInSessions => "MCP keep in sessions",
@@ -2738,81 +2680,57 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyOutputFolder => "ComfyUI output folder",
         SettingsField.ComfyWorkflowsOffered => "ComfyUI workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager)
         SettingsField.ComfyTest => "ComfyUI test connection",
-        SettingsField.SqlConnectionsOffered => "SQL connections offered",
-        SettingsField.SqlAddConnection => "SQL add/edit connection",   // "add" alone until 2026-10-05, when the wizards took to editing
+        SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.SqlPercentMention => "SQL %-mention enabled",
         SettingsField.SqlQueryMaxRows => "SQL max rows",
         SettingsField.SqlQueryTimeoutSeconds => "SQL query timeout (s)",
         SettingsField.QueryResultMaxChars => "SQL query result max chars",
-        SettingsField.SqlConnectionsProfile => "SQL connections (profile)",
-        SettingsField.SqlConnectionsGlobal => "SQL connections (global)",
         SettingsField.OracleTools => "Oracle tools",
         SettingsField.OracleMode => "Oracle mode",
         SettingsField.OracleStatementsAllowed => "Oracle statements allowed",
-        SettingsField.OracleConnectionsOffered => "Oracle connections offered",
-        SettingsField.OracleAddConnection => "Oracle add/edit connection",
+        SettingsField.OracleConnectionsOffered => "Oracle connections",   // "Oracle connections offered" until 2026-11-27 (the connection managers)
         SettingsField.OraclePercentMention => "Oracle %-mention enabled",
         SettingsField.OracleQueryMaxRows => "Oracle max rows",
         SettingsField.OracleQueryTimeoutSeconds => "Oracle query timeout (s)",
-        SettingsField.OracleConnectionsProfile => "Oracle connections (profile)",
-        SettingsField.OracleConnectionsGlobal => "Oracle connections (global)",
         SettingsField.MySqlTools => "MySQL tools",
         SettingsField.MySqlMode => "MySQL mode",
         SettingsField.MySqlStatementsAllowed => "MySQL statements allowed",
-        SettingsField.MySqlConnectionsOffered => "MySQL connections offered",
-        SettingsField.MySqlAddConnection => "MySQL add/edit connection",
+        SettingsField.MySqlConnectionsOffered => "MySQL connections",   // "MySQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.MySqlPercentMention => "MySQL %-mention enabled",
         SettingsField.MySqlQueryMaxRows => "MySQL max rows",
         SettingsField.MySqlQueryTimeoutSeconds => "MySQL query timeout (s)",
-        SettingsField.MySqlConnectionsProfile => "MySQL connections (profile)",
-        SettingsField.MySqlConnectionsGlobal => "MySQL connections (global)",
         SettingsField.SqliteTools => "SQLite tools",
         SettingsField.SqliteMode => "SQLite mode",
         SettingsField.SqliteStatementsAllowed => "SQLite statements allowed",
-        SettingsField.SqliteDatabasesOffered => "SQLite databases offered",
+        SettingsField.SqliteDatabasesOffered => "SQLite databases",   // "SQLite databases offered" until 2026-11-27 (the connection managers)
         SettingsField.SqliteSandboxFiles => "SQLite sandbox files",
-        SettingsField.SqliteAddDatabase => "SQLite add/edit database",
         SettingsField.SqlitePercentMention => "SQLite %-mention enabled",
         SettingsField.SqliteQueryMaxRows => "SQLite max rows",
         SettingsField.SqliteQueryTimeoutSeconds => "SQLite query timeout (s)",
-        SettingsField.SqliteDatabasesProfile => "SQLite databases (profile)",
-        SettingsField.SqliteDatabasesGlobal => "SQLite databases (global)",
         SettingsField.DuckDbTools => "DuckDB tools",
         SettingsField.DuckDbMode => "DuckDB mode",
         SettingsField.DuckDbStatementsAllowed => "DuckDB statements allowed",
-        SettingsField.DuckDbDatabasesOffered => "DuckDB databases offered",
+        SettingsField.DuckDbDatabasesOffered => "DuckDB databases",   // "DuckDB databases offered" until 2026-11-27 (the connection managers)
         SettingsField.DuckDbSandboxFiles => "DuckDB sandbox files",
-        SettingsField.DuckDbAddDatabase => "DuckDB add/edit database",
         SettingsField.DuckDbPercentMention => "DuckDB %-mention enabled",
         SettingsField.DuckDbQueryMaxRows => "DuckDB max rows",
         SettingsField.DuckDbQueryTimeoutSeconds => "DuckDB query timeout (s)",
-        SettingsField.DuckDbDatabasesProfile => "DuckDB databases (profile)",
-        SettingsField.DuckDbDatabasesGlobal => "DuckDB databases (global)",
         SettingsField.PostgresTools => "PostgreSQL tools",
         SettingsField.PostgresMode => "PostgreSQL mode",
         SettingsField.PostgresStatementsAllowed => "PostgreSQL statements allowed",
-        SettingsField.PostgresConnectionsOffered => "PostgreSQL connections offered",
-        SettingsField.PostgresAddConnection => "PostgreSQL add/edit connection",
+        SettingsField.PostgresConnectionsOffered => "PostgreSQL connections",   // "PostgreSQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.PostgresPercentMention => "PostgreSQL %-mention enabled",
         SettingsField.PostgresQueryMaxRows => "PostgreSQL max rows",
         SettingsField.PostgresQueryTimeoutSeconds => "PostgreSQL query timeout (s)",
-        SettingsField.PostgresConnectionsProfile => "PostgreSQL connections (profile)",
-        SettingsField.PostgresConnectionsGlobal => "PostgreSQL connections (global)",
         SettingsField.UncTools => "UNC tools",
         SettingsField.UncWrites => "UNC writes",
-        SettingsField.UncSharesOffered => "UNC shares offered",
-        SettingsField.UncAddShare => "UNC add/edit share",
+        SettingsField.UncSharesOffered => "UNC shares",   // "UNC shares offered" until 2026-11-27 (the connection managers)
         SettingsField.UncStarMention => "UNC *-mention enabled",
-        SettingsField.UncSharesProfile => "UNC shares (profile)",
-        SettingsField.UncSharesGlobal => "UNC shares (global)",
         SettingsField.DockerTools => "Docker tools",
         SettingsField.EventLogTools => "Event log tools",
-        SettingsField.EventLogComputersOffered => "Event log computers offered",
-        SettingsField.EventLogAddComputer => "Event log add/edit computer",
+        SettingsField.EventLogComputersOffered => "Event log computers",   // "Event log computers offered" until 2026-11-27 (the connection managers)
         SettingsField.EventLogMaxEvents => "Event log max events",
         SettingsField.EventLogScanLimit => "Event log scan limit",
-        SettingsField.EventLogComputersProfile => "Event log computers (profile)",
-        SettingsField.EventLogComputersGlobal => "Event log computers (global)",
         SettingsField.DockerWrites => "Docker writes",
         SettingsField.DockerEnginePipe => OperatingSystem.IsMacOS() ? DockerEngineSocketLabel : "Docker engine pipe",   // a Mac's socket, 2026-10-11
         SettingsField.DockerServers => "Docker servers enabled",
@@ -2861,21 +2779,12 @@ internal sealed partial class SettingsMenu
         SettingsField.NetworkCertificateStores => "Network certificate stores",
         SettingsField.ServiceTools => "Service tools",
         SettingsField.ServiceWrites => "Service writes",
-        SettingsField.ServiceComputersOffered => "Service computers offered",
-        SettingsField.ServiceAddComputer => "Service add/edit computer",
-        SettingsField.ServiceComputersProfile => "Service computers (profile)",
-        SettingsField.ServiceComputersGlobal => "Service computers (global)",
+        SettingsField.ServiceComputersOffered => "Service computers",   // "Service computers offered" until 2026-11-27 (the connection managers)
         SettingsField.TaskTools => "Task tools",
         SettingsField.TaskWrites => "Task writes",
-        SettingsField.TaskComputersOffered => "Task computers offered",
-        SettingsField.TaskAddComputer => "Task add/edit computer",
-        SettingsField.TaskComputersProfile => "Task computers (profile)",
-        SettingsField.TaskComputersGlobal => "Task computers (global)",
+        SettingsField.TaskComputersOffered => "Task computers",   // "Task computers offered" until 2026-11-27 (the connection managers)
         SettingsField.DirectoryTools => "Directory tools",
-        SettingsField.DirectoryDomainsOffered => "Directory domains offered",
-        SettingsField.DirectoryAddDomain => "Directory add/edit domain",
-        SettingsField.DirectoryDomainsProfile => "Directory domains (profile)",
-        SettingsField.DirectoryDomainsGlobal => "Directory domains (global)",
+        SettingsField.DirectoryDomainsOffered => "Directory domains",   // "Directory domains offered" until 2026-11-27 (the connection managers)
         SettingsField.ShoppingStores => "Shopping stores",
         SettingsField.ShoppingList => "Shopping list",
         SettingsField.WebSearchMethod => "Web search method",
@@ -3192,81 +3101,57 @@ internal sealed partial class SettingsMenu
             SettingsField.ComfyOutputFolder => string.IsNullOrWhiteSpace(data.ComfyOutputFolder) ? ComfyOutputHereLabel : data.ComfyOutputFolder,
             SettingsField.ComfyWorkflowsOffered => ComfyWorkflowsValue(data.ComfyWorkflowsOffered, InstalledComfyWorkflows(profileDirectory)),
             SettingsField.ComfyTest => ComfyTestConnectionLabel,
-            SettingsField.SqlAddConnection => SqlAddConnectionLabel,
-            SettingsField.SqlConnectionsOffered => SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.SqlConnectionsOffered => SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.SqlPercentMention => OnOff(data.SqlPercentMention),
             SettingsField.SqlQueryMaxRows => SqlRows(data.SqlQueryMaxRows),
             SettingsField.SqlQueryTimeoutSeconds => Seconds(data.SqlQueryTimeoutSeconds),
             SettingsField.QueryResultMaxChars => Chars(data.QueryResultMaxChars),
-            SettingsField.SqlConnectionsProfile => SqlConnectionsLabel(Sql.SqlConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.SqlConnectionsGlobal => SqlConnectionsLabel(Sql.SqlConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.OracleTools => OnOff(data.OracleTools),
             SettingsField.OracleMode => data.OracleMode,
             SettingsField.OracleStatementsAllowed => WriteStatementsValue(data.OracleStatementsAllowed, data.OracleMode),
-            SettingsField.OracleAddConnection => SqlAddConnectionLabel,
-            SettingsField.OracleConnectionsOffered => OracleOfferedValue(data.OracleConnectionsOffered, Oracle.OracleConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.OracleConnectionsOffered => OracleOfferedValue(data.OracleConnectionsOffered, Oracle.OracleConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.OraclePercentMention => OnOff(data.OraclePercentMention),
             SettingsField.OracleQueryMaxRows => SqlRows(data.OracleQueryMaxRows),
             SettingsField.OracleQueryTimeoutSeconds => Seconds(data.OracleQueryTimeoutSeconds),
-            SettingsField.OracleConnectionsProfile => OracleConnectionsLabel(Oracle.OracleConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.OracleConnectionsGlobal => OracleConnectionsLabel(Oracle.OracleConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.MySqlTools => OnOff(data.MySqlTools),
             SettingsField.MySqlMode => data.MySqlMode,
             SettingsField.MySqlStatementsAllowed => WriteStatementsValue(data.MySqlStatementsAllowed, data.MySqlMode),
-            SettingsField.MySqlAddConnection => SqlAddConnectionLabel,
-            SettingsField.MySqlConnectionsOffered => MySqlOfferedValue(data.MySqlConnectionsOffered, MySql.MySqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.MySqlConnectionsOffered => MySqlOfferedValue(data.MySqlConnectionsOffered, MySql.MySqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.MySqlPercentMention => OnOff(data.MySqlPercentMention),
             SettingsField.MySqlQueryMaxRows => SqlRows(data.MySqlQueryMaxRows),
             SettingsField.MySqlQueryTimeoutSeconds => Seconds(data.MySqlQueryTimeoutSeconds),
-            SettingsField.MySqlConnectionsProfile => MySqlConnectionsLabel(MySql.MySqlConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.MySqlConnectionsGlobal => MySqlConnectionsLabel(MySql.MySqlConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.SqliteTools => OnOff(data.SqliteTools),
             SettingsField.SqliteMode => data.SqliteMode,
             SettingsField.SqliteStatementsAllowed => SqliteStatementsValue(data.SqliteStatementsAllowed, data.SqliteMode),
-            SettingsField.SqliteDatabasesOffered => SqliteOfferedValue(data.SqliteDatabasesOffered, Sqlite.SqliteConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.SqliteDatabasesOffered => SqliteOfferedValue(data.SqliteDatabasesOffered, Sqlite.SqliteConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.SqliteSandboxFiles => OnOff(data.SqliteSandboxFiles),
-            SettingsField.SqliteAddDatabase => SqliteAddDatabaseLabel,
             SettingsField.SqlitePercentMention => OnOff(data.SqlitePercentMention),
             SettingsField.SqliteQueryMaxRows => SqlRows(data.SqliteQueryMaxRows),
             SettingsField.SqliteQueryTimeoutSeconds => Seconds(data.SqliteQueryTimeoutSeconds),
-            SettingsField.SqliteDatabasesProfile => SqliteDatabasesLabel(Sqlite.SqliteConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.SqliteDatabasesGlobal => SqliteDatabasesLabel(Sqlite.SqliteConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.DuckDbTools => OnOff(data.DuckDbTools),
             SettingsField.DuckDbMode => data.DuckDbMode,
             SettingsField.DuckDbStatementsAllowed => DuckDbStatementsValue(data.DuckDbStatementsAllowed, data.DuckDbMode),
-            SettingsField.DuckDbDatabasesOffered => DuckDbOfferedValue(data.DuckDbDatabasesOffered, DuckDb.DuckDbConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.DuckDbDatabasesOffered => DuckDbOfferedValue(data.DuckDbDatabasesOffered, DuckDb.DuckDbConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.DuckDbSandboxFiles => OnOff(data.DuckDbSandboxFiles),
-            SettingsField.DuckDbAddDatabase => DuckDbAddDatabaseLabel,
             SettingsField.DuckDbPercentMention => OnOff(data.DuckDbPercentMention),
             SettingsField.DuckDbQueryMaxRows => SqlRows(data.DuckDbQueryMaxRows),
             SettingsField.DuckDbQueryTimeoutSeconds => Seconds(data.DuckDbQueryTimeoutSeconds),
-            SettingsField.DuckDbDatabasesProfile => DuckDbDatabasesLabel(DuckDb.DuckDbConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.DuckDbDatabasesGlobal => DuckDbDatabasesLabel(DuckDb.DuckDbConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.PostgresTools => OnOff(data.PostgresTools),
             SettingsField.PostgresMode => data.PostgresMode,
             SettingsField.PostgresStatementsAllowed => WriteStatementsValue(data.PostgresStatementsAllowed, data.PostgresMode),
-            SettingsField.PostgresAddConnection => SqlAddConnectionLabel,
-            SettingsField.PostgresConnectionsOffered => PostgresOfferedValue(data.PostgresConnectionsOffered, Postgres.PostgresConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
+            SettingsField.PostgresConnectionsOffered => PostgresOfferedValue(data.PostgresConnectionsOffered, Postgres.PostgresConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.PostgresPercentMention => OnOff(data.PostgresPercentMention),
             SettingsField.PostgresQueryMaxRows => SqlRows(data.PostgresQueryMaxRows),
             SettingsField.PostgresQueryTimeoutSeconds => Seconds(data.PostgresQueryTimeoutSeconds),
-            SettingsField.PostgresConnectionsProfile => PostgresConnectionsLabel(Postgres.PostgresConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.PostgresConnectionsGlobal => PostgresConnectionsLabel(Postgres.PostgresConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.UncTools => OnOff(data.UncTools),
             SettingsField.UncWrites => OnOff(data.UncWrites),
-            SettingsField.UncSharesOffered => UncOfferedValue(data.UncSharesOffered, Unc.UncConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
-            SettingsField.UncAddShare => UncAddShareLabel,
+            SettingsField.UncSharesOffered => UncOfferedValue(data.UncSharesOffered, Unc.UncConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.UncStarMention => OnOff(data.UncStarMention),
-            SettingsField.UncSharesProfile => UncSharesLabel(Unc.UncConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.UncSharesGlobal => UncSharesLabel(Unc.UncConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.DockerTools => OnOff(data.DockerTools),
             SettingsField.EventLogTools => OnOff(data.EventLogTools),
-            SettingsField.EventLogComputersOffered => EventLogOfferedValue(data.EventLogComputersOffered, EventLog.EventLogConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))),
-            SettingsField.EventLogAddComputer => EventLogAddComputerLabel,
+            SettingsField.EventLogComputersOffered => EventLogOfferedValue(data.EventLogComputersOffered, EventLog.EventLogConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
             SettingsField.EventLogMaxEvents => data.EventLogMaxEvents.ToString(CultureInfo.InvariantCulture),
             SettingsField.EventLogScanLimit => data.EventLogScanLimit.ToString(CultureInfo.InvariantCulture),
-            SettingsField.EventLogComputersProfile => EventLogComputersLabel(EventLog.EventLogConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.EventLogComputersGlobal => EventLogComputersLabel(EventLog.EventLogConfigFile.GlobalPath(Profiles.HomeOf(profileDirectory))),
             SettingsField.DockerWrites => OnOff(data.DockerWrites),
             SettingsField.DockerEnginePipe => OperatingSystem.IsMacOS() ? Docker.DockerSocket.RowValue(data.DockerEnginePipe) : Docker.DockerPipe.Display(data.DockerEnginePipe),
             SettingsField.DockerServers => OnOff(data.DockerServers),
@@ -3294,6 +3179,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ImageEditMode => Images.ImageWords.EditModeName(data.ImageEditMode),
             SettingsField.ImageEditOutputFolder => string.IsNullOrWhiteSpace(data.ImageEditOutputFolder) ? ImageEditBesideLabel : data.ImageEditOutputFolder,
             SettingsField.PastedImagesFolder => string.IsNullOrWhiteSpace(data.PastedImagesFolder) ? CameraOutputHereLabel : data.PastedImagesFolder,
+            SettingsField.RenderOutputFolder => string.IsNullOrWhiteSpace(data.RenderOutputFolder) ? CameraOutputHereLabel : data.RenderOutputFolder,
             SettingsField.McpServers => OnOff(data.McpServers),
             SettingsField.McpConnectTimeoutSeconds => Seconds(data.McpConnectTimeoutSeconds),
             SettingsField.WebBrowserNetworkMode => data.WebBrowserNetworkMode,
@@ -3317,7 +3203,7 @@ internal sealed partial class SettingsMenu
             SettingsField.FileCheckpointKeepDays => Days(data.FileCheckpointKeepDays),
             SettingsField.FileCheckpointMaxMegabytes => Megabytes(data.FileCheckpointMaxMegabytes),
             SettingsField.FileCheckpointLargestFileMegabytes => Megabytes(data.FileCheckpointLargestFileMegabytes),
-            >= SettingsField.NetworkTools and <= SettingsField.DirectoryDomainsGlobal => AdminFieldValue(field, data, profileDirectory),
+            >= SettingsField.NetworkTools and <= SettingsField.DirectoryDomainsOffered => AdminFieldValue(field, data, profileDirectory),
             SettingsField.ShoppingStores => NeonSidekick.Shopping.ShoppingText.ManageStoresLabel,
             SettingsField.ShoppingList => NeonSidekick.Shopping.ShoppingText.ManageListLabel,
             SettingsField.WebSearchMethod => data.WebSearchMethod,
@@ -3506,18 +3392,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The value of an edit row over one <c>sql.json</c> (2026-09-23): how many connections it holds and how many
-    /// entries it skips, or <c>(none)</c> — the file read afresh at every render, so an edit shows on return.
-    /// </summary>
-    public static string SqlConnectionsLabel(string path)
-    {
-        var loaded = Sql.SqlConfigFile.Load(path);
-        string count = loaded.Connections.Count == 0 ? "(none)" : Sql.SqlText.Count(loaded.Connections.Count, "connection");
-        return (loaded.Problems.Count == 0 ? count : count + ", " + Sql.SqlText.Count(loaded.Problems.Count, "problem")) + " · Enter edits sql.json";
-    }
-
-    /// <summary>
-    /// The value of <c>SQL connections offered</c> (later on 2026-09-23): how many of the loaded connections the profile
+    /// The value of <c>SQL connections</c> (later on 2026-09-23): how many of the loaded connections the profile
     /// offers, <c>none of N</c> before any is ticked (2026-10-01: null offers none; it read "all (not narrowed)" until then). Pinned.
     /// </summary>
     public static string SqlOfferedValue(IReadOnlyList<string>? offered, Sql.SqlCatalog loaded)
@@ -3525,13 +3400,6 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(loaded);
         int kept = loaded.Offered(offered).Connections.Count;
         return (kept == 0 ? "none" : kept.ToString(CultureInfo.InvariantCulture)) + " of " + loaded.Connections.Count.ToString(CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>One row of the <c>SQL connections offered</c> checklist: the mark, the name, where it points. Pinned.</summary>
-    public static string SqlOfferedRow(Sql.SqlNamedConnection connection, bool offered, int width)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        return Markup.Escape((offered ? "[x] " : "[ ] ") + connection.Name.PadRight(width)) + Theme.DimMarkup(Sql.SqlText.MentionNote(connection));
     }
 
     /// <summary>How the menu shows <see cref="AppSettingsData.SqlQueryMaxRows"/>.</summary>
@@ -3544,9 +3412,6 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.SqlQueryTimeoutSeconds"/>. Pinned.</summary>
     public static readonly string SqlQueryTimeoutRangeError =
         "must be " + AppSettingsData.MinSqlQueryTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxSqlQueryTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " seconds";
-
-    /// <summary>The status line after an edit row opened a <c>sql.json</c> (2026-09-23). Pinned.</summary>
-    public static string SqlEditingNotice(string path) => $"Opened {path} in the editor; the SQL tools read it at their next call.";
 
     /// <summary>The status line when a <c>sql.json</c> could not be made or opened (2026-09-23). Pinned.</summary>
     public static string SqlEditFailedError(string path, string detail) => $"Could not open {path}: {detail}.";
@@ -3809,7 +3674,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The checklists' first title-row button (2026-09-29, the user's ask, the Folders pane's <c>collapse all</c> its
-    /// model): every row ticked. On Show toolbar, Botchat limited skills, Botchat limited tools, SQL connections offered, ComfyUI
+    /// model): every row ticked. On Show toolbar, Botchat limited skills, Botchat limited tools, the connection managers, ComfyUI
     /// workflows offered and Shell code languages. Pinned.
     /// </summary>
     public const string SelectAllButton = "⊞ select all";
@@ -4113,6 +3978,9 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public const string OfferedButton = "☑  offered";
 
+    /// <summary>What a manager row's count ends with ("2 of 3 offered", 2026-11-27), which the offered button leaves off.</summary>
+    public const string OfferedSuffix = " offered";
+
     /// <summary>
     /// The offered button's title: <see cref="OfferedButton"/> with the offered row's own value, <c>☑  offered (2 of 5)</c> or
     /// <c>☑  offered (none of 3)</c>. Pinned.
@@ -4142,17 +4010,17 @@ internal sealed partial class SettingsMenu
     private (SettingsField Offered, Func<CancellationToken, Task<bool>> Edit)? OfferedFor(SettingsField toolSwitch) => toolSwitch switch
     {
         SettingsField.ComfyTools => (SettingsField.ComfyWorkflowsOffered, EditComfyOfferedAsync),
-        SettingsField.SqlTools => (SettingsField.SqlConnectionsOffered, EditSqlOfferedAsync),
-        SettingsField.OracleTools => (SettingsField.OracleConnectionsOffered, EditOracleOfferedAsync),
-        SettingsField.MySqlTools => (SettingsField.MySqlConnectionsOffered, EditMySqlOfferedAsync),
-        SettingsField.SqliteTools => (SettingsField.SqliteDatabasesOffered, EditSqliteOfferedAsync),
-        SettingsField.DuckDbTools => (SettingsField.DuckDbDatabasesOffered, EditDuckDbOfferedAsync),
-        SettingsField.PostgresTools => (SettingsField.PostgresConnectionsOffered, EditPostgresOfferedAsync),
-        SettingsField.UncTools => (SettingsField.UncSharesOffered, EditUncOfferedAsync),
-        SettingsField.EventLogTools => (SettingsField.EventLogComputersOffered, EditEventLogOfferedAsync),
-        SettingsField.ServiceTools => (SettingsField.ServiceComputersOffered, token => EditComputersOfferedAsync(Services.ServiceConfigFile.Family, SettingsField.ServiceComputersOffered, d => d.ServiceComputersOffered, (d, next) => d.ServiceComputersOffered = next, token)),
-        SettingsField.TaskTools => (SettingsField.TaskComputersOffered, token => EditComputersOfferedAsync(Tasks.TaskConfigFile.Family, SettingsField.TaskComputersOffered, d => d.TaskComputersOffered, (d, next) => d.TaskComputersOffered = next, token)),
-        SettingsField.DirectoryTools => (SettingsField.DirectoryDomainsOffered, EditDirectoryOfferedAsync),
+        SettingsField.SqlTools => (SettingsField.SqlConnectionsOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.SqlConnectionsOffered)!, token)),
+        SettingsField.OracleTools => (SettingsField.OracleConnectionsOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.OracleConnectionsOffered)!, token)),
+        SettingsField.MySqlTools => (SettingsField.MySqlConnectionsOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.MySqlConnectionsOffered)!, token)),
+        SettingsField.SqliteTools => (SettingsField.SqliteDatabasesOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.SqliteDatabasesOffered)!, token)),
+        SettingsField.DuckDbTools => (SettingsField.DuckDbDatabasesOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.DuckDbDatabasesOffered)!, token)),
+        SettingsField.PostgresTools => (SettingsField.PostgresConnectionsOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.PostgresConnectionsOffered)!, token)),
+        SettingsField.UncTools => (SettingsField.UncSharesOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.UncSharesOffered)!, token)),
+        SettingsField.EventLogTools => (SettingsField.EventLogComputersOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.EventLogComputersOffered)!, token)),
+        SettingsField.ServiceTools => (SettingsField.ServiceComputersOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.ServiceComputersOffered)!, token)),
+        SettingsField.TaskTools => (SettingsField.TaskComputersOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.TaskComputersOffered)!, token)),
+        SettingsField.DirectoryTools => (SettingsField.DirectoryDomainsOffered, token => EditConnectionsAsync(ConnectionManagerFor(SettingsField.DirectoryDomainsOffered)!, token)),
         _ => null,
     };
 
@@ -4508,6 +4376,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ImageEditQuality => data.ImageEditQuality.ToString(CultureInfo.InvariantCulture),
         SettingsField.ImageEditOutputFolder => data.ImageEditOutputFolder,
         SettingsField.PastedImagesFolder => data.PastedImagesFolder,
+        SettingsField.RenderOutputFolder => data.RenderOutputFolder,
         SettingsField.McpConnectTimeoutSeconds => data.McpConnectTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
         SettingsField.WebSearchMaxResults => data.WebSearchMaxResults.ToString(CultureInfo.InvariantCulture),
         SettingsField.YouTubeSearchMaxResults => data.YouTubeSearchMaxResults.ToString(CultureInfo.InvariantCulture),
@@ -5938,7 +5807,13 @@ internal sealed partial class SettingsMenu
             return await PickToggleAsync(field, saved, cancellationToken).ConfigureAwait(false);
         }
 
-        if (field is >= SettingsField.NetworkTools and <= SettingsField.DirectoryDomainsGlobal)
+        if (ConnectionManagerFor(field) is { } manager)
+        {
+            // The connection managers (2026-11-27): one list per family, SettingsMenu.ConnectionManager.cs.
+            return await EditConnectionsAsync(manager, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field is >= SettingsField.NetworkTools and <= SettingsField.DirectoryDomainsOffered)
         {
             // The admin families' rows (2026-10-15, the admin-tools plan): one dispatcher, SettingsMenu.Admin.cs.
             return await AdminEditAsync(field, saved, page, row, cancellationToken).ConfigureAwait(false);
@@ -6391,15 +6266,7 @@ internal sealed partial class SettingsMenu
         }
 
 
-        if (field == SettingsField.SqlConnectionsOffered)
-        {
-            return await EditSqlOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field == SettingsField.SqlAddConnection)
-        {
-            return await AddSqlConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
 
         if (field == SettingsField.ComfyWorkflowsOffered)
         {
@@ -6412,24 +6279,8 @@ internal sealed partial class SettingsMenu
         }
 
 
-        if (field == SettingsField.PostgresConnectionsOffered)
-        {
-            return await EditPostgresOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field == SettingsField.PostgresAddConnection)
-        {
-            return await AddPostgresConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field is SettingsField.PostgresConnectionsProfile or SettingsField.PostgresConnectionsGlobal)
-        {
-            // An edit row (2026-10-04), the MySQL tab's.
-            OpenPostgresFile(field == SettingsField.PostgresConnectionsProfile
-                ? Postgres.PostgresConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : Postgres.PostgresConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
 
         if (await EditWriteFieldAsync(field, saved, cancellationToken).ConfigureAwait(false) is { } written)
@@ -6452,24 +6303,8 @@ internal sealed partial class SettingsMenu
             return await EditCodeAuditFocusAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (field == SettingsField.SqliteDatabasesOffered)
-        {
-            return await EditSqliteOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field == SettingsField.SqliteAddDatabase)
-        {
-            return await AddSqliteDatabaseAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field is SettingsField.SqliteDatabasesProfile or SettingsField.SqliteDatabasesGlobal)
-        {
-            // An edit row (2026-10-04), the MySQL tab's: the file in the editor, made with its commented shape first; nothing saved here.
-            OpenSqliteFile(field == SettingsField.SqliteDatabasesProfile
-                ? Sqlite.SqliteConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : Sqlite.SqliteConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
         // The DuckDB tab's rows (2026-10-25), SQLite's twins.
         if (field == SettingsField.DuckDbMode)
@@ -6482,69 +6317,18 @@ internal sealed partial class SettingsMenu
             return await EditDuckDbStatementsAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (field == SettingsField.DuckDbDatabasesOffered)
-        {
-            return await EditDuckDbOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.DuckDbAddDatabase)
-        {
-            return await AddDuckDbDatabaseAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field is SettingsField.DuckDbDatabasesProfile or SettingsField.DuckDbDatabasesGlobal)
-        {
-            OpenDuckDbFile(field == SettingsField.DuckDbDatabasesProfile
-                ? DuckDb.DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : DuckDb.DuckDbConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
 
-        if (field == SettingsField.OracleConnectionsOffered)
-        {
-            return await EditOracleOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.OracleAddConnection)
-        {
-            return await AddOracleConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field is SettingsField.OracleConnectionsProfile or SettingsField.OracleConnectionsGlobal)
-        {
-            // An edit row (2026-09-30), the SQL tab's: the file in the editor, made with its commented shape first; nothing saved here.
-            OpenOracleFile(field == SettingsField.OracleConnectionsProfile
-                ? Oracle.OracleConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : Oracle.OracleConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
 
-        if (field == SettingsField.MySqlConnectionsOffered)
-        {
-            return await EditMySqlOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.MySqlAddConnection)
-        {
-            return await AddMySqlConnectionAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field is SettingsField.MySqlConnectionsProfile or SettingsField.MySqlConnectionsGlobal)
-        {
-            // An edit row (2026-09-30), the Oracle tab's: the file in the editor, made with its commented shape first.
-            OpenMySqlFile(field == SettingsField.MySqlConnectionsProfile
-                ? MySql.MySqlConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : MySql.MySqlConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
 
-        if (field == SettingsField.UncSharesOffered)
-        {
-            return await EditUncOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
+
+
+
+
+
+
 
         if (field == SettingsField.DockerServerContainers)
         {
@@ -6570,47 +6354,11 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        if (field == SettingsField.EventLogComputersOffered)
-        {
-            return await EditEventLogOfferedAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field == SettingsField.EventLogAddComputer)
-        {
-            return await AddEventLogComputerAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field is SettingsField.EventLogComputersProfile or SettingsField.EventLogComputersGlobal)
-        {
-            // An edit row (2026-10-15), the UNC menu's: the file in the editor, made with its commented shape first.
-            OpenEventLogFile(field == SettingsField.EventLogComputersProfile
-                ? EventLog.EventLogConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : EventLog.EventLogConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
-        if (field == SettingsField.UncAddShare)
-        {
-            return await AddUncShareAsync(cancellationToken).ConfigureAwait(false);
-        }
 
-        if (field is SettingsField.UncSharesProfile or SettingsField.UncSharesGlobal)
-        {
-            // An edit row (2026-09-30), the database tabs': the file in the editor, made with its commented shape first.
-            OpenUncFile(field == SettingsField.UncSharesProfile
-                ? Unc.UncConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : Unc.UncConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
-        if (field is SettingsField.SqlConnectionsProfile or SettingsField.SqlConnectionsGlobal)
-        {
-            // An edit row (2026-09-23): the file in the editor, made with its commented shape first; nothing saved here.
-            OpenSqlFile(field == SettingsField.SqlConnectionsProfile
-                ? Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory)
-                : Sql.SqlConfigFile.GlobalPath(_settings.StorageDirectory));
-            return false;
-        }
 
         if (field == SettingsField.SttPushToTalkKey)
         {
@@ -6629,7 +6377,7 @@ internal sealed partial class SettingsMenu
 
         bool allowEmpty = field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.TtsHttpUrl or SettingsField.TtsVoice2 or SettingsField.WorkingDirectory or SettingsField.WebBrowserPath or SettingsField.WebSearxngUrl or SettingsField.WebBrowserHomePage or SettingsField.DraftEditor or SettingsField.ImageEditor or SettingsField.GitLibEmail or SettingsField.GitLibName or SettingsField.ObsidianVault or SettingsField.ComfyUrl or SettingsField.ComfyOutputFolder or SettingsField.ClaudeCodeExecutable or SettingsField.ClaudeCodeModel
             or SettingsField.OpenAIApiOrganization or SettingsField.OpenAIApiProject
-            or SettingsField.HomeAssistantUrl or SettingsField.HomeAssistantAssistAgent or SettingsField.DockerEnginePipe or SettingsField.CameraOutputFolder or SettingsField.ScreenOutputFolder or SettingsField.ImageEditOutputFolder or SettingsField.PastedImagesFolder
+            or SettingsField.HomeAssistantUrl or SettingsField.HomeAssistantAssistAgent or SettingsField.DockerEnginePipe or SettingsField.CameraOutputFolder or SettingsField.ScreenOutputFolder or SettingsField.ImageEditOutputFolder or SettingsField.PastedImagesFolder or SettingsField.RenderOutputFolder
             or SettingsField.YouTubeRegion or SettingsField.YouTubeLanguage
             or SettingsField.WebUiHttpsAddress;   // blank is auto (2026-11-01, the webui-https review's P5-3)
         var result = await EditTextAsync(field, page, row, EditableValue(field, saved), allowEmpty, cancellationToken).ConfigureAwait(false);
@@ -7634,6 +7382,17 @@ internal sealed partial class SettingsMenu
                 }
 
                 Apply(field, d => d.PastedImagesFolder = text);
+                return true;
+
+            case SettingsField.RenderOutputFolder:
+                // The Camera output folder's rule (2026-11-27): under the profile's images folder only.
+                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                {
+                    Sink.Error($"{FieldName(field)} {CameraOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    return false;
+                }
+
+                Apply(field, d => d.RenderOutputFolder = text);
                 return true;
 
             case SettingsField.ImageEditor:
@@ -8756,10 +8515,13 @@ internal sealed partial class SettingsMenu
             int cursor = was ? 0 : 1;
             while (true)
             {
-                // ComfyUI's row reads "5 of 18 offered" (2026-11-25): the button, which says offered already, takes the count alone.
+                // ComfyUI's row reads "5 of 18 offered" (2026-11-25), and every connection manager's since 2026-11-27: the button,
+                // which says offered already, takes the count alone.
                 string value = offered.Offered == SettingsField.ComfyWorkflowsOffered
                     ? ComfyOfferedValue(_settings.Current.ComfyWorkflowsOffered, InstalledComfyWorkflows(_settings.ProfileDirectory))
-                    : FieldValue(offered.Offered, _settings.Current, _settings.ProfileDirectory);
+                    : FieldValue(offered.Offered, _settings.Current, _settings.ProfileDirectory) is var shown && shown.EndsWith(OfferedSuffix, StringComparison.Ordinal)
+                        ? shown[..^OfferedSuffix.Length]
+                        : shown;
                 var pressed = await PickChecklistAsync(page, cursor, cancellationToken, OfferedButtons(value)).ConfigureAwait(false);
                 if (pressed is { Button: >= 0 } button)
                 {
@@ -9774,92 +9536,6 @@ internal sealed partial class SettingsMenu
 
         Apply(SettingsField.ShellCommandPolicy, d => d.ShellCommandPolicy = name);
         return true;
-    }
-
-    /// <summary>
-    /// <c>SQL connections offered</c> (later on 2026-09-23): every connection the two files hold, ticked or not, Enter or
-    /// Space flipping one and the list shown again until ESC (the <see cref="EditCodeLanguagesAsync"/> shape). The list is
-    /// exact: nothing is ticked until the user ticks it (2026-10-01; until then a never-narrowed profile started all ticked),
-    /// and a connection added later stays hidden until ticked (the user's call). A ticked name the files no longer hold is
-    /// dropped as the list opens (2026-10-04, the user's call: it used to ride along unseen, kept even by N), unless a file
-    /// could not be read or a load problem still names it (<see cref="OfferedNames.StaleConnections"/>); its five twins do the
-    /// same. True when anything changed, a prune too.
-    /// </summary>
-    private async Task<bool> EditSqlOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = Sql.SqlConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
-            if (loaded.Connections.Count == 0)
-            {
-                Sink.Error(Sql.SqlText.NoConnections);
-                return changed;
-            }
-
-            // A saved name no longer in the files is dropped as the list opens (2026-10-04, the user's call; it was carried along
-            // unseen until then), unless a file could not be read or a problem still names it (OfferedNames.StaleConnections).
-            changed |= PruneStale(SettingsField.SqlConnectionsOffered, _settings.Current.SqlConnectionsOffered, OfferedNames.StaleConnections(_settings.Current.SqlConnectionsOffered, loaded.Connections.Select(c => c.Name), loaded.Problems), StringComparer.OrdinalIgnoreCase, (d, kept) => d.SqlConnectionsOffered = kept);
-
-            var offered = _settings.Current.SqlConnectionsOffered;
-            var on = loaded.Offered(offered).Connections.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var connections = ByName(loaded.Connections, c => c.Name);   // A to Z (2026-10-11, the user's ask)
-            int width = connections.Max(c => c.Name.Length) + 2;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.SqlConnectionsOffered)), connections.Select(c => SqlOfferedRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, connections.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = connections[pick.Row].Name;
-            // Select all ticks the connections listed now, one added later still starting hidden (2026-09-29, the user's call).
-            var next = pick.Button == SelectAllIndex ? connections.Select(c => c.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : connections.Select(c => c.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;   // a button that changes nothing saves nothing (null and empty both offer none, 2026-10-01)
-            }
-
-            // What is saved but not listed now survived the prune above: a name a problem still names, or every name while a
-            // file cannot be read. It stays until the file is mended, and the next opening decides (2026-10-04).
-            if (offered is not null)
-            {
-                next.AddRange(offered.Where(n => !loaded.Connections.Any(c => string.Equals(c.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))));
-            }
-
-            Apply(SettingsField.SqlConnectionsOffered, d => d.SqlConnectionsOffered = next);
-            changed = true;
-        }
-    }
-
-    /// <summary>Opens one <c>sql.json</c> in the editor, made first when missing; without an opener (tests, headless) or on an IO failure, the status line says so.</summary>
-    private void OpenSqlFile(string path)
-    {
-        try
-        {
-            Sql.SqlConfigFile.EnsureExists(path);
-            if (_openFile is null)
-            {
-                Sink.Error(SqlEditFailedError(path, "no editor to open it in"));
-                return;
-            }
-
-            _openFile(path);
-            Sink.Notice(SqlEditingNotice(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Sink.Error(SqlEditFailedError(path, Diagnostics.LogText.Excerpt(ex.Message)));
-        }
     }
 
     /// <summary>The default-shell picker under the settings list (2026-09-21): one <see cref="ShellLabel"/> row per <see cref="Shell.ShellKinds.Names"/> entry, a shell not installed noted, the saved one under the cursor. A shell not found can still be picked: the row is the wish, the tool says what is missing.</summary>

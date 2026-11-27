@@ -36,7 +36,7 @@ internal sealed record ComputerWizardSpec<TConfig>(
     where TConfig : ComputerConfig, new();
 
 /// <summary>
-/// <c>Service add/edit computer</c> and <c>Task add/edit computer</c> (2026-10-15, the admin-tools plan: the event-log wizard made one wizard
+/// The wizard behind Edit in <c>Service computers</c> and <c>Task computers</c> (2026-10-15, the admin-tools plan: the event-log wizard made one wizard
 /// over a <see cref="ComputerWizardSpec{TConfig}"/>): one page per choice — which file, the name, the host, the sign-in, the account, its
 /// store, the password, the access, the visible list, and under <c>readwrite</c> the control list, the allowed actions and the family's guard —
 /// then the detail and the description; a summary that tests the unsaved draft and saves it. <c>local</c> (this PC) is listed whether a file
@@ -44,8 +44,6 @@ internal sealed record ComputerWizardSpec<TConfig>(
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-    /// <summary>The value column of an <c>… add/edit computer</c> row. Pinned.</summary>
-    public const string ComputerAddLabel = "Enter to start computer wizard";
 
     internal enum ComputerWizardStep
     {
@@ -99,7 +97,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The services' wizard spec.</summary>
     private ComputerWizardSpec<ServiceComputerConfig> ServiceWizard => new(
-        ServiceConfigFile.Family, SettingsField.ServiceAddComputer, SettingsField.ServiceComputersOffered,
+        ServiceConfigFile.Family, SettingsField.ServiceComputersOffered, SettingsField.ServiceComputersOffered,
         d => d.ServiceComputersOffered, (d, next) => d.ServiceComputersOffered = next, ServiceJsonContext.Default.ServiceComputerConfig,
         "Services", "The services visible here, joined by commas (* matches any characters, e.g. MSSQL*); empty for all.", c => c.Services, (c, v) => c.Services = v,
         ComputerWizardControlQuestion,
@@ -109,7 +107,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The tasks' wizard spec.</summary>
     private ComputerWizardSpec<TaskComputerConfig> TaskWizard => new(
-        TaskConfigFile.Family, SettingsField.TaskAddComputer, SettingsField.TaskComputersOffered,
+        TaskConfigFile.Family, SettingsField.TaskComputersOffered, SettingsField.TaskComputersOffered,
         d => d.TaskComputersOffered, (d, next) => d.TaskComputersOffered = next, TaskJsonContext.Default.TaskComputerConfig,
         "Folders", "The folders visible here, joined by commas (\\ the root, \\Backup\\* a folder's tasks); empty for all.", c => c.Folders, (c, v) => c.Folders = v,
         "The task paths that may be changed, joined by commas (\\Backup\\*; Windows' own only by a pattern starting \\Microsoft\\); empty for nothing.",
@@ -235,41 +233,6 @@ internal sealed partial class SettingsMenu
         var labels = ComputerWizardLabels(spec.VisibleLabel, spec.GuardLabel);
         int width = labels.Max(l => l.Length) + 2;
         return labels.Select((label, i) => Markup.Escape(label.PadRight(width) + ComputerWizardValue(spec, (ComputerWizardStep)i, draft))).ToList();
-    }
-
-    /// <summary>The wizard: the first page of the entries (<c>local</c> among them), then its steps. True when a setting changed.</summary>
-    private async Task<bool> AddComputerAsync<TConfig>(ComputerWizardSpec<TConfig> spec, CancellationToken cancellationToken) where TConfig : ComputerConfig, new()
-    {
-        string title = Crumb(FieldName(spec.AddField));
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(ComputerWizardPath(spec, false), ComputerWizardPath(spec, true), path => spec.Family.Load(path).Computers, c => c.Name);
-            bool localListed = entries.Any(e => e.Named.IsLocal);
-            var rows = new List<(string Name, bool Global)>();
-            if (!localListed)
-            {
-                rows.Add((ComputerConfig.LocalName, false));
-            }
-
-            rows.AddRange(entries.Select(e => (e.Named.Name, e.Global)));
-            var draft = new ComputerDraft<TConfig>();
-            if (await ConnectionWizardPickAsync(title, "computer", rows, global => ComputerWizardPath(spec, global), cancellationToken).ConfigureAwait(false) is not { } picked)
-            {
-                Sink.Notice(ComputerWizardCancelledNotice);
-                return false;
-            }
-
-            if (picked >= 0)
-            {
-                int at = localListed ? picked : picked - 1;
-                draft = at < 0 ? new ComputerDraft<TConfig> { Name = ComputerConfig.LocalName } : ComputerWizardDraftFrom(spec, entries[at].Named, entries[at].Global);
-            }
-
-            if (await RunComputerWizardAsync(spec, draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-        }
     }
 
     private ComputerDraft<TConfig> ComputerWizardDraftFrom<TConfig>(ComputerWizardSpec<TConfig> spec, Computer<TConfig> named, bool global) where TConfig : ComputerConfig, new()
@@ -646,7 +609,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, ComputerWizardDirty(spec, draft), "computer", ComputerWizardCancelledNotice, () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -681,7 +644,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, ComputerWizardDirty(spec, draft), "computer", ComputerWizardCancelledNotice, () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

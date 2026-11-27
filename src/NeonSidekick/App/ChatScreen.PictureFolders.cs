@@ -6,7 +6,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The picture folders' three words (2026-10-18, the user's ask: every folder under the profile's <c>images</c> folder gets <c>/comfy</c>'s
 /// <c>view</c>, <c>thumbs</c> and <c>purge</c>): <c>/splash view|thumbs|purge</c> on the profile's <c>splash</c> and <c>/pasted
-/// view|thumbs|purge</c> on the <c>Pasted images folder</c>. <c>view</c> and <c>thumbs</c> are windows of their own (quick under a reply);
+/// view|thumbs|purge</c> on the <c>Pasted images folder</c>; <c>/render view|thumbs|purge</c> on the <c>Render output folder</c> since 2026-11-27. <c>view</c> and <c>thumbs</c> are windows of their own (quick under a reply);
 /// <c>purge</c> waits for the idle line, as <c>/comfy purge</c> does (<see cref="PurgePictureFolderAsync"/>).
 /// </summary>
 internal sealed partial class ChatScreen
@@ -69,6 +69,27 @@ internal sealed partial class ChatScreen
                 return;
             default:
                 _flow.Error(PastedCommand.Usage);
+                return;
+        }
+    }
+
+    /// <summary><c>/render view|thumbs|purge</c> (2026-11-27, the user's pick); bare or another word is <see cref="global::NeonSidekick.Render.RenderCommand.Usage"/>.</summary>
+    private async Task HandleRenderAsync(string args, CancellationToken cancellationToken)
+    {
+        string? folder = _effective().RenderOutputFolder;
+        switch (global::NeonSidekick.Render.RenderCommand.Parse(args))
+        {
+            case PictureFolderVerb.View:
+                OpenViewerOn(folder);
+                return;
+            case PictureFolderVerb.Thumbs:
+                OpenThumbsOn(folder);
+                return;
+            case PictureFolderVerb.Purge:
+                await PurgePictureFolderAsync(folder, RenderFolderLabel, cancellationToken).ConfigureAwait(false);
+                return;
+            default:
+                _flow.Error(global::NeonSidekick.Render.RenderCommand.Usage);
                 return;
         }
     }

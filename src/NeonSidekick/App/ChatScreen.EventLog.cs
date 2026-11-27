@@ -85,7 +85,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <see cref="EventLogOffered(AppSettingsData, EventLogAccess)"/>, or on a Mac with a unified-log reader (2026-10-18, the Mac event-log
-    /// plan): the switch on and a reader for either. As on Windows, unticking <c>local</c> in <c>Event log computers offered</c> leaves the
+    /// plan): the switch on and a reader for either. As on Windows, unticking <c>local</c> in <c>Event log computers</c> leaves the
     /// group offered (2026-10-20, the code review): its tools then read the working directory's <c>.logarchive</c> folders alone, as Windows'
     /// read its <c>.evtx</c> files, the Mac's own logs refused (<see cref="MacLogAccess.LocalTicked"/>).
     /// </summary>

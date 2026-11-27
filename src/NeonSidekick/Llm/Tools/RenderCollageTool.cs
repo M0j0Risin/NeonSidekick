@@ -12,9 +12,10 @@ namespace NeonSidekick.Llm.Tools;
 /// so camera stills and screen captures can go in. Each is fitted to its tile first (<see cref="ImageFile.TryLoad(byte[], string, out ImageAttachment?, out ImageLoadFailure, bool, int)"/>)
 /// so the page stays small; a file that is no picture, too large or unreadable is skipped and named with its reason (2026-11-17, the
 /// admin-themes-render review's #13, #77). A folder gives its first <see cref="CollageHtml.MaxPictures"/> pictures in natural name order
-/// (#102, #137), never this tool's own earlier unnamed collages (#125). Saved as a JPEG (<c>collage.jpg</c>), or a PNG when <c>to</c> says so.
+/// (#102, #137), never this tool's own earlier unnamed collages (#125). Saved as a JPEG (<c>collage.jpg</c>) in the images folder's render folder,
+/// or a PNG with <c>format: png</c> (2026-11-27: <c>to</c> ending in <c>.png</c> until then).
 /// </summary>
-public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null) : RenderTool(files, images, rendering)
+public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
 {
     public const string ToolName = "render_collage";
 
@@ -23,6 +24,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
     public const string ColumnsArgument = "columns";
     public const string CaptionsArgument = "captions";
     public const string TitleArgument = "title";
+    public const string FormatArgument = "format";
 
     /// <summary>The <c>captions</c> word that captions each picture with its file name.</summary>
     public const string NamesWord = "names";
@@ -36,6 +38,9 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
 
     private static readonly string[] Extensions = [".jpg", ".jpeg", ".png"];
 
+    /// <summary>The <c>format</c> choices (2026-11-27): <c>jpg</c> the default.</summary>
+    private static readonly string[] Formats = ["jpg", "png"];
+
     private static readonly JsonElement Schema = ToolSchema.Parse(
         $$"""
         {
@@ -48,8 +53,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             "captions": { "type": "array", "items": { "type": "string" }, "description": "A caption per picture in order, or [\"names\"] for the file names (so one picture can't be captioned \"names\" itself). Default none." },
             "title": { "type": "string", "description": "A title over the grid." },
             "style": { "type": "string", "enum": ["light", "dark"], "description": "light (default) or dark ground." },
-            "to": { "type": "string", "description": "The .jpg or .png to write, relative to the working directory. Default: collage.jpg at the top, numbered when taken." },
-            "overwrite": { "type": "boolean", "description": "Only with to: replace a file already there. Default false." },
+            "format": { "type": "string", "enum": ["jpg", "png"], "description": "jpg (default) or png." },
             "width": { "type": "integer", "minimum": {{MinWidth}}, "maximum": {{MaxWidth}}, "description": "The collage's width in CSS pixels. Default 2400." },
             "scale": { "type": "number", "minimum": 1, "maximum": 3, "description": "Pixels per CSS pixel. Default 2 (held to {{BrowserPictureRenderer.MaxPixels}} pixels a side)." }
           }
@@ -93,10 +97,18 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             return ArgumentText.OutOfRange(ColumnsArgument, raw.Length > 0 ? raw : Shown(columns), 1, MaxColumns);
         }
 
-        if (!ReadStyle(arguments, out bool dark, out string? error) || !ReadTarget(arguments, out string to, out bool overwrite, out error))
+        if (!ReadStyle(arguments, out bool dark, out string? error))
         {
             return error;
         }
+
+        string formatWord = ToolArguments.ReadString(arguments, FormatArgument).Trim().ToLowerInvariant();
+        if (formatWord.Length > 0 && Array.IndexOf(Formats, formatWord) < 0)
+        {
+            return RenderText.BadChoice(FormatArgument, formatWord, Formats);
+        }
+
+        bool png = formatWord == "png";
 
         if (ReadWidth(arguments, DefaultWidth, out error) is not { } width || ReadScale(arguments, out error) is not { } scale)
         {
@@ -186,10 +198,10 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             items.Add(new CollageItem(fitted.MediaType, fitted.Bytes, caption));
         }
 
-        var format = Path.GetExtension(to).Equals(".png", StringComparison.OrdinalIgnoreCase) ? PictureFormat.Png : PictureFormat.Jpeg;
+        var format = png ? PictureFormat.Png : PictureFormat.Jpeg;
         string page = CollageHtml.Page(items, settled, ToolArguments.ReadString(arguments, TitleArgument), dark);
         var job = new RenderJob(null, page, format, width, scale, PictureColors.For(dark).GroundColor, Svg: false);
-        return await DrawAndSaveAsync(job, to, overwrite, Stem, Extensions, RenderText.Skipped(skipped) + tail, cancellationToken).ConfigureAwait(false);
+        return await DrawAndSaveAsync(job, Stem, png ? ".png" : ".jpg", RenderText.Skipped(skipped) + tail, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>What a folder gives a collage: its first pictures in order, how many it holds, whether its listing stopped, and the earlier collages left out.</summary>
@@ -198,8 +210,9 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
     /// <summary>
     /// A folder's pictures (2026-11-17, #102, #125, #133, #137): listed up to <see cref="WorkingDirectory.MaxResultLimit"/>, those
     /// <paramref name="pattern"/> matches (every picture without one) in natural name order, the first <see cref="CollageHtml.MaxPictures"/>
-    /// taken. At the working directory's top, the names an unnamed collage is saved under are left out and named, so a collage of <c>.</c>
-    /// never takes in the last one. Null with the refusal when the folder can't be listed.
+    /// taken. In the render folder (where collages are saved since 2026-11-27) and at the working directory's top (where they were before), the
+    /// names a collage is saved under are left out and named, so a collage of either never takes in the last one. Null with the refusal when
+    /// the folder can't be listed.
     /// </summary>
     private FolderPictures? Folder(string folder, string pattern, CancellationToken cancellationToken, out string? error)
     {
@@ -212,8 +225,16 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             return null;
         }
 
-        bool top = ReferenceEquals(root, Files) && root.Resolve(folder, forWrite: false, out string full) == FileOutcome.Ok
-            && string.Equals(Path.TrimEndingDirectorySeparator(full), root.Root, CaseRule.Comparison(root.Root));
+        bool top = false;
+        if (root.Resolve(folder, forWrite: false, out string full) == FileOutcome.Ok)
+        {
+            string here = Path.TrimEndingDirectorySeparator(full);
+            var rule = CaseRule.Comparison(root.Root);
+            top = (ReferenceEquals(root, Files) && string.Equals(here, Path.TrimEndingDirectorySeparator(root.Root), rule))
+                || (ReferenceEquals(root, SaveRoot) && root.Resolve(RenderFolder, forWrite: false, out string render) == FileOutcome.Ok
+                    && string.Equals(here, Path.TrimEndingDirectorySeparator(render), rule));
+        }
+
         var earlier = new List<string>();
         var pictures = new List<string>();
         foreach (var entry in listed.Entries)

@@ -69,7 +69,7 @@ public static class OracleText
         return null;
     }
     /// <summary>The row a password is set in (2026-11-26, the user's ask: the per-family "set password" rows went; an edit's Password row sets it). Pinned.</summary>
-    public const string EditRow = "Oracle add/edit connection";
+    public const string EditRow = "Edit in Oracle connections";
 
     public static string NoPassword(string name) => $"'{name}' has no password; set it with {EditRow} (its Password row) on /tools › Databases › Oracle";
     public static string NoCredential(string target) => $"no password in {SqlText.CredentialStore} for {target}; set it on /tools › Databases › Oracle, or: {SqlText.CredentialCommand(target, "<user>")}";

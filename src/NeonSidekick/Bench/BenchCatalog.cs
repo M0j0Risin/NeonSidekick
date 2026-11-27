@@ -24,9 +24,6 @@ public static class BenchCatalog
     /// <summary>The word that runs every test.</summary>
     public const string AllWord = "all";
 
-    /// <summary>The word that lists the saved runs instead of running anything.</summary>
-    public const string HistoryWord = "history";
-
     /// <summary>The group words, as <c>/bench</c> takes them.</summary>
     public static readonly IReadOnlyList<(string Word, BenchCategory Category)> CategoryWords =
     [

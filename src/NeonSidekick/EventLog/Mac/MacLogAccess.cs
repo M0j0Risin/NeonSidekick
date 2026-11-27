@@ -31,7 +31,7 @@ public sealed record MacLogSource(string Log, UnifiedLogTarget Target, bool Reda
 /// <see cref="Task.WaitAsync(CancellationToken)"/>, so a native call that will not end is abandoned rather than waited out. A reader
 /// failure is its sentence (<see cref="MacLogErrors"/>), never a throw; a cancel by the caller is the caller's.
 /// <para>
-/// Later fixes (2026-10-20, the code review). <c>Event log computers offered</c> holds here as on Windows: with <c>local</c> unticked the
+/// Later fixes (2026-10-20, the code review). <c>Event log computers</c> holds here as on Windows: with <c>local</c> unticked the
 /// Mac's own logs (system, crashes, install) are refused and only the working directory's archives read, as Windows keeps its
 /// <c>.evtx</c> files (<see cref="LocalTicked"/>). An abandoned read is observed, so its late fault is a debug line and never an unobserved
 /// task exception; a reader's <see cref="InvalidOperationException"/>, <see cref="ArgumentException"/> and the like are an <c>Error:</c>
@@ -86,7 +86,7 @@ public sealed class MacLogAccess
     /// <param name="files">The working directory a <c>.logarchive</c> is found under.</param>
     /// <param name="time">The clock: the times a call names, the zone an answer shows, the scan's budget.</param>
     /// <param name="places">Where the crash reports and install.log are; this account's when null.</param>
-    /// <param name="localTicked">Whether <c>local</c> is ticked in <c>Event log computers offered</c>, read at each call; always when null.</param>
+    /// <param name="localTicked">Whether <c>local</c> is offered in <c>Event log computers</c>, read at each call; always when null.</param>
     /// <param name="localLogs">local's <c>logs</c> allow-list in eventlog.json, read at each call; none when null (N4).</param>
     public MacLogAccess(IUnifiedLog? log, Func<bool> localFull, WorkingDirectory files, TimeProvider time, MacLogPlaces? places = null, Func<bool>? localTicked = null,
         Func<IReadOnlyList<string>?>? localLogs = null)
@@ -109,11 +109,11 @@ public sealed class MacLogAccess
     /// <summary>Where the logs that are files are.</summary>
     public MacLogPlaces Places { get; }
 
-    /// <summary>Whether this Mac's own logs may be read: <c>local</c> ticked in <c>Event log computers offered</c> (2026-10-20, the code review).</summary>
+    /// <summary>Whether this Mac's own logs may be read: <c>local</c> offered in <c>Event log computers</c> (2026-10-20, the code review).</summary>
     public bool LocalTicked => _localTicked();
 
     /// <summary>
-    /// Whether <c>Event log computers offered</c>, as the settings hold it, ticks <c>local</c> (2026-10-20): null is <c>local</c> alone,
+    /// Whether <c>Event log computers</c>, as the settings hold it, ticks <c>local</c> (2026-10-20): null is <c>local</c> alone,
     /// the Windows door's rule (<see cref="EventLogCatalog.OfferedNames"/>).
     /// </summary>
     public static bool Ticks(IReadOnlyList<string>? offered) =>

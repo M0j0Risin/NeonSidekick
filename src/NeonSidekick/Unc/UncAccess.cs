@@ -55,7 +55,7 @@ public sealed class UncAccess
     /// </summary>
     public static IShareMounts? Mounts { get; set; }
 
-    /// <param name="catalog">The offered shares, read afresh at each call (<see cref="UncConfigFile.LoadCatalog"/> narrowed by <c>UNC shares offered</c>).</param>
+    /// <param name="catalog">The offered shares, read afresh at each call (<see cref="UncConfigFile.LoadCatalog"/> narrowed by <c>UNC shares</c>).</param>
     /// <param name="time">The clock behind the dates the tools show.</param>
     /// <param name="mounts">What mounts a network share off Windows; <see cref="Mounts"/> when null.</param>
     public UncAccess(Func<UncCatalog> catalog, TimeProvider time, IShareMounts? mounts = null)

@@ -307,7 +307,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("Event log computers offered", output);
+        Assert.Contains("Event log computers", output);   // the manager, "… offered" until 2026-11-27
         Assert.Contains("[x] local", output);
     }
 }

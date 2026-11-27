@@ -52,32 +52,22 @@ public partial class ChatScreenTests
         Assert.Contains("0/1 passed", output);
     }
 
+    /// <summary>A bare <c>/bench</c> lists the tests; <c>/bench history</c> is gone (2026-11-27, the user's ask), an unknown test like any word.</summary>
     [Fact]
-    public async Task Test_Alone_ListsTheTests_WithTheLastVerdict_AndHistory_ListsTheRuns()
+    public async Task Test_Alone_ListsTheTests_AndHistory_IsNoLongerAWord()
     {
         _settings.Update(d => d.TtsOutput = false);
-        PushLine("/bench history");
         PushLine("/bench");
-        PushLine("/exit");
-
-        string first = await RunAsync();
-        Assert.Contains(BenchText.NoRuns, first);
-        Assert.Contains(BenchCatalog.Find("mind")!.Name, first);
-        Assert.Contains(BenchCatalog.Find("saturation")!.Name, first);
-        Assert.Contains(BenchText.ListingHint, first);
-
-        new BenchHistory(_settings.ProfileDirectory).Append(new BenchRun
-        {
-            At = DateTimeOffset.UnixEpoch,
-            Model = "llama",
-            Results = [new BenchResult { Test = "grid", Verdict = BenchVerdict.Fail, Reason = "no" }],
-        });
         PushLine("/bench history");
         PushLine("/exit");
 
-        string second = await RunAsync();
-        Assert.Contains("✗grid", second);
-        Assert.Contains("1 run saved in " + NeonSidekick.Settings.Profiles.ConfigPath(_settings.ProfileDirectory, BenchHistory.FileName), second);
+        string output = await RunAsync();
+        Assert.Contains(BenchCatalog.Find("mind")!.Name, output);
+        Assert.Contains(BenchCatalog.Find("saturation")!.Name, output);
+        Assert.Contains(BenchText.ListingHint, output);
+        Assert.DoesNotContain("/bench history", BenchText.ListingHint, StringComparison.Ordinal);
+        Assert.Contains(BenchText.UnknownTest("history"), output);
+        Assert.Empty(_chat.Requests);
     }
 
     [Fact]
@@ -189,19 +179,16 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public void Test_CompletesTheIds_TheGroups_AllAndHistory()
+    public void Test_CompletesTheIds_TheGroups_AndAll()
     {
         var items = ChatScreen.ArgumentItems("/bench", "", Sources());
-        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "history"], items.Select(i => i.Text));
+        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all"], items.Select(i => i.Text));
         Assert.Equal(["multihop", "mind"], ChatScreen.ArgumentItems("/bench", "m", Sources()).Select(i => i.Text).OrderByDescending(t => t.Length));
         Assert.Empty(ChatScreen.ArgumentItems("/bench", "mind x", Sources()));
     }
 }
 
-/// <summary>
-/// <c>/bench history</c> and the <c>/usage</c> Bench tab (2026-11-27, the user's pick): with the pane it opens the tab at its recent runs; from the
-/// page, the markdown list, no pane at the PC; over a reply its pane opens, while a run waits.
-/// </summary>
+/// <summary>The <c>/usage</c> Bench tab (2026-11-27, the user's pick); <c>/bench history</c>, which opened it, went later that day (the user's ask).</summary>
 public partial class ChatScreenTests
 {
     private void SaveOneBenchRun() => new BenchHistory(_settings.ProfileDirectory).Append(new BenchRun
@@ -213,13 +200,21 @@ public partial class ChatScreenTests
     });
 
     [Fact]
-    public async Task WithGeometry_BenchHistory_OpensTheBenchTab_AtItsRecentRuns()
+    public void Bench_UnderAReply_Waits_HistoryToo()
+    {
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Bench, "history"));
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Bench, "all"));
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Bench, ""));
+    }
+
+    [Fact]
+    public async Task WithGeometry_UsageBench_OpensTheBenchTab_WithItsRecentRuns()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });
         _console.Profile.Height = 80;
         _geometry = new ScreenGeometry(() => null);
         SaveOneBenchRun();
-        PushLine("/bench history");
+        PushLine("/usage bench");
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 
@@ -227,56 +222,6 @@ public partial class ChatScreenTests
 
         Assert.Contains(UsageText.BenchRecentHeading, output, StringComparison.Ordinal);
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
-        Assert.DoesNotContain("1 run saved in ", output, StringComparison.Ordinal);   // not the markdown list
-    }
-
-    [Fact]
-    public async Task WithGeometry_BenchHistory_FromThePage_ListsTheRuns_AndOpensNoPane()
-    {
-        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; });
-        _geometry = new ScreenGeometry(() => null);
-        SaveOneBenchRun();
-        var input = WebSteps(_ => SendFromPage("/bench history"), i => PushLine(i, "/exit"));
-
-        string output = await RunAsync(input);
-
-        Assert.Contains("1 run saved in ", output, StringComparison.Ordinal);
-        Assert.DoesNotContain(UsageText.BenchRecentHeading, output, StringComparison.Ordinal);
-        Assert.Empty(_pcOnlyPanes);
-    }
-
-    [Fact]
-    public void BenchHistory_OpensItsPaneOverAReply_ARunWaits()
-    {
-        Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Bench, "history"));
-        Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Bench, " HISTORY "));
-        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Bench, "all"));
-        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Bench, ""));
-    }
-
-    /// <summary><c>/bench history</c> typed under a reply opens the Bench tab over it; one Esc closes it, and the reply ends whole.</summary>
-    [Fact]
-    public async Task MidTurn_BenchHistory_OpensTheBenchTabOverTheReply()
-    {
-        SaveOneBenchRun();
-        MidTurnFixture(i =>
-        {
-            if (i == 1)
-            {
-                PushLine("/bench history");
-            }
-            else if (i == 2)
-            {
-                Scripted().Push(Keys.Escape);
-            }
-        });
-
-        string output = await RunAsync();
-
-        Assert.Contains(UsageText.BenchRecentHeading, output, StringComparison.Ordinal);
-        Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/bench"), output);
-        Assert.Contains("One two three.", output);
-        Assert.Single(_chat.Requests);
     }
 
     [Fact]

@@ -16,15 +16,7 @@ internal sealed partial class SettingsMenu
 {
 
 
-    /// <summary>The value of an edit row over one <c>unc.json</c>: how many shares it holds and how many entries it skips, or <c>(none)</c>.</summary>
-    public static string UncSharesLabel(string path)
-    {
-        var loaded = UncConfigFile.Load(path);
-        string count = loaded.Shares.Count == 0 ? "(none)" : Sql.SqlText.Count(loaded.Shares.Count, "share");
-        return (loaded.Problems.Count == 0 ? count : count + ", " + Sql.SqlText.Count(loaded.Problems.Count, "problem")) + " · Enter edits unc.json";
-    }
-
-    /// <summary>The value of <c>UNC shares offered</c>: how many of the loaded shares the profile offers, <c>none of N</c> before any is ticked (2026-10-01: null offers none). Pinned.</summary>
+    /// <summary>The value of <c>UNC shares</c>: how many of the loaded shares the profile offers, <c>none of N</c> before any is ticked (2026-10-01: null offers none). Pinned.</summary>
     public static string UncOfferedValue(IReadOnlyList<string>? offered, UncCatalog loaded)
     {
         ArgumentNullException.ThrowIfNull(loaded);
@@ -32,94 +24,4 @@ internal sealed partial class SettingsMenu
         return (kept == 0 ? "none" : kept.ToString(CultureInfo.InvariantCulture)) + " of " + loaded.Shares.Count.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>One row of the <c>UNC shares offered</c> checklist: the mark, the name, where it points. Pinned.</summary>
-    public static string UncOfferedRow(UncNamedShare share, bool offered, int width)
-    {
-        ArgumentNullException.ThrowIfNull(share);
-        return Markup.Escape((offered ? "[x] " : "[ ] ") + share.Name.PadRight(width)) + Theme.DimMarkup(UncText.MentionNote(share));
-    }
-
-    /// <summary>The status line after an edit row opened an <c>unc.json</c>. Pinned.</summary>
-    public static string UncEditingNotice(string path) => $"Opened {path} in the editor; the UNC tools read it at their next call.";
-
-    /// <summary>
-    /// <c>UNC shares offered</c>, <see cref="EditSqlOfferedAsync"/>'s twin: every share the two files hold, ticked or not, Enter or
-    /// Space flipping one until ESC; nothing is ticked until the user ticks it (2026-10-01; a never-narrowed profile started all ticked
-    /// until then), so a share added later stays hidden until ticked. True when anything changed.
-    /// </summary>
-    private async Task<bool> EditUncOfferedAsync(CancellationToken cancellationToken)
-    {
-        bool changed = false;
-        int cursor = 0;
-        while (true)
-        {
-            var loaded = UncConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
-            if (loaded.Shares.Count == 0)
-            {
-                Sink.Error(UncText.NoShares);
-                return changed;
-            }
-
-            // A saved name no longer in the files is dropped as the list opens (2026-10-04, the user's call; it was carried along
-            // unseen until then), unless a file could not be read or a problem still names it (OfferedNames.StaleConnections).
-            changed |= PruneStale(SettingsField.UncSharesOffered, _settings.Current.UncSharesOffered, OfferedNames.StaleConnections(_settings.Current.UncSharesOffered, loaded.Shares.Select(s => s.Name), loaded.Problems), StringComparer.OrdinalIgnoreCase, (d, kept) => d.UncSharesOffered = kept);
-
-            var offered = _settings.Current.UncSharesOffered;
-            var on = loaded.Offered(offered).Shares.Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var shares = ByName(loaded.Shares, s => s.Name);   // A to Z (2026-10-11, the user's ask)
-            int width = shares.Max(s => s.Name.Length) + 2;
-            var page = new MenuPage(Crumb(FieldName(SettingsField.UncSharesOffered)), shares.Select(s => UncOfferedRow(s, on.Contains(s.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, shares.Count - 1), cancellationToken).ConfigureAwait(false);
-            if (picked is not { } pick)
-            {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
-            }
-
-            cursor = pick.Row;
-            string name = shares[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? shares.Select(s => s.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : shares.Select(s => s.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == on.Count && next.All(on.Contains))
-            {
-                continue;   // null and empty both offer none (2026-10-01)
-            }
-
-            // What is saved but not listed now survived the prune above: a name a problem still names, or every name while a
-            // file cannot be read. It stays until the file is mended, and the next opening decides (2026-10-04).
-            if (offered is not null)
-            {
-                next.AddRange(offered.Where(n => !loaded.Shares.Any(s => string.Equals(s.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))));
-            }
-
-            Apply(SettingsField.UncSharesOffered, d => d.UncSharesOffered = next);
-            changed = true;
-        }
-    }
-
-    /// <summary>Opens one <c>unc.json</c> in the editor, made first when missing; without an opener or on an IO failure, the status line says so.</summary>
-    private void OpenUncFile(string path)
-    {
-        try
-        {
-            UncConfigFile.EnsureExists(path);
-            if (_openFile is null)
-            {
-                Sink.Error(SqlEditFailedError(path, "no editor to open it in"));
-                return;
-            }
-
-            _openFile(path);
-            Sink.Notice(UncEditingNotice(path));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Sink.Error(SqlEditFailedError(path, Diagnostics.LogText.Excerpt(ex.Message)));
-        }
-    }
 }

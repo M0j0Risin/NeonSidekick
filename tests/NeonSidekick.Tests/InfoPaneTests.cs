@@ -1382,33 +1382,6 @@ public class InfoPaneTests : IDisposable
         Assert.Contains(Titled("/screen list", 30) + "\n \nMonitors:\n" + Rule(30), Output[mark..]);
     }
 
-    /// <summary>
-    /// <c>initialLine</c> (2026-11-27, <c>/bench history</c>): the initial tab's view starts at that content line, clamped to the last full page;
-    /// another tab opens at its top.
-    /// </summary>
-    [Fact]
-    public async Task TheInitialLine_StartsTheFirstTabsView_ClampedNearTheEnd_AnotherTabAtItsTop()
-    {
-        _console.Profile.Width = 120;
-        var (pane, input, keys) = ClickablePane(cursorTop: 100);
-        using var _ = pane;
-        pane.Show();
-        input.Push(Keys.Escape);
-        await new InfoPane(pane, keys).ShowAsync("/usage", [Tab("Long", Numbered(200))], 0, CancellationToken.None, initialLine: 50);
-        Assert.Contains("\nline51\n", Output);
-        Assert.DoesNotContain("\nline50\n", Output);
-
-        int mark = Output.Length;
-        input.Push(Keys.Escape);
-        await new InfoPane(pane, keys).ShowAsync("/usage", [Tab("Long", Numbered(200))], 0, CancellationToken.None, initialLine: 10_000);
-        Assert.Contains("line200", Output[mark..]);   // clamped to the last page
-
-        mark = Output.Length;
-        input.Push(Keys.Right, Keys.Escape);
-        await new InfoPane(pane, keys).ShowAsync("/usage", [Tab("Long", Numbered(200)), Tab("Other", "other1\nother2")], 0, CancellationToken.None, initialLine: 50);
-        Assert.Contains("other1", Output[mark..]);   // the second tab from its top
-    }
-
     // ── A row cursor (2026-11-27, /usage › Context's rows) ───────────────────
 
     /// <summary>A tab whose lines 1–3 (of five) are stops, telling each key it gets and answering Close to Enter.</summary>

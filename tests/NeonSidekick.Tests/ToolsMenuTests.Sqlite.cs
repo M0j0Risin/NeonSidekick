@@ -33,12 +33,10 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.MySqlTabTitle) + 1, ToolsText.MenuIndex(ToolsText.SqliteTabTitle));   // menus on Database since 2026-10-09
         Assert.True(InGroup(ToolsText.SqliteTabTitle));
         Assert.Equal(
-            [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqliteAddDatabase, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds, SettingsField.SqliteDatabasesProfile, SettingsField.SqliteDatabasesGlobal],
+            [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
             TabFields(ToolsText.SqliteTabTitle));
-        Assert.Equal("Enter to start database wizard", SettingsMenu.SqliteAddDatabaseLabel);
         Assert.Equal("Opened 'shop' read-only: 3 tables and views.", SettingsMenu.SqliteWizardTestOk("shop", 3));
         Assert.Equal("none of 2", SettingsMenu.SqliteOfferedValue(null, new SqliteCatalog([new("a", new() { Path = "a.db" }, "x.json"), new("b", new() { Path = "b.db" }, "x.json")], [])));
-        Assert.Equal("(none) · Enter edits sqlite.json", SettingsMenu.SqliteDatabasesLabel(Path.Combine(_dir, "missing.json")));
     }
 
     /// <summary><c>SQLite add database</c>: the profile's file, a name, the file, no description; Test opens it read-only; Save offers it.</summary>
@@ -48,7 +46,8 @@ public partial class ToolsMenuTests
         string db = MakeSqliteFile("shop.db");
         string path = SqliteConfigFile.ProfilePath(_settings.ProfileDirectory);
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(5);
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered);
+        Push(Keys.Home, Keys.Enter);              // + New database: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("my shop");                          // refused: a space
         Push([.. Enumerable.Repeat(Keys.Backspace, 7)]);
@@ -57,7 +56,7 @@ public partial class ToolsMenuTests
         Push(Keys.Enter);                         // no description
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -76,8 +75,8 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(SqliteConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "databases": { "zeta": { "path": "z.db" }, "Alpha": { "path": "a.db" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(3);
-        Push(Keys.Enter);                         // Alpha on, the first row
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered);
+        Push(Keys.Char(' '));                     // Alpha on, the first row
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);
 
@@ -93,7 +92,7 @@ public partial class ToolsMenuTests
         Assert.Equal("read-only", _settings.Current.SqliteMode);
         Assert.StartsWith("read-write  ", SettingsMenu.SqliteModeLabel("read-write"), StringComparison.Ordinal);   // a gap past the longest name
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(1);
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteMode);
         Push(Keys.Down, Keys.Enter);              // read-write
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
@@ -109,7 +108,7 @@ public partial class ToolsMenuTests
     {
         Assert.Equal(["data", "create", "read"], _settings.Current.SqliteStatementsAllowed);
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(2);
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteStatementsAllowed);
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // dropping, after deleting (later on 2026-10-05)
         Push(Keys.Escape);                                   // out of the checklist
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
@@ -126,7 +125,7 @@ public partial class ToolsMenuTests
     {
         _settings.Update(d => d.SqliteStatementsAllowed = ["delete", "drop", "pragma"]);
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(2);
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteStatementsAllowed);
         Push(Keys.Char('d'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
@@ -143,7 +142,7 @@ public partial class ToolsMenuTests
     public async Task OnThePane_TheStatementsAllowed_NoneThenAll()
     {
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(2);
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteStatementsAllowed);
         Push(Keys.Char('n'));
         Push(Keys.Char('a'));
         Push(Keys.Escape);
@@ -171,12 +170,11 @@ public partial class ToolsMenuTests
     {
         Assert.Null(SqliteConfigFile.AddDatabase(SqliteConfigFile.GlobalPath(_settings.StorageDirectory), "notes", new SqliteDatabaseConfig { Path = MakeSqliteFile("notes.db") }));
         var (menu, _, _) = PaneMenu();
-        OpenSqliteRow(3);
-        Push(Keys.Enter);                         // tick notes
-        Push(Keys.Escape);
-        Push(Keys.Down, Keys.Down, Keys.Enter);   // the wizard
+        OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered);
+        Push(Keys.Char(' '));                     // tick notes (Space, 2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New database: the wizard
         Push(Keys.Escape);                        // out of its first page: nothing
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 

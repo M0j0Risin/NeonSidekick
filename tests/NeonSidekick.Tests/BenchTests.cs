@@ -134,10 +134,10 @@ public sealed class BenchTests : IDisposable
 
     /// <summary>
     /// The run's facts under its result (2026-11-27, the tally's successor): the labels lined up with no-break spaces, the server's
-    /// defaults said, and a line whose value an older run lacks left out; the history's table keeps its own words.
+    /// defaults said, and a line whose value an older run lacks left out.
     /// </summary>
     [Fact]
-    public void TheSettings_ShowInTheRunFactsAndTheHistory_BlankForAnOlderRun()
+    public void TheSettings_ShowInTheRunFacts_LeftOutForAnOlderRun()
     {
         var run = new BenchRun { Model = "qwen", Reasoning = "high", Sampling = "temperature 0.6", Results = [new BenchResult { Test = "mind", Verdict = BenchVerdict.Pass }] };
         string pad(string label) => label + new string('\u00A0', BenchText.ReasoningLabel.Length + 2 - label.Length);
@@ -148,12 +148,6 @@ public sealed class BenchTests : IDisposable
         var older = new BenchRun { Model = "qwen", Results = run.Results };   // saved before the fields were
         Assert.Equal(BenchText.ModelLabel + "\u00A0\u00A0qwen", BenchText.RunFacts(older, null));
         Assert.DoesNotContain(BenchText.LastRunLabel, BenchText.RunFacts(run, null));   // no earlier run, no line
-
-        string history = BenchText.History([older, serverDefaults, run], "tests.json");
-        Assert.Contains("| When | Model | Reasoning | Sampling | Passed | Tests |", history);
-        Assert.Contains("| qwen | high | temperature 0.6 | 1/1 | ✓mind |", history);
-        Assert.Contains("| qwen | none | server sampling | 1/1 | ✓mind |", history);
-        Assert.Contains("| qwen |  |  | 1/1 | ✓mind |", history);
 
         // Round trip: an older file without the fields reads them as null.
         var store = new BenchHistory(_dir);

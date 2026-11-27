@@ -16,7 +16,7 @@ public sealed record UncCatalog(IReadOnlyList<UncNamedShare> Shares, IReadOnlyLi
     public static readonly UncCatalog Empty = new([], []);
 
     /// <summary>
-    /// The catalog narrowed to the shares a profile offers (<c>UNC shares offered</c>): only those whose name is in
+    /// The catalog narrowed to the shares a profile offers (<c>UNC shares</c>): only those whose name is in
     /// <paramref name="names"/> (case-insensitive), in file order, <see cref="Hidden"/> counting the rest; null offers none, as
     /// an empty list does (2026-10-01, the user's call; it was "all" until then). The problems are kept. Pure.
     /// </summary>
@@ -122,7 +122,7 @@ public sealed class UncConfigFile
         "  // \"eng\": { \"path\": \"smb://fs01/eng\", \"description\": \"engineering specs and drawings\" },\n" +
         "  //\n" +
         "  // As another account, mounted as it, the password in " + Sql.SqlText.CredentialStore + " as NeonSidekick/unc/<name> —\n" +
-        "  // set it in UNC add/edit share's Password row (the UNC tab of /tools), or: " + Sql.SqlText.CredentialCommand("NeonSidekick/unc/finance", "svc_reader@CORP.LOCAL") + "\n" +
+        "  // set it with Edit in UNC shares (its Password row, the UNC tab of /tools), or: " + Sql.SqlText.CredentialCommand("NeonSidekick/unc/finance", "svc_reader@CORP.LOCAL") + "\n" +
         "  // \"finance\": { \"path\": \"smb://fs02.corp.local/finance/reports\", \"auth\": \"runas\", \"user\": \"svc_reader@CORP.LOCAL\",\n" +
         "  //   \"passwordStore\": \"credman\" },\n" +
         "  //\n" +
@@ -147,7 +147,7 @@ public sealed class UncConfigFile
         "  // \"eng\": { \"path\": \"//fs01/eng\", \"description\": \"engineering specs and drawings\" },\n" +
         "  //\n" +
         "  // As another Windows account (like runas /netonly), the password in Windows Credential Manager as NeonSidekick/unc/<name> —\n" +
-        "  // set it in UNC add/edit share's Password row (the UNC tab of /tools), or: cmdkey /generic:NeonSidekick/unc/finance /user:CORP\\svc_reader /pass\n" +
+        "  // set it with Edit in UNC shares (its Password row, the UNC tab of /tools), or: cmdkey /generic:NeonSidekick/unc/finance /user:CORP\\svc_reader /pass\n" +
         "  // \"finance\": { \"path\": \"//fs02.corp.local/finance/reports\", \"auth\": \"runas\", \"user\": \"CORP\\\\svc_reader\",\n" +
         "  //   \"passwordStore\": \"credman\" },\n" +
         "  //\n" +
@@ -320,7 +320,7 @@ public sealed class UncConfigFile
 
     /// <summary>
     /// Replaces share <paramref name="oldName"/> in <paramref name="path"/> with <paramref name="newName"/> and <paramref name="config"/>
-    /// (2026-10-05, the user's ask: <c>UNC add/edit share</c> edits an entry too; <see cref="ConnectionsFileEdit.ReplaceConnection"/>
+    /// (2026-10-05, the user's ask: Edit in <c>UNC shares</c> edits an entry too; <see cref="ConnectionsFileEdit.ReplaceConnection"/>
     /// under <see cref="Section"/>), its <c>password</c> left out as for an add. Null on success, else why not.
     /// </summary>
     public static string? ReplaceShare(string path, string oldName, string newName, UncShareConfig config)

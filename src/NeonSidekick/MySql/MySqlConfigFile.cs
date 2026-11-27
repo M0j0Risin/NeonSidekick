@@ -12,7 +12,7 @@ public sealed record MySqlCatalog(IReadOnlyList<MySqlNamedConnection> Connection
     public static readonly MySqlCatalog Empty = new([], []);
 
     /// <summary>
-    /// The catalog narrowed to the connections a profile offers (<c>MySQL connections offered</c>): only those whose name is in
+    /// The catalog narrowed to the connections a profile offers (<c>MySQL connections</c>): only those whose name is in
     /// <paramref name="names"/> (case-insensitive), in file order, <see cref="Hidden"/> counting the rest; null offers none, as
     /// an empty list does (2026-10-01, the user's call; it was "all" until then). The problems are kept. Pure.
     /// </summary>
@@ -78,7 +78,7 @@ public sealed class MySqlConfigFile
         "  // },\n" +
         "  //\n" +
         "  // TLS checked against the host name, the password in Windows Credential Manager as NeonSidekick/mysql/<name> — set it\n" +
-        "  // in MySQL add/edit connection's Password row on /tools › Databases › MySQL, or: cmdkey /generic:NeonSidekick/mysql/billing /user:billing_ro /pass\n" +
+        "  // with Edit in MySQL connections (its Password row) on /tools › Databases › MySQL, or: cmdkey /generic:NeonSidekick/mysql/billing /user:billing_ro /pass\n" +
         "  // \"billing\": {\n" +
         "  //   \"host\": \"db01.example.com\", \"database\": \"billing\", \"user\": \"billing_ro\", \"passwordStore\": \"credman\",\n" +
         "  //   \"sslMode\": \"verify-full\"\n" +

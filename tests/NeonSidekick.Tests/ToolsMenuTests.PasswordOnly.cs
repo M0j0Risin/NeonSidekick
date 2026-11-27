@@ -43,13 +43,13 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, SqlPasswordEntry);
         string before = File.ReadAllText(path);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                                  // aw, under + New connection
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         SummaryRow(SettingsMenu.SqlWizardLabels, "Password");
         ClearStored("old-secret");
         Type("n3w-secret");
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -78,13 +78,13 @@ public partial class ToolsMenuTests
         File.WriteAllText(path, SqlPasswordEntry);
         string before = File.ReadAllText(path);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry, then Edit (2026-11-27)
         SummaryRow(SettingsMenu.SqlWizardLabels, "Password");
         ClearStored("old-secret");
         Type("n3w-secret");
         Push(Keys.Home, Keys.Down, Keys.Enter);
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -105,8 +105,8 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, SqlPasswordEntry);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry, then Edit (2026-11-27)
         SummaryRow(SettingsMenu.SqlWizardLabels, "Password");
         ClearStored("old-secret");
         Type("n3w-secret");
@@ -114,7 +114,7 @@ public partial class ToolsMenuTests
         Push([.. Enumerable.Repeat(Keys.Down, description - password), Keys.Enter]);   // the cursor came back on Password
         Type("the sample");
         Push(Keys.Home, Keys.Down, Keys.Enter);
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -140,13 +140,13 @@ public partial class ToolsMenuTests
             """);
         string before = File.ReadAllText(path);
         var (menu, _, _) = PaneMenu();
-        OpenUncRow(3);
-        Push(Keys.Down, Keys.Enter);                                  // finance, under + New share
+        OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         SummaryRow(SettingsMenu.UncWizardLabels, "Password");
         ClearStored("old-secret");
         Type("n3w-secret");
         Push(Keys.Home, Keys.Down, Keys.Enter);
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -175,11 +175,11 @@ public partial class ToolsMenuTests
             }
             """);
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryAddDomain);
-        Push(Keys.Down, Keys.Enter);                                  // lab: its first page is Password
+        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryDomainsOffered);   // the list (2026-11-27)
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Type("n3w-secret");
         Push(Keys.Enter);                                             // the summary, on Save hidden
-        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -204,14 +204,14 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, """{ "domains": { "lab": { "domain": "lab.example" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryAddDomain);
-        Push(Keys.Down, Keys.Enter);                                  // lab: its summary
+        OpenMenuRow(ToolsText.DirectoryMenuTitle, SettingsField.DirectoryDomainsOffered);   // the list (2026-11-27)
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         SummaryRow(SettingsMenu.DirectoryWizardLabels, "Sign-in");
         Push(Keys.Down, Keys.Enter);                                  // runas
         Type("LAB\\reader");                                         // User, the first page missing
         Type("n3w-secret");                                           // then Password
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // the summary (the cursor back on Sign-in): Save, hidden
-        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -228,7 +228,18 @@ public partial class ToolsMenuTests
     public void TheSetPasswordRows_AreGone()
     {
         Assert.DoesNotContain(Enum.GetNames<SettingsField>(), name => name.EndsWith("SetPassword", StringComparison.Ordinal));
-        foreach (var field in new[] { SettingsField.SqlAddConnection, SettingsField.OracleAddConnection, SettingsField.MySqlAddConnection, SettingsField.PostgresAddConnection, SettingsField.UncAddShare, SettingsField.EventLogAddComputer, SettingsField.ServiceAddComputer, SettingsField.TaskAddComputer, SettingsField.DirectoryAddDomain })
+        // 2026-11-27, the connection managers: the add/edit and file rows went too; each family's list holds its wizard (Edit) and its file.
+        foreach (string gone in new[] { "SqlAddConnection", "SqlConnectionsProfile", "SqlConnectionsGlobal", "OracleAddConnection", "OracleConnectionsProfile",
+            "OracleConnectionsGlobal", "MySqlAddConnection", "MySqlConnectionsProfile", "MySqlConnectionsGlobal", "PostgresAddConnection", "PostgresConnectionsProfile",
+            "PostgresConnectionsGlobal", "SqliteAddDatabase", "SqliteDatabasesProfile", "SqliteDatabasesGlobal", "DuckDbAddDatabase", "DuckDbDatabasesProfile",
+            "DuckDbDatabasesGlobal", "UncAddShare", "UncSharesProfile", "UncSharesGlobal", "EventLogAddComputer", "EventLogComputersProfile", "EventLogComputersGlobal",
+            "ServiceAddComputer", "ServiceComputersProfile", "ServiceComputersGlobal", "TaskAddComputer", "TaskComputersProfile", "TaskComputersGlobal",
+            "DirectoryAddDomain", "DirectoryDomainsProfile", "DirectoryDomainsGlobal" })
+        {
+            Assert.DoesNotContain(gone, Enum.GetNames<SettingsField>());
+        }
+
+        foreach (var field in new[] { SettingsField.SqlConnectionsOffered, SettingsField.OracleConnectionsOffered, SettingsField.MySqlConnectionsOffered, SettingsField.PostgresConnectionsOffered, SettingsField.UncSharesOffered, SettingsField.EventLogComputersOffered, SettingsField.ServiceComputersOffered, SettingsField.TaskComputersOffered, SettingsField.DirectoryDomainsOffered })
         {
             string help = NeonSidekick.Help.HelpSettings.Describe(field);
             Assert.Contains("Password row saves to the entry's store", help, StringComparison.Ordinal);

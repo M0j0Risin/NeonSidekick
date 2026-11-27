@@ -60,9 +60,9 @@ public static class TaskConfigFile
     public static readonly ComputerFamilyInfo Info = new(
         TaskText.Category,
         FileName,
-        "Task computers offered",
+        "Task computers",
         TaskText.MenuPath,
-        "Task add/edit computer",
+        "Edit in Task computers",
         "NeonSidekick/tasks/",
         TaskActions.All,
         "folders",
@@ -75,7 +75,7 @@ public static class TaskConfigFile
         "{\n" +
         "  // One entry per computer. Its name is what the model passes as \"computer\", and what /tasks computer:<name> reads.\n" +
         "  // \"local\" is this PC, built in and read-only by default: its entry takes every key below but host, auth, user and password.\n" +
-        "  // A computer is reached only once it is ticked in Task computers offered (" + TaskText.MenuPath + ").\n" +
+        "  // A computer is reached only once it is offered in Task computers (" + TaskText.MenuPath + ").\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"computers\" below.\n" +
         "  //\n" +
         "  // This PC, the model allowed to run and end the tasks under \\Backup\\ (not privileged ones):\n" +

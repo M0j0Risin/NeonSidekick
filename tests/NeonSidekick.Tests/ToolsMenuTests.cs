@@ -255,24 +255,24 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal([SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices], TabFields(ToolsText.AskTabTitle));   // Ask repeat guard since 2026-11-24
         Assert.Equal([SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName], TabFields(ToolsText.GitTabTitle));   // the switch first, then the limits, then the identity pair (2026-09-21); the GitLib labels later that day
         Assert.Equal([SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete], TabFields(ToolsText.ObsidianTabTitle));   // the switch, then the vault (2026-09-22), then the delete switch (later that day)
-        Assert.Equal([SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlAddConnection, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars, SettingsField.SqlConnectionsProfile, SettingsField.SqlConnectionsGlobal], TabFields(ToolsText.SqlTabTitle));   // the switch, the offered list (later that day), the default, the password prompt, the add-connection wizard and the %-mention switch (later that day), the two caps, the three engines' text cap (2026-10-01), the two edit rows (2026-09-23)
-        Assert.Equal([SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OracleAddConnection, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds, SettingsField.OracleConnectionsProfile, SettingsField.OracleConnectionsGlobal], TabFields(ToolsText.OracleTabTitle));   // the SQL tab's rows, in its order (2026-09-30)
-        Assert.Equal([SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlAddConnection, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds, SettingsField.MySqlConnectionsProfile, SettingsField.MySqlConnectionsGlobal], TabFields(ToolsText.MySqlTabTitle));   // the Oracle tab's rows, in its order (later on 2026-09-30)
-        Assert.Equal([SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncAddShare, SettingsField.UncStarMention, SettingsField.UncSharesProfile, SettingsField.UncSharesGlobal], TabFields(ToolsText.UncTabTitle));   // the two switches, the offered list, the default, the password prompt, the wizard, the %-mention switch, the two edit rows (later still on 2026-09-30)
+        Assert.Equal([SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars], TabFields(ToolsText.SqlTabTitle));   // the switch, the offered list (later that day), the default, the password prompt, the add-connection wizard and the %-mention switch (later that day), the two caps, the three engines' text cap (2026-10-01), the two edit rows (2026-09-23)
+        Assert.Equal([SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds], TabFields(ToolsText.OracleTabTitle));   // the SQL tab's rows, in its order (2026-09-30)
+        Assert.Equal([SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds], TabFields(ToolsText.MySqlTabTitle));   // the Oracle tab's rows, in its order (later on 2026-09-30)
+        Assert.Equal([SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention], TabFields(ToolsText.UncTabTitle));   // the two switches, the offered list, the default, the password prompt, the wizard, the %-mention switch, the two edit rows (later still on 2026-09-30)
         Assert.Equal([SettingsField.DockerTools, SettingsField.DockerWrites, SettingsField.DockerEnginePipe], TabFields(ToolsText.DockerTabTitle));   // the two switches, the pipe (2026-10-02)
         Assert.Equal(OperatingSystem.IsMacOS() ? 22 : 20, SettingsMenu.LabelWidthOf(TabFields(ToolsText.DockerTabTitle)));   // "Docker engine pipe"; a Mac's "Docker engine socket" (2026-10-11)
         Assert.Equal(Enum.GetValues<SettingsField>().Order(), SettingsMenu.TabFields.Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.ToolsTabFields).Concat(SettingsMenu.McpTabFields).SelectMany(t => t).Order());
         Assert.Equal(21, SettingsMenu.LabelWidthOf(TabFields(ToolsText.OptionsTabTitle)));   // "Tool collapse count" (2026-09-22; "$-mention enabled", 19, before)
         Assert.Equal(30, SettingsMenu.LabelWidthOf(TabFields(ToolsText.WebTabTitle)));   // "Web metasearch Brave API key" (2026-11-07, the user's name); "Web browser botcheck window", 29 (2026-10-13; "Web browser network mode", 26, from later still on 2026-09-19, the Web-prefixed labels; "Web search max results", 24, before)
-        Assert.Equal([SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder], TabFields(ToolsText.ImageMenuTitle));   // the switch first (2026-10-10, the picture tools' own group)   // the File menu's last five until 2026-10-10 (the user's ask), after File
+        Assert.Equal([SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder], TabFields(ToolsText.ImageMenuTitle));   // the switch first (2026-10-10, the picture tools' own group)   // the File menu's last five until 2026-10-10 (the user's ask), after File
         Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ImageMenuTitle)));   // "Image edit output folder"
         Assert.Equal(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2, SettingsMenu.LabelWidthOf(TabFields(ToolsText.FileMenuTitle)));   // "File checkpoints per file (MB)" since 2026-10-28 (32); "File deletes to Recycle bin" since later on 2026-10-15 (29; "Trash" on a Mac, 23, leaves it 28); "File view image max images" (later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, before)
         Assert.Equal(32, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ShellTabTitle)));   // "Shell police forbidden strings" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
         Assert.Equal(30, SettingsMenu.LabelWidthOf(TabFields(ToolsText.AskTabTitle)));   // "Ask max choices per question"
         Assert.Equal(24, SettingsMenu.LabelWidthOf(TabFields(ToolsText.GitTabTitle)));   // "GitLib log max commits" (2026-09-30; "Git native log max commits", 28, from later on 2026-09-21; "Git log max commits", 21, from 2026-09-20)
         Assert.Equal(28, SettingsMenu.LabelWidthOf(TabFields(ToolsText.SqlTabTitle)));   // "SQL query result max chars" (later on 2026-10-03; "SQL connections (profile)", 27, from 2026-09-23)
-        Assert.Equal(30, SettingsMenu.LabelWidthOf(TabFields(ToolsText.OracleTabTitle)));   // "Oracle connections (profile)" (2026-09-30)
-        Assert.Equal(29, SettingsMenu.LabelWidthOf(TabFields(ToolsText.MySqlTabTitle)));   // "MySQL connections (profile)" (later on 2026-09-30)
+        Assert.Equal(27, SettingsMenu.LabelWidthOf(TabFields(ToolsText.OracleTabTitle)));   // "Oracle statements allowed" (2026-11-27; "Oracle connections (profile)", 30, from 2026-09-30)
+        Assert.Equal(26, SettingsMenu.LabelWidthOf(TabFields(ToolsText.MySqlTabTitle)));   // "MySQL statements allowed" (2026-11-27; "MySQL connections (profile)", 29, from later on 2026-09-30)
         Assert.Equal(23, SettingsMenu.LabelWidthOf(TabFields(ToolsText.UncTabTitle)));   // "UNC %-mention enabled" (later still on 2026-09-30)
         Assert.Equal(32, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ObsidianTabTitle)));   // "Obsidian allow delete (.trash)" (2026-09-23; "Obsidian allow delete" from later on 2026-09-22, "Obsidian tools" that morning)
         // None refused under a reply since 2026-10-03, when the Anthropic API's four reconnect rows (on the Claude tab since 2026-09-29) and the Claude Code server's (2026-09-30) went to /settings' Claude tab.
@@ -697,7 +697,8 @@ public partial class ToolsMenuTests : IDisposable
             listed.Add(c);
             return Task.FromResult(new NeonSidekick.Sql.SqlRun(NeonSidekick.Sql.SqlOutcome.Ok, "", c.Name, "NEON", [new NeonSidekick.Sql.SqlGrid(["owner"], [["HR"], ["OE"], ["lab"]], false)], TimeSpan.Zero));
         };
-        OpenOracleRow(4);
+        OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("free");
         Type("localhost:1521/FREEPDB1");
@@ -715,7 +716,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("the container");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows, always both since 2026-10-01)
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -760,9 +761,10 @@ public partial class ToolsMenuTests : IDisposable
         string home = NeonSidekick.Oracle.OracleConfigFile.GlobalPath(_settings.StorageDirectory);
         var (menu, _, settings) = PaneMenu(testOracle: (c, _) => Task.FromResult(NeonSidekick.Sql.SqlRun.Refused(NeonSidekick.Sql.SqlOutcome.ConnectFailed, "ORA-12541: no listener", c.Name)));
         settings.ListOracleSchemas = (c, _, _) => Task.FromResult(NeonSidekick.Sql.SqlRun.Refused(NeonSidekick.Sql.SqlOutcome.ConnectFailed, "ORA-12541: no listener", c.Name));
-        OpenOracleRow(4);
+        OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Escape);                        // the first page: nothing written
-        Push(Keys.Enter);                         // again
+        Push(Keys.Enter);                         // + New again (the cursor stayed on it)
         Push(Keys.Down, Keys.Enter);              // the home's file
         Type("ledger");
         Type("(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=db)(PORT=1521))(CONNECT_DATA=(SERVICE_NAME=LEDGER)))");
@@ -779,7 +781,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Enter);                         // no description
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test: the failure on the status line, still saveable
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         string target = "NeonSidekick/oracle/ledger";
         try
@@ -797,7 +799,7 @@ public partial class ToolsMenuTests : IDisposable
             Assert.Null(ledger.Config.Password);
             Assert.Equal(9, ledger.Config.ConnectTimeoutSeconds);
             Assert.Equal("pw", NeonSidekick.Sql.WindowsCredentials.ReadGeneric(target).Value);
-            Assert.Equal(["other", "ledger"], _settings.Current.OracleConnectionsOffered);
+            Assert.Equal(["ledger"], _settings.Current.OracleConnectionsOffered);   // "other", in no file, dropped as the list opened (2026-11-27)
         }
         finally
         {
@@ -812,15 +814,15 @@ public partial class ToolsMenuTests : IDisposable
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "connections": { "free": { "dataSource": "x:1521/y", "user": "u" }, "ledger": { "dataSource": "z:1521/l", "user": "u" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenOracleRow(3);
-        Push(Keys.Down, Keys.Enter);                         // ledger on (nothing is ticked until the user ticks it)
+        OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
+        Push(Keys.Down, Keys.Char(' '));                    // ledger on (nothing is ticked until the user ticks it)
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["ledger"], _settings.Current.OracleConnectionsOffered);
-        Assert.Contains("Oracle connections offered    none of 2", Output);
+        Assert.Contains("Oracle connections         none of 2 offered", Output);   // the manager row (2026-11-27)
         Assert.Contains("[ ] free", Output);
         Assert.Equal("1 of 2", SettingsMenu.OracleOfferedValue(_settings.Current.OracleConnectionsOffered, NeonSidekick.Oracle.OracleConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory)));
     }
@@ -845,7 +847,8 @@ public partial class ToolsMenuTests : IDisposable
                 [new NeonSidekick.Sql.SqlGrid(["user", "database", "version"], [["neon@%", "shop", "8.4.11"]], false),
                  new NeonSidekick.Sql.SqlGrid(["grants"], [["GRANT USAGE ON *.* TO `neon`@`%`"], ["GRANT ALL PRIVILEGES ON `shop`.* TO `neon`@`%`"]], false)], TimeSpan.Zero));
         });
-        OpenMySqlRow(4);
+        OpenMenuRow(ToolsText.MySqlTabTitle, SettingsField.MySqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("shop");
         Type("localhost");
@@ -862,7 +865,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("the sample shop");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows, always both since 2026-10-01)
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -886,8 +889,8 @@ public partial class ToolsMenuTests : IDisposable
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "connections": { "shop": { "host": "localhost", "database": "db", "user": "reader", "password": "s3cret" }, "billing": { "host": "db", "database": "db", "user": "ro" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenMySqlRow(3);                                     // the offered checklist (its password row went, 2026-11-26)
-        Push(Keys.Enter);                                    // billing on, the first row (A to Z since 2026-10-11)
+        OpenMenuRow(ToolsText.MySqlTabTitle, SettingsField.MySqlConnectionsOffered);                                     // the offered checklist (its password row went, 2026-11-26)
+        Push(Keys.Char(' '));                                // billing on, the first row (A to Z since 2026-10-11)
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -919,7 +922,8 @@ public partial class ToolsMenuTests : IDisposable
             tested.Add(s);
             return Task.FromResult(NeonSidekick.Unc.UncResult<int>.Ok(7));
         });
-        OpenUncRow(3);
+        OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);
+        Push(Keys.Home, Keys.Enter);              // + New share: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("eng");
         Type(@"specs\only");                      // refused: not a full path
@@ -930,7 +934,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("engineering specs");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows, always both since 2026-10-01)
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -955,7 +959,8 @@ public partial class ToolsMenuTests : IDisposable
     {
         string path = NeonSidekick.Unc.UncConfigFile.ProfilePath(_settings.ProfileDirectory);
         var (menu, _, _) = PaneMenu(testUnc: (s, _) => Task.FromResult(NeonSidekick.Unc.UncResult<int>.Failed(NeonSidekick.Unc.UncText.BadAccount(s.Name, s.Config.User!))));
-        OpenUncRow(3);
+        OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);
+        Push(Keys.Home, Keys.Enter);              // + New share: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("fin");
         Type(@"\\fs02\finance");
@@ -968,10 +973,10 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Enter);                         // read
         Push(Keys.Enter);                         // no description
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test: refused, but the summary stays
-        Push(Keys.Up, Keys.Enter);                // Save, hidden: back on the wizard's row
-        Push(Keys.Enter);                         // the wizard again
+        Push(Keys.Up, Keys.Enter);                // Save, hidden: back on the list, on + New
+        Push(Keys.Enter);                         // + New again
         Push(Keys.Escape);                        // out of the first page: nothing
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -993,8 +998,8 @@ public partial class ToolsMenuTests : IDisposable
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "shares": { "eng": { "path": "//fs01/eng" }, "fin": { "path": "//fs02/fin", "auth": "runas", "user": "CORP\\svc" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenUncRow(2);                                       // the offered checklist (its password row went, 2026-11-26)
-        Push(Keys.Down, Keys.Enter);                         // fin on (nothing is ticked until the user ticks it, 2026-10-01)
+        OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);                                       // the offered checklist (its password row went, 2026-11-26)
+        Push(Keys.Down, Keys.Char(' '));                    // fin on (nothing is ticked until the user ticks it, 2026-10-01)
         Push(Keys.Escape);
         Push(Keys.Up, Keys.Enter, Keys.Up, Keys.Enter);      // UNC writes: the page, on picked
         Push(Keys.Escape);
@@ -1005,8 +1010,6 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(["fin"], _settings.Current.UncSharesOffered);
         Assert.Equal("1 of 2", SettingsMenu.UncOfferedValue(["fin"], NeonSidekick.Unc.UncConfigFile.Load(path)));
         Assert.Equal("none of 2", SettingsMenu.UncOfferedValue(null, NeonSidekick.Unc.UncConfigFile.Load(path)));
-        Assert.Equal("2 shares · Enter edits unc.json", SettingsMenu.UncSharesLabel(path));
-        Assert.Equal("Enter to start share wizard", SettingsMenu.UncAddShareLabel);
     }
 
     /// <summary><c>UNC shares offered</c> lists A to Z (2026-10-11, the user's ask), not the file's order: <c>Alpha</c> first.</summary>
@@ -1017,8 +1020,8 @@ public partial class ToolsMenuTests : IDisposable
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "shares": { "zeta": { "path": "//fs01/zeta", "auth": "runas", "user": "CORP\\svc" }, "Alpha": { "path": "//fs02/alpha", "auth": "runas", "user": "CORP\\svc" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenUncRow(2);                                       // the offered checklist
-        Push(Keys.Enter);                                    // Alpha on, the first row
+        OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);                                       // the offered checklist
+        Push(Keys.Char(' '));                                // Alpha on, the first row
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -1044,7 +1047,8 @@ public partial class ToolsMenuTests : IDisposable
             tested.Add((c, File.Exists(path)));
             return Task.FromResult(new NeonSidekick.Sql.SqlRun(NeonSidekick.Sql.SqlOutcome.Ok, "", c.Name, "", [new NeonSidekick.Sql.SqlGrid(["v"], [["Microsoft SQL Server 2022 (RTM) - 16.0\n\tCopyright"]], false)], TimeSpan.Zero));
         });
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("aw");
         Type("127.0.0.1,1433");
@@ -1060,7 +1064,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("the sample");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows, always both since 2026-10-01)
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1099,7 +1103,8 @@ public partial class ToolsMenuTests : IDisposable
     {
         var others = new List<string[]> { new[] { "HR" }, new[] { "Payroll" } };
         var (menu, _, _) = PaneMenu(testSql: (c, _) => Task.FromResult(new NeonSidekick.Sql.SqlRun(NeonSidekick.Sql.SqlOutcome.Ok, "", c.Name, "", [new NeonSidekick.Sql.SqlGrid(["v"], [["v1"]], false), new NeonSidekick.Sql.SqlGrid(["database"], others.ToList(), false)], TimeSpan.Zero)));
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("aw");
         Type("sqlhost01");
@@ -1109,7 +1114,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test: two others
         Push(Keys.Down, Keys.Enter);              // Cancel
         Push(Keys.Char('y'), Keys.Enter);         // the new connection's yes/no (2026-11-26): lose it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1135,7 +1140,8 @@ public partial class ToolsMenuTests : IDisposable
             tested.Add((c, File.Exists(path)));
             return Task.FromResult(new NeonSidekick.Sql.SqlRun(NeonSidekick.Sql.SqlOutcome.Ok, "", c.Name, "", [new NeonSidekick.Sql.SqlGrid(["v"], [["Microsoft SQL Server 2022 (RTM) - 16.0\n\tCopyright"]], false)], TimeSpan.Zero));
         });
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("aw");
         Type("127.0.0.1,1433");
@@ -1151,7 +1157,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("the sample");
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows, always both since 2026-10-01)
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1190,7 +1196,8 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.SqlConnectionsOffered = ["other"]);
         string path = NeonSidekick.Sql.SqlConfigFile.GlobalPath(_settings.StorageDirectory);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Down, Keys.Enter);              // the home's file
         Type("me");
         Type("sqlhost01");
@@ -1204,7 +1211,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Down, Keys.Enter);              // readwrite (2026-10-05), while SQL mode is read-only
         Push(Keys.Enter);                         // no description
         Push(Keys.Enter);                         // Save, and offer it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1217,7 +1224,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(30, me.Config.ConnectTimeoutSeconds);
         Assert.Equal("readwrite", me.Config.Access);
         Assert.Contains(SettingsMenu.DatabaseWizardModeOffNotice(NeonSidekick.Sql.SqlStatementKinds.Family), Output);
-        Assert.Equal(["other", "me"], _settings.Current.SqlConnectionsOffered);
+        Assert.Equal(["me"], _settings.Current.SqlConnectionsOffered);   // "other", in no file, dropped as the list opened (2026-11-27)
+        Assert.Contains(SettingsMenu.StaleDroppedNotice(SettingsField.SqlConnectionsOffered, ["other"]), Output);
         Assert.Contains(SettingsMenu.SqlWizardTimeoutError("abc"), Output);
         Assert.Contains(SettingsMenu.SqlWizardSaveHiddenRow, Output);
         Assert.False(File.Exists(NeonSidekick.Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory)));
@@ -1228,13 +1236,14 @@ public partial class ToolsMenuTests : IDisposable
     public async Task OnThePane_TheSqlWizard_EscStepsBack_AndOutOfTheFirstPage_WritesNothing()
     {
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);
         Type("aw");
         Push(Keys.Escape);                        // the server page: back to the name, "aw" in its slot
         Push(Keys.Enter);                         // kept: forward again
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // server → name → file → out
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1255,8 +1264,8 @@ public partial class ToolsMenuTests : IDisposable
         const string Before = """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" } } }""";
         File.WriteAllText(path, Before);
         var (menu, _, _) = PaneMenu(testSql: (c, _) => Task.FromResult(NeonSidekick.Sql.SqlRun.Refused(NeonSidekick.Sql.SqlOutcome.ConnectFailed, "Login failed for user.", c.Name)));
-        OpenSqlWizard();
-        Push(Keys.Enter);                         // + New connection: "aw" is saved, so the first page lists it (2026-10-05)
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list opens on "aw" (2026-11-27)
         Push(Keys.Enter);
         Type("AW");                               // taken, whatever the case
         Push(Keys.Backspace, Keys.Backspace);
@@ -1274,7 +1283,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Down, Keys.Enter);              // Cancel
         Push(Keys.Enter);                         // the new connection's yes/no (2026-11-26): No keeps the summary, on Cancel
         Push(Keys.Enter, Keys.Char('y'), Keys.Enter);   // Cancel again: yes, lose it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1304,8 +1313,8 @@ public partial class ToolsMenuTests : IDisposable
             tested = c.Config;
             return Task.FromResult(NeonSidekick.Sql.SqlRun.Refused(NeonSidekick.Sql.SqlOutcome.ConnectFailed, "Login failed for user.", c.Name));
         });
-        OpenSqlWizard();
-        Push(Keys.Enter);                         // + New connection: "aw" is saved, so the first page lists it
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list opens on "aw" (2026-11-27)
         Push(Keys.Enter);
         Type("rep");
         Type("sqlhost01");
@@ -1322,7 +1331,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows): refused
         Push(Keys.Down, Keys.Enter);              // Cancel
         Push(Keys.Char('y'), Keys.Enter);         // the new connection's yes/no (2026-11-26): lose it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1341,7 +1350,8 @@ public partial class ToolsMenuTests : IDisposable
     {
         var live = LiveSql.Config!;
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);
         Type("live");
         Type(live.Server!);
@@ -1357,7 +1367,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test (under the two save rows since 2026-10-01; this live test had not followed)
         Push(Keys.Down, Keys.Enter);              // Cancel
         Push(Keys.Char('y'), Keys.Enter);         // the new connection's yes/no (2026-11-26): lose it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1372,7 +1382,8 @@ public partial class ToolsMenuTests : IDisposable
     {
         string path = NeonSidekick.Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Home, Keys.Enter);              // + New connection: the list first (2026-11-27)
         Push(Keys.Enter);
         Type("me");
         Type("sqlhost01");
@@ -1385,7 +1396,7 @@ public partial class ToolsMenuTests : IDisposable
         Type("reader");
         Type("pw");
         Push(Keys.Home, Keys.Enter);              // Save, and offer it
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -1407,17 +1418,17 @@ public partial class ToolsMenuTests : IDisposable
         File.WriteAllText(path, """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" }, "prod": { "server": "y", "database": "db", "auth": "windows" } } }""");
         var (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);   // SQL, the offered row: the checklist
-        Push(Keys.Enter);                                    // aw on
-        Push(Keys.Char(' '));                                // and off again (Space flips too)
-        Push(Keys.Enter);                                    // and on
+        Push(Keys.Char(' '));                                // aw on (Space, 2026-11-27: Enter opens its actions)
+        Push(Keys.Char(' '));                                // and off again
+        Push(Keys.Char(' '));                                // and on
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["aw"], _settings.Current.SqlConnectionsOffered);
-        Assert.Contains("SQL connections offered     none of 2", Output);
-        Assert.Contains("SQL connections offered     1 of 2", Output);
-        Assert.Contains("[x] aw    SQL Server · x", Output);
+        Assert.Contains("SQL connections             none of 2 offered", Output);   // the manager row (2026-11-27)
+        Assert.Contains("SQL connections             1 of 2 offered", Output);
+        Assert.Contains("[x] aw    profile  SQL Server · x", Output);
 
         File.WriteAllText(path, """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" }, "prod": { "server": "y", "database": "db", "auth": "windows" }, "new": { "server": "z", "database": "db", "auth": "windows" } } }""");
         var loaded = NeonSidekick.Sql.SqlConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory);
@@ -1449,7 +1460,7 @@ public partial class ToolsMenuTests : IDisposable
         File.WriteAllText(NeonSidekick.Sql.SqlConfigFile.GlobalPath(_settings.StorageDirectory), """{ "connections": { "mid": { "server": "z", "database": "db", "auth": "windows" } } }""");
         var (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);   // SQL, the offered row: the checklist
-        Push(Keys.Down, Keys.Enter);                         // mid on, the second row
+        Push(Keys.Down, Keys.Char(' '));                    // mid on, the second row
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2126,6 +2137,9 @@ public partial class ToolsMenuTests : IDisposable
         // The pasted pictures' folder (2026-10-09): pasted under the profile's images folder; empty is that folder itself.
         Assert.Equal(("Pasted images folder", "pasted", "pasted"), (SettingsMenu.FieldName(SettingsField.PastedImagesFolder), SettingsMenu.FieldValue(SettingsField.PastedImagesFolder, data, ""), SettingsMenu.EditableValue(SettingsField.PastedImagesFolder, data)));
         Assert.Equal(SettingsMenu.CameraOutputHereLabel, SettingsMenu.FieldValue(SettingsField.PastedImagesFolder, new AppSettingsData { PastedImagesFolder = "" }, ""));
+        // The render tools' folder (2026-11-27): render under the profile's images folder; empty is that folder itself.
+        Assert.Equal(("Render output folder", "render", "render"), (SettingsMenu.FieldName(SettingsField.RenderOutputFolder), SettingsMenu.FieldValue(SettingsField.RenderOutputFolder, data, ""), SettingsMenu.EditableValue(SettingsField.RenderOutputFolder, data)));
+        Assert.Equal(SettingsMenu.CameraOutputHereLabel, SettingsMenu.FieldValue(SettingsField.RenderOutputFolder, new AppSettingsData { RenderOutputFolder = "" }, ""));
         Assert.Equal("(the profile's images folder)", SettingsMenu.CameraOutputHereLabel);
         Assert.Equal("must be a folder under the profile's images folder (a relative path), or empty", SettingsMenu.CameraOutputFolderError);
         Assert.Equal("must be a folder under the profile's images folder (a relative path), or empty", SettingsMenu.ImageEditOutputFolderError);   // the working directory's until 2026-10-10
@@ -2139,6 +2153,28 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("beside-original", SettingsMenu.FieldValue(SettingsField.ImageEditMode, new AppSettingsData { ImageEditMode = "bogus" }, ""));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ImageEditMode));
         Assert.All(Images.ImageWords.EditModeNames, name => Assert.Contains(Images.ImageWords.DescribeEditMode(name), Markup.Remove(SettingsMenu.ImageEditModeLabel(name))));
+    }
+
+    /// <summary><i>Render output folder</i> (2026-11-27) is typed with the Camera output folder's rule: a folder that climbs out is refused, empty allowed.</summary>
+    [Fact]
+    public async Task OnThePane_TheRenderOutputFolder_IsTyped_AFolderOutsideRefused_EmptyAllowed()
+    {
+        var (menu, pane, _) = PaneMenu();
+        OpenMenuRow(ToolsText.ImageMenuTitle, SettingsField.RenderOutputFolder);
+        Push([.. Enumerable.Repeat(Keys.Backspace, 20)]);
+        Type("../elsewhere");
+        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
+        Type("drawn");
+        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
+        Push(Keys.Enter);
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal("", _settings.Current.RenderOutputFolder);
+        Assert.Contains("Render output folder " + SettingsMenu.CameraOutputFolderError + "; keeping render.", Output);
+        Assert.Contains("  · Render output folder: drawn", Output);
+        pane.Dispose();
     }
 
     [Fact]
@@ -2232,7 +2268,7 @@ public partial class ToolsMenuTests : IDisposable
         // 2026-10-01, the user's ask: 1,000 to 1,000,000, 32,000 by default (the file tools' cap until then); the three query tools read it at their next call.
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.SqlTabTitle));   // SQL
-        Push(Enumerable.Repeat(Keys.Down, 8).Append(Keys.Enter).ToArray());   // the ninth row (the mode and the statements above since 2026-10-05, the default row gone 2026-10-09, the password row 2026-11-26), under the timeout: the typed slot with "32000"
+        Push(Enumerable.Repeat(Keys.Down, 7).Append(Keys.Enter).ToArray());   // the eighth row (the add/edit row gone 2026-11-27) (the mode and the statements above since 2026-10-05, the default row gone 2026-10-09, the password row 2026-11-26), under the timeout: the typed slot with "32000"
         Push(Enumerable.Repeat(Keys.Backspace, 5).Append(Keys.Char('9')).Append(Keys.Enter).ToArray());   // refused: 9
         Push(new[] { Keys.Enter }.Concat(Enumerable.Repeat(Keys.Backspace, 5)).Concat("200,000".Select(Keys.Char)).Append(Keys.Enter).ToArray());   // 200,000, the separator allowed
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
@@ -2325,13 +2361,13 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("  ·     Web search max results: 20 results\n  ·     Web metasearch engines: all\n  ·     Web metasearch safe search: off\n  ·     Web metasearch Brave API key: (none)\n  ·     Web SearXNG URL: (not set)\n  ·     Web download max (MB): 50 MB\n  ·   Shell\n  ·     Shell command policy: ask\n", Output);   // Shell after Web again since 2026-10-16 (the user's order; Network between them from later still on 2026-10-15)
         Assert.Contains("  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin first since 2026-10-16 (the user's order; on Core after Web from later still on 2026-10-15)
         Assert.Contains("  ·     Network certificate stores: off\n  ·   EventLog\n  ·     Event log tools: off\n", Output);
-        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
+        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
         Assert.Contains("  ·   Shell\n  ·     Shell command policy: ask\n", Output);
         Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", Output);   // Web first since 2026-10-16 (the user's order; Ask first until then)
         Assert.Contains("  ·     Shell code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Ask max questions: 10 questions\n  ·     Ask max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
-        Assert.Contains("  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares offered: none of 0\n  ·     UNC add/edit share: Enter to start share wizard\n  ·     UNC *-mention enabled: on\n  ·     UNC shares (profile): (none) · Enter edits unc.json\n  ·     UNC shares (global): (none) · Enter edits unc.json\n  ·   GitLib\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     Docker engine pipe: \\\\.\\pipe\\docker_engine\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n", Output);   // Admin (EventLog, Services, Tasks, Directory) after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
-        Assert.Contains("  ·   EventLog\n  ·     Event log tools: off\n  ·     Event log computers offered: 1 of 1\n  ·     Event log add/edit computer: Enter to start computer wizard\n  ·     Event log max events: 20\n  ·     Event log scan limit: 20000\n  ·     Event log computers (profile): (none) · Enter edits eventlog.json\n  ·     Event log computers (global): (none) · Enter edits eventlog.json\n  ·   Services\n  ·     Service tools: off\n", Output);
-        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections offered: none of 0\n  ·     SQL add/edit connection: Enter to start the connection wizard\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·     SQL connections (profile): (none) · Enter edits sql.json\n  ·     SQL connections (global): (none) · Enter edits sql.json\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections offered: none of 0\n  ·     MySQL add/edit connection: Enter to start the connection wizard\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·     MySQL connections (profile): (none) · Enter edits mysql.json\n  ·     MySQL connections (global): (none) · Enter edits mysql.json\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections offered: none of 0\n  ·     PostgreSQL add/edit connection: Enter to start the connection wizard\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·     PostgreSQL connections (profile): (none) · Enter edits postgres.json\n  ·     PostgreSQL connections (global): (none) · Enter edits postgres.json\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections offered: none of 0\n  ·     Oracle add/edit connection: Enter to start the connection wizard\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·     Oracle connections (profile): (none) · Enter edits oracle.json\n  ·     Oracle connections (global): (none) · Enter edits oracle.json\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases offered: none of 0\n  ·     SQLite sandbox files: on\n  ·     SQLite add/edit database: Enter to start database wizard\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·     SQLite databases (profile): (none) · Enter edits sqlite.json\n  ·     SQLite databases (global): (none) · Enter edits sqlite.json\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases offered: none of 0\n  ·     DuckDB sandbox files: on\n  ·     DuckDB add/edit database: Enter to start database wizard\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  ·     DuckDB databases (profile): (none) · Enter edits duckdb.json\n  ·     DuckDB databases (global): (none) · Enter edits duckdb.json\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: (Windows default)\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
+        Assert.Contains("  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   GitLib\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     Docker engine pipe: \\\\.\\pipe\\docker_engine\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n", Output);   // Admin (EventLog, Services, Tasks, Directory) after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
+        Assert.Contains("  ·   EventLog\n  ·     Event log tools: off\n  ·     Event log computers: 1 of 1 offered\n  ·     Event log max events: 20\n  ·     Event log scan limit: 20000\n  ·   Services\n  ·     Service tools: off\n", Output);
+        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: (Windows default)\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -2363,12 +2399,12 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("  ·     Network certificate stores: off\n  ·   EventLog\n  ·     Event log tools: off\n", Output);
         Assert.DoesNotContain("  ·   Services\n", Output);   // off Windows no Services or Tasks menu (2026-10-22, the user's ask)
         Assert.DoesNotContain("  ·   Tasks\n", Output);
-        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
+        Assert.Contains("  ·     File view image max images: 10 pictures\n  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n", Output);
         Assert.Contains("  ·   Shell\n  ·     Shell command policy: ask\n", Output);
         Assert.Contains("  · Core\n  ·   Web\n  ·     Web tools: on\n", Output);   // Web first since 2026-10-16 (the user's order; Ask first until then)
         Assert.Contains("  ·     Shell code default timeout (s): 300\n  ·   Clock\n  ·     Clock tools: on\n  ·   Timers\n  ·     Timer tools: on\n  ·     Timer tone: silent\n  ·   Sessions\n  ·     Session tools: on\n  ·     Session search max results: 10 results\n  ·   Ask\n  ·     Ask user: on\n  ·     Ask repeat guard: off\n  ·     Ask max questions: 10 questions\n  ·     Ask max choices per question: 10 choices\n  ·   Help\n  ·     Help tools: on\n  ·   Options\n  ·     $-mention enabled: on\n", Output);   // Clock after Shell and Help after Ask since 2026-10-18 (the user's asks); Ask after Timers since 2026-10-16 (the user's order); Timers between Shell and Options since later on 2026-10-15   // Shopping between them on 2026-10-11 until it went to Home later that day
-        Assert.Contains("  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares offered: none of 0\n  ·     UNC add/edit share: Enter to start share wizard\n  ·     UNC *-mention enabled: on\n  ·     UNC shares (profile): (none) · Enter edits unc.json\n  ·     UNC shares (global): (none) · Enter edits unc.json\n  ·   GitLib\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     " + SettingsMenu.FieldName(SettingsField.DockerEnginePipe) + ": " + SettingsMenu.FieldValue(SettingsField.DockerEnginePipe, new AppSettingsData(), "") + "\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
-        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections offered: none of 0\n  ·     SQL add/edit connection: Enter to start the connection wizard\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·     SQL connections (profile): (none) · Enter edits sql.json\n  ·     SQL connections (global): (none) · Enter edits sql.json\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections offered: none of 0\n  ·     MySQL add/edit connection: Enter to start the connection wizard\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·     MySQL connections (profile): (none) · Enter edits mysql.json\n  ·     MySQL connections (global): (none) · Enter edits mysql.json\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections offered: none of 0\n  ·     PostgreSQL add/edit connection: Enter to start the connection wizard\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·     PostgreSQL connections (profile): (none) · Enter edits postgres.json\n  ·     PostgreSQL connections (global): (none) · Enter edits postgres.json\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections offered: none of 0\n  ·     Oracle add/edit connection: Enter to start the connection wizard\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·     Oracle connections (profile): (none) · Enter edits oracle.json\n  ·     Oracle connections (global): (none) · Enter edits oracle.json\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases offered: none of 0\n  ·     SQLite sandbox files: on\n  ·     SQLite add/edit database: Enter to start database wizard\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·     SQLite databases (profile): (none) · Enter edits sqlite.json\n  ·     SQLite databases (global): (none) · Enter edits sqlite.json\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases offered: none of 0\n  ·     DuckDB sandbox files: on\n  ·     DuckDB add/edit database: Enter to start database wizard\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  ·     DuckDB databases (profile): (none) · Enter edits duckdb.json\n  ·     DuckDB databases (global): (none) · Enter edits duckdb.json\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: " + SettingsMenu.WindowsDefaultPrinterLabel + "\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
+        Assert.Contains("  ·     File search max results: 200 results\n  ·   Image\n  ·     Image tools: off\n  ·     Image edit quality: 90\n  ·     Image edit metadata: none\n  ·     Image edit mode: beside-original\n  ·     Image edit output folder: (beside the source)\n  ·     Pasted images folder: pasted\n  ·     Render output folder: render\n  ·   Video\n  ·     Video tools: off\n  ·     Video files play in: video-window\n  ·   UNC\n  ·     UNC tools: off\n  ·     UNC writes: off\n  ·     UNC shares: none of 0 offered\n  ·     UNC *-mention enabled: on\n  ·   GitLib\n  ·     GitLib tools: on\n  ·     GitLib diff max lines: 500 lines\n  ·     GitLib log max commits: 20 commits\n  ·     GitLib user email: (not set)\n  ·     GitLib user name: (not set)\n  · Apps\n  ·   Docker\n  ·     Docker tools: off\n  ·     Docker writes: off\n  ·     " + SettingsMenu.FieldName(SettingsField.DockerEnginePipe) + ": " + SettingsMenu.FieldValue(SettingsField.DockerEnginePipe, new AppSettingsData(), "") + "\n  ·   ComfyUI\n  ·     ComfyUI tools: on\n  ·     ComfyUI URL: (not set)\n  ·     ComfyUI test connection: Enter to ask the server for its version\n  ·     ComfyUI workflows: none of 0 offered\n  ·     ComfyUI ^-mention enabled: on\n  ·     ComfyUI timeout (s): 300\n  ·     ComfyUI max images per call: 5 pictures\n  ·     ComfyUI reinforce negatives: on\n  ·     ComfyUI show prompts: on\n  ·     ComfyUI picture strip: on\n  ·     ComfyUI output folder: comfy\n  ·   YouTube\n  ·     YouTube tools: off\n  ·     YouTube API key: (none)\n  ·     YouTube search max results: 8 results\n  ·     YouTube search order: relevance\n  ·     YouTube safe search: moderate\n  ·     YouTube region: (any region)\n  ·     YouTube language: (any language)\n  ·     YouTube open links in: youtube-window\n  ·     YouTube autoplay: on\n  ·     YouTube while speaking: pause\n  ·   Obsidian\n  ·     Obsidian tools: on\n  ·     Obsidian vault: (not set)\n  ·     Obsidian allow delete (.trash): on\n  · Admin\n  ·   Network\n  ·     Network tools: off\n", Output);   // Admin after Apps later still on 2026-10-15 (the admin-tools plan); Obsidian after YouTube since 2026-10-17 (the user's order)
+        Assert.Contains("  · Databases\n  ·   SQL\n  ·     SQL tools: on\n  ·     SQL mode: read-only\n  ·     SQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQL connections: none of 0 offered\n  ·     SQL %-mention enabled: on\n  ·     SQL max rows: 100 rows\n  ·     SQL query timeout (s): 30\n  ·     SQL query result max chars: 32,000 chars\n  ·   MySQL\n  ·     MySQL tools: off\n  ·     MySQL mode: read-only\n  ·     MySQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     MySQL connections: none of 0 offered\n  ·     MySQL %-mention enabled: on\n  ·     MySQL max rows: 100 rows\n  ·     MySQL query timeout (s): 30\n  ·   PostgreSQL\n  ·     PostgreSQL tools: off\n  ·     PostgreSQL mode: read-only\n  ·     PostgreSQL statements allowed: changing data, creating, reading (used under read-write)\n  ·     PostgreSQL connections: none of 0 offered\n  ·     PostgreSQL %-mention enabled: on\n  ·     PostgreSQL max rows: 100 rows\n  ·     PostgreSQL query timeout (s): 30\n  ·   Oracle\n  ·     Oracle tools: off\n  ·     Oracle mode: read-only\n  ·     Oracle statements allowed: changing data, creating, reading (used under read-write)\n  ·     Oracle connections: none of 0 offered\n  ·     Oracle %-mention enabled: on\n  ·     Oracle max rows: 100 rows\n  ·     Oracle query timeout (s): 30\n  ·   SQLite\n  ·     SQLite tools: off\n  ·     SQLite mode: read-only\n  ·     SQLite statements allowed: changing data, creating, reading (used under read-write)\n  ·     SQLite databases: none of 0 offered\n  ·     SQLite sandbox files: on\n  ·     SQLite %-mention enabled: on\n  ·     SQLite max rows: 100 rows\n  ·     SQLite query timeout (s): 30\n  ·   DuckDB\n  ·     DuckDB tools: off\n  ·     DuckDB mode: read-only\n  ·     DuckDB statements allowed: changing data, creating, reading (used under read-write)\n  ·     DuckDB databases: none of 0 offered\n  ·     DuckDB sandbox files: on\n  ·     DuckDB %-mention enabled: on\n  ·     DuckDB max rows: 100 rows\n  ·     DuckDB query timeout (s): 30\n  · Devices\n  ·   Camera\n  ·     Camera tool: off\n  ·     Camera shutter: user\n  ·     Camera preview: live\n  ·     Camera device: (first camera)\n  ·     Camera resolution: 1280x720\n  ·     Camera output folder: camera\n  ·     Camera keep in sessions: off\n  ·     Camera watch interval (s): 10\n  ·     Camera watch change (%): 8%\n  ·     Camera watch unprompted: off\n  ·     Camera watch min gap (s): 120\n  ·   Screen\n  ·     Screen tools: off\n  ·     Screen policy: ask\n  ·     Screen preview: on\n  ·     Screen output folder: screen\n  ·     Screen keep in sessions: off\n" + (OperatingSystem.IsWindows() ? "  ·   Monitors\n  ·     Monitor tools: off\n" : "") + "  ·   Print\n  ·     Print tools: off\n  ·     Print action policy: ask\n  ·     Print default printer: " + SettingsMenu.WindowsDefaultPrinterLabel + "\n  ·     Print font size (pt): 10 pt\n  ·     PDF engine: auto\n  · Home\n  ·   HomeAssistant\n  ·     Home Assistant tools: on\n  ·     Home Assistant URL: (not set)\n  ·     Home Assistant API key: (none)\n  ·     Home Assistant test connection: Enter to ask the server for its version\n  ·     Home Assistant action policy: ask\n  ·     Home Assistant Assist agent: (Home Assistant's default)\n  ·     Home Assistant timeout (s): 10\n  ·   Shopping\n  ·     Shopping tools: off\n  ·     Shopping list: Enter to manage the list\n  ·     Shopping stores: Enter to manage stores\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }

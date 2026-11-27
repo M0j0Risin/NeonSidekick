@@ -45,6 +45,29 @@ public partial class ChatScreenTests
         Assert.Contains(ChatScreen.PurgedToBinNotice(CameraImagesDir, 2, 1, 8), output);
     }
 
+    /// <summary><c>/render purge</c> (2026-11-27, the user's pick): the <i>Render output folder</i> emptied into the bin after a yes, the folder kept.</summary>
+    [Fact]
+    public async Task RenderPurge_WithTheBin_SendsEachEntryThere_AndKeepsTheFolder()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        var bin = new FakeRecycleBin();
+        _recycleBin = bin;
+        string dir = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        TwoPhotos(dir);
+        PushLine("/render purge");
+        PickYes();
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(ChatScreen.PurgePrompt(dir, 2, 1, 8, toBin: true), output);
+        Assert.Equal([Path.Combine(dir, "a.jpg"), Path.Combine(dir, "sub")], bin.Moved);
+        Assert.True(Directory.Exists(dir));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(dir));
+        Assert.Contains(ChatScreen.PurgedToBinNotice(dir, 2, 1, 8), output);
+        Assert.Equal("Render output folder", ChatScreen.RenderFolderLabel);
+    }
+
     [Fact]
     public async Task CameraPurge_WithTheBinOff_IsForGood_AndANoKeeps()
     {
@@ -256,12 +279,14 @@ public partial class ChatScreenTests
         PushLine("/splash bogus");
         PushLine("again");
         PushLine("/pasted");
+        PushLine("/render bogus");
         PushLine("/exit");
 
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + SplashCommand.Usage, output);
         Assert.Contains("  ✗ " + PastedCommand.Usage, output);
+        Assert.Contains("  ✗ " + NeonSidekick.Render.RenderCommand.Usage, output);
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal(2, _chat.Requests[1].Count(Llm.ConversationHistory.IsTurnStart));   // "hi" kept
     }
@@ -275,14 +300,18 @@ public partial class ChatScreenTests
         _openViewer = viewed.Add;
         _openThumbs = (folder, _) => browsed.Add(folder);
         string pasted = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultPastedImagesFolder);
+        string render = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
         PushLine("/splash view");
         PushLine("/pasted thumbs");
+        PushLine("/render view");
+        PushLine("/render thumbs");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Equal([_settings.ProfileSplashDirectory], viewed);
-        Assert.Equal([pasted], browsed);
+        Assert.Equal([_settings.ProfileSplashDirectory, render], viewed);
+        Assert.Equal([pasted, render], browsed);
+        Assert.True(Directory.Exists(render));
         Assert.True(Directory.Exists(_settings.ProfileSplashDirectory));
         Assert.True(Directory.Exists(pasted));
         Assert.Equal(1, output.Split(SplashCommand.BuiltInNotice).Length - 1);
@@ -327,6 +356,8 @@ public partial class ChatScreenTests
     [InlineData("/splash thumbs")]
     [InlineData("/pasted view")]
     [InlineData("/pasted thumbs")]
+    [InlineData("/render view")]
+    [InlineData("/render thumbs")]
     public async Task MidTurn_TheFolderWindows_OpenAtOnce(string line)
     {
         int openedDuringTheReply = -1;

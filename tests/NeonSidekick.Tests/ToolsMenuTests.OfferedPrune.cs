@@ -47,35 +47,35 @@ public partial class ToolsMenuTests
     public async Task TheOracleOffered_DropsAGoneName_AsItOpens()
     {
         WriteProfileFile(NeonSidekick.Oracle.OracleConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "connections": { "free": { "dataSource": "x:1521/y", "user": "u" } } }""");
-        await AssertDroppedAsItOpensAsync(SettingsField.OracleConnectionsOffered, (d, v) => d.OracleConnectionsOffered = v, d => d.OracleConnectionsOffered, () => OpenOracleRow(3), "free");
+        await AssertDroppedAsItOpensAsync(SettingsField.OracleConnectionsOffered, (d, v) => d.OracleConnectionsOffered = v, d => d.OracleConnectionsOffered, () => OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered), "free");
     }
 
     [Fact]
     public async Task TheMySqlOffered_DropsAGoneName_AsItOpens()
     {
         WriteProfileFile(NeonSidekick.MySql.MySqlConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "connections": { "shop": { "host": "localhost", "database": "db", "user": "reader" } } }""");
-        await AssertDroppedAsItOpensAsync(SettingsField.MySqlConnectionsOffered, (d, v) => d.MySqlConnectionsOffered = v, d => d.MySqlConnectionsOffered, () => OpenMySqlRow(3), "shop");
+        await AssertDroppedAsItOpensAsync(SettingsField.MySqlConnectionsOffered, (d, v) => d.MySqlConnectionsOffered = v, d => d.MySqlConnectionsOffered, () => OpenMenuRow(ToolsText.MySqlTabTitle, SettingsField.MySqlConnectionsOffered), "shop");
     }
 
     [Fact]
     public async Task ThePostgresOffered_DropsAGoneName_AsItOpens()
     {
         WriteProfileFile(NeonSidekick.Postgres.PostgresConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "connections": { "shop": { "host": "localhost", "database": "shop", "user": "reader" } } }""");
-        await AssertDroppedAsItOpensAsync(SettingsField.PostgresConnectionsOffered, (d, v) => d.PostgresConnectionsOffered = v, d => d.PostgresConnectionsOffered, () => OpenPostgresRow(3), "shop");
+        await AssertDroppedAsItOpensAsync(SettingsField.PostgresConnectionsOffered, (d, v) => d.PostgresConnectionsOffered = v, d => d.PostgresConnectionsOffered, () => OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered), "shop");
     }
 
     [Fact]
     public async Task TheSqliteOffered_DropsAGoneName_AsItOpens()
     {
         Assert.Null(SqliteConfigFile.AddDatabase(SqliteConfigFile.GlobalPath(_settings.StorageDirectory), "notes", new SqliteDatabaseConfig { Path = MakeSqliteFile("notes.db") }));
-        await AssertDroppedAsItOpensAsync(SettingsField.SqliteDatabasesOffered, (d, v) => d.SqliteDatabasesOffered = v, d => d.SqliteDatabasesOffered, () => OpenSqliteRow(3), "notes");
+        await AssertDroppedAsItOpensAsync(SettingsField.SqliteDatabasesOffered, (d, v) => d.SqliteDatabasesOffered = v, d => d.SqliteDatabasesOffered, () => OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered), "notes");
     }
 
     [Fact]
     public async Task TheUncOffered_DropsAGoneName_AsItOpens()
     {
         WriteProfileFile(NeonSidekick.Unc.UncConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "shares": { "eng": { "path": "//fs01/eng" } } }""");
-        await AssertDroppedAsItOpensAsync(SettingsField.UncSharesOffered, (d, v) => d.UncSharesOffered = v, d => d.UncSharesOffered, () => OpenUncRow(2), "eng");
+        await AssertDroppedAsItOpensAsync(SettingsField.UncSharesOffered, (d, v) => d.UncSharesOffered = v, d => d.UncSharesOffered, () => OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered), "eng");
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public partial class ToolsMenuTests
         _settings.Update(d => d.SqlConnectionsOffered = ["gone", "broken"]);
         var (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);
-        Push(Keys.Enter);                                    // aw on
+        Push(Keys.Char(' '));                                // aw on (Space, 2026-11-27)
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);

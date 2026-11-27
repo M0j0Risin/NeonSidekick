@@ -95,11 +95,11 @@ public static class ComputerText
     // ── Picking a computer ───────────────────────────────────────────────────
 
     public static string UnknownComputer(string name, string offered, ComputerFamilyInfo family) =>
-        $"Error: no computer named '{Llm.Tools.ArgumentText.Echo(name)}' is ticked in {family.OfferedSetting}" + (offered.Length > 0 ? $"; the ticked ones are: {offered}." : "; none is ticked.");
+        $"Error: no computer named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in {family.OfferedSetting}" + (offered.Length > 0 ? $"; the ticked ones are: {offered}." : "; none is ticked.");
 
     public static string ComputerNeeded(string offered) => $"Error: several computers are ticked ({offered}); name one with computer.";
 
-    public static string NoComputerTicked(ComputerFamilyInfo family) => $"Error: no computer is ticked in {family.OfferedSetting} ({family.MenuPath}).";
+    public static string NoComputerTicked(ComputerFamilyInfo family) => $"Error: no computer is offered in {family.OfferedSetting} ({family.MenuPath}).";
 
     public static string NotVisible(string name, string computer, ComputerFamilyInfo family) =>
         $"Error: '{Llm.Tools.ArgumentText.Echo(name)}' on {computer} is not among the {family.Things} offered there.";

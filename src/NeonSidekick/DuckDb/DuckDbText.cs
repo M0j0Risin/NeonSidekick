@@ -176,7 +176,7 @@ public static class DuckDbText
 
     /// <summary>A working-directory path that is a database duckdb.json names and the user has not ticked. Pinned.</summary>
     public static string UntickedDatabase(string path) =>
-        $"Error: '{Shown(path)}' is a database the user has named in duckdb.json but not ticked; it is not reached until the user ticks it in DuckDB databases offered on /tools › Databases › DuckDB";
+        $"Error: '{Shown(path)}' is a database the user has named in duckdb.json but not ticked; it is not reached until the user offers it in DuckDB databases on /tools › Databases › DuckDB";
 
     /// <summary>A change the file guard refuses, its own sentence after. Pinned.</summary>
     public static string WriteGuarded(string database, string why) => $"Error: duckdb_execute may not change {database}: {why.Replace("Error: ", "", StringComparison.Ordinal)}";

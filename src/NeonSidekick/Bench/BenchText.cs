@@ -13,17 +13,17 @@ public static class BenchText
     public const string LogCategory = "Bench";
 
     /// <summary>The argument words, as the usage names them.</summary>
-    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> | history — /bench alone lists the tests";
+    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> — /bench alone lists the tests";
 
     /// <summary>The reason on a structured-output test skipped over the Anthropic API.</summary>
     public const string SkippedOnClaudeApi = "skipped: the Anthropic API takes no response_format";
 
-    /// <summary>The notice when <c>/bench history</c> finds nothing saved.</summary>
+    /// <summary>The Bench tab's line when nothing is saved.</summary>
     public const string NoRuns = "No saved test runs yet: /bench <name> runs one.";
 
     /// <summary>The line under the listing: how to run them.</summary>
     /// <remarks>Since 2026-11-27 (the last-3 review's #32) it says where saturation runs: it is in no group, so alone or with all.</remarks>
-    public const string ListingHint = "Run one with /bench <id>, a group with /bench reasoning | structured | long, or every test with /bench all; saturation (Window Capacity) is in no group. /bench history lists the saved runs.";
+    public const string ListingHint = "Run one with /bench <id>, a group with /bench reasoning | structured | long, or every test with /bench all; saturation (Window Capacity) is in no group.";
 
     /// <summary>After a canceled run's ids and figures (moved here from BenchGrid on 2026-11-27, the last-3 review's #45: one home for both uses).</summary>
     public const string CanceledMark = "(canceled)";
@@ -59,9 +59,6 @@ public static class BenchText
 
     /// <summary>The argument list's note on <c>all</c>.</summary>
     public static string AllNote => string.Create(CultureInfo.InvariantCulture, $"every test ({BenchCatalog.All.Count}), the context saturation last");
-
-    /// <summary>The argument list's note on <c>history</c>.</summary>
-    public const string HistoryNote = "the saved runs";
 
     /// <summary>The error for a word that names no test, group or verb.</summary>
     public static string UnknownTest(string word) => "No test named '" + word + "'. " + Usage;
@@ -338,9 +335,6 @@ public static class BenchText
     /// <summary>What <see cref="BenchRun.Reasoning"/> says when the requests carried no reasoning effort: the server chose.</summary>
     public const string ReasoningDefault = "default";
 
-    /// <summary>What <c>/bench history</c>'s table says for sampling left to the server (an empty <see cref="BenchRun.Sampling"/>).</summary>
-    public const string ServerSampling = "server sampling";
-
     /// <summary>The saved word for the requests' reasoning: the level's name, or <see cref="ReasoningDefault"/> when none was sent.</summary>
     public static string ReasoningWord(Microsoft.Extensions.AI.ReasoningEffort? effort) =>
         effort is { } level ? Llm.ReasoningLevel.Name(level) : ReasoningDefault;
@@ -394,36 +388,6 @@ public static class BenchText
         }
 
         md.Append('\n').Append(ListingHint);
-        return md.ToString();
-    }
-
-    /// <summary>How many saved runs <c>/bench history</c> shows, newest first.</summary>
-    public const int HistoryShown = 15;
-
-    /// <summary>
-    /// <c>/bench history</c>: the newest <see cref="HistoryShown"/> runs, markdown — when, the model, the reasoning and
-    /// sampling it ran with (blank for a run saved before they were), the tally and each test's mark by id — then where the
-    /// file is.
-    /// </summary>
-    public static string History(IReadOnlyList<BenchRun> runs, string filePath)
-    {
-        ArgumentNullException.ThrowIfNull(runs);
-        var md = new StringBuilder();
-        md.Append("| When | Model | Reasoning | Sampling | Passed | Tests |\n");
-        md.Append("|---|---|---|---|---:|---|\n");
-        foreach (var run in runs.Reverse().Take(HistoryShown))
-        {
-            string tests = string.Join(' ', run.Results.Select(r => Mark(r.Verdict) + r.Test));
-            md.Append("| ").Append(run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
-                .Append(" | ").Append(Cell(run.Model))
-                .Append(" | ").Append(run.Reasoning ?? "")
-                .Append(" | ").Append(run.Sampling is { } sampling ? Cell(sampling.Length > 0 ? sampling : ServerSampling) : "")
-                .Append(" | ").Append(string.Create(CultureInfo.InvariantCulture, $"{run.Passed}/{run.Counted}")).Append(run.Cancelled ? " " + CanceledMark : "")
-                .Append(" | ").Append(tests)
-                .Append(" |\n");
-        }
-
-        md.Append('\n').Append(string.Create(CultureInfo.InvariantCulture, $"{runs.Count} run{(runs.Count == 1 ? "" : "s")} saved in {filePath}"));
         return md.ToString();
     }
 

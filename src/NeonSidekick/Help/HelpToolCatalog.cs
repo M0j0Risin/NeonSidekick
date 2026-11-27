@@ -109,9 +109,9 @@ internal static class HelpToolCatalog
         T(ImageInfoTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Reads facts about pictures without loading them: format, size, frames, orientation and the metadata they carry."),
         T(ImageEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Edits a picture and writes a new file: resize, crop, rotate, flip, color, blur, sharpen, a border, another format."),
         T(SetSplashImageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Adds a picture to the profile's splash pictures, shown at start and by `/splash`."),
-        T(RenderPictureTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG in the working directory.", setup: BrowserSetup),
-        T(RenderChartTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a bar, line or pie chart of a table, given as text or a CSV, TSV or JSON file, to a PNG.", setup: BrowserSetup),
-        T(RenderCollageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lays pictures out in a grid with captions and a title, saved as one JPEG or PNG.", setup: BrowserSetup),
+        T(RenderPictureTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG in the profile's images folder (*Render output folder*).", setup: BrowserSetup),
+        T(RenderChartTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a bar, line or pie chart of a table, given as text or a CSV, TSV or JSON file, to a PNG in the profile's images folder.", setup: BrowserSetup),
+        T(RenderCollageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lays pictures out in a grid with captions and a title, saved as one JPEG or PNG in the profile's images folder.", setup: BrowserSetup),
         // Video (2026-11-12): no setup line; a file with no player opens in its default app.
         T(PlayVideoTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Plays a video file from the working directory where *Video files play in* says.", headless: false),
         T(VideoControlTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Controls the video file playing: play, pause, seek, volume, mute, its status, or close the player.", headless: false),
@@ -325,13 +325,13 @@ internal static class HelpToolCatalog
     private const string UncSetup = "needs a share in `unc.json`, ticked on `/tools unc`";
     private const string UncWriteSetup = "only on a share whose entry says `\"access\": \"readwrite\"`";
     private const string DockerWriteSetup = "each change asks on the pane; a headless run refuses every one unless it has --allow docker";
-    private const string EventLogSetup = "reads the computers ticked in *Event log computers offered*; with none ticked, only log files in the working directory";
+    private const string EventLogSetup = "reads the computers offered in *Event log computers*; with none ticked, only log files in the working directory";
     private const string NetworkSetup = "each host is judged by *Network tools reach* and the host lists, within a scan budget each turn";
-    private const string ServiceSetup = "reads the computers ticked in *Service computers offered*";
+    private const string ServiceSetup = "reads the computers offered in *Service computers*";
     private const string ServiceWriteSetup = "needs a ticked computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
-    private const string TaskSetup = "reads the computers ticked in *Task computers offered*";
+    private const string TaskSetup = "reads the computers offered in *Task computers*";
     private const string TaskWriteSetup = "needs a ticked computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
-    private const string DirectorySetup = "needs a domain ticked in *Directory domains offered*: one in `ad.json`, or `current` where this computer is joined to one";
+    private const string DirectorySetup = "needs a domain offered in *Directory domains*: one in `ad.json`, or `current` where this computer is joined to one";
     private const string HaSetup = "needs *Home Assistant URL* and *Home Assistant API key*; an asked call waits on the pane; a headless run refuses an asked call unless it has --allow ha";
 
     // The headless --allow pointers (2026-11-20, the mcp-ask review's #57), in DockerWriteSetup's shape.

@@ -1966,6 +1966,24 @@ public class MenuPaneTests : IDisposable
         menu.Close();
     }
 
+    /// <summary>
+    /// A caption's dim note (the embedded models' estimate) sits a blank row under the title, over the legend (2026-11-27, the user's ask).
+    /// </summary>
+    [Fact]
+    public async Task CaptionNote_IsDrawnABlankRowUnderTheTitle_OverTheCaption()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        Push(Keys.Enter);
+
+        var page = new MenuPage("Models", ["a", "b"], "Enter = pick · Esc = back") { Caption = "the legend", CaptionNote = "an estimate" };
+        Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(page, 0, CancellationToken.None));
+
+        Assert.Contains(Titled("Models") + "\n \nan estimate\nthe legend\n \n▸ a\n  b\n", Output);
+        menu.Close();
+    }
+
     [Fact]
     public async Task Space_WithSpaceToggles_ReturnsAToggle_ClearsTheStatus_AndTheSameTabKeepsItsViewport()
     {
@@ -2148,12 +2166,12 @@ public class MenuPaneTests : IDisposable
         Assert.Empty(MenuPane.CaptionLines(new MenuPage("t", ["a"], "h"), 20, 3));
 
         var kept = plain with { CaptionKeepLines = true, Caption = "one two\nthree four five", CaptionNote = "a dim note" };
-        Assert.Equal([("a dim note", true), ("one two", false), ("three four five", false)], MenuPane.CaptionLines(kept, 20, 3));
+        Assert.Equal([("", true), ("a dim note", true), ("one two", false), ("three four five", false)], MenuPane.CaptionLines(kept, 20, 3));
         Assert.Equal([("one two", false), ("three four", false), ("five", false)], MenuPane.CaptionLines(kept, 10, 3));   // wrapped; the note cut first
         Assert.Equal([("one two", false), ("three f…", false)], MenuPane.CaptionLines(kept, 8, 2));                      // a legend past the room: the ellipsis
         Assert.Equal([("one two", false), ("three four five…", false)], MenuPane.CaptionLines(kept with { Caption = "one two\nthree four five\nsix" }, 16, 2));
-        Assert.Equal([("its note", true), ("caption", false)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { Caption = "caption", CaptionNote = "its note" }, 20, 3));
-        Assert.Equal([("only a note", true)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { CaptionNote = "only a note" }, 20, 3));
+        Assert.Equal([("", true), ("its note", true), ("caption", false)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { Caption = "caption", CaptionNote = "its note" }, 20, 3));
+        Assert.Equal([("", true), ("only a note", true)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { CaptionNote = "only a note" }, 20, 3));
     }
 
     /// <summary>

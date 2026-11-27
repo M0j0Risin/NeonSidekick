@@ -56,7 +56,7 @@ internal sealed partial class ChatScreen
     /// <c>finally</c>, so a jump that threw still applies the flips made before it; at the idle line a failure there is logged, never thrown
     /// over the first.
     /// </summary>
-    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken, int? initialLine = null)
+    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken)
     {
         _usageSwitchedOff.Clear();
         _usageChanges = SettingsChanges.None;
@@ -66,7 +66,7 @@ internal sealed partial class ChatScreen
             while (true)
             {
                 _usageFacts = null;
-                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, initialLine: initialLine).ConfigureAwait(false);
+                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken).ConfigureAwait(false);
                 if (_info.ChosenStop is not { } chosen || chosen.Stop >= _usageStopRows.Count)
                 {
                     break;
@@ -74,7 +74,6 @@ internal sealed partial class ChatScreen
 
                 var row = _usageStopRows[chosen.Stop];
                 _usageReturnLabel = row.Label;
-                initialLine = null;
                 if (await UsageJumpAsync(row, reply, cancellationToken).ConfigureAwait(false) is not { } next)
                 {
                     break;

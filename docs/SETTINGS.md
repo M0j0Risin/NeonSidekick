@@ -650,7 +650,7 @@ The file tools and the places beyond the working directory they reach.
 | Setting | What it does | Default |
 |---|---|---|
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
-| File deletes to Recycle bin | Sends deletes to the Recycle bin (*File deletes to Trash* on a Mac): `delete`, `/undo`, `/rewind … files`, the picture windows, *ComfyUI workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/ha stills purge`). | on |
+| File deletes to Recycle bin | Sends deletes to the Recycle bin (*File deletes to Trash* on a Mac): `delete`, `/undo`, `/rewind … files`, the picture windows, *ComfyUI workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
 | File checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
 | File checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
 | File checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |
@@ -674,6 +674,7 @@ What *File deletes to Recycle bin* can't send to the bin is gone for good: a fil
 | Image edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
 | Image edit output folder | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. | empty (beside the source) |
 | Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. | `pasted` |
+| Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. | `render` |
 
 #### Video
 
@@ -690,11 +691,8 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 |---|---|---|
 | UNC tools | Offers `unc_shares`, `unc_search`, `unc_info`, `unc_read`, plus `unc_fetch` while *File tools* is on. | off |
 | UNC writes | The master switch for changes: a share with `access: readwrite` also gets the write, move, copy and delete tools. Changes are permanent. | off |
-| UNC shares offered | As *SQL connections offered*. | empty |
-| UNC add/edit share | The wizard for a new or saved share; its test lists the root under its account. | — |
+| UNC shares | As *SQL connections*, over `unc.json`; Edit's test lists the root under its account. | empty |
 | UNC *-mention enabled | `*` and part of a name lists the offered shares; a pick writes `*name`. | on |
-| UNC shares (profile) | As *SQL connections (profile)*. | — |
-| UNC shares (global) | As *SQL connections (global)*. | — |
 
 #### GitLib
 
@@ -777,17 +775,14 @@ See [Network](TOOLS.md#network).
 
 #### EventLog
 
-See [Event logs](TOOLS.md#event-logs). On a Mac only *Event log tools*, `local` in *Event log computers offered* (unticked, only `.logarchive` folders are read), the max events, the scan limit and `local`'s `detail` in `eventlog.json` apply ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)).
+See [Event logs](TOOLS.md#event-logs). On a Mac only *Event log tools*, `local` in *Event log computers* (not offered, only `.logarchive` folders are read), the max events, the scan limit and `local`'s `detail` in `eventlog.json` apply ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)).
 
 | Setting | What it does | Default |
 |---|---|---|
-| Event log tools | Offers `eventlog_logs`, `eventlog_search`, `eventlog_summary` and `eventlog_event`, read-only, over the ticked computers and the working directory's `.evtx` files. `/eventlog` works either way; the on/off page's `o` opens *Event log computers offered*. | off |
-| Event log computers offered | A checklist: `local` (the computer running NeonSidekick), then the computers of both `eventlog.json` files. With none ticked, the tools read `.evtx` files alone. | `local` |
-| Event log add/edit computer | A wizard for a new or saved computer; its test reads the newest System event. For `local`, only the logs, detail and description. | — |
+| Event log tools | Offers `eventlog_logs`, `eventlog_search`, `eventlog_summary` and `eventlog_event`, read-only, over the offered computers and the working directory's `.evtx` files. `/eventlog` works either way; the on/off page's `o` opens *Event log computers*. | off |
+| Event log computers | As *SQL connections*, with `local` (the computer running NeonSidekick) first. Edit's test reads the newest System event; with none offered, the tools read `.evtx` files alone. | `local` |
 | Event log max events | Events a search lists when the model names no `limit`, and a page of `/eventlog` (1–100). | 20 |
 | Event log scan limit | The most events one search reads before it stops and says how far back it got (1,000–30,000); a quarter of it on a remote computer. | 20,000 |
-| Event log computers (profile) | Enter opens this profile's `eventlog.json` (made with commented examples when missing). | — |
-| Event log computers (global) | Enter opens the home's `eventlog.json`, read by every profile; the profile's entry wins on a name clash. | — |
 
 #### Services
 
@@ -795,12 +790,9 @@ See [Services](TOOLS.md#services). The computer rows work like EventLog's, over 
 
 | Setting | What it does | Default |
 |---|---|---|
-| Service tools | Offers `service_list` and `service_info`, read-only, over the ticked computers; with *Service writes* also `service_control` and `service_start_type`. `/services` works either way. | off |
+| Service tools | Offers `service_list` and `service_info`, read-only, over the offered computers; with *Service writes* also `service_control` and `service_start_type`. `/services` works either way. | off |
 | Service writes | The master switch for start, stop, restart and start type. Each call asks first, only on a `readwrite` computer within its `control` and `controlActions`; never a driver or protected service, never headless. | off |
-| Service computers offered | A checklist: `local` (the computer running NeonSidekick), then the computers of both `services.json` files. | `local` |
-| Service add/edit computer | A wizard: host, sign-in, access, the services visible, and under `readwrite` what may change, the actions allowed and its own protected list. Its test lists the services under its account. | — |
-| Service computers (profile) | Enter opens this profile's `services.json` (made with commented examples when missing). | — |
-| Service computers (global) | Enter opens the home's `services.json`, which every profile reads. | — |
+| Service computers | As *Event log computers*. Edit: host, sign-in, access, the services visible, and under `readwrite` what may change, the actions allowed and its own protected list; its test lists the services. | `local` |
 
 #### Tasks
 
@@ -810,10 +802,7 @@ See [Scheduled tasks](TOOLS.md#scheduled-tasks). The same rows over `tasks.json`
 |---|---|---|
 | Task tools | Offers `task_list` and `task_info`, read-only; with *Task writes* also `task_control`. `/tasks` works either way. | off |
 | Task writes | The master switch for `task_control` (run, end, enable, disable). Each call asks first, only on a `readwrite` computer within its `control` and `controlActions`, never headless; a privileged task's run, end or enable needs `privileged` in the entry. | off |
-| Task computers offered | As *Service computers offered*. | `local` |
-| Task add/edit computer | The wizard, with the folders visible in place of services and *Privileged* in place of the protected list; its test lists the tasks. | — |
-| Task computers (profile) | Enter opens this profile's `tasks.json`. | — |
-| Task computers (global) | Enter opens the home's `tasks.json`. | — |
+| Task computers | As *Service computers*, with the folders visible in place of services and *Privileged* in place of the protected list; its test lists the tasks. | `local` |
 
 #### Directory
 
@@ -821,11 +810,8 @@ See [Active Directory](TOOLS.md#active-directory). Always read-only. On a Mac: K
 
 | Setting | What it does | Default |
 |---|---|---|
-| Directory tools | Offers `ad_user`, `ad_group`, `ad_memberof`, `ad_computer`, `ad_find`, `ad_ou` and `ad_domain` over the ticked domains; the directory is never written. A list's `to` writes a CSV, only with *File tools* on and not in plan mode. `/ad` works either way. | off |
-| Directory domains offered | A checklist: `current` (the domain this computer is joined to, if any), then the domains of both `ad.json` files. | `current` when joined, else none |
-| Directory add/edit domain | A wizard: name, server, base, LDAPS, sign-in and detail. Its test binds, reads the domain's root object and finds a user. | — |
-| Directory domains (profile) | Enter opens this profile's `ad.json`. | — |
-| Directory domains (global) | Enter opens the home's `ad.json`. | — |
+| Directory tools | Offers `ad_user`, `ad_group`, `ad_memberof`, `ad_computer`, `ad_find`, `ad_ou` and `ad_domain` over the offered domains; the directory is never written. A list's `to` writes a CSV, only with *File tools* on and not in plan mode. `/ad` works either way. | off |
+| Directory domains | As *SQL connections*, with `current` (the domain this computer is joined to, if any) first. Edit: name, server, base, LDAPS, sign-in and detail; its test binds, reads the root object and finds a user. | `current` when joined, else none |
 
 ### Databases
 
@@ -841,14 +827,11 @@ The six database families, each read-only unless you choose `read-write` and the
 | SQL tools | Offers the SQL Server tools (connections, tables, columns, describe, relationships, indexes, query, explain, profile) over `sql.json`'s connections, each held to its own database. | off |
 | SQL mode | `read-only`: the tools only read. `read-write`: `sql_execute` too, on connections marked `"access": "readwrite"`, each change asking you ([Read-write mode](TOOLS.md#read-write-mode)). | `read-only` |
 | SQL statements allowed | Under `read-write`, the kinds of statement `sql_execute` may run (a checklist). | changing data, creating, reading |
-| SQL connections offered | A checklist of both `sql.json` files' connections; none until you tick one. A hidden connection is invisible to every tool. | empty |
-| SQL add/edit connection | A wizard for a new or saved connection, which can **test** it before saving; the database is required ([Managing connections](TOOLS.md#managing-connections)). Change a password in its Password row; alone, only the password is written. | — |
+| SQL connections | Both `sql.json` files' connections: Space offers one (none until you do; a hidden one is invisible to every tool), Enter opens its actions, Del deletes it ([Managing connections](TOOLS.md#managing-connections)). | empty |
 | SQL %-mention enabled | `%` and part of a name lists the connections; a pick writes `%name`. | on |
 | SQL max rows | Rows `sql_query` returns unless the call says otherwise (1–100000). | 100 |
 | SQL query timeout (s) | How long one batch may run on the server (1–600). A profile's passes share it. | 30 |
 | SQL query result max chars | The most characters of table a database query or change returns, every family (1000–1000000). Explain and profile answers keep to 6,000 at most. | 32,000 |
-| SQL connections (profile) | Enter opens the profile's `sql.json` in your editor (made with commented examples). | — |
-| SQL connections (global) | The same for the home's `sql.json`, read by every profile; the profile's entry wins on a name clash. | — |
 
 The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `duckdb.json`, `postgres.json` and `oracle.json`.
 
@@ -859,13 +842,10 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | MySQL tools | Offers the MySQL tools, for MySQL 8.0.16+ and MariaDB 10.2+, each connection held to its own database. | off |
 | MySQL mode | As *SQL mode*, with `mysql_execute`. | `read-only` |
 | MySQL statements allowed | As *SQL statements allowed*, for `mysql_execute`. | changing data, creating, reading |
-| MySQL connections offered | As *SQL connections offered*. | empty |
-| MySQL add/edit connection | The wizard; its test warns when the account could change data. See [MySQL and MariaDB](TOOLS.md#mysql-and-mariadb). | — |
+| MySQL connections | As *SQL connections*; Edit's test warns when the account could change data. See [MySQL and MariaDB](TOOLS.md#mysql-and-mariadb). | empty |
 | MySQL %-mention enabled | Lists the MySQL connections in the `%` list too. | on |
 | MySQL max rows | As *SQL max rows*, for `mysql_query`. | 100 |
 | MySQL query timeout (s) | How long one statement may run (1–600). A profile's passes share it. | 30 |
-| MySQL connections (profile) | As *SQL connections (profile)*. | — |
-| MySQL connections (global) | As *SQL connections (global)*. | — |
 
 #### PostgreSQL
 
@@ -874,13 +854,10 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | PostgreSQL tools | Offers the PostgreSQL tools, each connection held to its own database (and to its schema or schemas when its entry names them). | off |
 | PostgreSQL mode | As *SQL mode*, with `postgres_execute`. | `read-only` |
 | PostgreSQL statements allowed | As *SQL statements allowed*, for `postgres_execute`. | changing data, creating, reading |
-| PostgreSQL connections offered | As *SQL connections offered*. | empty |
-| PostgreSQL add/edit connection | The wizard; the database is required, *Schemas* optional (none: every schema), the first ticked first on the search path ([keys](INTERFACE.md#pane-keys)). Its test warns when the role could change data. See [PostgreSQL](TOOLS.md#postgresql). | — |
+| PostgreSQL connections | As *SQL connections*. In Edit the database is required, *Schemas* optional (none: every schema), the first ticked first on the search path ([keys](INTERFACE.md#pane-keys)); its test warns when the role could change data. See [PostgreSQL](TOOLS.md#postgresql). | empty |
 | PostgreSQL %-mention enabled | Lists the PostgreSQL connections in the `%` list too. | on |
 | PostgreSQL max rows | As *SQL max rows*, for `postgres_query`. | 100 |
 | PostgreSQL query timeout (s) | How long one statement may run (1–600). A profile's passes share it. | 30 |
-| PostgreSQL connections (profile) | As *SQL connections (profile)*. | — |
-| PostgreSQL connections (global) | As *SQL connections (global)*. | — |
 
 #### Oracle
 
@@ -889,13 +866,10 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | Oracle tools | Offers the Oracle tools, each connection held to its schema or schemas. | off |
 | Oracle mode | As *SQL mode*, with `oracle_execute`. | `read-only` |
 | Oracle statements allowed | As *SQL statements allowed*, for `oracle_execute`. | changing data, creating, reading |
-| Oracle connections offered | As *SQL connections offered*. | empty |
-| Oracle add/edit connection | The wizard; *Schemas* ticks the ones the connection may reach (none: the user's own), the first ticked current ([keys](INTERFACE.md#pane-keys)). Its test warns when the account could change data. See [Oracle](TOOLS.md#oracle). | — |
+| Oracle connections | As *SQL connections*. In Edit, *Schemas* ticks the ones the connection may reach (none: the user's own), the first ticked current ([keys](INTERFACE.md#pane-keys)); its test warns when the account could change data. See [Oracle](TOOLS.md#oracle). | empty |
 | Oracle %-mention enabled | Lists the Oracle connections in the `%` list too. | on |
 | Oracle max rows | As *SQL max rows*, for `oracle_query`. | 100 |
 | Oracle query timeout (s) | How long one statement may run on the server (1–600). A profile's passes share it. | 30 |
-| Oracle connections (profile) | As *SQL connections (profile)*. | — |
-| Oracle connections (global) | As *SQL connections (global)*. | — |
 
 #### SQLite
 
@@ -904,14 +878,11 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | SQLite tools | Offers the SQLite tools (databases, tables, describe, query, explain, profile) over the databases `sqlite.json` names. While on, the shell and file tools keep out of SQLite files ([SQLite](TOOLS.md#sqlite)). | off |
 | SQLite mode | `read-only`: the tools only read. `read-write`: `sqlite_execute` too, one change per call, each asking first. | `read-only` |
 | SQLite statements allowed | Under `read-write`, the kinds of statement `sqlite_execute` may run (a checklist). | changing data, creating, reading |
-| SQLite databases offered | Which `sqlite.json` databases the model sees; none until you tick one. | empty |
+| SQLite databases | As *SQL connections*, over `sqlite.json`; Edit's test opens the file read-only and counts the tables. | empty |
 | SQLite sandbox files | The model may also open any SQLite file in the working directory by path, and create one there. | on |
-| SQLite add/edit database | The wizard for a new or saved database; its test opens the file read-only and counts the tables. | — |
 | SQLite %-mention enabled | Lists the SQLite databases in the `%` list too. | on |
 | SQLite max rows | As *SQL max rows*, for `sqlite_query`. | 100 |
 | SQLite query timeout (s) | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 |
-| SQLite databases (profile) | Opens this profile's `sqlite.json` in your editor. | — |
-| SQLite databases (global) | Opens the global `sqlite.json` in your editor. | — |
 
 #### DuckDB
 
@@ -920,14 +891,11 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | DuckDB tools | Offers the DuckDB tools (databases, tables, describe, query, explain, profile) over the databases `duckdb.json` names and the working directory's data files. While on, the shell and file tools keep out of DuckDB files ([DuckDB](TOOLS.md#duckdb)). | off |
 | DuckDB mode | `read-only`: the tools only read. `read-write`: `duckdb_execute` too, one change per call, each asking first. | `read-only` |
 | DuckDB statements allowed | Under `read-write`, the kinds of statement `duckdb_execute` may run (a checklist). | changing data, creating, reading |
-| DuckDB databases offered | Which `duckdb.json` databases the model sees; none until you tick one. | empty |
+| DuckDB databases | As *SQL connections*, over `duckdb.json`; Edit's test opens the file read-only and counts the tables. | empty |
 | DuckDB sandbox files | The model may also read the working directory's DuckDB, CSV, Parquet and JSON files by path, and create a database there. | on |
-| DuckDB add/edit database | The wizard for a new or saved database; its test opens the file read-only and counts the tables. | — |
 | DuckDB %-mention enabled | Lists the DuckDB databases in the `%` list too. | on |
 | DuckDB max rows | As *SQL max rows*, for `duckdb_query`. | 100 |
 | DuckDB query timeout (s) | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 |
-| DuckDB databases (profile) | Opens this profile's `duckdb.json` in your editor. | — |
-| DuckDB databases (global) | Opens the global `duckdb.json` in your editor. | — |
 
 ### Devices
 

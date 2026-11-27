@@ -192,6 +192,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/screen list` | Lists the monitors and windows, front to back, with their targets. |
 | `/screen view`, `/screen thumbs`, `/screen purge` | The picture viewer or thumbnail browser on *Screen output folder*, or deletes everything in it. |
 | `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for *Pasted images folder*, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
+| `/render view`, `/render thumbs`, `/render purge` | The same for *Render output folder*, where the drawn diagrams, charts and collages are saved. |
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
 
 ### Voice
@@ -367,7 +368,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/botchat [<profile> ...] [--] [<topic>]` | Lets profiles talk to each other until you stop them. See [Bot conversations](#bot-conversations). |
 | `/botchat --resume [<line>]`, `/botchat --kill` | Carries on the last bot conversation, or stops the extra embedded servers the bots started. |
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /imagine\|/read <arguments>` | Sends a message, or runs `/imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
-| `/bench [<id>\|reasoning\|structured\|long\|all\|history]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
+| `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection mode* `update-only` only improves one. Needs *Agent skills* and *LLM offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
 
@@ -585,7 +586,7 @@ A run ends with a table by group, the time it took, and what changed since the m
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
 * A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API. Nothing enters the conversation.
-* The last 50 runs are saved in the profile's `tests.json`. `/bench history` opens `/usage` › Bench at the recent runs; without the pane, or from the Web UI, it lists the last 15 with their sampling.
+* The last 50 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs.
 
 ### Imagine options
 

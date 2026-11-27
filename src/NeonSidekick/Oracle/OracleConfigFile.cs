@@ -12,7 +12,7 @@ public sealed record OracleCatalog(IReadOnlyList<OracleNamedConnection> Connecti
     public static readonly OracleCatalog Empty = new([], []);
 
     /// <summary>
-    /// The catalog narrowed to the connections a profile offers (<c>Oracle connections offered</c>): only those whose name is in
+    /// The catalog narrowed to the connections a profile offers (<c>Oracle connections</c>): only those whose name is in
     /// <paramref name="names"/> (case-insensitive), in file order, <see cref="Hidden"/> counting the rest; null offers none, as
     /// an empty list does (2026-10-01, the user's call; it was "all" until then). The problems are kept. Pure.
     /// </summary>

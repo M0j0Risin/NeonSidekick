@@ -17,7 +17,7 @@ public sealed record EventLogCatalog(IReadOnlyList<EventLogComputer> Computers, 
     public static readonly EventLogCatalog LocalOnly = new([new EventLogComputer(EventLogText.LocalName, new EventLogComputerConfig())], []);
 
     /// <summary>
-    /// The names <c>Event log computers offered</c> ticks (2026-10-15): null (never set) is <c>local</c> alone, an empty list none — so a
+    /// The names <c>Event log computers</c> ticks (2026-10-15): null (never set) is <c>local</c> alone, an empty list none — so a
     /// fresh profile reads this PC once the switch is on, and a remote computer is never reached until ticked.
     /// </summary>
     public static IReadOnlyList<string> OfferedNames(IReadOnlyList<string>? offered) => offered ?? [EventLogText.LocalName];
@@ -97,7 +97,7 @@ public sealed class EventLogConfigFile
         "{\n" +
         "  // One entry per computer. Its name is what the model passes as \"computer\", and what /eventlog computer:<name> reads.\n" +
         "  // \"local\" is this PC, built in: its entry may only narrow its \"logs\", set its \"detail\" or describe it.\n" +
-        "  // A computer is read only once it is ticked in Event log computers offered (/tools › Admin › EventLog).\n" +
+        "  // A computer is read only once it is offered in Event log computers (/tools › Admin › EventLog).\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"computers\" below.\n" +
         "  //\n" +
         "  // This PC, narrowed to four logs:\n" +
@@ -107,7 +107,7 @@ public sealed class EventLogConfigFile
         "  // \"fs01\": { \"host\": \"fs01.corp.example\", \"description\": \"file server\", \"detail\": \"full\" },\n" +
         "  //\n" +
         "  // As another account (it needs the Event Log Readers group there), the password in " + SqlText.CredentialStore + " as\n" +
-        "  // NeonSidekick/eventlog/<name> — set it in Event log add/edit computer's Password row on /tools › Admin › EventLog, or:\n" +
+        "  // NeonSidekick/eventlog/<name> — set it with Edit in Event log computers (its Password row) on /tools › Admin › EventLog, or:\n" +
         "  // " + SqlText.CredentialCommand("NeonSidekick/eventlog/dc01", "CORP\\svc-logreader") + "\n" +
         "  // \"dc01\": { \"host\": \"dc01\", \"auth\": \"runas\", \"user\": \"CORP\\\\svc-logreader\", \"passwordStore\": \"credman\",\n" +
         "  //   \"logs\": [\"Security\", \"System\", \"Directory Service\"] },\n" +

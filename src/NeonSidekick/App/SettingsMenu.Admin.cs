@@ -13,7 +13,7 @@ namespace NeonSidekick.App;
 /// The admin families' rows (2026-10-15, the admin-tools plan): the Network menu (its switch, reach picker, budget,
 /// host lists and the certificate stores' switch; on <c>/tools</c> › Core until 2026-10-16, Admin's first since) and the Services, Tasks and Directory menus on <c>/tools</c> › Admin (switches, offered
 /// checklists, passwords, wizards, edit rows). One value function and one edit dispatcher for every field from <see cref="SettingsField.NetworkTools"/>
-/// to <see cref="SettingsField.DirectoryDomainsGlobal"/>.
+/// to <see cref="SettingsField.DirectoryDomainsOffered"/>.
 /// </summary>
 internal sealed partial class SettingsMenu
 {
@@ -59,20 +59,12 @@ internal sealed partial class SettingsMenu
             SettingsField.NetworkCertificateStores => OnOff(data.NetworkCertificateStores),
             SettingsField.ServiceTools => OnOff(data.ServiceTools),
             SettingsField.ServiceWrites => OnOff(data.ServiceWrites),
-            SettingsField.ServiceComputersOffered => ComputersOfferedValue(data.ServiceComputersOffered, ServiceConfigFile.Family.LoadCatalog(profileDirectory, home)),
-            SettingsField.ServiceAddComputer or SettingsField.TaskAddComputer => ComputerAddLabel,
-            SettingsField.ServiceComputersProfile => ComputersFileLabel(ServiceConfigFile.Family, ServiceConfigFile.Family.ProfilePath(profileDirectory)),
-            SettingsField.ServiceComputersGlobal => ComputersFileLabel(ServiceConfigFile.Family, ServiceConfigFile.Family.GlobalPath(home)),
+            SettingsField.ServiceComputersOffered => ComputersOfferedValue(data.ServiceComputersOffered, ServiceConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,
             SettingsField.TaskTools => OnOff(data.TaskTools),
             SettingsField.TaskWrites => OnOff(data.TaskWrites),
-            SettingsField.TaskComputersOffered => ComputersOfferedValue(data.TaskComputersOffered, TaskConfigFile.Family.LoadCatalog(profileDirectory, home)),
-            SettingsField.TaskComputersProfile => ComputersFileLabel(TaskConfigFile.Family, TaskConfigFile.Family.ProfilePath(profileDirectory)),
-            SettingsField.TaskComputersGlobal => ComputersFileLabel(TaskConfigFile.Family, TaskConfigFile.Family.GlobalPath(home)),
+            SettingsField.TaskComputersOffered => ComputersOfferedValue(data.TaskComputersOffered, TaskConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,
             SettingsField.DirectoryTools => OnOff(data.DirectoryTools),
-            SettingsField.DirectoryDomainsOffered => DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), DomainJoin.Current is not null),
-            SettingsField.DirectoryAddDomain => DirectoryAddLabel,
-            SettingsField.DirectoryDomainsProfile => DirectoryFileLabel(DirectoryConfigFile.ProfilePath(profileDirectory)),
-            SettingsField.DirectoryDomainsGlobal => DirectoryFileLabel(DirectoryConfigFile.GlobalPath(home)),
+            SettingsField.DirectoryDomainsOffered => DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), DomainJoin.Current is not null) + OfferedSuffix,
             _ => "",
         };
     }
@@ -91,33 +83,6 @@ internal sealed partial class SettingsMenu
                 return await EditHostListAsync(field, d => d.NetworkAllowedHosts, (d, next) => d.NetworkAllowedHosts = next, cancellationToken).ConfigureAwait(false);
             case SettingsField.NetworkDeniedHosts:
                 return await EditHostListAsync(field, d => d.NetworkDeniedHosts, (d, next) => d.NetworkDeniedHosts = next, cancellationToken).ConfigureAwait(false);
-            case SettingsField.ServiceComputersOffered:
-                return await EditComputersOfferedAsync(ServiceConfigFile.Family, field, d => d.ServiceComputersOffered, (d, next) => d.ServiceComputersOffered = next, cancellationToken).ConfigureAwait(false);
-            case SettingsField.ServiceAddComputer:
-                return await AddComputerAsync(ServiceWizard, cancellationToken).ConfigureAwait(false);
-            case SettingsField.ServiceComputersProfile:
-            case SettingsField.ServiceComputersGlobal:
-                OpenConfigFile(field == SettingsField.ServiceComputersProfile ? ServiceConfigFile.Family.ProfilePath(_settings.ProfileDirectory) : ServiceConfigFile.Family.GlobalPath(_settings.StorageDirectory),
-                    ServiceConfigFile.Family.EnsureExists, ServiceConfigFile.FileName);
-                return false;
-            case SettingsField.TaskComputersOffered:
-                return await EditComputersOfferedAsync(TaskConfigFile.Family, field, d => d.TaskComputersOffered, (d, next) => d.TaskComputersOffered = next, cancellationToken).ConfigureAwait(false);
-            case SettingsField.TaskAddComputer:
-                return await AddComputerAsync(TaskWizard, cancellationToken).ConfigureAwait(false);
-            case SettingsField.TaskComputersProfile:
-            case SettingsField.TaskComputersGlobal:
-                OpenConfigFile(field == SettingsField.TaskComputersProfile ? TaskConfigFile.Family.ProfilePath(_settings.ProfileDirectory) : TaskConfigFile.Family.GlobalPath(_settings.StorageDirectory),
-                    TaskConfigFile.Family.EnsureExists, TaskConfigFile.FileName);
-                return false;
-            case SettingsField.DirectoryDomainsOffered:
-                return await EditDirectoryOfferedAsync(cancellationToken).ConfigureAwait(false);
-            case SettingsField.DirectoryAddDomain:
-                return await AddDirectoryDomainAsync(cancellationToken).ConfigureAwait(false);
-            case SettingsField.DirectoryDomainsProfile:
-            case SettingsField.DirectoryDomainsGlobal:
-                OpenConfigFile(field == SettingsField.DirectoryDomainsProfile ? DirectoryConfigFile.ProfilePath(_settings.ProfileDirectory) : DirectoryConfigFile.GlobalPath(_settings.StorageDirectory),
-                    DirectoryConfigFile.EnsureExists, DirectoryConfigFile.FileName);
-                return false;
             default:
                 return Unchanged();
         }

@@ -14,7 +14,7 @@ namespace NeonSidekick.Sql;
 /// The entries sit under <c>connections</c> unless a caller names another key: <c>unc.json</c>'s are <c>shares</c>
 /// (2026-09-30, the UNC tools), its refusals saying "share" for "connection".
 /// </summary>
-public static class ConnectionsFileEdit
+public static partial class ConnectionsFileEdit
 {
     /// <summary>The key the entries sit under by default: <c>sql.json</c>'s, <c>oracle.json</c>'s and <c>mysql.json</c>'s.</summary>
     public const string DefaultSection = "connections";

@@ -14,17 +14,10 @@ public partial class ToolsMenuTests
     public void ConnectionEdit_Strings_AndTheOfferedList_ArePinned()
     {
         Assert.Equal("+ New connection", SettingsMenu.ConnectionWizardNewRow("connection"));
-        Assert.Equal("aw     profile C:\\p\\sql.json", SettingsMenu.ConnectionWizardEntryRow("aw", 5, global: false, @"C:\p\sql.json"));
         Assert.Equal("Nothing changed.", SettingsMenu.ConnectionWizardUnchangedNotice);
         Assert.Equal("•••••• (stored)", SettingsMenu.SqlWizardMaskedKept);
         Assert.Equal("Saved 'aw' in x.", SqlText.ConnectionChanged("aw", "x"));
-        Assert.Equal("Could not save 'aw': why.", SqlText.ConnectionChangeFailed("aw", "why"));
-        Assert.Equal("SQL add/edit connection", SettingsMenu.FieldName(SettingsField.SqlAddConnection));
-        Assert.Equal("Oracle add/edit connection", SettingsMenu.FieldName(SettingsField.OracleAddConnection));
-        Assert.Equal("MySQL add/edit connection", SettingsMenu.FieldName(SettingsField.MySqlAddConnection));
-        Assert.Equal("PostgreSQL add/edit connection", SettingsMenu.FieldName(SettingsField.PostgresAddConnection));
-        Assert.Equal("SQLite add/edit database", SettingsMenu.FieldName(SettingsField.SqliteAddDatabase));
-        Assert.Equal("UNC add/edit share", SettingsMenu.FieldName(SettingsField.UncAddShare));
+        Assert.Equal("Could not save 'aw': why.", SqlText.ConnectionChangeFailed("aw", "why"));
 
         // An add appends; a rename keeps the old name's place; a hidden save takes it out; the case of a match does not matter.
         Assert.Equal(["a", "new"], SettingsMenu.ConnectionOfferedAfterSave(["a"], null, "new", offer: true));
@@ -60,8 +53,8 @@ public partial class ToolsMenuTests
             """);
         _settings.Update(d => d.SqlConnectionsOffered = ["aw", "first"]);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                                  // aw, under + New connection
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the Name row (four actions, File, Name)
         Push(Keys.Backspace, Keys.Backspace);
         Type("adventure");
@@ -70,12 +63,11 @@ public partial class ToolsMenuTests
         Type("new");
         Type("n3w-secret");                                           // the Password page: the server moved (E9)
         Push(Keys.Home, Keys.Enter);                                  // Save, and offer it (the cursor came back on Server)
-        Push(Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(SettingsMenu.SqlWizardHostMovedNotice, Output);
-        Assert.Contains(SettingsMenu.ConnectionWizardPickQuestion, Output);
+        Assert.Contains(SettingsMenu.SqlWizardHostMovedNotice, Output);
         Assert.Contains("+ New connection", Output);
         Assert.Contains(SettingsMenu.SqlWizardMaskedKept, Output);
         Assert.Contains("Saved 'adventure' in ", Output);
@@ -101,7 +93,7 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.StorageDirectory));
         File.WriteAllText(SqlConfigFile.GlobalPath(_settings.StorageDirectory), """{ "connections": { "mid": { "server": "z", "database": "db", "auth": "windows" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
         Push(Keys.Escape);                               // the list: the visit ends
         Push(Keys.Escape);
 
@@ -122,19 +114,18 @@ public partial class ToolsMenuTests
         const string Before = """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" } } }""";
         File.WriteAllText(path, Before);
         var (menu, _, _) = PaneMenu();
-        OpenSqlWizard();
-        Push(Keys.Down, Keys.Enter);                     // aw
-        Push(Keys.Escape);                               // its summary: back to the list
-        Push(Keys.Down, Keys.Enter);                     // aw again
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                    // aw (the list opens on it, 2026-11-27), then Edit
+        Push(Keys.Escape);                               // its summary: back to its actions
+        Push(Keys.Enter);                                // Edit again
         Push(Keys.Down, Keys.Down, Keys.Enter);          // Cancel, from Save hidden (aw is not offered)
-        Push(Keys.Enter);                                // the row again (the cursor stays on it)
-        Push(Keys.Escape);                               // the list: the visit ends
+        Push(Keys.Escape, Keys.Escape);                  // its actions, then the list: the visit ends
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains(SettingsMenu.ConnectionWizardUnchangedNotice, Output);
-        Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
+        Assert.DoesNotContain(SettingsMenu.SqlWizardCancelledNotice, Output);   // an edit left is no add left (2026-11-27)
         Assert.Equal(Before, File.ReadAllText(path));
     }
 
@@ -162,46 +153,46 @@ public partial class ToolsMenuTests
                 File.WriteAllText(path, "{ \"connections\": { // mine\n\"old\": { \"dataSource\": \"localhost:1521/FREEPDB1\", \"user\": \"neon\", \"password\": \"pw\" } } }");
                 names = () => NeonSidekick.Oracle.OracleConfigFile.Load(path).Connections.Select(c => c.Name).ToList();
                 password = () => NeonSidekick.Oracle.OracleSecrets.Resolve(NeonSidekick.Oracle.OracleConfigFile.Load(path).Connections[0]).Value;
-                open = () => OpenOracleRow(4);
+                open = () => OpenMenuRow(ToolsText.OracleTabTitle, SettingsField.OracleConnectionsOffered);
                 break;
             case "mysql":
                 path = NeonSidekick.MySql.MySqlConfigFile.ProfilePath(_settings.ProfileDirectory);
                 File.WriteAllText(path, "{ \"connections\": { // mine\n\"old\": { \"host\": \"localhost\", \"database\": \"shop\", \"user\": \"neon\", \"password\": \"pw\" } } }");
                 names = () => NeonSidekick.MySql.MySqlConfigFile.Load(path).Connections.Select(c => c.Name).ToList();
                 password = () => NeonSidekick.MySql.MySqlSecrets.Resolve(NeonSidekick.MySql.MySqlConfigFile.Load(path).Connections[0]).Value;
-                open = () => OpenMySqlRow(4);
+                open = () => OpenMenuRow(ToolsText.MySqlTabTitle, SettingsField.MySqlConnectionsOffered);
                 break;
             case "postgres":
                 path = NeonSidekick.Postgres.PostgresConfigFile.ProfilePath(_settings.ProfileDirectory);
                 File.WriteAllText(path, "{ \"connections\": { // mine\n\"old\": { \"host\": \"localhost\", \"database\": \"shop\", \"user\": \"neon\", \"password\": \"pw\" } } }");
                 names = () => NeonSidekick.Postgres.PostgresConfigFile.Load(path).Connections.Select(c => c.Name).ToList();
                 password = () => NeonSidekick.Postgres.PostgresSecrets.Resolve(NeonSidekick.Postgres.PostgresConfigFile.Load(path).Connections[0]).Value;
-                open = () => OpenPostgresRow(4);
+                open = () => OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
                 break;
             case "sqlite":
                 path = NeonSidekick.Sqlite.SqliteConfigFile.ProfilePath(_settings.ProfileDirectory);
                 File.WriteAllText(path, "{ \"databases\": { // mine\n\"old\": { \"path\": \"notes.db\", \"description\": \"the notes\" } } }");
                 names = () => NeonSidekick.Sqlite.SqliteConfigFile.Load(path).Databases.Select(d => d.Name).ToList();
                 password = () => NeonSidekick.Sqlite.SqliteConfigFile.Load(path).Databases[0].Config.Description;   // no password: the unasked-for row carried
-                open = () => OpenSqliteRow(5);
+                open = () => OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteDatabasesOffered);
                 break;
             default:
                 path = NeonSidekick.Unc.UncConfigFile.ProfilePath(_settings.ProfileDirectory);
                 File.WriteAllText(path, "{ \"shares\": { // mine\n\"old\": { \"path\": \"//fs02/fin\", \"auth\": \"runas\", \"user\": \"CORP\\\\svc\", \"password\": \"pw\" } } }");
                 names = () => NeonSidekick.Unc.UncConfigFile.Load(path).Shares.Select(s => s.Name).ToList();
                 password = () => NeonSidekick.Unc.UncSecrets.Resolve(NeonSidekick.Unc.UncConfigFile.Load(path).Shares[0]).Value;
-                open = () => OpenUncRow(3);
+                open = () => OpenMenuRow(ToolsText.UncTabTitle, SettingsField.UncSharesOffered);
                 break;
         }
 
         var (menu, _, _) = PaneMenu();
         open();
-        Push(Keys.Down, Keys.Enter);                                  // old, under + New
+        Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // from Save hidden (not offered) to the Name row
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace);
         Type("renamed");
         Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden: Home, then one down (the cursor stayed on Name)
-        Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);
 

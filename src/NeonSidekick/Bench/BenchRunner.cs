@@ -15,7 +15,7 @@ public static class BenchRunner
     /// <summary>
     /// A run about to start over <paramref name="assistant"/> at <paramref name="endpoint"/>: its time, the model and server,
     /// the window the long-context tests are sized to, and the reasoning and sampling every request of it carries (2026-09-28,
-    /// the user's ask: so runs at different settings compare in <c>/bench history</c>). Results are added as tests finish.
+    /// the user's ask: so runs at different settings compare in <c>/usage bench</c>). Results are added as tests finish.
     /// </summary>
     public static BenchRun NewRun(Assistant assistant, LlmEndpoint endpoint, BenchContext context, TimeProvider time)
     {

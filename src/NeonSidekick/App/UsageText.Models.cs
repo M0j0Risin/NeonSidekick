@@ -36,13 +36,6 @@ public static partial class UsageText
     /// <summary>Added to <see cref="ModelsEmpty"/> while Session logging is off.</summary>
     public const string ModelsLoggingOff = "Session logging is off, so new turns aren't saved.";
 
-    /// <summary>
-    /// The caption above the Bench tab, word-wrapped to the pane (2026-11-22, the review's #65); Errors are tool calls' (#85). Shortened on
-    /// 2026-11-27 (the user's call: it was verbose); what it left out still holds: purged or rewound turns drop out, and a turn that failed
-    /// outright isn't counted.
-    /// </summary>
-    public const string ModelsCaption = "From saved sessions and /bench runs. Errors: failed tool calls. Compare models on similar tasks.";
-
     /// <summary>The note under the table for a model with fewer than <see cref="ModelsFewTurns"/> turns, which shows dim.</summary>
     public static string ModelsFewNote => "Dim rows: fewer than " + ModelsFewTurns.ToString(CultureInfo.InvariantCulture) + " turns, too few to judge by.";
 

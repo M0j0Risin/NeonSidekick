@@ -24,10 +24,11 @@ public partial class SidekickAppTests
     [Fact]
     public async Task Headless_SplashWordsAndPasted_NeedTheScreen()
     {
-        string output = await Headless("/splash view\n/splash purge\n/pasted thumbs\n/pasted\n/splash\n", exitCode: 4);
+        string output = await Headless("/splash view\n/splash purge\n/pasted thumbs\n/pasted\n/render purge\n/splash\n", exitCode: 4);
 
         Assert.Equal(2, output.Split("[error] " + NeonSidekick.UI.SplashCommand.NeedsScreen).Length - 1);
         Assert.Equal(2, output.Split("[error] " + NeonSidekick.Images.PastedCommand.NeedsScreen).Length - 1);
+        Assert.Equal(1, output.Split("[error] " + NeonSidekick.Render.RenderCommand.NeedsScreen).Length - 1);   // 2026-11-27
         Assert.Contains("(conversation cleared)", output);
     }
 

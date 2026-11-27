@@ -50,7 +50,7 @@ public static class UncText
     public static string UnreadableFile(string detail) => $"the file cannot be read ({detail}); a backslash in JSON is written \\\\ (or use /)";
     public static string ProfilesUnlistedLogLine(string root, string detail) => $"could not list the profiles in {root}, so only the home's unc.json was checked for plain passwords: {detail}";
     /// <summary>The row a password is set in (2026-11-26, the user's ask: the per-family "set password" rows went; an edit's Password row sets it). Pinned.</summary>
-    public const string EditRow = "UNC add/edit share";
+    public const string EditRow = "Edit in UNC shares";
 
     public static string NoPassword(string name) => $"'{name}' has no password; set it with {EditRow} (its Password row) on the UNC tab of /tools";
     /// <summary>No stored password for a runas share: the store and the command by the OS (<see cref="Sql.SqlText.CredentialStore"/>, <see cref="Sql.SqlText.CredentialCommand"/>; 2026-10-06, the macOS build — Windows' sentence unchanged). Pinned.</summary>
@@ -67,7 +67,7 @@ public static class UncText
 
     public const string NoShares = "Error: no UNC share is defined; the user adds one to unc.json (the UNC tab of /tools)";
     /// <summary><c>open</c> given a share while none is offered (2026-10-01): the switch off or nothing ticked. Pinned.</summary>
-    public const string NoSharesOffered = "Error: no UNC share is offered; the user turns on UNC tools and ticks a share in UNC shares offered (the UNC tab of /tools)";
+    public const string NoSharesOffered = "Error: no UNC share is offered; the user turns on UNC tools and offers a share in UNC shares (the UNC tab of /tools)";
 
     /// <summary>
     /// <c>open</c> on a <c>runas</c> share on the network (2026-10-01, the user's call): the program the shell starts runs as the
@@ -113,7 +113,7 @@ public static class UncText
     public static string NotAFolder(string name, string root) => $"Error: share '{name}' points at {root}, which is a file, not a folder";
     public static string RootMissing(string name, string root) => $"Error: share '{name}' points at {root}, which does not exist";
     public static string AccessDenied(string name, string root, string account) => $"Error: share '{name}' ({root}) refused {account}: access denied";
-    public static string BadAccount(string name, string account) => $"Error: share '{name}' refused the sign-in as {account}: unknown account or wrong password (UNC add/edit share, its Password row, on the UNC tab of /tools)";
+    public static string BadAccount(string name, string account) => $"Error: share '{name}' refused the sign-in as {account}: unknown account or wrong password (Edit in UNC shares, its Password row, on the UNC tab of /tools)";
     public static string NoLogonServer(string name) => $"Error: share '{name}': no domain controller answered to check the account";
     public static string AccountRefused(string name, string account, string detail) => $"Error: share '{name}' refused the sign-in as {account}: {detail}";
     public static string ReachFailed(string name, string root, string detail) => $"Error: share '{name}' ({root}): {detail}";

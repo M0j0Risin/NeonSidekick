@@ -76,7 +76,7 @@ public sealed record SqliteCatalog(IReadOnlyList<SqliteNamedDatabase> Databases,
 {
     public static readonly SqliteCatalog Empty = new([], []);
 
-    /// <summary>The catalog narrowed to the databases a profile offers (<c>SQLite databases offered</c>): those named in <paramref name="names"/> (case-insensitive), <see cref="Hidden"/> counting the rest; null offers none. Pure.</summary>
+    /// <summary>The catalog narrowed to the databases a profile offers (<c>SQLite databases</c>): those named in <paramref name="names"/> (case-insensitive), <see cref="Hidden"/> counting the rest; null offers none. Pure.</summary>
     public SqliteCatalog Offered(IReadOnlyList<string>? names)
     {
         var wanted = ConnectionCatalog.Wanted(names);
@@ -254,7 +254,7 @@ public sealed class SqliteConfigFile
         return ConnectionsFileEdit.AddConnection(path, name, EntryText(config), EmptyText, Section, Noun);
     }
 
-    /// <summary>Replaces database <paramref name="oldName"/> in <paramref name="path"/> with <paramref name="newName"/> and <paramref name="config"/> (2026-10-05, the user's ask: <c>SQLite add/edit database</c> edits an entry too), comments and layout kept. Null on success, else why not.</summary>
+    /// <summary>Replaces database <paramref name="oldName"/> in <paramref name="path"/> with <paramref name="newName"/> and <paramref name="config"/> (2026-10-05, the user's ask: Edit in <c>SQLite databases</c> edits an entry too), comments and layout kept. Null on success, else why not.</summary>
     public static string? ReplaceDatabase(string path, string oldName, string newName, SqliteDatabaseConfig config)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

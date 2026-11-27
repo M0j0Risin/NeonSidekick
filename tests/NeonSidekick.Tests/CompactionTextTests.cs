@@ -28,26 +28,26 @@ public class CompactionTextTests
     [Fact]
     public void Notice_ASummary_WearsTheClamp_WhateverItsTail()
     {
-        Assert.Equal("(🗜️ compacted: 38 messages → 7 · 41.2k → 3.1k tokens)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 0, Usage, Summarised: true), null));
-        Assert.Equal("(🗜️ compacted: 38 messages → 7)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 0, null, Summarised: true), null));
-        Assert.Equal("(🗜️ auto-compacted at 83%: 38 messages → 7 · 41.2k → 3.1k tokens · 12 tool results pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 12, Usage, Summarised: true), 83));
-        Assert.Equal("(🗜️ auto-compacted at 83%: 38 messages → 7 · 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 1, null, Summarised: true), 83));
+        Assert.Equal("(🗜️ compacted · messages 38 → 7 · tokens 41.2k → 3.1k)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 0, Usage, Summarised: true), null));
+        Assert.Equal("(🗜️ compacted · messages 38 → 7)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 0, null, Summarised: true), null));
+        Assert.Equal("(🗜️ auto-compacted at 83% · messages 38 → 7 · tokens 41.2k → 3.1k · 12 tool results pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 12, Usage, Summarised: true), 83));
+        Assert.Equal("(🗜️ auto-compacted at 83% · messages 38 → 7 · 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 7, 1, null, Summarised: true), 83));
     }
 
     [Fact]
     public void TurnNotice_TheMidTurnCompactsSecondStage_SaysThisTurn()
     {
         // 2026-09-28: this turn's earlier iterations became a progress note.
-        Assert.Equal("(🗜️ compacted this turn at 91%: 24 messages → 5 · 41.2k → 3.1k tokens)", CompactionText.TurnNotice(new ConversationCompactor.Result(24, 5, 0, Usage, Summarised: true), 91));
-        Assert.Equal("(🗜️ compacted this turn at 62%: 5 messages → 3)", CompactionText.TurnNotice(new ConversationCompactor.Result(5, 3, 0, null, Summarised: true), 62));
+        Assert.Equal("(🗜️ compacted this turn at 91% · messages 24 → 5 · tokens 41.2k → 3.1k)", CompactionText.TurnNotice(new ConversationCompactor.Result(24, 5, 0, Usage, Summarised: true), 91));
+        Assert.Equal("(🗜️ compacted this turn at 62% · messages 5 → 3)", CompactionText.TurnNotice(new ConversationCompactor.Result(5, 3, 0, null, Summarised: true), 62));
     }
 
     [Fact]
     public void Notice_APruneAlone_WearsTheScissors()
     {
-        Assert.Equal("(✂️ compacted: 12 tool results pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 38, 12, null), null));
-        Assert.Equal("(✂️ compacted: 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 38, 1, null), null));
-        Assert.Equal("(✂️ auto-compacted at 35%: 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(14, 14, 1, null), 35));
+        Assert.Equal("(✂️ compacted · 12 tool results pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 38, 12, null), null));
+        Assert.Equal("(✂️ compacted · 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(38, 38, 1, null), null));
+        Assert.Equal("(✂️ auto-compacted at 35% · 1 tool result pruned)", CompactionText.Notice(new ConversationCompactor.Result(14, 14, 1, null), 35));
         Assert.StartsWith("(" + Assistant.PruneGlyph, CompactionText.Notice(new ConversationCompactor.Result(14, 14, 1, null), 35));
     }
 

@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>PostgreSQL add/edit connection</c> (2026-10-04), the <c>Oracle add connection</c> wizard's shape over <c>postgres.json</c>: one page per
+/// The wizard behind Edit in <c>PostgreSQL connections</c> (the <c>PostgreSQL add/edit connection</c> row until 2026-11-27; 2026-10-04), the <c>Oracle add connection</c> wizard's shape over <c>postgres.json</c>: one page per
 /// choice — which file, the name, the host, the port, the database, the user, where its password is kept, the password (masked),
 /// the TLS mode, the connect timeout, the access (2026-10-05: read, or readwrite for <c>postgres_execute</c>), the description — then a summary that tests the unsaved draft (who it signs in as, the
 /// server and its version, and a warning when the role's attributes or grants say it could change data (a superuser is warned of, not refused: the user's call, 2026-10-04): the tools never will, but a
@@ -39,7 +39,7 @@ internal sealed partial class SettingsMenu
     public const string PostgresWizardUserQuestion = "The database user (the real guard is an account with only SELECT grants).";
     public const string PostgresWizardTlsQuestion = "Encryption of the connection.";
     public const string PostgresWizardHostRequired = "A host is required.";
-    public const string PostgresWizardSaveHiddenRow = "Save, hidden from the model until you tick it in PostgreSQL connections offered";
+    public const string PostgresWizardSaveHiddenRow = "Save, hidden from the model until you offer it in PostgreSQL connections";
 
     public static string PostgresWizardPortError(string typed) => $"'{typed}' is not a port (1 to 65535).";
 
@@ -162,42 +162,7 @@ internal sealed partial class SettingsMenu
         return PostgresWizardLabels.Select((label, i) => Markup.Escape(label.PadRight(width) + PostgresWizardValue((PostgresWizardStep)i, draft))).ToList();
     }
 
-    private string PostgresWizardTitle => Crumb(FieldName(SettingsField.PostgresAddConnection));
-
-    /// <summary>The wizard: its steps in order, ESC one back (before the first: nothing written), a change from the summary back to it. True when a setting changed.</summary>
-    private async Task<bool> AddPostgresConnectionAsync(CancellationToken cancellationToken)
-    {
-        // The first page of the entries when there are any (2026-10-05, the user's ask), as the SQL wizard's.
-        while (true)
-        {
-            var entries = ConnectionWizardEntries(PostgresWizardPath(false), PostgresWizardPath(true), path => PostgresConfigFile.Load(path).Connections, c => c.Name);
-            var draft = new PostgresDraft();
-            if (entries.Count > 0)
-            {
-                if (await ConnectionWizardPickAsync(PostgresWizardTitle, "connection", entries.Select(e => (e.Named.Name, e.Global)).ToList(), PostgresWizardPath, cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    Sink.Notice(SqlWizardCancelledNotice);
-                    return false;
-                }
-
-                if (picked >= 0)
-                {
-                    draft = PostgresWizardDraftFrom(entries[picked].Named, entries[picked].Global);
-                }
-            }
-
-            if (await RunPostgresWizardAsync(draft, cancellationToken).ConfigureAwait(false) is { } changed)
-            {
-                return changed;
-            }
-
-            if (entries.Count == 0)
-            {
-                Sink.Notice(SqlWizardCancelledNotice);
-                return false;
-            }
-        }
-    }
+    private string PostgresWizardTitle => Crumb(FieldName(SettingsField.PostgresConnectionsOffered));
 
     /// <summary>An edit's draft (2026-10-05): the entry copied, its file and name kept as the original, its stored password read.</summary>
     private PostgresDraft PostgresWizardDraftFrom(PostgresNamedConnection named, bool global)
@@ -616,7 +581,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, PostgresWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => PostgresWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, PostgresWizardDirty(draft), "connection", () => PostgresWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -651,7 +616,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, PostgresWizardDirty(draft), "connection", SqlWizardCancelledNotice, () => PostgresWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, PostgresWizardDirty(draft), "connection", () => PostgresWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;

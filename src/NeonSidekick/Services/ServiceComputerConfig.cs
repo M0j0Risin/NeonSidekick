@@ -44,9 +44,9 @@ public static class ServiceConfigFile
     public static readonly ComputerFamilyInfo Info = new(
         ServiceText.Category,
         FileName,
-        "Service computers offered",
+        "Service computers",
         ServiceText.MenuPath,
-        "Service add/edit computer",
+        "Edit in Service computers",
         "NeonSidekick/services/",
         ActionWords,
         "services",
@@ -59,7 +59,7 @@ public static class ServiceConfigFile
         "{\n" +
         "  // One entry per computer. Its name is what the model passes as \"computer\", and what /services computer:<name> reads.\n" +
         "  // \"local\" is this PC, built in and read-only by default: its entry takes every key below but host, auth, user and password.\n" +
-        "  // A computer is reached only once it is ticked in Service computers offered (" + ServiceText.MenuPath + ").\n" +
+        "  // A computer is reached only once it is offered in Service computers (" + ServiceText.MenuPath + ").\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"computers\" below.\n" +
         "  //\n" +
         "  // This PC, the model allowed to start and restart the print spooler and two app services, never to stop them:\n" +
@@ -70,7 +70,7 @@ public static class ServiceConfigFile
         "  //   \"access\": \"readwrite\", \"control\": [\"MyApp*\"], \"protected\": [\"MSSQL*\"], \"detail\": \"full\" },\n" +
         "  //\n" +
         "  // As another account, the password in " + SqlText.CredentialStore + " as NeonSidekick/services/<name> — set it in\n" +
-        "  // Service add/edit computer's Password row on " + ServiceText.MenuPath + ", or:\n" +
+        "  // Edit in Service computers (its Password row) on " + ServiceText.MenuPath + ", or:\n" +
         "  // " + SqlText.CredentialCommand("NeonSidekick/services/app02", "CORP\\svc-ops") + "\n" +
         "  // \"app02\": { \"host\": \"app02\", \"auth\": \"runas\", \"user\": \"CORP\\\\svc-ops\", \"passwordStore\": \"credman\" },\n" +
         "  //\n" +

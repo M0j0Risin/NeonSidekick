@@ -26,12 +26,10 @@ public partial class ToolsMenuTests
         Assert.Equal(databases.IndexOf(ToolsText.MenuIndex(ToolsText.SqliteTabTitle)) + 1, databases.IndexOf(ToolsText.MenuIndex(ToolsText.DuckDbTabTitle)));
         Assert.True(InGroup(ToolsText.DuckDbTabTitle));
         Assert.Equal(
-            [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbAddDatabase, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds, SettingsField.DuckDbDatabasesProfile, SettingsField.DuckDbDatabasesGlobal],
+            [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
             TabFields(ToolsText.DuckDbTabTitle));
-        Assert.Equal("Enter to start database wizard", SettingsMenu.DuckDbAddDatabaseLabel);
         Assert.Equal("Opened 'lake' read-only: 3 tables and views.", SettingsMenu.DuckDbWizardTestOk("lake", 3));
         Assert.Equal("none of 2", SettingsMenu.DuckDbOfferedValue(null, new DuckDbCatalog([new("a", new() { Path = "a.duckdb" }, "x.json"), new("b", new() { Path = "b.duckdb" }, "x.json")], [])));
-        Assert.Equal("(none) · Enter edits duckdb.json", SettingsMenu.DuckDbDatabasesLabel(Path.Combine(_dir, "missing.json")));
     }
 
     /// <summary><c>DuckDB add database</c>: the profile's file, a name, the file, no description; Test opens it read-only; Save offers it.</summary>
@@ -41,7 +39,8 @@ public partial class ToolsMenuTests
         string db = MakeDuckDbFile("lake.duckdb");
         string path = DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory);
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(5);
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbDatabasesOffered);
+        Push(Keys.Home, Keys.Enter);              // + New database: the list first (2026-11-27)
         Push(Keys.Enter);                         // the profile's file
         Type("my lake");                          // refused: a space
         Push([.. Enumerable.Repeat(Keys.Backspace, 7)]);
@@ -50,7 +49,7 @@ public partial class ToolsMenuTests
         Push(Keys.Enter);                         // no description
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test
         Push(Keys.Up, Keys.Up, Keys.Enter);       // Save, and offer it
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -68,8 +67,8 @@ public partial class ToolsMenuTests
         Directory.CreateDirectory(Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory), """{ "databases": { "zeta": { "path": "z.duckdb" }, "Alpha": { "path": "a.duckdb" } } }""");
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(3);
-        Push(Keys.Enter);                         // Alpha on, the first row
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbDatabasesOffered);
+        Push(Keys.Char(' '));                     // Alpha on, the first row
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);
 
@@ -84,7 +83,7 @@ public partial class ToolsMenuTests
         Assert.Equal("read-only", _settings.Current.DuckDbMode);
         Assert.StartsWith("read-write  ", SettingsMenu.DuckDbModeLabel("read-write"), StringComparison.Ordinal);
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(1);
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbMode);
         Push(Keys.Down, Keys.Enter);              // read-write
         Push(Keys.Escape, Keys.Escape);
 
@@ -99,7 +98,7 @@ public partial class ToolsMenuTests
     {
         Assert.Equal(["data", "create", "read"], _settings.Current.DuckDbStatementsAllowed);
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(2);
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbStatementsAllowed);
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // dropping, after deleting
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);
@@ -115,7 +114,7 @@ public partial class ToolsMenuTests
     {
         _settings.Update(d => d.DuckDbStatementsAllowed = ["delete", "drop", "pragma"]);
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(2);
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbStatementsAllowed);
         Push(Keys.Char('d'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);
@@ -140,12 +139,11 @@ public partial class ToolsMenuTests
     {
         Assert.Null(DuckDbConfigFile.AddDatabase(DuckDbConfigFile.GlobalPath(_settings.StorageDirectory), "notes", new DuckDbDatabaseConfig { Path = MakeDuckDbFile("notes.duckdb") }));
         var (menu, _, _) = PaneMenu();
-        OpenDuckDbRow(3);
-        Push(Keys.Enter);                         // tick notes
-        Push(Keys.Escape);
-        Push(Keys.Down, Keys.Down, Keys.Enter);   // the wizard
+        OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbDatabasesOffered);
+        Push(Keys.Char(' '));                     // tick notes (Space, 2026-11-27)
+        Push(Keys.Home, Keys.Enter);              // + New database: the wizard
         Push(Keys.Escape);                        // out of its first page: nothing
-        Push(Keys.Escape, Keys.Escape);
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 

@@ -29,7 +29,7 @@ public sealed record ServiceSource(Computer<ServiceComputerConfig> Computer, Ser
 
 /// <summary>
 /// The services' one way in (2026-10-15, the admin-tools plan), the tools' and <c>/services</c>' alike: the computer a call means among the
-/// ticked ones (<c>Service computers offered</c>), its visible list, the sign-in (a <c>runas</c> password resolved per call), and the work on a
+/// ticked ones (<c>Service computers</c>), its visible list, the sign-in (a <c>runas</c> password resolved per call), and the work on a
 /// pool thread — a read under a 30 s (this PC) or 60 s (remote) timeout and abandoned when it runs out, a change waited out (its status polled,
 /// bounded by the service's wait hint), never abandoned mid-call. <see cref="WriteRefusal"/> holds the one order of checks every change goes
 /// through, the model's and the pane's alike (the pane skips only <c>Service writes</c>). Every change is audited.

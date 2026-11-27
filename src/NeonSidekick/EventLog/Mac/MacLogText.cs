@@ -42,13 +42,13 @@ public static class MacLogText
     public static string NoEntry(string handle, string log) => $"Error: entry {handle} is no longer in {log}: the log has moved past it.";
 
     /// <summary>
-    /// The Mac's own logs asked for with <c>local</c> unticked in <c>Event log computers offered</c> (2026-10-20, the code review: Windows'
+    /// The Mac's own logs asked for with <c>local</c> not offered in <c>Event log computers</c> (2026-10-20, the code review: Windows'
     /// <see cref="EventLogText.NoComputerTicked"/>, which keeps its <c>.evtx</c> files as this keeps the archives).
     /// </summary>
-    public const string LocalNotTicked = "Error: local is not ticked in Event log computers offered (/tools › Admin › EventLog); only the working directory's .logarchive folders can be read.";
+    public const string LocalNotTicked = "Error: local is not offered in Event log computers (/tools › Admin › EventLog); only the working directory's .logarchive folders can be read.";
 
     /// <summary><c>eventlog_logs</c>' line for the Mac's own logs while <c>local</c> is unticked.</summary>
-    public const string LocalNotTickedLine = "not offered: local is not ticked in Event log computers offered";
+    public const string LocalNotTickedLine = "not offered: local is not offered in Event log computers";
 
     /// <summary><c>eventlog_logs</c>' line for one of the Mac's own logs local's <c>logs</c> list leaves out (2026-10-23, the Mac pass). Pinned.</summary>
     public const string NotInLocalLogsLine = "not offered: local's logs in eventlog.json leave it out";

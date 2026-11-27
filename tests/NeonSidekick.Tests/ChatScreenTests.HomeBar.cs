@@ -108,6 +108,38 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);   // nothing goes to the conversation
     }
 
+    /// <summary>
+    /// A chip's still taken while private is deleted at the end, as <c>ha_camera</c>'s is (2026-11-27, the user's ask: the chip's own working
+    /// directory had no hook, so it stayed).
+    /// </summary>
+    [Fact]
+    public async Task HomeBar_ACamerasStill_TakenWhilePrivate_IsDeletedAtTheEnd()
+    {
+        CameraServer();
+        _settings.Update(d => d.PrivatePictures = "delete");
+        var viewed = new List<string>();
+        _viewPicture = path => { lock (viewed) { viewed.Add(path); } };
+        int Viewed() { lock (viewed) { return viewed.Count; } }
+        bool there = false;
+        CameraStages(
+            (() => true, input => { PushLine(input, "/private"); PushLine(input, "/homebar tap Porch Camera"); }),
+            (() => Viewed() == 1, input => { there = Directory.GetFiles(HomeCameraFolder).Length == 1; PushLine(input, "/private off"); PushLine(input, "/exit"); }));
+
+        try
+        {
+            await RunAsync();
+
+            Assert.True(there);
+            Assert.Empty(Directory.GetFiles(HomeCameraFolder));
+        }
+        finally
+        {
+            Diagnostics.PrivateMode.Active = false;
+            Diagnostics.PrivateMode.HideLog = false;
+            Diagnostics.PrivateMode.HidAtExit = false;
+        }
+    }
+
     [Fact]
     public async Task HomeBar_ACamerasStill_WithNoPictureWindow_IsDrawnInTheTranscript()
     {
