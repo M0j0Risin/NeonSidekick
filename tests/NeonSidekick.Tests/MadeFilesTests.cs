@@ -252,7 +252,7 @@ public sealed class MadeFilesTests : IDisposable
         }
 
         // Saved under render/ since 2026-11-27, off the Files tab as the camera's photos are (the user's ask).
-        Assert.True(File.Exists(Path.Combine(_root, "render", "chart.png")));
+        Assert.Single(Directory.GetFiles(Path.Combine(_root, "render"), "chart-*.png"));   // stamped with the time since 2026-11-28 (#13)
         Assert.Empty(Names());
     }
 

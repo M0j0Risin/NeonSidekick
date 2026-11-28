@@ -13,19 +13,13 @@ public static class RenderCommand
     /// <summary>The command's word.</summary>
     public const string Word = "/render";
 
-    /// <summary>The argument list's words and notes. Pinned.</summary>
+    /// <summary>The argument list's words and notes (the notes in <see cref="RenderText"/>, 2026-11-28, the a9235f1e review's #20).</summary>
     public static readonly IReadOnlyList<CompletionItem> Words =
     [
-        new(PictureFolderCommand.ViewWord, "open the picture viewer on the rendered pictures' folder"),
-        new(PictureFolderCommand.ThumbsWord, "open the rendered pictures' folder as thumbnails"),
-        new(PictureFolderCommand.PurgeWord, "delete every rendered picture saved there"),
+        new(PictureFolderCommand.ViewWord, RenderText.CommandViewNote),
+        new(PictureFolderCommand.ThumbsWord, RenderText.CommandThumbsNote),
+        new(PictureFolderCommand.PurgeWord, RenderText.CommandPurgeNote),
     ];
-
-    /// <summary>Bare <c>/render</c>, or a word it does not know. Pinned.</summary>
-    public const string Usage = "Usage: /render view|thumbs|purge";
-
-    /// <summary>Headless's refusal. Pinned.</summary>
-    public const string NeedsScreen = "/render needs the screen: its windows and the purge's question are the interactive app's.";
 
     public static PictureFolderVerb Parse(string args) => PictureFolderCommand.Parse(args);
 

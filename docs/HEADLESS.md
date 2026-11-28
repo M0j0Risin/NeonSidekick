@@ -37,7 +37,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
   - Set up a server (or `--url`) and the tool groups the job needs first, in the TUI (`/settings`, `/tools`) or `profile.json`.
 - **Project skills use saved trust only.** A repo's `.agents/skills` and `.claude/skills` are offered once trusted in the TUI ([Project skills and trust](SETTINGS.md#project-skills-and-trust)); a folder not trusted, or changed since, gets a `[notice]` at the start.
 - **Offer entries in each family's list first.** The SQL, Oracle, MySQL, PostgreSQL, SQLite, DuckDB, UNC and ComfyUI tools offer nothing until entries are offered on `/tools`: *SQL connections* … *UNC shares*, *ComfyUI workflows*.
-  - SQLite and DuckDB files, and DuckDB's data files, in the working directory need no ticking.
+  - SQLite and DuckDB files, and DuckDB's data files, in the working directory need not be offered.
 - **In `profile.json`** the lists are `SqlConnectionsOffered`, `OracleConnectionsOffered`, `MySqlConnectionsOffered`, `PostgresConnectionsOffered`, `SqliteDatabasesOffered`, `DuckDbDatabasesOffered`, `UncSharesOffered` and `ComfyWorkflowsOffered`.
 - **`delete` follows *File deletes to Recycle bin*** (on by default), moving files to the Recycle bin (the Trash on a Mac) as in the TUI.
 - **Tools that need the screen are never offered:** the database write tools (`sqlite_execute`, `duckdb_execute`, `sql_execute`, `oracle_execute`, `mysql_execute`, `postgres_execute`), `camera_capture`, `screen_capture`, `screen_list`, `ask_user`, the timer tools, the YouTube playing tools, the video tools and the monitor tools.
@@ -125,11 +125,11 @@ They need no server unless the row says so.
 | `/advisor [<name> <question>]`, `/advisor templates`, `/advisor new <template> [<name>]` | Lists the advisors, or prints one advisor's answer and adds it to the conversation; lists the advisor templates; makes an advisor from one (a one-word name). `/advisor list` is an `[error]`: it opens a pane. |
 | `/skills add <source> [--global\|--profile] [--yes]` | [Installs a skill](SETTINGS.md#installing-skills); without `--yes` it only previews, listing several matches as ids to type back. |
 | `/ha …`, `/docker …` | Drive Home Assistant and Docker directly; *Home Assistant action policy* and *Docker writes* don't apply. `/ha camera [<name>]` saves the still in `home-cameras` and prints its path. |
-| `/eventlog …` | Prints a log's events, newest first, in full text, with the [event-log tools](TOOLS.md#event-logs)' filter words; ticked computers only. A Mac's logs: [`/eventlog`](COMMANDS.md#admin). |
+| `/eventlog …` | Prints a log's events, newest first, in full text, with the [event-log tools](TOOLS.md#event-logs)' filter words; offered computers only. A Mac's logs: [`/eventlog`](COMMANDS.md#admin). |
 | `/net …` | Prints a [network](TOOLS.md#network) check; ignores *Network tools reach*, the host lists and the per-turn budget, with a line when the model's own call would be refused. |
-| `/services …`, `/tasks …` | Print a ticked computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
+| `/services …`, `/tasks …` | Print an offered computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
 | `/monitor list`, `/monitor <monitor> input\|pc\|only\|primary …`, `/monitor extend\|duplicate` | Prints the [monitors](TOOLS.md#monitors), sets this PC's input, or changes an input or the layout without asking. Bare `/monitor` needs the screen. Windows only. |
-| `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; ticked domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
+| `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; offered domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
 | `/shopping …` | The [shopping list](TOOLS.md#shopping-list); bare, it prints it. `clear all` and `store remove` act without asking. |
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print action policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |

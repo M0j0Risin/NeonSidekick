@@ -212,9 +212,41 @@ internal sealed partial class ChatScreen
 
         string root = _settings.ProfileImagesDirectory;
         // Its saves tell the private conversation as the images folder's own do, so a still made while private is
-        // deleted at the end as ha_camera's is (2026-11-27, the user's ask; this pinned-root copy had no hook).
-        var images = new WorkingDirectory(() => root, _time, WorkingDirectoryOptions.Images) { Created = TrackCreatedPicture };
-        _ = RunHomeCameraAsync(reference, name, id, fetch, images, generation, comingLine, _homeCameras.Token);
+        // deleted at the end as ha_camera's is (2026-11-27, the user's ask; this pinned-root copy had no hook). Only the conversation it
+        // was tapped in (2026-11-28, #34): one landing after /new or a private end is never the next one's; a private end waits on it.
+        int serial = _private.Serial;
+        string? created = null;
+        var images = new WorkingDirectory(() => root, _time, WorkingDirectoryOptions.Images)
+        {
+            Created = path =>
+            {
+                Volatile.Write(ref created, path);
+                if (_private.Serial == serial)
+                {
+                    TrackCreatedPicture(path);
+                }
+            },
+        };
+
+        async Task<string?> Still()
+        {
+            await RunHomeCameraAsync(reference, name, id, fetch, images, generation, comingLine, _homeCameras.Token).ConfigureAwait(false);
+            return Volatile.Read(ref created);
+        }
+
+        var job = Still();
+        lock (_homeGate)
+        {
+            _homeStills.Add(job);
+        }
+
+        _ = job.ContinueWith(done =>
+        {
+            lock (_homeGate)
+            {
+                _homeStills.Remove(done);
+            }
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return true;
     }
 

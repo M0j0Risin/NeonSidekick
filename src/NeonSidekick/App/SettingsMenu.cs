@@ -1077,7 +1077,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Web.WebSignInMode.Names"/>: how the default browser signs in to the Web UI (<see cref="Settings.AppSettingsData.WebBrowserSignInMode"/>, the key kept). The Web UI tab, under <see cref="WebUiHttpsAddress"/> since 2026-11-20 (the user's ask: it was <i>Web browser sign in mode</i> on <c>/tools</c> › Web, under <see cref="WebOpenLinksIn"/>, from later on 2026-10-15); read at each open.</summary>
     WebUiSignInMode,
 
-    // ── The admin families (2026-10-15, the admin-tools plan): kept together, NetworkTools first and DirectoryDomainsGlobal last (FieldValue's range) ──
+    // ── The admin families (2026-10-15, the admin-tools plan): kept together, NetworkTools first and DirectoryDomainsOffered last (FieldValue's range) ──
 
     /// <summary>A toggle: whether a turn offers the network tools (<see cref="Settings.AppSettingsData.NetworkTools"/>). The Network menu on <c>/tools</c> › Admin, its first (on Core after Web until 2026-10-16, the user's order); read at each turn.</summary>
     NetworkTools,
@@ -3611,6 +3611,62 @@ internal sealed partial class SettingsMenu
     public const string ImageEditBesideLabel = "(beside the source)";
 
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ImageEditOutputFolder"/>: a folder under the profile's images folder since 2026-10-10 (the user's ask; the working directory's from 2026-10-04, the Camera output folder's words until it moved, 2026-10-09). Pinned.</summary>
+    /// <summary>A picture folder another picture setting already saves into (2026-11-28, the a9235f1e review's #60): each folder has its own purge.</summary>
+    public static string PictureFolderShared(string other) => $"is the same folder as {other}: each picture folder needs its own, since each has a purge";
+
+    /// <summary>The six picture-folder settings and the folder each names, for <see cref="PictureFolderProblem"/>.</summary>
+    private static IEnumerable<(SettingsField Field, string? Value)> PictureFolders(AppSettingsData data) =>
+    [
+        (SettingsField.ComfyOutputFolder, data.ComfyOutputFolder),
+        (SettingsField.CameraOutputFolder, data.CameraOutputFolder),
+        (SettingsField.ScreenOutputFolder, data.ScreenOutputFolder),
+        (SettingsField.ImageEditOutputFolder, data.ImageEditOutputFolder),
+        (SettingsField.PastedImagesFolder, data.PastedImagesFolder),
+        (SettingsField.RenderOutputFolder, data.RenderOutputFolder),
+    ];
+
+    /// <summary>A folder setting as a comparable key: its segments trimmed, blanks and <c>.</c> dropped, joined by <c>/</c> (empty: the images folder itself).</summary>
+    private static string PictureFolderKey(string? value) =>
+        string.Join('/', (value ?? "").Split('/', '\\').Select(s => s.Trim()).Where(s => s.Length > 0 && s != "."));
+
+    /// <summary>
+    /// Why <paramref name="text"/> can't be <paramref name="field"/>'s folder, or null (2026-11-28, the a9235f1e review's #60/#95: one rule for
+    /// the six picture-folder rows). <paramref name="ownError"/> for a rooted path or one with a <c>..</c> segment, its blanks trimmed first
+    /// (<c>x/ ..</c> climbed out); <see cref="PictureFolderShared"/> for the folder another of the six names now, or the Home Assistant stills'
+    /// fixed <c>home-cameras</c>, matched in any case. Empty (the images folder itself) stays allowed for every row: each purge refuses it.
+    /// A clash already saved in a profile is left as it is.
+    /// </summary>
+    internal static string? PictureFolderProblem(SettingsField field, string text, AppSettingsData data, string ownError)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(data);
+        if (Path.IsPathRooted(text.Trim()) || text.Split('/', '\\').Any(s => s.Trim() == ".."))
+        {
+            return ownError;
+        }
+
+        string key = PictureFolderKey(text);
+        if (key.Length == 0)
+        {
+            return null;
+        }
+
+        if (string.Equals(key, HomeAssistant.HaCamera.FolderName, StringComparison.OrdinalIgnoreCase))
+        {
+            return PictureFolderShared(HomeAssistant.HaText.StillsFolderOwner);
+        }
+
+        foreach (var (other, value) in PictureFolders(data))
+        {
+            if (other != field && string.Equals(PictureFolderKey(value), key, StringComparison.OrdinalIgnoreCase))
+            {
+                return PictureFolderShared(FieldName(other));
+            }
+        }
+
+        return null;
+    }
+
     public const string ImageEditOutputFolderError = "must be a folder under the profile's images folder (a relative path), or empty";
 
     /// <summary>A row of the image-edit metadata picker: the name padded, what it keeps dim (2026-10-04).</summary>
@@ -3706,6 +3762,12 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The buttons of a checklist with a default (Show toolbar, SQLite statements allowed): <see cref="ChecklistButtons"/>, then default (index 2).</summary>
     public static readonly IReadOnlyList<MenuButton> DefaultChecklistButtons = [.. ChecklistButtons, new(DefaultsButton, DefaultsKey)];
+
+    /// <summary>
+    /// The connection managers' buttons (2026-11-28, the a9235f1e review's #54): <see cref="ChecklistButtons"/>, then
+    /// <see cref="ConnectionOpenFileButton"/> (index 2). Beside <see cref="ChecklistButtons"/>, so it is set after it.
+    /// </summary>
+    public static readonly IReadOnlyList<MenuButton> ConnectionChecklistButtons = [.. ChecklistButtons, new(ConnectionOpenFileButton, ConnectionOpenFileKey)];
 
     private const int DefaultsIndex = 2;
 
@@ -7331,9 +7393,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.ComfyOutputFolder:
                 // Under the profile's images folder only (the sandbox until 2026-10-09): a rooted path or one climbing out would be refused at every call, so it is refused here once.
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, ComfyOutputFolderError) is { } comfyOutputFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {ComfyOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {comfyOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 
@@ -7342,9 +7404,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.CameraOutputFolder:
                 // The ComfyUI output folder's rule (2026-10-02): under the images folder only (the sandbox until 2026-10-09), refused here once rather than at every shot.
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } cameraOutputFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {CameraOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {cameraOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 
@@ -7353,9 +7415,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.ScreenOutputFolder:
                 // The Camera output folder's rule (2026-10-04): under the images folder only (the sandbox until 2026-10-09).
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } screenOutputFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {CameraOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {screenOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 
@@ -7364,9 +7426,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.ImageEditOutputFolder:
                 // The Camera output folder's rule (2026-10-04): under the images folder only since 2026-10-10 (the sandbox until then); empty is beside the source.
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, ImageEditOutputFolderError) is { } imageEditOutputFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {ImageEditOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {imageEditOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 
@@ -7375,9 +7437,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.PastedImagesFolder:
                 // The Camera output folder's rule (2026-10-09): under the profile's images folder only.
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } pastedImagesFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {CameraOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {pastedImagesFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 
@@ -7386,9 +7448,9 @@ internal sealed partial class SettingsMenu
 
             case SettingsField.RenderOutputFolder:
                 // The Camera output folder's rule (2026-11-27): under the profile's images folder only.
-                if (Path.IsPathRooted(text) || text.Replace('\\', '/').Split('/').Contains(".."))
+                if (PictureFolderProblem(field, text, saved, CameraOutputFolderError) is { } renderOutputFolderProblem)
                 {
-                    Sink.Error($"{FieldName(field)} {CameraOutputFolderError}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
+                    Sink.Error($"{FieldName(field)} {renderOutputFolderProblem}; keeping {FieldValue(field, saved, _settings.ProfileDirectory)}.");
                     return false;
                 }
 

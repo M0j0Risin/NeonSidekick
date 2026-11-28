@@ -53,7 +53,7 @@ internal static class HelpToolCatalog
 
     private const string FileSetup = "works under the working directory (*Working directory (cwd)*); every path stays inside it";
     private const string BrowserSetup = "needs a browser: Edge, Chrome or Brave, or the one *Web browser path* names";
-    private const string ConnectionSetup = "needs a connection in `{0}`, ticked on `/tools {1}`";
+    private const string ConnectionSetup = "needs a connection in `{0}`, offered on `/tools {1}`";
     private const string ExecuteSetup = "only on a connection whose entry says `\"access\": \"readwrite\"`; each change asks on the pane";
 
     /// <summary>Every entry, both systems' (the services, tasks and monitors among them).</summary>
@@ -81,14 +81,14 @@ internal static class HelpToolCatalog
         T(PatchFileTool.ToolName, FilesGroup, SettingsField.FileTools, "Changes part of a text file under the working directory by replacing exact pieces of its text, one or several in a call.", setup: FileSetup),
         T(CreateDirectoryTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a folder, and any missing parents, under the working directory.", setup: FileSetup),
         T(MoveTool.ToolName, FilesGroup, SettingsField.FileTools, "Renames or moves a file or folder under the working directory.", setup: FileSetup),
-        T(CopyTool.ToolName, FilesGroup, SettingsField.FileTools, "Copies a file or folder, with everything in it, to a new path under the working directory.", setup: FileSetup),
+        T(CopyTool.ToolName, FilesGroup, SettingsField.FileTools, "Copies a file or folder, with everything in it, to a new path under the working directory; a saved picture by its full path (not in a private conversation).", setup: FileSetup),
         T(DeleteTool.ToolName, FilesGroup, SettingsField.FileTools, "Deletes a file or folder under the working directory, to the bin or for good, as the user's delete setting says.", setup: FileSetup),
         T(ZipTool.ToolName, FilesGroup, SettingsField.FileTools, "Packs a file or folder under the working directory into a .zip archive.", setup: FileSetup),
         T(UnzipTool.ToolName, FilesGroup, SettingsField.FileTools, "Extracts a .zip archive under the working directory into a folder.", setup: FileSetup),
         T(OpenTool.ToolName, FilesGroup, SettingsField.FileTools, "Opens a file in the user's own editor or viewer, or a folder in the file manager, on their screen.", setup: FileSetup),
-        T(ConvertToDocxTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a Word document in the working directory from a Markdown or text file, or Markdown text.", setup: FileSetup),
+        T(ConvertToDocxTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a Word document in the working directory from a Markdown or text file, or Markdown text; its pictures may be saved ones, by full path.", setup: FileSetup),
         T(ConvertToXlsxTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes an Excel workbook in the working directory from a CSV, TSV or JSON file or a table, or adds a sheet to one.", setup: FileSetup),
-        T(ConvertToPdfTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a PDF in the working directory from a file, a web page or Markdown text.", setup: BrowserSetup + ", or a printer engine as *PDF engine* says"),
+        T(ConvertToPdfTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a PDF in the working directory from a file, a web page or Markdown text; its pictures may be saved ones, by full path.", setup: BrowserSetup + ", or a printer engine as *PDF engine* says"),
         T(PdfEditTool.ToolName, FilesGroup, SettingsField.FileTools, "Edits PDFs in the working directory: merges, extracts, deletes or rotates pages, or fills a form, writing a new PDF.", setup: BrowserSetup),
         // GitLib
         T(GitStatusTool.ToolName, ToolsText.GitTabTitle, SettingsField.GitLibTools, "Shows the git repository's branch, how far it is from its upstream, and every changed path."),
@@ -262,7 +262,7 @@ internal static class HelpToolCatalog
         T(HaAssistTool.ToolName, ToolsText.HomeAssistantGroupTitle, SettingsField.HomeAssistantTools, "Hands one plain sentence to Home Assistant's own Assist agent.", setup: HaSetup),
         // Print
         T(ListPrintersTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Lists the printers installed on the user's computer, marking the default."),
-        T(PrintFileTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Prints a file from the working directory on the user's printer.", setup: PrintSetup),
+        T(PrintFileTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Prints a file from the working directory, or a saved picture by its full path, on the user's printer.", setup: PrintSetup),
         // Camera
         T(CameraCaptureTool.ToolName, ToolsText.CameraTabTitle, SettingsField.CameraTools, "Asks the user for a photo from their camera and shows it to the model.", headless: false, pane: true, setup: PictureSetup("a camera")),
         // Screen
@@ -320,17 +320,17 @@ internal static class HelpToolCatalog
         T(PresentProjectNotesTool.ToolName, ProjectGroup, null, "Shows a draft of the working folder's `NEON.md` for the user to write, revise or cancel.", headless: false, pane: true, setup: "only during `/project-init`"),
     ];
 
-    private const string SqliteSetup = "needs a database in `sqlite.json` ticked on `/tools sqlite`, or *SQLite sandbox files* on";
-    private const string DuckDbSetup = "needs a database in `duckdb.json` ticked on `/tools duckdb`, or *DuckDB sandbox files* on";
-    private const string UncSetup = "needs a share in `unc.json`, ticked on `/tools unc`";
+    private const string SqliteSetup = "needs a database in `sqlite.json` offered on `/tools sqlite`, or *SQLite sandbox files* on";
+    private const string DuckDbSetup = "needs a database in `duckdb.json` offered on `/tools duckdb`, or *DuckDB sandbox files* on";
+    private const string UncSetup = "needs a share in `unc.json`, offered on `/tools unc`";
     private const string UncWriteSetup = "only on a share whose entry says `\"access\": \"readwrite\"`";
     private const string DockerWriteSetup = "each change asks on the pane; a headless run refuses every one unless it has --allow docker";
-    private const string EventLogSetup = "reads the computers offered in *Event log computers*; with none ticked, only log files in the working directory";
+    private const string EventLogSetup = "reads the computers offered in *Event log computers*; with none offered, only log files in the working directory";
     private const string NetworkSetup = "each host is judged by *Network tools reach* and the host lists, within a scan budget each turn";
     private const string ServiceSetup = "reads the computers offered in *Service computers*";
-    private const string ServiceWriteSetup = "needs a ticked computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
+    private const string ServiceWriteSetup = "needs an offered computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
     private const string TaskSetup = "reads the computers offered in *Task computers*";
-    private const string TaskWriteSetup = "needs a ticked computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
+    private const string TaskWriteSetup = "needs an offered computer with `\"access\": \"readwrite\"` whose control list allows the action; each change asks on the pane";
     private const string DirectorySetup = "needs a domain offered in *Directory domains*: one in `ad.json`, or `current` where this computer is joined to one";
     private const string HaSetup = "needs *Home Assistant URL* and *Home Assistant API key*; an asked call waits on the pane; a headless run refuses an asked call unless it has --allow ha";
 

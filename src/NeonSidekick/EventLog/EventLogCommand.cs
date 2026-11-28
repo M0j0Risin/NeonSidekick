@@ -261,7 +261,7 @@ public static class EventLogCommand
         IEnumerable<CompletionItem> pool;
         if (last.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))
         {
-            pool = computers.Select(c => new CompletionItem("computer:" + c, c == EventLogText.LocalName ? EventLogText.ThisPc : "a ticked computer"));
+            pool = computers.Select(c => new CompletionItem("computer:" + c, c == EventLogText.LocalName ? EventLogText.ThisPc : "an offered computer"));
         }
         else if (last.StartsWith("level:", StringComparison.OrdinalIgnoreCase))
         {
@@ -290,7 +290,7 @@ public static class EventLogCommand
 
     private static string KeyNote(string key) => key switch
     {
-        "computer:" => "a ticked computer",
+        "computer:" => "an offered computer",
         "level:" => "critical, error, warning, information, verbose, all",
         "id:" => "event ids and ranges: 41,1074 or 4700-4799",
         "provider:" => "the provider (source)",

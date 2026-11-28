@@ -12,16 +12,40 @@ namespace NeonSidekick.Sql;
 /// </summary>
 public static partial class ConnectionsFileEdit
 {
-    /// <summary>One entry of a section as the walk found it: its trimmed name, its name token's range, its value's end and its credentials.</summary>
-    private readonly record struct SectionEntry(string Name, int NameStart, int NameEnd, int ValueEnd, IReadOnlyList<string> Credentials, IReadOnlyList<string> Stores);
+    /// <summary>
+    /// One entry of a section as the walk found it: its trimmed name, its name token's range, its value's range (from the reader's own token
+    /// start, 2026-11-28, the a9235f1e review's #11: a colon inside a comment between the name and the value fooled a search for the first
+    /// <c>:</c>) and its credentials.
+    /// </summary>
+    private readonly record struct SectionEntry(string Name, int NameStart, int NameEnd, int ValueStart, int ValueEnd, IReadOnlyList<string> Credentials, IReadOnlyList<string> Stores);
 
     /// <summary>A section's entries in file order, or why the file can't be walked (the root or the section not an object).</summary>
     private readonly record struct SectionWalk(List<SectionEntry> Entries, string? Error);
 
     /// <summary>
+    /// What a failed read or splice says (2026-11-28, the a9235f1e review's #92/#130): <see cref="SqlText.NotUtf8"/> when the file's bytes
+    /// aren't UTF-8 (a <see cref="DecoderFallbackException"/> anywhere in the chain: the reader wraps it in an
+    /// <see cref="InvalidOperationException"/>, the deserializer may wrap that in a <see cref="JsonException"/>), else the message, cut short.
+    /// </summary>
+    public static string ReadProblem(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        for (var at = ex; at is not null; at = at.InnerException)
+        {
+            if (at is DecoderFallbackException)
+            {
+                return SqlText.NotUtf8;
+            }
+        }
+
+        return LogText.Excerpt(ex.Message);
+    }
+
+    /// <summary>
     /// Walks <paramref name="section"/> of <paramref name="json"/> (2026-11-27): every entry in file order with each <c>credential</c> string
-    /// it holds (the key matched in any case, as the loaders read it; a key given twice counts twice). No section: none. Throws
-    /// <see cref="JsonException"/> on JSON it can't read.
+    /// it holds (the key matched in any case, as the loaders read it; a key given twice counts twice). No section, or a <c>null</c> root or
+    /// section (2026-11-28, the a9235f1e review's #71: the loaders read both as no entries): none. Throws <see cref="JsonException"/> on JSON
+    /// it can't read, and <see cref="InvalidOperationException"/> on a name or a string value that isn't UTF-8.
     /// </summary>
     private static SectionWalk WalkSection(ReadOnlySpan<byte> json, string section)
     {
@@ -29,7 +53,7 @@ public static partial class ConnectionsFileEdit
         var reader = new Utf8JsonReader(json, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
         {
-            return new SectionWalk(entries, SqlText.FileNotAnObject);
+            return new SectionWalk(entries, reader.TokenType == JsonTokenType.Null ? null : SqlText.FileNotAnObject);
         }
 
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
@@ -40,6 +64,11 @@ public static partial class ConnectionsFileEdit
             {
                 reader.Skip();
                 continue;
+            }
+
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return new SectionWalk(entries, null);
             }
 
             if (reader.TokenType != JsonTokenType.StartObject)
@@ -53,6 +82,7 @@ public static partial class ConnectionsFileEdit
                 int nameStart = (int)reader.TokenStartIndex;
                 int nameEnd = nameStart + reader.ValueSpan.Length + 2;   // the raw token between its quotes, escapes as written
                 reader.Read();
+                int valueStart = (int)reader.TokenStartIndex;
                 var credentials = new List<string>();
                 var stores = new List<string>();
                 if (reader.TokenType == JsonTokenType.StartObject)
@@ -64,9 +94,9 @@ public static partial class ConnectionsFileEdit
                             : key.Equals("passwordStore", StringComparison.OrdinalIgnoreCase) ? stores
                             : null;
                         reader.Read();
-                        if (into is not null && reader.TokenType == JsonTokenType.String)
+                        if (into is not null && reader.TokenType is JsonTokenType.String or JsonTokenType.Null)
                         {
-                            into.Add(reader.GetString()!);
+                            into.Add(reader.GetString() ?? "");   // a null reads as none, as a blank does (#62)
                         }
                         else
                         {
@@ -79,7 +109,7 @@ public static partial class ConnectionsFileEdit
                     reader.Skip();
                 }
 
-                entries.Add(new SectionEntry(name, nameStart, nameEnd, (int)reader.BytesConsumed, credentials, stores));
+                entries.Add(new SectionEntry(name, nameStart, nameEnd, valueStart, (int)reader.BytesConsumed, credentials, stores));
             }
 
             return new SectionWalk(entries, null);
@@ -91,10 +121,12 @@ public static partial class ConnectionsFileEdit
     /// <summary>
     /// Removes entry <paramref name="name"/> from <paramref name="path"/> (2026-11-27, the connection managers' Delete): its bytes from its name
     /// to its value's end with its own comma, or, for the last entry, the comma before it; a line it had alone goes whole. Every comment outside
-    /// the entry stays. Refused when the file or the entry is missing, the section is given twice, or two entries share the name. Null on
-    /// success, else why not.
+    /// the entry stays, except a comment on the entry's own line after it (2026-11-28, the a9235f1e review's #88: it is the entry's note, and
+    /// was left on a line of its own). Refused when the file or the entry is missing, the section is given twice, or two entries share the
+    /// name; given <paramref name="expectedValue"/> (a move's copy, #65), also when the entry's value no longer reads as that text
+    /// (<see cref="EntryValueText"/>'s). Null on success, else why not.
     /// </summary>
-    public static string? RemoveConnection(string path, string name, string section = DefaultSection, string noun = DefaultNoun)
+    public static string? RemoveConnection(string path, string name, string section = DefaultSection, string noun = DefaultNoun, string? expectedValue = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -103,11 +135,11 @@ public static partial class ConnectionsFileEdit
             try
             {
                 using var _ = CrossProcess(path);
-                return RemoveConnectionLocked(path, name.Trim(), section, noun);
+                return RemoveConnectionLocked(path, name.Trim(), section, noun, expectedValue);
             }
             catch (IOException ex)
             {
-                return LogText.Excerpt(ex.Message);
+                return ReadProblem(ex);
             }
             finally
             {
@@ -116,7 +148,7 @@ public static partial class ConnectionsFileEdit
         }
     }
 
-    private static string? RemoveConnectionLocked(string path, string name, string section, string noun)
+    private static string? RemoveConnectionLocked(string path, string name, string section, string noun, string? expectedValue)
     {
         try
         {
@@ -153,12 +185,28 @@ public static partial class ConnectionsFileEdit
 
             int index = at[0];
             var entry = entries[index];
+            if (expectedValue is not null && !string.Equals(ValueTextOf(json, entry).Text, expectedValue, StringComparison.Ordinal))
+            {
+                return SqlText.ConnectionChangedMeanwhile(name, noun);
+            }
+
             var splices = new List<(int Start, int End, string Insert)>();
             int start = entry.NameStart;
             int end = entry.ValueEnd;
             int own = CommaAfter(json, entry.ValueEnd);
+            var note = StartsItsLine(json, entry.NameStart) ? TrailingComment(json, entry.ValueEnd) : null;
             bool ownTaken = false;
-            if (own >= 0)
+            if (note is { } trailing)
+            {
+                // The entry's own note goes with it (#88): its comma, if any, sits before the comment, and the line is the entry's.
+                end = trailing.End;
+                ownTaken = trailing.AfterComma;
+                if (!trailing.AfterComma && own >= 0)
+                {
+                    splices.Add((bom + own, bom + own + 1, ""));   // a comma on a later line, past the note
+                }
+            }
+            else if (own >= 0)
             {
                 if (OnlyBlanks(json, entry.ValueEnd, own))
                 {
@@ -170,7 +218,8 @@ public static partial class ConnectionsFileEdit
                     splices.Add((bom + own, bom + own + 1, ""));   // the comma past a comment: the comment stays
                 }
             }
-            else if (index > 0 && CommaAfter(json, entries[index - 1].ValueEnd) is >= 0 and var before)
+
+            if (!ownTaken && own < 0 && index > 0 && CommaAfter(json, entries[index - 1].ValueEnd) is >= 0 and var before)
             {
                 splices.Add((bom + before, bom + before + 1, ""));   // the last entry: the one before it loses its comma
             }
@@ -200,9 +249,9 @@ public static partial class ConnectionsFileEdit
             SpliceAll(path, bytes, splices, wide);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return LogText.Excerpt(ex.Message);
+            return ReadProblem(ex);
         }
     }
 
@@ -225,7 +274,7 @@ public static partial class ConnectionsFileEdit
             }
             catch (IOException ex)
             {
-                return LogText.Excerpt(ex.Message);
+                return ReadProblem(ex);
             }
             finally
             {
@@ -279,87 +328,104 @@ public static partial class ConnectionsFileEdit
             Splice(path, bytes, bom + entry.NameStart, bom + entry.NameEnd, token, wide);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return LogText.Excerpt(ex.Message);
+            return ReadProblem(ex);
         }
     }
+
+    /// <summary>What <see cref="EntryValueText"/> read: the value's text, the comment after it on its line (null for none), or why not.</summary>
+    public readonly record struct EntryValue(string? Text, string? Trailing, string? Error);
 
     /// <summary>
     /// Entry <paramref name="name"/>'s value as the file holds it (2026-11-27, the managers' Duplicate and Move): its bytes from the brace to the
     /// end, its comments, unknown keys and sealed password with them, the entry's own indent taken off each later line so
-    /// <see cref="AddConnection"/> indents it afresh. A UTF-16 file read as text. The text, or why not (as <see cref="RemoveConnection"/> refuses).
+    /// <see cref="AddConnection"/> indents it afresh, and the comment after it on the line it ends (#88, <see cref="EntryValue.Trailing"/>).
+    /// Read under both of the edits' locks (#65), bytes that aren't UTF-8 refused rather than read as U+FFFD (#130). A UTF-16 file read as
+    /// text. The text, or why not (as <see cref="RemoveConnection"/> refuses).
     /// </summary>
-    public static (string? Text, string? Error) EntryValueText(string path, string name, string section = DefaultSection, string noun = DefaultNoun)
+    public static EntryValue EntryValueText(string path, string name, string section = DefaultSection, string noun = DefaultNoun)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        try
+        lock (LockFor(path))
         {
-            if (!File.Exists(path))
+            try
             {
-                return (null, SqlText.ConnectionNotInFile(name, noun));
-            }
-
-            byte[] bytes = ForEdit(File.ReadAllBytes(path), out _);
-            var json = bytes.AsSpan(Bom(bytes));
-            if (RepeatedSection(json, section) is { } twice)
-            {
-                return (null, SqlText.SectionTwice(twice));
-            }
-
-            var walk = WalkSection(json, section);
-            if (walk.Error is { } refused)
-            {
-                return (null, refused);
-            }
-
-            var named = walk.Entries.Where(e => string.Equals(e.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-            if (named.Count != 1)
-            {
-                return (null, named.Count == 0 ? SqlText.ConnectionNotInFile(name, noun) : SqlText.ConnectionNamedTwice(name, noun));
-            }
-
-            var entry = named[0];
-            int colon = json[entry.NameEnd..].IndexOf((byte)':') + entry.NameEnd;
-            int valueStart = colon + 1;
-            while (valueStart < entry.ValueEnd && json[valueStart] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
-            {
-                valueStart++;
-            }
-
-            int lineStart = json[..entry.NameStart].LastIndexOfAny((byte)'\n', (byte)'\r') + 1;
-            string pad = Encoding.UTF8.GetString(json[lineStart..entry.NameStart]);
-            pad = pad.Trim().Length == 0 ? pad : "";
-            var lines = Encoding.UTF8.GetString(json[valueStart..entry.ValueEnd]).ReplaceLineEndings("\n").Split('\n');
-            for (int i = 1; i < lines.Length; i++)
-            {
-                if (pad.Length > 0 && lines[i].StartsWith(pad, StringComparison.Ordinal))
+                if (!File.Exists(path))
                 {
-                    lines[i] = lines[i][pad.Length..];
+                    return new EntryValue(null, null, SqlText.ConnectionNotInFile(name, noun));
                 }
-            }
 
-            return (string.Join('\n', lines), null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or DecoderFallbackException)
-        {
-            return (null, LogText.Excerpt(ex.Message));
+                using var held = CrossProcess(path);
+                byte[] bytes = ForEdit(File.ReadAllBytes(path), out _);
+                var json = bytes.AsSpan(Bom(bytes));
+                if (RepeatedSection(json, section) is { } twice)
+                {
+                    return new EntryValue(null, null, SqlText.SectionTwice(twice));
+                }
+
+                var walk = WalkSection(json, section);
+                if (walk.Error is { } refused)
+                {
+                    return new EntryValue(null, null, refused);
+                }
+
+                var named = walk.Entries.Where(e => string.Equals(e.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                if (named.Count != 1)
+                {
+                    return new EntryValue(null, null, named.Count == 0 ? SqlText.ConnectionNotInFile(name, noun) : SqlText.ConnectionNamedTwice(name, noun));
+                }
+
+                var (text, trailing) = ValueTextOf(json, named[0]);
+                return new EntryValue(text, trailing, null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or DecoderFallbackException)
+            {
+                return new EntryValue(null, null, ReadProblem(ex));
+            }
         }
     }
 
+    private static readonly UTF8Encoding s_strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     /// <summary>
-    /// What <see cref="CredentialTargets"/> read: every entry's name with each target it may sign in with (null for an entry that reads none),
-    /// or the file that can't be read (then none are known).
+    /// An entry's value text, its own indent off each later line (the leading blanks of its closing line, #103, so an inline entry copies at
+    /// the right indent and a one-line value needs none), and its trailing comment's text.
     /// </summary>
-    public readonly record struct CredentialScan(IReadOnlyList<(string Name, string? Target)> Entries, string? Unreadable);
+    private static (string Text, string? Trailing) ValueTextOf(ReadOnlySpan<byte> json, SectionEntry entry)
+    {
+        var lines = s_strictUtf8.GetString(json[entry.ValueStart..entry.ValueEnd]).ReplaceLineEndings("\n").Split('\n');
+        string last = lines[^1];
+        string pad = lines.Length > 1 && last.TrimStart(' ', '\t') is { Length: > 0 } closing && closing[0] is '}' or ']'
+            ? last[..(last.Length - last.TrimStart(' ', '\t').Length)]
+            : "";
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (pad.Length > 0 && lines[i].StartsWith(pad, StringComparison.Ordinal))
+            {
+                lines[i] = lines[i][pad.Length..];
+            }
+        }
+
+        string? trailing = TrailingComment(json, entry.ValueEnd) is { } note ? s_strictUtf8.GetString(json[note.Start..note.End]) : null;
+        return (string.Join('\n', lines), trailing);
+    }
+
+    /// <summary>
+    /// What <see cref="CredentialTargets"/> read: every entry's name with each target it may sign in with (null for an entry that reads none)
+    /// and whether the file named it (<c>Explicit</c>: a <c>credential</c> key, 2026-11-28, the a9235f1e review's #12/#25), or the file that
+    /// can't be read (then none are known) and why (<see cref="Reason"/>, #113).
+    /// </summary>
+    public readonly record struct CredentialScan(IReadOnlyList<(string Name, string? Target, bool Explicit)> Entries, string? Unreadable, string? Reason = null);
 
     /// <summary>
     /// Every entry of <paramref name="section"/> in <paramref name="path"/> with the credential targets it may sign in with (2026-11-27, the
-    /// managers' in-use check): its <c>credential</c> when that isn't blank (each one, for a key given twice, whatever its store says), else
-    /// <paramref name="prefix"/> + its name when its <c>passwordStore</c> is <c>credman</c>; an entry with neither is listed with no target.
-    /// Usable or refused, each copy of a name given twice; nothing written. A missing file holds none; one that can't be read or parsed is
-    /// <see cref="CredentialScan.Unreadable"/>, so the caller keeps the password.
+    /// managers' in-use check): each <c>credential</c> that isn't blank (each one, for a key given twice, whatever its store says), and
+    /// <paramref name="prefix"/> + its name when its <c>passwordStore</c> is <c>credman</c> and it has no <c>credential</c> or a blank copy of
+    /// one (2026-11-28, #62: the loader may keep the blank one); an entry with neither is listed with no target. Usable or refused, each copy
+    /// of a name given twice; nothing written. A missing file holds none; one that can't be read or parsed, or that gives the section twice
+    /// (#4: the loader reads the last, the walk the first), is <see cref="CredentialScan.Unreadable"/>, so the caller keeps the password.
     /// </summary>
     public static CredentialScan CredentialTargets(string path, string section, string prefix)
     {
@@ -379,30 +445,66 @@ public static partial class ConnectionsFileEdit
                 return new CredentialScan([], null);
             }
 
-            var walk = WalkSection(json, section);
-            if (walk.Error is not null)
+            if (RepeatedSection(json, section) is { } twice)
             {
-                return new CredentialScan([], path);
+                return new CredentialScan([], path, SqlText.SectionTwice(twice));
             }
 
-            var found = new List<(string, string?)>();
+            var walk = WalkSection(json, section);
+            if (walk.Error is { } refused)
+            {
+                return new CredentialScan([], path, refused);
+            }
+
+            var found = new List<(string, string?, bool)>();
             foreach (var entry in walk.Entries)
             {
                 var named = entry.Credentials.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToList();
-                if (named.Count == 0)
+                if (named.Count < entry.Credentials.Count || entry.Credentials.Count == 0)
                 {
                     bool credman = entry.Stores.Any(s => string.Equals(s.Trim(), SqlConnectionConfig.CredmanStore, StringComparison.OrdinalIgnoreCase));
-                    found.Add((entry.Name, credman ? prefix + entry.Name : null));
+                    found.Add((entry.Name, credman ? prefix + entry.Name : null, false));
                 }
 
-                found.AddRange(named.Select(c => (entry.Name, (string?)c)));
+                found.AddRange(named.Select(c => (entry.Name, (string?)c, true)));
             }
 
             return new CredentialScan(found, null);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or DecoderFallbackException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or DecoderFallbackException)
         {
-            return new CredentialScan([], path);
+            return new CredentialScan([], path, ReadProblem(ex));
+        }
+    }
+
+    /// <summary>
+    /// Every entry name of <paramref name="section"/> in <paramref name="path"/>, one per entry in file order, usable or refused (2026-11-28,
+    /// the a9235f1e review's #45/#101: a name given twice is listed twice); null when the file can't be read or walked. A missing file holds
+    /// none.
+    /// </summary>
+    public static IReadOnlyList<string>? EntryNames(string path, string section)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return [];
+            }
+
+            byte[] bytes = ForEdit(File.ReadAllBytes(path), out _);
+            var json = bytes.AsSpan(Bom(bytes));
+            if (json.Trim(" \t\r\n"u8).IsEmpty)
+            {
+                return [];
+            }
+
+            var walk = WalkSection(json, section);
+            return walk.Error is null && RepeatedSection(json, section) is null ? walk.Entries.Select(e => e.Name).ToList() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            return null;
         }
     }
 
@@ -434,6 +536,56 @@ public static partial class ConnectionsFileEdit
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// The comment an entry's line ends with (2026-11-28, the a9235f1e review's #88/#118/#119: the entry's own note): past spaces and tabs
+    /// after <paramref name="from"/> (its value's end), its comma if one comes first (<c>AfterComma</c>), then a <c>//</c> comment to the
+    /// line's end (the break left out) or a <c>/* … */</c> that closes on the same line; null when anything else, or a line break, comes first.
+    /// </summary>
+    private static (int Start, int End, bool AfterComma)? TrailingComment(ReadOnlySpan<byte> json, int from)
+    {
+        int i = SkipSpaces(json, from);
+        bool comma = i < json.Length && json[i] == (byte)',';
+        if (comma)
+        {
+            i = SkipSpaces(json, i + 1);
+        }
+
+        if (i + 1 >= json.Length || json[i] != (byte)'/')
+        {
+            return null;
+        }
+
+        int lineEnd = json[i..].IndexOfAny((byte)'\r', (byte)'\n') is var cut and >= 0 ? i + cut : json.Length;
+        if (json[i + 1] == (byte)'/')
+        {
+            return (i, lineEnd, comma);
+        }
+
+        if (json[i + 1] == (byte)'*' && json[(i + 2)..lineEnd].IndexOf("*/"u8) is var close and >= 0)
+        {
+            return (i, i + 2 + close + 2, comma);
+        }
+
+        return null;
+
+        static int SkipSpaces(ReadOnlySpan<byte> json, int at)
+        {
+            while (at < json.Length && json[at] is (byte)' ' or (byte)'\t')
+            {
+                at++;
+            }
+
+            return at;
+        }
+    }
+
+    /// <summary>Whether only spaces and tabs stand before <paramref name="at"/> on its line.</summary>
+    private static bool StartsItsLine(ReadOnlySpan<byte> json, int at)
+    {
+        int lineStart = json[..at].LastIndexOfAny((byte)'\n', (byte)'\r') + 1;
+        return json[lineStart..at].Trim(" \t"u8).IsEmpty;
     }
 
     /// <summary>Whether <c>[from, to)</c> holds only spaces, tabs and line breaks.</summary>

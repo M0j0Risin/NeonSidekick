@@ -102,8 +102,8 @@ public sealed class SqlConfigFile
         "  //   \"auth\": \"windows\"\n" +
         "  // },\n" +
         "  //\n" +
-        "  // A SQL login with the password in " + SqlText.CredentialStore + " as NeonSidekick/sql/<name> — set it in SQL add/edit\n" +
-        "  // connection's Password row on /tools › Databases › SQL, or: " + SqlText.CredentialCommand("NeonSidekick/sql/reports-reader", "reader") + "\n" +
+        "  // A SQL login with the password in " + SqlText.CredentialStore + " as NeonSidekick/sql/<name> — set it with " + SqlText.EditRow + "\n" +
+        "  // (its Password row) on /tools › Databases › SQL, or: " + SqlText.CredentialCommand("NeonSidekick/sql/reports-reader", "reader") + "\n" +
         "  // \"reports-reader\": {\n" +
         "  //   \"server\": \"sqlhost01.example.com,1453\", \"database\": \"Reports\",\n" +
         "  //   \"auth\": \"sql\", \"user\": \"reader\", \"passwordStore\": \"credman\"\n" +

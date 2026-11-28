@@ -43,7 +43,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task HandleDocxAsync(string args, CancellationToken cancellationToken)
     {
-        var converter = new Office.DocxConverter(_files.PinnedAt(_files.Root), _time);
+        var converter = new Office.DocxConverter(_files.PinnedAt(_files.Root), _time, _images);
         string? lastReply = _log.LastReply;
         string result;
         try

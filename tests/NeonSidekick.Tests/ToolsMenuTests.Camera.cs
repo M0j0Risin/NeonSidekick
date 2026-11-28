@@ -116,7 +116,9 @@ public partial class ToolsMenuTests
         Push([.. Enumerable.Repeat(Keys.Backspace, 20)]);
         Type("../elsewhere");                      // refused: it climbs out
         Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
-        Type("comfy");                             // the ComfyUI folder is fine
+        Type("comfy");                             // the ComfyUI folder: refused, each folder has its own purge (2026-11-28, #60)
+        Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
+        Type("photos");                            // a folder of its own is fine
         Push([Keys.Enter, .. Enumerable.Repeat(Keys.Backspace, 20)]);
         Push(Keys.Enter);                          // empty: the working directory
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
@@ -125,7 +127,8 @@ public partial class ToolsMenuTests
 
         Assert.Equal("", _settings.Current.CameraOutputFolder);
         Assert.Contains("Camera output folder " + SettingsMenu.CameraOutputFolderError + "; keeping camera.", Output);
-        Assert.Contains("  · Camera output folder: comfy", Output);
+        Assert.Contains("Camera output folder " + SettingsMenu.PictureFolderShared("ComfyUI output folder") + "; keeping ", Output);
+        Assert.Contains("  · Camera output folder: photos", Output);
         pane.Dispose();
     }
 

@@ -11,6 +11,21 @@ namespace NeonSidekick.Images;
 /// </summary>
 public static class ImageText
 {
+    // ── /pasted (2026-11-28, the a9235f1e review's #20/#86: out of PastedCommand) ──
+
+    public const string PastedViewNote = "open the picture viewer on the pasted pictures' folder";
+
+    public const string PastedThumbsNote = "open the pasted pictures' folder as thumbnails";
+
+    /// <summary>Everything in the folder goes, the Web UI's PDFs too (#86).</summary>
+    public const string PastedPurgeNote = "delete everything in the pasted pictures' folder";
+
+    /// <summary>Bare <c>/pasted</c>, or a word it does not know.</summary>
+    public const string PastedUsage = "Usage: /pasted view|thumbs|purge";
+
+    /// <summary>Headless's refusal.</summary>
+    public const string PastedNeedsScreen = "/pasted needs the screen: its windows and the purge's question are the interactive app's.";
+
     public const string SourceTooBig = "Error: the picture is over 200 MB or 100 megapixels; too large to edit";
     public const string NotAnImage = "Error: the file could not be read as a picture";
     public const string ScaleAndSize = "Error: give \"scale\" or \"width\"/\"height\", not both";

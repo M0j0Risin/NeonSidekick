@@ -68,9 +68,12 @@ public static class DirectoryText
     public const string CurrentName = "current";
 
     /// <summary>The refusal off Windows. Pinned.</summary>
-    public const string NoneHere = "Error: there is no directory to read here.";
+    public const string NoneHere = "Error: " + NoneHereSentence;
 
     public const string NoneHereReason = "there is no directory to read here";
+
+    /// <summary><see cref="NoneHereReason"/> as a sentence (2026-11-28, #75: in place of <c>NoneHere</c> with its "Error: " cut off).</summary>
+    public const string NoneHereSentence = NoneHereReason + ".";
 
     // ── A Mac's directory (2026-10-18, the Mac AD plan): Kerberos only, no joined PC ──
 
@@ -280,9 +283,9 @@ public static class DirectoryText
     public static string BadBaseDn(string text) => $"\"baseDn\" is '{text}'; it must be a distinguished name such as DC=corp,DC=example";
 
     public static string UnknownDomain(string name, string offered) =>
-        $"Error: no domain named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in Directory domains" + (offered.Length > 0 ? $"; the ticked ones are: {offered}." : "; none is ticked.");
+        $"Error: no domain named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in Directory domains" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
 
-    public static string DomainNeeded(string offered) => $"Error: several domains are ticked ({offered}); name one with domain.";
+    public static string DomainNeeded(string offered) => $"Error: several domains are offered ({offered}); name one with domain.";
 
     public const string NoDomainTicked = "Error: no domain is offered in Directory domains (" + MenuPath + ").";
 

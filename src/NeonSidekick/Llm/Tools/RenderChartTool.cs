@@ -12,10 +12,11 @@ namespace NeonSidekick.Llm.Tools;
 /// itself, <see cref="ChartSvg"/>, and the browser only turns it into pixels): a bar, line or pie chart of a table given as text or read from a
 /// <c>.csv</c>, <c>.tsv</c> or <c>.json</c> file (<see cref="TableSource"/>, its columns typed as <c>convert_to_xlsx</c> types them, the file
 /// found by the same resolver). At most <see cref="ChartSvg.MaxPoints"/> rows and <see cref="ChartSvg.MaxSeries"/> series. Saved as
-/// <c>chart.png</c> in the images folder's render folder. A chart that would come out empty or unreadable is refused with what to change (2026-11-17, the
+/// <c>chart-&lt;date&gt;-&lt;time&gt;.png</c> in the images folder's render folder. A chart that would come out empty or unreadable is refused with what to change (2026-11-17, the
 /// admin-themes-render review's #24, #67, #83, #200, #218).
 /// </summary>
-public sealed class RenderChartTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
+public sealed class RenderChartTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null, TimeProvider? time = null)
+    : RenderTool(files, images, rendering, effective, time)
 {
     public const string ToolName = "render_chart";
 

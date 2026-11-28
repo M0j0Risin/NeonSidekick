@@ -49,9 +49,11 @@ public partial class ToolsMenuTests
     [Fact]
     public void ConnectionManager_Strings_ArePinned()
     {
-        Assert.Equal("Enter = open · Space = offer · a = all · n = none · Del = delete · Esc = back", SettingsMenu.ConnectionManagerKeys);
-        Assert.Equal("Delete connection 'aw' from x.json?", SettingsMenu.ConnectionDeleteQuestion("connection", "aw", "x.json", "", uncovers: false));
-        Assert.Equal("Delete connection 'aw' from x.json? The global connection 'aw' shows in its place.", SettingsMenu.ConnectionDeleteQuestion("connection", "aw", "x.json", "", uncovers: true));
+        Assert.Equal("Enter = open · Space = offer · a = all · n = none · o = open a file · Del = delete · Esc = back", SettingsMenu.ConnectionManagerKeys);
+        Assert.Equal("Enter = open · Esc = back", SettingsMenu.ConnectionManagerPlainKeys);
+        Assert.Equal("Delete connection 'aw' from x.json?", SettingsMenu.ConnectionDeleteQuestion("connection", "aw", "x.json", "", ""));
+        Assert.Equal("Delete connection 'aw' from x.json? The global connection 'aw' shows in its place, not offered.",
+            SettingsMenu.ConnectionDeleteQuestion("connection", "aw", "x.json", "", SettingsMenu.ConnectionDeleteUncovers("connection", "aw")));
         Assert.Equal($" Its password in {SqlText.CredentialStore} (NeonSidekick/sql/aw) goes too.", SettingsMenu.ConnectionPasswordGoes("NeonSidekick/sql/aw"));
         Assert.Equal($" Its password in {SqlText.CredentialStore} (T) stays: another entry signs in with it.", SettingsMenu.ConnectionPasswordInUse("T"));
         Assert.Equal($" Its password in {SqlText.CredentialStore} (T) stays: f.json can't be read to check who else uses it.", SettingsMenu.ConnectionPasswordUnreadable("T", "f.json"));
@@ -126,7 +128,7 @@ public partial class ToolsMenuTests
 
     /// <summary>
     /// A global entry the profile's hides is listed dim, not offerable (Space says the profile's is the one); deleting the profile's says the
-    /// global one takes its place, and the tick stays.
+    /// global one takes its place, not offered (2026-11-28, the a9235f1e review's #23/#48, the user's call: the offer goes with the entry).
     /// </summary>
     [Fact]
     public async Task OnThePane_AHiddenGlobalEntry_IsListedDim_AndDeletingTheProfilesUncoversIt()
@@ -145,11 +147,11 @@ public partial class ToolsMenuTests
         Assert.Contains(SettingsMenu.ConnectionHiddenNote, Output);
         Assert.Contains(SettingsMenu.ConnectionHiddenOfferNotice("connection", "aw"), Output);
         Assert.Contains(SettingsMenu.ConnectionHidesGlobalNote("connection"), Output);
-        Assert.Contains(SettingsMenu.ConnectionDeleteQuestion("connection", "aw", profile, "", uncovers: true), Output);
+        Assert.Contains(SettingsMenu.ConnectionDeleteQuestion("connection", "aw", profile, "", SettingsMenu.ConnectionDeleteUncovers("connection", "aw")), Output);
         Assert.Contains(SettingsMenu.ConnectionDeleteUncoveredNotice("connection", "aw"), Output);
         Assert.Empty(SqlConfigFile.Load(profile).Connections);
         Assert.Single(SqlConfigFile.Load(global).Connections);
-        Assert.Equal(["aw"], _settings.Current.SqlConnectionsOffered);
+        Assert.Empty(_settings.Current.SqlConnectionsOffered!);
     }
 
     /// <summary>Del asks, No first: No keeps it; Yes takes it out of its file, comments kept, and the offered list drops the name.</summary>
@@ -376,7 +378,7 @@ public partial class ToolsMenuTests
             Assert.Equal("s3cret", WindowsCredentials.ReadGeneric(sharedTarget).Value);
             Assert.Contains(SettingsMenu.ConnectionPasswordNamed(namedTarget), flat);
             Assert.Equal("s3cret", WindowsCredentials.ReadGeneric(namedTarget).Value);
-            Assert.Contains(SettingsMenu.ConnectionDeleteQuestion("connection", file, path, "", uncovers: false), flat);
+            Assert.Contains(SettingsMenu.ConnectionDeleteQuestion("connection", file, path, "", ""), flat);
             Assert.Empty(SqlConfigFile.Load(path).Connections);
         }
         finally

@@ -12,15 +12,30 @@ namespace NeonSidekick.Render;
 /// </summary>
 public static class RenderText
 {
+    // ── /render (2026-11-28, the a9235f1e review's #20/#86: out of RenderCommand) ──
+
+    public const string CommandViewNote = "open the picture viewer on the rendered pictures' folder";
+
+    public const string CommandThumbsNote = "open the rendered pictures' folder as thumbnails";
+
+    /// <summary>Everything in the folder goes, not only what the render tools made (#86).</summary>
+    public const string CommandPurgeNote = "delete everything in the rendered pictures' folder";
+
+    /// <summary>Bare <c>/render</c>, or a word it does not know.</summary>
+    public const string CommandUsage = "Usage: /render view|thumbs|purge";
+
+    /// <summary>Headless's refusal.</summary>
+    public const string CommandNeedsScreen = "/render needs the screen: its windows and the purge's question are the interactive app's.";
+
     public const string PictureDescription =
         "Draws a picture and saves it as a PNG in the user's images folder (the result gives its full path): a diagram from Mermaid text (flowchart, sequence, class, state, " +
         "timeline, mind map, gantt, pie…), or your own SVG or HTML (a poster, card, logo, icon, or anything with text laid out). Give exactly one " +
         "of mermaid, svg or html. Scripts don't run and nothing is fetched from the web: inline everything, and use pictures only from the " +
-        "working directory by name. The picture comes back so you can look at it and fix it. This is the way to draw: never write a script for it.";
+        "working directory by name, or saved pictures by their full path. The picture comes back so you can look at it and fix it. This is the way to draw: never write a script for it.";
 
     public const string ChartDescription =
         "Draws a bar, line or pie chart from a table and saves it as a PNG in the user's images folder (the result gives its full path): data (CSV text, or a JSON array of objects or of arrays) " +
-        "or from (a .csv, .tsv or .json file there; save a database query to one first with the query tool's to). x names the label column, y " +
+        "or from (a .csv, .tsv or .json file in the working directory; save a database query to one first with the query tool's to). x names the label column, y " +
         "the number columns, one series each. The chart comes back so you can look at it. This is the way to chart: never write a script for it.";
 
     public const string CollageDescription =
@@ -135,7 +150,7 @@ public static class RenderText
 
     /// <summary>
     /// The files a collage left out, grouped by reason, each group's first <see cref="ListShown"/> names then "and N more" (2026-11-17, #13,
-    /// #77, #134): " Skipped, not a picture: a.txt, b.doc; an earlier collage: collage.jpg."
+    /// #77, #134): " Skipped, not a picture: a.txt, b.doc; an earlier collage: collage-20261128-143012.jpg."
     /// </summary>
     public static string Skipped(IReadOnlyList<(string Name, string Reason)> skipped)
     {

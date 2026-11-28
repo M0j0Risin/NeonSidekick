@@ -52,7 +52,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>/pasted view|thumbs|purge</c>; bare or another word is <see cref="PastedCommand.Usage"/>.</summary>
+    /// <summary><c>/pasted view|thumbs|purge</c>; bare or another word is <see cref="ImageText.PastedUsage"/>.</summary>
     private async Task HandlePastedAsync(string args, CancellationToken cancellationToken)
     {
         string? folder = _effective().PastedImagesFolder;
@@ -68,12 +68,12 @@ internal sealed partial class ChatScreen
                 await PurgePictureFolderAsync(folder, PastedFolderLabel, cancellationToken).ConfigureAwait(false);
                 return;
             default:
-                _flow.Error(PastedCommand.Usage);
+                _flow.Error(ImageText.PastedUsage);
                 return;
         }
     }
 
-    /// <summary><c>/render view|thumbs|purge</c> (2026-11-27, the user's pick); bare or another word is <see cref="global::NeonSidekick.Render.RenderCommand.Usage"/>.</summary>
+    /// <summary><c>/render view|thumbs|purge</c> (2026-11-27, the user's pick); bare or another word is <see cref="global::NeonSidekick.Render.RenderText.CommandUsage"/>.</summary>
     private async Task HandleRenderAsync(string args, CancellationToken cancellationToken)
     {
         string? folder = _effective().RenderOutputFolder;
@@ -89,7 +89,7 @@ internal sealed partial class ChatScreen
                 await PurgePictureFolderAsync(folder, RenderFolderLabel, cancellationToken).ConfigureAwait(false);
                 return;
             default:
-                _flow.Error(global::NeonSidekick.Render.RenderCommand.Usage);
+                _flow.Error(global::NeonSidekick.Render.RenderText.CommandUsage);
                 return;
         }
     }

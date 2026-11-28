@@ -146,7 +146,7 @@ internal static unsafe class MacKeychain
             // A found item with no data, or none, is no credential (2026-10-24, review Q10 and K4: secret! threw on it).
             if (secret is not { Length: > 0 })
             {
-                return CredentialResult.Failed(SqlText.EmptyCredential(target));
+                return CredentialResult.EmptyItem(SqlText.EmptyCredential(target));
             }
 
             var mark = CredentialMark.Parse(AttributeOf(item, KeychainNative.CommentAttribute));

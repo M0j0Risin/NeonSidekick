@@ -55,7 +55,4 @@ internal sealed partial class SettingsMenu
         parts.Add(c.DetailWord);
         return string.Join(" · ", parts);
     }
-
-    /// <summary>The status line after an edit row opened an admin family's file. Pinned.</summary>
-    public static string AdminEditingNotice(string path, string file) => $"Opened {path} in the editor; the tools read {file} at their next call.";
 }

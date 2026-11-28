@@ -182,12 +182,13 @@ public partial class ChatScreenTests
         _browser.Executable = OperatingSystem.IsWindows() ? @"C:\edge\msedge.exe" : "/Applications/Edge.app";
         _chat.Enqueue(FakeChatClient.Call("c1", NeonSidekick.Llm.Tools.RenderPictureTool.ToolName, new Dictionary<string, object?> { ["mermaid"] = "graph TD\nA-->B" }))
             .EnqueueText("Drawn.");
-        string drawn = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder, "diagram.png");
+        string folder = Path.Combine(_settings.ProfileImagesDirectory, AppSettingsData.DefaultRenderOutputFolder);
+        string[] Drawn() => Directory.Exists(folder) ? Directory.GetFiles(folder, "diagram-*.png") : [];   // stamped since 2026-11-28 (#13)
         bool there = false;
         StepsWhenIdle(
             Line("/private"),
             Line("draw a flowchart"),
-            input => { there = File.Exists(drawn); PushLine(input, "/private off"); },
+            input => { there = Drawn().Length == 1; PushLine(input, "/private off"); },
             Line("/exit"));
 
         try
@@ -195,7 +196,7 @@ public partial class ChatScreenTests
             await RunAsync();
 
             Assert.True(there);
-            Assert.False(File.Exists(drawn));
+            Assert.Empty(Drawn());
         }
         finally
         {

@@ -1107,12 +1107,13 @@ public sealed partial class SidekickApp
         // The UNC shares' door first (2026-10-01): open reaches the offered shares too.
         var unc = new Unc.UncAccess(() => Unc.UncConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory).Offered(EffectiveSettings.UncSharesOffered), _time);
         // The printing door before the file tools (2026-10-03): convert_to_pdf makes its PDFs with the web tools' headless browser or Microsoft Print to PDF.
-        var print = new Printing.PrintService(_printSpooler, files, () => EffectiveSettings, _time);
-        var pdf = new Pdf.PdfConverter(_web.Browser, _web.Fetcher, print, files, () => EffectiveSettings, _time);
-        var docx = new Office.DocxConverter(files, _time);
-        // The profile's images folder (2026-10-09): ComfyUI's pictures go there, and the picture tools reach it by full path.
+        // The profile's images folder (2026-10-09): ComfyUI's pictures go there, and the picture tools reach it by full path; before the
+        // printing door and the converters since 2026-11-28 (#29/#74), which read a picture there by its full path too.
         var images = BuildImagesDirectory();
         files.ImagesFolder = () => images.Root;
+        var print = new Printing.PrintService(_printSpooler, files, () => EffectiveSettings, _time, images: images);
+        var pdf = new Pdf.PdfConverter(_web.Browser, _web.Fetcher, print, files, () => EffectiveSettings, _time, images: images);
+        var docx = new Office.DocxConverter(files, _time, images);
         if (privateRun is not null)
         {
             images.Created = privateRun.Conversation.TrackPicture;   // the pictures it made, deleted at its end under delete (2026-11-26)
@@ -1126,10 +1127,10 @@ public sealed partial class SidekickApp
         var pdfReading = new Pdf.PdfReading(_web.Browser, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath));
         // pdf_edit (2026-10-14, the PDF plan's phase 4b): headless too, pdf-lib in the same browser.
         var pdfEditing = new Pdf.PdfEditing(_web.Browser, files, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath), _time);
-        var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx);
+        var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null);
         // The picture tools (2026-10-10): their own group, Image tools the switch.
         var rendering = new Render.PictureRendering(_web.Browser, () => EffectiveSettings.WebBrowserPath);
-        var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering);   // the render tools headless too (2026-11-16, #9)
+        var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time);   // the render tools headless too (2026-11-16, #9)
         // The skills need no console either (2026-09-16); the two settings decide per turn. The skill records (2026-09-30) are the home's.
         using var skillStore = new SkillRecordStore(_settings.StorageDirectory);
         _headlessSkillRecords = new SkillRecords(skillStore, () => SkillRoots.For(_settings, _externalSkills), _time);
@@ -1714,13 +1715,13 @@ public sealed partial class SidekickApp
 
                 if (LineParse(text) is (SlashCommand.Pasted, _))
                 {
-                    await HeadlessLineAsync("[error] " + Images.PastedCommand.NeedsScreen).ConfigureAwait(false);
+                    await HeadlessLineAsync("[error] " + Images.ImageText.PastedNeedsScreen).ConfigureAwait(false);
                     continue;
                 }
 
                 if (LineParse(text) is (SlashCommand.Render, _))
                 {
-                    await HeadlessLineAsync("[error] " + Render.RenderCommand.NeedsScreen).ConfigureAwait(false);
+                    await HeadlessLineAsync("[error] " + Render.RenderText.CommandNeedsScreen).ConfigureAwait(false);
                     continue;
                 }
 
@@ -3330,6 +3331,12 @@ public sealed partial class SidekickApp
             var latest = model is null ? new Dictionary<string, (Bench.BenchResult, DateTimeOffset)>()
                 : level is null ? history.Latest(model) : history.Latest(model, level);
             await HeadlessLineAsync(Bench.BenchText.Listing(latest, model, level)).ConfigureAwait(false);
+            return;
+        }
+
+        if (Bench.BenchText.IsHistoryWord(args))
+        {
+            await HeadlessLineAsync("[error] " + Bench.BenchText.HistoryGone).ConfigureAwait(false);
             return;
         }
 

@@ -617,7 +617,7 @@ internal sealed partial class SettingsMenu
         }
 
         string path = MySqlWizardPath(draft.Global);
-        if (!SaveWizardEntry(MySqlConfigFile.Family, path, MySqlWizardPath(!draft.Global), draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
+        if (!SaveWizardEntry(MySqlConfigFile.Family, path, draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
         {
             return null;
         }

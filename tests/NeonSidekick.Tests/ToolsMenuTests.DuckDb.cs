@@ -148,7 +148,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["notes"], _settings.Current.DuckDbDatabasesOffered);
-        Assert.Contains(SettingsMenu.DuckDbWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("database"), Output);
         Assert.False(File.Exists(DuckDbConfigFile.ProfilePath(_settings.ProfileDirectory)));
     }
 }

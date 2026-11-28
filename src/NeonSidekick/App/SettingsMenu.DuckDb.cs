@@ -115,7 +115,6 @@ internal sealed partial class SettingsMenu
     public const string DuckDbWizardSaveHiddenRow = "Save, hidden from the model until you offer it in DuckDB databases";
     public const string DuckDbWizardTestRow = "Test the database";
     public const string DuckDbWizardPathRequired = "A file is required.";
-    public const string DuckDbWizardCancelledNotice = "No database added.";
 
     public static string DuckDbWizardTestOk(string name, int tables) =>
         $"Opened '{name}' read-only: {Sql.SqlText.Count(tables, "table or view", "tables and views")}.";

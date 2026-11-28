@@ -71,7 +71,7 @@ public static class ComputerText
     /// with no password or an old one. Pinned.
     /// </summary>
     public static string SavedUnticked(string name, string editRow, string menuPath) =>
-        $"'{name}' was saved but is not ticked, since its password was not stored; set it with {editRow} (its Password row) on {menuPath}, then tick it.";
+        $"'{name}' was saved but is not offered, since its password was not stored; set it with {editRow} (its Password row) on {menuPath}, then offer it.";
 
     /// <summary>A name given twice in one file (2026-10-23, the admin review's Q1: <c>UncText.NamedTwice</c>'s rule for every family). Pinned.</summary>
     public const string NamedTwice = "this name is given to more than one entry in the file (names ignore case and spaces), so neither is used; rename or remove one";
@@ -95,9 +95,9 @@ public static class ComputerText
     // ── Picking a computer ───────────────────────────────────────────────────
 
     public static string UnknownComputer(string name, string offered, ComputerFamilyInfo family) =>
-        $"Error: no computer named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in {family.OfferedSetting}" + (offered.Length > 0 ? $"; the ticked ones are: {offered}." : "; none is ticked.");
+        $"Error: no computer named '{Llm.Tools.ArgumentText.Echo(name)}' is offered in {family.OfferedSetting}" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
 
-    public static string ComputerNeeded(string offered) => $"Error: several computers are ticked ({offered}); name one with computer.";
+    public static string ComputerNeeded(string offered) => $"Error: several computers are offered ({offered}); name one with computer.";
 
     public static string NoComputerTicked(ComputerFamilyInfo family) => $"Error: no computer is offered in {family.OfferedSetting} ({family.MenuPath}).";
 

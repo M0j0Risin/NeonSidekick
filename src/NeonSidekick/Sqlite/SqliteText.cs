@@ -122,7 +122,7 @@ public static class SqliteText
 
     /// <summary>A working-directory path that is a database sqlite.json names and the user has not ticked (2026-10-24, review I5). Pinned.</summary>
     public static string UntickedDatabase(string path) =>
-        $"Error: '{path}' is a database the user has named in sqlite.json but not ticked; it is not reached until the user offers it in SQLite databases on /tools › Databases › SQLite";
+        $"Error: '{path}' is a database the user has named in sqlite.json but not offered; it is not reached until the user offers it in SQLite databases on /tools › Databases › SQLite";
 
     /// <summary>A change the file guard refuses (2026-10-24, review A10), its own sentence after. Pinned.</summary>
     public static string WriteGuarded(string database, string why) => $"Error: sqlite_execute may not change {database}: {why.Replace("Error: ", "", StringComparison.Ordinal)}";

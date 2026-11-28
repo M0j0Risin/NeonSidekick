@@ -110,9 +110,9 @@ public static partial class ConnectionsFileEdit
                 Splice(path, bytes, bom + found.Start, bom + found.End, quoted, wide);
                 return null;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
-                return LogText.Excerpt(ex.Message);
+                return ReadProblem(ex);
             }
             finally
             {
@@ -179,9 +179,9 @@ public static partial class ConnectionsFileEdit
                     SpliceAll(path, bytes, splices, wide);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
-                string detail = LogText.Excerpt(ex.Message);
+                string detail = ReadProblem(ex);
                 errors.Clear();
                 for (int i = 0; i < items.Count; i++)
                 {
@@ -234,9 +234,9 @@ public static partial class ConnectionsFileEdit
                 Splice(path, bytes, bom + spot.Start, bom + spot.End, spot.Replace ? quoted : spot.Prefix + Quoted(key) + ": " + quoted + spot.Suffix, wide);
                 return null;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
-                return LogText.Excerpt(ex.Message);
+                return ReadProblem(ex);
             }
             finally
             {
@@ -494,9 +494,9 @@ public static partial class ConnectionsFileEdit
             Splice(path, bytes, bom + spot.Start, bom + spot.End, spot.Replace ? quoted : spot.Prefix + "\"password\": " + quoted + spot.Suffix, wide);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return LogText.Excerpt(ex.Message);
+            return ReadProblem(ex);
         }
     }
 
@@ -505,9 +505,12 @@ public static partial class ConnectionsFileEdit
     /// indented, its password left out by the caller) inserted after the last entry of <c>connections</c> (a comma before
     /// it), inside an empty one, or a whole <c>connections</c> object after the root's brace when the file has none. A
     /// missing file is made with <paramref name="emptyText"/> first. A name already in the file (trimmed, case-insensitive)
-    /// is refused. Null on success, else why not.
+    /// is refused. <paramref name="trailingComment"/> (2026-11-28, the a9235f1e review's #88: a moved or copied entry's own note) goes on the
+    /// entry's last line, after it; a comment the last entry's line ends with stays that entry's (#118/#119: the comma goes before it, the new
+    /// entry after it). Null on success, else why not.
     /// </summary>
-    public static string? AddConnection(string path, string name, string entryJson, string emptyText, string section = DefaultSection, string noun = DefaultNoun)
+    public static string? AddConnection(string path, string name, string entryJson, string emptyText, string section = DefaultSection, string noun = DefaultNoun,
+        string? trailingComment = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -518,7 +521,7 @@ public static partial class ConnectionsFileEdit
             try
             {
                 using var _ = CrossProcess(path);
-                return AddConnectionLocked(path, name.Trim(), entryJson, emptyText, section, noun);
+                return AddConnectionLocked(path, name.Trim(), entryJson, emptyText, section, noun, trailingComment);
             }
             catch (IOException ex)
             {
@@ -531,7 +534,7 @@ public static partial class ConnectionsFileEdit
         }
     }
 
-    private static string? AddConnectionLocked(string path, string name, string entryJson, string emptyText, string section, string noun)
+    private static string? AddConnectionLocked(string path, string name, string entryJson, string emptyText, string section, string noun, string? trailingComment)
     {
         try
         {
@@ -551,22 +554,46 @@ public static partial class ConnectionsFileEdit
             }
 
             string newline = json.IndexOf("\r\n"u8) >= 0 ? "\r\n" : "\n";
+            string tail = trailingComment is { Length: > 0 } note ? " " + note.Trim() : "";
             string entry = "\"" + JsonEncodedText.Encode(name, JavaScriptEncoder.UnsafeRelaxedJsonEscaping) + "\": "
-                + string.Join(newline + "    ", entryJson.ReplaceLineEndings("\n").Split('\n'));
+                + string.Join(newline + "    ", entryJson.ReplaceLineEndings("\n").Split('\n')) + tail;
+            int after = spot.Kind == InsertKind.AfterLast ? spot.EntryAt : spot.End;
+            bool breakFollows = after >= json.Length || json[after] is (byte)'\r' or (byte)'\n';
+            string close = tail.StartsWith(" //", StringComparison.Ordinal) && !breakFollows ? newline + "  " : "";   // a line comment never swallows a brace
+            if (spot.Kind == InsertKind.AfterLast)
+            {
+                var splices = new List<(int Start, int End, string Insert)>();
+                if (spot.EntryAt == spot.Start)
+                {
+                    splices.Add((bom + spot.Start, bom + spot.Start, "," + newline + "    " + entry + close));   // today's one insert, byte for byte
+                }
+                else
+                {
+                    if (!spot.CommaThere)
+                    {
+                        splices.Add((bom + spot.Start, bom + spot.Start, ","));   // the comma before the last entry's note
+                    }
+
+                    splices.Add((bom + spot.EntryAt, bom + spot.EntryAt, newline + "    " + entry + close));   // the entry after it
+                }
+
+                SpliceAll(path, bytes, splices, wide);
+                return null;
+            }
+
             string insert = spot.Kind switch
             {
-                InsertKind.AfterLast => "," + newline + "    " + entry,
                 InsertKind.IntoEmpty => newline + "    " + entry + newline + "  ",
-                InsertKind.IntoEmptyWithComments => newline + "    " + entry,
+                InsertKind.IntoEmptyWithComments => newline + "    " + entry + close,
                 _ => newline + "  \"" + section + "\": {" + newline + "    " + entry + newline + "  }" + (spot.RootHasKeys ? "," : ""),
             };
 
             Splice(path, bytes, bom + spot.Start, bom + spot.End, insert, wide);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return LogText.Excerpt(ex.Message);
+            return ReadProblem(ex);
         }
     }
 
@@ -638,9 +665,9 @@ public static partial class ConnectionsFileEdit
             Splice(path, bytes, bom + spot.Start, bom + spot.End, entry, wide);
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return LogText.Excerpt(ex.Message);
+            return ReadProblem(ex);
         }
     }
 
@@ -684,9 +711,9 @@ public static partial class ConnectionsFileEdit
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // The deserializer says what is wrong with the file.
+            // The deserializer says what is wrong with the file (bytes that aren't UTF-8 too, 2026-11-28, #92).
         }
 
         return repeated;
@@ -719,9 +746,9 @@ public static partial class ConnectionsFileEdit
                 reader.Skip();
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // The deserializer says what is wrong with the file.
+            // The deserializer says what is wrong with the file (bytes that aren't UTF-8 too, 2026-11-28, #92).
         }
 
         return null;
@@ -1049,9 +1076,9 @@ public static partial class ConnectionsFileEdit
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // The deserializer says what is wrong with the file.
+            // The deserializer says what is wrong with the file (bytes that aren't UTF-8 too, 2026-11-28, #92).
         }
 
         return repeated;
@@ -1073,8 +1100,12 @@ public static partial class ConnectionsFileEdit
         NewConnections,
     }
 
-    /// <summary>What <see cref="LocateInsert"/> found: the byte range to replace (empty for a plain insert), how, whether the root has other keys, or why not.</summary>
-    private readonly record struct InsertSpot(int Start, int End, InsertKind Kind, bool RootHasKeys, string? Error);
+    /// <summary>
+    /// What <see cref="LocateInsert"/> found: the byte range to replace (empty for a plain insert), how, whether the root has other keys, or why
+    /// not. For <see cref="InsertKind.AfterLast"/>, <c>EntryAt</c> is where the new entry goes: past the last entry's own note on its line
+    /// (#118/#119), else <c>Start</c>; <c>CommaThere</c> when the last entry's comma already stands before that note.
+    /// </summary>
+    private readonly record struct InsertSpot(int Start, int End, InsertKind Kind, bool RootHasKeys, string? Error, int EntryAt = -1, bool CommaThere = false);
 
     /// <summary>
     /// Where a new <c>connections.&lt;name&gt;</c> goes in <paramref name="json"/>: the refusal when the root is not an object,
@@ -1124,7 +1155,8 @@ public static partial class ConnectionsFileEdit
             int close = (int)reader.TokenStartIndex;
             if (lastEnd >= 0)
             {
-                return new InsertSpot(lastEnd, lastEnd, InsertKind.AfterLast, true, null);
+                var note = TrailingComment(json, lastEnd);
+                return new InsertSpot(lastEnd, lastEnd, InsertKind.AfterLast, true, null, note?.End ?? lastEnd, note?.AfterComma ?? false);
             }
 
             bool blank = true;

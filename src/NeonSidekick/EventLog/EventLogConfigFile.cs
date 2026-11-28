@@ -163,9 +163,9 @@ public sealed class EventLogConfigFile
             twice = ConnectionsFileEdit.RepeatedKeys(json, Section);
             file = JsonSerializer.Deserialize(json, EventLogJsonContext.Default.EventLogConfigFile);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            string detail = LogText.Excerpt(ex.Message);
+            string detail = ConnectionsFileEdit.ReadProblem(ex);   // bytes that aren't UTF-8 said plainly (2026-11-28, #92)
             DiagnosticLog.Warn(EventLogText.Category, SqlText.ConfigProblemLogLine(path, detail));
             return ([], [new SqlConfigProblem(path, EventLogText.UnreadableFile(detail), WholeFile: true)]);
         }

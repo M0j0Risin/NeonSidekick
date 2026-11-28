@@ -522,12 +522,16 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains(SidekickApp.HeadlessNoAssistantReply, output);
     }
 
-    /// <summary>Headless <c>/bench history</c> is gone with the screen's (2026-11-27, the user's ask): an unknown test, needing no server.</summary>
+    /// <summary>
+    /// Headless <c>/bench history</c> is gone with the screen's (2026-11-27, the user's ask): a pointer to where its runs went (2026-11-28,
+    /// #36/#84), in any case and with blanks, needing no server.
+    /// </summary>
     [Fact]
-    public async Task Headless_BenchHistory_IsAnUnknownTest()
+    public async Task Headless_BenchHistory_SaysWhereItWent()
     {
-        string output = await Headless("/bench history\n", exitCode: SidekickApp.HeadlessFailedExitCode);
-        Assert.Contains("[error] " + NeonSidekick.Bench.BenchText.UnknownTest("history"), output);
+        string output = await Headless("/bench history\n/bench  History \n", exitCode: SidekickApp.HeadlessFailedExitCode);
+        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Bench.BenchText.HistoryGone).Length - 1);
+        Assert.DoesNotContain(NeonSidekick.Bench.BenchText.UnknownTest("history"), output);
     }
 
     [Fact]

@@ -1519,16 +1519,16 @@ internal sealed partial class ChatScreen
         _web = web ?? WebAccess.Create(() => Web.NetworkMode.Resolve(_effective()), time);
         _mcp.OpenBrowser = _web.OpenUrl;   // a requested MCP sign-in opens the user's browser (2026-11-21, feature idea #32)
         // The print tools and /print (2026-09-28): the spooler the composition root hands in (none in tests); a model's print waits on the pane under ask.
-        _print = new PrintService(printSpooler ?? NullPrintSpooler.Instance, _files, _effective, _time);
-        _pdf = new PdfConverter(_web.Browser, _web.Fetcher, _print, _files, _effective, _time, botCheck: SolveBotCheckAsync);
-        _docx = new Office.DocxConverter(_files, _time);
+        _print = new PrintService(printSpooler ?? NullPrintSpooler.Instance, _files, _effective, _time, images: _images);
+        _pdf = new PdfConverter(_web.Browser, _web.Fetcher, _print, _files, _effective, _time, botCheck: SolveBotCheckAsync, images: _images);
+        _docx = new Office.DocxConverter(_files, _time, _images);
         // The PDF reader (2026-10-14, the PDF plan): read_pdf's texts cached for the run, the web tools' browser reading them.
         _pdfReading = new PdfReading(_web.Browser, () => _web.Browser.Locate(_effective().WebBrowserPath));
         // The PDF editor (2026-10-14, the PDF plan's phase 4b): pdf_edit and /pdf's edits, pdf-lib in the same browser.
         _pdfEditing = new PdfEditing(_web.Browser, _files, () => _web.Browser.Locate(_effective().WebBrowserPath), _time);
-        _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx);   // one converter for the tool and /docx (review P1-18)
+        _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate);   // one converter for the tool and /docx (review P1-18)
         _rendering = new Render.PictureRendering(_web.Browser, () => _effective().WebBrowserPath);
-        _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering);
+        _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time);
         _timers = new TimerBoard(time, SignalAlert);
         // The timer tone (2026-10-18, the user's ask): a device of its own from the app's playback factory; none in tests by default.
         _tones = new TimerTonePlayer(tonePlayback, time);
@@ -7415,7 +7415,8 @@ internal sealed partial class ChatScreen
     /// <param name="reading">The PDF reader (2026-10-14, the PDF plan's phase 1): adds <c>read_pdf</c> right after <c>read_file</c>; null = without it (the tests that count the rest, as <paramref name="pdf"/>).</param>
     /// <param name="editing">The PDF editor (2026-10-14, the PDF plan's phase 4b): adds <c>pdf_edit</c> last, after <c>convert_to_pdf</c>; null = without it.</param>
     /// <param name="time">The Office converters' clock (2026-10-29): their default names and the files' times; the system's when null.</param>
-    public static IReadOnlyList<AIFunction> FileTools(WorkingDirectory files, Func<bool> isDefault, Action<string> openFile, Func<AppSettingsData> effective, UncAccess? unc = null, PdfConverter? pdf = null, WorkingDirectory? images = null, Func<string, string>? openPicture = null, PdfReading? reading = null, PdfEditing? editing = null, TimeProvider? time = null, Office.DocxConverter? docx = null)
+    public static IReadOnlyList<AIFunction> FileTools(WorkingDirectory files, Func<bool> isDefault, Action<string> openFile, Func<AppSettingsData> effective, UncAccess? unc = null, PdfConverter? pdf = null, WorkingDirectory? images = null, Func<string, string>? openPicture = null, PdfReading? reading = null, PdfEditing? editing = null, TimeProvider? time = null, Office.DocxConverter? docx = null,
+        Func<bool>? isPrivate = null)
     {
         var tools = new List<AIFunction>(19)
         {
@@ -7437,12 +7438,12 @@ internal sealed partial class ChatScreen
             new PatchFileTool(files),
             new CreateDirectoryTool(files),
             new MoveTool(files),
-            new CopyTool(files),
+            new CopyTool(files, images, isPrivate),
             new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null),
             new ZipTool(files),
             new UnzipTool(files),
             new OpenTool(files, openFile, unc, effective, openPicture, images),
-            new ConvertToDocxTool(files, docx ?? new Office.DocxConverter(files, time)),
+            new ConvertToDocxTool(files, docx ?? new Office.DocxConverter(files, time, images)),
             new ConvertToXlsxTool(files, time),
         ]);
 
@@ -7473,7 +7474,9 @@ internal sealed partial class ChatScreen
     /// <param name="splashDirectory">The loaded profile's splash folder, read at each call (2026-10-12); null leaves <c>set_splash_image</c> out.</param>
     /// <param name="rendering">The pictures drawn in the headless browser (2026-11-16, plan sharded-hugging-puppy #9): <c>render_picture</c>,
     /// <c>render_chart</c> and <c>render_collage</c> after <c>image_edit</c>, offered on a turn while a browser is found; null leaves them out.</param>
-    public static IReadOnlyList<AIFunction> ImageTools(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null, Func<string>? splashDirectory = null, Render.PictureRendering? rendering = null)
+    /// <param name="time">The clock the render tools stamp a saved picture's name from (2026-11-28, #13); null is the system's.</param>
+    public static IReadOnlyList<AIFunction> ImageTools(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null, Func<string>? splashDirectory = null, Render.PictureRendering? rendering = null,
+        TimeProvider? time = null)
     {
         if (!ImageCodecs.Available)
         {
@@ -7483,7 +7486,7 @@ internal sealed partial class ChatScreen
         var tools = new List<AIFunction> { new ViewImageTool(files, effective, images), new ImageInfoTool(files, effective, images), new ImageEditTool(files, effective, images) };
         if (rendering is not null)
         {
-            tools.AddRange([new RenderPictureTool(files, rendering, images, effective), new RenderChartTool(files, rendering, images, effective), new RenderCollageTool(files, rendering, images, effective)]);
+            tools.AddRange([new RenderPictureTool(files, rendering, images, effective, time), new RenderChartTool(files, rendering, images, effective, time), new RenderCollageTool(files, rendering, images, effective, time)]);
         }
 
         if (splashDirectory is not null)

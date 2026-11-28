@@ -18,8 +18,8 @@ public static partial class HelpMac
         [SettingsField.DockerEnginePipe] = "The Docker engine's socket, such as /var/run/docker.sock. Empty finds it the way the docker command does.",
         [SettingsField.NetworkCertificateStores] = "Also offers net_certs, which lists your login keychain or the system's trusted roots (subjects, issuers, end dates). Nothing is exported.",
         [SettingsField.EventLogTools] = "Gives the model read-only tools over this Mac's own logs (the unified log, crash reports, install.log) and .logarchive folders in the working directory.",
-        [SettingsField.EventLogComputersOffered] = "What the event log tools may read: local, this Mac's own logs; Enter on it picks its logs and detail. Untick it and they read only .logarchive folders.",
-        [SettingsField.DirectoryDomainsOffered] = "A checklist of the domains the directory tools may read: each domain in both ad.json files. Until you tick one, none is read.",
+        [SettingsField.EventLogComputersOffered] = "What the event log tools may read: local, this Mac's own logs. Enter opens the list; Edit on local picks its logs and detail. Hide it and they read only .logarchive folders.",
+        [SettingsField.DirectoryDomainsOffered] = "The domains the directory tools may read: both ad.json files. Enter edits, tests or deletes one. Until you offer one, none is read.",
         [SettingsField.PdfEngine] = "The PDF maker: auto and browser use Edge, Chrome, Brave or Chromium from Applications; printer isn't available on a Mac. Editing PDFs needs the browser.",
         [SettingsField.WebUiHttpsAddress] = "The https address of a proxy, such as Tailscale Serve's, that /webui offers first. auto and off show none on a Mac. Its link holds the sign-in token, so type only one that reaches this Mac.",
     };

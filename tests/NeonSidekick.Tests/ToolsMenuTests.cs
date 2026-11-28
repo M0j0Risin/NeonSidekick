@@ -788,7 +788,7 @@ public partial class ToolsMenuTests : IDisposable
         {
             await menu.ShowAsync(CancellationToken.None);
 
-            Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
+            Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("connection"), Output);
             Assert.Contains(NeonSidekick.Oracle.OracleText.BadSchemaKey("not a name"), Output);
             Assert.Contains(SettingsMenu.WizardSchemasUnlisted(NeonSidekick.Oracle.OracleText.ConnectFailed("ledger", "ORA-12541: no listener")), Output);
             Assert.Contains(NeonSidekick.Oracle.OracleText.SystemSchema("sys", "schemas"), Output);
@@ -973,8 +973,8 @@ public partial class ToolsMenuTests : IDisposable
         Push(Keys.Enter);                         // read
         Push(Keys.Enter);                         // no description
         Push(Keys.Down, Keys.Down, Keys.Enter);   // Test: refused, but the summary stays
-        Push(Keys.Up, Keys.Enter);                // Save, hidden: back on the list, on + New
-        Push(Keys.Enter);                         // + New again
+        Push(Keys.Up, Keys.Enter);                // Save, hidden: back on the list, on the new entry (2026-11-28, #26: the list follows it)
+        Push(Keys.Home, Keys.Enter);              // + New again
         Push(Keys.Escape);                        // out of the first page: nothing
         Push(Keys.Escape, Keys.Escape);
 
@@ -986,7 +986,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("s3cret", NeonSidekick.Unc.UncSecrets.Resolve(fin).Value);
         Assert.Contains(NeonSidekick.Sql.SqlText.RunAsNeedsDomain("svc"), Output);
         Assert.Contains(NeonSidekick.Unc.UncText.BadAccount("fin", @"CORP\svc"), Output);
-        Assert.Contains(SettingsMenu.UncWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("share"), Output);
         Assert.DoesNotContain("s3cret", Output);
         Assert.Null(_settings.Current.UncSharesOffered);   // saved hidden: nothing offered
     }
@@ -1247,7 +1247,7 @@ public partial class ToolsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("connection"), Output);
         Assert.DoesNotContain(SettingsMenu.SqlWizardNameRequired, Output);
         Assert.False(File.Exists(NeonSidekick.Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory)));
     }
@@ -1291,7 +1291,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains(NeonSidekick.Sql.SqlText.RunAsNeedsDomain("svc"), Output);
         Assert.Contains(SettingsMenu.NewDiscardQuestion("connection"), Output);
         Assert.Contains("Error: could not connect to rep: Login failed for user.", Output);
-        Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("connection"), Output);
         Assert.Equal(Before, File.ReadAllText(path));
     }
 
@@ -1340,7 +1340,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains(NeonSidekick.Sql.SqlText.RunAsNeedsRealm(@"CONTOSO\svc"), Output);
         Assert.Equal(("runas", "svc@ad.example.edu"), (tested?.Auth, tested?.User));
         Assert.Contains("Error: could not connect to rep: Login failed for user.", Output);
-        Assert.Contains(SettingsMenu.SqlWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("connection"), Output);
         Assert.Equal(Before, File.ReadAllText(path));
     }
 

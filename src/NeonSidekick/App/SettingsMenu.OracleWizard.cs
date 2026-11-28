@@ -686,7 +686,7 @@ internal sealed partial class SettingsMenu
         }
 
         string path = OracleWizardPath(draft.Global);
-        if (!SaveWizardEntry(OracleConfigFile.Family, path, OracleWizardPath(!draft.Global), draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
+        if (!SaveWizardEntry(OracleConfigFile.Family, path, draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
         {
             return null;
         }

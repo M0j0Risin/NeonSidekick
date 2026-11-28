@@ -24,9 +24,12 @@ public static class TaskText
     public const string Working = "Reading the scheduled tasks…";
 
     /// <summary>The refusal off Windows. Pinned.</summary>
-    public const string NoneHere = "Error: there are no scheduled tasks to read here.";
+    public const string NoneHere = "Error: " + NoneHereSentence;
 
     public const string NoneHereReason = "there are no scheduled tasks to read here";
+
+    /// <summary><see cref="NoneHereReason"/> as a sentence (2026-11-28, #75).</summary>
+    public const string NoneHereSentence = NoneHereReason + ".";
 
     /// <summary>The Task Scheduler's own history log.</summary>
     public const string HistoryLog = "Microsoft-Windows-TaskScheduler/Operational";

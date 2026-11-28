@@ -38,10 +38,13 @@ public static class ServiceText
     public const string Working = "Reading the services…";
 
     /// <summary>The refusal off Windows (the house rule: say what is missing here). Pinned.</summary>
-    public const string NoneHere = "Error: there are no services to read here.";
+    public const string NoneHere = "Error: " + NoneHereSentence;
 
     /// <summary>Why the group is not offered off Windows. Pinned.</summary>
     public const string NoneHereReason = "there are no services to read here";
+
+    /// <summary><see cref="NoneHereReason"/> as a sentence (2026-11-28, #75).</summary>
+    public const string NoneHereSentence = NoneHereReason + ".";
 
     /// <summary>The transcript's note for a services tool's result: its first line.</summary>
     public static string Note(string result)

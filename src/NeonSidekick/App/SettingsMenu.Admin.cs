@@ -64,7 +64,7 @@ internal sealed partial class SettingsMenu
             SettingsField.TaskWrites => OnOff(data.TaskWrites),
             SettingsField.TaskComputersOffered => ComputersOfferedValue(data.TaskComputersOffered, TaskConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,
             SettingsField.DirectoryTools => OnOff(data.DirectoryTools),
-            SettingsField.DirectoryDomainsOffered => DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), DomainJoin.Current is not null) + OfferedSuffix,
+            SettingsField.DirectoryDomainsOffered => DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), IsJoined(DomainJoin.Current)) + OfferedSuffix,
             _ => "",
         };
     }

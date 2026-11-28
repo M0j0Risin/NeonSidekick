@@ -12,10 +12,11 @@ namespace NeonSidekick.Llm.Tools;
 /// so camera stills and screen captures can go in. Each is fitted to its tile first (<see cref="ImageFile.TryLoad(byte[], string, out ImageAttachment?, out ImageLoadFailure, bool, int)"/>)
 /// so the page stays small; a file that is no picture, too large or unreadable is skipped and named with its reason (2026-11-17, the
 /// admin-themes-render review's #13, #77). A folder gives its first <see cref="CollageHtml.MaxPictures"/> pictures in natural name order
-/// (#102, #137), never this tool's own earlier unnamed collages (#125). Saved as a JPEG (<c>collage.jpg</c>) in the images folder's render folder,
+/// (#102, #137), never this tool's own earlier unnamed collages (#125). Saved as a JPEG (<c>collage-20261128-143012.jpg</c>) in the images folder's render folder,
 /// or a PNG with <c>format: png</c> (2026-11-27: <c>to</c> ending in <c>.png</c> until then).
 /// </summary>
-public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
+public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null, TimeProvider? time = null)
+    : RenderTool(files, images, rendering, effective, time)
 {
     public const string ToolName = "render_collage";
 
@@ -33,12 +34,12 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
 
     public const int MaxColumns = 12;
 
-    /// <summary>The stem an unnamed collage is saved under (<c>collage.jpg</c>, <c>collage-2.jpg</c>…).</summary>
+    /// <summary>The kind an unnamed collage is saved under (<c>collage-20261128-143012.jpg</c>; <c>collage.jpg</c>, <c>collage-2.jpg</c>… before 2026-11-28).</summary>
     public const string Stem = "collage";
 
     private static readonly string[] Extensions = [".jpg", ".jpeg", ".png"];
 
-    /// <summary>The <c>format</c> choices (2026-11-27): <c>jpg</c> the default.</summary>
+    /// <summary>The <c>format</c> choices (2026-11-27): <c>jpg</c> the default; <c>jpeg</c> is read as <c>jpg</c> (2026-11-28, #42).</summary>
     private static readonly string[] Formats = ["jpg", "png"];
 
     private static readonly JsonElement Schema = ToolSchema.Parse(
@@ -103,6 +104,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
         }
 
         string formatWord = ToolArguments.ReadString(arguments, FormatArgument).Trim().ToLowerInvariant();
+        formatWord = formatWord == "jpeg" ? "jpg" : formatWord;
         if (formatWord.Length > 0 && Array.IndexOf(Formats, formatWord) < 0)
         {
             return RenderText.BadChoice(FormatArgument, formatWord, Formats);
@@ -230,8 +232,9 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
         {
             string here = Path.TrimEndingDirectorySeparator(full);
             var rule = CaseRule.Comparison(root.Root);
+            // The render folder whichever root listed it (2026-11-28, #30): a full path into the images folder lists through it too.
             top = (ReferenceEquals(root, Files) && string.Equals(here, Path.TrimEndingDirectorySeparator(root.Root), rule))
-                || (ReferenceEquals(root, SaveRoot) && root.Resolve(RenderFolder, forWrite: false, out string render) == FileOutcome.Ok
+                || (SaveRoot.Resolve(RenderFolder, forWrite: false, out string render) == FileOutcome.Ok
                     && string.Equals(here, Path.TrimEndingDirectorySeparator(render), rule));
         }
 
@@ -261,7 +264,10 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             earlier);
     }
 
-    /// <summary>Whether <paramref name="name"/> is one an unnamed collage is saved under: <c>collage</c> or <c>collage-N</c>, as .jpg, .jpeg or .png.</summary>
+    /// <summary>
+    /// Whether <paramref name="name"/> is one an unnamed collage is saved under, as .jpg, .jpeg or .png: <c>collage</c>, or <c>collage-</c>
+    /// followed by digits and dashes (<c>collage-20261128-143012</c>, <c>collage-20261128-143012-2</c>, and the older <c>collage-2</c>).
+    /// </summary>
     public static bool IsEarlierCollage(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -278,6 +284,6 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
         }
 
         return stem.Length > Stem.Length + 1 && stem.StartsWith(Stem + "-", StringComparison.OrdinalIgnoreCase)
-            && stem[(Stem.Length + 1)..].All(char.IsAsciiDigit);
+            && stem[(Stem.Length + 1)..] is var rest && rest.All(c => char.IsAsciiDigit(c) || c == '-') && char.IsAsciiDigit(rest[0]) && char.IsAsciiDigit(rest[^1]);
     }
 }

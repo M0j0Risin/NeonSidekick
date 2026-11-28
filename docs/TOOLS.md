@@ -22,7 +22,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 
 ## Where tools are offered
 
-* **A group appears only when it can work:** Obsidian needs a vault, the databases and UNC a connection or share you ticked, Home Assistant its URL and key, ComfyUI its URL and a workflow.
+* **A group appears only when it can work:** Obsidian needs a vault, the databases and UNC a connection or share you offered, Home Assistant its URL and key, ComfyUI its URL and a workflow.
 * **Headless** leaves some tools out, and refuses anything that would stop to ask you unless `--allow` names it: [Before you start](HEADLESS.md#before-you-start).
 * **Plan mode** ([COMMANDS.md](COMMANDS.md#plan-mode)) keeps the reading tools, `ask_user`, `camera_capture`, the screen tools and `neon_advisor`, and adds `present_plan`. `gitlib_tag`, `gitlib_branch` and `gitlib_stash` stay for listing only. It drops the MCP tools but `mcp_read`, and every tool that changes or starts something (`start_timer`, `open`, `process`, `image_edit`…).
 * **Code audit** ([COMMANDS.md](COMMANDS.md#code-audit)) keeps the file, picture, PDF and git reads, `neon_advisor`, `neon_help`, `get_current_time`, `load_skill`, `recall_memory` and `ask_user`, and adds `present_audit`. The web's reads join under *Code audit web research*; an advisor in a pass gets the same set.
@@ -261,7 +261,8 @@ The render tools draw in a headless Edge, Chrome or Brave (or the one *Web brows
 
 * **Safe by design:** the model's SVG and HTML run no script and fetch nothing; the browser has no network. Mermaid, shipped inside the app, runs in its strict mode, so web icons (`fa:`) don't draw.
 * **Pictures in a page** come only from the working directory (`<img src="photo.jpg">`) or, by full path, the profile's `images` folder. Any not found or over the size budget are named in the answer.
-* **Output:** `diagram.png`, `picture.png`, `chart.png` or `collage.jpg` under a free name in the profile's `images` folder, in *Render output folder* (`render`); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back.
+* **Output:** `diagram-<date>-<time>.png` (or `picture-`, `chart-`, `collage-…jpg`) in *Render output folder* ([SETTINGS](SETTINGS.md#image)); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back.
+* **Using them:** copy, `print_file`, `convert_to_pdf` and `convert_to_docx` take a saved picture by its full path; copy doesn't in a private conversation.
 * **Limits:** at most 4,096 pixels a side (a taller or wider page is cut, and the answer says so); a chart takes 1,000 rows and 12 series, a pie 12 slices (the rest as Other).
 * **Collages** skip a file that isn't a picture, can't be read or is too large, and say why. A folder of more than 48 gives its first 48 in name order.
 
@@ -614,7 +615,7 @@ Under *Event log tools*. **Read-only:** what Windows recorded (a crash, a failed
 **The admin files** (`eventlog.json`, `services.json`, `tasks.json`, `ad.json`):
 
 * **An unknown key** (a typo such as `controlAction`) leaves the entry unused, its problem naming the key meant; one beside `computers` (`domains`) is listed and ignored. A name given twice (case and spaces aside) uses neither entry; a key given twice leaves it unused.
-* **A profile's entry that can't be used** hides the home file's entry of that name, so a broken lock-down never falls back to a wider one. A tick whose entry is gone is dropped once the files read cleanly.
+* **A profile's entry that can't be used** hides the home file's entry of that name, so a broken lock-down never falls back to a wider one. An offer whose entry is gone is dropped once the files read cleanly.
 * **A refused `runas` password is held** for every family: not tried again this run (repeated tries can lock the account) until it's set again. A locked, disabled or expired account isn't held, so an unlock works at once.
 * **A computer that stops answering** is refused for a while. A change can be stopped while it connects; once it begins, it is waited out.
 
@@ -646,13 +647,13 @@ The same four tools read the Mac's own logs: the unified log and the report file
 
 ### Services
 
-Under *Service tools*. Windows only ([MAC.md](MAC.md#what-works)). The model reads the services on the app's computer and the computers you tick. With *Service writes* it may start, stop or restart one, or change how it starts, asking you each time.
+Under *Service tools*. Windows only ([MAC.md](MAC.md#what-works)). The model reads the services on the app's computer and the computers you offer. With *Service writes* it may start, stop or restart one, or change how it starts, asking you each time.
 
 | Tool | Arguments | What it does |
 |---|---|---|
 | `service_list` | `computer?, state?, start?, filter?, drivers?, limit?, offset?` | A line per service: name, display name, state, process, a failure's exit code. `state` is `running`, `stopped` or `failed`; `start` is `automatic`, `delayed`, `manual` or `disabled`. |
 | `service_info` | `name, computer?` | One service whole: state, start type, account, program, recovery actions, what it depends on and what depends on it. |
-| `service_control` | `name, action, computer?` | `start`, `stop` or `restart`, after your yes; only the actions every ticked readwrite computer allows. |
+| `service_control` | `name, action, computer?` | `start`, `stop` or `restart`, after your yes; only the actions every offered readwrite computer allows. |
 | `service_start_type` | `name, start_type, computer?` | `automatic`, `delayed`, `manual` or `disabled`, after your yes. Off in a new profile's Offered tab. |
 
 * **A change passes these checks in order**, the first failure being the answer:
@@ -688,7 +689,7 @@ The keys of `services.json` and `tasks.json`:
 
 ### Scheduled tasks
 
-Under *Task tools*. Windows only ([MAC.md](MAC.md#what-works)). The model reads the scheduled tasks on the app's computer and the computers you tick. With *Task writes* it may run, end, enable or disable one, asking you each time.
+Under *Task tools*. Windows only ([MAC.md](MAC.md#what-works)). The model reads the scheduled tasks on the app's computer and the computers you offer. With *Task writes* it may run, end, enable or disable one, asking you each time.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -703,7 +704,7 @@ Under *Task tools*. Windows only ([MAC.md](MAC.md#what-works)). The model reads 
 
 ### Active Directory
 
-Under *Directory tools*. **Read-only:** the app's directory client holds no call that writes. The model looks up users, groups, computers and OUs in the domains you tick, and finds locked, expiring, stale and privileged accounts.
+Under *Directory tools*. **Read-only:** the app's directory client holds no call that writes. The model looks up users, groups, computers and OUs in the domains you offer, and finds locked, expiring, stale and privileged accounts.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -742,7 +743,7 @@ Under *Directory tools*. **Read-only:** the app's directory client holds no call
 * **`redacted`** (the default) also leaves out phones, addresses, employee numbers and home folders, and refuses `office`; `full` is the main chat's alone.
   * Its free-text fields are redacted and matched here, never on the server: a search reads up to 5,000 objects and says how many, with a `next:` (`scan_from`) to go on.
 
-**Domains:** `domain` takes a ticked entry's name or its DNS name; left out, `current` when ticked, else the only one. **`current`** is the domain the app's computer is joined to, if any (built in, as you, Kerberos). Other domains go in `ad.json`:
+**Domains:** `domain` takes an offered entry's name or its DNS name; left out, `current` when offered, else the only one. **`current`** is the domain the app's computer is joined to, if any (built in, as you, Kerberos). Other domains go in `ad.json`:
 
 ```json
 {
@@ -825,10 +826,12 @@ With *File tools* and `convert_to_xlsx` on, each `*_query` takes `to` and writes
 #### Managing connections
 
 * **The file:** `sql.json`, `mysql.json`, `sqlite.json`, `duckdb.json`, `postgres.json` or `oracle.json`. The home's (`%USERPROFILE%\.neonsidekick\configs\`, `~/.neonsidekick/configs/` on a Mac) serves every profile; the profile's (`…\profiles\<profile>\configs\`) wins a name clash. Comments and trailing commas are allowed.
-* **The list:** *… connections* (*SQLite/DuckDB databases*) shows both files' entries, refused ones under **Skipped**. Space offers one: **nothing is offered until you do**. **+ New** adds one; Enter opens Edit, Test, Duplicate, Rename, Move, Open the file and Delete.
+* **The list:** *… connections* (*SQLite/DuckDB databases*) shows both files' entries, refused ones under **Skipped**. **Nothing is offered until you offer it** ([keys](INTERFACE.md#pane-keys)).
+* **Actions:** **+ New** adds one; Enter opens Edit, Test, Offer or Hide, Duplicate, Rename, Move, Open the file and Delete.
 * **Edit** is the wizard. Its test writes nothing: it signs in, warns when the account could change data, and names what else it could reach. Its Password row changes a password.
-* **Delete** takes the entry out of its file, comments kept. Its password in Credential Manager (the Keychain on a Mac) goes too, unless another entry in any profile signs in with it; a custom `credential` always stays.
-* **Built in:** `local` (and the directory's `current`) can be offered and tested, never deleted, renamed, moved or duplicated.
+* **Delete** takes the entry out of its file, comments kept. Its password in Credential Manager (the Keychain on a Mac) goes too, unless another entry in any profile signs in with it; a `credential` you named always stays.
+* **A shared password:** a new or renamed entry whose stored password another entry already uses shares it. The app says so and writes no password over it.
+* **Built in:** `local` can be offered, edited and tested; `current` offered and tested. Neither is renamed, moved or copied; a file entry named `local` can be deleted, and the built-in returns.
 * **Every server family's entry** also takes **`connectTimeoutSeconds`** (1–120, default 15), **`access`** (`read`, the default, or `readwrite`), **`passwordStore`** (`file` or `credman`) and **`description`** (for the model).
 * **Passwords:** `passwordStore` `file` (default) encrypts a password typed into the file in place, for your Windows account, at the next read; `credman` keeps it in Windows Credential Manager as `NeonSidekick/<family>/<connection_name>` (`sql`, `mysql`, `postgres`, `oracle`). On a Mac both use the Keychain ([What differs](MAC.md#what-differs)).
   * A password the app saved goes only to its host: change the host by hand and the connection is refused until you set it again in Edit's Password row. A custom `credential`, which entries may share, isn't tied to a host; it must start `NeonSidekick/<family>/`, else it's listed as a problem and not offered.

@@ -25,7 +25,6 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class SettingsMenu
 {
-
     /// <summary>The notice when an edit is cancelled from its summary. Pinned.</summary>
     public const string ConnectionWizardUnchangedNotice = "Nothing changed.";
 
@@ -97,11 +96,11 @@ internal sealed partial class SettingsMenu
         var use = TargetInUseAnywhere(oldTarget);
         if (use.Free)
         {
-            WindowsCredentials.DeleteGeneric(oldTarget);
+            ForgetCredential(oldTarget);   // a failed remove is said (2026-11-28, #21/#98)
         }
         else
         {
-            Sink.Notice(ConnectionPasswordKeptNotice(oldTarget, use.Unreadable));
+            Sink.Notice(ConnectionPasswordKeptNotice(oldTarget, use.Unreadable, use.Reason));
         }
     }
 
@@ -121,12 +120,14 @@ internal sealed partial class SettingsMenu
     /// The database wizards' one save (2026-10-24, the database review's B13): the entry and its password in one write — a <c>file</c> store's
     /// password sealed first and spliced in with the entry, a <c>credman</c> one written to the store before the entry, so a failed step leaves
     /// the old entry and its password as they were (an edit replaced the entry without its password, then a failed password save left it with
-    /// none). Then the old credential of a rename let go (unless another entry in either file still reads it, N12). False when nothing was
-    /// written; each step's notice or error said. <paramref name="passwordOnly"/> (<see cref="WizardPasswordOnly"/>, 2026-11-26): the
-    /// password alone to its store (<see cref="ConnectionFamily{TConfig, TNamed}.Save"/>: the <c>password</c> token, or the credential), the
-    /// entry untouched; the target is unchanged, so no old credential is let go.
+    /// none). Then the old credential of a rename let go (unless another entry of any family, in any profile's file or the home's, still
+    /// reads it: <see cref="TargetInUseAnywhere"/>, N12). A new default target another entry already signs in with is shared: no password is
+    /// written there, said (2026-11-28, the a9235f1e review's #15/#76, the user's call), and a file that can't be read to tell refuses the save
+    /// before anything is written (#6). False when nothing was written; each step's notice or error said. <paramref name="passwordOnly"/>
+    /// (<see cref="WizardPasswordOnly"/>, 2026-11-26): the password alone to its store (<see cref="ConnectionFamily{TConfig, TNamed}.Save"/>:
+    /// the <c>password</c> token, or the credential), the entry untouched; the target is unchanged, so no old credential is let go.
     /// </summary>
-    private bool SaveWizardEntry<TConfig, TNamed>(ConnectionFamily<TConfig, TNamed> family, string path, string otherPath, string? original, string name, TConfig config, string password, string? originalTarget,
+    private bool SaveWizardEntry<TConfig, TNamed>(ConnectionFamily<TConfig, TNamed> family, string path, string? original, string name, TConfig config, string password, string? originalTarget,
         bool passwordOnly = false)
         where TConfig : class, ISignInConfig
         where TNamed : class, INamedConnection<TConfig>
@@ -144,11 +145,23 @@ internal sealed partial class SettingsMenu
             return true;
         }
 
+        string? nextDefault = config.NeedsPassword && config.InCredentialManager && string.IsNullOrWhiteSpace(config.Credential) ? config.CredentialTarget(name) : null;
+        var share = ConnectionShareCheck(nextDefault, originalTarget, original is { } self ? (path, self) : null);
+        if (share.Refusal is { } refusal)
+        {
+            Sink.Error(WizardSaveFailed(original, name, refusal));
+            return false;
+        }
+
         string? sealedPassword = null;
         string? storeNotice = null;
         if (config.NeedsPassword)
         {
-            if (config.InCredentialManager)
+            if (share.Shared)
+            {
+                storeNotice = ConnectionPasswordSharedNotice(name, nextDefault!, typed: password.Length > 0);
+            }
+            else if (config.InCredentialManager)
             {
                 var (saved, notice) = family.Save(family.Named(name, config, path), password);
                 if (!saved)
@@ -270,7 +283,11 @@ internal sealed partial class SettingsMenu
                 return WizardLeave.Kept;
             }
 
-            Sink.Notice(ConnectionNoneAddedNotice(noun));   // the wizard's own constant until 2026-11-27; the list says it for a first page's ESC
+            if (!Gone())
+            {
+                Sink.Notice(ConnectionNoneAddedNotice(noun));   // the wizard's own constant until 2026-11-27; quiet when the pane was dismissed (#120)
+            }
+
             return WizardLeave.Left;
         }
 

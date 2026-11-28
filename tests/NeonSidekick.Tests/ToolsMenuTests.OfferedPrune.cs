@@ -85,7 +85,10 @@ public partial class ToolsMenuTests
         await AssertDroppedAsItOpensAsync(SettingsField.ComfyWorkflowsOffered, (d, v) => d.ComfyWorkflowsOffered = v, d => d.ComfyWorkflowsOffered, () => OpenImagesRow(3), "pony-txt2img");
     }
 
-    /// <summary>A broken entry's name keeps its tick through the opening and through a save; the gone one goes.</summary>
+    /// <summary>
+    /// A broken entry keeps every offer through the opening and through a save (2026-11-28, the a9235f1e review's #19/#77: the list prunes as
+    /// the turns do, only when both files read clean), the gone name too.
+    /// </summary>
     [Fact]
     public async Task TheSqlOffered_KeepsABrokenEntrysName()
     {
@@ -98,8 +101,8 @@ public partial class ToolsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["aw", "broken"], _settings.Current.SqlConnectionsOffered);
-        Assert.Contains(SettingsMenu.StaleDroppedNotice(SettingsField.SqlConnectionsOffered, ["gone"]), Output);
+        Assert.Equal(["aw", "gone", "broken"], _settings.Current.SqlConnectionsOffered);
+        Assert.DoesNotContain(SettingsMenu.StaleDroppedNotice(SettingsField.SqlConnectionsOffered, ["gone"]), Output);
     }
 
     /// <summary>A profile file that cannot be read hides its names, so nothing is dropped while it is broken.</summary>

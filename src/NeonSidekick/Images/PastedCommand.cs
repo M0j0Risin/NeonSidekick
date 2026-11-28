@@ -13,19 +13,13 @@ public static class PastedCommand
     /// <summary>The command's word.</summary>
     public const string Word = "/pasted";
 
-    /// <summary>The argument list's words and notes. Pinned.</summary>
+    /// <summary>The argument list's words and notes (the notes in <see cref="ImageText"/>, 2026-11-28, the a9235f1e review's #20).</summary>
     public static readonly IReadOnlyList<CompletionItem> Words =
     [
-        new(PictureFolderCommand.ViewWord, "open the picture viewer on the pasted pictures' folder"),
-        new(PictureFolderCommand.ThumbsWord, "open the pasted pictures' folder as thumbnails"),
-        new(PictureFolderCommand.PurgeWord, "delete every pasted picture saved there"),
+        new(PictureFolderCommand.ViewWord, ImageText.PastedViewNote),
+        new(PictureFolderCommand.ThumbsWord, ImageText.PastedThumbsNote),
+        new(PictureFolderCommand.PurgeWord, ImageText.PastedPurgeNote),
     ];
-
-    /// <summary>Bare <c>/pasted</c>, or a word it does not know. Pinned.</summary>
-    public const string Usage = "Usage: /pasted view|thumbs|purge";
-
-    /// <summary>Headless's refusal. Pinned.</summary>
-    public const string NeedsScreen = "/pasted needs the screen: its windows and the purge's question are the interactive app's.";
 
     public static PictureFolderVerb Parse(string args) => PictureFolderCommand.Parse(args);
 

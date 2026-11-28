@@ -15,7 +15,6 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed record ComputerWizardSpec<TConfig>(
     ComputerFamily<TConfig> Family,
-    SettingsField AddField,
     SettingsField OfferedField,
     Func<AppSettingsData, List<string>?> Offered,
     Action<AppSettingsData, List<string>> SetOffered,
@@ -79,10 +78,9 @@ internal sealed partial class SettingsMenu
     public const string ComputerWizardDetailQuestion = "What the main chat's model reads here (the bots and advisors always read redacted).";
     public const string ComputerWizardDescriptionQuestion = "What the computer is, in your words (optional): the model reads it to pick one.";
     public const string ComputerWizardSummaryCaption = "Check the computer: Test reads it under its account without saving; Enter on a row below changes it.";
-    public const string ComputerWizardSaveHiddenRow = "Save, hidden from the model until you tick it";
+    public const string ComputerWizardSaveHiddenRow = "Save, hidden from the model until you offer it";
     public const string ComputerWizardTestRow = "Test the computer";
     public const string ComputerWizardHostRequired = "A host is required.";
-    public const string ComputerWizardCancelledNotice = "No computer added.";
     public const string ComputerWizardLocalRow = "local  (this PC, built in)";
 
     public static readonly IReadOnlyList<string> ComputerWizardAuthRows = ["windows  as you (no password)", "runas    as another Windows account"];
@@ -97,23 +95,23 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The services' wizard spec.</summary>
     private ComputerWizardSpec<ServiceComputerConfig> ServiceWizard => new(
-        ServiceConfigFile.Family, SettingsField.ServiceComputersOffered, SettingsField.ServiceComputersOffered,
+        ServiceConfigFile.Family, SettingsField.ServiceComputersOffered,
         d => d.ServiceComputersOffered, (d, next) => d.ServiceComputersOffered = next, ServiceJsonContext.Default.ServiceComputerConfig,
         "Services", "The services visible here, joined by commas (* matches any characters, e.g. MSSQL*); empty for all.", c => c.Services, (c, v) => c.Services = v,
         ComputerWizardControlQuestion,
         "Protected", "Services never stopped, restarted or retyped here, over the app's own list, joined by commas; empty for the app's alone.",
         c => c.Protected, (c, v) => c.Protected = v, null, null,
-        TestServiceComputer, ServiceText.NoneHere.Replace("Error: ", "", StringComparison.Ordinal));
+        TestServiceComputer, ServiceText.NoneHereSentence);
 
     /// <summary>The tasks' wizard spec.</summary>
     private ComputerWizardSpec<TaskComputerConfig> TaskWizard => new(
-        TaskConfigFile.Family, SettingsField.TaskComputersOffered, SettingsField.TaskComputersOffered,
+        TaskConfigFile.Family, SettingsField.TaskComputersOffered,
         d => d.TaskComputersOffered, (d, next) => d.TaskComputersOffered = next, TaskJsonContext.Default.TaskComputerConfig,
         "Folders", "The folders visible here, joined by commas (\\ the root, \\Backup\\* a folder's tasks); empty for all.", c => c.Folders, (c, v) => c.Folders = v,
         "The task paths that may be changed, joined by commas (\\Backup\\*; Windows' own only by a pattern starting \\Microsoft\\); empty for nothing.",
         "Privileged", "Whether run and end may reach a task that runs as SYSTEM, a service account, a group or with highest privileges.",
         null, null, c => c.AllowsPrivileged, (c, v) => c.Privileged = v ? true : null,
-        TestTaskComputer, TaskText.NoneHere.Replace("Error: ", "", StringComparison.Ordinal));
+        TestTaskComputer, TaskText.NoneHereSentence);
 
     /// <summary>What the wizard has so far.</summary>
     private sealed class ComputerDraft<TConfig> where TConfig : ComputerConfig, new()
@@ -135,6 +133,9 @@ internal sealed partial class SettingsMenu
 
         public bool IsLocal => string.Equals(Name, ComputerConfig.LocalName, StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>The built-in <c>local</c> no file holds yet (2026-11-28, #66), as the event log draft's.</summary>
+        public bool BuiltIn { get; init; }
+
         public TConfig Config { get; init; } = new();
     }
 
@@ -148,7 +149,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>Whether an edit has changes Save would write (2026-11-26, the unsaved-changes question), a typed password among them. A new entry never is.</summary>
     private static bool ComputerWizardDirty<TConfig>(ComputerWizardSpec<TConfig> spec, ComputerDraft<TConfig> draft) where TConfig : ComputerConfig, new() =>
-        draft.Original is not null && (!string.Equals(ComputerWizardStamp(spec, draft), draft.Opened, StringComparison.Ordinal) || (!draft.PasswordKept && draft.Password.Length > 0));
+        (draft.Original is not null || draft.BuiltIn) && (!string.Equals(ComputerWizardStamp(spec, draft), draft.Opened, StringComparison.Ordinal) || (!draft.PasswordKept && draft.Password.Length > 0));
 
     private string ComputerWizardPath<TConfig>(ComputerWizardSpec<TConfig> spec, bool global) where TConfig : ComputerConfig, new() =>
         global ? spec.Family.GlobalPath(_settings.StorageDirectory) : spec.Family.ProfilePath(_settings.ProfileDirectory);
@@ -542,7 +543,7 @@ internal sealed partial class SettingsMenu
 
     private Task<int?> ComputerWizardPickAsync<TConfig>(ComputerWizardSpec<TConfig> spec, string question, IReadOnlyList<string> choices, int cursor, CancellationToken cancellationToken) where TConfig : ComputerConfig, new()
     {
-        var page = new MenuPage(Crumb(FieldName(spec.AddField)), choices.Select(Markup.Escape).ToList(), PickKeys) { Caption = question };
+        var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), choices.Select(Markup.Escape).ToList(), PickKeys) { Caption = question };
         if (!_pane.Enabled)
         {
             Flow.Notice(question);
@@ -559,7 +560,7 @@ internal sealed partial class SettingsMenu
             InputResult result;
             if (_pane.Enabled)
             {
-                var page = new MenuPage(Crumb(FieldName(spec.AddField)), ComputerWizardRows(spec, draft), EditKeys) { Caption = question };
+                var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), ComputerWizardRows(spec, draft), EditKeys) { Caption = question };
                 result = await _pane.EditAsync(page, (int)step, _input, initial, allowEmpty, cancellationToken, mask).ConfigureAwait(false);
             }
             else
@@ -601,7 +602,7 @@ internal sealed partial class SettingsMenu
             }
 
             var rows = ruled.Rows;
-            var page = new MenuPage(Crumb(FieldName(spec.AddField)), rows, PickKeys) { Headings = ruled.Headings, Caption = ComputerWizardSummaryCaption };
+            var page = new MenuPage(Crumb(FieldName(spec.OfferedField)), rows, PickKeys) { Headings = ruled.Headings, Caption = ComputerWizardSummaryCaption };
             if (!_pane.Enabled)
             {
                 Flow.Notice(ComputerWizardSummaryCaption);
@@ -609,7 +610,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original ?? (draft.BuiltIn ? draft.Name : null), ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -644,7 +645,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original ?? (draft.BuiltIn ? draft.Name : null), ComputerWizardDirty(spec, draft), "computer", () => ComputerWizardSave(spec, draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;
@@ -744,6 +745,16 @@ internal sealed partial class SettingsMenu
                 () => ApplyOfferedAfterSave(spec.OfferedField, ComputerCatalog<TConfig>.OfferedNames(spec.Offered(_settings.Current)), draft.Original, draft.Name, offer, spec.SetOffered));
         }
 
+        // A new default target another entry already signs in with is shared, not written over (2026-11-28, #15/#76, the user's call); a
+        // file that can't be read to tell refuses the save before anything is written (#6).
+        string? nextDefault = c.NeedsPassword && c.InCredentialManager && string.IsNullOrWhiteSpace(c.Credential) ? c.CredentialTarget(spec.Family.Info, draft.Name) : null;
+        var share = ConnectionShareCheck(nextDefault, draft.OriginalTarget, draft.Original is { } self ? (path, self) : null);
+        if (share.Refusal is { } refusal)
+        {
+            Sink.Error(draft.Original is null ? SqlText.ConnectionAddFailed(draft.Name, refusal) : SqlText.ConnectionChangeFailed(draft.Name, refusal));
+            return null;
+        }
+
         string? sealedPassword = null;
         if (c.NeedsPassword && !c.InCredentialManager)
         {
@@ -768,6 +779,10 @@ internal sealed partial class SettingsMenu
         if (sealedPassword is not null)
         {
             Sink.Notice(SqlText.PasswordSavedToFile(draft.Name, path));
+        }
+        else if (share.Shared)
+        {
+            Sink.Notice(ConnectionPasswordSharedNotice(draft.Name, nextDefault!, typed: !draft.PasswordKept && draft.Password.Length > 0));
         }
         else if (c.NeedsPassword)
         {

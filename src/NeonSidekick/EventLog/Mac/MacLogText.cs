@@ -48,7 +48,7 @@ public static class MacLogText
     public const string LocalNotTicked = "Error: local is not offered in Event log computers (/tools › Admin › EventLog); only the working directory's .logarchive folders can be read.";
 
     /// <summary><c>eventlog_logs</c>' line for the Mac's own logs while <c>local</c> is unticked.</summary>
-    public const string LocalNotTickedLine = "not offered: local is not offered in Event log computers";
+    public const string LocalNotTickedLine = "not read: local is not offered in Event log computers";
 
     /// <summary><c>eventlog_logs</c>' line for one of the Mac's own logs local's <c>logs</c> list leaves out (2026-10-23, the Mac pass). Pinned.</summary>
     public const string NotInLocalLogsLine = "not offered: local's logs in eventlog.json leave it out";

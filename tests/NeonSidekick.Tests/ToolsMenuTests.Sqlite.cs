@@ -179,7 +179,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["notes"], _settings.Current.SqliteDatabasesOffered);
-        Assert.Contains(SettingsMenu.SqliteWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("database"), Output);
         Assert.False(File.Exists(SqliteConfigFile.ProfilePath(_settings.ProfileDirectory)));
     }
 }

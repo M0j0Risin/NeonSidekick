@@ -42,11 +42,16 @@ public sealed class DocxConverter
     /// </summary>
     internal long PictureBudget { get; set; } = PdfConverter.MaxInlineBytes;
 
-    public DocxConverter(WorkingDirectory files, TimeProvider? time = null)
+    /// <param name="images">The profile's images folder (2026-11-28, the a9235f1e review's #29/#74): a picture named by its full path there goes
+    /// in; null = the working directory alone.</param>
+    public DocxConverter(WorkingDirectory files, TimeProvider? time = null, WorkingDirectory? images = null)
     {
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _time = time ?? TimeProvider.System;
+        _images = images;
     }
+
+    private readonly WorkingDirectory? _images;
 
     /// <summary>Whether <paramref name="path"/> is a source a Word document is made from: Markdown as <c>/print</c> judges it, or <c>.txt</c>.</summary>
     public static bool IsSource(string path) =>
@@ -128,7 +133,7 @@ public sealed class DocxConverter
             try
             {
                 string folder = sourceFull is null ? _files.Root : System.IO.Path.GetDirectoryName(sourceFull)!;
-                var pictures = new SandboxPictures(_files, folder, PictureBudget);
+                var pictures = new SandboxPictures(_files, folder, PictureBudget, _images);
                 var page = new WordPage(request.Paper ?? PdfPaper.Default, request.Landscape);
                 var stats = WordWriter.Write(pending.Stream, document, page, header, title, address => Picture(pictures, address, cancellationToken), _time, cancellationToken);
                 if (pictures.OverBudget)

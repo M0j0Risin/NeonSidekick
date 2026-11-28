@@ -440,10 +440,28 @@ internal sealed partial class ChatScreen
         Guard(DrainPictures, false);
         var jobs = _imagining.Select(j => j.Job).ToList();
         _imagining.Clear();
-        var running = jobs.Where(j => !j.IsCompleted).ToArray();
+        List<Task<string?>> stills;
+        lock (_homeGate)
+        {
+            stills = [.. _homeStills];   // the 📹 chip's stills (2026-11-28, #34), waited on with /imagine's jobs
+        }
+
+        var running = jobs.Where(j => !j.IsCompleted).Cast<Task>().Concat(stills.Where(s => !s.IsCompleted)).ToArray();
         if (running.Length > 0)
         {
             await Task.WhenAny(Task.WhenAll(running), Task.Delay(PicturesStopWait, _time)).ConfigureAwait(false);
+        }
+
+        foreach (var still in stills.Where(s => !s.IsCompleted))
+        {
+            DiagnosticLog.Info(PrivateText.Category, PrivateText.PictureStillRunningLogLine);
+            _ = still.ContinueWith(done =>
+            {
+                if (deleted.Value && done.IsCompletedSuccessfully && done.Result is { Length: > 0 } path)
+                {
+                    _private.Owe(path);
+                }
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
         foreach (var job in jobs.Where(j => !j.IsCompleted))

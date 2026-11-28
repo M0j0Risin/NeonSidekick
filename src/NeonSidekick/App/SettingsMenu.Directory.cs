@@ -19,6 +19,13 @@ internal sealed partial class SettingsMenu
     /// <summary>This PC's joined domain (the screen sets it; null when not joined or off Windows).</summary>
     public Func<string?> JoinedDomain { get; set; } = () => null;
 
+    /// <summary>
+    /// Whether a joined domain was found (2026-11-28, the a9235f1e review's #69: the menu read "joined" as non-null in some places and
+    /// non-empty in others). The one rule for <see cref="JoinedDomain"/> and the static row text's <c>DomainJoin.Current</c>, which can't see
+    /// the instance seam: threading it through every caller of the static <c>FieldValue</c> was left out.
+    /// </summary>
+    internal static bool IsJoined(string? domain) => domain is { Length: > 0 };
+
     public static readonly IReadOnlyList<string> DirectoryWizardLabels = ["File", "Name", "Domain", "Server", "Base DN", "TLS", "Sign-in", "User", "Password store", "Password", "Detail", "Description"];
 
     public const string DirectoryWizardNameQuestion = "Its name: what the model passes as \"domain\".";
@@ -28,7 +35,6 @@ internal sealed partial class SettingsMenu
     public const string DirectoryWizardTlsQuestion = "How to connect.";
     public const string DirectoryWizardAuthQuestion = "Who it is read as.";
     public const string DirectoryWizardDetailQuestion = "What the main chat's model reads (the bots and advisors always read redacted).";
-    public const string DirectoryWizardCancelledNotice = "No domain added.";
     public const string DirectoryWizardDomainRequired = "A domain is required.";
 
     /// <summary>The domain wizard summary's test row and its caption (2026-11-24, the last-7 review's #24: built inline until then). Pinned.</summary>
@@ -428,7 +434,7 @@ internal sealed partial class SettingsMenu
     {
         // Whether the entry is offered now (2026-11-26): the unsaved-changes question's Save keeps it so. The summary opens on the
         // save that keeps it so too, as the other nine wizards' do (an edit of a hidden domain on "Save, hidden").
-        bool offered = ConnectionWizardStartCursor(draft.Original, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, JoinedDomain() is not null)) == 0;
+        bool offered = ConnectionWizardStartCursor(draft.Original, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, IsJoined(JoinedDomain()))) == 0;
         int cursor = offered ? 0 : 1;
         while (true)
         {
@@ -513,7 +519,7 @@ internal sealed partial class SettingsMenu
 
         if (TestDirectoryDomain is not { } test)
         {
-            Sink.Error(DirectoryText.NoneHere.Replace("Error: ", "", StringComparison.Ordinal));
+            Sink.Error(DirectoryText.NoneHereSentence);
             return;
         }
 
@@ -553,7 +559,17 @@ internal sealed partial class SettingsMenu
         if (passwordOnly)
         {
             return WizardPasswordOnlySave(DirectoryConfigFile.SavePassword(new DirectoryDomain(draft.Name, c, path), draft.Password),
-                () => ApplyOfferedAfterSave(SettingsField.DirectoryDomainsOffered, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, JoinedDomain() is not null), draft.Original, draft.Name, offer, (d, next) => d.DirectoryDomainsOffered = next));
+                () => ApplyOfferedAfterSave(SettingsField.DirectoryDomainsOffered, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, IsJoined(JoinedDomain())), draft.Original, draft.Name, offer, (d, next) => d.DirectoryDomainsOffered = next));
+        }
+
+        // A new default target another entry already signs in with is shared, not written over (2026-11-28, #15/#76, the user's call); a
+        // file that can't be read to tell refuses the save before anything is written (#6).
+        string? nextDefault = c.IsRunAs && c.InCredentialManager && string.IsNullOrWhiteSpace(c.Credential) ? c.CredentialTarget(draft.Name) : null;
+        var share = ConnectionShareCheck(nextDefault, draft.OriginalTarget, draft.Original is { } self ? (path, self) : null);
+        if (share.Refusal is { } refusal)
+        {
+            Sink.Error(draft.Original is null ? SqlText.ConnectionAddFailed(draft.Name, refusal) : SqlText.ConnectionChangeFailed(draft.Name, refusal));
+            return null;
         }
 
         string? sealedPassword = null;
@@ -581,6 +597,10 @@ internal sealed partial class SettingsMenu
         {
             Sink.Notice(SqlText.PasswordSavedToFile(draft.Name, path));
         }
+        else if (share.Shared)
+        {
+            Sink.Notice(ConnectionPasswordSharedNotice(draft.Name, nextDefault!, typed: !draft.PasswordKept && draft.Password.Length > 0));
+        }
         else if (c.IsRunAs)
         {
             (saved, string notice) = DirectoryConfigFile.SavePassword(new DirectoryDomain(draft.Name, c, path), draft.Password);
@@ -604,6 +624,6 @@ internal sealed partial class SettingsMenu
             Sink.Error(Computers.ComputerText.SavedUnticked(draft.Name, DirectoryText.EditRow, DirectoryText.MenuPath));
         }
 
-        return ApplyOfferedAfterSave(SettingsField.DirectoryDomainsOffered, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, JoinedDomain() is not null), draft.Original, draft.Name, offer, (d, next) => d.DirectoryDomainsOffered = next);
+        return ApplyOfferedAfterSave(SettingsField.DirectoryDomainsOffered, DirectoryCatalog.OfferedNames(_settings.Current.DirectoryDomainsOffered, IsJoined(JoinedDomain())), draft.Original, draft.Name, offer, (d, next) => d.DirectoryDomainsOffered = next);
     }
 }

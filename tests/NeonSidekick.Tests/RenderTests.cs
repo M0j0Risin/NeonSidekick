@@ -30,6 +30,15 @@ public sealed class RenderTests : IDisposable
     private string Saved(string name) => Path.Combine(_root, Settings.AppSettingsData.DefaultRenderOutputFolder, name);
     private readonly PictureRendering _rendering;
 
+    /// <summary>The render tools' clock (2026-11-28, #13): their names carry its local time, <see cref="Stamp"/>.</summary>
+    private readonly ManualTimeProvider _time = new();
+
+    /// <summary><see cref="ManualTimeProvider.DefaultUtcNow"/> in its zone, as a saved picture's name carries it.</summary>
+    private const string Stamp = "20260911-140530";
+
+    /// <summary>A render tool's saved name: <paramref name="kind"/>, the stamp, <c>-n</c> after the first, <paramref name="extension"/>.</summary>
+    private static string Named(string kind, string extension, int n = 1) => kind + "-" + Stamp + (n == 1 ? "" : "-" + n.ToString(System.Globalization.CultureInfo.InvariantCulture)) + extension;
+
     public RenderTests()
     {
         _root = Path.Combine(_dir, "files");
@@ -300,15 +309,15 @@ public sealed class RenderTests : IDisposable
     [Fact]
     public async Task RenderPicture_DrawsMermaid_SavesNumbered_AndHandsThePictureBack()
     {
-        var tool = new RenderPictureTool(_files, _rendering);
+        var tool = new RenderPictureTool(_files, _rendering, time: _time);
         var first = await tool.InvokeAsync(Args(("mermaid", "graph TD\nA-->B")));
         var second = await tool.InvokeAsync(Args(("mermaid", "graph TD\nA-->C")));
 
         var picture = Assert.IsType<ToolImageResult>(first);
-        Assert.StartsWith("Drew " + Saved("diagram.png") + ": 4×3 pixels, ", picture.Text, StringComparison.Ordinal);
-        Assert.Equal(Saved("diagram.png"), Assert.Single(picture.Images).Path);   // the full path, as the camera's (2026-11-27)
-        Assert.StartsWith("Drew " + Saved("diagram-2.png"), TextOf(second), StringComparison.Ordinal);
-        Assert.Equal(FakeHeadlessBrowser.RenderPng, File.ReadAllBytes(Saved("diagram.png")));
+        Assert.StartsWith("Drew " + Saved(Named("diagram", ".png")) + ": 4×3 pixels, ", picture.Text, StringComparison.Ordinal);
+        Assert.Equal(Saved(Named("diagram", ".png")), Assert.Single(picture.Images).Path);   // the full path, as the camera's (2026-11-27)
+        Assert.StartsWith("Drew " + Saved(Named("diagram", ".png", 2)), TextOf(second), StringComparison.Ordinal);
+        Assert.Equal(FakeHeadlessBrowser.RenderPng, File.ReadAllBytes(Saved(Named("diagram", ".png"))));
         var job = _browser.RenderJobs[0];
         Assert.Equal(("graph TD\nA-->B", (string?)null, PictureFormat.Png, 1200, 2d, System.Drawing.Color.White.ToArgb(), true), (job.Mermaid, job.Html, job.Format, job.Width, job.Scale, job.Background?.ToArgb(), job.Svg));
         Assert.Equal(512 * 1024, tool.MaxArgumentChars);
@@ -318,7 +327,7 @@ public sealed class RenderTests : IDisposable
     public async Task RenderPicture_TheModelsSvg_IsRebuilt_AndAPicturePageInlinesFromTheSandbox()
     {
         Put("photo.png", FakeHeadlessBrowser.RenderPng);
-        var tool = new RenderPictureTool(_files, _rendering);
+        var tool = new RenderPictureTool(_files, _rendering, time: _time);
         await tool.InvokeAsync(Args(("svg", "<svg><script>alert(1)</script><circle r=\"3\"/></svg>"), ("background", "transparent")));
         await tool.InvokeAsync(Args(("html", "<h1>Hi</h1><img src=\"photo.png\">"), ("width", 600), ("scale", 1)));
 
@@ -326,14 +335,14 @@ public sealed class RenderTests : IDisposable
         Assert.Null(_browser.RenderJobs[0].Background);
         Assert.Contains("data:image/png;base64,", _browser.RenderJobs[1].Html, StringComparison.Ordinal);
         Assert.Equal((600, 1d), (_browser.RenderJobs[1].Width, _browser.RenderJobs[1].Scale));
-        Assert.True(File.Exists(Saved("picture.png")));
-        Assert.True(File.Exists(Saved("picture-2.png")));
+        Assert.True(File.Exists(Saved(Named("picture", ".png"))));
+        Assert.True(File.Exists(Saved(Named("picture", ".png", 2))));
     }
 
     [Fact]
     public async Task RenderPicture_RefusesBadArguments_BeforeAnyDraw()
     {
-        var tool = new RenderPictureTool(_files, _rendering);
+        var tool = new RenderPictureTool(_files, _rendering, time: _time);
         Assert.Equal(RenderText.OneSource, await tool.InvokeAsync(Args()));
         Assert.Equal(RenderText.OneSource, await tool.InvokeAsync(Args(("mermaid", "graph TD"), ("svg", "<svg/>"))));
         Assert.Equal(ArgumentText.OutOfRange("width", "100", 200, 4096), await tool.InvokeAsync(Args(("mermaid", "graph TD"), ("width", 100))));
@@ -351,31 +360,31 @@ public sealed class RenderTests : IDisposable
     {
         string imagesRoot = Path.Combine(_dir, "images");
         Directory.CreateDirectory(Path.Combine(imagesRoot, "render"));
-        File.WriteAllBytes(Path.Combine(imagesRoot, "render", "diagram.png"), [9, 9]);
+        File.WriteAllBytes(Path.Combine(imagesRoot, "render", Named("diagram", ".png")), [9, 9]);   // the same second: -2
         var made = new List<string>();
         var images = new WorkingDirectory(() => imagesRoot, TimeProvider.System, WorkingDirectoryOptions.Images) { Created = made.Add };
         var settings = new Settings.AppSettingsData();
-        var tool = new RenderPictureTool(_files, _rendering, images, () => settings);
+        var tool = new RenderPictureTool(_files, _rendering, images, () => settings, time: _time);
         string first = TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD"))));
-        Assert.StartsWith("Drew " + Path.Combine(imagesRoot, "render", "diagram-2.png"), first, StringComparison.Ordinal);
-        Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(imagesRoot, "render", "diagram.png")));
+        Assert.StartsWith("Drew " + Path.Combine(imagesRoot, "render", Named("diagram", ".png", 2)), first, StringComparison.Ordinal);
+        Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(imagesRoot, "render", Named("diagram", ".png"))));
 
         settings.RenderOutputFolder = "";
-        Assert.StartsWith("Drew " + Path.Combine(imagesRoot, "diagram.png"), TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD")))), StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Path.Combine(imagesRoot, Named("diagram", ".png")), TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD")))), StringComparison.Ordinal);
 
         settings.RenderOutputFolder = "../out";
         Assert.DoesNotContain("Drew", TextOf(await tool.InvokeAsync(Args(("mermaid", "graph TD")))), StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(_dir, "out")));
 
         // The images folder's hook heard both, which tells a private conversation (MadeFilesTests holds them off the Files tab).
-        Assert.Equal([Path.Combine(imagesRoot, "render", "diagram-2.png"), Path.Combine(imagesRoot, "diagram.png")], made);
+        Assert.Equal([Path.Combine(imagesRoot, "render", Named("diagram", ".png", 2)), Path.Combine(imagesRoot, Named("diagram", ".png"))], made);
         Assert.False(Directory.Exists(Path.Combine(_root, "render")));
     }
 
     [Fact]
     public async Task RenderPicture_SaysWhatTheBrowserSaid_AndIsOfferedOnlyWithABrowser()
     {
-        var tool = new RenderPictureTool(_files, _rendering);
+        var tool = new RenderPictureTool(_files, _rendering, time: _time);
         _browser.RenderOutcome = new PictureRender(false, "Parse error on line 2", null, 0, 0) { MermaidError = "Parse error on line 2" };
         Assert.Equal(RenderText.MermaidError("Parse error on line 2"), await tool.InvokeAsync(Args(("mermaid", "graph TD\nA-->"))));
         _browser.RenderOutcome = new PictureRender(false, "too large", null, 0, 0) { TooLarge = true };
@@ -394,12 +403,12 @@ public sealed class RenderTests : IDisposable
     public async Task RenderChart_FromTextOrAFile_DrawsTheAppsSvg_OnItsGround()
     {
         Put("sales.csv", "month,sales\nJan,10\nFeb,12\n"u8.ToArray());
-        var tool = new RenderChartTool(_files, _rendering);
+        var tool = new RenderChartTool(_files, _rendering, time: _time);
         var drawn = await tool.InvokeAsync(Args(("kind", "bar"), ("data", "month,sales\nJan,10\nFeb,12"), ("x", "month"), ("y", new[] { "sales" }), ("title", "Sales")));
         var dark = await tool.InvokeAsync(Args(("kind", "line"), ("from", "sales.csv"), ("x", "month"), ("y", "sales"), ("style", "dark")));
 
-        Assert.StartsWith("Drew " + Saved("chart.png"), TextOf(drawn), StringComparison.Ordinal);
-        Assert.StartsWith("Drew " + Saved("chart-2.png"), TextOf(dark), StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Saved(Named("chart", ".png")), TextOf(drawn), StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Saved(Named("chart", ".png", 2)), TextOf(dark), StringComparison.Ordinal);
         Assert.Contains("<svg xmlns", _browser.RenderJobs[0].Html, StringComparison.Ordinal);
         Assert.Contains(">Sales</text>", _browser.RenderJobs[0].Html, StringComparison.Ordinal);
         Assert.Equal((1200 + (2 * PicturePage.Pad), PictureColors.Light.GroundColor.ToArgb()), (_browser.RenderJobs[0].Width, _browser.RenderJobs[0].Background?.ToArgb()));
@@ -411,7 +420,7 @@ public sealed class RenderTests : IDisposable
     public async Task RenderChart_RefusesWhatItCantDraw()
     {
         Put("notes.txt", "x"u8.ToArray());
-        var tool = new RenderChartTool(_files, _rendering);
+        var tool = new RenderChartTool(_files, _rendering, time: _time);
         Assert.Equal(RenderText.BadChoice("kind", "radar", ["bar", "line", "pie"]), await tool.InvokeAsync(Args(("kind", "radar"), ("data", "a,b\n1,2"), ("x", "a"), ("y", "b"))));
         Assert.Equal(RenderText.OneDataSource, await tool.InvokeAsync(Args(("kind", "bar"), ("x", "a"), ("y", "b"))));
         Assert.Equal(RenderText.OneDataSource, await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\n1,2"), ("from", "x.csv"), ("x", "a"), ("y", "b"))));
@@ -431,10 +440,10 @@ public sealed class RenderTests : IDisposable
         Put("a.png", FakeHeadlessBrowser.RenderPng);
         Put("b.png", FakeHeadlessBrowser.RenderPng);
         Put("c.txt", "not a picture"u8.ToArray());
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         string answer = TextOf(await tool.InvokeAsync(Args(("paths", new[] { "a.png", "b.png", "c.txt" }), ("captions", new[] { "names" }), ("title", "Two"))));
 
-        Assert.StartsWith("Drew " + Saved("collage.jpg"), answer, StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Saved(Named("collage", ".jpg")), answer, StringComparison.Ordinal);
         Assert.EndsWith(RenderText.Skipped([("c.txt", RenderText.SkipNotPicture)]), answer, StringComparison.Ordinal);
         var job = _browser.RenderJobs.Single();
         Assert.Equal((PictureFormat.Jpeg, 2400), (job.Format, job.Width));
@@ -449,8 +458,8 @@ public sealed class RenderTests : IDisposable
         Put("pics/x1.png", FakeHeadlessBrowser.RenderPng);
         Put("pics/x2.png", FakeHeadlessBrowser.RenderPng);
         Put("pics/y.png", FakeHeadlessBrowser.RenderPng);
-        var tool = new RenderCollageTool(_files, _rendering);
-        Assert.StartsWith("Drew " + Saved("collage.png"), TextOf(await tool.InvokeAsync(Args(("folder", "pics"), ("pattern", "x*"), ("format", "PNG")))), StringComparison.Ordinal);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
+        Assert.StartsWith("Drew " + Saved(Named("collage", ".png")), TextOf(await tool.InvokeAsync(Args(("folder", "pics"), ("pattern", "x*"), ("format", "PNG")))), StringComparison.Ordinal);
 
         var job = _browser.RenderJobs.Single();
         Assert.Equal(PictureFormat.Png, job.Format);
@@ -460,7 +469,7 @@ public sealed class RenderTests : IDisposable
     [Fact]
     public async Task RenderCollage_RefusesBeforeReading()
     {
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         Assert.Equal(RenderText.NoPictures, await tool.InvokeAsync(Args()));
         Assert.Equal(RenderText.OnePictureSource, await tool.InvokeAsync(Args(("paths", new[] { "a.png" }), ("folder", "pics"))));
         Assert.Equal(RenderText.TooManyPictures(48), await tool.InvokeAsync(Args(("paths", Enumerable.Range(0, 49).Select(i => $"p{i}.png").ToArray()))));

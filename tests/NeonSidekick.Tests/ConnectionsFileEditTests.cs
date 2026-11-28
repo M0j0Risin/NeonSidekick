@@ -87,7 +87,7 @@ public sealed class ConnectionsFileEditTests : IDisposable
     }
 
     [Fact]
-    public void Remove_KeepsTheCommentsAround_ATrailingComma_AndACommaInAComment()
+    public void Remove_KeepsTheCommentAbove_TakesTheOneOnItsLine_PastATrailingComma_AndACommaInAComment()
     {
         string path = Write("""
             {
@@ -103,7 +103,7 @@ public sealed class ConnectionsFileEditTests : IDisposable
         Assert.Null(ConnectionsFileEdit.RemoveConnection(path, "a"));
         string text = File.ReadAllText(path);
         Assert.Contains("// before a", text);
-        Assert.Contains("/* after a, with a , in it */", text);
+        Assert.DoesNotContain("/* after a, with a , in it */", text);   // its line's comment is its own (2026-11-28, #88)
         Assert.Equal(["b", "c"], Names(path));
 
         Assert.Null(ConnectionsFileEdit.RemoveConnection(path, "c"));   // its own trailing comma goes; b keeps its own
@@ -111,7 +111,7 @@ public sealed class ConnectionsFileEditTests : IDisposable
         Assert.Contains("// b's line", File.ReadAllText(path));
 
         Assert.Null(ConnectionsFileEdit.RemoveConnection(path, "b"));
-        Assert.Contains("// b's line", File.ReadAllText(path));   // a comment on the entry's line stays
+        Assert.DoesNotContain("// b's line", File.ReadAllText(path));   // a comment on the entry's line goes with it (#88)
         Assert.Empty(Names(path));
         Assert.Empty(SqlConfigFile.Load(path).Problems);
     }
@@ -211,8 +211,9 @@ public sealed class ConnectionsFileEditTests : IDisposable
             }
             """.ReplaceLineEndings("\r\n"));
 
-        var (text, error) = ConnectionsFileEdit.EntryValueText(path, "AW");
+        var (text, trailing, error) = ConnectionsFileEdit.EntryValueText(path, "AW");
         Assert.Null(error);
+        Assert.Null(trailing);
         Assert.Equal("{\n  // the reports server\n  \"server\": \"s\", \"database\": \"d\", \"password\": \"dpapi:AQAAAA==\", \"zzz\": 1\n}", text);
 
         Assert.Null(ConnectionsFileEdit.AddConnection(path, "aw2", text!, "{}"));
@@ -247,8 +248,8 @@ public sealed class ConnectionsFileEditTests : IDisposable
         Assert.Null(scan.Unreadable);
         Assert.Equal(
             [
-                ("aw", "NeonSidekick/sql/aw"), ("named", "NeonSidekick/unc/files"), ("broken", "NeonSidekick/sql/x"), ("broken", "NeonSidekick/sql/y"),
-                ("blank", "NeonSidekick/sql/blank"), ("aw", "NeonSidekick/sql/aw"), ("file", null), ("notAnObject", null),
+                ("aw", "NeonSidekick/sql/aw", false), ("named", "NeonSidekick/unc/files", true), ("broken", "NeonSidekick/sql/x", true), ("broken", "NeonSidekick/sql/y", true),
+                ("blank", "NeonSidekick/sql/blank", false), ("aw", "NeonSidekick/sql/aw", false), ("file", null, false), ("notAnObject", null, false),
             ],
             scan.Entries);
         Assert.Contains("\"file\": { \"server\": \"t\", \"passwordStore\": \"file\", \"password\": \"dpapi:AQ==\" }", File.ReadAllText(path));   // nothing written

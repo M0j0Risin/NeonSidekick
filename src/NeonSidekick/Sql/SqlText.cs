@@ -116,14 +116,14 @@ public static class SqlText
     /// saved for). Pinned.
     /// </summary>
     public static string CredentialHostMismatch(string target, string recorded, string host, string menu) =>
-        $"the password in {target} was saved for {recorded}, but the connection now points at {host}; set the password again on {menu} (… add/edit, its Password row) to send it there";
+        $"the password in {target} was saved for {recorded}, but the connection now points at {host}; set the password again on {menu} (Edit, its Password row) to send it there";
 
     /// <summary>
     /// A sign-in the guard holds: the same account and password were refused by this server before (2026-10-24, review K1: every call, and
     /// the boundary's names read, tried the refused password again, which locks an account with a lockout policy). Pinned.
     /// </summary>
     public static string SignInHeld(string user, string where, string menu) =>
-        $"the sign-in for {user} was refused by {where} a moment ago, so it is not sent again for a quarter of an hour; if the password is wrong, set the right one on {menu} (… add/edit, its Password row)";
+        $"the sign-in for {user} was refused by {where} a moment ago, so it is not sent again for a quarter of an hour; if the password is wrong, set the right one on {menu} (Edit, its Password row)";
 
     // The Keychain's sentences (2026-10-24, review K10: they were inline in MacKeychain).
     public const string KeychainCanceled = "the Keychain prompt was canceled";
@@ -139,6 +139,9 @@ public static class SqlText
     /// </summary>
     public static IReadOnlyList<string> StoreRows(string file) =>
         [OperatingSystem.IsMacOS() ? $"file     encrypted (Keychain key) in {file}" : $"file     encrypted (DPAPI) in {file}", "credman  " + CredentialStore];
+
+    /// <summary>A copy's read that found nothing (2026-11-28, the a9235f1e review's #108): said for any family, no tab named.</summary>
+    public static string NoCredentialAt(string target) => $"no password in {CredentialStore} at {target}";
 
     public static string NoCredential(string target) => $"no password in {CredentialStore} for {target}; set it on /tools › Databases › SQL, or: {CredentialCommand(target, "<account>")}";
     /// <summary>The row a password is set in (2026-11-26, the user's ask: the per-family "set password" rows went; an edit's Password row sets it). Pinned.</summary>
@@ -157,7 +160,16 @@ public static class SqlText
 
     /// <summary>A remove or rename refused when two entries share the name (2026-11-27, the connection managers): fixed in the file first.</summary>
     public static string ConnectionNamedTwice(string name, string noun = "connection") => $"two {noun}s in the file are named '{name}'; rename one in the file first";
+
+    /// <summary>A move's remove refused (2026-11-28, the a9235f1e review's #65): the entry changed in its file after it was copied.</summary>
+    public static string ConnectionChangedMeanwhile(string name, string noun = "connection") => $"the {noun} '{name}' changed in its file meanwhile; open the list again";
     public const string FileNotAnObject = "the file does not hold a JSON object";
+
+    /// <summary>
+    /// A connection file with bytes that aren't UTF-8 in a name or a value (2026-11-28, the a9235f1e review's #92/#130): said in place of the
+    /// runtime's transcoding message, by <see cref="ConnectionsFileEdit.ReadProblem"/>.
+    /// </summary>
+    public const string NotUtf8 = "the file isn't valid UTF-8; save it as UTF-8 and try again";
     public const string ConnectionsNotAnObject = "\"connections\" in the file is not an object";
 
     /// <summary><see cref="ConnectionsNotAnObject"/> for a file whose entries sit under another key (<c>unc.json</c>'s <c>shares</c>, 2026-09-30). Pinned.</summary>

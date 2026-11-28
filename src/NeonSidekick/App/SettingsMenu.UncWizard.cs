@@ -51,7 +51,6 @@ internal sealed partial class SettingsMenu
     public const string UncWizardSaveHiddenRow = "Save, hidden from the model until you offer it in UNC shares";
     public const string UncWizardTestRow = "Test the share";
     public const string UncWizardPathRequired = "A path is required.";
-    public const string UncWizardCancelledNotice = "No share added.";
 
     /// <summary>The notice when a share is made readwrite while UNC writes is off: it stays read-only until the switch is on. Pinned.</summary>
     public const string UncWizardWritesOffNotice = "UNC writes is off: the share stays read-only until it is turned on (the UNC tab).";
@@ -632,6 +631,16 @@ internal sealed partial class SettingsMenu
                 () => ApplyOfferedAfterSave(SettingsField.UncSharesOffered, _settings.Current.UncSharesOffered, draft.Original, draft.Name, offer, (d, next) => d.UncSharesOffered = next));
         }
 
+        // A new default target another entry already signs in with is shared, not written over (2026-11-28, #15/#76, the user's call); a
+        // file that can't be read to tell refuses the save before anything is written (#6).
+        string? nextDefault = c.NeedsPassword && c.InCredentialManager && string.IsNullOrWhiteSpace(c.Credential) ? c.CredentialTarget(draft.Name) : null;
+        var share = ConnectionShareCheck(nextDefault, draft.OriginalTarget, draft.Original is { } self ? (path, self) : null);
+        if (share.Refusal is { } refusal)
+        {
+            Sink.Error(draft.Original is null ? SqlText.ConnectionAddFailed(draft.Name, refusal) : SqlText.ConnectionChangeFailed(draft.Name, refusal));
+            return null;
+        }
+
         if ((draft.Original is { } original ? UncConfigFile.ReplaceShare(path, original, draft.Name, c) : UncConfigFile.AddShare(path, draft.Name, c)) is { } error)
         {
             Sink.Error(draft.Original is null ? SqlText.ConnectionAddFailed(draft.Name, error) : SqlText.ConnectionChangeFailed(draft.Name, error));
@@ -640,7 +649,11 @@ internal sealed partial class SettingsMenu
 
         Sink.Notice(draft.Original is null ? SqlText.ConnectionAdded(draft.Name, path) : SqlText.ConnectionChanged(draft.Name, path));
         bool saved = true;
-        if (c.NeedsPassword)
+        if (share.Shared)
+        {
+            Sink.Notice(ConnectionPasswordSharedNotice(draft.Name, nextDefault!, typed: !draft.PasswordKept && draft.Password.Length > 0));
+        }
+        else if (c.NeedsPassword)
         {
             (saved, string notice) = UncSecrets.Save(new UncNamedShare(draft.Name, c, path), draft.Password);
             if (saved)

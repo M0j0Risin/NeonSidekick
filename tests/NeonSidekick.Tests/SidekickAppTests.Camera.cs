@@ -27,8 +27,8 @@ public partial class SidekickAppTests
         string output = await Headless("/splash view\n/splash purge\n/pasted thumbs\n/pasted\n/render purge\n/splash\n", exitCode: 4);
 
         Assert.Equal(2, output.Split("[error] " + NeonSidekick.UI.SplashCommand.NeedsScreen).Length - 1);
-        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Images.PastedCommand.NeedsScreen).Length - 1);
-        Assert.Equal(1, output.Split("[error] " + NeonSidekick.Render.RenderCommand.NeedsScreen).Length - 1);   // 2026-11-27
+        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Images.ImageText.PastedNeedsScreen).Length - 1);
+        Assert.Equal(1, output.Split("[error] " + NeonSidekick.Render.RenderText.CommandNeedsScreen).Length - 1);   // 2026-11-27
         Assert.Contains("(conversation cleared)", output);
     }
 

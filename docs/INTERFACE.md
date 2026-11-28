@@ -176,7 +176,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Files › Video | `p` *Video files play in* |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
-| The connection lists (*SQL connections* … *UNC shares*, *Event log computers*, *Service computers*, *Task computers*, *Directory domains*) | Space offers or hides · `a` all · `n` none · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
+| The connection lists (*SQL connections* … *UNC shares*, *Event log computers*, *Service computers*, *Task computers*, *Directory domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
 | A ComfyUI workflow's LoRAs page | Enter strength · Space on/off · `t` trigger words · Del removes · Esc back |
 | A ComfyUI test or check under way | Esc cancels it |
 | A wizard's summary, a ComfyUI workflow's Edit | Enter on a row changes it, the cursor coming back to it · Esc or Cancel with unsaved changes asks: Save (offered or hidden as it was), Discard or Keep editing · Cancel on a new one asks first |
@@ -228,7 +228,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 * **Tabs:** one per log (Application, System, Security, Setup, and the one you named). A tab Windows refused reads "(no access)".
 * **A row:** the time, a level icon, the provider, the id and the message's first line; a dim line marks each new day. Icons: ◆ critical, ● error, ▲ warning, ○ information; ✗ and ✓ Security's audit failures and successes.
-* **Buttons** on the title row: `⟳ refresh`, `more` (lit while there is a next page) and `computer` (with more than one ticked).
+* **Buttons** on the title row: `⟳ refresh`, `more` (lit while there is a next page) and `computer` (with more than one offered).
 * **An event's page** shows everything recorded, its XML too, as plain text: nothing in an event is read as markup or a terminal code.
 * **On a Mac** the title is `🪵 Event logs · this Mac`, with tabs `system`, `crashes` and `install` (and a `.logarchive` you named), each read when first opened; no `computer` button. Icons: ◆ fault, ● error or a crash, ▲ a jetsam, ○ default and the other reports, · the rest.
 

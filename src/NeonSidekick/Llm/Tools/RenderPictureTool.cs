@@ -10,11 +10,12 @@ namespace NeonSidekick.Llm.Tools;
 /// <c>render_picture(mermaid | svg | html, …)</c> (2026-11-16, plan sharded-hugging-puppy #9, the ideas file's #9: the model draws diagrams,
 /// posters, cards and logos): Mermaid text drawn by the embedded Mermaid in its strict mode, or the model's SVG or HTML rebuilt with no script
 /// and nothing fetched (<see cref="PicturePage"/>), each turned to a PNG in the headless browser (<see cref="BrowserPictureRenderer"/>). Saved as
-/// <c>diagram.png</c> (Mermaid) or <c>picture.png</c> in the images folder's render folder; the picture comes back for the model to check (<see cref="RenderTool"/>).
+/// <c>diagram-&lt;date&gt;-&lt;time&gt;.png</c> (Mermaid) or <c>picture-…</c> in the images folder's render folder; the picture comes back for the model to check (<see cref="RenderTool"/>).
 /// A Markdown fence around the text is taken off (2026-11-17, the admin-themes-render review's #187); pictures the page names that weren't
 /// found are named in the answer (#165).
 /// </summary>
-public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null) : RenderTool(files, images, rendering, effective)
+public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering rendering, WorkingDirectory? images = null, Func<Settings.AppSettingsData>? effective = null, TimeProvider? time = null)
+    : RenderTool(files, images, rendering, effective, time)
 {
     public const string ToolName = "render_picture";
 
@@ -31,7 +32,7 @@ public sealed class RenderPictureTool(WorkingDirectory files, PictureRendering r
           "properties": {
             "mermaid": { "type": "string", "description": "A Mermaid diagram's text (flowchart, sequenceDiagram, classDiagram, stateDiagram, erDiagram, gantt, pie, mindmap, timeline…). Web icons (fa:) don't draw." },
             "svg": { "type": "string", "description": "Your own SVG document, inline: no script, no web addresses." },
-            "html": { "type": "string", "description": "Your own HTML page with inline CSS: no script, no web fonts. Pictures from the working directory by name (<img src=\"photo.jpg\">)." },
+            "html": { "type": "string", "description": "Your own HTML page with inline CSS: no script, no web fonts. Pictures from the working directory by name (<img src=\"photo.jpg\">), or saved pictures by their full path." },
             "width": { "type": "integer", "minimum": {{MinWidth}}, "maximum": {{MaxWidth}}, "description": "The page's width in CSS pixels. Default 1200; the height follows the content." },
             "scale": { "type": "number", "minimum": 1, "maximum": 3, "description": "Pixels per CSS pixel. Default 2, for crisp text." },
             "background": { "type": "string", "description": "white (default), transparent, black or a color (#RRGGBB, #RRGGBBAA or a name). A Mermaid diagram on a dark color takes its dark theme." }

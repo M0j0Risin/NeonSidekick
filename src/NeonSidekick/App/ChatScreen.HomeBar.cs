@@ -32,6 +32,10 @@ internal sealed partial class ChatScreen
 
     private readonly object _homeGate = new();
 
+    // The chips' stills still running (2026-11-28, the a9235f1e review's #34), each with the full path its save created (null until then):
+    // a private end waits on them as on /imagine's jobs. Under _homeGate: they finish on the pool.
+    private readonly HashSet<Task<string?>> _homeStills = [];
+
     // Chips clicked and waiting for their state to change, by reference.
     private readonly Dictionary<string, HomePending> _homePending = new(StringComparer.Ordinal);
 

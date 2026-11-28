@@ -10,8 +10,9 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// What <c>render_picture</c>, <c>render_chart</c> and <c>render_collage</c> share (2026-11-16, plan sharded-hugging-puppy #9): the picture's
-/// width, scale, ground and style read and held to their ranges, the draw through <see cref="PictureRendering"/>, and the save — the first free
-/// <c>diagram.png</c>, <c>diagram-2.png</c>… in the profile's images folder under <c>Render output folder</c> (<c>render</c>), never over
+/// width, scale, ground and style read and held to their ranges, the draw through <see cref="PictureRendering"/>, and the save — the kind and
+/// the local time it was drawn (<c>diagram-20261128-143012.png</c>, then <c>-2</c> within the same second; 2026-11-28, the a9235f1e review's
+/// #13: <c>diagram.png</c>, <c>diagram-2.png</c>… until then) in the profile's images folder under <c>Render output folder</c> (<c>render</c>), never over
 /// anything, off the Files tab and told to a private conversation by the images folder's own hook, as the camera's photos are (2026-11-27, the
 /// user's ask: no <c>to</c> or <c>overwrite</c> since; the working directory's top until then, and still its <c>render</c> folder where a
 /// tool has no images folder). The answer names the file's full path, which the picture tools take. The answer is always the picture fitted for the model beside the line
@@ -39,11 +40,15 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
 
     private readonly Func<Settings.AppSettingsData>? _effective;
 
+    private readonly TimeProvider _time;
+
     /// <param name="effective">The settings, read at each save for <c>Render output folder</c>; null reads its default.</param>
-    protected RenderTool(WorkingDirectory files, WorkingDirectory? images, PictureRendering rendering, Func<Settings.AppSettingsData>? effective = null) : base(files, images)
+    /// <param name="time">The clock a saved picture's name is stamped from (2026-11-28, #13); null is the system's.</param>
+    protected RenderTool(WorkingDirectory files, WorkingDirectory? images, PictureRendering rendering, Func<Settings.AppSettingsData>? effective = null, TimeProvider? time = null) : base(files, images)
     {
         Rendering = rendering ?? throw new ArgumentNullException(nameof(rendering));
         _effective = effective;
+        _time = time ?? TimeProvider.System;
     }
 
     protected PictureRendering Rendering { get; }
@@ -143,11 +148,22 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
 
     /// <summary>
     /// The picture drawn and saved; the answer line (with <paramref name="notes"/> after it) and the picture, or the refusal. Saved as
-    /// <paramref name="stem"/> plus <paramref name="extension"/> in <see cref="RenderFolder"/>, numbered as the camera's and the screenshots' are
-    /// (#128), off the Files tab (2026-11-27, as <c>camera_capture</c>'s); the answer and the picture carry its full path.
+    /// <paramref name="kind"/>, a dash and the local time (<see cref="Camera.CameraCapture.Stem"/>) plus <paramref name="extension"/> in
+    /// <see cref="RenderFolder"/>, numbered as the camera's and the screenshots' are (#128), off the Files tab (2026-11-27, as
+    /// <c>camera_capture</c>'s); the answer and the picture carry its full path. A folder the sandbox refuses is said before anything is
+    /// drawn (2026-11-28, #99).
     /// </summary>
-    protected async Task<object?> DrawAndSaveAsync(RenderJob job, string stem, string extension, string notes, CancellationToken cancellationToken)
+    protected async Task<object?> DrawAndSaveAsync(RenderJob job, string kind, string extension, string notes, CancellationToken cancellationToken)
     {
+        var root = SaveRoot;
+        string stem = kind + "-" + Camera.CameraCapture.Stem(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone));
+        string under = Camera.CameraCapture.Under(RenderFolder, stem);
+        var where = root.Resolve(under + extension, forWrite: true, out _);
+        if (where != FileOutcome.Ok)
+        {
+            return FileText.Error(where, under + extension, "write", "");
+        }
+
         var drawn = await Rendering.RenderAsync(job, cancellationToken).ConfigureAwait(false);
         if (drawn.MermaidError is { } complaint)
         {
@@ -165,15 +181,14 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var root = SaveRoot;
-        string under = Camera.CameraCapture.Under(RenderFolder, stem);
         var (written, failed) = MadeFiles.Unlisted(() => ImageOutput.WriteNumbered(root, under, extension, bytes));
         if (failed is not null)
         {
             return failed;
         }
 
-        string full = root.Resolve(written.Relative, forWrite: false, out string resolved) == FileOutcome.Ok ? resolved : written.Relative;
+        // A full path even when the read-back resolve is refused (2026-11-28, #111): the answer and the picture tools take full paths.
+        string full = root.Resolve(written.Relative, forWrite: false, out string resolved) == FileOutcome.Ok ? resolved : Path.GetFullPath(Path.Join(root.Root, written.Relative));
 
         // The model's copy from the bytes drawn (#199), not the file read back: a file changed meanwhile can't stand in for it.
         string text = RenderText.Written(full, drawn.Width, drawn.Height, bytes.LongLength, drawn.Cut, drawn.Wide) + notes;

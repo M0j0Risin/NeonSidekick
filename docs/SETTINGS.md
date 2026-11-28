@@ -672,9 +672,9 @@ What *File deletes to Recycle bin* can't send to the bin is gone for good: a fil
 | Image edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
 | Image edit metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
 | Image edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
-| Image edit output folder | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. | empty (beside the source) |
-| Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. | `pasted` |
-| Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. | `render` |
+| Image edit output folder | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not another picture setting's folder. | empty (beside the source) |
+| Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `pasted` |
+| Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `render` |
 
 #### Video
 
@@ -730,7 +730,7 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | ComfyUI reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
 | ComfyUI show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
 | ComfyUI picture strip | The session's pictures as thumbnails above the input line: with the line empty, ←/→ highlight one, Enter opens it; **×**, or **🎞️** on the rule under it, hides the strip until **🎞️**. Also rules the Web UI's picture drawer. | on |
-| ComfyUI output folder | Where pictures are saved, under the profile's `images` folder. | `comfy` |
+| ComfyUI output folder | Where pictures are saved, under the profile's `images` folder. Not another picture setting's folder. | `comfy` |
 
 #### YouTube
 
@@ -910,7 +910,7 @@ The camera, screen, monitor and printer tools.
 | Camera preview | `live`: a [camera window](INTERFACE.md#the-camera-window) shows the picture while you frame it. `post`: the picture viewer opens on the photo. `off`: no window. | `live` |
 | Camera device | The camera, by its system name (of two with one name, the one chosen). `(first camera)`, or one not connected, uses the first. | empty (the first camera) |
 | Camera resolution | The size asked for (`640x480`, `1280x720` or `1920x1080`); the camera uses its nearest. | `1280x720` |
-| Camera output folder | Where photos are saved, under the profile's `images` folder. | `camera` |
+| Camera output folder | Where photos are saved, under the profile's `images` folder. Not another picture setting's folder. | `camera` |
 | Camera keep in sessions | Keeps photos, and Home Assistant camera stills, in stored sessions. Off, a line naming the photo is kept instead. | off |
 | Camera watch interval (s) | How often `/camera watch` looks (2–3600). | 10 |
 | Camera watch change (%) | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8% |
@@ -924,7 +924,7 @@ The camera, screen, monitor and printer tools.
 | Screen tools | Offers `screen_capture` and `screen_list`, so the model can see a monitor or window; never headless or to an embedded model without vision. On a Mac: macOS 14 or later, with the [Screen Recording permission](MAC.md#install-and-first-run). | off |
 | Screen policy | `ask`: asks you first, naming what would be captured and why. `allow`: taken without asking. | `ask` |
 | Screen preview | The picture viewer opens on each screenshot, so you see what was sent. | on |
-| Screen output folder | Where screenshots are saved, under the profile's `images` folder. | `screen` |
+| Screen output folder | Where screenshots are saved, under the profile's `images` folder. Not another picture setting's folder. | `screen` |
 | Screen keep in sessions | Keeps screenshots in stored sessions. Off, a line naming the screenshot is kept instead. | off |
 
 #### Monitors

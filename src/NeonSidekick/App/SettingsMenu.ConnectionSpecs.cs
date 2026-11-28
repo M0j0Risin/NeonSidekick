@@ -145,6 +145,7 @@ internal sealed partial class SettingsMenu
         Wizard = (entry, global, ct) => RunSqliteWizardAsync(entry is null ? new SqliteDraft() : SqliteWizardDraftFrom((SqliteNamedDatabase)entry.Entry, global), ct),
         Test = (entry, global, ct) => SqliteWizardTestAsync(SqliteWizardDraftFrom((SqliteNamedDatabase)entry.Entry, global), ct),
         NameProblem = name => WizardNameProblem(name),
+        RewriteForMove = RewriteRelativePath,
     };
 
     private ConnectionManagerSpec DuckDbManager => new()
@@ -163,6 +164,7 @@ internal sealed partial class SettingsMenu
         Wizard = (entry, global, ct) => RunDuckDbWizardAsync(entry is null ? new DuckDbDraft() : DuckDbWizardDraftFrom((DuckDbNamedDatabase)entry.Entry, global), ct),
         Test = (entry, global, ct) => DuckDbWizardTestAsync(DuckDbWizardDraftFrom((DuckDbNamedDatabase)entry.Entry, global), ct),
         NameProblem = name => WizardNameProblem(name),
+        RewriteForMove = RewriteRelativePath,
     };
 
     private ConnectionManagerSpec UncManager => new()
@@ -197,6 +199,8 @@ internal sealed partial class SettingsMenu
         Usable = path => EventLogConfigFile.Load(path).Computers.Select(c => new ConnectionListed(c.Name, c, EventLogComputerNote(c))).ToList(),
         Problems = path => ProblemsOf(EventLogConfigFile.Load(path).Problems),
         BuiltIns = [EventLogLocal],
+        KeepNames = [EventLogText.LocalName],
+        Admin = true,
         Saved = d => d.EventLogComputersOffered,
         Write = (d, next) => d.EventLogComputersOffered = next,
         On = (saved, listed) => OfferedOf(EventLogCatalog.OfferedNames(saved), listed),
@@ -218,7 +222,7 @@ internal sealed partial class SettingsMenu
     private EventLogDraft EventLogDraftOf(ConnectionListed? entry, bool global) => entry?.Entry switch
     {
         null => new EventLogDraft(),
-        EventLogComputer { Source: null } local => new EventLogDraft { Name = local.Name },
+        EventLogComputer { Source: null } local => EventLogBuiltInDraft(local.Name),
         EventLogComputer named => EventLogWizardDraftFrom(named, global),
         _ => throw new InvalidOperationException("not an event log computer"),
     };
@@ -239,6 +243,8 @@ internal sealed partial class SettingsMenu
             Usable = path => wizard.Family.Load(path).Computers.Select(c => new ConnectionListed(c.Name, c, ComputerNote(c))).ToList(),
             Problems = path => ProblemsOf(wizard.Family.Load(path).Problems),
             BuiltIns = [new ConnectionListed(local.Name, local, ComputerNote(local))],
+            KeepNames = [ComputerConfig.LocalName],
+            Admin = true,
             Saved = d => wizard.Offered(d),
             Write = wizard.SetOffered,
             On = (saved, listed) => OfferedOf(ComputerCatalog<TConfig>.OfferedNames(saved), listed),
@@ -253,10 +259,27 @@ internal sealed partial class SettingsMenu
         where TConfig : ComputerConfig, new() => entry?.Entry switch
         {
             null => new ComputerDraft<TConfig>(),
-            Computer<TConfig> { Source: null } local => new ComputerDraft<TConfig> { Name = local.Name },
+            Computer<TConfig> { Source: null } local => ComputerBuiltInDraft(wizard, local.Name),
             Computer<TConfig> named => ComputerWizardDraftFrom(wizard, named, global),
             _ => throw new InvalidOperationException("not a computer"),
         };
+
+    /// <summary><c>local</c> with no file entry (2026-11-28, #66): a built-in draft, stamped as it opens so an untouched one leaves unasked.</summary>
+    private static EventLogDraft EventLogBuiltInDraft(string name)
+    {
+        var draft = new EventLogDraft { Name = name, BuiltIn = true };
+        draft.Opened = EventLogWizardStamp(draft);
+        return draft;
+    }
+
+    /// <summary><c>local</c> with no file entry (2026-11-28, #66), as <see cref="EventLogBuiltInDraft"/>.</summary>
+    private static ComputerDraft<TConfig> ComputerBuiltInDraft<TConfig>(ComputerWizardSpec<TConfig> wizard, string name)
+        where TConfig : ComputerConfig, new()
+    {
+        var draft = new ComputerDraft<TConfig> { Name = name, BuiltIn = true };
+        draft.Opened = ComputerWizardStamp(wizard, draft);
+        return draft;
+    }
 
     private ConnectionManagerSpec DirectoryManager => new()
     {
@@ -269,13 +292,15 @@ internal sealed partial class SettingsMenu
         PathOf = DirectoryWizardPath,
         Usable = path => DirectoryConfigFile.Load(path).Domains.Select(d => new ConnectionListed(d.Name, d, DirectoryNote(d))).ToList(),
         Problems = path => ProblemsOf(DirectoryConfigFile.Load(path).Problems),
-        BuiltIns = JoinedDomain() is { Length: > 0 } joined
-            ? [new ConnectionListed(DirectoryText.CurrentName, new DirectoryDomain(DirectoryText.CurrentName, new DirectoryDomainConfig { Domain = joined }), joined)]
+        BuiltIns = JoinedDomain() is var joined && IsJoined(joined)
+            ? [new ConnectionListed(DirectoryText.CurrentName, new DirectoryDomain(DirectoryText.CurrentName, new DirectoryDomainConfig { Domain = joined }), joined!)]
             : [],
+        KeepNames = [DirectoryText.CurrentName],   // kept off a domain too (#77)
+        Admin = true,
         EditsBuiltIn = false,
         Saved = d => d.DirectoryDomainsOffered,
         Write = (d, next) => d.DirectoryDomainsOffered = next,
-        On = (saved, listed) => OfferedOf(DirectoryCatalog.OfferedNames(saved, JoinedDomain() is { Length: > 0 }), listed),
+        On = (saved, listed) => OfferedOf(DirectoryCatalog.OfferedNames(saved, IsJoined(JoinedDomain())), listed),
         Wizard = (entry, global, ct) => RunDirectoryWizardAsync(entry is null ? new DirectoryDraft() : DirectoryWizardDraftFrom((DirectoryDomain)entry.Entry, global),
             Crumb(FieldName(SettingsField.DirectoryDomainsOffered)), ct),
         Test = DirectoryManagerTestAsync,
@@ -294,7 +319,7 @@ internal sealed partial class SettingsMenu
 
         if (TestDirectoryDomain is not { } test)
         {
-            Sink.Error(DirectoryText.NoneHere.Replace("Error: ", "", StringComparison.Ordinal));
+            Sink.Error(DirectoryText.NoneHereSentence);
             return;
         }
 
@@ -317,7 +342,7 @@ internal sealed partial class SettingsMenu
             Global = global,
             Name = named.Name,
             Original = named.Name,
-            OriginalTarget = named.Config.IsRunAs && named.Config.InCredentialManager && named.Config.Credential is null ? named.Config.CredentialTarget(named.Name) : null,
+            OriginalTarget = named.Config.IsRunAs && named.Config.InCredentialManager && string.IsNullOrWhiteSpace(named.Config.Credential) ? named.Config.CredentialTarget(named.Name) : null,
             Config = CloneEntry(named.Config, DirectoryJsonContext.Default.DirectoryDomainConfig, x => x.Password = null),
         };
         if (named.Config.IsRunAs)

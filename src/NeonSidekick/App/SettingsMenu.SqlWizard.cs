@@ -79,7 +79,6 @@ internal sealed partial class SettingsMenu
     public const string SqlWizardDatabaseRequired = "A database is required: the connection reaches that one alone.";
     public const string SqlWizardUserRequired = "A user is required.";
     public const string SqlWizardPasswordRequired = "A password is required.";
-    public const string SqlWizardCancelledNotice = "No connection added.";
     public const string SqlWizardNotNeeded = "(not needed)";
     public const string SqlWizardUnset = "—";
     public const string SqlWizardMasked = "••••••";
@@ -745,7 +744,7 @@ internal sealed partial class SettingsMenu
         }
 
         string path = SqlWizardPath(draft.Global);
-        if (!SaveWizardEntry(SqlConfigFile.Family, path, SqlWizardPath(!draft.Global), draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
+        if (!SaveWizardEntry(SqlConfigFile.Family, path, draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
         {
             return null;
         }

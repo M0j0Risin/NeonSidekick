@@ -41,18 +41,6 @@ public static class OfferedNames
         return stale;
     }
 
-    /// <summary>
-    /// <see cref="Stale"/> over a connections catalog: none at all when a whole file could not be read (its names are unknown, so
-    /// nothing may be called gone), and a name a problem names (<see cref="SqlConfigProblem.Name"/>) counts as there.
-    /// </summary>
-    public static IReadOnlyList<string> StaleConnections(IReadOnlyList<string>? saved, IEnumerable<string> listed, IReadOnlyList<SqlConfigProblem> problems)
-    {
-        ArgumentNullException.ThrowIfNull(problems);
-        return problems.Any(p => p.WholeFile)
-            ? []
-            : Stale(saved, listed, problems.Select(p => p.Name).OfType<string>(), StringComparer.OrdinalIgnoreCase);
-    }
-
     /// <summary>The ticked names the botchat's limited skills show as rows of their own: <see cref="Stale"/> with nothing else present.</summary>
     public static IReadOnlyList<string> Gone(IReadOnlyList<string>? saved, IEnumerable<string> listed, StringComparer comparer) =>
         Stale(saved, listed, [], comparer);

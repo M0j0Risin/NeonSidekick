@@ -715,7 +715,7 @@ internal sealed partial class SettingsMenu
         }
 
         string path = PostgresWizardPath(draft.Global);
-        if (!SaveWizardEntry(PostgresConfigFile.Family, path, PostgresWizardPath(!draft.Global), draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
+        if (!SaveWizardEntry(PostgresConfigFile.Family, path, draft.Original, draft.Name, c, draft.Password, draft.OriginalTarget, passwordOnly))
         {
             return null;
         }

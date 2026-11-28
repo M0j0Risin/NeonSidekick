@@ -381,7 +381,7 @@ public static class EventLogRender
         ArgumentNullException.ThrowIfNull(logs);
         ArgumentNullException.ThrowIfNull(files);
         var answer = new StringBuilder();
-        answer.Append("Computers offered: ").Append(offered.Computers.Count == 0 ? "(none ticked)" : string.Join(" · ", offered.Computers.Select(ComputerLine)));
+        answer.Append("Computers offered: ").Append(offered.Computers.Count == 0 ? "(none offered)" : string.Join(" · ", offered.Computers.Select(ComputerLine)));
         if (logsError is not null)
         {
             answer.Append('\n').Append(logsError);

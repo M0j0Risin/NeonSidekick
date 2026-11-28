@@ -258,10 +258,10 @@ public static class EventLogText
     public const string NoneHere = "Error: there are no event logs to read here.";
 
     public static string UnknownComputer(string name, string offered) =>
-        $"Error: no computer named '{name}' is offered in Event log computers" + (offered.Length > 0 ? $"; the ticked ones are: {offered}." : "; none is ticked.");
+        $"Error: no computer named '{name}' is offered in Event log computers" + (offered.Length > 0 ? $"; the offered ones are: {offered}." : "; none is offered.");
 
     public static string ComputerNeeded(string offered) =>
-        $"Error: several computers are ticked ({offered}); name one with computer.";
+        $"Error: several computers are offered ({offered}); name one with computer.";
 
     public const string NoComputerTicked = "Error: no computer is offered in Event log computers (/tools › Admin › EventLog); only .evtx files in the working directory can be read.";
 

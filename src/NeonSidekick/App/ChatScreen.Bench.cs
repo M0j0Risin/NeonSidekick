@@ -36,6 +36,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (BenchText.IsHistoryWord(args))
+        {
+            _transcript.Error(BenchText.HistoryGone);
+            return;
+        }
+
         var tests = BenchCatalog.Resolve(args);
         if (tests.Count == 0)
         {

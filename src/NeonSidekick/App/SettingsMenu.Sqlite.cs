@@ -119,7 +119,6 @@ internal sealed partial class SettingsMenu
     public const string SqliteWizardSaveHiddenRow = "Save, hidden from the model until you offer it in SQLite databases";
     public const string SqliteWizardTestRow = "Test the database";
     public const string SqliteWizardPathRequired = "A file is required.";
-    public const string SqliteWizardCancelledNotice = "No database added.";
 
     public static string SqliteWizardTestOk(string name, int tables) =>
         $"Opened '{name}' read-only: {Sql.SqlText.Count(tables, "table or view", "tables and views")}.";

@@ -26,14 +26,6 @@ public sealed class OfferedNamesTests : IDisposable
     }
 
     [Fact]
-    public void StaleConnections_DropsNothing_WhenAWholeFileWasUnreadable_AndKeepsAProblemsName()
-    {
-        SqlConfigProblem[] broken = [new("p (b)", "no server", Name: "b")];
-        Assert.Equal(["gone"], OfferedNames.StaleConnections(["gone", "b", "aw"], ["aw"], broken));
-        Assert.Empty(OfferedNames.StaleConnections(["gone", "aw"], ["aw"], [.. broken, new("p", "the file cannot be read", WholeFile: true)]));
-    }
-
-    [Fact]
     public void Without_TrimsDropsBlanksAndDuplicates_KeepingTheOrder() =>
         Assert.Equal(["b", "a"], OfferedNames.Without([" b", "gone", "", "a", "B"], ["GONE"], StringComparer.OrdinalIgnoreCase));
 

@@ -17,7 +17,7 @@ public sealed class CopyTool : FileTool
         {
           "type": "object",
           "properties": {
-            "from": { "type": "string", "description": "The file or folder to copy, relative to the working directory." },
+            "from": { "type": "string", "description": "The file or folder to copy, relative to the working directory, or the full path of a saved picture (a file)." },
             "to": { "type": "string", "description": "The path of the copy, relative to the working directory (the new name, not a parent folder)." },
             "overwrite": { "type": "boolean", "description": "true to replace files already at the new path. Without it the copy is refused." }
           },
@@ -25,8 +25,18 @@ public sealed class CopyTool : FileTool
         }
         """);
 
-    public CopyTool(WorkingDirectory files) : base(files)
+    /// <summary>The most a file copied out of the images folder may hold: it is read whole before it is written.</summary>
+    public const long MaxImagesCopyBytes = 200_000_000;
+
+    private readonly Func<bool>? _isPrivate;
+
+    /// <param name="images">The profile's images folder (2026-11-28, the a9235f1e review's #29/#74, the user's call): a file there, named by its
+    /// full path, is copied into the working directory; null = the working directory alone.</param>
+    /// <param name="isPrivate">Whether the conversation is private: a picture is not copied out of the images folder then (its end deletes the
+    /// pictures it made, and a copy in the working directory would outlive it).</param>
+    public CopyTool(WorkingDirectory files, WorkingDirectory? images = null, Func<bool>? isPrivate = null) : base(files, images)
     {
+        _isPrivate = isPrivate;
     }
 
     public override string Name => ToolName;
@@ -37,7 +47,8 @@ public sealed class CopyTool : FileTool
     public const string DescriptionText =
         "Copies a file or a folder (with everything in it) under the working directory (the user's cwd / current directory) to a new path. " +
         "Refuses to replace something already at the new path unless overwrite is true; " +
-        "a file is replaced in place and a folder in the way is refused (a folder copied over a folder merges into it)." + FileText.GuardedPathsSentence;
+        "a file is replaced in place and a folder in the way is refused (a folder copied over a folder merges into it). " +
+        "A saved picture (a file in the user's images folder) is copied into the working directory by its full path." + FileText.GuardedPathsSentence;
 
     public override JsonElement JsonSchema => Schema;
 
@@ -62,6 +73,47 @@ public sealed class CopyTool : FileTool
             return new ValueTask<object?>(refused);
         }
 
+        if (!ReferenceEquals(FilesFor(from), Files))
+        {
+            return new ValueTask<object?>(CopyOutOfImages(from, to, overwrite.Value));
+        }
+
         return new ValueTask<object?>(Describe(from, to, overwrite.Value));
+    }
+
+    /// <summary>
+    /// A file of the images folder copied to <paramref name="to"/> in the working directory, through its own write (WriteGuard, the overwrite
+    /// rule); a folder, and any copy while the conversation is private, refused (2026-11-28, #29/#74).
+    /// </summary>
+    private string CopyOutOfImages(string from, string to, bool overwrite)
+    {
+        if (_isPrivate?.Invoke() == true)
+        {
+            return FileText.CopyPrivatePicture;
+        }
+
+        var images = FilesFor(from);
+        if (images.Resolve(from, forWrite: false, out string full) is var found && found != FileOutcome.Ok)
+        {
+            return FileText.Error(found, from, "copy");
+        }
+
+        if (Directory.Exists(full))
+        {
+            return FileText.CopyPictureFolder;
+        }
+
+        var read = images.ReadBytes(from, MaxImagesCopyBytes);
+        if (read.Outcome != FileOutcome.Ok || read.Bytes is not { } bytes)
+        {
+            return FileText.Error(read.Outcome, from, "copy", read.Detail);
+        }
+
+        var written = Files.WriteBytes(to, bytes, overwrite);
+        return FileText.Copied(new MoveResult(written.Outcome, full, written.Outcome == FileOutcome.Ok ? written.Relative : to, IsDirectory: false, Renamed: false, written.Detail)
+        {
+            Replaced = written.Replaced,
+            AtDestination = written.Outcome != FileOutcome.Ok,
+        });
     }
 }

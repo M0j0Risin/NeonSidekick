@@ -77,6 +77,9 @@ public static partial class HaText
     public const string StillsPurgeNote = "delete every camera still saved there";
 
     /// <summary>Bare <c>/ha stills</c>, or a word it does not know. Pinned.</summary>
+    /// <summary>The camera stills' fixed folder, as a picture-folder setting's refusal names it (2026-11-28, #60).</summary>
+    public const string StillsFolderOwner = "the Home Assistant camera stills (" + HaCamera.FolderName + ")";
+
     public const string StillsUsage = "Usage: /ha stills view|thumbs|purge";
 
     /// <summary><c>/ha stills</c>' refusal headless. Pinned.</summary>

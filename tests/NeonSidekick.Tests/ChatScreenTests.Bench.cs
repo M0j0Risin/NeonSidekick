@@ -52,13 +52,17 @@ public partial class ChatScreenTests
         Assert.Contains("0/1 passed", output);
     }
 
-    /// <summary>A bare <c>/bench</c> lists the tests; <c>/bench history</c> is gone (2026-11-27, the user's ask), an unknown test like any word.</summary>
+    /// <summary>
+    /// A bare <c>/bench</c> lists the tests; <c>/bench history</c> is gone (2026-11-27, the user's ask), and says where its runs went
+    /// (2026-11-28, #36/#84), in any case.
+    /// </summary>
     [Fact]
     public async Task Test_Alone_ListsTheTests_AndHistory_IsNoLongerAWord()
     {
         _settings.Update(d => d.TtsOutput = false);
         PushLine("/bench");
         PushLine("/bench history");
+        PushLine("/bench HISTORY ");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -66,7 +70,8 @@ public partial class ChatScreenTests
         Assert.Contains(BenchCatalog.Find("saturation")!.Name, output);
         Assert.Contains(BenchText.ListingHint, output);
         Assert.DoesNotContain("/bench history", BenchText.ListingHint, StringComparison.Ordinal);
-        Assert.Contains(BenchText.UnknownTest("history"), output);
+        Assert.Equal(2, output.Split(BenchText.HistoryGone).Length - 1);
+        Assert.DoesNotContain(BenchText.UnknownTest("history"), output);
         Assert.Empty(_chat.Requests);
     }
 

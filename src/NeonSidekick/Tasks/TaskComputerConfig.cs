@@ -57,12 +57,15 @@ public static class TaskConfigFile
 {
     public const string FileName = "tasks.json";
 
+    /// <summary>The family's edit row, a constant so the file's template can name it without reading <see cref="Info"/> (2026-11-28).</summary>
+    public const string EditRow = "Edit in Task computers";
+
     public static readonly ComputerFamilyInfo Info = new(
         TaskText.Category,
         FileName,
         "Task computers",
         TaskText.MenuPath,
-        "Edit in Task computers",
+        EditRow,
         "NeonSidekick/tasks/",
         TaskActions.All,
         "folders",
@@ -85,8 +88,8 @@ public static class TaskConfigFile
         "  // \"app01\": { \"host\": \"app01.corp.example\", \"description\": \"app server\", \"folders\": [\"\\\\\", \"\\\\Ops\\\\*\"],\n" +
         "  //   \"access\": \"readwrite\", \"control\": [\"\\\\Ops\\\\*\"], \"privileged\": true, \"detail\": \"full\" },\n" +
         "  //\n" +
-        "  // As another account, the password in " + SqlText.CredentialStore + " as NeonSidekick/tasks/<name> — set it in Task add/edit\n" +
-        "  // computer's Password row on " + TaskText.MenuPath + ", or:\n" +
+        "  // As another account, the password in " + SqlText.CredentialStore + " as NeonSidekick/tasks/<name> — set it with\n" +
+        "  // " + TaskConfigFile.EditRow + " (its Password row) on " + TaskText.MenuPath + ", or:\n" +
         "  // " + SqlText.CredentialCommand("NeonSidekick/tasks/app02", "CORP\\svc-ops") + "\n" +
         "  // \"app02\": { \"host\": \"app02\", \"auth\": \"runas\", \"user\": \"CORP\\\\svc-ops\", \"passwordStore\": \"credman\" },\n" +
         "  //\n" +

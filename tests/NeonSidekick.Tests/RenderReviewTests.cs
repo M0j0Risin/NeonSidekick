@@ -27,6 +27,15 @@ public sealed class RenderReviewTests : IDisposable
     private readonly WorkingDirectory _files;
     private readonly PictureRendering _rendering;
 
+    /// <summary>The render tools' clock (2026-11-28, #13): their names carry its local time, <see cref="Stamp"/>.</summary>
+    private readonly ManualTimeProvider _time = new();
+
+    /// <summary><see cref="ManualTimeProvider.DefaultUtcNow"/> in its zone, as a saved picture's name carries it.</summary>
+    private const string Stamp = "20260911-140530";
+
+    /// <summary>A render tool's saved name: <paramref name="kind"/>, the stamp, <c>-n</c> after the first, <paramref name="extension"/>.</summary>
+    private static string Named(string kind, string extension, int n = 1) => kind + "-" + Stamp + (n == 1 ? "" : "-" + n.ToString(System.Globalization.CultureInfo.InvariantCulture)) + extension;
+
     public RenderReviewTests()
     {
         _root = Path.Combine(_dir, "files");
@@ -109,7 +118,7 @@ public sealed class RenderReviewTests : IDisposable
     [Fact]
     public async Task TheTool_RefusesBarOnlyOptions_AndAYThatIsntStrings_AndNotesAStackOfOne()
     {
-        var tool = new RenderChartTool(_files, _rendering);
+        var tool = new RenderChartTool(_files, _rendering, time: _time);
         Assert.Equal(RenderText.BarOnly("horizontal", "pie"), await tool.InvokeAsync(Args(("kind", "pie"), ("data", "a,b\nx,1"), ("x", "a"), ("y", "b"), ("horizontal", true))));
         Assert.Equal(RenderText.BarOnly("stacked", "line"), await tool.InvokeAsync(Args(("kind", "line"), ("data", "a,b\nx,1"), ("x", "a"), ("y", "b"), ("stacked", true))));
         Assert.Equal(RenderText.YNotStrings, await tool.InvokeAsync(Args(("kind", "bar"), ("data", "a,b\nx,1"), ("x", "a"), ("y", 5))));
@@ -125,7 +134,7 @@ public sealed class RenderReviewTests : IDisposable
     {
         Put("held.csv", "m,a\nJan,1\n"u8.ToArray());
         using var held = new FileStream(Path.Combine(_root, "held.csv"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var tool = new RenderChartTool(_files, _rendering);
+        var tool = new RenderChartTool(_files, _rendering, time: _time);
         object? answer = await tool.InvokeAsync(Args(("kind", "bar"), ("from", "held.csv"), ("x", "m"), ("y", "a")));
         Assert.StartsWith("Error:", Assert.IsType<string>(answer), StringComparison.Ordinal);
         Assert.Empty(_browser.RenderJobs);
@@ -269,8 +278,8 @@ public sealed class RenderReviewTests : IDisposable
     public async Task AFromFile_StartingSep_ChartsAndConvertsWithIt()
     {
         Put("semi.csv", "sep=;\nm;a\nJan;3\n"u8.ToArray());
-        var tool = new RenderChartTool(_files, _rendering);
-        Assert.StartsWith("Drew " + Path.Combine(_root, "render", "chart.png"), TextOf(await tool.InvokeAsync(Args(("kind", "bar"), ("from", "semi.csv"), ("x", "m"), ("y", "a")))), StringComparison.Ordinal);
+        var tool = new RenderChartTool(_files, _rendering, time: _time);
+        Assert.StartsWith("Drew " + Path.Combine(_root, "render", Named("chart", ".png")), TextOf(await tool.InvokeAsync(Args(("kind", "bar"), ("from", "semi.csv"), ("x", "m"), ("y", "a")))), StringComparison.Ordinal);
         Assert.Contains(">Jan</text>", _browser.RenderJobs.Single().Html, StringComparison.Ordinal);
     }
 
@@ -398,9 +407,9 @@ public sealed class RenderReviewTests : IDisposable
         Put("b.png", FakeHeadlessBrowser.RenderPng);
         Put("notes.txt", "x"u8.ToArray());
         Put("bad.png", [1, 2, 3]);
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         string answer = TextOf(await tool.InvokeAsync(Args(("paths", new[] { "a.png", "notes.txt", "b.png", "bad.png" }))));
-        Assert.StartsWith("Drew " + Path.Combine(_root, "render", "collage.jpg"), answer, StringComparison.Ordinal);
+        Assert.StartsWith("Drew " + Path.Combine(_root, "render", Named("collage", ".jpg")), answer, StringComparison.Ordinal);
         Assert.Contains(RenderText.SkipNotPicture + ": notes.txt", answer, StringComparison.Ordinal);
         Assert.Contains("bad.png", answer, StringComparison.Ordinal);
     }
@@ -411,7 +420,7 @@ public sealed class RenderReviewTests : IDisposable
         Put("collage.jpg", FakeHeadlessBrowser.RenderPng);
         Put("collage-2.jpg", FakeHeadlessBrowser.RenderPng);
         Put("shot.png", FakeHeadlessBrowser.RenderPng);
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         string answer = TextOf(await tool.InvokeAsync(Args(("folder", "."))));
         Assert.Contains(RenderText.SkipEarlierCollage + ": ", answer, StringComparison.Ordinal);
         Assert.Contains("collage.jpg", answer, StringComparison.Ordinal);
@@ -428,12 +437,15 @@ public sealed class RenderReviewTests : IDisposable
         Directory.CreateDirectory(Path.Combine(imagesRoot, "render"));
         Directory.CreateDirectory(Path.Combine(imagesRoot, "trip"));
         File.WriteAllBytes(Path.Combine(imagesRoot, "render", "collage.jpg"), FakeHeadlessBrowser.RenderPng);
+        File.WriteAllBytes(Path.Combine(imagesRoot, "render", "collage-20261127-090000-2.jpg"), FakeHeadlessBrowser.RenderPng);   // the stamped form (#13)
         File.WriteAllBytes(Path.Combine(imagesRoot, "render", "chart.png"), FakeHeadlessBrowser.RenderPng);
         File.WriteAllBytes(Path.Combine(imagesRoot, "trip", "collage.jpg"), FakeHeadlessBrowser.RenderPng);
         var images = new WorkingDirectory(() => imagesRoot, TimeProvider.System);
-        var inImages = new RenderCollageTool(_files, _rendering, images);
+        var inImages = new RenderCollageTool(_files, _rendering, images, time: _time);
         answer = TextOf(await inImages.InvokeAsync(Args(("folder", Path.Combine(imagesRoot, "render")))));
-        Assert.Contains(RenderText.SkipEarlierCollage + ": collage.jpg", answer, StringComparison.Ordinal);
+        Assert.Contains(RenderText.SkipEarlierCollage + ": ", answer, StringComparison.Ordinal);
+        Assert.Contains("collage.jpg", answer, StringComparison.Ordinal);
+        Assert.Contains("collage-20261127-090000-2.jpg", answer, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(_browser.RenderJobs[^1].Html!, "<img "));
         answer = TextOf(await inImages.InvokeAsync(Args(("folder", Path.Combine(imagesRoot, "trip")))));
         Assert.DoesNotContain(RenderText.SkipEarlierCollage, answer, StringComparison.Ordinal);
@@ -452,7 +464,7 @@ public sealed class RenderReviewTests : IDisposable
             Put($"pics/note-{i}.txt", "x"u8.ToArray());
         }
 
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         string answer = TextOf(await tool.InvokeAsync(Args(("folder", "pics"), ("captions", new[] { "names" }))));
         Assert.Contains(RenderText.FirstPictures(48, 60), answer, StringComparison.Ordinal);
         string html = _browser.RenderJobs.Single().Html!;
@@ -465,7 +477,7 @@ public sealed class RenderReviewTests : IDisposable
     public async Task ACollage_RefusesAPatternWithoutAFolder_AndColumnsPastTheCount()
     {
         Put("a.png", FakeHeadlessBrowser.RenderPng);
-        var tool = new RenderCollageTool(_files, _rendering);
+        var tool = new RenderCollageTool(_files, _rendering, time: _time);
         Assert.Equal(RenderText.PatternNeedsFolder, await tool.InvokeAsync(Args(("paths", new[] { "a.png" }), ("pattern", "*.png"))));
         Assert.Equal(ArgumentText.OutOfRange("columns", "13", 1, RenderCollageTool.MaxColumns), await tool.InvokeAsync(Args(("paths", new[] { "a.png" }), ("columns", 13))));
         Assert.Empty(_browser.RenderJobs);
@@ -484,7 +496,7 @@ public sealed class RenderReviewTests : IDisposable
         string photo = Path.Combine(imagesRoot, "cam.png");
         File.WriteAllBytes(photo, FakeHeadlessBrowser.RenderPng);
         var images = new WorkingDirectory(() => imagesRoot, TimeProvider.System);
-        var tool = new RenderPictureTool(_files, _rendering, images);
+        var tool = new RenderPictureTool(_files, _rendering, images, time: _time);
 
         string answer = TextOf(await tool.InvokeAsync(Args(("html", $"<img src=\"{new Uri(photo).AbsoluteUri}\"><img src=\"gone.png\">"))));
         Assert.Contains("data:image/png;base64,", _browser.RenderJobs.Single().Html, StringComparison.Ordinal);

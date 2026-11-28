@@ -55,7 +55,7 @@ public class NeonHelpTests
     public void MacPurgeForms_NameTheTrashRow_AndAskAgainWithNoTrash()
     {
         var purges = NeonSidekick.Help.HelpMac.Forms.Where(f => f.Key.EndsWith(" purge", StringComparison.Ordinal)).ToList();
-        Assert.Equal(6, purges.Count);
+        Assert.Equal(7, purges.Count);   // /render purge since 2026-11-28 (#126)
         Assert.All(purges, f =>
         {
             Assert.Contains("*File deletes to Trash*", f.Value, StringComparison.Ordinal);

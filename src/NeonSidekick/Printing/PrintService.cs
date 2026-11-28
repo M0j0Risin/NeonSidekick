@@ -46,10 +46,16 @@ public sealed class PrintService
     private readonly TimeProvider _time;
     private readonly IMarkdownParser _parser;
 
-    public PrintService(IPrintSpooler spooler, WorkingDirectory files, Func<AppSettingsData> effective, TimeProvider? time = null, IMarkdownParser? parser = null)
+    private readonly WorkingDirectory? _images;
+
+    /// <param name="images">The profile's images folder (2026-11-28, the a9235f1e review's #29/#74): a full path there prints, as the picture
+    /// tools read it; null = the working directory alone.</param>
+    public PrintService(IPrintSpooler spooler, WorkingDirectory files, Func<AppSettingsData> effective, TimeProvider? time = null, IMarkdownParser? parser = null,
+        WorkingDirectory? images = null)
     {
         _spooler = spooler ?? throw new ArgumentNullException(nameof(spooler));
         _files = files ?? throw new ArgumentNullException(nameof(files));
+        _images = images;
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _time = time ?? TimeProvider.System;
         _parser = parser ?? new MarkdigParser();
@@ -135,7 +141,8 @@ public sealed class PrintService
                 return (null, FileText.PathRequired(Llm.Tools.FileTool.PathArgument));
             }
 
-            var outcome = _files.Resolve(path, forWrite: false, out string resolved);
+            var root = WorkingDirectory.For(_files, _images, path);
+            var outcome = root.Resolve(path, forWrite: false, out string resolved);
             if (outcome != FileOutcome.Ok)
             {
                 return (null, FileText.Error(outcome, path, "print"));
@@ -152,7 +159,7 @@ public sealed class PrintService
             }
 
             full = resolved;
-            display = _files.Relative(resolved);
+            display = ReferenceEquals(root, _files) ? _files.Relative(resolved) : resolved;
             (kind, text, bitmap, string? error) = Load(resolved, display);
             if (error is not null)
             {

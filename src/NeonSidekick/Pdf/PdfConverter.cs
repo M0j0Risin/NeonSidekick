@@ -61,7 +61,10 @@ public sealed class PdfConverter
     /// <param name="tempFolder">Where the engines' files go while they work; <c>%TEMP%\NeonSidekick\pdf</c> by default.</param>
     /// <param name="printerWait">How long the printer's file is waited for; <see cref="PrinterWait"/> by default, less in tests.</param>
     /// <param name="botCheck">Who shows a web page's bot check to the user (2026-10-13); null where nobody can be asked (headless).</param>
-    public PdfConverter(IHeadlessBrowser browser, WebFetcher fetcher, PrintService print, WorkingDirectory files, Func<AppSettingsData> effective, TimeProvider? time = null, string? tempFolder = null, TimeSpan? printerWait = null, BotCheckSolver? botCheck = null)
+    /// <param name="images">The profile's images folder (2026-11-28, the a9235f1e review's #29/#74): a page's picture named by its full path there
+    /// goes in, as the render tools' pictures do; null = the working directory alone.</param>
+    public PdfConverter(IHeadlessBrowser browser, WebFetcher fetcher, PrintService print, WorkingDirectory files, Func<AppSettingsData> effective, TimeProvider? time = null, string? tempFolder = null, TimeSpan? printerWait = null, BotCheckSolver? botCheck = null,
+        WorkingDirectory? images = null)
     {
         _printerWait = printerWait ?? PrinterWait;
         _botCheck = botCheck;
@@ -72,7 +75,10 @@ public sealed class PdfConverter
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _time = time ?? TimeProvider.System;
         _tempFolder = tempFolder ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NeonSidekick", "pdf");
+        _images = images;
     }
+
+    private readonly WorkingDirectory? _images;
 
     /// <summary>
     /// The source loaded: its kind, how results name it, the sandbox file (null for text and pages) and its content; a web page behind
@@ -408,7 +414,7 @@ public sealed class PdfConverter
     {
         var paper = request.Paper ?? PdfPaper.Default;
         string folder = source.Full is null ? _files.Root : System.IO.Path.GetDirectoryName(source.Full)!;
-        var inliner = new SandboxPictures(_files, folder, MaxInlineBytes);   // shared with convert_to_docx (2026-10-29)
+        var inliner = new SandboxPictures(_files, folder, MaxInlineBytes, _images);   // shared with convert_to_docx (2026-10-29); the images folder by full path (#29)
         string html = source.Kind switch
         {
             PdfSourceKind.Picture => PdfHtml.Document(source.Display, PdfHtml.Picture(PdfHtml.DataUri(source.Bytes!, PdfHtml.ImageMediaType(source.Full!) ?? "image/png"), source.Display), paper, request.Landscape),

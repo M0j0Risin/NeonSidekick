@@ -363,23 +363,23 @@ public static partial class HelpSettings
 
         // /tools › Admin › EventLog
         SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers offered in Event log computers and the .evtx files in the working directory.",
-        SettingsField.EventLogComputersOffered => "The computers the event log tools may read: local (this PC) first, then both eventlog.json files. Enter edits, tests or deletes one.",
+        SettingsField.EventLogComputersOffered => "The computers the event log tools may read: local (this PC) first, then both eventlog.json files. Enter edits, tests or deletes one (local only when your file has its own).",
         SettingsField.EventLogMaxEvents => "The events eventlog_search lists when the model names no limit, and a page of /eventlog's list (1–100).",
         SettingsField.EventLogScanLimit => "The most events one search or summary reads before it stops and says how far back it got (1,000–30,000).",
 
         // /tools › Admin › Services
         SettingsField.ServiceTools => "Gives the model service tools (list, details) over the computers offered in Service computers. They only read unless Service writes is on.",
         SettingsField.ServiceWrites => "Lets the model start, stop, restart or change the start type of allowed services, each call asking you first. Only where services.json allows it.",
-        SettingsField.ServiceComputersOffered => "The computers the service tools may reach: local (this PC) first, then both services.json files. Enter edits, tests or deletes one.",
+        SettingsField.ServiceComputersOffered => "The computers the service tools may reach: local (this PC) first, then both services.json files. Enter edits, tests or deletes one (local only when your file has its own).",
 
         // /tools › Admin › Tasks
         SettingsField.TaskTools => "Gives the model scheduled task tools (list, details) over the computers offered in Task computers. They only read unless Task writes is on.",
         SettingsField.TaskWrites => "Lets the model run, end, enable or disable allowed scheduled tasks, each call asking you first. Only where tasks.json allows it.",
-        SettingsField.TaskComputersOffered => "The computers the task tools may reach: local (this PC) first, then both tasks.json files. Enter edits, tests or deletes one.",
+        SettingsField.TaskComputersOffered => "The computers the task tools may reach: local (this PC) first, then both tasks.json files. Enter edits, tests or deletes one (local only when your file has its own).",
 
         // /tools › Admin › Directory
         SettingsField.DirectoryTools => "Gives the model read-only Active Directory tools (users, groups, computers, OUs, the domain) over the domains offered in Directory domains.",
-        SettingsField.DirectoryDomainsOffered => "The domains the directory tools may read: current (this PC's own, when joined) first, then both ad.json files. Enter edits, tests or deletes one.",
+        SettingsField.DirectoryDomainsOffered => "The domains the directory tools may read: current (this PC's own, when joined) first, then both ad.json files. Enter edits, tests or deletes one (current is offered and tested only).",
 
         // /tools › Databases › SQL
         SettingsField.SqlTools => "Gives the model SQL Server tools (tables, columns, indexes, queries) over the connections in sql.json. Each reaches its own database only. They only read unless SQL mode is read-write.",

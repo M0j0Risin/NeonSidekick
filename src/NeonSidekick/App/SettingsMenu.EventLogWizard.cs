@@ -45,7 +45,6 @@ internal sealed partial class SettingsMenu
     public const string EventLogWizardSaveHiddenRow = "Save, hidden from the model until you offer it in Event log computers";
     public const string EventLogWizardTestRow = "Test the computer";
     public const string EventLogWizardHostRequired = "A host is required.";
-    public const string EventLogWizardCancelledNotice = "No computer added.";
     public const string EventLogWizardNoTest = "There are no event logs here to test against.";
 
     /// <summary>The first page's row for <c>local</c> when no file holds it yet. Pinned.</summary>
@@ -89,6 +88,12 @@ internal sealed partial class SettingsMenu
 
         public bool IsLocal => string.Equals(Name, EventLogText.LocalName, StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// The built-in <c>local</c> no file holds yet (2026-11-28, the a9235f1e review's #66): its leave reads as an edit's (an untouched one
+        /// leaves with "Nothing changed.", a changed one asks), while its save still adds the entry (<see cref="Original"/> stays null).
+        /// </summary>
+        public bool BuiltIn { get; init; }
+
         public EventLogComputerConfig Config { get; init; } = new();
     }
 
@@ -102,7 +107,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>Whether an edit has changes Save would write (2026-11-26, the unsaved-changes question), a typed password among them. A new entry never is.</summary>
     private static bool EventLogWizardDirty(EventLogDraft draft) =>
-        draft.Original is not null && (!string.Equals(EventLogWizardStamp(draft), draft.Opened, StringComparison.Ordinal) || (!draft.PasswordKept && draft.Password.Length > 0));
+        (draft.Original is not null || draft.BuiltIn) && (!string.Equals(EventLogWizardStamp(draft), draft.Opened, StringComparison.Ordinal) || (!draft.PasswordKept && draft.Password.Length > 0));
 
     private string EventLogWizardPath(bool global) =>
         global ? EventLogConfigFile.GlobalPath(_settings.StorageDirectory) : EventLogConfigFile.ProfilePath(_settings.ProfileDirectory);
@@ -504,7 +509,7 @@ internal sealed partial class SettingsMenu
 
             if (await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pickedRow)
             {
-                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original, EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var escLeave = await ConnectionWizardLeaveAsync(false, draft.Original ?? (draft.BuiltIn ? draft.Name : null), EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (escLeave.Stay)
                 {
                     continue;
@@ -539,7 +544,7 @@ internal sealed partial class SettingsMenu
 
             if (picked == test + 1)
             {
-                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original, EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
+                var cancelLeave = await ConnectionWizardLeaveAsync(true, draft.Original ?? (draft.BuiltIn ? draft.Name : null), EventLogWizardDirty(draft), "computer", () => EventLogWizardSave(draft, offer: offered), cancellationToken).ConfigureAwait(false);
                 if (cancelLeave.Stay)
                 {
                     continue;
@@ -631,6 +636,16 @@ internal sealed partial class SettingsMenu
                 () => ApplyOfferedAfterSave(SettingsField.EventLogComputersOffered, EventLogCatalog.OfferedNames(_settings.Current.EventLogComputersOffered), draft.Original, draft.Name, offer, (d, next) => d.EventLogComputersOffered = next));
         }
 
+        // A new default target another entry already signs in with is shared, not written over (2026-11-28, #15/#76, the user's call); a
+        // file that can't be read to tell refuses the save before anything is written (#6).
+        string? nextDefault = c.NeedsPassword && c.InCredentialManager && string.IsNullOrWhiteSpace(c.Credential) ? c.CredentialTarget(draft.Name) : null;
+        var share = ConnectionShareCheck(nextDefault, draft.OriginalTarget, draft.Original is { } self ? (path, self) : null);
+        if (share.Refusal is { } refusal)
+        {
+            Sink.Error(draft.Original is null ? SqlText.ConnectionAddFailed(draft.Name, refusal) : SqlText.ConnectionChangeFailed(draft.Name, refusal));
+            return null;
+        }
+
         string? sealedPassword = null;
         if (c.NeedsPassword && !c.InCredentialManager)
         {
@@ -655,6 +670,10 @@ internal sealed partial class SettingsMenu
         if (sealedPassword is not null)
         {
             Sink.Notice(SqlText.PasswordSavedToFile(draft.Name, path));
+        }
+        else if (share.Shared)
+        {
+            Sink.Notice(ConnectionPasswordSharedNotice(draft.Name, nextDefault!, typed: !draft.PasswordKept && draft.Password.Length > 0));
         }
         else if (c.NeedsPassword)
         {

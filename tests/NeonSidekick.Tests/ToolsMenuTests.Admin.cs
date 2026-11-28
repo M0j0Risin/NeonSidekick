@@ -116,7 +116,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(File.Exists(NeonSidekick.ActiveDirectory.DirectoryConfigFile.ProfilePath(_settings.ProfileDirectory)));
-        Assert.Contains(SettingsMenu.DirectoryWizardCancelledNotice, Output);
+        Assert.Contains(SettingsMenu.ConnectionNoneAddedNotice("domain"), Output);
     }
 
     [WindowsFact]   // a Mac shows no Services or Tasks menu (2026-10-22)

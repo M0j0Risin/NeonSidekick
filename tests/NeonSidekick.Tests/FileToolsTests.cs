@@ -608,8 +608,8 @@ public sealed class FileToolsTests : IDisposable
             move.Description);
         Assert.Equal(
             "Copies a file or a folder (with everything in it) under the working directory (the user's cwd / current directory) to a new path. " +
-            "Refuses to replace something already at the new path unless overwrite is true; a file is replaced in place and a folder in the way is refused (a folder copied over a folder merges into it)." +
-            FileText.GuardedPathsSentence,
+            "Refuses to replace something already at the new path unless overwrite is true; a file is replaced in place and a folder in the way is refused (a folder copied over a folder merges into it). " +
+            "A saved picture (a file in the user's images folder) is copied into the working directory by its full path." + FileText.GuardedPathsSentence,
             copy.Description);
         foreach (var tool in _tools)
         {

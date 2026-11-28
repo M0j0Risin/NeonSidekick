@@ -138,9 +138,9 @@ public sealed class DuckDbConfigFile
             twice = ConnectionsFileEdit.RepeatedKeys(json, Section);
             file = JsonSerializer.Deserialize(json, DuckDbJsonContext.Default.DuckDbConfigFile);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            string detail = LogText.Excerpt(ex.Message);
+            string detail = ConnectionsFileEdit.ReadProblem(ex);   // bytes that aren't UTF-8 said plainly (2026-11-28, #92)
             DiagnosticLog.Warn(Category, SqlText.ConfigProblemLogLine(path, detail));
             return new DuckDbCatalog([], [new SqlConfigProblem(path, SqlText.UnreadableFile(detail), WholeFile: true)]);
         }

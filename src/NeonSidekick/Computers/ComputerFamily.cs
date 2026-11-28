@@ -176,9 +176,9 @@ public sealed class ComputerFamily<TConfig> where TConfig : ComputerConfig, new(
             twice = ConnectionsFileEdit.RepeatedKeys(json, Section);
             file = JsonSerializer.Deserialize(json, _file);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            string detail = LogText.Excerpt(ex.Message);
+            string detail = ConnectionsFileEdit.ReadProblem(ex);   // bytes that aren't UTF-8 said plainly (2026-11-28, #92)
             DiagnosticLog.Warn(Info.Category, SqlText.ConfigProblemLogLine(path, detail));
             return ([], [new SqlConfigProblem(path, ComputerText.UnreadableFile(detail), WholeFile: true)]);
         }

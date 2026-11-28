@@ -83,7 +83,7 @@ Elsewhere:
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the replies' trend, the token table and records, with rows for `/claude`, `/botchat` and the advisors; `~` marks an estimate. Space switches a tool group, Enter opens where a row is changed. |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage bench` | The Bench tab (`models` also works): each model in use (turns, sessions, tool calls, error and cancel rates, output, tok/s, from saved sessions), its latest `/bench` verdict per test, and the recent runs. Turns a command answered (`/cmd`, `/advisor`, `/claude`) are left out. |
+| `/usage bench` | The Bench tab (`models` also works): each model in use (turns, sessions, tool calls, tool-call error and cancel rates, output, tok/s, from saved sessions), its latest `/bench` verdict per test, and the recent runs. Turns a command answered (`/cmd`, `/advisor`, `/claude`) are left out. |
 | `/usage prompt\|tools\|skills` | The Prompt tab (the system message, less the skills block), the Tools tab (each tool offered) or the Skills tab (the skills block: its directive, then each skill with its scope and file). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
@@ -282,7 +282,7 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 
 Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#network) among them.
 
-* **Reach:** each works with its tools off, reaching only the computers or domains ticked for them.
+* **Reach:** each works with its tools off, reaching only the computers or domains offered to them.
 * **`/net`** ignores *Network tools reach*, the host lists and the per-turn budget, except where `/net http` follows a redirect: those hops meet the reach, the lists and the blocked ports. A dim line says when the model's own call would be refused.
 * **On a Mac:** `/services` and `/tasks` are Windows only; `/eventlog` reads the Mac's own logs ([MAC.md](MAC.md#what-works)).
 * **Without a pane** (the Web UI, headless), `/eventlog` and `/services` print a list. The panes' keys: [Pane keys](INTERFACE.md#pane-keys).
@@ -299,19 +299,19 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/net tls <host> [<port> [smtp\|imap\|pop3\|ldap\|rdp\|none]]` | A TLS handshake (443 by default): protocol, cipher, the certificate's names, issuer, days left and chain problems; ports 25, 587, 143, 110, 389 and 3389 speak their preamble first. |
 | `/net http <url> [head] [browser] [nofollow]` | Whether a web address answers: status, redirects with their times, the HTTP version and a few headers; never the page. `browser` sends a browser's headers. |
 | `/net certs [<store>] [user\|machine] [<words>]` | One of the certificate stores on the app's computer (`my` by default), soonest to end first; nothing exported. On a Mac, `root` reads the system's trust unless `user` is named. |
-| `/eventlog` | The event logs of the app's computer (or the only ticked one's) in a pane, a tab per log, newest first, in full text; an event opens with **copy** and **ask** (a draft about it). See [Event logs](TOOLS.md#event-logs). |
+| `/eventlog` | The event logs of the app's computer (or the only offered one's) in a pane, a tab per log, newest first, in full text; an event opens with **copy** and **ask** (a draft about it). See [Event logs](TOOLS.md#event-logs). |
 | `/eventlog <log>\|<evtx-file> [<term>…] [<words>]` | A log (`app`, `sys`, `sec`, `setup`, `ps`) or an `.evtx` in the working directory, narrowed by `computer:`, `level:`, `id:`, `provider:`, `field:<Name>=<value>`, `since:`, `until:`, `audit:` and words. On a Mac: `system`, `crashes`, `install` or a `.logarchive`, with `level:`, `process:`, `subsystem:`, `category:`, `pid:`, `exclude:`, `since:`, `until:` ([on a Mac](TOOLS.md#event-logs-on-a-mac)). |
 | `/services [computer:<name>] [state:running\|stopped\|failed\|all] [<words>]` | A computer's services, a tab per state. Each opens with **copy**, **ask** and, on a `readwrite` computer, the actions `controlActions` allow, each asking; every [check](TOOLS.md#services) but *Service writes* applies. |
 | `/tasks [computer:<name>] [folder:<path>] [state:ready\|running\|disabled\|all] [microsoft] [<words>]` | A computer's scheduled tasks, a tab per state (`microsoft` adds Windows' own). Each opens with its triggers, actions, account and last result, **copy**, **ask**, **history** (with Task Scheduler's log on) and the allowed actions, each asking; privileged tasks are guarded. |
 | `/ad <name> [domain:<name>]` | Looks a name up in Active Directory (account, display name, cn, mail, UPN or description) and opens the matches as a card with **copy** and **ask**. Read-only. See [Active Directory](TOOLS.md#active-directory). |
-| `/ad user <name>` | A user's card: enabled, locked and when (**Search 4740** when the PDC emulator is a ticked event-log computer), bad passwords, password expiry, last sign-in, groups, manager, direct reports, title, department and OU. |
+| `/ad user <name>` | A user's card: enabled, locked and when (**Search 4740** when the PDC emulator is an offered event-log computer), bad passwords, password expiry, last sign-in, groups, manager, direct reports, title, department and OU. |
 | `/ad group <name> [nested] [members:users\|computers\|groups] [to:<file-or-folder>]` | A group's card and members, direct or nested (each with the group it comes through). |
 | `/ad memberof <name> [nested] [type:user\|group\|computer\|service] [compare:<name>] [to:<file-or-folder>]` | The groups an account is in, direct or nested, each with the group it comes through; **n** on the card switches. `compare:` lists the groups only one of two accounts is in and those both are (quote a name with spaces). |
 | `/ad computer <name>` | A computer's card, or a managed service account's. |
 | `/ad ou [<path>] [to:<file-or-folder>]` | The OU tree, or one OU (`Neon/Engineering`, a DN or a name): its owner, linked GPOs and objects. |
 | `/ad find <kind> [<days>] [<words>] [type:<type>] [field:<field>] [ou:<path>] [to:<file-or-folder>]` | The kinds of `ad_find`: `locked`, `password_expiring`, `disabled`, `stale_users`, `stale_computers`, `name`, `field`, `os`, `password_never_expires`, `account_expiring`, `created`, `privileged`, `empty_groups`. |
 | `/ad domain` | The domain controllers, functional levels, password and lockout policy, fine-grained policies, and the role holders. |
-| `domain:<name>`, `to:<file-or-folder>` | Anywhere on an `/ad` line: the domain (a ticked name or its DNS name), and a CSV of the list saved in the working directory (never over a file). Quote a value with spaces: `to:"my list.csv"`. |
+| `domain:<name>`, `to:<file-or-folder>` | Anywhere on an `/ad` line: the domain (an offered name or its DNS name), and a CSV of the list saved in the working directory (never over a file). Quote a value with spaces: `to:"my list.csv"`. |
 
 ### Display and windows
 

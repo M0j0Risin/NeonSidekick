@@ -549,7 +549,7 @@ public static class ToolsText
     public const string NoControlReason = "no readwrite computer names a service or task it may change (its control list is empty)";
 
     /// <summary>Why a family's changes are not offered (2026-10-15, the admin-tools plan's item 30). Pinned.</summary>
-    public const string NoReadWriteComputerReason = "no ticked computer has \"access\": \"readwrite\"";
+    public const string NoReadWriteComputerReason = "no offered computer has \"access\": \"readwrite\"";
 
     public const string NoActionAllowedReason = "every readwrite computer's \"controlActions\" is empty";
 

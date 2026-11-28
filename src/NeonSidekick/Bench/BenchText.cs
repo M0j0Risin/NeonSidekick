@@ -61,6 +61,15 @@ public static class BenchText
     public static string AllNote => string.Create(CultureInfo.InvariantCulture, $"every test ({BenchCatalog.All.Count}), the context saturation last");
 
     /// <summary>The error for a word that names no test, group or verb.</summary>
+    /// <summary>
+    /// <c>/bench history</c>, gone with the 2026-11-27 rework (2026-11-28, the a9235f1e review's #36/#84): a pointer, not "no test named". The
+    /// same on the screen, headless and the Web UI (which runs the screen's handler).
+    /// </summary>
+    public const string HistoryGone = "/bench history is gone: bare /bench lists the latest results, and /usage bench shows the saved runs (not headless or on the Web UI).";
+
+    /// <summary>Whether <paramref name="args"/> is the old <c>history</c> word alone, in any case.</summary>
+    public static bool IsHistoryWord(string args) => string.Equals(args.Trim(), "history", StringComparison.OrdinalIgnoreCase);
+
     public static string UnknownTest(string word) => "No test named '" + word + "'. " + Usage;
 
     /// <summary>

@@ -455,6 +455,12 @@ public static class FileText
     /// The clause the writer tools' descriptions end on (2026-10-22, the write guard), so the model doesn't spend calls finding the refusals out.
     /// Prompt text.
     /// </summary>
+    /// <summary>copy from the images folder while the conversation is private (2026-11-28, the a9235f1e review's #29/#74).</summary>
+    public const string CopyPrivatePicture = "Error: a saved picture isn't copied out of the images folder in a private conversation; its end deletes the pictures it made, and the copy would stay";
+
+    /// <summary>copy of a folder of the images folder (#29/#74): its files go one at a time.</summary>
+    public const string CopyPictureFolder = "Error: only a file is copied out of the images folder, not a folder; copy its pictures one at a time";
+
     public const string GuardedPathsSentence =
         " .git, .neon, .claude, .agents/skills, a root .mcp.json and the app's own settings are never written; the project file (NEON.md, AGENTS.md, CLAUDE.md) changes only when the user allows it.";
 

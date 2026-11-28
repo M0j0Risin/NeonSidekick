@@ -232,9 +232,9 @@ public sealed class UncConfigFile
             repeated = ConnectionsFileEdit.RepeatedNames(Encoding.UTF8.GetBytes(text), Section);
             file = JsonSerializer.Deserialize(text, UncJsonContext.Default.UncConfigFile);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            string detail = LogText.Excerpt(ex.Message);
+            string detail = ConnectionsFileEdit.ReadProblem(ex);   // bytes that aren't UTF-8 said plainly (2026-11-28, #92)
             DiagnosticLog.Warn(Category, SqlText.ConfigProblemLogLine(path, detail));
             return new UncCatalog([], [new SqlConfigProblem(path, UncText.UnreadableFile(detail), WholeFile: true)]);
         }

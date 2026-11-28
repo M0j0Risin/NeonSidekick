@@ -11,11 +11,17 @@ namespace NeonSidekick.Sql;
 /// database review's H5, decision DB9) is the host a credential the app saved was saved for, read back from its comment; null for one written
 /// by <c>cmdkey</c>, <c>security</c> or before then.
 /// </summary>
-public readonly record struct CredentialResult(string? Value, string? Error, bool NotFound = false, string? User = null, string? Host = null)
+public readonly record struct CredentialResult(string? Value, string? Error, bool NotFound = false, string? User = null, string? Host = null, bool Empty = false)
 {
     public static CredentialResult Ok(string value, string? user = null, string? host = null) => new(value, null, User: user, Host: host);
 
     public static CredentialResult Failed(string error, bool notFound = false) => new(null, error, notFound);
+
+    /// <summary>
+    /// A read that found the item with an empty secret (2026-11-28, the a9235f1e review's #12): no password to sign in with, but an item the
+    /// entry owns, so the connection managers delete it with the entry and never count it as a read failure.
+    /// </summary>
+    public static CredentialResult EmptyItem(string error) => new(null, error, Empty: true);
 }
 
 /// <summary>
@@ -216,7 +222,7 @@ public static unsafe partial class WindowsCredentials
             // signed in with an empty password rather than say the password was never set).
             if (blob.IsEmpty)
             {
-                return CredentialResult.Failed(SqlText.EmptyCredential(target));
+                return CredentialResult.EmptyItem(SqlText.EmptyCredential(target));
             }
 
             var mark = CredentialMark.Parse(credential->Comment is null ? null : new string(credential->Comment));

@@ -285,8 +285,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + SplashCommand.Usage, output);
-        Assert.Contains("  ✗ " + PastedCommand.Usage, output);
-        Assert.Contains("  ✗ " + NeonSidekick.Render.RenderCommand.Usage, output);
+        Assert.Contains("  ✗ " + NeonSidekick.Images.ImageText.PastedUsage, output);
+        Assert.Contains("  ✗ " + NeonSidekick.Render.RenderText.CommandUsage, output);
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal(2, _chat.Requests[1].Count(Llm.ConversationHistory.IsTurnStart));   // "hi" kept
     }
