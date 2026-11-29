@@ -69,8 +69,8 @@ public abstract record ReflectionMaterial
 public sealed record SessionEvidence(SessionStore Store, Func<AppSettingsData> Effective, long? Current, TimeProvider Time);
 
 /// <summary>
-/// Self-learning skills (<c>Reflection (auto-learn)</c>, 2026-09-17; <c>Skills auto learn</c> until later that day): after a turn that was work — an
-/// orchestration of <see cref="DefaultMinToolCalls"/> (the setting <c>Reflection min tool calls</c>) or more tool calls, or one that hit an error and
+/// Self-learning skills (<c>Reflection auto-run</c> since 2026-11-28; <c>Reflection (auto-learn)</c> from 2026-09-17, <c>Skills auto learn</c> until later that day): after a turn that was work — an
+/// orchestration of <see cref="DefaultMinToolCalls"/> (the setting <c>Reflection tool-call threshold</c>) or more tool calls, or one that hit an error and
 /// recovered (<see cref="ShouldLearn"/>) — or on <c>/learn</c>, the model is asked in a side
 /// request to distil what is reusable into a skill: an improvement to the one that covers the
 /// topic, or a new one under the profile. The reflection is its own short tool loop over a copy
@@ -85,7 +85,7 @@ public sealed record SessionEvidence(SessionStore Store, Func<AppSettingsData> E
 /// </summary>
 public static class SkillLearner
 {
-    /// <summary>The model's own tool calls a task needs to be worth a reflection, out of the box (<c>Reflection min tool calls</c>, <see cref="ReflectionMinToolCalls"/>).</summary>
+    /// <summary>The model's own tool calls a task needs to be worth a reflection, out of the box (<c>Reflection tool-call threshold</c>, <see cref="ReflectionMinToolCalls"/>).</summary>
     public const int DefaultMinToolCalls = ReflectionMinToolCalls.Default;
 
     /// <summary>Requests one reflection may make, out of the box: a load or two, then the write (<c>Reflection max requests</c>, <see cref="ReflectionMaxRequests"/>).</summary>
@@ -123,7 +123,7 @@ public static class SkillLearner
     /// <summary>The pass's system prompt (the catalog follows it): <see cref="SessionsOpening"/> + <see cref="InstructionBody"/>. Pinned.</summary>
     public const string SessionsPassInstruction = SessionsOpening + InstructionBody;
 
-    /// <summary>A turn reflection's system prompt under <c>Reflection mode</c> <c>update-only</c> (2026-10-16): <see cref="TurnOpening"/> + <see cref="UpdateOnlyInstructionBody"/>. Pinned.</summary>
+    /// <summary>A turn reflection's system prompt under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): <see cref="TurnOpening"/> + <see cref="UpdateOnlyInstructionBody"/>. Pinned.</summary>
     public const string UpdateOnlyInstruction = TurnOpening + UpdateOnlyInstructionBody;
 
     /// <summary>A <c>/learn sessions</c> pass's system prompt under <c>update-only</c> (2026-10-16): <see cref="SessionsOpening"/> + <see cref="UpdateOnlyInstructionBody"/>. Pinned.</summary>
@@ -147,7 +147,7 @@ public static class SkillLearner
     public const string UsageInstruction = UsageLead + " " +
         "A skill installed from a source is someone else's: prefer a companion skill for what is yours to add.";
 
-    /// <summary><see cref="UsageInstruction"/> under <c>Reflection mode</c> <c>update-only</c> (2026-10-16): without the companion skill, which is a create. Pinned.</summary>
+    /// <summary><see cref="UsageInstruction"/> under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): without the companion skill, which is a create. Pinned.</summary>
     public const string UpdateOnlyUsageInstruction = UsageLead;
 
     /// <summary>The usage sentences both modes share (2026-10-16, split out of <see cref="UsageInstruction"/>).</summary>
@@ -162,7 +162,7 @@ public static class SkillLearner
         InstructionClose;
 
     /// <summary>
-    /// <see cref="InstructionBody"/> under <c>Reflection mode</c> <c>update-only</c> (2026-10-16, the user's ask): the same lead and close, the
+    /// <see cref="InstructionBody"/> under <c>Reflection writes</c> <c>update-only</c> (2026-10-16, the user's ask): the same lead and close, the
     /// middle an update of the listed skill that covers the topic, or the one word <see cref="NothingWord"/>. Pinned.
     /// </summary>
     public const string UpdateOnlyInstructionBody = InstructionLead +
@@ -196,7 +196,7 @@ public static class SkillLearner
 
     /// <summary>
     /// The closing user message: the ask, and the user's own focus when <c>/learn</c> gave one. <paramref name="create"/> false (2026-10-16,
-    /// <c>Reflection mode</c> <c>update-only</c>) asks for an update alone. Pinned.
+    /// <c>Reflection writes</c> <c>update-only</c>) asks for an update alone. Pinned.
     /// </summary>
     public static string Request(string? focus, bool create = true)
     {
@@ -304,7 +304,7 @@ public static class SkillLearner
     /// </summary>
     /// <param name="files">Whether the reflection may write supporting files: <see cref="SupportingFilesInstruction"/> joins the instruction (2026-09-27).</param>
     /// <param name="create">
-    /// Whether the reflection may create (2026-10-16, <c>Reflection mode</c>): false picks the update-only instruction, usage sentences and
+    /// Whether the reflection may create (2026-10-16, <c>Reflection writes</c>): false picks the update-only instruction, usage sentences and
     /// closing ask, none of which invites a create or names a companion skill.
     /// </param>
     public static List<ChatMessage> Build(ReflectionMaterial material, IReadOnlyList<Skill> catalog, IReadOnlyDictionary<string, string>? usage, TimeZoneInfo zone, bool files = false, bool create = true)
@@ -441,7 +441,7 @@ public static class SkillLearner
     /// editor's ask before each write (<see cref="SkillEditorTool"/>); a no ends the pass <see cref="SkillLearnOutcome.Declined"/>.
     /// <paramref name="globalOn"/> (2026-10-13, the profile's <c>Global skills</c>): read at each use while the pass runs, so a flip off made
     /// after the reflection was decided reaches its catalog, its editor and its guard (null: the decision's roots stand).
-    /// <paramref name="create"/> (2026-10-16, <c>Reflection mode</c>): false under <c>update-only</c>, where the request and the editor never
+    /// <paramref name="create"/> (2026-10-16, <c>Reflection writes</c>): false under <c>update-only</c>, where the request and the editor never
     /// offer a create; with no skill in the catalog it could update (<see cref="ReflectionWriteGuard.Updatable"/>, the guard's installed
     /// policy) nothing is asked and the result is <see cref="SkillLearnOutcome.Nothing"/> with no request — the host's own check at the
     /// decision normally stops it first; this one catches the skills changing in between.

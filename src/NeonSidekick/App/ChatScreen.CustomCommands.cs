@@ -95,7 +95,8 @@ internal sealed partial class ChatScreen
         switch (line.Verb)
         {
             case CustomCommandsVerb.Pane:
-                var use = await _commandsMenu.ShowAsync(cancellationToken).ConfigureAwait(false);
+                // Under a reply (onWatcher) the reply rides along (2026-11-28): the two acts that write a skill wait for its end.
+                var use = await _commandsMenu.ShowAsync(cancellationToken, onWatcher ? Reply : ReplyRun.Idle).ConfigureAwait(false);
                 CommandsChanged();
                 if (use is not null)
                 {

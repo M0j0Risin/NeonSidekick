@@ -3321,6 +3321,32 @@ public sealed partial class SidekickApp
     /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
     /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
     /// </summary>
+    /// <summary>
+    /// <c>/bench forget</c> headless (2026-11-28, Item #8 of the /usage cleanup): no question, the typed command is the yes; the deleted line, or
+    /// <c>[error]</c> for a miss, nothing saved or a failed write. Bare, the forms.
+    /// </summary>
+    private async Task HeadlessBenchForgetAsync(Bench.BenchHistory history, string words)
+    {
+        if (words.Length == 0)
+        {
+            await HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.ForgetHelp).ConfigureAwait(false);
+            return;
+        }
+
+        var runs = history.Runs();
+        var picked = runs.Count == 0 ? [] : Bench.BenchText.ForgetMatches(words, runs);
+        if (picked.Count == 0)
+        {
+            await HeadlessLineAsync("[error] " + (runs.Count == 0 ? Bench.BenchText.NoneSaved : Bench.BenchText.NoneMatch(words))).ConfigureAwait(false);
+            return;
+        }
+
+        int? removed = history.Remove(Bench.BenchText.Picks(picked), out string? error);
+        await (removed is { } n
+            ? HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.Deleted(n, all: Bench.BenchText.IsForgetAll(words)))
+            : HeadlessLineAsync("[error] " + Bench.BenchText.DeleteFailed(error))).ConfigureAwait(false);
+    }
+
     private async Task HeadlessBenchAsync(LlmSession session, string args, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
         var history = new Bench.BenchHistory(_settings.ProfileDirectory);
@@ -3337,6 +3363,12 @@ public sealed partial class SidekickApp
         if (Bench.BenchText.IsHistoryWord(args))
         {
             await HeadlessLineAsync("[error] " + Bench.BenchText.HistoryGone).ConfigureAwait(false);
+            return;
+        }
+
+        if (Bench.BenchText.IsForgetWord(args))
+        {
+            await HeadlessBenchForgetAsync(history, Bench.BenchText.ForgetRest(args)).ConfigureAwait(false);
             return;
         }
 

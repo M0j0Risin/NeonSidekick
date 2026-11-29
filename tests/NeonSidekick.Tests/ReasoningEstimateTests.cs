@@ -229,8 +229,8 @@ public class ReasoningEstimateTests
         Assert.Equal("~1,234", UsageText.ReasoningValue(estimated));
         Assert.Equal("1,234", UsageText.ReasoningValue(counted));
         Assert.Null(UsageText.ReasoningValue(counted with { Reasoning = null }));
-        Assert.Contains(("Reasoning", "~1,234"), UsageText.Rows(estimated, averaged: false));
-        Assert.Contains(("Reasoning", "1,234"), UsageText.Rows(counted, averaged: false));
+        Assert.Contains((UsageText.ThinkingRowLabel, "~1,234"), UsageText.Rows(estimated, averaged: false));
+        Assert.Contains((UsageText.ThinkingRowLabel, "1,234"), UsageText.Rows(counted, averaged: false));
     }
 
     // ── The setting ─────────────────────────────────────────────────────────

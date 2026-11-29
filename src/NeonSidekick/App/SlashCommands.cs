@@ -276,7 +276,7 @@ public enum SlashCommand
     /// <summary><c>/skills</c>: the Skills pane listing the skills the model can load, the project notes file and the skill folders (<c>/skills</c> again since 2026-09-19, the plural beside <c>/tools</c>, the user's call — <c>/skill</c> is an unknown command now; a bare <c>/skill</c> from later on 2026-09-18, <c>/skill list</c> earlier that day, <c>/skills</c> from 2026-09-16 until then). No argument: <c>/skill &lt;name&gt; [message]</c> loaded a skill into the next reply from 2026-09-16 until later on 2026-09-18, when the <c>#</c>-mention made it redundant (the user's call); an argument was <see cref="Overloaded"/> until 2026-09-21, when <c>/skills edit &lt;name&gt;</c> came (the user's ask: the skill's <c>SKILL.md</c> in your editor). Since 2026-09-26 it takes <c>add &lt;source&gt;</c> (the user's ask: search skills.sh and install from GitHub, <see cref="Skills.SkillInstallFlow"/>); any other argument is its usage error. <c>////</c> was its alias for part of that day (gone later on 2026-09-21, the user's ask, with <c>///</c> for <c>/tools</c>).</summary>
     Skills,
 
-    /// <summary><c>/learn [note]</c>: a skill-learning reflection over the last turn whatever its shape, the note steering it (2026-09-17, the explicit signal of <c>Skills auto learn</c>); <c>/learn sessions [N | text]</c> a pass over the stored sessions (2026-09-19).</summary>
+    /// <summary><c>/learn [note]</c>: a skill-learning reflection over the last turn whatever its shape, the note steering it (2026-09-17, the explicit signal of <c>Reflection auto-run</c>, <c>Skills auto learn</c> then); <c>/learn sessions [N | text]</c> a pass over the stored sessions (2026-09-19).</summary>
     Learn,
     /// <summary><c>/read &lt;file&gt; [n]</c>: a text file from the working directory printed as a reply and read aloud when speech is on, from sentence <em>n</em> when given — the model never sees it; <c>/read</c> alone resumes a stopped reading, <c>/read &lt;n&gt;</c> starts the last file at sentence <em>n</em> (2026-09-17). <c>/speak</c> until 2026-10-09 (the user's call: it reads a file, which <c>/read</c> says better); the old word is unknown now, as <c>/quit</c> is.</summary>
     Read,
@@ -597,7 +597,7 @@ public static class SlashCommands
             new("/tree", "show the working directory's tree"),
             new("/tts", "toggle speech output"),
             new(Updates.UpdateText.Word, "update the app from its GitHub releases"),
-            new("/usage", "context, prompt, tools, skills, bench"),   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
+            new("/usage", "context, bench, automata"),   // the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
             new("/vault", "show the Obsidian vault's tree"),
             new("/view", "view images, folders, PDFs or videos"),
             new(Viewer.VideoFileCommand.Word, "play a video file, or control it"),

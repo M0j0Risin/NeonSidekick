@@ -580,6 +580,32 @@ public static class ToolsText
     private static readonly IReadOnlySet<string> Empty = new HashSet<string>(0, StringComparer.Ordinal);
 
     /// <summary>
+    /// The saved list with every one of <paramref name="tools"/> added (<paramref name="off"/>) or removed (2026-11-28, the /usage Context
+    /// tab's Off row: a group whose tools are all switched off by name comes back whole, and goes again). Sorted ordinal, no duplicates.
+    /// </summary>
+    public static List<string> SetAll(IReadOnlyList<string> saved, IEnumerable<string> tools, bool off)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        ArgumentNullException.ThrowIfNull(tools);
+        var set = new HashSet<string>(saved, StringComparer.Ordinal);
+        foreach (string tool in tools)
+        {
+            if (off)
+            {
+                set.Add(tool);
+            }
+            else
+            {
+                set.Remove(tool);
+            }
+        }
+
+        var list = set.ToList();
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+
+    /// <summary>
     /// The saved list with <paramref name="tool"/> flipped: added when absent (off now), removed when
     /// present (on again). Sorted ordinal, no duplicates — a hand-edited file's doubles go at the first flip.
     /// </summary>

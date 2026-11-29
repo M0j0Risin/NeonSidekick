@@ -1928,7 +1928,7 @@ internal sealed partial class SettingsMenu
     /// 2026-09-16 until then — the user's call, right after the Ask, Files and Web move), two lists since later on 2026-09-19 (the user's
     /// ask), indexed by <c>SkillsMenu</c>'s tab one down: the Options tab — the skills switch, the external-folder and project-file switches
     /// it governs (the latter 2026-10-01, the user's ask: off the Project tab, which went), the compact mode, then the # list (2026-09-17; the skill slash commands sat beside it until later on 2026-09-18), the delete switch
-    /// (2026-09-18, the pane's scope picker) — and the Reflection tab — the reflection's eight rows (2026-09-17: the auto-learn switch, its reasoning level,
+    /// (2026-09-18, the pane's scope picker) — and the Reflection tab — the reflection's rows (2026-09-17: the auto-run switch, its reasoning level,
     /// window, min calls and max requests; the cooldown, its mode and the sessions switch, 2026-09-19; the verbose switch, 2026-09-17, went later still on 2026-09-19). Edited through <see cref="FieldsTab"/> / <see cref="EditAsync"/>
     /// under the <c>/skills</c> strip (<see cref="SkillsMenu"/>), the pickers titled <c>Skills › …</c> (<see cref="Root"/>); none of
     /// them is <see cref="RefusedMidTurn"/>. With <see cref="TabFields"/> and <see cref="ToolsTabFields"/> they are every
@@ -1938,7 +1938,8 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> SkillsTabFields =
     [
         [SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
-        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionReasoning, SettingsField.ReflectionWindow, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
+        // Regrouped 2026-11-28 (Item #13 of the /usage cleanup, the user's pick): when it runs, what it reads, its effort, what it may change.
+        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
     ];
 
     /// <summary>
@@ -2830,19 +2831,19 @@ internal sealed partial class SettingsMenu
         SettingsField.ShowFileDiffs => "Show file diffs",
         SettingsField.DiffMaxLines => "Diff max lines",
         SettingsField.DiffCollapseCount => "Diff collapse count",
-        SettingsField.ReflectionAutoLearn => "Reflection (auto-learn)",
+        SettingsField.ReflectionAutoLearn => "Reflection auto-run",   // the user's call (2026-11-28): off, /learn still runs one; "Reflection (auto-learn)" until then, "Skills auto learn" before
         SettingsField.ReflectionReasoning => "Reflection reasoning",
         SettingsField.ReflectionWindow => "Reflection window",
-        SettingsField.ReflectionMinToolCalls => "Reflection min tool calls",
+        SettingsField.ReflectionMinToolCalls => "Reflection tool-call threshold",   // 2026-11-28 ("Reflection min tool calls" until then: "min" read as minutes beside the cooldown)
         SettingsField.ReflectionMaxRequests => "Reflection max requests",
         SettingsField.ReflectionCooldownMinutes => "Reflection cooldown (min)",
         SettingsField.ReflectionCooldownMode => "Reflection cooldown mode",
-        SettingsField.ReflectionMode => "Reflection mode",   // the user's name (2026-10-16)
+        SettingsField.ReflectionMode => "Reflection writes",   // 2026-11-28, the user's pick ("Reflection mode", the user's name, from 2026-10-16)
         SettingsField.ReflectionConfirmMode => "Reflection confirm mode",   // the user's name (2026-10-12)
         SettingsField.ReflectionIncludesSessions => "Reflection include sessions",
         SettingsField.ReflectionYieldsToTurns => "Reflection yield to turns",
         SettingsField.ReflectionEditsSupportingFiles => "Reflection edit supporting files",   // the user's name (2026-09-27)
-        SettingsField.ReflectionInstalledSkills => "Reflection edit downloaded skills",   // the user's name (2026-10-12; "Reflection downloaded skills" until then)
+        SettingsField.ReflectionInstalledSkills => "Reflection edit installed skills",   // 2026-11-28, the app's word for a /skills add skill ("Reflection edit downloaded skills", the user's name, from 2026-10-12; "Reflection downloaded skills" until then)
         SettingsField.HideExitAutocomplete => "Show /exit in autocomplete",
         SettingsField.EmojiPicker => "Emoji picker",
         SettingsField.MidiInput => "MIDI input",
@@ -8269,7 +8270,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>A <c>Reflection mode</c> choice and its hint (2026-10-16), the confirm mode's shape. Pinned.</summary>
+    /// <summary>A <c>Reflection writes</c> choice and its hint (2026-10-16; <c>Reflection mode</c> until 2026-11-28), the confirm mode's shape. Pinned.</summary>
     public static string ReflectionModeLabel(string name) =>
         Markup.Escape(name.PadRight(14)) + Theme.DimMarkup(Skills.ReflectionMode.Describe(name));
 
@@ -8327,7 +8328,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>A <c>Reflection edit downloaded skills</c> choice and its hint (2026-10-02), the cooldown mode's shape. Pinned.</summary>
+    /// <summary>A <c>Reflection edit installed skills</c> choice and its hint (2026-10-02; <c>… downloaded skills</c> until 2026-11-28), the cooldown mode's shape. Pinned.</summary>
     public static string ReflectionInstalledSkillsLabel(string name) =>
         Markup.Escape(name.PadRight(20)) + Theme.DimMarkup(Skills.ReflectionInstalledSkills.Describe(name));
 
@@ -8380,6 +8381,52 @@ internal sealed partial class SettingsMenu
     /// </summary>
     internal Task<bool> EditToggleAsync(SettingsField field, CancellationToken cancellationToken) =>
         PickToggleAsync(field, _settings.Current, cancellationToken);
+
+    /// <summary>
+    /// One setting's page opened straight under <paramref name="root"/>, nothing of its pane around it, so Esc closes the pane
+    /// (2026-11-28, Item #3 of the /usage cleanup: <see cref="ToolsMenu.ShowSwitchAsync"/>'s body, shared with <see cref="ShowToggleAsync"/>).
+    /// <paramref name="edit"/> is the page (<see cref="EditToggleAsync"/> unless given); the reply under the pane is set for the visit, a
+    /// profile switch left from another visit dropped. Returns <see cref="SettingsChanges.Llm"/> for an LLM field that changed, with
+    /// <see cref="SettingsChanges.Profile"/> when a page switched profiles. The caller handles the no-pane case.
+    /// </summary>
+    internal async Task<SettingsChanges> ShowFieldAsync(SettingsField field, string root, CancellationToken cancellationToken, ReplyRun reply,
+        Func<CancellationToken, Task<bool>>? edit = null)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        Root = root;
+        var outerReply = UnderReply(reply);
+        TakeProfileSwitched();   // never one left from another visit
+        try
+        {
+            bool done = edit is null
+                ? await EditToggleAsync(field, cancellationToken).ConfigureAwait(false)
+                : await edit(cancellationToken).ConfigureAwait(false);
+            var changes = done && IsLlmField(field) ? SettingsChanges.Llm : SettingsChanges.None;
+            return TakeProfileSwitched() ? changes | SettingsChanges.Profile : changes;
+        }
+        finally
+        {
+            UnderReply(outerReply);
+            Root = Title;
+            _pane.Close();
+        }
+    }
+
+    /// <summary>
+    /// A toggle's own on/off page under <c>Settings</c> (2026-11-28, Item #3 of the /usage cleanup, the user's ask: Enter on /usage's Thinking
+    /// row opened all of /settings searched for its name): the two choices with their sentences, the saved one under the cursor, titled
+    /// <c>Settings › &lt;field&gt;</c>. Without the pane the field's line prints (<see cref="ToolsText.SwitchStateLine"/>).
+    /// </summary>
+    internal async Task<SettingsChanges> ShowToggleAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default)
+    {
+        if (!_pane.Enabled)
+        {
+            Flow.Notice(ToolsText.SwitchStateLine(field, _settings.Current));
+            return SettingsChanges.None;
+        }
+
+        return await ShowFieldAsync(field, Title, cancellationToken, reply).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Memory mode set straight (2026-10-03 as the Memory switch's on and off, the user's ask: the buttons on the 💾 pane and
@@ -8858,8 +8905,11 @@ internal sealed partial class SettingsMenu
         };
     }
 
-    /// <summary>The one writer of an on/off setting (the picker's pick); nothing for a field that is not one.</summary>
-    private static void SetToggle(SettingsField field, AppSettingsData data, bool on)
+    /// <summary>
+    /// The one writer of an on/off setting (the picker's pick); nothing for a field that is not one. Internal since 2026-11-28 (Item #1 of the
+    /// /usage cleanup): the Context tab's Off row turns a group's switch on in a copy of the settings to see whether that alone offers it.
+    /// </summary>
+    internal static void SetToggle(SettingsField field, AppSettingsData data, bool on)
     {
         switch (field)
         {

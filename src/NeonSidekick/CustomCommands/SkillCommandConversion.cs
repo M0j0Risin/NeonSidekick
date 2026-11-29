@@ -1,0 +1,105 @@
+using NeonSidekick.Skills;
+
+namespace NeonSidekick.CustomCommands;
+
+/// <summary>
+/// What a skill gives the command made of it (2026-11-28, Item #14 of the /usage cleanup): its description, its <c>SKILL.md</c> body (folded and
+/// cleaned, escaped only when written), the frontmatter's other keys that have no place in a command, and whether a <c>\$</c> in the body may
+/// read differently once it runs (<see cref="CustomCommandTemplate.Escape"/>).
+/// </summary>
+public sealed record SkillAsCommand(string Description, string Body, IReadOnlyList<string> DroppedKeys, bool MayReadDifferently);
+
+/// <summary>
+/// What a command gives the skill made of it (2026-11-28, Item #14): its description (the frontmatter's, else the body's first line, flattened and
+/// cut to <see cref="SkillFrontmatter.MaxDescriptionLength"/>), its body as the instructions (an escaped placeholder made plain text), the
+/// placeholders that will show as written, and Claude Code's restricting keys that aren't carried over.
+/// </summary>
+public sealed record CommandAsSkill(string Description, string Instructions, IReadOnlyList<string> LivePlaceholders, IReadOnlyList<string> DroppedKeys);
+
+/// <summary>
+/// The reads behind <c>/skills</c>' and <c>/commands</c>' convert and clone (2026-11-28, Item #14 of the /usage cleanup, the user's idea): each side's
+/// file read whole and afresh, never from a list's display record, so nothing is cut or cleaned for the screen. The writes are each side's own
+/// editor (<see cref="CustomCommandEditor.Save"/>, <see cref="SkillEditor.Create"/>), the deletes their bin-aware ones.
+/// </summary>
+public static class SkillCommandConversion
+{
+    /// <summary>Where a skill's command goes: a global skill's to the global commands, every other (profile, project, external) to the profile's.</summary>
+    public static CustomCommandScope CommandScopeOf(SkillScope scope) => scope == SkillScope.Global ? CustomCommandScope.Global : CustomCommandScope.Profile;
+
+    /// <summary>Where a command's skill goes: the same scope.</summary>
+    public static SkillScope SkillScopeOf(CustomCommandScope scope) => scope == CustomCommandScope.Global ? SkillScope.Global : SkillScope.Profile;
+
+    /// <summary>
+    /// <paramref name="skillFile"/> (a <c>SKILL.md</c>) read whole — not <see cref="SkillCatalog.ReadBody"/>, which cuts at its own cap — and split
+    /// by <see cref="SkillFrontmatter.TryParse"/>; null with <paramref name="problem"/> when it can't be read or parsed.
+    /// </summary>
+    public static SkillAsCommand? FromSkill(string skillFile, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(skillFile);
+        string text;
+        try
+        {
+            text = File.ReadAllText(skillFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = ex.Message;
+            return null;
+        }
+
+        if (!SkillFrontmatter.TryParse(text, out var frontmatter, out string body, out problem) || frontmatter is null)
+        {
+            problem ??= "its frontmatter can't be read";
+            return null;
+        }
+
+        string folded = CustomCommandFile.CleanBody(body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'));
+        CustomCommandTemplate.Escape(folded, out bool mayReadDifferently);
+        return new SkillAsCommand(frontmatter.Description, folded, SkillFrontmatter.KeysOf(frontmatter.OtherLines), mayReadDifferently);
+    }
+
+    /// <summary>
+    /// <paramref name="commandFile"/> read afresh: its length checked first (<see cref="CustomCommandFile.MaxBytes"/>, as the scan does), then
+    /// <see cref="CustomCommandFile.Read"/>. Null with <paramref name="refusal"/> <see cref="CustomCommandEditOutcome.Missing"/> (gone),
+    /// <see cref="CustomCommandEditOutcome.TooLarge"/> or <see cref="CustomCommandEditOutcome.Failed"/> (<paramref name="detail"/> says why).
+    /// </summary>
+    public static CommandAsSkill? FromCommand(string commandFile, out CustomCommandEditOutcome refusal, out string detail)
+    {
+        ArgumentNullException.ThrowIfNull(commandFile);
+        refusal = CustomCommandEditOutcome.Failed;
+        detail = "";
+        string text;
+        try
+        {
+            var info = new FileInfo(commandFile);
+            if (!info.Exists)
+            {
+                refusal = CustomCommandEditOutcome.Missing;
+                return null;
+            }
+
+            if (info.Length > CustomCommandFile.MaxBytes)
+            {
+                refusal = CustomCommandEditOutcome.TooLarge;
+                return null;
+            }
+
+            text = File.ReadAllText(commandFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            detail = ex.Message;
+            return null;
+        }
+
+        var read = CustomCommandFile.Read(text);
+        string description = SkillFrontmatter.Flatten(read.Description ?? CustomCommandFile.FallbackDescription(read.Body) ?? "");
+        if (description.Length > SkillFrontmatter.MaxDescriptionLength)
+        {
+            description = Files.TextCut.Safe(description, SkillFrontmatter.MaxDescriptionLength).TrimEnd();
+        }
+
+        return new CommandAsSkill(description, CustomCommandTemplate.Unescape(read.Body), CustomCommandTemplate.LivePlaceholders(read.Body, read.Arguments),
+            read.IgnoredKeys ?? []);
+    }
+}

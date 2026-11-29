@@ -534,6 +534,26 @@ public partial class SidekickAppTests : IDisposable
         Assert.DoesNotContain(NeonSidekick.Bench.BenchText.UnknownTest("history"), output);
     }
 
+    /// <summary>
+    /// Headless <c>/bench forget</c> (2026-11-28, Item #8 of the /usage cleanup): no question, the typed command is the yes, its line a notice;
+    /// a miss an <c>[error]</c>; no server needed.
+    /// </summary>
+    [Fact]
+    public async Task Headless_BenchForget_DeletesWithoutAsking_AMissIsAnError()
+    {
+        var history = new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory);
+        foreach (var (model, hours) in new[] { ("qwen", 0), ("gemma", 1) })
+        {
+            history.Append(new NeonSidekick.Bench.BenchRun { At = DateTimeOffset.UnixEpoch.AddHours(hours), Model = model, Reasoning = "low" });
+        }
+
+        string output = await Headless("/bench forget last\n/bench forget nobody\n", exitCode: SidekickApp.HeadlessFailedExitCode);
+
+        Assert.Contains("[notice] " + NeonSidekick.Bench.BenchText.Deleted(1), output);
+        Assert.Contains("[error] " + NeonSidekick.Bench.BenchText.NoneMatch("nobody"), output);
+        Assert.Equal("qwen", Assert.Single(history.Runs()).Model);
+    }
+
     [Fact]
     public async Task Headless_SessionLoggingOff_WritesNothing()
     {

@@ -137,7 +137,7 @@ public class ReflectionWriteGuardTests : IDisposable
         Assert.Contains("Learned.", File.ReadAllText(Path.Combine(_roots.Profile, "haiku", SkillCatalog.FileName)), StringComparison.Ordinal);
     }
 
-    // ── Reflection mode update-only (2026-10-16) ────────────────────────────
+    // ── Reflection writes update-only (2026-10-16) ────────────────────────────
 
     /// <summary>Under update-only the locked and installed refusals point to no companion skill; their words are pinned.</summary>
     [Fact]

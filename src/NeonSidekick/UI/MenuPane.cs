@@ -1462,14 +1462,25 @@ public sealed class MenuPane : INoticeSink
     public static (int Tab, int? Sub) StepLeaf(IReadOnlyList<MenuTab> tabs, int tab, int step, bool whole)
     {
         ArgumentNullException.ThrowIfNull(tabs);
+        return StepLeaf([.. tabs.Select(t => t.SubTabs?.Count ?? 0)], [.. tabs.Select(t => t.Sub)], tab, step, whole);
+    }
+
+    /// <summary>
+    /// <see cref="StepLeaf(IReadOnlyList{MenuTab}, int, int, bool)"/> over each tab's sub-tab count (0 for none) and the sub-tab it shows
+    /// (2026-11-28: shared with the <see cref="InfoPane"/>'s sub-tabs, <c>/usage</c>' Automata). Pure.
+    /// </summary>
+    public static (int Tab, int? Sub) StepLeaf(IReadOnlyList<int> subCounts, IReadOnlyList<int> kept, int tab, int step, bool whole)
+    {
+        ArgumentNullException.ThrowIfNull(subCounts);
+        ArgumentNullException.ThrowIfNull(kept);
         step = step < 0 ? -1 : 1;
-        if (!whole && tabs[tab].SubTabs is { Count: > 0 } subs && Math.Clamp(tabs[tab].Sub, 0, subs.Count - 1) + step is var within && within >= 0 && within < subs.Count)
+        if (!whole && subCounts[tab] > 0 && Math.Clamp(kept[tab], 0, subCounts[tab] - 1) + step is var within && within >= 0 && within < subCounts[tab])
         {
             return (tab, within);
         }
 
-        int next = (tab + step + tabs.Count) % tabs.Count;
-        return !whole && tabs[next].SubTabs is { Count: > 0 } entered ? (next, step > 0 ? 0 : entered.Count - 1) : (next, null);
+        int next = (tab + step + subCounts.Count) % subCounts.Count;
+        return !whole && subCounts[next] > 0 ? (next, step > 0 ? 0 : subCounts[next] - 1) : (next, null);
     }
 
     /// <summary>

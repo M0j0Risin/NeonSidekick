@@ -58,7 +58,14 @@ public class ConsistencyPassTests
         SettingsMenu.LeaveKeys,   // the unsaved-changes question (2026-11-26)
         ThemeText.EditHint, ThemeText.PickerHint,   // the theme editor and its picker (2026-11-26)
         SamplingText.Keys,   // /sampling, with its Space = on/off (2026-11-27)
-        InfoPane.StopsHintText,   // /usage › Context with its row cursor (2026-11-27)
+        InfoPane.StopsHintText,   // /usage › Context with its row cursor (2026-11-27), the fallback for a tab without StopKeys since 2026-11-28
+        // Every row kind's hint on /usage › Context (2026-11-28, Item #3 of the /usage cleanup): the widest shown, collapse-all included where it fits.
+        .. new[] { "Space = on/off · Enter = expand", "Space = on/off · Enter = collapse", "Enter = expand · - = collapse all", "Enter = collapse · - = collapse all",
+            "Space = on/off · - = collapse all", "Enter = read · - = collapse all", "Enter = Tools tab · - = collapse all", "Enter = compact · - = collapse all",
+            "Space = on/off · Enter = choose" }.Select(keys => InfoPane.StopsHint(keys)),
+        InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › Automata › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
+        InfoPane.PlainHint(true, UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18)
+        InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
         NeonSidekick.ProjectInit.ProjectInitText.QuestionKeys, NeonSidekick.ProjectInit.ProjectInitText.NotesKeys, NeonSidekick.ProjectInit.ProjectInitText.FeedbackKeys,   // /project-init's questions, Write pane and Revise slot (2026-11-23)
         .. new[] { SettingsField.FileTools, SettingsField.ImageTools, SettingsField.PrintTools, SettingsField.ScreenTools, SettingsField.ObsidianTools, SettingsField.YouTubeTools }
@@ -151,5 +158,29 @@ public class ConsistencyPassTests
         string filtering = MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "milk", letteredButtons: true);
         Assert.EndsWith(MenuFilter.FilteringKeys, filtering);
         Assert.DoesNotContain("x = ", filtering);
+    }
+
+    /// <summary>
+    /// The wizards' summary captions (2026-11-28, Item #15 of the /usage cleanup, the user's pick): two short sentences, what Test does without
+    /// saving and then the row's Enter, never the old "Check the …: …; Enter on a row below changes it." form.
+    /// </summary>
+    [Fact]
+    public void EveryWizardSummaryCaption_IsTwoShortSentences()
+    {
+        string[] captions =
+        [
+            SettingsMenu.UncWizardSummaryCaption, SettingsMenu.SqlWizardSummaryCaption, SettingsMenu.SqliteWizardSummaryCaption,
+            SettingsMenu.DuckDbWizardSummaryCaption, SettingsMenu.ComputerWizardSummaryCaption, SettingsMenu.DirectoryWizardSummaryCaption,
+            SettingsMenu.EventLogWizardSummaryCaption, SettingsMenu.ComfyWizardSummaryCaption, SettingsMenu.ComfyEditCaption,
+        ];
+        foreach (string caption in captions)
+        {
+            Assert.EndsWith("Enter on a row to change it.", caption, StringComparison.Ordinal);
+            Assert.DoesNotContain(";", caption, StringComparison.Ordinal);
+            Assert.DoesNotContain("Check the", caption, StringComparison.Ordinal);
+            Assert.Contains("without saving.", caption, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("Test reads the domain under its account without saving. Enter on a row to change it.", SettingsMenu.DirectoryWizardSummaryCaption);
     }
 }

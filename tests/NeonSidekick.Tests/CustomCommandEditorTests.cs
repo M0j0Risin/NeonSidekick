@@ -318,4 +318,14 @@ public sealed class CustomCommandEditorTests : IDisposable
             Directory.CreateSymbolicLink(link, target);
         }
     }
+
+    /// <summary>A given description (2026-11-28, Item #14: a skill made a command) is written whole, not cut to the first line's 60.</summary>
+    [Fact]
+    public void SavedFile_AGivenDescription_IsWrittenWhole()
+    {
+        string description = new string('d', 90);
+        string file = CustomCommandEditor.SavedFile("Body line.", out _, description);
+        Assert.Contains("description: " + description + "\n", file);
+        Assert.Contains("description: Body line.\n", CustomCommandEditor.SavedFile("Body line.", out _));
+    }
 }

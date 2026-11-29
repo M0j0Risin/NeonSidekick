@@ -118,10 +118,10 @@ public class UsageTextTests
 
         Assert.Equal(
         [
-            "Tokens — last reply: 1,240 (1,102 in, 138 out, 120 reasoning, 2 requests) · 0.8 s to first token · 46.0 tok/s",
+            "Tokens — last reply: 1,240 (1,102 in, 138 out, 120 thinking, 2 requests) · 0.8 s to first token · 46.0 tok/s",
             // The aggregates' wait is per request (4.8 s over 9, 9.8 s over 21), their speed over every request's streaming.
-            "Tokens — this conversation (every request summed): 12,480 (11,900 in, 580 out, 120 reasoning, 9 requests) · 0.5 s to first token · 40.0 tok/s",
-            "Tokens — since launch (every request summed): 30,112 (28,700 in, 1,412 out, 120 reasoning, 21 requests) · 0.5 s to first token · 40.0 tok/s",
+            "Tokens — this conversation (every request summed): 12,480 (11,900 in, 580 out, 120 thinking, 9 requests) · 0.5 s to first token · 40.0 tok/s",
+            "Tokens — since launch (every request summed): 30,112 (28,700 in, 1,412 out, 120 thinking, 21 requests) · 0.5 s to first token · 40.0 tok/s",
         ], UsageText.Lines(Filled()));
     }
 
@@ -138,8 +138,7 @@ public class UsageTextTests
         Assert.Equal(
         [
             "(last reply: no usage reported)",
-            "Tokens — this conversation (every request summed): 120 (100 in, 20 out, 1 request) · 0.5 s to first token · 20.0 tok/s",
-            "Tokens — since launch (every request summed): 120 (100 in, 20 out, 1 request) · 0.5 s to first token · 20.0 tok/s",
+            "Tokens — this conversation · since launch (every request summed): 120 (100 in, 20 out, 1 request) · 0.5 s to first token · 20.0 tok/s",
             "(1 reply reported no usage)",
         ], UsageText.Lines(tally));
 
@@ -163,7 +162,7 @@ public class UsageTextTests
 
         Assert.Equal("2 requests · 3,120 tokens", UsageText.LearningValue(tally));
         Assert.Equal("skill learning: 2 requests · 3,120 tokens", UsageText.Lines(tally)[^1]);
-        Assert.StartsWith("Tokens — since launch (every request summed): 3,240 (3,100 in, 140 out, 3 requests)", UsageText.Lines(tally)[2], StringComparison.Ordinal);
+        Assert.Contains(UsageText.Lines(tally), l => l.StartsWith("Tokens — this conversation · since launch (every request summed): 3,240 (3,100 in, 140 out, 3 requests)", StringComparison.Ordinal));
 
         string[] lines = Tab(tally);
         // The Other runs section's row (2026-11-27; the launch section's until then), the tab's last.
@@ -180,24 +179,24 @@ public class UsageTextTests
     {
         Assert.Equal(
         [
-            ("Total", "1,240"), ("Prompt", "1,102"), ("Completion", "138"), ("Reasoning", "120"), ("Requests", "2"),
+            ("Total", "1,240"), ("Prompt", "1,102"), ("Completion", "138"), (UsageText.ThinkingRowLabel, "120"), ("Requests", "2"),
             ("Time to first token", "0.8 s"), ("Speed", "46.0 tok/s"),
         ], UsageText.Rows(Usage(1_102, 138, 2, 0.8, 3, reasoning: 120), averaged: false));
 
         // An aggregate's wait is per request (2026-09-17): 3 s over 4 requests; no speed when nothing streamed.
         Assert.Equal(
         [
-            ("Total", "100"), ("Prompt", "100"), ("Completion", "0"), ("Reasoning", "—"), ("Requests", "4"),
+            ("Total", "100"), ("Prompt", "100"), ("Completion", "0"), (UsageText.ThinkingRowLabel, "—"), ("Requests", "4"),
             ("Time to first token", "0.8 s"),
         ], UsageText.Rows(Usage(100, 0, 4, 3, 0), averaged: true));
 
-        // The Reasoning row is always there: a dash when no request reported a count, 0 when thinking was off.
+        // The Thinking row is always there: a dash when no request reported a count, 0 when thinking was off.
         Assert.Equal(
         [
-            ("Total", "100"), ("Prompt", "100"), ("Completion", "0"), ("Reasoning", "—"), ("Requests", "1"),
+            ("Total", "100"), ("Prompt", "100"), ("Completion", "0"), (UsageText.ThinkingRowLabel, "—"), ("Requests", "1"),
             ("Time to first token", "0.5 s"),
         ], UsageText.Rows(Usage(100, 0, 1, 0.5, 0), averaged: true));
-        Assert.Contains(("Reasoning", "0"), UsageText.Rows(Usage(100, 4, 1, 0.5, 1, reasoning: 0), averaged: true));
+        Assert.Contains((UsageText.ThinkingRowLabel, "0"), UsageText.Rows(Usage(100, 4, 1, 0.5, 1, reasoning: 0), averaged: true));
 
         // An aggregate with nothing counted (the conversation after /clear) has no wait to average.
         Assert.DoesNotContain(UsageText.Rows(TokenUsage.Zero, averaged: true), row => row.Label == "Time to first token");
@@ -287,8 +286,8 @@ public class UsageTextTests
         string total = lines[tokens + 2];
         int lastEnd = heads.IndexOf(UsageText.LastReplyColumn, StringComparison.Ordinal) + UsageText.LastReplyColumn.Length;
         Assert.True(string.IsNullOrWhiteSpace(total[(lastEnd - UsageText.LastReplyColumn.Length)..lastEnd]), total);   // the last reply's cell blank
-        Assert.Contains("  Reasoning", lines.Skip(tokens).First(l => l.StartsWith("  Reasoning", StringComparison.Ordinal)), StringComparison.Ordinal);
-        Assert.EndsWith("—", lines.Skip(tokens).First(l => l.StartsWith("  Reasoning", StringComparison.Ordinal)), StringComparison.Ordinal);   // no request counted its thinking
+        Assert.Contains("  " + UsageText.ThinkingRowLabel, lines.Skip(tokens).First(l => l.StartsWith("  " + UsageText.ThinkingRowLabel, StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.EndsWith("—", lines.Skip(tokens).First(l => l.StartsWith("  " + UsageText.ThinkingRowLabel, StringComparison.Ordinal)), StringComparison.Ordinal);   // no request counted its thinking
     }
 
     /// <summary>The merged tab at <paramref name="width"/> on the shared facts, its lines' padding trimmed.</summary>
@@ -304,30 +303,25 @@ public class UsageTextTests
         bool seeded = false, bool unsaved = false) =>
         new(model, speed, first is { } s ? TimeSpan.FromSeconds(s) : null, context, output, null, marked, number, seeded, unsaved);
 
-    /// <summary>A measure's cell (2026-11-27): its level between the lowest and highest shown, the middle when all are one, a gap for none.</summary>
+    /// <summary>
+    /// The trend as a table (2026-11-28, Item #16, the user's pick over the sparklines): none under two replies; a header of reply numbers, a
+    /// row per measure with bare figures, — for a reply with none, ┆ before a compaction and │ at a model change, and a line naming the marks.
+    /// </summary>
     [Fact]
-    public void ASparkCell_ScalesBetweenTheLowestAndHighest()
-    {
-        Assert.Equal('▁', UsageText.SparkCell(10, 10, 20));
-        Assert.Equal('█', UsageText.SparkCell(20, 10, 20));
-        Assert.Equal('▄', UsageText.SparkCell(5, 5, 5));   // equal values: the middle
-        Assert.Equal(' ', UsageText.SparkCell(null, 10, 20));
-    }
-
-    /// <summary>The trend (2026-11-27): none under two replies; a line a measure; │ at a model change, ┆ before a compaction; the newest that fit.</summary>
-    [Fact]
-    public void TheTrend_MarksAModelChangeAndACompaction_AndKeepsTheNewestThatFit()
+    public void TheTrend_IsATable_MarksAModelChangeAndACompaction_AndKeepsTheNewestThatFit()
     {
         Assert.Empty(UsageText.TrendLines([Point(1)]));
         var replies = new List<ReplyPoint> { Point(1, speed: 100), Point(2, speed: 120), Point(3, speed: 90, marked: true), Point(4, speed: 80, model: "other"), Point(5, speed: null) };
         var lines = UsageText.TrendLines(replies);
 
-        Assert.Equal(4, lines.Count);
-        Assert.StartsWith(UsageText.TrendSpeedLabel.ToLowerInvariant() + ": ", lines[0], StringComparison.Ordinal);
-        string cells = lines[0][(lines[0].IndexOf(": ", StringComparison.Ordinal) + 2)..lines[0].IndexOf(" (", StringComparison.Ordinal)];
-        Assert.Equal("▅█" + UsageText.CompactedMark + "▃" + UsageText.ModelChangeMark + "▁" + UsageText.ModelChangeMark + " ", cells);   // back to qwen; a gap for the untimed one
-        Assert.EndsWith("(100 → 80 tok/s)", lines[0], StringComparison.Ordinal);
-        Assert.EndsWith("(200 · 200 avg)", lines[3], StringComparison.Ordinal);
+        Assert.Equal(6, lines.Count);
+        Assert.Equal("trend (5 replies): 1, 2 ┆ 3 │ 4 │ 5", lines[0]);   // back to qwen at 5
+        Assert.Equal(UsageText.TrendSpeedLabel.ToLowerInvariant() + ": 100, 120 ┆ 90 │ 80 │ —", lines[1]);
+        Assert.Equal("first token (s): 0.5, 0.5 ┆ 0.5 │ 0.5 │ 0.5", lines[2]);
+        Assert.Equal("output: 200, 200 ┆ 200 │ 200 │ 200", lines[4]);
+        Assert.Equal(UsageText.CompactedBefore([3]) + " · " + UsageText.ModelSwitchBefore([4, 5]), lines[5]);
+        Assert.Equal("┆ compacted before reply 3", UsageText.CompactedBefore([3]));
+        Assert.Equal("│ model switch before replies 4, 5", UsageText.ModelSwitchBefore([4, 5]));
 
         // At a narrow width the pane keeps the newest and says how many of how many.
         var many = Enumerable.Range(1, 100).Select(i => Point(i, speed: i)).ToList();
@@ -336,20 +330,64 @@ public class UsageTextTests
         tally.Add(Usage(100, 20, 1, 0.5, 1));
         tally.EndTurn();
         string[] tab = Tab(tally, replies: many, width: 60);
-        string rule = tab.Single(l => l.StartsWith("── " + UsageText.TrendHeading, StringComparison.Ordinal));
+        int at = Array.FindIndex(tab, l => l.StartsWith("── " + UsageText.TrendHeading, StringComparison.Ordinal));
+        string rule = tab[at];
         Assert.Contains("last ", rule, StringComparison.Ordinal);
         Assert.Contains(" of 100", rule, StringComparison.Ordinal);
         Assert.All(tab, l => Assert.True(TextCells.Width(l) <= 60, l));
+        Assert.EndsWith("100", tab[at + 1].TrimEnd(), StringComparison.Ordinal);   // the header ends with the newest
         Assert.Equal(UsageText.Plural(31, "reply", "replies"), UsageText.TrendCount(31, 31));
-        // The right-hand figure whole and the shown replies' (2026-11-27, the last-3 review's #1 and #6): the cells' room takes off the indent.
-        string speed = tab.Skip(Array.IndexOf(tab, rule)).First(l => l.StartsWith("  " + UsageText.TrendSpeedLabel, StringComparison.Ordinal));
-        Assert.EndsWith(" tok/s", speed, StringComparison.Ordinal);
-        Assert.DoesNotContain(" 1 → ", speed, StringComparison.Ordinal);   // not the first reply's, which isn't shown
 
         // The count is the conversation's, past the points the cap dropped.
         var dropped = Enumerable.Range(51, 50).Select(i => Point(i, speed: i)).ToList();
         string droppedRule = Tab(tally, replies: dropped, width: 60).Single(l => l.StartsWith("── " + UsageText.TrendHeading, StringComparison.Ordinal));
         Assert.Contains(" of 100", droppedRule, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The table's columns line up (2026-11-28, the user's question): measured in cells, each column's right edge is one cell on all five rows,
+    /// with a — in one, a mark before it, and a five-digit Output beside one-digit figures; a column is as wide as its own widest cell.
+    /// </summary>
+    [Fact]
+    public void TheTrendTable_RightAlignsEachColumn_OnEveryRow()
+    {
+        var replies = new List<ReplyPoint> { Point(1, speed: 9, output: 12_345), Point(2, speed: null, output: 7, marked: true), Point(3, speed: 8, output: 6) };
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+        string[] tab = Tab(tally, replies: replies, width: 100);
+        int at = Array.FindIndex(tab, l => l.StartsWith("── " + UsageText.TrendHeading, StringComparison.Ordinal));
+        var rows = tab.Skip(at + 1).Take(5).ToArray();
+        Assert.StartsWith("  " + UsageText.TrendSpeedLabel, rows[1], StringComparison.Ordinal);
+        Assert.Equal(UsageText.CompactedBefore([2]), tab[at + 6].Trim());
+
+        // Each column's right edge: the cell after its last character, the same on every row.
+        static int[] Edges(string row)
+        {
+            var edges = new List<int>();
+            int cells = 0;
+            for (int i = 0; i < row.Length; i++)
+            {
+                cells += TextCells.Width(row[i]);
+                bool figure = row[i] is not ' ' and not UsageText.CompactedMark and not UsageText.ModelChangeMark;
+                bool next = i + 1 < row.Length && row[i + 1] is not ' ';
+                if (figure && !next && cells > 2 + UsageText.TrendFirstTokenLabel.Length)   // past the label column
+                {
+                    edges.Add(cells);
+                }
+            }
+
+            return [.. edges];
+        }
+
+        var header = Edges(rows[0]);
+        Assert.Equal(3, header.Length);
+        Assert.All(rows, r => Assert.Equal(header, Edges(r)));
+        Assert.Contains("12,345", rows[4], StringComparison.Ordinal);
+        Assert.Contains("  ┆ ", rows[1], StringComparison.Ordinal);
+        // The long Output widens only its own column: the third is its own widest cell (the context) past the gap.
+        Assert.Equal(2 + UsageText.CompactNumber(1_000).Length, header[2] - header[1]);
     }
 
     /// <summary>
@@ -376,12 +414,13 @@ public class UsageTextTests
         Assert.StartsWith(UsageText.CompactNumber(6_000) + " tokens", written.Model, StringComparison.Ordinal);
         Assert.StartsWith(UsageText.CompactNumber(10_000) + " tokens", written.Any, StringComparison.Ordinal);
 
-        // A restored best is starred, never new; a live one is new.
+        // A restored best is starred in the conversation's column only; a live one in the model's too (2026-11-28: the star right after
+        // the figure, no "new").
         var seeded = UsageText.RecordCells([Point(1, speed: 187, seeded: true)], bests, "qwen").Single(c => c.Label == UsageText.FastestLabel);
-        Assert.EndsWith(UsageText.RecordStar, seeded.Conversation, StringComparison.Ordinal);
+        Assert.Equal("187 tok/s " + UsageText.RecordStar + " · " + UsageText.ReplyRef(1), seeded.Conversation);
         Assert.Equal("187 tok/s", seeded.Model);
         var live = UsageText.RecordCells([Point(1, speed: 187)], bests, "qwen").Single(c => c.Label == UsageText.FastestLabel);
-        Assert.EndsWith(UsageText.NewRecord, live.Model, StringComparison.Ordinal);
+        Assert.Equal("187 tok/s " + UsageText.RecordStar, live.Model);
 
         // A model with no saved best yet gets its column from the conversation.
         var others = ModelBests.Of([new ModelBest("tiny", 412, 100, 10, null, 100)], "qwen");
@@ -392,7 +431,7 @@ public class UsageTextTests
         tally.EndTurn();
         string[] tab = Tab(tally, [Point(1, speed: 90), Point(2, speed: 95)], others, "qwen", 140);
         string heads = tab[Array.FindIndex(tab, l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal)) + 1];
-        Assert.Contains(UsageText.ModelEverColumn("qwen"), heads, StringComparison.Ordinal);
+        Assert.Contains(UsageText.ThisModelColumn, heads, StringComparison.Ordinal);
 
         // A plain line with no figure for the conversation.
         var lines = UsageText.RecordLines([Point(1, speed: null)], bests, "qwen");
@@ -437,8 +476,8 @@ public class UsageTextTests
         var cells = UsageText.RecordCells(replies, bests, "qwen");
 
         var fastest = cells.Single(c => c.Label == UsageText.FastestLabel);
-        Assert.EndsWith(UsageText.ReplyRef(2) + " " + UsageText.RecordStar, fastest.Conversation, StringComparison.Ordinal);
-        Assert.EndsWith(UsageText.NewRecord, fastest.Model, StringComparison.Ordinal);
+        Assert.Equal("187 tok/s " + UsageText.RecordStar + " · " + UsageText.ReplyRef(2), fastest.Conversation);
+        Assert.Equal("187 tok/s " + UsageText.RecordStar, fastest.Model);
         Assert.EndsWith("tiny", fastest.Any, StringComparison.Ordinal);
         var longest = cells.Single(c => c.Label == UsageText.LongestLabel);
         Assert.DoesNotContain(UsageText.RecordStar, longest.Conversation, StringComparison.Ordinal);   // 2,914 short of the model's 6,120
@@ -451,8 +490,10 @@ public class UsageTextTests
         tally.EndTurn();
         string[] wide = Tab(tally, replies, bests, "qwen", 140);
         string heads = wide[Array.FindIndex(wide, l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal)) + 1];
-        Assert.Contains(UsageText.ModelEverColumn("qwen"), heads, StringComparison.Ordinal);
+        Assert.Contains(UsageText.ThisModelColumn, heads, StringComparison.Ordinal);
         Assert.Contains(UsageText.AnyModelColumn, heads, StringComparison.Ordinal);
+        Assert.Equal("── " + UsageText.RecordsHeading + " ", wide[Array.FindIndex(wide, l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal))][..(UsageText.RecordsHeading.Length + 4)]);
+        Assert.DoesNotContain(wide, l => l.Contains("all time", StringComparison.Ordinal));   // the rule's note went (2026-11-28)
 
         // Every best this model's, the written sums one: the any-model column says nothing new.
         var same = new ModelBests(mine, (150, "qwen"), (6_120, "qwen"), (14_800, 128_000, "qwen"), 1_200_000);
@@ -466,8 +507,8 @@ public class UsageTextTests
         Assert.DoesNotContain(UsageText.AnyModelColumn, narrowHeads, StringComparison.Ordinal);
 
         // The plain lines: the all-time parts only with saved figures.
-        Assert.Contains(UsageText.ModelEverColumn("qwen"), UsageText.RecordLines(replies, bests, "qwen")[0], StringComparison.Ordinal);
-        Assert.DoesNotContain(" ever ", UsageText.RecordLines(replies, ModelBests.None, "qwen")[0], StringComparison.Ordinal);
+        Assert.Contains("this model ", UsageText.RecordLines(replies, bests, "qwen")[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("this model", UsageText.RecordLines(replies, ModelBests.None, "qwen")[0], StringComparison.Ordinal);
         Assert.Empty(UsageText.RecordLines([], ModelBests.None, "qwen"));
     }
 
@@ -482,11 +523,10 @@ public class UsageTextTests
         tally.Add(Usage(100, 0, 1, 0.5, 0));
         tally.EndTurn();
 
+        // One reply: the three scopes agree, so one line (2026-11-28), with no "summed" note since a reply's own figures aren't summed.
         Assert.Equal(
         [
-            "Tokens — last reply: 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
-            "Tokens — this conversation (every request summed): 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
-            "Tokens — since launch (every request summed): 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
+            "Tokens — last reply · this conversation · since launch: 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
         ], UsageText.Lines(tally));
     }
 
@@ -669,5 +709,101 @@ public class UsageTextTests
         Assert.Equal((UsageText.WindowUnknown, null, null), (apart.Context!.Source, apart.Context.Window, apart.Context.Percent));
         Assert.Equal(UsageText.NothingCounted, apart.Empty);
         Assert.Equal([UsageText.SessionHeading], apart.Sections.Select(s => s.Heading));   // the extras in a tile of their own
+    }
+
+    // ── Item #2 of the /usage cleanup (2026-11-28): merged columns, the cache row, when Records show ──────────────────────────────────
+
+    /// <summary>After one reply the three scopes are one column under the joined heading, in the pane and the plain lines alike.</summary>
+    [Fact]
+    public void TheTokens_OneReply_MergeIntoOneColumn_AndOneLine()
+    {
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+
+        string[] lines = Tab(tally);
+        int tokens = Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100));
+        string joined = UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn, UsageText.SinceLaunchColumn]);
+        Assert.Equal("Last reply · conversation · since launch", joined);
+        Assert.EndsWith(joined, lines[tokens + 1], StringComparison.Ordinal);
+        Assert.Equal(1, lines[tokens + 2].Split("120", StringSplitOptions.None).Length - 1);   // one Total figure, not three
+
+        var plain = UsageText.Lines(tally);
+        Assert.StartsWith("Tokens — last reply · this conversation · since launch: 120 (", plain[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(plain, l => l.StartsWith("Tokens — since launch", StringComparison.Ordinal));
+    }
+
+    /// <summary>Two replies in one conversation: the last reply stands alone, the conversation and the launch merge; a /clear keeps all three.</summary>
+    [Fact]
+    public void TheTokens_MergeOnlyNeighboursThatAgree()
+    {
+        var tally = new TokenTally();
+        for (int i = 0; i < 2; i++)
+        {
+            tally.BeginTurn();
+            tally.Add(Usage(100 + i, 20, 1, 0.5, 1));
+            tally.EndTurn();
+        }
+
+        string[] lines = Tab(tally);
+        string heads = lines[Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100)) + 1];
+        Assert.Contains(UsageText.LastReplyColumn, heads, StringComparison.Ordinal);
+        Assert.EndsWith(UsageText.JoinedHeading([UsageText.ConversationColumn, UsageText.SinceLaunchColumn]), heads, StringComparison.Ordinal);
+        Assert.Equal(2, UsageText.Lines(tally).Count(l => l.StartsWith("Tokens — ", StringComparison.Ordinal)));
+
+        var cleared = Filled();   // a reply before a /clear: three different scopes
+        Assert.Equal(3, UsageText.Lines(cleared).Count(l => l.StartsWith("Tokens — ", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The Cache row: gone when both figures are 0 (llama-server reports 0, not nothing), shown at any figure.</summary>
+    [Fact]
+    public void TheCacheRow_IsHiddenAtZeros_AndShownAtAnyFigure()
+    {
+        var zeros = Usage(100, 20, 1, 0.5, 1) with { CacheRead = 0, CacheWrite = 0 };
+        Assert.Null(UsageText.CacheValue(zeros));
+        Assert.DoesNotContain(UsageText.Rows(zeros, averaged: false), r => r.Label == UsageText.CacheLabel);
+        Assert.Equal("12 read · 0 written", UsageText.CacheValue(zeros with { CacheRead = 12 }));
+        Assert.Equal("0 read · 5 written", UsageText.CacheValue(zeros with { CacheWrite = 5 }));
+        Assert.Null(UsageText.CacheValue(Usage(100, 20, 1, 0.5, 1)));
+    }
+
+    /// <summary>
+    /// Records from the second reply, or once the store holds another conversation's figures: one reply over a store holding only this
+    /// conversation's has none; the same with another conversation's turn, or two replies, has them.
+    /// </summary>
+    [Fact]
+    public void TheRecords_ShowFromTheSecondReply_OrWithAnotherConversationsFigures()
+    {
+        var one = new List<ReplyPoint> { Point(1, output: 300) };
+        var onlyThis = new ModelBests(new ModelBest("qwen", 100, 300, 500, 1_000, 300), (100, "qwen"), (300, "qwen"), (500, 1_000, "qwen"), 300);
+        Assert.False(UsageText.RecordsShow(one, onlyThis, "qwen"));
+        Assert.False(UsageText.RecordsShow(one, ModelBests.None, "qwen"));
+
+        var withOther = onlyThis with { ThisModel = onlyThis.ThisModel! with { Written = 900 }, Written = 900 };
+        Assert.True(UsageText.RecordsShow(one, withOther, "qwen"));
+        Assert.True(UsageText.RecordsShow(one, onlyThis with { Written = 2_000 }, "qwen"));   // another model's conversation
+        Assert.True(UsageText.RecordsShow([.. one, Point(2, output: 100)], onlyThis, "qwen"));
+
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+        Assert.DoesNotContain(Tab(tally, one, onlyThis, "qwen", 140), l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal));
+        Assert.Empty(UsageText.RecordLines(one, onlyThis, "qwen"));
+        Assert.Contains(Tab(tally, one, withOther, "qwen", 140), l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal));
+    }
+
+    /// <summary>Written leaves its pages off under half a page; Slowest start says "at … context".</summary>
+    [Fact]
+    public void TheRecords_WrittenAndSlowestStart_ReadPlainly()
+    {
+        Assert.Equal("104 tokens", UsageText.WrittenCell("104 tokens", 104));
+        Assert.Equal("400 tokens · ≈ 1 page", UsageText.WrittenCell("400 tokens", 400));
+        Assert.Equal("at 34.8k context", UsageText.AtContext(34_801));
+
+        var cells = UsageText.RecordCells([Point(1, output: 104, first: 11.2, context: 34_801), Point(2, output: 0, first: 0.4)], ModelBests.None, "qwen");
+        Assert.Equal("104 tokens", cells.Single(c => c.Label == UsageText.WrittenLabel).Conversation);
+        Assert.Equal("11.2 s · " + UsageText.ReplyRef(1) + " · at 34.8k context", cells.Single(c => c.Label == UsageText.SlowestLabel).Conversation);
     }
 }

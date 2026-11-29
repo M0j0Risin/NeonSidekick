@@ -366,7 +366,7 @@ public sealed record ToolGroup(string Name, string Note, IReadOnlyList<AIFunctio
 /// labelled in <see cref="Theme.AccentSecondary"/>. <c>Text</c> cells everywhere, never <c>Markup</c>: a persona or a
 /// remembered fact may hold brackets.
 /// </summary>
-public static class SystemPromptSummary
+public static partial class SystemPromptSummary
 {
     /// <summary>The tab titles.</summary>
     public const string PromptTabTitle = "Prompt";
@@ -739,19 +739,22 @@ public static class SystemPromptSummary
     /// <summary>The status of plan mode's section, dim on the rule after <see cref="PlanModeLabel"/> (2026-10-03).</summary>
     public const string PlanModeStatus = "on, read-only tools until the plan is approved";
 
-    private const string ProjectNotesLabel = "Project notes";
-    private const string MemoryLabel = "Memory";
-    private const string SkillsLabel = "Skills";
+    internal const string ProjectNotesLabel = "Project notes";
+    internal const string MemoryLabel = "Memory";
+    internal const string SkillsLabel = "Skills";
 
     /// <summary>The operating rules' section, named after its file as Persona is (2026-11-27, the user's ask; "Operating rules" until then). Pinned.</summary>
     public const string OperataLabel = "Operata";
 
     /// <summary>
     /// The sections the Prompt tab shows: <see cref="PromptSections"/> without the skills catalog, which has had the Skills tab to itself since
-    /// 2026-11-07 (the user's ask). <see cref="PromptSections"/> keeps it: the Context tab's prompt count and <see cref="SystemPrompt"/>'s test add it in.
+    /// 2026-11-07 (the user's ask), and without the memory section, which has had the Memory tab since 2026-11-28 (Item #9 of the /usage
+    /// cleanup, the user's pick: the tab shows the directive and the list), and without the project notes, which have had the Project tab
+    /// since later that day (Item #18). <see cref="PromptSections"/> keeps all three: the Context tab's prompt count, its section rows and
+    /// <see cref="SystemPrompt"/>'s test add them in.
     /// </summary>
     private static IEnumerable<SystemPromptSection> PromptTabSections(SystemPromptFacts facts) =>
-        PromptSections(facts).Where(section => section.Label != SkillsLabel);
+        PromptSections(facts).Where(section => section.Label is not (SkillsLabel or MemoryLabel or ProjectNotesLabel));
 
     /// <summary>
     /// The Prompt tab: every section's heading as a rule (<see cref="SectionRule"/>, 2026-10-03, the user's ask: the

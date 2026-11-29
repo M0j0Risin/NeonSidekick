@@ -33,7 +33,7 @@ internal sealed partial class SettingsMenu
         : "The account to mount it as: name@REALM, DOMAIN\\name, or the server's own account name.";
     public const string UncWizardAccessQuestion = "What the model may do there.";
     public const string UncWizardDescriptionQuestion = "What the share holds, in your words (optional): the model reads it to pick a share.";
-    public const string UncWizardSummaryCaption = "Check the share: Test lists its root without saving; Enter on a row below changes it.";
+    public const string UncWizardSummaryCaption = "Test lists the share's root without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
 
     /// <summary>The sign-in picks, <c>windows</c> then <c>runas</c>; a Mac's (2026-10-11) say what each mounts as. Pinned.</summary>
     public static IReadOnlyList<string> UncWizardAuthRows => OperatingSystem.IsWindows()

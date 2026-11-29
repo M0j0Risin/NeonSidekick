@@ -52,10 +52,10 @@ namespace NeonSidekick.App;
 /// <see cref="QueueMenu"/> shape: no prompt fallback, a console without the pane gets
 /// <see cref="Lines"/> in the transcript — the three tabs as headed sections.
 /// </summary>
-internal sealed class SkillsMenu
+internal sealed partial class SkillsMenu
 {
     // The key hints. Pinned.
-    public const string LoadedKeys = "Enter = move, rename, edit, revert, lock, disable, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // the filter since 2026-10-03; lock since 2026-10-07; disable since 2026-10-09
+    public const string LoadedKeys = "Enter = move, convert, rename, edit, revert, lock, disable, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // the filter since 2026-10-03; lock since 2026-10-07; disable since 2026-10-09; convert since 2026-11-28 (clone left to the page: it would pass 119 cells filtered)
     public const string OtherKeys = "←/→ tabs · Esc = close";
     public const string ScopeKeys = SettingsMenu.PickKeys;
 
@@ -102,6 +102,8 @@ internal sealed class SkillsMenu
     private readonly SkillCatalog? _catalog;
     private readonly ProjectSkillTrust? _trust;
     private readonly Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? _view;
+    private readonly Func<CustomCommands.CustomCommandRoots>? _commandRoots;
+    private readonly Action? _commandsChanged;
     private readonly Func<IRecycleBin?>? _bin;
 
     /// <summary>
@@ -131,11 +133,17 @@ internal sealed class SkillsMenu
     /// <param name="trust">The profile's project trust store (2026-11-23): trust, untrust and a project skill's disable. Null = none of them.</param>
     /// <param name="view">Shows a read-only page in the info pane (2026-11-23): the trust question's View of a <c>SKILL.md</c> or its diff. Null = no view.</param>
     /// <param name="bin">The bin a project skill's delete uses (2026-11-23, the user's ask), read at each delete: the screen's while <c>File deletes to
-    /// Recycle bin</c> is on. Null, or a null answer, deletes for good, and the row and the question say so.</param>
+    /// Recycle bin</c> is on. Null, or a null answer, deletes for good, and the row and the question say so. A convert to a command uses it too (2026-11-28).</param>
+    /// <param name="commandRoots">The custom commands' two folders (2026-11-28, Item #14 of the /usage cleanup): a skill's page offers convert and clone
+    /// as a command. Null = neither row.</param>
+    /// <param name="commandsChanged">The command catalog read again after one is written (the screen's <c>CommandsChanged</c>).</param>
     public SkillsMenu(Func<SkillsFacts> facts, AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<string, string?>? usage = null, SkillRecords? records = null,
         Func<Skill, IReadOnlyList<SkillRevision>>? versions = null, Func<Skill, SkillRevision, SkillRevert>? restore = null, Func<Skill, SkillRevision?, int>? forget = null, Llm.ConversationHistory? session = null,
-        SkillCatalog? catalog = null, ProjectSkillTrust? trust = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null, Func<IRecycleBin?>? bin = null)
+        SkillCatalog? catalog = null, ProjectSkillTrust? trust = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null, Func<IRecycleBin?>? bin = null,
+        Func<CustomCommands.CustomCommandRoots>? commandRoots = null, Action? commandsChanged = null)
     {
+        _commandRoots = commandRoots;
+        _commandsChanged = commandsChanged;
         _bin = bin;
         _catalog = catalog;
         _trust = trust;
@@ -696,7 +704,16 @@ internal sealed class SkillsMenu
 
                 if (skill.Scope == SkillScope.External)
                 {
-                    Sink.Notice(ExternalReadOnlyNotice);
+                    // Its one-row page with the command seams (2026-11-28, Item #14): clone alone; the notice as before without them.
+                    if (_commandRoots is null)
+                    {
+                        Sink.Notice(ExternalReadOnlyNotice);
+                    }
+                    else if (await ExternalPageAsync(skill, facts, cancellationToken).ConfigureAwait(false))
+                    {
+                        facts = Refreshed(facts, ref sub, ref cursor, filter);
+                    }
+
                     continue;
                 }
 
@@ -818,6 +835,8 @@ internal sealed class SkillsMenu
             rows.Add(CopyRow);
         }
 
+        // Convert and clone as a command (2026-11-28, Item #14 of the /usage cleanup), together after copy, before rename and edit.
+        var (convertRow, cloneRow) = AddCommandRows(rows, skill);
         int renameRow = rows.Count;
         rows.Add(RenameRow);
         int editRow = rows.Count;
@@ -856,8 +875,9 @@ internal sealed class SkillsMenu
         }
 
         // A locked skill (2026-10-07): rename, move and delete refused before any question; edit (the user's own editor) and the
-        // revert list (its d and c) still open. A copy (2026-10-25) changes nothing here, so it copies a locked skill, the lock with it.
-        bool changes = row == renameRow || row == moveRow || row == deleteRow || row == projectRow || (row < scopeRows.Count && scopeRows[row] != skill.Scope);
+        // revert list (its d and c) still open. A copy (2026-10-25) changes nothing here, so it copies a locked skill, the lock with it; a clone
+        // (2026-11-28) likewise, and a convert, which deletes the skill, is refused as delete is.
+        bool changes = row == renameRow || row == moveRow || row == deleteRow || row == projectRow || row == convertRow || (row < scopeRows.Count && scopeRows[row] != skill.Scope);
         if (changes && skill.Locked)
         {
             Sink.Notice(SkillRecordText.LockedNotice(skill.Name));
@@ -877,6 +897,11 @@ internal sealed class SkillsMenu
         if (row == copyRow)
         {
             return await CopyToProfileAsync(skill, roots, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (row == convertRow || row == cloneRow)
+        {
+            return await ToCommandAsync(skill, roots, convert: row == convertRow, page, row, cancellationToken).ConfigureAwait(false);
         }
 
         if (row == renameRow)
@@ -1730,6 +1755,13 @@ internal sealed class SkillsMenu
         var roots = facts.Roots;
         var copies = roots.WritableScopes;
         var copyRows = copies.Select(SkillsText.ProjectCopyRow).ToList();
+        // Clone as a command (2026-11-28, Item #14 of the /usage cleanup) at the copies' end, into the profile's commands; never a convert.
+        int cloneRow = _commandRoots is not null ? 1 + copyRows.Count : -1;
+        if (cloneRow >= 0)
+        {
+            copyRows.Add(ConvertText.ProjectCloneRow);
+        }
+
         var tail = new List<string> { SkillsText.ProjectDisableRow(skill.Disabled) };
         int disableRow = 1 + copyRows.Count;
         // The delete (2026-11-23, the user's ask): last, its own index; handled before the copy rows' fall-through below.
@@ -1762,6 +1794,11 @@ internal sealed class SkillsMenu
         if (row == deleteRow)
         {
             return await DeleteProjectAsync(skill, facts, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (row == cloneRow)
+        {
+            return await ToCommandAsync(skill, roots, convert: false, page, pickedRow, cancellationToken).ConfigureAwait(false);
         }
 
         return row - 1 < copies.Count && await CopyProjectAsync(skill, copies[row - 1], roots, cancellationToken).ConfigureAwait(false);
@@ -2060,9 +2097,10 @@ internal sealed class SkillsMenu
     }
 
     /// <summary>The yes/no page kept under the list (<see cref="SettingsMenu.ConfirmAsync"/>'s rows, keys and hotkeys, the cursor on No): true for Enter on Yes alone.</summary>
-    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken)
+    /// <remarks><paramref name="caption"/> (2026-11-28, Item #14): notes under the question, one sentence each, the question kept one short line.</remarks>
+    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken, string? caption = null)
     {
-        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys };
+        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys, Caption = caption, CaptionGrows = caption is not null };
         var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
         return picked is { Row: 1 };
     }

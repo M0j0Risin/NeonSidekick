@@ -220,7 +220,7 @@ public class SkillEditorToolTests : IDisposable
         Assert.Equal("---\nname: pdf\ndescription: d\n---\n\ni\n", File.ReadAllText(file));
     }
 
-    // ── Reflection mode update-only (2026-10-16) ────────────────────────────
+    // ── Reflection writes update-only (2026-10-16) ────────────────────────────
 
     private SkillEditorTool UpdateOnly(bool files = false, Func<SkillProposal, CancellationToken, Task<bool>>? confirm = null) =>
         new(() => _roots, () => _external, files ? new SkillFileAccess(TimeProvider.System) : null, confirm: confirm, create: false);
@@ -284,7 +284,7 @@ public class SkillEditorToolTests : IDisposable
         Assert.Null(tool.LastResult);
         Assert.False(Directory.Exists(_roots.Profile));
         Assert.False(Directory.Exists(_roots.Global));
-        Assert.Equal("Error: this reflection only updates a skill that exists (Reflection mode is update-only); answer nothing if no listed skill covers the topic", SkillText.CreateRefused);
+        Assert.Equal("Error: this reflection only updates a skill that exists (Reflection writes is set to update-only); answer nothing if no listed skill covers the topic", SkillText.CreateRefused);
     }
 
     /// <summary>An update goes through; a missing name, an unknown action and a locked skill each answer without pointing to a create.</summary>

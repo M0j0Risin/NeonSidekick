@@ -486,10 +486,10 @@ public static partial class HelpSettings
         SettingsField.SkillHashMention => "Typing # and part of a name on the input line lists the loaded skills; a pick writes #name.",
 
         // /skills › Reflection
-        SettingsField.ReflectionAutoLearn => "Lets the app learn from your work: after enough tool calls, or an error the model recovered from, a background reflection writes or improves a skill.",
+        SettingsField.ReflectionAutoLearn => "Lets the app learn from your work: after enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill. Off, /learn still does it when you ask.",
         SettingsField.ReflectionReasoning => "The reasoning effort for reflections alone, or profile for the profile's own level.",
         SettingsField.ReflectionWindow => "The last turns a reflection reads (1–5): the latest in full, the earlier ones trimmed.",
-        SettingsField.ReflectionMinToolCalls => "The model's own tool calls since the last reflection that make a task worth a skill (3–20).",
+        SettingsField.ReflectionMinToolCalls => "How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; /learn ignores it.",
         SettingsField.ReflectionMaxRequests => "The most model requests one reflection may spend before it gives up (1–20).",
         SettingsField.ReflectionIncludesSessions => "A reflection starts with the earlier sessions that match the turn, and can search them.",
         SettingsField.ReflectionCooldownMinutes => "The wait before another automatic reflection, after one wrote a skill (0–1440 min; 0 = off).",
@@ -498,7 +498,7 @@ public static partial class HelpSettings
         SettingsField.ReflectionMode => "create-update lets a reflection write a new skill or improve one; update-only lets it only improve the skills that exist.",
         SettingsField.ReflectionConfirmMode => "When a reflection asks before writing: none, never; all, before any write; new, before a new skill; edit, before an edit.",
         SettingsField.ReflectionEditsSupportingFiles => "Lets a reflection also change a skill's supporting files (data, examples, scripts beside its SKILL.md). Off, it writes SKILL.md alone.",
-        SettingsField.ReflectionInstalledSkills => "Skills installed with /skills add: read-only, a reflection never changes them; allow-and-mark, it may, and the next update from their source warns first.",
+        SettingsField.ReflectionInstalledSkills => "Skills installed with /skills add: read-only, a reflection leaves them alone and may write a companion skill; allow-and-mark, it may change them and the next update from their source warns first.",
 
         // /mcp › Options
         SettingsField.McpServers => "The master switch: on, every enabled MCP server starts at launch and its tools are offered; off, none starts.",

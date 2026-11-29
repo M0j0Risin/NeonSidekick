@@ -1890,13 +1890,17 @@ internal sealed partial class ChatScreen
         // sink, its deletes to the bin while File deletes to Recycle bin is on.
         _customCommands = new CustomCommandCatalog(() => CustomCommandRoots.For(_settings), _time);
         _commandsMenu = new CustomCommandsMenu(_customCommands.Scan, () => CustomCommandRoots.For(_settings), settings, _flow, _menuPane, _input, _openFile,
-            () => _effective().FileDeletesToRecycleBin ? _recycleBin : null);
+            () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
+            // Convert and clone as a skill (2026-11-28, Item #14 of the /usage cleanup): the live roots, the records, and the two switches read at each act.
+            skillRoots: _skillRoots, records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills);
         _skillsMenu = new SkillsMenu(SkillsFacts, settings, _menu, _flow, _menuPane, _input, _openFile, name => SkillsMenu.UsageCaption(_skillRecords, _catalog.Find(name), _time.LocalTimeZone), _skillRecords, SkillVersions, RestoreSkill, ForgetSkillVersions,
             session: _session.History,   // the loaded sub-tab (2026-10-12): the one history the session keeps, watched while the pane is open
             // The repo's skills (2026-11-23): the trust question reads through the catalog, saves to the profile's store, and views in the info pane.
             catalog: _catalog, trust: _projectTrust, view: (label, tabs, ct) => _info.ShowAsync(label, tabs, 0, ct),
             // A project skill's delete (2026-11-23, the user's ask): the screen's bin under File deletes to Recycle bin, read at each delete.
-            bin: () => _effective().FileDeletesToRecycleBin ? _recycleBin : null);
+            bin: () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
+            // Convert and clone as a command (2026-11-28, Item #14): the commands' folders, and the catalog read again after a write.
+            commandRoots: () => CustomCommandRoots.For(_settings), commandsChanged: CommandsChanged);
         // The /tools pane (2026-09-19): the tool list over the live facts, the Ask / Files / Web rows through the settings menu.
         _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane);
         // The /mcp pane (2026-09-20): the servers and their tools over the session's snapshot, the Options rows through the settings menu.
@@ -3474,13 +3478,32 @@ internal sealed partial class ChatScreen
                 Stops = () => _usageLayout?.Stops ?? [],
                 StopKey = (stop, key) => UsageStopKeyAsync(stop, key, reply, paneToken),
                 InitialStop = UsageInitialStop,
+                StopKeys = stop => UsageStopKeys(stop, reply),
+                Button = UsageCollapseButton(),
             },
-            new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts())),
-            new(SystemPromptSummary.ToolsTabTitle, () => SystemPromptSummary.ToolsTab(ToolGroups(), _effective().LlmOfferTools)),
-            new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
             // The model scorecard (2026-11-21, feature idea #7): one grouped query when the tab is built, at the width of that build; the Bench tab
-            // since 2026-11-27, with /bench's saved runs beside it.
-            new(UsageText.BenchTabTitle, () => UsageText.BenchTab(_sessions.ModelStats(), BenchRuns(), BenchCurrent(), _effective().SessionLogging, UsageBodyWidth(), _private.IsPrivate)),
+            // since 2026-11-27, with /bench's saved runs beside it; second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask).
+            // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑 delete all.
+            new(UsageText.BenchTabTitle, UsageBenchTab)
+            {
+                Stops = () => _benchLayout?.Stops ?? [],
+                StopKey = (stop, key) => UsageBenchStopKeyAsync(stop, key, reply),
+                InitialStop = UsageBenchInitialStop,
+                StopKeys = _ => UsageText.BenchStopKeys,
+                Button = UsageBenchDeleteAllButton(reply),
+            },
+            // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
+            // keep their indices (Prompt 2 …), so every caller's index stays.
+            InfoTab.Group(UsageText.AutomataTabTitle,
+            [
+                new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts())),
+                new(SystemPromptSummary.ToolsTabTitle, () => SystemPromptSummary.ToolsTab(ToolGroups(), _effective().LlmOfferTools)),
+                new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
+                // What memory sends and costs, read-only (2026-11-28, Item #9 of the /usage cleanup): /memory manages them.
+                new(SystemPromptSummary.MemoryTabTitle, () => SystemPromptSummary.MemoryTab(MemoryTabFacts(), UsageBodyWidth())) { HintPart = UsageText.MemoryManageHint },
+                // The working folder's notes file, read-only (2026-11-28, Item #18 of the /usage cleanup): /project-init drafts one.
+                new(SystemPromptSummary.ProjectTabTitle, () => SystemPromptSummary.ProjectTab(ProjectTabFacts())) { HintPart = UsageText.ProjectHint },
+            ]),
         ];
     }
 
@@ -3495,7 +3518,7 @@ internal sealed partial class ChatScreen
     /// <para>Since 2026-11-27 the Context tab is the first and <c>/usage</c> and <c>/usage context</c> both open it: <paramref name="contextOnly"/>
     /// (the typed <c>context</c>) prints the breakdown alone without the pane, where a bare <c>/usage</c> prints the breakdown, the trend, the
     /// scopes and the records. The pane ignores it.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false)
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false)
     {
         if (_pane.Enabled)
         {
@@ -3505,9 +3528,13 @@ internal sealed partial class ChatScreen
 
         IEnumerable<string> lines = tab switch
         {
+            // automata with no pane (2026-11-28, Item #19 of the /usage cleanup, review 11's pass 6): every sub-tab's lines in strip order, each under its title.
+            UsageText.PromptTabIndex when automata => UsageAutomataLines(),
             UsageText.PromptTabIndex => SystemPromptSummary.PromptLines(SystemPromptFacts()),
             UsageText.ToolsTabIndex => SystemPromptSummary.ToolLines(ToolGroups(), _effective().LlmOfferTools),
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
+            UsageText.MemoryTabIndex => SystemPromptSummary.MemoryLines(MemoryTabFacts()),
+            UsageText.ProjectTabIndex => SystemPromptSummary.ProjectLines(ProjectTabFacts()),
             UsageText.BenchTabIndex => UsageText.BenchLines(_sessions.ModelStats(), BenchRuns(), BenchCurrent(), _effective().SessionLogging, UsageBodyWidth(), _private.IsPrivate),
             _ when contextOnly => UsageText.ContextLines(ContextFacts()),
             _ => UsageLinesInOrder(),
@@ -3515,6 +3542,31 @@ internal sealed partial class ChatScreen
         foreach (var line in lines)
         {
             _transcript.Notice(line);
+        }
+    }
+
+    /// <summary>
+    /// <c>/usage automata</c> without the pane (2026-11-28, Item #19 of the /usage cleanup): each sub-tab's lines in the strip's order, each
+    /// under its title, as the pane would show them one after another.
+    /// </summary>
+    private IEnumerable<string> UsageAutomataLines()
+    {
+        var facts = SystemPromptFacts();
+        var parts = new (string Title, IEnumerable<string> Lines)[]
+        {
+            (SystemPromptSummary.PromptTabTitle, SystemPromptSummary.PromptLines(facts)),
+            (SystemPromptSummary.ToolsTabTitle, SystemPromptSummary.ToolLines(ToolGroups(), _effective().LlmOfferTools)),
+            (SystemPromptSummary.SkillsTabTitle, SystemPromptSummary.SkillsLines(facts)),
+            (SystemPromptSummary.MemoryTabTitle, SystemPromptSummary.MemoryLines(MemoryTabFacts(facts))),
+            (SystemPromptSummary.ProjectTabTitle, SystemPromptSummary.ProjectLines(ProjectTabFacts(facts))),
+        };
+        foreach (var (title, lines) in parts)
+        {
+            yield return UsageText.AutomataTabTitle + " › " + title;
+            foreach (string line in lines)
+            {
+                yield return line;
+            }
         }
     }
 
@@ -4203,10 +4255,10 @@ internal sealed partial class ChatScreen
     public const string LearnCancelledNotice = "(" + LearnGlyph + "learning canceled)";
 
     /// <summary>
-    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection mode</c> <c>update-only</c> with no skill a reflection could
+    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection writes</c> <c>update-only</c> with no skill a reflection could
     /// update (2026-10-16, <see cref="ReflectionWriteGuard.Updatable"/>): nothing is asked of the model. Pinned.
     /// </summary>
-    public const string LearnNothingToUpdateError = "Reflection mode is update-only (/skills › Reflection), and there is no skill to update yet.";
+    public const string LearnNothingToUpdateError = "Reflection writes is set to update-only (/skills › Reflection), and there is no skill to update yet.";   // "Reflection mode is …" until 2026-11-28
 
     /// <summary>The refusal for <c>/learn</c> with no turn to learn from. Pinned.</summary>
     public const string LearnNoTurnError = "Nothing to learn from yet; send a message first.";
@@ -4238,12 +4290,13 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>No reflection: 3 tool calls, 0 errors (below 4 calls, no recovered error).</c> — the Debug line when the trigger skips one, with its
     /// real reason (2026-10-17, the toki-pona session's log: a turn that wrote a skill itself was logged as "below 4 calls" after 14 of them):
-    /// the turn wrote a skill, Skills auto learn is off, or the tally is short. Pinned.
+    /// the turn wrote a skill, Reflection auto-run is off (read from its label since 2026-11-28, so it can't drift: "Skills auto learn", the
+    /// name until 2026-09-17, until then), or the tally is short. Pinned.
     /// </summary>
     public static string NoReflectionLogLine(TurnTrace tally, int minCalls, bool autoLearn)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        string reason = !autoLearn ? "; Skills auto learn is off."
+        string reason = !autoLearn ? "; " + SettingsMenu.FieldName(SettingsField.ReflectionAutoLearn) + " is off."
             : tally.WroteSkill ? "; the turn wrote a skill itself."
             : " (below " + minCalls.ToString(CultureInfo.InvariantCulture) + " calls, no recovered error).";
         return "No reflection: " + tally + reason;
@@ -4342,7 +4395,7 @@ internal sealed partial class ChatScreen
     /// reflection follows too), the external flag, the level, the request cap. The one pending slot holds one of these
     /// while a reflection runs (<see cref="_pendingLearn"/>). <c>Files</c>: the supporting-file actions when
     /// <c>Reflection edit supporting files</c> was on at the decision (2026-09-27), null otherwise. <c>Confirm</c>: <c>Reflection confirm mode</c>
-    /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection mode</c> at the
+    /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection writes</c> at the
     /// decision (2026-10-16), whether it may create a skill or only update one; a queued or paused-and-rerun reflection keeps it.
     /// </summary>
     private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionInstalledPolicy Installed = ReflectionInstalledPolicy.AllowAndMark, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate)
@@ -4436,7 +4489,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Reflection mode update-only with no skill to update (2026-10-16): no reflection, no request. /learn says so; an automatic one
+        // Reflection writes update-only with no skill to update (2026-10-16): no reflection, no request. /learn says so; an automatic one
         // logs it and keeps the tally, as the cooldown does, so the next qualifying turn after a skill appears reflects on it all.
         if (NothingToUpdate(effective))
         {
@@ -4482,8 +4535,8 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Whether <c>Reflection mode</c> is <c>update-only</c> and no offered skill is one a reflection could update (2026-10-16,
-    /// <see cref="ReflectionWriteGuard.Updatable"/> under <c>Reflection edit downloaded skills</c>): then none is started.
+    /// Whether <c>Reflection writes</c> is <c>update-only</c> and no offered skill is one a reflection could update (2026-10-16,
+    /// <see cref="ReflectionWriteGuard.Updatable"/> under <c>Reflection edit installed skills</c>): then none is started.
     /// </summary>
     private bool NothingToUpdate(AppSettingsData effective)
     {
@@ -4496,11 +4549,11 @@ internal sealed partial class ChatScreen
         return !_catalog.Skills.Any(skill => ReflectionWriteGuard.Updatable(skill, installed));
     }
 
-    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection mode is update-only and no skill can be updated.</c> — the Debug line when an automatic one is skipped for it (2026-10-16). Pinned.</summary>
+    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection writes is set to update-only and no skill can be updated.</c> — the Debug line when an automatic one is skipped for it (2026-10-16). Pinned.</summary>
     public static string NothingToUpdateLogLine(TurnTrace tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        return "No reflection: " + tally + "; Reflection mode is update-only and no skill can be updated.";
+        return "No reflection: " + tally + "; Reflection writes is set to update-only and no skill can be updated.";
     }
 
     /// <summary>
@@ -4784,7 +4837,7 @@ internal sealed partial class ChatScreen
         };
         // A guard of its own each run (2026-10-02): a paused reflection run again loads afresh before it may rewrite. Over the same live
         // roots as the pass (2026-10-13), so after a flip it never asks for a load of a skill load_skill no longer serves.
-        // Reflection mode at the decision (2026-10-16): update-only offers no create, in the guard's words as in the editor's.
+        // Reflection writes at the decision (2026-10-16): update-only offers no create, in the guard's words as in the editor's.
         bool create = pending.Mode == ReflectionWriteMode.CreateUpdate;
         var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, pending.Installed, create);
         // Its ask (2026-10-12, Reflection confirm mode): null under confirm-none, so a reflection writes as it always has.
@@ -4907,7 +4960,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Reflection mode update-only with no skill to update (2026-10-16): no pass, before the sessions are read.
+        // Reflection writes update-only with no skill to update (2026-10-16): no pass, before the sessions are read.
         if (NothingToUpdate(effective))
         {
             _transcript.Error(LearnNothingToUpdateError);
@@ -4997,6 +5050,32 @@ internal sealed partial class ChatScreen
     /// before <see cref="PrepareTurn"/> — a read only: no speech turn begins, nothing is sent.
     /// </summary>
     private SystemPromptFacts SystemPromptFacts() => SystemPromptFacts(_effective());
+
+    /// <summary>
+    /// The Memory tab's facts (2026-11-28, Item #9 of the /usage cleanup): every stored entry, the working folder, the prompt's facts
+    /// (<paramref name="prompt"/>, or built now), saving held back in a private conversation (<c>MemoryMode.Saves</c> but not
+    /// <see cref="LearnsNow"/>) and a <c>/project-init</c> pass. Reads the store once, with no side effects.
+    /// </summary>
+    /// <summary>
+    /// The Project tab's facts (2026-11-28, Item #18 of the /usage cleanup): the prompt's, then the screen's own <see cref="_project"/> for the
+    /// path and the cut (the instance the prompt reads, so the three describe one read), and the later notes names also in the folder.
+    /// </summary>
+    private ProjectTabFacts ProjectTabFacts(SystemPromptFacts? prompt = null)
+    {
+        var facts = prompt ?? SystemPromptFacts();
+        string folder = _files.Root;
+        string path = _project.FilePath;
+        int read = Array.FindIndex(ProjectFile.FileNames, n => string.Equals(n, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));
+        var others = ProjectFile.FileNames.Skip(read + 1).Where(n => File.Exists(Path.Combine(folder, n))).ToList();
+        return new ProjectTabFacts(facts, folder, path, facts.Project is null ? null : _project.TruncatedFrom, others);
+    }
+
+    private MemoryTabFacts MemoryTabFacts(SystemPromptFacts? prompt = null)
+    {
+        var effective = _effective();
+        return new MemoryTabFacts(_memory.EntriesSnapshot(), _files.Root, prompt ?? SystemPromptFacts(effective),
+            SavingHeld: MemoryMode.Saves(effective) && !LearnsNow(effective), InitPass: _projectInit.InPass);
+    }
 
     /// <summary><see cref="SystemPromptFacts()"/> over <paramref name="effective"/> and <paramref name="disabled"/> already worked out (2026-11-02, the review: the Context tab builds them once).</summary>
     private SystemPromptFacts SystemPromptFacts(AppSettingsData effective, IReadOnlySet<string>? disabled = null)
@@ -5501,7 +5580,7 @@ internal sealed partial class ChatScreen
         Func<string, IReadOnlyList<CompletionItem>>? Cameras = null, Func<string, IReadOnlyList<CompletionItem>>? Midi = null,
         Func<string, MentionResult>? VideoFiles = null, Func<IReadOnlyList<string>>? SettingsZips = null,
         Func<IReadOnlyList<CompletionItem>>? CustomThemes = null, Func<IReadOnlyList<CompletionItem>>? AdvisorTemplates = null,
-        bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null);
+        bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null, Func<IReadOnlyList<Bench.BenchRun>>? BenchRuns = null);
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -5901,10 +5980,13 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(
                 [
                     new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
+                    new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
+                    new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
                     new CompletionItem(UsageText.ToolsWord, UsageText.ToolsWordNote),
                     new CompletionItem(UsageText.SkillsWord, UsageText.SkillsWordNote),
-                    new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7)
+                    new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
+                    new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
                     new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
                 ], argText);
 
@@ -6221,7 +6303,13 @@ internal sealed partial class ChatScreen
                 return Office.DocxCommand.Complete(argText);
 
             case SlashCommand.Bench:
-                // The test ids, the group words and all (2026-09-28): one word, nothing after it.
+                // The test ids, the group words, all and forget (2026-09-28): one word, nothing after it; after forget (2026-11-28) its own
+                // words, the saved models and their levels.
+                if (Bench.BenchText.IsForgetWord(argText) && argText.Contains(' ', StringComparison.Ordinal))
+                {
+                    return BenchForgetChoices(argText, sources.BenchRuns?.Invoke() ?? []);
+                }
+
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(BenchChoices(), argText);
 
             case SlashCommand.Loop:
@@ -6833,7 +6921,8 @@ internal sealed partial class ChatScreen
             Cameras: CameraChoices,
             Midi: MidiChoices,
             VideoFiles: prefix => _files.Complete(prefix, VideoFile.IsVideoPath),   // /video's paths (2026-11-12), folders kept
-            SettingsZips: SettingsZipChoices);   // /settings import's zips in Downloads (2026-11-13)
+            SettingsZips: SettingsZipChoices,   // /settings import's zips in Downloads (2026-11-13)
+            BenchRuns: BenchRuns);   // /bench forget's models and levels (2026-11-28)
         return ArgumentPaths(command, argText, sources) is { } paths
             ? new ArgumentList([], paths.Paths, paths.Truncated)
             : new ArgumentList(ArgumentItems(command, argText, sources));
@@ -15948,7 +16037,7 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
-                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args)).ConfigureAwait(false);
+                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args)).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Usage:

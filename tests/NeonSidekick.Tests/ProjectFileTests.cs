@@ -242,4 +242,31 @@ public class ProjectFileTests : IDisposable
         stop = () => DiagnosticLog.Emitted -= capture;
         return warnings;
     }
+
+    /// <summary>
+    /// The cut's raw length (2026-11-28, Item #18 of the /usage cleanup: the Project tab says it): the file's length after a read the cap cut,
+    /// null after one it didn't, and null once the file is gone.
+    /// </summary>
+    [Fact]
+    public void TruncatedFrom_IsTheRawLength_AfterACutRead_AndNullOtherwise()
+    {
+        Write(Neon, new string('a', ProjectFile.MaxLength + 500));
+        var project = File_();
+        Assert.Null(project.TruncatedFrom);
+        Assert.NotNull(project.ReadNotes());
+        Assert.Equal(ProjectFile.MaxLength + 500, project.TruncatedFrom);
+
+        File.WriteAllText(Neon, "Short now.");
+        File.SetLastWriteTimeUtc(Neon, DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal("Short now.", project.ReadNotes()!.Text);
+        Assert.Null(project.TruncatedFrom);
+
+        Write(Neon, new string('b', ProjectFile.MaxLength + 1));
+        File.SetLastWriteTimeUtc(Neon, DateTime.UtcNow.AddMinutes(2));
+        project.ReadNotes();
+        Assert.Equal(ProjectFile.MaxLength + 1, project.TruncatedFrom);
+        File.Delete(Neon);
+        Assert.Null(project.ReadNotes());
+        Assert.Null(project.TruncatedFrom);
+    }
 }

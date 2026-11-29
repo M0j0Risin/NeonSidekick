@@ -133,7 +133,7 @@ public partial class ChatScreenTests : IDisposable
         // Speech output is off by default; these scripts were written with it on (the TTS: ready line, spoken turns), so the fixture opts in —
         // over the server (the fake is HTTP-shaped and the lines pinned here are the server's; in-process is the default since 2026-09-16).
         _settings.Update(d => { d.TtsOutput = true; d.TtsSource = "http"; d.TtsHttpUrl = TtsHttpUrl; });   // the URL is empty by default since 2026-10-05
-        // Reflection (auto-learn) is on by default (2026-09-17); a script of five tool calls would then dequeue a reflection it never
+        // Reflection auto-run is on by default (2026-09-17); a script of five tool calls would then dequeue a reflection it never
         // enqueued, so the fixture opts out and the learning tests opt in.
         _settings.Update(d => d.ReflectionAutoLearn = false);
         // The user avatar has a default (🙊, 🧿 from 2026-10-18 to 2026-11-01): these scripts pin the sent line's ›, so the fixture opts out; the avatar's own tests set one.
@@ -4566,7 +4566,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.DoesNotContain("Opening working-directory call", output);   // the opening calls left the Prompt tab (2026-09-26)
-        Assert.Contains("── Memory ── read-write, 0 facts remembered (in the prompt: recall_memory is off in /tools) ─", output);
+        Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.Contains("── " + SystemPromptSummary.OperataLabel + " ── default ─", output);   // the group stands
         // The Tools tab leaves a disabled tool out (2026-09-26): the group counts what is left, the first row is the next tool, no note anywhere.
         Assert.Matches(ToolsHeading("Files (17)", null, "search_files"), output);   // the Office converters, 2026-10-29
@@ -4591,7 +4591,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.DoesNotContain("Opening working-directory call", output);   // the opening calls left the Prompt tab (2026-09-26)
-        Assert.Contains("── Memory ── read-write, 0 facts remembered (in the prompt: recall_memory is off in /tools) ─", output);
+        Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.Contains("── " + SystemPromptSummary.OperataLabel + " ── default ─", output);   // the group stands
         // The Tools tab leaves a disabled tool out (2026-09-26): the group counts what is left, the first row is the next tool, no note anywhere.
         Assert.Matches(ToolsHeading("Files (17)", null, "search_files"), output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass); read_office's, 2026-10-28; the Office converters, 2026-10-29
@@ -6862,7 +6862,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("\n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default (LLM offer tools is off)") + "\n" + Indent(Assistant.MarkdownRule) + "\n \n", output);
-        Assert.Contains("\n" + HeadingRow("── Memory ── read-write, 0 facts remembered") + "\n" + Indent(MemoryPrompt.DirectiveWithoutTool) + "\n", output);
+        Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.DoesNotContain("Reply format", output);   // 2026-09-26: the rules say it
         Assert.DoesNotContain("Opening clock call", output);
         // No tool offered (2026-09-26): no group at all, the tab's one line says why.
@@ -11671,7 +11671,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_HelpOpensTheInfoPane_AndEscClosesIt()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab
-        _console.Profile.Height = 200;   // /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /project-init's form 2026-11-23; /advisor templates, /advisor new and /sys persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitor pc's form later on 2026-10-23; /monitor's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code-audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
+        _console.Profile.Height = 210;   // /bench forget's form 2026-11-28 (the /usage cleanup, Item #8); /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /project-init's form 2026-11-23; /advisor templates, /advisor new and /sys persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitor pc's form later on 2026-10-23; /monitor's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code-audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
         _geometry = new ScreenGeometry(() => null);
         PushLine("/help");
         _console.Input.PushKey(Keys.Right);   // Advanced, since later on 2026-09-27
@@ -11788,9 +11788,9 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
-        Assert.Contains("\n" + HeadingRow("── Memory ── read-write, directive (the list rides the opening recall_memory call)") + "\n" + Indent(MemoryPrompt.Directive[..120]), output);
+        Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
         int toolsTab = output.IndexOf(HeadingRow("── Clock · 3"), StringComparison.Ordinal);
         Assert.True(toolsTab >= 0 && output.IndexOf(HeadingRow("── Skills ── on, none installed"), StringComparison.Ordinal) > toolsTab, output);
@@ -11803,7 +11803,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("Request — ", output);
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → the Tools tab: every group, the memory group offered.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n \n" + HeadingRow("── Clock · 3"), output);
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(1) + "\n \n" + HeadingRow("── Clock · 3"), output);
         Assert.Matches(ToolsHeading("Clock (3)", null, "get_current_time"), output);
         Assert.Matches(ToolsHeading("Timers (3)", null, "start_timer"), output);
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);
@@ -11835,9 +11835,9 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
-        Assert.Contains("\n" + HeadingRow("── Memory ── read-write, directive (the list rides the opening recall_memory call)") + "\n" + Indent(MemoryPrompt.Directive[..120]), output);
+        Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
         int toolsTab = output.IndexOf(HeadingRow("── Clock · 3"), StringComparison.Ordinal);
         Assert.True(toolsTab >= 0 && output.IndexOf(HeadingRow("── Skills ── on, none installed"), StringComparison.Ordinal) > toolsTab, output);
@@ -11850,7 +11850,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("Request — ", output);
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → the Tools tab: every group, the memory group offered.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n \n" + HeadingRow("── Clock · 3"), output);
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(1) + "\n \n" + HeadingRow("── Clock · 3"), output);
         Assert.Matches(ToolsHeading("Clock (3)", null, "get_current_time"), output);
         Assert.Matches(ToolsHeading("Timers (3)", null, "start_timer"), output);
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass)
@@ -11914,12 +11914,13 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        // 12 rows: 8 overlay rows, 6 of content, one of them the more row: the first page is five lines.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);
+        // 12 rows, 7 of them the pane's under the strip: less the spacer, Automata's second strip (2026-11-28, Item #19 of the /usage cleanup)
+        // and the more row, the first page is three lines (four until the second strip).
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
         Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.HintText + "\n" + Row(ChatScreen.HintLine(null), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
         Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n ▼ 1–", StringComparison.Ordinal)]);
-        // Paged to the end: the memory on the way, the voice directive last (speech on); the list rides the opening call, never the Prompt tab (2026-09-26).
-        Assert.Contains("── Memory ── read-write, directive (the list rides the opening recall_memory call) ─", output);
+        // Paged to the end: the voice directive last (speech on); the memory on the Memory tab since 2026-11-28 (Item #9), its list never the Prompt tab's (2026-09-26).
+        Assert.DoesNotContain("── Memory ── read-write", output);
         Assert.Contains("── Voice directive ── vocalia.md (20 chars), included (speech output on, TTS ready), always last ─", output);
         Assert.DoesNotContain("Their name is Chris.", output);
         Assert.DoesNotContain("Request — ", output);
@@ -11931,6 +11932,8 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => { d.TtsOutput = false; d.MemoryMode = "off"; d.MenuMaxHeight = "full"; });   // the whole tab (2026-10-01)
         _console.Profile.Height = 110;   // the Git group (2026-09-20) makes the Tools tab eleven rows taller
         _geometry = new ScreenGeometry(() => null);
+        PushLine("/usage memory");   // the Memory tab since 2026-11-28 (Item #9 of the /usage cleanup); the Prompt tab's section until then
+        _console.Input.PushKey(Keys.Escape);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Escape);
@@ -11938,7 +11941,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("\n" + HeadingRow("── Memory ── off, not included") + "\n", output);
+        Assert.Contains("\n" + HeadingRow("── Memory ── " + MemoryMode.Off) + "\n" + Indent(SystemPromptSummary.MemoryOffLine) + "\n", output);
         Assert.DoesNotContain("── Skills ── on", output);   // the skills catalog's own tab since 2026-11-07, not shown here
         Assert.DoesNotContain("Opening memory call", output);   // 2026-09-26
         Assert.DoesNotContain(MemoryPrompt.Directive, output);
@@ -11960,7 +11963,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·   " + Assistant.DefaultPersona.Split('\n')[0] + "\n", output);   // a line per notice: the persona is lines since 2026-10-03
         Assert.Contains("  ·   " + Assistant.DefaultPersona.Split('\n')[^1] + "\n", output);
         Assert.Contains("  · " + SystemPromptSummary.OperataLabel + " — default", output);
-        Assert.Contains("  · Memory — read-write, directive (the list rides the opening recall_memory call)", output);
+        Assert.DoesNotContain("  · Memory — ", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.DoesNotContain("Also sent", output);   // the system message alone since 2026-09-26
         Assert.DoesNotContain("Opening clock call", output);
         Assert.Contains("  · Files (19)", output);
@@ -11984,7 +11987,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·   " + Assistant.DefaultPersona.Split('\n')[0] + "\n", output);   // a line per notice: the persona is lines since 2026-10-03
         Assert.Contains("  ·   " + Assistant.DefaultPersona.Split('\n')[^1] + "\n", output);
         Assert.Contains("  · " + SystemPromptSummary.OperataLabel + " — default", output);
-        Assert.Contains("  · Memory — read-write, directive (the list rides the opening recall_memory call)", output);
+        Assert.DoesNotContain("  · Memory — ", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         Assert.DoesNotContain("Also sent", output);   // the system message alone since 2026-09-26
         Assert.DoesNotContain("Opening clock call", output);
         Assert.Contains("  · Files (19)", output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass)
@@ -13647,16 +13650,18 @@ public partial class ChatScreenTests : IDisposable
         // from above the scopes), the scopes after the breakdown.
         var headlines = output.Split('\n').Where(l => l.StartsWith("  · Context: " + UsageText.EstimateMark, StringComparison.Ordinal)).ToList();
         Assert.Equal(3, headlines.Count);
-        Assert.All(headlines, l => Assert.EndsWith(UsageText.WindowUnknown, l, StringComparison.Ordinal));
-        Assert.Contains("  · Tokens — last reply: 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
-        Assert.True(output.IndexOf(headlines[1], StringComparison.Ordinal) < output.IndexOf("  · Tokens — last reply: 25", StringComparison.Ordinal));
-        Assert.Contains("  · Tokens — this conversation (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
-        Assert.Contains("  · Tokens — since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
+        Assert.All(headlines, l => Assert.Contains("; window " + UsageText.WindowUnknown, l, StringComparison.Ordinal));
+        // After the reply the estimate is scaled to the fake's count (2026-11-28), far off it, so the last count follows it.
+        Assert.EndsWith("; " + UsageText.NextRequest(25), headlines[1], StringComparison.Ordinal);
+        // One reply: the three scopes agree, one line (2026-11-28).
+        const string AllThree = "  · Tokens — last reply · this conversation · since launch: 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s";
+        Assert.Contains(AllThree, output);
+        Assert.True(output.IndexOf(headlines[1], StringComparison.Ordinal) < output.IndexOf(AllThree, StringComparison.Ordinal));
         // After /clear or /new: the conversation and the context in use start over, the launch total and the last reply stay.
         Assert.DoesNotContain("  · Context: window unknown\n", output);   // the old empty form is gone: the prompt and tools still count
         Assert.Contains("  · Tokens — this conversation (every request summed): 0 (0 in, 0 out, 0 requests)\n", output);
-        Assert.Equal(2, output.Split("  · Tokens — since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s").Length - 1);
-        Assert.Equal(2, output.Split("  · Tokens — last reply: 25").Length - 1);
+        Assert.Equal(1, output.Split("  · Tokens — since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s").Length - 1);
+        Assert.Equal(1, output.Split("  · Tokens — last reply: 25").Length - 1);
         Assert.DoesNotContain("reported no usage", output);
     }
 
@@ -13720,7 +13725,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains("  · " + ChatScreen.CancelledNotice, output);
         Assert.Contains("  · " + UsageText.LastReplyUnreported, output);
-        Assert.Contains("  · Tokens — this conversation (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
+        Assert.Contains("  · Tokens — this conversation · since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
         Assert.Contains("  · (1 reply reported no usage)", output);   // the quiet one; the cut one never had the chance
     }
 
@@ -13749,10 +13754,11 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(strip + "  ~", output);
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         string[] rows = output[table..].Split('\n');
-        Assert.Contains(UsageText.SinceLaunchColumn, rows[2], StringComparison.Ordinal);
-        Assert.Matches("^  Total +25 +25 +25$", rows[3]);
-        Assert.Matches("^  Speed +3\\.0 tok/s +3\\.0 tok/s +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
-        Assert.Contains(rule + "\n" + InfoPane.StopsHintText + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys while a row shows (2026-11-27)
+        // One reply: the three scopes agree, one column under the joined heading (2026-11-28, Item #2 of the /usage cleanup).
+        Assert.EndsWith(UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn, UsageText.SinceLaunchColumn]), rows[2].TrimEnd(), StringComparison.Ordinal);
+        Assert.Matches("^  Total +25$", rows[3]);
+        Assert.Matches("^  Speed +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
+        Assert.Contains(rule + "\n" + FilesHint + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys while a row shows (2026-11-27)
         // Nothing went to the transcript: the pane held it all.
         Assert.DoesNotContain("  · Tokens —", output);
         Assert.DoesNotContain("  · " + UsageText.NothingCounted, output);
@@ -13864,7 +13870,7 @@ public partial class ChatScreenTests : IDisposable
         // After /clear: the meter still, the last reply's 25 kept in the table; the hint row's share went with the history.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         Assert.Matches("^  Total +25 +25$", output[table..].Split('\n')[3]);   // the cleared conversation's cell blank
-        Assert.Contains(rule + "\n" + InfoPane.StopsHintText + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys (2026-11-27)
+        Assert.Contains(rule + "\n" + FilesHint + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys (2026-11-27)
     }
 
     [Fact]
@@ -13880,7 +13886,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         // ContextLines' headline (2026-11-27, the old context line gone): the estimate over the configured window, its source named.
-        Assert.Matches("\n  · Context: ~[\\d,]+ of 50 tokens \\(\\d+%, configured\\)\n", output);
+        Assert.Matches("\n  · Context: ~[\\d,]+ of 50 tokens \\(\\d+%, configured\\); next request \\(last 25\\)\n", output);
         Assert.DoesNotContain(_http.Requests, r => r.Uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal));
     }
 
@@ -14541,7 +14547,8 @@ public partial class ChatScreenTests : IDisposable
         // The scopes as one table since the merge (2026-11-27): the last reply, the conversation, the launch.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         Assert.True(table > 0);
-        Assert.Matches("^  Total +24 +98 +98$", output[table..].Split('\n')[3]);
+        // The conversation and the launch are the same here, so they are one column since 2026-11-28 (Item #2 of the /usage cleanup).
+        Assert.Matches("^  Total +24 +98$", output[table..].Split('\n')[3]);
     }
 
     // ── Commands during a reply ─────────────────────────────────────────────
@@ -14749,7 +14756,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(pane > 0);
         // The first delta has streamed by then: the row reads the writing stage.
         Assert.Contains(" " + ScreenPane.BusyRow(TurnStages.WritingLabel, TimeSpan.Zero, ScreenPane.StopHint), output);
-        Assert.Contains("\n" + InfoPane.StopsHintText + "\n", output);   // the pane's keys on the Hints bar over it (2026-10-14), the cursor's since 2026-11-27
+        Assert.Contains("\n" + FilesHint + "\n", output);   // the pane's keys on the Hints bar over it (2026-10-14), the cursor's since 2026-11-27
         Assert.True(pane < output.LastIndexOf("three.", StringComparison.Ordinal));
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
         Assert.Single(_chat.Requests);
@@ -23199,7 +23206,7 @@ public partial class ChatScreenTests : IDisposable
         _chat.EnqueueText("Hi.");
         _chat.EnqueueText("Again.");
         PushLine("hi");
-        PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
+        PushLine("/usage project");   // /sys' Prompt tab until 2026-11-07, /usage prompt until the Project tab (2026-11-28, Item #18)
         PushLine("/usage tools");
         PushLine("/exit");
 
@@ -23230,7 +23237,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection (auto-learn): off\n  ·   Reflection reasoning: none\n  ·   Reflection window: 3 turns\n  ·   Reflection min tool calls: 4 tool calls\n  ·   Reflection max requests: 4 requests\n  ·   Reflection include sessions: off\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection mode: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit downloaded skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: none\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23263,7 +23270,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SkillsText.Label + " │ Offered · Reflection · Options ", output);
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
-        Assert.Contains("\n▸ Reflection (auto-learn)            off\n  Reflection reasoning               none\n", output);   // the Reflection tab, padded to its own column (35 since the downloaded skills row's longer name, 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.Contains("\n▸ Reflection auto-run               off\n  Reflection tool-call threshold    4 tool calls\n", output);   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
         Assert.Contains("\n▸ Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  Project file                      on\n", output);   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
         Assert.Matches(@"\n▸ haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n", output);
@@ -23355,7 +23362,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(command, args.Length > 0));
     }
 
-    // ── Reflection (auto-learn) + /learn (2026-09-17) ─────────────────────────────
+    // ── Reflection auto-run + /learn (2026-09-17) ─────────────────────────────
 
     private static Dictionary<string, object?> CreateSkillArgs(string name, string? summary = null)
     {
@@ -23457,7 +23464,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task AutoLearn_Off_OrAShortTurn_ReflectsNothing()
     {
-        _settings.Update(d => d.TtsOutput = false);   // Reflection (auto-learn) off (the fixture's default)
+        _settings.Update(d => d.TtsOutput = false);   // Reflection auto-run off (the fixture's default)
         EnqueueFiveCallTurn();
         LinesWhenIdle("what time is it, twice", "/exit");
 
@@ -23485,7 +23492,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Learn_ForcesAReflection_WhateverTheSwitchSays_TheNoteInTheAsk()
     {
-        _settings.Update(d => d.TtsOutput = false);   // Reflection (auto-learn) off: /learn works regardless
+        _settings.Update(d => d.TtsOutput = false);   // Reflection auto-run off: /learn works regardless
         _chat.EnqueueText("Hello.");
         _chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, CreateSkillArgs("greeting")));
         var input = Scripted();
@@ -23525,7 +23532,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// Reflection mode update-only (2026-10-16, the user's ask): an automatic reflection over a qualifying turn gets the update-only
+    /// Reflection writes update-only (2026-10-16, the user's ask): an automatic reflection over a qualifying turn gets the update-only
     /// instruction and an editor with no create; a create it sends anyway is refused and writes no folder, and its "nothing" ends it.
     /// </summary>
     [Fact]
@@ -23567,7 +23574,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// Reflection mode update-only with no skill to update (2026-10-16): <c>/learn</c> says so and asks nothing, and an automatic
+    /// Reflection writes update-only with no skill to update (2026-10-16): <c>/learn</c> says so and asks nothing, and an automatic
     /// reflection over a qualifying turn is never started.
     /// </summary>
     [Fact]
@@ -23580,11 +23587,11 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + ChatScreen.LearnNothingToUpdateError, output);
-        Assert.Equal("Reflection mode is update-only (/skills › Reflection), and there is no skill to update yet.", ChatScreen.LearnNothingToUpdateError);
+        Assert.Equal("Reflection writes is set to update-only (/skills › Reflection), and there is no skill to update yet.", ChatScreen.LearnNothingToUpdateError);
         Assert.Equal(2, _chat.Requests.Count);   // the turn's two; no reflection request, automatic or forced
         Assert.Null(_session.Learning);
         Assert.Empty(Directory.EnumerateDirectories(ProfileSkills));
-        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection mode is update-only and no skill can be updated.", ChatScreen.NothingToUpdateLogLine(new TurnTrace()));
+        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection writes is set to update-only and no skill can be updated.", ChatScreen.NothingToUpdateLogLine(new TurnTrace()));
     }
 
     /// <summary>
@@ -25153,9 +25160,9 @@ public partial class ChatScreenTests : IDisposable
                         step++;
                         PushLine(input, "/skills");
                         input.Push(Keys.Enter);   // clock-check's page
-                        for (int i = 0; i < 7; i++)
+                        for (int i = 0; i < 9; i++)
                         {
-                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), move (2026-10-13), copy (2026-10-25), rename, edit, revert
+                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), move (2026-10-13), copy (2026-10-25), convert, clone (2026-11-28), rename, edit, revert
                         }
 
                         input.Push(Keys.Enter);   // the version list
@@ -25170,9 +25177,9 @@ public partial class ChatScreenTests : IDisposable
                     {
                         step++;
                         input.Push(Keys.Enter);   // the page again
-                        for (int i = 0; i < 7; i++)
+                        for (int i = 0; i < 9; i++)
                         {
-                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23)
+                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23, convert and clone since 2026-11-28)
                         }
 
                         input.Push(Keys.Enter);   // the list: the model's text kept as a revert's version
@@ -25311,7 +25318,7 @@ public partial class ChatScreenTests : IDisposable
         // The trigger's skip line names its real reason (2026-10-17): a turn that wrote a skill was logged as "below 4 calls" after 14.
         var short_ = new TurnTrace();
         Assert.Equal("No reflection: " + short_ + " (below 4 calls, no recovered error).", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: true));
-        Assert.Equal("No reflection: " + short_ + "; Skills auto learn is off.", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: false));
+        Assert.Equal("No reflection: " + short_ + "; Reflection auto-run is off.", ChatScreen.NoReflectionLogLine(short_, 4, autoLearn: false));   // "Skills auto learn" until 2026-11-28
         var wrote = new TurnTrace();
         wrote.Observe(new TurnEvent.ToolCall(SkillEditorTool.ToolName, "c1", "{}"));
         wrote.Observe(new TurnEvent.ToolResult(SkillEditorTool.ToolName, "c1", "created skill 'x' (profile, 10 bytes)"));

@@ -42,6 +42,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (BenchText.IsForgetWord(args))
+        {
+            await BenchForgetAsync(BenchText.ForgetRest(args), cancellationToken).ConfigureAwait(false);   // 2026-11-28, Item #8
+            return;
+        }
+
         var tests = BenchCatalog.Resolve(args);
         if (tests.Count == 0)
         {
@@ -72,6 +78,7 @@ internal sealed partial class ChatScreen
 
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
         bool live = _pane.Enabled;
+        _benchRunning = true;   // the Bench tab's deletes wait (2026-11-28)
         using var testCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(testCts);
@@ -98,6 +105,7 @@ internal sealed partial class ChatScreen
         }
         finally
         {
+            _benchRunning = false;
             stop.Cancel();
             await watcher.ConfigureAwait(false);
             await EndTurnAsync(closePane: testCts.IsCancellationRequested, cancellationToken, run: true).ConfigureAwait(false);
@@ -141,6 +149,7 @@ internal sealed partial class ChatScreen
         BenchCatalog.All.Select(t => new UI.CompletionItem(t.Id, t.Name))
             .Concat(BenchCatalog.CategoryWords.Select(g => new UI.CompletionItem(g.Word, BenchText.GroupNote(g.Category))))
             .Append(new UI.CompletionItem(BenchCatalog.AllWord, BenchText.AllNote))
+            .Append(new UI.CompletionItem(BenchText.ForgetWord, BenchText.ForgetNote))   // 2026-11-28, Item #8
             .ToList();
 
     /// <summary>One finished test: its line (a notice for a pass or a skip, a warning for a fail, an error for an error) and, under a fail, what the model answered.</summary>

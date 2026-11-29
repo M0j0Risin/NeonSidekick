@@ -85,7 +85,7 @@ public partial class ChatScreenTests
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=x", Sources()));
         Assert.Equal([new CompletionItem("sysprompt to=x conversation", UsageText.ConversationWordNote)], ChatScreen.ArgumentItems("/usage", "sysprompt to=x ", Sources()));   // the last-7 review's #31
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "sysprompt to=x conversation ", Sources()));
-        Assert.Equal([new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote)], ChatScreen.ArgumentItems("/usage", "pro", Sources()));
+        Assert.Equal([new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote), new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote)], ChatScreen.ArgumentItems("/usage", "pro", Sources()));   // project since Item #18
     }
 
     /// <summary>

@@ -110,7 +110,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ## Panes
 
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
-* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
+* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/sessions`, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
@@ -147,7 +147,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
-| `/usage` › Context | ↑/↓ move between the rows, then scroll on past them · Space switches a tool group or an MCP server · Enter opens where the row is changed · PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
+| `/usage` › Context | ↑/↓ move between the rows, then scroll on past them · Space switches a tool group, a tool, an MCP server or Thinking's *LLM preserve thinking* · Enter opens a group, the System prompt or the Off row in place, and again closes it · `-` or ⊟ collapse all closes them all · Enter on Tools, History or Thinking opens where it's changed · the hint names the row's keys, and messages show under the tabs · PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
+| `/usage` › Bench | ↑/↓ move between the grid's rows and the recent runs · Del deletes the row's runs or the run, asking · Shift+Del or 🗑 delete all deletes every saved run, asking · PgUp/PgDn scroll · Esc closes |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -193,12 +194,12 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `f` all, running, ended |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
-| `/skills` › a skill | Enter on a row: move (asks), copy (asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) |
+| `/skills` › a skill | Enter on a row: move (asks), copy (asks), convert to command (asks), clone as command (asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: clone as command (asks) |
 | `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` clear all (asks) |
-| `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), disable/enable, delete (asks) |
+| `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
 | `/commands` | ←/→ all, profile, global · **new command…** asks a name and where, then opens the template · type to filter |
-| `/commands` › a command | Enter on a row: use (to the draft line), move (asks), copy, rename, edit, delete (asks) · a Shadowed file: rename, edit, delete, and for a hidden global one move to another profile · a Skipped file: edit, delete |
+| `/commands` › a command | Enter on a row: use (to the draft line), move (asks), copy, rename, edit, convert to skill (asks), clone as skill (asks), delete (asks) · a Shadowed file: rename, edit, delete, and for a hidden global one move to another profile · a Skipped file: edit, delete |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `n` rename · `r` or Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
 | Its add page (`i`) | Enter on the first row types new items · Enter on a past item adds it · `x` or Del forgets it · type to filter |

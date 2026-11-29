@@ -348,7 +348,7 @@ public class LlmSessionTests
         Assert.True(_clients.Single().Disposed);
     }
 
-    // ── The background reflection (Reflection (auto-learn), 2026-09-17) ───────────
+    // ── The background reflection (Reflection auto-run, 2026-09-17) ───────────
 
     private static SkillLearnResult Result(SkillLearnOutcome outcome) => new(outcome, null, "", TokenUsage.Zero, 0);
 

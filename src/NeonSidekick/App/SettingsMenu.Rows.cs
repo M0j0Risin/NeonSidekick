@@ -172,12 +172,14 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The section headings of <c>/skills</c>' settings tabs, indexed like <see cref="SkillsTabFields"/> (2026-10-10, the user's ask):
-    /// Options, then Reflection, whose sessions switch moved up under What it reads (the user's call). Pinned.
+    /// Options, then Reflection, whose sessions switch moved up under What it reads (the user's call). Since 2026-11-28 (Item #13 of the
+    /// /usage cleanup, the user's pick) Reflection reads When it runs, What it reads, Effort, What it may change; Learning, What it reads,
+    /// Pace and What it may change until then. Pinned.
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<(SettingsField First, string Title)>> SkillsMenuSections =
     [
         [(SettingsField.AgentSkills, "Sources"), (SettingsField.SkillCompactMode, "Prompt and mentions")],
-        [(SettingsField.ReflectionAutoLearn, "Learning"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionCooldownMinutes, "Pace"), (SettingsField.ReflectionMode, "What it may change")],   // its first row the confirm mode since 2026-10-12 (the user's place), Reflection mode above it since 2026-10-16
+        [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection writes, then the confirm mode (2026-10-12, the user's place; Reflection writes above it since 2026-10-16)
     ];
 
     /// <summary>The section headings of <c>/mcp</c>' Options tab, indexed like <see cref="McpTabFields"/> (2026-10-10, the user's ask). Pinned.</summary>

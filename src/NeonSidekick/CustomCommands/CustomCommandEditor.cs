@@ -92,8 +92,10 @@ public static class CustomCommandEditor
     /// <summary>
     /// <paramref name="text"/> (a sent message, a saved prompt) as a new command: the template's how-to lines, a <c>description</c> from its first
     /// line, then the text made safe (<see cref="CustomCommandTemplate.Escape"/>), so running it with nothing typed sends the text back.
+    /// <paramref name="description"/> (2026-11-28, Item #14 of the /usage cleanup: a skill made a command keeps its own) is written in place of the
+    /// first line, whole; every other caller passes none.
     /// </summary>
-    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text)
+    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text, string? description = null)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(name);
@@ -105,7 +107,7 @@ public static class CustomCommandEditor
             return new CustomCommandEditResult(CustomCommandEditOutcome.Blank, name, scope);
         }
 
-        string content = SavedFile(body, out bool mayReadDifferently);
+        string content = SavedFile(body, out bool mayReadDifferently, description);
         if (Utf8NoBom.GetByteCount(content) > CustomCommandFile.MaxBytes)
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.TooLarge, name, scope);
@@ -114,13 +116,16 @@ public static class CustomCommandEditor
         return Write(roots.Of(scope), scope, name, content, CustomCommandEditOutcome.Saved, mayReadDifferently);
     }
 
-    /// <summary>The whole file <see cref="Save"/> writes for <paramref name="body"/> (already folded and cleaned). Pure.</summary>
-    public static string SavedFile(string body, out bool mayReadDifferently)
+    /// <summary>
+    /// The whole file <see cref="Save"/> writes for <paramref name="body"/> (already folded and cleaned): the description from the first line,
+    /// cut to <see cref="SavedDescriptionLength"/>, or <paramref name="description"/> whole when given (its control characters blanked). Pure.
+    /// </summary>
+    public static string SavedFile(string body, out bool mayReadDifferently, string? description = null)
     {
         ArgumentNullException.ThrowIfNull(body);
-        string first = CustomCommandFile.FallbackDescription(body) ?? "";
+        string first = description ?? CustomCommandFile.FallbackDescription(body) ?? "";
         first = new string(first.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
-        if (first.Length > SavedDescriptionLength)
+        if (description is null && first.Length > SavedDescriptionLength)
         {
             // Never between a surrogate pair (2026-10-31, review P3-5: an emoji on the cut wrote half of one).
             first = TextCut.Safe(first, SavedDescriptionLength).TrimEnd() + "…";

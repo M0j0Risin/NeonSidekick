@@ -95,7 +95,7 @@ internal sealed partial class ChatScreen
             prompt,
             prompt.Length / ConversationCompactor.CharsPerToken,
             tools,
-            tools.Sum(ToolTokens),
+            tools.Sum(ConversationCompactor.ToolTokens),
             messages,
             thinkingFrom,
             historyTokens,

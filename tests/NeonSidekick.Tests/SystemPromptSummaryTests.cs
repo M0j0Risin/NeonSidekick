@@ -528,14 +528,13 @@ public class SystemPromptSummaryTests : IDisposable
                 .. Assistant.DefaultPersona.Split('\n').Select(line => "  " + line),   // lines since 2026-10-03
                 SystemPromptSummary.OperataLabel + " — default",
                 "  " + Assistant.OperatingRules,
-                NoNotesHeading,
-                "Memory — read-write, directive (the list rides the opening recall_memory call)",
-                "  " + MemoryPrompt.Directive,
             ],
-            lines);   // nothing after the memory: no tool-group headings, no Also sent part (2026-09-26); the skills on their own tab since 2026-11-07
+            lines);   // no tool-group headings, no Also sent part (2026-09-26); the skills on their own tab since 2026-11-07, the memory and the project notes on theirs since 2026-11-28 (Items #9 and #18)
 
-        // The section stays in the prompt itself, so the Context tab's totals hold (2026-11-07).
+        // Both sections stay in the prompt itself, so the Context tab's totals hold (2026-11-07, 2026-11-28).
         Assert.Contains(SystemPromptSummary.PromptSections(Facts(memories: ["Their name is Chris."])), s => s.Heading == NoSkillsHeading);
+        Assert.Contains(SystemPromptSummary.PromptSections(Facts(memories: ["Their name is Chris."])), s => s.Label == SystemPromptSummary.MemoryLabel);
+        Assert.Contains(SystemPromptSummary.PromptSections(Facts(memories: ["Their name is Chris."])), s => s.Heading == NoNotesHeading);
     }
 
     [Fact]
@@ -1258,5 +1257,52 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.All(sentences, field => Assert.True(SystemPromptSummary.SystemPrompt(all.Without(field)).Length < prompt.Length, field.ToString()));
         Assert.All([SettingsField.ComfyTools, SettingsField.PrintTools, SettingsField.CameraTools, SettingsField.ScreenTools, SettingsField.YouTubeTools],
             field => Assert.Same(all, all.Without(field)));
+    }
+
+    // ── The Project tab (2026-11-28, Item #18 of the /usage cleanup) ─────────────
+
+    private static ProjectTabFacts ProjectFacts(SystemPromptFacts prompt, int? cut = null, IReadOnlyList<string>? others = null) =>
+        new(prompt, Path.Combine("C:", "repo"), Path.Combine("C:", "repo", "NEON.md"), cut, others ?? []);
+
+    private static string ProjectTabText(ProjectTabFacts facts)
+    {
+        using var console = new TestConsole();
+        console.Profile.Width = 200;
+        console.Write(SystemPromptSummary.ProjectTab(facts));
+        return console.Output;
+    }
+
+    /// <summary>With notes: the heading with the status and tokens, the path, then the body as the prompt carries it; a cut and the other files said.</summary>
+    [Fact]
+    public void ProjectTab_WithNotes_ShowsThePath_TheBody_TheCut_AndTheOtherFiles()
+    {
+        var prompt = Facts(project: new ProjectNotes("NEON.md", "Build with build.ps1."));
+        var lines = SystemPromptSummary.ProjectLines(ProjectFacts(prompt, cut: 21_503, others: ["CLAUDE.md"])).ToArray();
+
+        Assert.StartsWith("Project notes — NEON.md (21 chars) · ~", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(" tokens", lines[0], StringComparison.Ordinal);
+        Assert.Equal("  " + Path.Combine("C:", "repo", "NEON.md"), lines[1]);
+        Assert.Equal("  Cut at 16,000 characters; the file has 21,503.", lines[2]);
+        Assert.Equal("  CLAUDE.md is here too; only NEON.md is read.", lines[3]);
+        Assert.Contains(lines, l => l.Contains("Build with build.ps1.", StringComparison.Ordinal));
+        Assert.Equal("AGENTS.md and CLAUDE.md are here too; only NEON.md is read.", SystemPromptSummary.ProjectOthersLine(["AGENTS.md", "CLAUDE.md"], "NEON.md"));
+
+        string tab = ProjectTabText(ProjectFacts(prompt));
+        Assert.Contains("Build with build.ps1.", tab, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cut at", tab, StringComparison.Ordinal);
+        Assert.DoesNotContain("here too", tab, StringComparison.Ordinal);
+    }
+
+    /// <summary>No notes file: the none line naming the folder; off: the status's reason alone, nothing under it.</summary>
+    [Fact]
+    public void ProjectTab_None_AndOff()
+    {
+        var none = SystemPromptSummary.ProjectLines(ProjectFacts(Facts())).ToArray();
+        Assert.Equal(NoNotesHeading, none[0]);
+        Assert.Equal("  " + SystemPromptSummary.NoProjectNotesLine(Path.Combine("C:", "repo")), none[1]);
+        Assert.Equal(2, none.Length);
+
+        var off = SystemPromptSummary.ProjectLines(ProjectFacts(Facts(skills: false))).ToArray();
+        Assert.Equal(["Project notes — off (" + SystemPromptSummary.SkillsOffSuffix + ")"], off);
     }
 }

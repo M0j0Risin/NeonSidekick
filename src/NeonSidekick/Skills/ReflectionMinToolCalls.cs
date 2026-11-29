@@ -4,7 +4,7 @@ using NeonSidekick.Settings;
 namespace NeonSidekick.Skills;
 
 /// <summary>
-/// The <c>Reflection min tool calls</c> setting: how many of the model's own tool calls, added up
+/// The <c>Reflection tool-call threshold</c> setting: how many of the model's own tool calls, added up
 /// across the turns since the last reflection (<c>TurnTrace.Absorb</c>), make a task worth a
 /// skill — the first door of <see cref="SkillLearner.ShouldLearn"/>. The second door, an error
 /// recovered from, is not a setting: every error is a call, so a count would be subsumed by this

@@ -573,4 +573,133 @@ public sealed class BenchTests : IDisposable
         var run = new BenchRun { Results = [skipped, new BenchResult { Test = "mind", Verdict = BenchVerdict.Pass }] };
         Assert.Equal((1, 1), (run.Passed, run.Counted));   // the skip is out of the count
     }
+
+    // ── Deleting saved runs (2026-11-28, Item #8 of the /usage cleanup) ─────────────────────────────────────────────────────────────
+
+    private static BenchRun At(string model, string? level, DateTimeOffset at)
+    {
+        var run = Run(model, at, ("mind", BenchVerdict.Pass));
+        run.Reasoning = level;
+        return run;
+    }
+
+    [Fact]
+    public void History_Remove_DropsWhatMatches_KeepsTheRestInOrder_AndCounts()
+    {
+        var history = new BenchHistory(_dir);
+        var t0 = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
+        history.Append(At("qwen", "low", t0));
+        history.Append(At("gemma", "low", t0.AddHours(1)));
+        history.Append(At("QWEN", "LOW", t0.AddHours(2)));
+        history.Append(At("qwen", "high", t0.AddHours(3)));
+
+        Assert.Equal(2, history.Remove(r => BenchGrid.SameRow(r, "qwen", "low")));
+        Assert.Equal([("gemma", "low"), ("qwen", "high")], history.Runs().Select(r => (r.Model, r.Reasoning)));
+        Assert.Equal(0, history.Remove(r => r.Model == "nobody"));
+        Assert.Equal(2, history.RemoveAll(out string? error));
+        Assert.Null(error);
+        Assert.Empty(history.Runs());
+    }
+
+    /// <summary>A grid row's runs are its key's (review 2, pass 3): null and "" are one row, "none" another, both ignoring case.</summary>
+    [Fact]
+    public void SameRow_MatchesTheGridsKey()
+    {
+        var t0 = DateTimeOffset.UnixEpoch;
+        Assert.True(BenchGrid.SameRow(At("Qwen", null, t0), "qwen", null));
+        Assert.True(BenchGrid.SameRow(At("qwen", "", t0), "qwen", null));
+        Assert.False(BenchGrid.SameRow(At("qwen", "none", t0), "qwen", null));
+        Assert.True(BenchGrid.SameRow(At("qwen", "XHigh", t0), "QWEN", "xhigh"));
+        Assert.False(BenchGrid.SameRow(At("qwen", "high", t0), "qwen", "xhigh"));
+        // Every grid row's own runs are exactly the ones SameRow picks.
+        var runs = new List<BenchRun> { At("qwen", null, t0), At("qwen", "", t0.AddHours(1)), At("qwen", "none", t0.AddHours(2)), At("gemma", "low", t0.AddHours(3)) };
+        foreach (var row in BenchGrid.Rows(runs))
+        {
+            Assert.Equal(row.LastRun, runs.Where(r => BenchGrid.SameRow(r, row.Model, row.Reasoning)).Max(r => r.At));
+        }
+
+        Assert.Equal(3, BenchGrid.Rows(runs).Count);
+    }
+
+    /// <summary>A remove with nothing matched never writes (review 3, pass 6): a damaged file stays as it was, never replaced by an empty one.</summary>
+    [Fact]
+    public void History_ACorruptFile_IsNotWrittenOver_ByAForget()
+    {
+        var history = new BenchHistory(_dir);
+        Directory.CreateDirectory(Path.GetDirectoryName(history.FilePath)!);
+        File.WriteAllText(history.FilePath, "{ not json");
+        byte[] before = File.ReadAllBytes(history.FilePath);
+
+        Assert.Equal(0, history.RemoveAll(out _));
+        Assert.Equal(before, File.ReadAllBytes(history.FilePath));
+    }
+
+    /// <summary>A write that fails leaves the file and answers null with the reason.</summary>
+    [WindowsFact]
+    public void History_AFailedWrite_IsNull_AndLeavesTheFile()
+    {
+        var history = new BenchHistory(_dir);
+        history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch));
+        byte[] before = File.ReadAllBytes(history.FilePath);
+        File.SetAttributes(history.FilePath, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Null(history.Remove(_ => true, out string? error));
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            Assert.Equal(before, File.ReadAllBytes(history.FilePath));
+        }
+        finally
+        {
+            File.SetAttributes(history.FilePath, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void Forget_PicksAll_TheNewest_AModel_OrAModelAtALevel()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero);
+        var runs = new List<BenchRun>
+        {
+            At("qwen", "low", t0),
+            At("qwen", null, t0.AddHours(1)),
+            At("gemma", "default", t0.AddHours(3)),
+            At("qwen", "low", t0.AddHours(2)),
+        };
+
+        Assert.Equal(4, BenchText.ForgetMatches("all", runs).Count);
+        Assert.Equal("gemma", Assert.Single(BenchText.ForgetMatches(" LAST ", runs)).Model);
+        Assert.Equal(3, BenchText.ForgetMatches("QWEN", runs).Count);   // every level
+        Assert.Equal(2, BenchText.ForgetMatches("qwen low", runs).Count);
+        Assert.Null(Assert.Single(BenchText.ForgetMatches("qwen -", runs)).Reasoning);   // the no-level word
+        Assert.Single(BenchText.ForgetMatches("qwen —", runs));   // a pasted dash too
+        Assert.Single(BenchText.ForgetMatches("gemma default", runs));
+        Assert.Empty(BenchText.ForgetMatches("qwen none", runs));   // none is a level, not "no level"
+        Assert.Empty(BenchText.ForgetMatches("llama", runs));
+        Assert.Empty(BenchText.ForgetMatches("all", []));
+        Assert.True(BenchText.IsForgetWord("Forget qwen") && BenchText.IsForgetWord("forget") && !BenchText.IsForgetWord("forgetful"));
+        Assert.Equal("qwen low", BenchText.ForgetRest("forget  qwen low "));
+        Assert.False(BenchText.IsLevelWord("max"));   // there is no max (review 2, pass 4)
+    }
+
+    [Fact]
+    public void Forget_TheQuestions_AndTheLines()
+    {
+        var at = new DateTimeOffset(2026, 11, 27, 14, 57, 0, TimeSpan.Zero);
+        var run = At("qwen", "medium", at);
+        string when = at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal("Delete the 6 saved runs of qwen at medium?", BenchText.DeleteRowQuestion(6, "qwen", "medium"));
+        Assert.Equal("Delete the saved run of qwen with no level?", BenchText.DeleteRowQuestion(1, "qwen", null));
+        Assert.Equal("Delete the 3 saved runs of qwen?", BenchText.DeleteRowQuestion(3, "qwen", null, anyLevel: true));
+        Assert.Equal("Delete the run of " + when + " (qwen, medium, mind)?", BenchText.DeleteRunQuestion(run));
+        Assert.Equal("Delete all 28 saved bench runs?", BenchText.DeleteAllQuestion(28));
+        Assert.Equal("Deleted 6 saved bench runs.", BenchText.Deleted(6));
+        Assert.Equal("Deleted 1 saved bench run.", BenchText.Deleted(1));
+        Assert.Equal("Deleted all 28 saved bench runs.", BenchText.Deleted(28, all: true));
+        Assert.Equal("No saved bench runs match \"llama\".", BenchText.NoneMatch("llama"));
+        Assert.Equal("Couldn't delete the bench runs: access denied.", BenchText.DeleteFailed("access denied."));
+        Assert.Equal(BenchText.DeleteAllQuestion(2), BenchText.ForgetQuestion("all", [run, run]));
+        Assert.Equal(BenchText.DeleteRunQuestion(run), BenchText.ForgetQuestion("last", [run]));
+        Assert.Equal(BenchText.DeleteRowQuestion(1, "qwen", "medium"), BenchText.ForgetQuestion("QWEN medium", [run]));
+    }
 }

@@ -1,0 +1,160 @@
+using NeonSidekick.UI;
+
+namespace NeonSidekick.App;
+
+// ── /usage › Context: what Space does on each row and the hint's keys for it (2026-11-28, Item #3 of the /usage cleanup) ─────────────
+
+public static partial class UsageText
+{
+    /// <summary>
+    /// What Space does on a Context row (2026-11-28, Item #3 of the /usage cleanup), one classifier for the handler and the hint
+    /// (<see cref="SpaceFor"/>): only the first five switch something, and only they put <c>Space = on/off</c> in the hint.
+    /// </summary>
+    public enum ContextSpace
+    {
+        /// <summary>A group's own on/off switch flips.</summary>
+        Flip,
+
+        /// <summary>An MCP server's row: that server alone.</summary>
+        McpFlip,
+
+        /// <summary>One tool under an open group.</summary>
+        ToolFlip,
+
+        /// <summary>A group under Off whose tools were all switched off by name: they all come back, and go again.</summary>
+        AllTools,
+
+        /// <summary>Thinking: <c>LLM preserve thinking</c> flips.</summary>
+        Thinking,
+
+        /// <summary>A row Space has nothing to do on (the System prompt, a section, Tools, History, Pictures, the Off row).</summary>
+        None,
+
+        /// <summary>A group with no switch of its own (<see cref="NoSwitchNotice"/>, /tools).</summary>
+        NoSwitch,
+
+        /// <summary>The MCP resources group, which /mcp switches (<see cref="NoSwitchNotice"/>, /mcp).</summary>
+        McpNoSwitch,
+
+        /// <summary>A group whose switch has more than on and off (<see cref="NotASwitchNotice"/>).</summary>
+        NotASwitch,
+
+        /// <summary>A switch a running reply refuses (<see cref="SettingsMenu.NotWhileReplyRunsNotice"/>).</summary>
+        NotNow,
+
+        /// <summary>A tool a private conversation withholds (<see cref="ToolsText.WithheldNotice"/>).</summary>
+        Withheld,
+
+        /// <summary>A tool with no switch of its own (the Ralph, plan and audit tools, which /tools doesn't list).</summary>
+        ToolNoSwitch,
+    }
+
+    /// <summary>
+    /// What Space does on <paramref name="row"/> (2026-11-28, Item #3 of the /usage cleanup, review 4's pass 8): in the order the handler used to
+    /// decide it, an MCP server's row first (refused under a reply), then a group under Off with every tool off by name, the MCP resources
+    /// group, no switch, more than on and off, a switch a reply refuses, else the flip. Pure.
+    /// </summary>
+    public static ContextSpace SpaceFor(ContextRow row, bool replyRunning)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        switch (row.Kind)
+        {
+            case ContextRowKind.Thinking:
+                return replyRunning && SettingsMenu.RefusedMidTurn(SettingsField.LlmPreserveThinking) ? ContextSpace.NotNow : ContextSpace.Thinking;
+            case ContextRowKind.Tool when row.Tool is { } tool:
+                return tool.Withheld ? ContextSpace.Withheld : !tool.Switchable ? ContextSpace.ToolNoSwitch : ContextSpace.ToolFlip;
+            case ContextRowKind.Group when row.Group is { } group:
+                if (group.McpServer is not null)
+                {
+                    return replyRunning ? ContextSpace.NotNow : ContextSpace.McpFlip;
+                }
+
+                if (row.UnderOff && group.AllToolsOff)
+                {
+                    return ContextSpace.AllTools;
+                }
+
+                if (group.Switch == SettingsField.McpServers)
+                {
+                    return ContextSpace.McpNoSwitch;
+                }
+
+                if (group.Switch is not { } field)
+                {
+                    return ContextSpace.NoSwitch;
+                }
+
+                if (!SettingsMenu.IsToggle(field))
+                {
+                    return ContextSpace.NotASwitch;
+                }
+
+                return replyRunning && SettingsMenu.RefusedMidTurn(field) ? ContextSpace.NotNow : ContextSpace.Flip;
+            default:
+                return ContextSpace.None;
+        }
+    }
+
+    /// <summary>Whether Space switches something there, so the hint names it.</summary>
+    public static bool SpaceSwitches(ContextSpace space) => space <= ContextSpace.Thinking;
+
+    // The hint's words for a row's keys (2026-11-28, Item #3 of the /usage cleanup). Pinned.
+    public const string KeySwitch = "Space = on/off";
+    public const string KeyExpand = "Enter = expand";
+    public const string KeyCollapse = "Enter = collapse";
+    public const string KeyRead = "Enter = read";
+    public const string KeyToolsTab = "Enter = Tools tab";
+    public const string KeyCompact = "Enter = compact";
+    public const string KeyChoose = "Enter = choose";
+
+    /// <summary>The collapse-all key's hint part (2026-11-28), shown while something is open and the whole hint still fits.</summary>
+    public static readonly string KeyCollapseAll = FolderText.CollapseAllKey + " = collapse all";
+
+    /// <summary>The widest a hint may be (2026-10-16, the user's ask: every hint fits a 120-column window, less the Hints bar's cell).</summary>
+    public const int HintCells = 119;
+
+    /// <summary>
+    /// The keys the hint names for <paramref name="row"/> (2026-11-28, Item #3 of the /usage cleanup, the user's call: the fixed
+    /// <c>Space = on/off · Enter = open</c> was wrong on half the rows): Space only where it switches (<see cref="SpaceFor"/>), Enter by
+    /// what it does there (a group switched off from the tab doesn't open, so it has none), and <see cref="KeyCollapseAll"/> while
+    /// <paramref name="anyOpen"/>, left out wherever the whole hint would pass <see cref="HintCells"/> (the strip's button still offers it).
+    /// Pure.
+    /// </summary>
+    public static string StopKeysFor(ContextRow row, bool replyRunning, bool anyOpen)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var parts = new List<string>(3);
+        if (SpaceSwitches(SpaceFor(row, replyRunning)))
+        {
+            parts.Add(KeySwitch);
+        }
+
+        string? enter = row.Kind switch
+        {
+            ContextRowKind.Group when row.Off && !row.UnderOff => null,
+            ContextRowKind.Group or ContextRowKind.Prompt or ContextRowKind.OffGroups => row.Expanded ? KeyCollapse : KeyExpand,
+            ContextRowKind.Tool => KeyCollapse,
+            ContextRowKind.Section => KeyRead,
+            ContextRowKind.Tools => KeyToolsTab,
+            ContextRowKind.History => KeyCompact,
+            ContextRowKind.Thinking => KeyChoose,
+            _ => null,
+        };
+        if (enter is not null)
+        {
+            parts.Add(enter);
+        }
+
+        string keys = string.Join(Sep, parts);
+        if (anyOpen)
+        {
+            string with = keys.Length == 0 ? KeyCollapseAll : keys + Sep + KeyCollapseAll;
+            if (TextCells.Width(InfoPane.StopsHint(with)) <= HintCells)
+            {
+                return with;
+            }
+        }
+
+        return keys;
+    }
+}

@@ -29,7 +29,7 @@ internal sealed partial class SettingsMenu
     public const string EventLogWizardLogsQuestion = "The logs allowed, joined by commas (* matches any characters except /, e.g. Microsoft-Windows-*/Operational); empty for all.";
     public const string EventLogWizardDetailQuestion = "What the main chat's model reads of these events (the bots and advisors always read redacted).";
     public const string EventLogWizardDescriptionQuestion = "What the computer is, in your words (optional): the model reads it to pick one.";
-    public const string EventLogWizardSummaryCaption = "Check the computer: Test reads its newest System event without saving; Enter on a row below changes it.";
+    public const string EventLogWizardSummaryCaption = "Test reads the newest System event without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
 
     /// <summary>The sign-in picks, <c>windows</c> then <c>runas</c>. Pinned.</summary>
     public static readonly IReadOnlyList<string> EventLogWizardAuthRows =

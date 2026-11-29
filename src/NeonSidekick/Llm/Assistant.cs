@@ -1136,7 +1136,17 @@ public sealed class Assistant
     /// before the first. A boxed, immutable <see cref="ConversationCompactor.TokenEstimate"/> swapped in with <see cref="Volatile.Write{T}(ref T, T)"/>
     /// on the turn's thread, so the screen reads it while the turn appends to the history without a lock.
     /// </summary>
-    public ConversationCompactor.TokenEstimate? LastSentEstimate => Volatile.Read(ref _lastSent) is ConversationCompactor.TokenEstimate sent ? sent : null;
+    public ConversationCompactor.TokenEstimate? LastSentEstimate => Volatile.Read(ref _lastSent) is SentRequest sent ? sent.History : null;
+
+    /// <summary>
+    /// The last request's frame as estimated tokens (2026-11-28, Item #2 of the /usage cleanup): its system prompt and the tools it offered
+    /// (none on an answer round), by <see cref="ConversationCompactor.FrameTokens"/>, published with <see cref="LastSentEstimate"/> in the
+    /// same swap. The Context tab scales its pieces by the server's count over the two, so its headline agrees with the status bar.
+    /// </summary>
+    public long? LastSentFrame => Volatile.Read(ref _lastSent) is SentRequest sent ? sent.Frame : null;
+
+    /// <summary>What <see cref="LastSentEstimate"/> and <see cref="LastSentFrame"/> read, swapped in whole.</summary>
+    private sealed record SentRequest(ConversationCompactor.TokenEstimate History, long Frame);
 
     /// <summary>
     /// Whether <see cref="LastSentEstimate"/> is published (2026-11-02, review P1-11): the chat session's assistant alone, whose Context tab
@@ -2111,15 +2121,19 @@ public sealed class Assistant
 
             var request = _history.BuildRequest();
             var history = _history.Messages;
-            if (PublishSentEstimate)
-            {
-                Volatile.Write(ref _lastSent, ConversationCompactor.Estimate(history, ConversationCompactor.ThinkingFrom(history, EarlierThinkingSent)));
-            }
             var (sentPictures, sentBytes) = PictureBudget.Measure(request);
             log.Requests++;
 
             // The last round trip without the tools, when the turn asks for it (LastRoundAnswers, 2026-09-30).
             bool answerRound = LastRoundAnswers && iteration == MaxToolIterations && _tools.Count > 0;
+            if (PublishSentEstimate)
+            {
+                // After answerRound (2026-11-28): the frame counts the tools this request offers, none on an answer round.
+                var estimate = ConversationCompactor.Estimate(history, ConversationCompactor.ThinkingFrom(history, EarlierThinkingSent));
+                long frame = ConversationCompactor.FrameTokens(_history.SystemPrompt, answerRound ? [] : _tools);
+                Volatile.Write(ref _lastSent, new SentRequest(estimate, frame));
+            }
+
             var roundOptions = options;
             if (answerRound)
             {

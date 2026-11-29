@@ -428,19 +428,19 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Reflection (auto-learn) | After enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill. A loop's passes (gap review, audit, Ralph, `/project-init`) never feed one, and it waits while a gap review or audit runs. | on |
-| Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level). | `none` |
-| Reflection window | Recent turns a reflection reads (1–5). | 3 |
-| Reflection min tool calls | The model's own tool calls since the last reflection that make a task worth a skill (3–20). | 4 |
-| Reflection max requests | Model requests one reflection may spend (1–20). | 4 |
-| Reflection include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
+| Reflection auto-run | After enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill; off, only `/learn` does. A loop's passes (gap review, audit, Ralph, `/project-init`) never feed one, and it waits while a gap review or audit runs. | on |
+| Reflection tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
 | Reflection cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
 | Reflection cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
 | Reflection yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Off if your server handles parallel requests. | on |
-| Reflection mode | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
-| Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`. It asks **Keep**, **View** or **Discard** at the idle line and on a connected Web UI page; the first answer wins. | `new` |
+| Reflection window | Recent turns a reflection reads (1–5). | 3 |
+| Reflection include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
+| Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level). | `none` |
+| Reflection max requests | Model requests one reflection may spend (1–20). | 4 |
+| Reflection writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
+| Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`. It asks **Keep**, **View** or **Discard** at the idle line and on a connected Web UI page; the first answer wins. | `all` |
 | Reflection edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
-| Reflection edit downloaded skills | Skills from `/skills add`: `read-only` makes it write a companion skill instead (unless *Reflection mode* is `update-only`); `allow-and-mark` lets it change the skill, and a later update warns first. | `allow-and-mark` |
+| Reflection edit installed skills | Skills from `/skills add`: `read-only` makes it write a companion skill instead (unless *Reflection writes* is `update-only`); `allow-and-mark` lets it change the skill, and a later update warns first. | `allow-and-mark` |
 
 ### Options
 
@@ -481,7 +481,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 Enter on a skill, then `lock`, keeps it as it is until `unlock`. While locked:
 
-* The model and reflection can load it but not change it; a reflection writes a companion skill instead (unless *Reflection mode* is `update-only`).
+* The model and reflection can load it but not change it; a reflection writes a companion skill instead (unless *Reflection writes* is `update-only`).
 * Rename, move, delete and revert refuse with "unlock it first"; `edit` still opens it, a copy arrives locked, `/skills add` won't update it and `/skills purge` leaves it out.
 * The lock is a `.neon-lock` file in the skill's folder: the app's refusal, not a file-system guard, so a shell command can still reach it.
 

@@ -111,7 +111,7 @@ internal sealed partial class SettingsMenu
         ? "The database file: a full path (/Users/you/data/sales.duckdb), or one relative to duckdb.json's folder."
         : "The database file: a full path (D:\\data\\sales.duckdb), or one relative to duckdb.json's folder.";
     public const string DuckDbWizardDescriptionQuestion = "What the database holds, in your words (optional): the model reads it to pick one.";
-    public const string DuckDbWizardSummaryCaption = "Check the database: Test opens it read-only without saving; Enter on a row below changes it.";
+    public const string DuckDbWizardSummaryCaption = "Test opens the database read-only without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
     public const string DuckDbWizardSaveHiddenRow = "Save, hidden from the model until you offer it in DuckDB databases";
     public const string DuckDbWizardTestRow = "Test the database";
     public const string DuckDbWizardPathRequired = "A file is required.";

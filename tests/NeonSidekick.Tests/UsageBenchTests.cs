@@ -27,7 +27,13 @@ public sealed class UsageBenchTests
     private static List<string> Lines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current = null, int width = 140, IReadOnlyList<ModelStat>? stats = null) =>
         UsageText.BenchLines(stats ?? [Stat("qwen")], runs, current, logging: true, width).ToList();
 
-    private static string Row(List<string> lines, string label) => lines.Single(l => l.Contains(label, StringComparison.Ordinal) && l.Contains('/') && !l.Contains(':'));
+    /// <summary>
+    /// The grid row of <paramref name="model"/> at <paramref name="level"/> (2026-11-28, Item #7 of the /usage cleanup: two columns, no
+    /// <c>model · level</c> string): the line that starts with the model, then the level after spaces, a score in it and no time.
+    /// </summary>
+    private static string Row(List<string> lines, string model, string level) => lines.Single(l =>
+        System.Text.RegularExpressions.Regex.IsMatch(l, "^" + System.Text.RegularExpressions.Regex.Escape(model) + @"\s+" + System.Text.RegularExpressions.Regex.Escape(level) + @"(\s|$)")
+        && l.Contains('/') && !l.Contains(':'));
 
     [Fact]
     public void TheGrid_HasARowPerModelAndLevel_EachWithItsOwnVerdicts_NewestFirst()
@@ -49,28 +55,85 @@ public sealed class UsageBenchTests
         Assert.Equal(BenchVerdict.Fail, rows[1].Latest["grid"].Result.Verdict);   // the other level's own
 
         var lines = Lines(runs);
-        string xhigh = Row(lines, "qwen" + BenchText.LevelSeparator + "xhigh");
-        string legacy = Row(lines, "gemma" + BenchText.LevelSeparator + UsageText.BenchNoLevel);
+        string xhigh = Row(lines, "qwen", "xhigh");
+        string legacy = Row(lines, "gemma", UsageText.BenchNoLevel);
         Assert.Contains("1/3", xhigh);
         Assert.Contains("✓", xhigh);
         Assert.Contains("✗", xhigh);
         Assert.Contains("!", xhigh);
         Assert.EndsWith(T0.AddDays(2).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), xhigh.TrimEnd());
         Assert.Contains("1/1", legacy);
-        Assert.True(lines.FindIndex(l => l.Contains("qwen · xhigh", StringComparison.Ordinal)) < lines.FindIndex(l => l.Contains("qwen · none", StringComparison.Ordinal)));
+        Assert.True(lines.IndexOf(xhigh) < lines.IndexOf(Row(lines, "qwen", "none")));
         Assert.Contains(UsageText.BenchLegend, lines);
+        // The legend's marks alone, and saturation's column "sat" (2026-11-28, the user's asks).
+        Assert.Equal("✓ pass · ✗ fail · ! error", UsageText.BenchLegend);
+        Assert.DoesNotContain("sycophancy", UsageText.BenchLegend, StringComparison.Ordinal);
+        Assert.Equal("sat", UsageText.BenchGridHeading("saturation"));
         Assert.Contains(lines, l => l.Contains(UsageText.BenchGridHeading("sycophancy"), StringComparison.Ordinal) && l.Contains(UsageText.BenchScoreHeading, StringComparison.Ordinal));
     }
 
+    /// <summary>Your setup's row (2026-11-28, Item #7): <see cref="UsageText.BenchYoursNote"/> after its level, no pointer slot on any row.</summary>
     [Fact]
     public void YourSetup_IsMarked_AndNothingWithNoModel()
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)), Run("qwen", "none", T0, ("grid", BenchVerdict.Pass)) };
         var lines = Lines(runs, ("QWEN", "XHigh"));
-        Assert.StartsWith(UsageText.BenchYouMark + "qwen · xhigh", Row(lines, "qwen · xhigh"));
-        Assert.StartsWith("  qwen · none", Row(lines, "qwen · none"));
-        Assert.DoesNotContain(Lines(runs, null), l => l.StartsWith(UsageText.BenchYouMark, StringComparison.Ordinal));
-        Assert.DoesNotContain(Lines(runs, (null, "xhigh")), l => l.StartsWith(UsageText.BenchYouMark, StringComparison.Ordinal));
+        Assert.Matches(@"^qwen\s+xhigh " + System.Text.RegularExpressions.Regex.Escape(UsageText.BenchYoursNote), Row(lines, "qwen", "xhigh"));
+        Assert.DoesNotContain(UsageText.BenchYoursNote, Row(lines, "qwen", "none"), StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.StartsWith("▸", StringComparison.Ordinal));
+        Assert.DoesNotContain(Lines(runs, null), l => l.Contains(UsageText.BenchYoursNote, StringComparison.Ordinal));
+        Assert.DoesNotContain(Lines(runs, (null, "xhigh")), l => l.Contains(UsageText.BenchYoursNote, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The grid's names start in the tab's column (2026-11-28, Item #7, the user's ask): with no pointer slot, a grid row starts where In use's
+    /// <c>Model</c> heading and Recent runs' dates do, and the levels make one column, a long name cut while its level stays whole.
+    /// </summary>
+    [Fact]
+    public void TheGrid_LinesUpWithTheTab_AndItsLevelsMakeOneColumn()
+    {
+        string longName = "gittensor-model-hub/Qwen3.8-27B-NVFP4-RTX5090-very-long-name-indeed";
+        var runs = new List<BenchRun>
+        {
+            Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)),
+            Run(longName, "medium", T0.AddHours(1), ("grid", BenchVerdict.Pass)),
+            Run("lyf/Qwen3.6-35B", "low", T0.AddHours(2), ("grid", BenchVerdict.Pass)),
+        };
+        var lines = Lines(runs, width: 120);
+
+        string shortRow = Row(lines, "qwen", "xhigh");
+        string other = Row(lines, "lyf/Qwen3.6-35B", "low");
+        string cut = lines.Single(l => l.Contains("medium", StringComparison.Ordinal) && l.Contains('/') && !l.Contains(':') && l.StartsWith("gittensor", StringComparison.Ordinal));
+        Assert.Contains("…", cut, StringComparison.Ordinal);   // the name cut in the middle
+        Assert.Contains("  medium", cut, StringComparison.Ordinal);   // its level whole
+        int level = shortRow.IndexOf("xhigh", StringComparison.Ordinal);
+        Assert.Equal(level, other.IndexOf("low", StringComparison.Ordinal));
+        Assert.Equal(level, TextCells.Width(cut[..cut.IndexOf("medium", StringComparison.Ordinal)]));
+        // Column 0 for all three sections' first column, as the pane indents them alike.
+        Assert.False(char.IsWhiteSpace(shortRow[0]));
+        Assert.Contains(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
+        int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 1]);
+    }
+
+    /// <summary>
+    /// The narrow test counts the level column (2026-11-28, Item #7, review 5, pass 7): at the width where the whole grid just fits, and one cell
+    /// under it (the test columns dropped), no grid line is wider than the width.
+    /// </summary>
+    [Fact]
+    public void TheGrid_FitsAtTheEdgeOfNarrow_EitherSide()
+    {
+        var runs = new List<BenchRun> { Run("qwen-model-x", "medium", T0, ("grid", BenchVerdict.Pass)) };
+        // The widest grid line at a roomy width is the width the full grid needs.
+        int full = Lines(runs, ("qwen-model-x", "medium"), width: 400).Where(l => l.Contains('/') && !l.Contains(':') && l.Contains("score", StringComparison.Ordinal) is false && l.StartsWith("qwen", StringComparison.Ordinal))
+            .Max(l => TextCells.Width(l.TrimEnd()));
+        foreach (int width in new[] { full, full - 1 })
+        {
+            var lines = Lines(runs, ("qwen-model-x", "medium"), width: width);
+            string row = Row(lines, "qwen-model-x", "medium");
+            Assert.True(TextCells.Width(row.TrimEnd()) <= width, width + ": " + row);
+            Assert.Equal(width == full, row.Contains('✓'));
+        }
     }
 
     [Fact]
@@ -78,7 +141,7 @@ public sealed class UsageBenchTests
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
         var lines = Lines(runs, width: 50);
-        string row = Row(lines, "qwen · xhigh");
+        string row = Row(lines, "qwen", "xhigh");
         Assert.True(TextCells.Width(row) <= 50, row);   // the grid row fits; prose lines wrap in the pane
         Assert.DoesNotContain("✓", row);
         Assert.Contains("1/1", row);
@@ -110,6 +173,19 @@ public sealed class UsageBenchTests
         Assert.Equal("1 run saved", UsageText.BenchRunsSaved(1));
     }
 
+    /// <summary>Recent runs lists the newest ten (2026-11-28, the user's ask; eight until then), the note counting every saved run.</summary>
+    [Fact]
+    public void RecentRuns_ShowTheNewestTen()
+    {
+        var runs = Enumerable.Range(0, 12).Select(i => Run("qwen", "xhigh", T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
+        var lines = Lines(runs);
+        int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
+        var recent = lines.Skip(rule + 1).TakeWhile(l => l != UsageText.BenchRunsSaved(12)).ToList();
+        Assert.Equal(10, recent.Count);
+        Assert.StartsWith(T0.AddHours(11).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), recent[0]);
+        Assert.Equal(UsageText.BenchRunsSaved(12), lines[^1]);
+    }
+
     [Fact]
     public void InUse_First_ThenTests_AndWithoutRunsNoRuns()
     {
@@ -136,5 +212,76 @@ public sealed class UsageBenchTests
         int recent = UsageText.BenchLines([Stat("qwen")], runs, null, logging: true, 100).ToList().IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
         Assert.True(recent > 0);
         Assert.Contains(UsageText.BenchRecentHeading, drawn[recent]);
+    }
+
+    // ── The row cursor's stops (2026-11-28, Item #8 of the /usage cleanup) ─────────────────────────────────────────────────────────────
+
+    private static List<string> Drawn(Spectre.Console.Rendering.IRenderable content, int width)
+    {
+        var console = new TestConsole();
+        console.Profile.Width = width;
+        console.Write(content);
+        return console.Output.TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToList();
+    }
+
+    private static int Count(Spectre.Console.Rendering.IRenderable content, int width) => Drawn(content, width).Count;
+
+    /// <summary>
+    /// The stops land on the grid rows and the Recent runs lines and nowhere else (review 5, pass 5): measured, since a blank row draws no line
+    /// and a dim note wraps at a narrow width. Each grid row's target is its model and level; each run's carries its time.
+    /// </summary>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(200)]
+    public void TheStops_LandOnTheGridAndRunLines_AtAnyWidth(int width)
+    {
+        var runs = new List<BenchRun>
+        {
+            Run("qwen", "low", T0, ("grid", BenchVerdict.Pass)),
+            Run("gemma", null, T0.AddHours(1), ("mind", BenchVerdict.Fail)),
+            Run("qwen", "high", T0.AddHours(2), ("json", BenchVerdict.Pass)),
+        };
+        var layout = UsageText.BenchLayout([Stat("qwen")], runs, null, logging: true, width, r => Count(r, width));
+        var drawn = Drawn(layout.Content, width);
+
+        Assert.Equal(6, layout.Stops.Count);   // three grid rows, three runs
+        Assert.Equal(layout.Stops.Count, layout.Targets.Count);
+        for (int i = 0; i < layout.Stops.Count; i++)
+        {
+            var target = layout.Targets[i];
+            string line = drawn[layout.Stops[i]];
+            Assert.StartsWith(new string(' ', SystemPromptSummary.BodyIndent), line, StringComparison.Ordinal);
+            Assert.Contains(target.Model, line, StringComparison.Ordinal);   // short names, never cut
+            if (target.At is { } at)
+            {
+                Assert.Contains(at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), line, StringComparison.Ordinal);
+            }
+        }
+
+        Assert.Equal(3, layout.Targets.Count(t => t.At is null));
+        Assert.Contains(layout.Targets, t => t.At is null && t.Model == "gemma" && t.Level is null);
+        Assert.True(layout.Stops.SequenceEqual(layout.Stops.Order()), "the stops in order");
+    }
+
+    [Fact]
+    public void NoSavedRuns_NoStops()
+    {
+        var layout = UsageText.BenchLayout([Stat("qwen")], [], null, logging: true, 100, r => Count(r, 100));
+        Assert.Empty(layout.Stops);
+        Assert.Empty(layout.Targets);
+    }
+
+    /// <summary>A stop deletes what it stands for: a grid row's runs at every age (<see cref="BenchGrid.SameRow"/>), or the one run.</summary>
+    [Fact]
+    public void AStop_MatchesItsRowsRuns_OrItsOneRun()
+    {
+        var old = Run("qwen", "low", T0, ("grid", BenchVerdict.Pass));
+        var newer = Run("QWEN", "LOW", T0.AddDays(1), ("grid", BenchVerdict.Pass));
+        var other = Run("qwen", "high", T0.AddDays(2), ("grid", BenchVerdict.Pass));
+
+        var row = new UsageText.BenchStop("qwen", "low");
+        Assert.True(row.Matches(old) && row.Matches(newer) && !row.Matches(other));
+        var one = new UsageText.BenchStop("qwen", "low", T0);
+        Assert.True(one.Matches(old) && !one.Matches(newer));
     }
 }

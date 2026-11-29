@@ -27,9 +27,9 @@ public sealed class ReflectionWriteGuard
 
     /// <param name="roots">The roots the reflection writes under (fixed at its decision).</param>
     /// <param name="external">Whether the external root is read, as the editor reads it.</param>
-    /// <param name="installed">What the reflection may do to an installed skill (<c>Reflection edit downloaded skills</c>).</param>
+    /// <param name="installed">What the reflection may do to an installed skill (<c>Reflection edit installed skills</c>).</param>
     /// <param name="create">
-    /// Whether the reflection may create (<c>Reflection mode</c>, 2026-10-16): false under <c>update-only</c>, where the locked and installed
+    /// Whether the reflection may create (<c>Reflection writes</c>, 2026-10-16): false under <c>update-only</c>, where the locked and installed
     /// refusals never point to a companion skill (a create the editor would refuse) and say to leave the skill as it is instead.
     /// </param>
     public ReflectionWriteGuard(Func<SkillRoots> roots, bool external, ReflectionInstalledPolicy installed, bool create = true)
@@ -41,7 +41,7 @@ public sealed class ReflectionWriteGuard
     }
 
     /// <summary>
-    /// Whether a reflection could update <paramref name="skill"/> at all (2026-10-16, <c>Reflection mode</c> <c>update-only</c>: with none, no
+    /// Whether a reflection could update <paramref name="skill"/> at all (2026-10-16, <c>Reflection writes</c> <c>update-only</c>: with none, no
     /// reflection is started): not an external skill (the app never writes one), not locked when the catalog scanned (the guard checks the
     /// disk again at the write), and not an installed skill under <see cref="ReflectionInstalledPolicy.ReadOnly"/>. Callers pass the catalog's
     /// offered skills (<see cref="SkillCatalog.Skills"/>): a disabled or shadowed one is not among them, nor a global one while the profile has

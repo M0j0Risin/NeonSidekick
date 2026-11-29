@@ -115,7 +115,7 @@ internal sealed partial class SettingsMenu
         ? "The database file: a full path (/Users/you/data/app.db), or one relative to sqlite.json's folder."
         : "The database file: a full path (D:\\data\\app.db), or one relative to sqlite.json's folder.";
     public const string SqliteWizardDescriptionQuestion = "What the database holds, in your words (optional): the model reads it to pick one.";
-    public const string SqliteWizardSummaryCaption = "Check the database: Test opens it read-only without saving; Enter on a row below changes it.";
+    public const string SqliteWizardSummaryCaption = "Test opens the database read-only without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
     public const string SqliteWizardSaveHiddenRow = "Save, hidden from the model until you offer it in SQLite databases";
     public const string SqliteWizardTestRow = "Test the database";
     public const string SqliteWizardPathRequired = "A file is required.";

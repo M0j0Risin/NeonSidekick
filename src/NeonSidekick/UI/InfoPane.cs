@@ -40,21 +40,111 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
 
     /// <summary>The stop the cursor starts on when the tab is shown without one given; null for the first.</summary>
     public Func<int>? InitialStop { get; init; }
+
+    /// <summary>
+    /// The keys the hint names for the cursor's stop (2026-11-28, the user's call: the hint follows the cursor's row), its index among
+    /// <see cref="Stops"/>; null for the fixed <see cref="InfoPane.StopsHintText"/>. The pane builds the hint around it (<see cref="InfoPane.StopsHint"/>).
+    /// </summary>
+    public Func<int, string>? StopKeys { get; init; }
+
+    /// <summary>
+    /// The tab's button on the strip (2026-11-28: <c>/usage</c> › Context's <c>⊟ collapse all</c>, Bench's <c>🗑 delete all</c>), after the tabs'
+    /// titles and a toggle's, drawn idle and only while <see cref="InfoButton.Shown"/>; null for none.
+    /// </summary>
+    public InfoButton? Button { get; init; }
+
+    /// <summary>
+    /// What the tab adds to the plain hint before <c>Esc = close</c> (2026-11-28, the Memory tab's <c>/memory to manage</c>); null for none, the
+    /// hint as every other tab's (<see cref="InfoPane.PlainHint"/>).
+    /// </summary>
+    public string? HintPart { get; init; }
+
+    /// <summary>
+    /// The tab's sub-tabs (2026-11-28, <c>/usage</c>' Automata): a second strip while it is on show, ←/→ walking every sub-tab as
+    /// <c>/tools</c> walks its own; the tab itself has no content (<see cref="Group"/>). Null for a tab of its own.
+    /// </summary>
+    public IReadOnlyList<InfoTab>? SubTabs { get; init; }
+
+    /// <summary>A tab that holds <paramref name="subs"/> and nothing else (2026-11-28): its own content is never built.</summary>
+    public static InfoTab Group(string title, IReadOnlyList<InfoTab> subs)
+    {
+        ArgumentNullException.ThrowIfNull(subs);
+        if (subs.Count == 0)
+        {
+            throw new ArgumentException("At least one sub-tab.", nameof(subs));
+        }
+
+        return new InfoTab(title, subs[0].Content) { SubTabs = subs };
+    }
 }
 
-/// <summary>A key on an <see cref="InfoTab"/>'s stop (2026-11-27).</summary>
+/// <summary>A key on an <see cref="InfoTab"/>'s stop (2026-11-27); <see cref="Delete"/> (Del or Backspace) and <see cref="Button"/> (a tab button's close) since 2026-11-28.</summary>
 public enum InfoStopKey
 {
     Space,
     Enter,
+    Delete,
+    Button,
 }
 
-/// <summary>What a stop's key did: the pane stays, its content rebuilt with the cursor kept, or closes for the host to act and reopen.</summary>
-public enum InfoStopResult
+/// <summary>What a stop's key did (2026-11-28: a struct, was a two-value enum).</summary>
+public enum InfoStopKind
 {
+    /// <summary>The pane stays, its content rebuilt with the cursor kept.</summary>
     Stay,
+
+    /// <summary>The pane closes for the host to act and reopen (<see cref="InfoPane.ChosenStop"/>).</summary>
     Close,
+
+    /// <summary>The pane stays with the cursor on <see cref="InfoStopResult.Stop"/>.</summary>
+    StayAt,
+
+    /// <summary>The pane stays and shows <see cref="InfoStopResult.Tab"/>, scrolled to <see cref="InfoStopResult.ScrollTo"/>'s line.</summary>
+    ShowTab,
 }
+
+/// <summary>
+/// What a stop's key did (2026-11-28, Item #1 of the /usage cleanup: a cursor move and a tab switch were added to Stay and Close): <see cref="Stay"/>,
+/// <see cref="Close"/>, <see cref="StayAt"/> a stop, or <see cref="ShowTab"/> a tab (a leaf index) with the first line that reads
+/// <see cref="ScrollTo"/> (or starts with it and a space) at the top.
+/// </summary>
+public readonly record struct InfoStopResult(InfoStopKind Kind, int Stop = -1, int Tab = -1, string? ScrollTo = null)
+{
+    public static InfoStopResult Stay => new(InfoStopKind.Stay);
+
+    public static InfoStopResult Close => new(InfoStopKind.Close);
+
+    public static InfoStopResult StayAt(int stop) => new(InfoStopKind.StayAt, Stop: stop);
+
+    public static InfoStopResult ShowTab(int tab, string? scrollTo = null) => new(InfoStopKind.ShowTab, Tab: tab, ScrollTo: scrollTo);
+}
+
+/// <summary>
+/// A tab button's key (2026-11-28): a character (<c>-</c>, as the toggle's) or a named key with its modifiers (<c>Shift+Del</c>, which has no
+/// character). It answers only while no find is typed.
+/// </summary>
+public readonly record struct InfoKey(char? Char, ConsoleKey? Key = null, ConsoleModifiers Modifiers = 0)
+{
+    /// <summary>Whether <paramref name="key"/> is this one: the character typed bare, or the named key with exactly these modifiers.</summary>
+    public bool Matches(ConsoleKeyInfo key)
+    {
+        const ConsoleModifiers chords = ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift;
+        if (Char is char c)
+        {
+            return !InfoPane.ShiftedLetter(key) && InfoPane.FindChar(key) == c;
+        }
+
+        return Key is { } named && key.Key == named && (key.Modifiers & chords) == Modifiers;
+    }
+}
+
+/// <summary>
+/// A tab's button (2026-11-28, <see cref="InfoTab.Button"/>): <paramref name="Title"/> on the strip, <paramref name="Key"/> pressing it,
+/// <paramref name="Shown"/> whether it is drawn and answers now, and <paramref name="Press"/> what it does, told the cursor's stop (-1 for none): a <see cref="InfoStopKind.StayAt"/>
+/// (the content rebuilt with the cursor there), a stay, or a <see cref="InfoStopKind.Close"/> (<see cref="InfoPane.ChosenStop"/> with stop -1
+/// and <see cref="InfoStopKey.Button"/>).
+/// </summary>
+public sealed record InfoButton(string Title, InfoKey Key, Func<bool> Shown, Func<int, InfoStopResult> Press);
 
 /// <summary>
 /// A tab's toggle (2026-10-12, the user's ask: a "key check" action at the top of <c>/help</c>'s Keys tab that shows
@@ -128,8 +218,26 @@ public sealed class InfoPane
     /// <summary>The hint row under the pane (the find and PgUp/PgDn since 2026-10-07, in the <c>key = what</c> form of the menus' hints). Pinned.</summary>
     public const string HintText = "↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close";
 
-    /// <summary>The hint row while a tab's row cursor is in view (2026-11-27, <c>/usage</c> › Context). Pinned.</summary>
+    /// <summary>The hint row while a tab's row cursor is in view (2026-11-27, <c>/usage</c> › Context), for a tab with no <see cref="InfoTab.StopKeys"/>. Pinned.</summary>
     public const string StopsHintText = "↑/↓ = move · Space = on/off · Enter = open · PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close";
+
+    /// <summary>
+    /// The hint row while a tab's row cursor is in view, built around the cursor's row's <paramref name="keys"/> (2026-11-28, Item #3 of the
+    /// /usage cleanup): <c>↑/↓ = move · keys · PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close</c>; empty keys leave their part out.
+    /// Pure, pinned.
+    /// </summary>
+    public static string StopsHint(string keys, bool tabs = true) =>
+        "↑/↓ = move · " + (string.IsNullOrEmpty(keys) ? "" : keys + " · ") + "PgUp/PgDn = scroll · " + (tabs ? "←/→ = tabs · " : "") + "type = find · Esc = close";
+
+    /// <summary>
+    /// The plain hint (<see cref="HintText"/>, or <see cref="SingleTabHintText"/> with no tabs to switch) with a tab's <see cref="InfoTab.HintPart"/>
+    /// before <c>Esc = close</c> (2026-11-28, Item #9 of the /usage cleanup); with no part, exactly those two. Pure, pinned.
+    /// </summary>
+    public static string PlainHint(bool tabs, string? part)
+    {
+        string plain = tabs ? HintText : SingleTabHintText;
+        return string.IsNullOrEmpty(part) ? plain : plain[..^"Esc = close".Length] + part + " · Esc = close";
+    }
 
     /// <summary>The cursor's mark in the margin of its row (2026-11-27): one cell and a space, where the row's indent was.</summary>
     public const string StopPointer = "▶ ";
@@ -488,7 +596,8 @@ public sealed class InfoPane
 
     // toggle: null for a strip of titles alone; else the last title is a toggle's (2026-10-12), on or off. actions: the pane's buttons, the
     // first titles (2026-10-14), a bar after each. off: the plain titles whose switch is off (2026-10-16), dim and italic.
-    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null)
+    // button (2026-11-28, InfoTab.Button): the last title is a tab's button, after a toggle's when both, drawn idle after a dim bar.
+    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, bool button = false)
     {
         int lead = actions?.Count ?? 0;
         ArgumentNullException.ThrowIfNull(label);
@@ -523,14 +632,16 @@ public sealed class InfoPane
         for (int i = 0; i < titles.Count; i++)
         {
             var line = lines[places[i].Row];
-            bool isToggle = toggle is not null && i == titles.Count - 1;
+            bool isButton = button && i == titles.Count - 1;
+            bool isToggle = toggle is not null && i == titles.Count - 1 - (button ? 1 : 0);
             if (i > 0 && places[i - 1].Row == places[i].Row)
             {
-                line.Append($"[{separator}]{(isToggle || i <= lead ? ToggleSeparator : TitleSeparator)}[/]");
+                line.Append($"[{separator}]{(isToggle || isButton || i <= lead ? ToggleSeparator : TitleSeparator)}[/]");
             }
 
             // The spaces either side are unstyled (2026-10-07): the underline sits under the title alone; the click still takes them.
             var style = i < lead ? (actions![i].Lit ? Theme.TabLit : Theme.TabIdle)
+                : isButton ? Theme.TabIdle
                 : isToggle ? (toggle == true ? Theme.TabLit : Theme.TabIdle)
                 : off is not null && off.Contains(i) ? (active.Contains(i) ? Theme.TabActiveOff : Theme.TabOff)
                 : active.Contains(i) ? lit : Theme.TabIdle;
@@ -630,8 +741,49 @@ public sealed class InfoPane
     /// <summary>The content line a tab's <see cref="InfoTab.LineChosen"/> closed the last visit on (its text), or null when it closed otherwise.</summary>
     public string? ChosenLine { get; private set; }
 
-    /// <summary>The stop and key that closed the pane (2026-11-27, <see cref="InfoStopResult.Close"/>); null otherwise.</summary>
-    public (int Stop, InfoStopKey Key)? ChosenStop { get; private set; }
+    /// <summary>
+    /// The tab (its leaf index), stop and key that closed the pane (2026-11-27, <see cref="InfoStopResult.Close"/>; the tab since 2026-11-28, so a
+    /// host with stops on two tabs tells them apart; stop -1 and <see cref="InfoStopKey.Button"/> for a tab button's close); null otherwise.
+    /// </summary>
+    public (int Tab, int Stop, InfoStopKey Key)? ChosenStop { get; private set; }
+
+    /// <summary>The status line's text while one shows (2026-11-28, <see cref="Status"/>); null for none. For tests.</summary>
+    public string? StatusLine => _status?.Text;
+
+    // The status line (2026-11-28, Item #5 of the /usage cleanup): drawn in the spacer under the strip, cleared by the next key.
+    private (MenuPane.NoticeKind Kind, string Text)? _status;
+
+    // The visit, for a status written while a stop's handler awaits (2026-11-28): the label, the leaves and the leaf on show; null outside one.
+    private string? _visitLabel;
+    private IReadOnlyList<InfoTab>? _visitTabs;
+    private int _visitActive;
+
+    // The tabs as the strip shows them (2026-11-28, InfoTab.SubTabs): the roots; per leaf its root and sub-tab (-1 for a root of its own); the
+    // sub-tab each group shows, kept while the strip is elsewhere; the first strip's rows and the second strip's room, kept on every tab.
+    private IReadOnlyList<InfoTab> _roots = [];
+    private int[] _leafRoot = [];
+    private int[] _leafSub = [];
+    private int[] _kept = [];
+    private int _firstStripRows = 1;
+
+    // A stop's or a button's ShowTab (2026-11-28): the leaf to show next, and the line to scroll to once its content is built.
+    private int _jumpTab = -1;
+    private string? _scrollTo;
+
+    /// <summary>
+    /// A message on the status line under the strip (2026-11-28, Item #5 of the /usage cleanup: a Space whose answer is a notice, an MCP server's
+    /// connect): in the transcript's glyph and color, one row cut with <c>…</c>, cleared by the next key or replaced by the next message. During
+    /// a visit it is drawn at once, so one written while a stop's handler awaits shows during the wait; outside one it is only kept.
+    /// </summary>
+    public void Status(MenuPane.NoticeKind kind, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _status = (kind, text);
+        if (_visitTabs is { } tabs && _visitLabel is { } label)
+        {
+            Show(label, tabs, _visitActive);
+        }
+    }
 
     /// <summary>The cursor's stop when the pane closed (-1 for none), for a host that reopens it on the same row.</summary>
     public int LastStop { get; private set; } = -1;
@@ -686,8 +838,19 @@ public sealed class InfoPane
             return;
         }
 
+        // The leaves from here on (2026-11-28, InfoTab.SubTabs): a group's sub-tabs in its place, so every index below is a leaf's; a pane
+        // without groups has leaf = tab.
+        tabs = Flatten(tabs);
         int active = Math.Clamp(initial, 0, tabs.Count - 1);
+        Keep(active);
         LastTab = active;
+        // A status kept since the last visit shows at this one's open (2026-11-28: a failed bench delete's error, written with the pane closed
+        // for its question); every visit clears its own at its end, so nothing older carries over.
+        _jumpTab = -1;
+        _scrollTo = null;
+        _visitLabel = label;
+        _visitTabs = tabs;
+        _visitActive = active;
         _first = 0;
         _tallestWidth = -1;
         _content = null;
@@ -724,10 +887,20 @@ public sealed class InfoPane
                     continue;
                 }
 
+                // Any key or click clears the status line (2026-11-28, Item #5); one that changes nothing else still redraws without it.
+                bool hadStatus = _status is not null;
+                if (input is InputEvent.Key or InputEvent.Click)
+                {
+                    _status = null;
+                }
+
                 int next = active;
                 int first = _first;
-                bool redraw = false;
+                bool redraw = hadStatus;
                 bool flip = false;
+                bool press = false;
+                var leaf = tabs[active];
+                var button = leaf.Button is { } b && b.Shown() ? b : null;
                 if (input is InputEvent.Click click)
                 {
                     // A left click on the × at the corner is ESC (2026-09-18), one on a tab's title
@@ -768,75 +941,89 @@ public sealed class InfoPane
                             return;
                         }
 
-                        Show(label, tabs, active);
-                        continue;
+                        redraw = true;
                     }
-
-                    // A double-click on a content line (later on 2026-10-15) goes to the tab's handlers, when it has one: a chosen line closes
-                    // the pane (a /ad card's row, the AD gaps plan), otherwise the pane stays.
-                    if (click.Button == MouseButton.Left && LinesAct(tabs, active)
-                        && _pane.TryHitOverlay(click.X, click.Y, out int row) && row > _stripRows && row <= _stripRows + _shown && _content is { } shownLines)
+                    else
                     {
-                        int line = _first + row - _stripRows - 1;
-                        if (_pane.DropsStaleClick(click, row, _clicks))
+                        // A double-click on a content line (later on 2026-10-15) goes to the tab's handlers, when it has one: a chosen line closes
+                        // the pane (a /ad card's row, the AD gaps plan), otherwise the pane stays.
+                        if (click.Button == MouseButton.Left && LinesAct(tabs, active)
+                            && _pane.TryHitOverlay(click.X, click.Y, out int row) && row > _stripRows && row <= _stripRows + _shown && _content is { } shownLines)
                         {
-                            continue;
-                        }
-
-                        // A blank line is no target (2026-11-07, the code review): no slab, and a double-click on it does nothing.
-                        if (line < shownLines.Count && string.IsNullOrWhiteSpace(TextFind.LineText(shownLines[line])))
-                        {
-                            _clicks.Reset();
-                            continue;
-                        }
-
-                        if (line < shownLines.Count && _clicks.Second(ContentClickBase + line))
-                        {
-                            string text = TextFind.LineText(shownLines[line]);
-                            if (tabs[active].LineChosen?.Invoke(line, text) == true)
+                            int line = _first + row - _stripRows - 1;
+                            if (_pane.DropsStaleClick(click, row, _clicks))
                             {
-                                ChosenLine = text;
+                                continue;
+                            }
+
+                            // A blank line is no target (2026-11-07, the code review): no slab, and a double-click on it does nothing.
+                            if (line < shownLines.Count && string.IsNullOrWhiteSpace(TextFind.LineText(shownLines[line])))
+                            {
+                                _clicks.Reset();
+                                continue;
+                            }
+
+                            if (line < shownLines.Count && _clicks.Second(ContentClickBase + line))
+                            {
+                                string text = TextFind.LineText(shownLines[line]);
+                                if (leaf.LineChosen?.Invoke(line, text) == true)
+                                {
+                                    ChosenLine = text;
+                                    return;
+                                }
+
+                                leaf.LineDoubleClicked?.Invoke(text);
+                            }
+
+                            continue;
+                        }
+
+                        _clicks.Reset();
+                        var shown = Shown(_roots);
+                        var toggle = leaf.Toggle;
+                        if (click.Button == MouseButton.Right && !_noFind && _clipboard?.Invoke() is { } clip && MenuFilter.Pasted(_find, clip) is { } clipped)
+                        {
+                            _find = clipped;
+                            _findMoved = true;
+                            redraw = true;
+                        }
+                        else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int moreAt) && _moreShown && moreAt == _stripRows + 1 + _shown
+                            && MenuPane.MoreStep(click.X, "", _first, _shown, _count) is int dir)
+                        {
+                            // The more row (2026-10-14, the user's ask): its ▲ a page up, its ▼ (or the count after it) a page down, as the keys.
+                            first = Math.Clamp(_first + dir * Math.Max(1, _shown), 0, Math.Max(0, _count - _shown));
+                        }
+                        else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int at) && at < _firstStripRows
+                            && TabAt(label, StripTitles(shown, toggle, button), _width, click.X, at) is int hit)
+                        {
+                            // The pane's buttons come first (2026-10-14); the toggle's title is the one past the tabs' (2026-10-12), a tab button's the
+                            // one after (2026-11-28). A title is a root's: its leaf, or the sub-tab a group shows (2026-11-28).
+                            if (hit < _actions.Count)
+                            {
+                                Pressed = _actions[hit];
                                 return;
                             }
 
-                            tabs[active].LineDoubleClicked?.Invoke(text);
+                            int past = hit - _actions.Count - shown.Length;
+                            if (past == 0 && toggle is not null)
+                            {
+                                flip = true;
+                            }
+                            else if (past >= 0)
+                            {
+                                press = button is not null;
+                            }
+                            else
+                            {
+                                next = LeafOf(hit - _actions.Count, _kept[hit - _actions.Count]);
+                            }
                         }
-
-                        continue;
-                    }
-
-                    _clicks.Reset();
-                    var shown = Shown(tabs);
-                    var toggle = tabs[active].Toggle;
-                    if (click.Button == MouseButton.Right && !_noFind && _clipboard?.Invoke() is { } clip && MenuFilter.Pasted(_find, clip) is { } clipped)
-                    {
-                        _find = clipped;
-                        _findMoved = true;
-                        redraw = true;
-                    }
-                    else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int moreAt) && _moreShown && moreAt == _stripRows + 1 + _shown
-                        && MenuPane.MoreStep(click.X, "", _first, _shown, _count) is int dir)
-                    {
-                        // The more row (2026-10-14, the user's ask): its ▲ a page up, its ▼ (or the count after it) a page down, as the keys.
-                        first = Math.Clamp(_first + dir * Math.Max(1, _shown), 0, Math.Max(0, _count - _shown));
-                    }
-                    else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int at) && at < _stripRows
-                        && TabAt(label, [.. _actions.Select(a => a.Title), .. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title]], _width, click.X, at) is int hit)
-                    {
-                        // The pane's buttons come first (2026-10-14); the toggle's title is the one past the tabs' (2026-10-12).
-                        if (hit < _actions.Count)
+                        else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int subAt) && subAt >= _firstStripRows && subAt < _stripRows
+                            && _roots[_leafRoot[active]].SubTabs is { } subs
+                            && SubTabAt(StripLabel(label, StripTitles(shown, toggle, button), _width), Titles(subs), _width, click.X, subAt - _firstStripRows) is int subHit)
                         {
-                            Pressed = _actions[hit];
-                            return;
-                        }
-
-                        if (hit - _actions.Count == shown.Length)
-                        {
-                            flip = true;
-                        }
-                        else
-                        {
-                            next = hit - _actions.Count;
+                            // The second strip (2026-11-28, the review: its rows read with its own layout and the label the first strip cut).
+                            next = LeafOf(_leafRoot[active], subHit);
                         }
                     }
                 }
@@ -884,22 +1071,42 @@ public sealed class InfoPane
                 else if (TabStep(k) is int step)
                 {
                     _clicks.Reset();
-                    next = (active + step + tabs.Count) % tabs.Count;
+                    next = StepFrom(active, step, whole: k.Key == ConsoleKey.Tab);
                 }
-                else if (_find.Length == 0 && !ShiftedLetter(k) && FindChar(k) is char key && _actions.FirstOrDefault(a => char.ToLowerInvariant(a.Key) == char.ToLowerInvariant(key)) is { } button)
+                else if (_find.Length == 0 && !ShiftedLetter(k) && FindChar(k) is char key && _actions.FirstOrDefault(a => char.ToLowerInvariant(a.Key) == char.ToLowerInvariant(key)) is { } action)
                 {
                     // A button's key (2026-10-14) while no find is typed, as the toggle's: the pane closes and says which. Its bare letter only
                     // since 2026-10-15 (the AD gaps plan: a card's c, a, n, u would stop a find for "nancy" or "admin"): Shift+letter starts the
                     // find, judged by the modifier as MenuPane's shiftedLetter is, not the case, so Caps Lock leaves the buttons be on Windows.
-                    Pressed = button;
+                    Pressed = action;
                     return;
                 }
-                else if (_find.Length == 0 && !ShiftedLetter(k) && tabs[active].Toggle is { } keyed && FindChar(k) is char pressed
+                else if (_find.Length == 0 && !ShiftedLetter(k) && leaf.Toggle is { } keyed && FindChar(k) is char pressed
                     && char.ToLowerInvariant(pressed) == char.ToLowerInvariant(keyed.Key))
                 {
                     // The toggle's key wins while no find is typed (2026-10-12), as a menu button's does; once one is, it goes on the find.
                     _clicks.Reset();
                     flip = true;
+                }
+                else if (_find.Length == 0 && button is not null && button.Key.Matches(k))
+                {
+                    // A tab button's key (2026-11-28) while no find is typed, beside the toggle's and before the stops' (so Shift+Del reaches the
+                    // button and a plain Del the stop).
+                    _clicks.Reset();
+                    press = true;
+                }
+                else if (_find.Length == 0 && StopInView(tabs, active) && (k.Key is ConsoleKey.Delete or ConsoleKey.Backspace)
+                    && (k.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) == 0)
+                {
+                    // Del on the cursor's stop (2026-11-28, the Bench tab's delete), Backspace too while no find is typed (a Mac's delete key
+                    // sends it); with a find typed Backspace trims it below.
+                    _clicks.Reset();
+                    if (await PressStopAsync(tabs, active, InfoStopKey.Delete).ConfigureAwait(false))
+                    {
+                        return;
+                    }
+
+                    redraw = true;
                 }
                 else if (_find.Length == 0 && StopInView(tabs, active) && (k.KeyChar == ' ' || k.Key == ConsoleKey.Enter)
                     && (k.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) == 0)
@@ -984,6 +1191,25 @@ public sealed class InfoPane
                     }
                 }
 
+                if (press && button is not null && Apply(button.Press(_stopLines.Count > 0 ? _stop : -1), active, -1, InfoStopKey.Button))
+                {
+                    // A tab button (2026-11-28): a close names it in ChosenStop (stop -1); a stay or a cursor move rebuilds below.
+                    return;
+                }
+
+                if (press)
+                {
+                    redraw = true;
+                }
+
+                if (_jumpTab >= 0)
+                {
+                    // A stop's or a button's ShowTab (2026-11-28): that leaf next, scrolled where it said once its content is built.
+                    next = Math.Clamp(_jumpTab, 0, tabs.Count - 1);
+                    _jumpTab = -1;
+                    redraw = true;
+                }
+
                 if (flip)
                 {
                     // The toggle swaps the tab's content (2026-10-12): from the top, as a tab switch.
@@ -998,6 +1224,7 @@ public sealed class InfoPane
                 else if (next != active)
                 {
                     active = next;
+                    Keep(active);
                     LastTab = active;
                     _stop = -1;   // the new tab's own start (2026-11-27)
                     _stopSeeded = true;
@@ -1023,6 +1250,9 @@ public sealed class InfoPane
         finally
         {
             LastStop = _stopLines.Count > 0 ? _stop : -1;
+            _visitTabs = null;
+            _visitLabel = null;
+            _status = null;
             _pane.RestoreOverlay(under);
             _mouse?.Invoke(false);
         }
@@ -1047,10 +1277,30 @@ public sealed class InfoPane
             return false;
         }
 
-        if (await onStop(_stop, key).ConfigureAwait(false) == InfoStopResult.Close)
+        int stop = _stop;
+        return Apply(await onStop(stop, key).ConfigureAwait(false), active, stop, key);
+    }
+
+    /// <summary>
+    /// What a stop's key or a tab button did (2026-11-28, <see cref="InfoStopResult"/>): a close names the tab, stop and key in
+    /// <see cref="ChosenStop"/> and answers true; a cursor move seeds the stop (the view follows it), a tab switch is left for the loop; every
+    /// stay rebuilds the content at the next draw, every tab measured again.
+    /// </summary>
+    private bool Apply(InfoStopResult result, int active, int stop, InfoStopKey key)
+    {
+        switch (result.Kind)
         {
-            ChosenStop = (_stop, key);
-            return true;
+            case InfoStopKind.Close:
+                ChosenStop = (active, stop, key);
+                return true;
+            case InfoStopKind.StayAt:
+                _stop = result.Stop;
+                _stopSeeded = true;
+                break;
+            case InfoStopKind.ShowTab:
+                _jumpTab = result.Tab;
+                _scrollTo = result.ScrollTo;
+                break;
         }
 
         _content = null;
@@ -1058,11 +1308,98 @@ public sealed class InfoPane
         return false;
     }
 
+    /// <summary>The leaves of <paramref name="roots"/> (2026-11-28): each group's sub-tabs in its place; the maps from leaf to root and sub-tab kept for the visit.</summary>
+    private List<InfoTab> Flatten(IReadOnlyList<InfoTab> roots)
+    {
+        var leaves = new List<InfoTab>(roots.Count);
+        var root = new List<int>(roots.Count);
+        var sub = new List<int>(roots.Count);
+        for (int r = 0; r < roots.Count; r++)
+        {
+            if (roots[r].SubTabs is { Count: > 0 } subs)
+            {
+                for (int s = 0; s < subs.Count; s++)
+                {
+                    leaves.Add(subs[s]);
+                    root.Add(r);
+                    sub.Add(s);
+                }
+            }
+            else
+            {
+                leaves.Add(roots[r]);
+                root.Add(r);
+                sub.Add(-1);
+            }
+        }
+
+        _roots = roots;
+        _leafRoot = [.. root];
+        _leafSub = [.. sub];
+        _kept = new int[roots.Count];
+        return leaves;
+    }
+
+    /// <summary>The leaf of root <paramref name="root"/> and its sub-tab <paramref name="sub"/> (ignored for a root of its own), clamped.</summary>
+    private int LeafOf(int root, int sub)
+    {
+        int firstLeaf = Array.IndexOf(_leafRoot, root);
+        if (firstLeaf < 0)
+        {
+            return 0;
+        }
+
+        return _leafSub[firstLeaf] < 0 ? firstLeaf : firstLeaf + Math.Clamp(sub, 0, (_roots[root].SubTabs?.Count ?? 1) - 1);
+    }
+
+    /// <summary>Keeps <paramref name="leaf"/>'s sub-tab as its group's on show (2026-11-28), for a return to the group.</summary>
+    private void Keep(int leaf)
+    {
+        if (leaf >= 0 && leaf < _leafSub.Length && _leafSub[leaf] >= 0)
+        {
+            _kept[_leafRoot[leaf]] = _leafSub[leaf];
+        }
+    }
+
+    /// <summary>
+    /// Where a tab key goes from <paramref name="leaf"/> (2026-11-28): with groups, <see cref="MenuPane.StepLeaf(IReadOnlyList{int}, IReadOnlyList{int}, int, int, bool)"/>
+    /// over the roots (←/→ through every sub-tab, Tab a whole tab, the group's sub-tab kept); without, the next leaf, wrapping, as before.
+    /// </summary>
+    private int StepFrom(int leaf, int step, bool whole)
+    {
+        if (_leafSub.All(s => s < 0))
+        {
+            return (leaf + step + _leafRoot.Length) % _leafRoot.Length;
+        }
+
+        var counts = _roots.Select(r => r.SubTabs?.Count ?? 0).ToArray();
+        var (tab, sub) = MenuPane.StepLeaf(counts, _kept, _leafRoot[leaf], step, whole);
+        return LeafOf(tab, sub ?? _kept[tab]);
+    }
+
+    /// <summary>The first strip's titles (2026-11-28): the pane's buttons, the roots' titles, a toggle's and a tab button's.</summary>
+    private string[] StripTitles(string[] shown, InfoToggle? toggle, InfoButton? button) =>
+        [.. _actions.Select(a => a.Title), .. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title], .. button is null ? Array.Empty<string>() : [button.Title]];
+
     /// <summary>
     /// The cursor's row as drawn (2026-11-27): <see cref="StopPointer"/> in the margin, over the row's indent, and the row on the cursor's
-    /// background as a menu's cursor row is, each segment keeping its color.
+    /// background as a menu's cursor row is, each segment keeping its color. Since 2026-11-28 (Item #4 of the /usage cleanup: the band
+    /// stopped short of the note) the band runs on in spaces to one cell short of <paramref name="width"/>, the pane's inner width, as a menu's
+    /// cursor row does; a row already that wide gets no pad.
     /// </summary>
-    internal static List<Segment> Pointed(IReadOnlyList<Segment> line)
+    internal static List<Segment> Pointed(IReadOnlyList<Segment> line, int width = 0)
+    {
+        var result = PointedRow(line);
+        int room = width - 1 - FittedMarkup.RowCells(result);
+        if (room > 0)
+        {
+            result.Add(new Segment(new string(' ', room), new Style(background: Theme.MenuHighlight.Background)));
+        }
+
+        return result;
+    }
+
+    private static List<Segment> PointedRow(IReadOnlyList<Segment> line)
     {
         var background = Theme.MenuHighlight.Background;
         var result = new List<Segment>(line.Count + 1) { new(StopPointer, new Style(Theme.Accent.Foreground, background, Decoration.Bold)) };
@@ -1198,25 +1535,40 @@ public sealed class InfoPane
 
     private void Show(string label, IReadOnlyList<InfoTab> tabs, int active)
     {
-        var titles = Shown(tabs);
+        _visitActive = active;
+        var leaf = tabs[active];
+        int root = _leafRoot.Length > active ? _leafRoot[active] : active;
+        var titles = Shown(_roots.Count > 0 ? _roots : tabs);
         int width = Math.Max(1, _pane.Profile.Width);
         int height = _pane.Profile.Height > 0 ? _pane.LayoutHeight : DefaultHeight;   // less the toolbar's row (2026-09-21)
-        var toggle = tabs[active].Toggle;
+        var toggle = leaf.Toggle;
         bool toggled = toggle is not null && _toggled.Contains(active);
-        var strip = _actions.Count > 0 ? TabStripRows(label, _actions, titles, titles.Length == 0 ? -1 : active, width, toggle is null ? null : (toggle.Title, toggled))
-            : toggle is null ? TabStripRows(label, titles, active, width) : TabStripRows(label, titles, active, width, (toggle.Title, toggled));
+        var button = leaf.Button is { } b && b.Shown() ? b : null;
+        string[] all = StripTitles(titles, toggle, button);
+        var strip = TabStripRows(label, all, Set(titles.Length == 0 ? -1 : root + _actions.Count), Theme.TabActive, width, null,
+            toggle: toggle is null ? null : toggled, actions: _actions, button: button is not null);
         _width = width;
+
+        // The second strip (2026-11-28, InfoTab.SubTabs) under the first while a group is on show, its label the one the first strip cut;
+        // its rows kept on every tab (the content padded by them elsewhere), so the pane keeps its height.
+        string cut = StripLabel(label, all, width);
+        var subs = _roots.Count > root ? _roots[root].SubTabs : null;
+        IReadOnlyList<string> second = subs is { Count: > 0 } && titles.Length > 0 ? SubStripRows(cut, Titles(subs), _leafSub[active], width) : [];
+        int reserve = _roots.Where(r => r.SubTabs is { Count: > 0 }).Select(r => SubStripLayout(cut, Titles(r.SubTabs!), width).Rows).DefaultIfEmpty(0).Max();
+
         // A strip with something to click is drawn one row per layout row (2026-11-07, the code review), its label cut to fit
         // (StripLabel), so the clicks' rows are the drawn ones. One with nothing to click (one tab, no buttons, no toggle) wraps its label and
         // is counted as drawn: the capacity reads this.
-        bool clickable = _actions.Count > 0 || titles.Length > 0 || toggle is not null;
+        bool clickable = _actions.Count > 0 || titles.Length > 0 || toggle is not null || button is not null;
         var stripLines = strip.Select(row => clickable ? new FittedMarkup(row) : (IRenderable)new Markup(row).Overflow(Overflow.Ellipsis)).ToList();
-        _stripRows = clickable ? stripLines.Count : ScreenPane.MeasureRows(new Rows(stripLines), _pane, width);
-        int capacity = _pane.MenuContentRows(height, 0) - HeaderRows - (_stripRows - 1);
+        _firstStripRows = clickable ? stripLines.Count : ScreenPane.MeasureRows(new Rows(stripLines), _pane, width);
+        stripLines.AddRange(second.Select(row => new FittedMarkup(row)));
+        _stripRows = _firstStripRows + second.Count;
+        int capacity = _pane.MenuContentRows(height, 0) - HeaderRows - (_firstStripRows - 1) - reserve;
         if (_content is null || _contentTab != active || _contentWidth != width || _contentToggled != toggled)
         {
-            _content = ScreenPane.RenderLines(toggled ? toggle!.Content() : tabs[active].Content(), _pane, width);
-            _stopLines = toggled || tabs[active].Stops is not { } stops ? [] : [.. stops()];   // read after the content: the same build's
+            _content = ScreenPane.RenderLines(toggled ? toggle!.Content() : leaf.Content(), _pane, width);
+            _stopLines = toggled || leaf.Stops is not { } stops ? [] : [.. stops()];   // read after the content: the same build's
             _contentTab = active;
             _contentWidth = width;
             _contentToggled = toggled;
@@ -1224,8 +1576,20 @@ public sealed class InfoPane
 
         var content = _content;
         _count = content.Count;
+        if (_scrollTo is { } scrollTo)
+        {
+            // A ShowTab's line (2026-11-28): the first whose text, its indent off, is it or starts with it and a space; none leaves the top.
+            _scrollTo = null;
+            int at = content.FindIndex(line => TextFind.LineText(line).TrimStart() is var text
+                && (text == scrollTo || text.StartsWith(scrollTo + " ", StringComparison.Ordinal)));
+            if (at >= 0)
+            {
+                _first = at;
+            }
+        }
+
         (_first, _shown) = Viewport(_count, capacity, _first);
-        SettleStop(tabs[active], capacity);
+        SettleStop(leaf, capacity);
         if (_find.Length == 0)
         {
             _hits = [];
@@ -1260,7 +1624,7 @@ public sealed class InfoPane
         if (_tallestWidth != width)
         {
             // Every other tab built and laid out once a visit (the shown one is above), and again only when the width
-            // moves: the scroll keys redraw on every press.
+            // moves: the scroll keys redraw on every press. A group's own content is never built: its sub-tabs are leaves (2026-11-28).
             _tallest = _count;
             for (int i = 0; i < tabs.Count; i++)
             {
@@ -1275,13 +1639,14 @@ public sealed class InfoPane
 
         bool more = _shown < _count;
         _moreShown = more;
-        int pad = Math.Min(Math.Max(_tallest, _count), Math.Max(0, capacity)) - (_shown + (more ? 1 : 0));
+        int pad = Math.Min(Math.Max(_tallest, _count), Math.Max(0, capacity)) - (_shown + (more ? 1 : 0)) + (reserve - second.Count);
 
         // The spacer is a space, not an empty Text: Rows adds a line break only after a child that
-        // rendered something, so an empty one would collapse the blank line.
+        // rendered something, so an empty one would collapse the blank line. It holds the status line while one shows (2026-11-28),
+        // one row cut to fit, so the click geometry under it holds.
         var lines = new List<IRenderable>(HeaderRows + _stripRows + _shown + Math.Max(0, pad));
         lines.AddRange(stripLines);
-        lines.Add(new Text(" "));
+        lines.Add(_status is { } status ? new FittedMarkup(MenuPane.StatusMarkup(status.Kind, status.Text)) : new Text(" "));
         int h = _hits.FindIndex(hit => hit.Line >= _first);
         int cursorLine = StopInView(tabs, active) ? _stopLines[_stop] : -1;
         for (int i = 0; i < _shown; i++)
@@ -1299,7 +1664,7 @@ public sealed class InfoPane
             }
 
             IReadOnlyList<Segment> drawn = starts.Count == 0 ? content[at] : TextFind.Mark(content[at], starts, _find.Length, current);
-            lines.Add(new SegmentLines(cursorLine == at ? Pointed(drawn) : drawn));
+            lines.Add(new SegmentLines(cursorLine == at ? Pointed(drawn, width) : drawn));
         }
 
         if (more)
@@ -1312,11 +1677,12 @@ public sealed class InfoPane
             lines.Add(new Text(" "));
         }
 
+        bool many = tabs.Count > 1;
         string hint = _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
-            : cursorLine >= 0 ? StopsHintText   // only while the cursor's row is in view (2026-11-27): else the scroll hint
-            : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: tabs.Count > 1, cells: width - 1, find: !_noFind)
-            : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: tabs.Count > 1, cells: width - 1)
-            : tabs.Count == 1 ? SingleTabHintText : HintText;
+            : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
+            : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: many, cells: width - 1, find: !_noFind)
+            : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1)
+            : PlainHint(many, leaf.HintPart);
         // Only a tab whose lines do something on a click has targets (the same test as the click's), so a plain text page shows no slab (2026-11-07).
         OverlayAim? aim = null;
         if (LinesAct(tabs, active))

@@ -143,7 +143,7 @@ public sealed class ModelStatsTests : IDisposable
     /// turns, most first, then by last use.
     /// </summary>
     [Fact]
-    public void TheTab_SideTurnsLeaveTheTable_ForOneNote_AndTheModelsGoByTurns()
+    public void TheTab_SideTurnsLeaveTheTable_WithNoNote_AndTheModelsGoByTurns()
     {
         var older = DateTimeOffset.UnixEpoch;
         var newer = older.AddDays(1);
@@ -162,27 +162,33 @@ public sealed class ModelStatsTests : IDisposable
         Assert.DoesNotContain(texts, t => t.StartsWith("/cmd", StringComparison.Ordinal) || t.StartsWith("/advisor", StringComparison.Ordinal));
         int heading = texts.FindIndex(t => t.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
         Assert.Equal(["big", "tie-new", "small"], texts.Skip(heading + 2).Take(3).Select(t => t.Split(' ')[0]));
-        Assert.Contains(UsageText.ModelsSideTurnsNote(7, ["/cmd", "/advisor dev"]), string.Join(" ", texts));
-        Assert.Equal("7 turns answered by a command (/cmd, /advisor dev) aren't counted.", UsageText.ModelsSideTurnsNote(7, ["/cmd", "/advisor dev"]));
-        Assert.Equal("1 turn answered by a command (/claude) isn't counted.", UsageText.ModelsSideTurnsNote(1, ["/claude"]));
-
-        // The note's commands in the table's order (the last-7 review's #49): by turns, most first, though the fewer were used last.
-        var disagree = new List<ModelStat>
-        {
-            new("/claude", 2, 1, 0, 0, 0, 0, 0, 0, newer, 0),
-            new("/cmd", 5, 1, 0, 0, 0, 0, 0, 0, older, 0),
-            new("big", 9, 1, 0, 0, 0, 0, 0, 0, older, 0),
-        };
-        Assert.Contains(UsageText.ModelsSideTurnsNote(7, ["/cmd", "/claude"]), string.Join(" ", UsageText.ModelsRows(disagree, logging: true, 120).Select(r => r.Text)));
+        // No note for them since 2026-11-28 (Item #7 of the /usage cleanup, the user's ask): the docs and help say they're left out.
+        Assert.DoesNotContain(texts, t => t.Contains("answered by a command", StringComparison.Ordinal));
     }
 
-    /// <summary>Only side turns (2026-11-23): never "No saved turns yet", which would contradict the note; no turns at all still is.</summary>
+    /// <summary>
+    /// A hidden command's few turns add no few-turns note (2026-11-28, Item #7 of the /usage cleanup): the note reads the shown rows, so with
+    /// the commands' note gone nothing is left unexplained.
+    /// </summary>
     [Fact]
-    public void TheTab_OnlySideTurns_SaysNoModelTurns_AndTheNote()
+    public void TheTab_AHiddenCommandsFewTurns_AddNoFewTurnsNote()
+    {
+        var stats = new List<ModelStat>
+        {
+            new("big", 300, 9, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+            new("/cmd", 2, 1, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+        };
+
+        Assert.DoesNotContain(UsageText.ModelsFewNote, UsageText.ModelsRows(stats, logging: true, 120).Select(r => r.Text));
+    }
+
+    /// <summary>Only side turns (2026-11-23): never "No saved turns yet", untrue with turns saved; alone since 2026-11-28. No turns at all still is.</summary>
+    [Fact]
+    public void TheTab_OnlySideTurns_SaysNoModelTurns()
     {
         var stats = new List<ModelStat> { new("/claude", 2, 1, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0) };
 
-        Assert.Equal([UsageText.ModelsNoModelTurns, UsageText.ModelsSideTurnsNote(2, ["/claude"])], UsageText.ModelsRows(stats, logging: true, 120).Select(r => r.Text));
+        Assert.Equal([UsageText.ModelsNoModelTurns], UsageText.ModelsRows(stats, logging: true, 120).Select(r => r.Text));
         Assert.Equal([UsageText.ModelsEmpty], UsageText.ModelsRows([], logging: true, 120).Select(r => r.Text));
     }
 

@@ -4,7 +4,7 @@ using NeonSidekick.Skills;
 
 namespace NeonSidekick.Tests;
 
-/// <summary><c>Reflection mode</c> (2026-10-16, the user's ask): <see cref="ReflectionInstalledSkillsTests"/>' shape.</summary>
+/// <summary><c>Reflection writes</c> (2026-10-16, the user's ask): <see cref="ReflectionInstalledSkillsTests"/>' shape.</summary>
 public class ReflectionModeTests
 {
     [Fact]

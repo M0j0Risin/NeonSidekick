@@ -297,9 +297,9 @@ public static class UsageExport
         _ => result.ToString() ?? "",
     };
 
-    // A schema indented for reading; an empty one as the request sends it (ChatScreen.EmptySchema).
+    // A schema indented for reading; an empty one as the request sends it (ConversationCompactor.EmptySchema).
     private static string IndentedSchema(JsonElement schema) =>
-        schema.ValueKind == JsonValueKind.Object ? Indented(schema) : ChatScreen.EmptySchema;
+        schema.ValueKind == JsonValueKind.Object ? Indented(schema) : ConversationCompactor.EmptySchema;
 
     private static string IndentedJson(string json)
     {

@@ -21,13 +21,28 @@ public sealed record BenchGridRow(string Model, string? Reasoning, IReadOnlyDict
 /// </summary>
 public static class BenchGrid
 {
+    /// <summary>
+    /// Whether <paramref name="run"/> is one of the grid row of <paramref name="model"/> at <paramref name="level"/> (2026-11-28, Item #8 of
+    /// the /usage cleanup, review 2, pass 3): the model and <c>Reasoning ?? ""</c>, both ignoring case, the keys <see cref="Rows"/> groups by
+    /// (<see cref="LevelKey"/>), so a row's delete removes exactly the runs that make it up.
+    /// </summary>
+    public static bool SameRow(BenchRun run, string model, string? level)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(model);
+        return run.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && LevelKey(run.Reasoning).Equals(LevelKey(level), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A row's level key: the saved word, or empty for a run saved before the level was (shown <c>—</c>).</summary>
+    private static string LevelKey(string? level) => level ?? "";
+
     public static IReadOnlyList<BenchGridRow> Rows(IReadOnlyList<BenchRun> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
         var rows = new List<BenchGridRow>();
         foreach (var model in runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.At)))
         {
-            foreach (var level in model.GroupBy(r => r.Reasoning ?? "", StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.At)))
+            foreach (var level in model.GroupBy(r => LevelKey(r.Reasoning), StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.At)))
             {
                 var newest = level.MaxBy(r => r.At)!;
                 rows.Add(new BenchGridRow(newest.Model, newest.Reasoning, BenchHistory.LatestOf(level.OrderBy(r => r.At)), newest.At));

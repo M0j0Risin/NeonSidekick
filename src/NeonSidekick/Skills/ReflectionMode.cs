@@ -3,7 +3,7 @@ using NeonSidekick.Settings;
 
 namespace NeonSidekick.Skills;
 
-/// <summary>What a reflection may write (<c>Reflection mode</c>, 2026-10-16).</summary>
+/// <summary>What a reflection may write (<c>Reflection writes</c>, 2026-10-16).</summary>
 public enum ReflectionWriteMode
 {
     /// <summary>A new skill, or an improvement to one that exists: the reflection as it always was.</summary>

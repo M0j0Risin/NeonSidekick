@@ -10,7 +10,7 @@ namespace NeonSidekick.App;
 
 // ── The Context tab, merged (2026-11-27, the user's calls) ─────────────────────────────────────────────────────────────────────────────
 // One tab, titled Context, opens on the meter (the window's pieces in their colors, the headline at its right), the legend and the reference
-// line with no rule, then the breakdown's rows (a bar each, the cursor's stops), then Trend (four sparklines over the conversation's replies),
+// line with no rule, then the breakdown's rows (a bar each, the cursor's stops), then Trend (a table of the newest replies' figures, 2026-11-28; four sparklines until then),
 // Tokens (the three scopes as one table), Records (this conversation's bests beside the model's and any model's) and Other runs. Every line is
 // one line (cut, never wrapped), so a row's index is its line and the info pane's cursor can stop on it.
 
@@ -48,17 +48,25 @@ public static partial class UsageText
     /// <summary>Below this body width the bar column goes, before any note is cut.</summary>
     public const int RowBarMinWidth = 90;
 
-    /// <summary>The eighth blocks a bar ends in, one eighth to seven.</summary>
-    private const string Eighths = "▏▎▍▌▋▊▉";
+    /// <summary>
+    /// A row bar's whole cell and its half (2026-11-28, Item #17, the user's pick from solid, thin lines and half-height): a heavy line, and a heavy
+    /// line over the cell's left half. Both one cell. Solid blocks with eighths (<c>█</c>, <c>▏</c>…<c>▉</c>) until then.
+    /// </summary>
+    public const char RowBarFull = '━';
+
+    public const char RowBarHalf = '╸';
 
     /// <summary>A group switched off from the tab during the visit: its note.</summary>
     public const string GroupOff = "off";
 
-    /// <summary>Space on a group whose switch is more than on and off (2026-11-27): <c>Shell has more than on and off; Enter opens it in /tools</c>.</summary>
-    public static string NotASwitchNotice(string group) => group + " has more than on and off; Enter opens it in /tools";
+    /// <summary>
+    /// Space on a group whose switch is more than on and off (2026-11-27): <c>Docker has more than on and off; set it in /tools</c>. Reworded
+    /// on 2026-11-28 (Item #5 of the /usage cleanup): Enter opens the group in place now, so "Enter opens it in /tools" was no longer true.
+    /// </summary>
+    public static string NotASwitchNotice(string group) => group + " has more than on and off; set it in /tools";
 
-    /// <summary>Space on a group with no switch of its own: <c>Clock has no switch of its own; Enter opens /tools</c> (or <c>/mcp</c>, for mcp_read's).</summary>
-    public static string NoSwitchNotice(string group, string where) => group + " has no switch of its own; Enter opens " + where;
+    /// <summary>Space on a group with no switch of its own: <c>Clock has no switch of its own; see /tools</c> (or <c>/mcp</c>, for mcp_read's; reworded 2026-11-28).</summary>
+    public static string NoSwitchNotice(string group, string where) => group + " has no switch of its own; see " + where;
 
     /// <summary>History's Enter (2026-11-27): the question before <c>/compact</c>.</summary>
     public const string CompactQuestion = "Compact the conversation now?";
@@ -72,8 +80,9 @@ public static partial class UsageText
     public static string GroupShare(int percent) => percent < 1 ? "<1%" : PercentText(percent);
 
     /// <summary>
-    /// A row's bar (2026-11-27): <c>█</c> per whole cell of <paramref name="cells"/>, an eighth block for the rest, scaled to
-    /// <paramref name="largest"/>; at least <c>▏</c> for a row over zero, empty for zero. Pure.
+    /// A row's bar (2026-11-27): <see cref="RowBarFull"/> per whole cell of <paramref name="cells"/>, <see cref="RowBarHalf"/> when the rest is
+    /// half a cell or more, scaled to <paramref name="largest"/> (no track: the meter shows the window); at least the half for a row over zero,
+    /// empty for zero. A thin line since 2026-11-28 (the user's pick), exact to half a cell. Pure.
     /// </summary>
     public static string RowBar(long tokens, long largest, int cells)
     {
@@ -82,15 +91,18 @@ public static partial class UsageText
             return "";
         }
 
-        long eighths = Math.Max(1, (long)Math.Round(Math.Min(tokens, largest) * cells * 8d / largest));
-        return new string('█', (int)(eighths / 8)) + (eighths % 8 > 0 ? Eighths[(int)(eighths % 8) - 1].ToString() : "");
+        long halves = Math.Max(1, (long)Math.Round(Math.Min(tokens, largest) * cells * 2d / largest));
+        return new string(RowBarFull, (int)(halves / 2)) + (halves % 2 > 0 ? RowBarHalf.ToString() : "");
     }
 
     // ── Trend ──────────────────────────────────────────────────────────────
 
     public const string TrendHeading = "Trend";
-    public const string TrendSpeedLabel = "Speed";
-    public const string TrendFirstTokenLabel = "First token";
+
+    /// <summary>The measures' labels, their units in them since the table (2026-11-28, Item #16), so the cells hold bare figures.</summary>
+    public const string TrendSpeedLabel = "Speed (tok/s)";
+
+    public const string TrendFirstTokenLabel = "First token (s)";
     public const string TrendContextLabel = "Context";
     public const string TrendOutputLabel = "Output";
 
@@ -100,11 +112,17 @@ public static partial class UsageText
     /// <summary>Before a reply a compaction or a <c>/rewind</c> came before.</summary>
     public const char CompactedMark = '┆';
 
-    public const string ModelChangeNote = "│ model switch";
-    public const string CompactedNote = "┆ compacted";
+    /// <summary>A reply with no figure for a measure (an untimed reply), dim in the pane.</summary>
+    public const string TrendNoFigure = "—";
 
-    /// <summary>The sparkline's levels, lowest first.</summary>
-    public const string SparkCells = "▁▂▃▄▅▆▇█";
+    /// <summary>The marks' line's part for the compactions: <c>┆ compacted before reply 4</c>, or <c>replies 4, 7</c>.</summary>
+    public static string CompactedBefore(IReadOnlyList<int> replies) => CompactedMark + " compacted before " + ReplyNumbers(replies);
+
+    /// <summary>The marks' line's part for the model switches: <c>│ model switch before reply 6</c>.</summary>
+    public static string ModelSwitchBefore(IReadOnlyList<int> replies) => ModelChangeMark + " model switch before " + ReplyNumbers(replies);
+
+    private static string ReplyNumbers(IReadOnlyList<int> replies) =>
+        (replies.Count == 1 ? "reply " : "replies ") + string.Join(", ", replies.Select(n => n.ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>
     /// The conversation's reply count for the rule (2026-11-27, the last-3 review's #6): the newest point's number, which counts the replies
@@ -112,44 +130,20 @@ public static partial class UsageText
     /// </summary>
     private static int TrendTotal(IReadOnlyList<ReplyPoint> replies) => Math.Max(replies.Count, replies[^1].Number);
 
-    /// <summary>The rule's count: <c>31 replies</c>, or <c>last 40 of 80</c> when only the newest fit.</summary>
+    /// <summary>The rule's count: <c>31 replies</c>, or <c>last 9 of 31</c> when only the newest fit.</summary>
     public static string TrendCount(int shown, int total) => shown < total
         ? "last " + N0(shown) + " of " + N0(total)
         : Plural(total, "reply", "replies");
 
-    /// <summary>
-    /// One measure's cell for a value: its level between the shown values' lowest and highest, the middle when they are all one; null is a gap.
-    /// Pure.
-    /// </summary>
-    public static char SparkCell(double? value, double low, double high)
-    {
-        if (value is not { } v)
-        {
-            return ' ';
-        }
-
-        int level = high > low ? (int)Math.Round((v - low) / (high - low) * (SparkCells.Length - 1)) : SparkCells.Length / 2 - 1;
-        return SparkCells[Math.Clamp(level, 0, SparkCells.Length - 1)];
-    }
-
-    private sealed record Measure(string Label, Func<ReplyPoint, double?> Value, Color Color, Func<IReadOnlyList<double>, string> Right);
+    private sealed record Measure(string Label, Func<ReplyPoint, double?> Value, Color Color, Func<double, string> Format);
 
     private static IReadOnlyList<Measure> Measures() =>
     [
-        new(TrendSpeedLabel, p => p.TokensPerSecond, Theme.Secondary, v => Span(v, x => x.ToString("F0", CultureInfo.InvariantCulture)) + " tok/s"),
-        new(TrendFirstTokenLabel, p => p.FirstToken?.TotalSeconds, Theme.Highlight, v => Span(v, x => x.ToString("F1", CultureInfo.InvariantCulture)) + " s"),
-        new(TrendContextLabel, p => p.Context, Theme.Tertiary, v => Span(v, x => CompactNumber((long)x))),
-        new(TrendOutputLabel, p => p.Output, Theme.Primary, v => v.Count == 0 ? "—"
-            : N0((long)v[^1]) + Sep + N0((long)Math.Round(v.Average())) + " avg"),
+        new(TrendSpeedLabel, p => p.TokensPerSecond, Theme.Secondary, x => x.ToString("F0", CultureInfo.InvariantCulture)),
+        new(TrendFirstTokenLabel, p => p.FirstToken?.TotalSeconds, Theme.Highlight, x => x.ToString("F1", CultureInfo.InvariantCulture)),
+        new(TrendContextLabel, p => p.Context, Theme.Tertiary, x => CompactNumber((long)x)),
+        new(TrendOutputLabel, p => p.Output, Theme.Primary, x => N0((long)x)),
     ];
-
-    /// <summary><c>first → latest</c>, the one value alone, or <c>—</c> with none.</summary>
-    private static string Span(IReadOnlyList<double> values, Func<double, string> format) => values.Count switch
-    {
-        0 => "—",
-        1 => format(values[0]),
-        _ => format(values[0]) + " → " + format(values[^1]),
-    };
 
     /// <summary>The mark before reply <paramref name="i"/>: a model change, else a compaction, else none.</summary>
     private static char? MarkBefore(IReadOnlyList<ReplyPoint> replies, int i)
@@ -167,16 +161,52 @@ public static partial class UsageText
         return replies[i].Marked ? CompactedMark : null;
     }
 
+    /// <summary>A column's number: the reply's own (the one Records cite), its place in the list when the point carries none.</summary>
+    private static int ReplyNumber(IReadOnlyList<ReplyPoint> replies, int i) => replies[i].Number > 0 ? replies[i].Number : i + 1;
+
+    /// <summary>The cells between two columns: two, or <c>  ┆ </c> (four) around a mark.</summary>
+    private const int TrendGap = 2;
+
+    private const int TrendMarkGap = 4;
+
     /// <summary>
-    /// The newest replies whose cells and marks fit <paramref name="room"/> cells: the index of the first shown. A mark is drawn only between two
-    /// shown replies, so a reply taken in brings the mark after it.
+    /// The trend as a table's cells (2026-11-28, Item #16, the user's pick over the sparklines): a column per reply from <paramref name="first"/>,
+    /// its header the reply's number, a row per measure, <see cref="TrendNoFigure"/> where a reply has none, and the mark before each column
+    /// (none before the first shown). Pure.
+    /// </summary>
+    private sealed record TrendTable(IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<char?> Marks, IReadOnlyList<int> Widths);
+
+    private static TrendTable TableOf(IReadOnlyList<ReplyPoint> replies, int first)
+    {
+        var measures = Measures();
+        var headers = new List<string>();
+        var marks = new List<char?>();
+        for (int i = first; i < replies.Count; i++)
+        {
+            headers.Add(ReplyNumber(replies, i).ToString(CultureInfo.InvariantCulture));
+            marks.Add(i == first ? null : MarkBefore(replies, i));
+        }
+
+        var rows = measures.Select(m => (IReadOnlyList<string>)[.. replies.Skip(first).Select(p => m.Value(p) is { } v ? m.Format(v) : TrendNoFigure)]).ToList();
+        var widths = headers.Select((h, c) => Math.Max(TextCells.Width(h), rows.Max(r => TextCells.Width(r[c])))).ToList();
+        return new TrendTable(headers, rows, marks, widths);
+    }
+
+    /// <summary>
+    /// The newest replies whose columns fit <paramref name="room"/> cells after the label column, at least one (2026-11-28): each column is its
+    /// widest cell plus the gap before it, four cells where a mark sits between it and the one before. Pure, the pane's fitting; the plain lines
+    /// take <see cref="PlainTrendReplies"/>.
     /// </summary>
     private static int FirstShown(IReadOnlyList<ReplyPoint> replies, int room)
     {
-        int used = 0;
-        for (int i = replies.Count - 1; i >= 0; i--)
+        var measures = Measures();
+        int Width(int i) => Math.Max(TextCells.Width(ReplyNumber(replies, i).ToString(CultureInfo.InvariantCulture)),
+            measures.Max(m => TextCells.Width(m.Value(replies[i]) is { } v ? m.Format(v) : TrendNoFigure)));
+        int last = replies.Count - 1;
+        int used = TrendGap + Width(last);
+        for (int i = last - 1; i >= 0; i--)
         {
-            int need = 1 + (i < replies.Count - 1 && MarkBefore(replies, i + 1) is not null ? 1 : 0);
+            int need = Width(i) + (MarkBefore(replies, i + 1) is not null ? TrendMarkGap : TrendGap);
             if (used + need > room)
             {
                 return i + 1;
@@ -188,12 +218,39 @@ public static partial class UsageText
         return 0;
     }
 
-    private static Color Blend(Color a, Color b) => new((byte)((a.R + b.R) / 2), (byte)((a.G + b.G) / 2), (byte)((a.B + b.B) / 2));
+    /// <summary>The marks' line (2026-11-28): one part a kind, naming the replies after a shown mark; null with none shown.</summary>
+    private static string? MarksLine(IReadOnlyList<ReplyPoint> replies, int first)
+    {
+        var compacted = new List<int>();
+        var switched = new List<int>();
+        for (int i = first + 1; i < replies.Count; i++)
+        {
+            switch (MarkBefore(replies, i))
+            {
+                case CompactedMark: compacted.Add(ReplyNumber(replies, i)); break;
+                case ModelChangeMark: switched.Add(ReplyNumber(replies, i)); break;
+            }
+        }
+
+        var parts = new List<string>(2);
+        if (compacted.Count > 0)
+        {
+            parts.Add(CompactedBefore(compacted));
+        }
+
+        if (switched.Count > 0)
+        {
+            parts.Add(ModelSwitchBefore(switched));
+        }
+
+        return parts.Count > 0 ? string.Join(Sep, parts) : null;
+    }
 
     /// <summary>
-    /// The Trend section's lines (2026-11-27): none with fewer than 2 replies. Since the last-3 review's #1 and #6 (2026-11-27) the cells'
-    /// room takes off the line's indent too, and each right-hand figure is the shown replies' (first chosen with all the replies' widths,
-    /// once more if the shown ones' are wider), so the figures match the cells beside them.
+    /// The Trend section's lines: none with fewer than 2 replies. A table since 2026-11-28 (Item #16, the user's pick: the sparklines, each scaled
+    /// to its own low and high, read 120 → 99 tok/s as a crash): a header of reply numbers, a row per measure with its unit in the label, each
+    /// column right-aligned to its widest cell by <see cref="TextCells.Width"/>, the newest column in its measure's color, a dim mark between two
+    /// columns on every row, and a dim line naming the marks. The newest replies that fit after the indent and the labels.
     /// </summary>
     private static List<IRenderable> TrendSection(IReadOnlyList<ReplyPoint> replies, int width)
     {
@@ -204,66 +261,48 @@ public static partial class UsageText
         }
 
         var measures = Measures();
-        int labelWidth = measures.Max(m => m.Label.Length);
-        List<string> RightsOf(IEnumerable<ReplyPoint> points) => [.. measures.Select(m => m.Right([.. points.Select(m.Value).OfType<double>()]))];
-        int RoomFor(int rightWidth) => Math.Max(2, width - SystemPromptSummary.BodyIndent - labelWidth - 2 * SlashCommands.HelpColumnGap - rightWidth);
-        int allWidth = RightsOf(replies).Max(TextCells.Width);
-        int first = FirstShown(replies, RoomFor(allWidth));
-        var rights = RightsOf(replies.Skip(first));
-        if (rights.Max(TextCells.Width) > allWidth)
-        {
-            first = FirstShown(replies, RoomFor(rights.Max(TextCells.Width)));
-            rights = RightsOf(replies.Skip(first));
-        }
-
-        var shown = replies.Skip(first).ToList();
-        var marks = Enumerable.Range(first, replies.Count - first).Select(i => i == first ? null : MarkBefore(replies, i)).ToList();
-        var notes = new List<string>(2);
-        if (marks.Contains(ModelChangeMark))
-        {
-            notes.Add(ModelChangeNote);
-        }
-
-        if (marks.Contains(CompactedMark))
-        {
-            notes.Add(CompactedNote);
-        }
-
-        lines.Add(new SectionRule(SectionRule.Markup(TrendHeading, TrendCount(shown.Count, TrendTotal(replies)), notes.Count > 0 ? string.Join(Sep, notes) : null)));
-        string gap = new(' ', SlashCommands.HelpColumnGap);
+        int labelWidth = measures.Max(m => TextCells.Width(m.Label));
+        int first = FirstShown(replies, Math.Max(1, width - SystemPromptSummary.BodyIndent - labelWidth));
+        var table = TableOf(replies, first);
+        lines.Add(new SectionRule(SectionRule.Markup(TrendHeading, TrendCount(table.Headers.Count, TrendTotal(replies)))));
         string dimMarkup = Theme.DimText.ToMarkup();
-        for (int m = 0; m < measures.Count; m++)
-        {
-            var measure = measures[m];
-            var values = shown.Select(measure.Value).ToList();
-            var known = values.OfType<double>().ToList();
-            double low = known.Count > 0 ? known.Min() : 0;
-            double high = known.Count > 0 ? known.Max() : 0;
-            string dim = new Style(Blend(measure.Color, Theme.Dim)).ToMarkup();
-            string bright = new Style(measure.Color).ToMarkup();
-            var line = new StringBuilder(new string(' ', SystemPromptSummary.BodyIndent))
-                .Append('[').Append(Theme.AccentSecondary.ToMarkup()).Append(']').Append(Markup.Escape(measure.Label.PadRight(labelWidth))).Append("[/]").Append(gap);
-            for (int i = 0; i < values.Count; i++)
-            {
-                if (marks[i] is { } mark)
-                {
-                    line.Append('[').Append(dimMarkup).Append(']').Append(mark).Append("[/]");
-                }
+        string indent = new(' ', SystemPromptSummary.BodyIndent);
 
-                char cell = SparkCell(values[i], low, high);
-                line.Append('[').Append(i == values.Count - 1 ? bright : dim).Append(']').Append(cell).Append("[/]");
+        string Row(string label, IReadOnlyList<string> cells, Func<int, string, string> paint)
+        {
+            var line = new StringBuilder(indent).Append(label).Append(new string(' ', labelWidth - TextCells.Width(Markup.Remove(label))));
+            for (int c = 0; c < cells.Count; c++)
+            {
+                line.Append(table.Marks[c] is { } mark ? "  [" + dimMarkup + "]" + mark + "[/] " : new string(' ', TrendGap));
+                line.Append(new string(' ', table.Widths[c] - TextCells.Width(cells[c]))).Append(paint(c, cells[c]));
             }
 
-            line.Append(gap).Append(Markup.Escape(rights[m]));
-            lines.Add(new FittedMarkup(line.ToString()));
+            return line.ToString();
+        }
+
+        string Dim(string text) => "[" + dimMarkup + "]" + Markup.Escape(text) + "[/]";
+        lines.Add(new FittedMarkup(Row("", table.Headers, (_, h) => Dim(h))));
+        for (int m = 0; m < measures.Count; m++)
+        {
+            string bright = new Style(measures[m].Color).ToMarkup();
+            int newest = table.Headers.Count - 1;
+            string label = "[" + Theme.AccentSecondary.ToMarkup() + "]" + Markup.Escape(measures[m].Label) + "[/]";
+            lines.Add(new FittedMarkup(Row(label, table.Rows[m], (c, cell) => cell == TrendNoFigure ? Dim(cell)
+                : c == newest ? "[" + bright + "]" + Markup.Escape(cell) + "[/]" : Markup.Escape(cell))));
+        }
+
+        if (MarksLine(replies, first) is { } marks)
+        {
+            lines.Add(new FittedMarkup(indent + Dim(marks)));
         }
 
         return lines;
     }
 
     /// <summary>
-    /// The trend as plain lines (2026-11-27, no pane): <c>Speed: ▁▂▃… (143 → 118 tok/s)</c> a measure; none with fewer than 2 replies. The newest
-    /// <see cref="PlainTrendCells"/> replies, marks included.
+    /// The trend as plain lines (no pane), the table's content a row a line since 2026-11-28 (Item #16): <c>trend (4 replies): 1, 2, 3 ┆ 4</c>,
+    /// then <c>speed (tok/s): 120, 122, 125 ┆ 99</c> a measure, then the marks' line. None with fewer than 2 replies. The newest
+    /// <see cref="PlainTrendReplies"/>.
     /// </summary>
     public static IReadOnlyList<string> TrendLines(IReadOnlyList<ReplyPoint> replies)
     {
@@ -273,34 +312,36 @@ public static partial class UsageText
             return [];
         }
 
-        int first = FirstShown(replies, PlainTrendCells);
-        var lines = new List<string>(4);
-        foreach (var measure in Measures())
+        int first = Math.Max(0, replies.Count - PlainTrendReplies);
+        var table = TableOf(replies, first);
+        string Joined(IReadOnlyList<string> cells)
         {
-            var values = replies.Skip(first).Select(measure.Value).ToList();
-            var known = values.OfType<double>().ToList();
-            double low = known.Count > 0 ? known.Min() : 0;
-            double high = known.Count > 0 ? known.Max() : 0;
-            var cells = new StringBuilder();
-            for (int i = 0; i < values.Count; i++)
+            var line = new StringBuilder();
+            for (int c = 0; c < cells.Count; c++)
             {
-                if (i > 0 && MarkBefore(replies, first + i) is { } mark)
-                {
-                    cells.Append(mark);
-                }
-
-                cells.Append(SparkCell(values[i], low, high));
+                line.Append(c == 0 ? "" : table.Marks[c] is { } mark ? " " + mark + " " : ", ").Append(cells[c]);
             }
 
-            // The shown replies' figures (2026-11-27, the last-3 review's #6), as the pane's.
-            lines.Add(measure.Label.ToLowerInvariant() + ": " + cells + " (" + measure.Right([.. replies.Skip(first).Select(measure.Value).OfType<double>()]) + ")");
+            return line.ToString();
+        }
+
+        var lines = new List<string>(6) { TrendHeading.ToLowerInvariant() + " (" + TrendCount(table.Headers.Count, TrendTotal(replies)) + "): " + Joined(table.Headers) };
+        var measures = Measures();
+        for (int m = 0; m < measures.Count; m++)
+        {
+            lines.Add(measures[m].Label.ToLowerInvariant() + ": " + Joined(table.Rows[m]));
+        }
+
+        if (MarksLine(replies, first) is { } marks)
+        {
+            lines.Add(marks);
         }
 
         return lines;
     }
 
-    /// <summary>The cells the plain trend lines take at most.</summary>
-    public const int PlainTrendCells = 60;
+    /// <summary>The replies the plain trend lines take at most (2026-11-28; 60 sparkline cells until then).</summary>
+    public const int PlainTrendReplies = 10;
 
     // ── Tokens ─────────────────────────────────────────────────────────────
 
@@ -309,6 +350,10 @@ public static partial class UsageText
     public const string ConversationColumn = "Conversation";
     public const string SinceLaunchColumn = "Since launch";
 
+    /// <summary>Merged columns' heading (2026-11-28): the first as it is, the rest lower case after a <c>·</c>: <c>Conversation · since launch</c>.</summary>
+    public static string JoinedHeading(IEnumerable<string> heads) =>
+        string.Join(Sep, heads.Select((h, i) => i == 0 ? h : h.ToLowerInvariant()));
+
     /// <summary>A scope's note under the table: <c>Conversation: 1 reply reported no usage</c>.</summary>
     public static string ScopeNote(string column, string note) => column + ": " + note;
 
@@ -316,12 +361,17 @@ public static partial class UsageText
     private static List<IRenderable> TokensSection(TokenTally tally)
     {
         var lines = new List<IRenderable> { new SectionRule(SectionRule.Markup(TokensHeading)) };
-        var scopes = new (string Head, IReadOnlyList<(string Label, string Value)> Rows)[]
+        var all = new (string Head, IReadOnlyList<(string Label, string Value)> Rows)[]
         {
             (LastReplyColumn, tally.LastReply.IsEmpty ? [] : Rows(tally.LastReply, averaged: false)),
             (ConversationColumn, tally.Conversation.IsEmpty ? [] : Rows(tally.Conversation, averaged: true)),
             (SinceLaunchColumn, Rows(tally.Session, averaged: true)),
         };
+        // A column whose every figure equals the next one's joins it under one heading (2026-11-28, Item #2 of the /usage cleanup, the user's
+        // call): Last reply · conversation · since launch after one reply.
+        var scopes = MergedScopes(all, s => string.Join('\n', s.Rows.Select(r => r.Label + '\t' + r.Value)))
+            .Select(run => (Head: JoinedHeading(run.Select(s => s.Head)), run[0].Rows))
+            .ToArray();
         var labels = new List<string>();
         foreach (var scope in scopes.Reverse())
         {
@@ -387,32 +437,51 @@ public static partial class UsageText
 
     // ── Records ────────────────────────────────────────────────────────────
 
+    // The rule reads Records alone since 2026-11-28 (Item #2 of the /usage cleanup, the user's ask): its "this conversation · all time" note
+    // went, the column headings saying which is which.
     public const string RecordsHeading = "Records";
-    public const string RecordsNote = "this conversation · all time";
     public const string ThisConversationColumn = "This conversation";
-    public const string AnyModelColumn = "Any model ever";
+
+    /// <summary>
+    /// The model column (2026-11-28, the user's call, after weighing "&lt;model&gt; all"): the model in use now, across every conversation the
+    /// store holds; the status bar names it. "&lt;model&gt; ever" until then.
+    /// </summary>
+    public const string ThisModelColumn = "This model";
+
+    /// <summary>The any-model column, the pair to <see cref="ThisModelColumn"/> ("Any model ever" until 2026-11-28).</summary>
+    public const string AnyModelColumn = "Any model";
     public const string FastestLabel = "Fastest reply";
     public const string LongestLabel = "Longest answer";
     public const string SlowestLabel = "Slowest start";
     public const string WrittenLabel = "Written";
 
-    /// <summary>The best this conversation holds when it is the model's best too.</summary>
+    /// <summary>
+    /// The best this conversation holds when it is the model's best too, right after the figure (2026-11-28: <c>126 tok/s ★</c>); in the
+    /// model's column when this run made it. Its "★ new" form went then: the star alone says it is a record.
+    /// </summary>
     public const string RecordStar = "★";
-
-    /// <summary>In the model's column when this conversation holds its best.</summary>
-    public const string NewRecord = "★ new";
 
     /// <summary>A rough page of prose, in tokens (2026-11-27): the Written row's pages, always shown with <c>≈</c>.</summary>
     public const int TokensPerPage = 650;
-
-    /// <summary>A model's column: <c>Qwen3.8-27B ever</c>.</summary>
-    public static string ModelEverColumn(string model) => model + " ever";
 
     /// <summary><c>reply 3</c>.</summary>
     public static string ReplyRef(int number) => "reply " + number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary><c>≈ 19 pages</c>.</summary>
     public static string Pages(long tokens) => "≈ " + Plural((long)Math.Round(tokens / (double)TokensPerPage), "page", "pages");
+
+    /// <summary>
+    /// The Written cell: <c>8,512 tokens · ≈ 13 pages</c>, the pages left off while they would round to 0 (2026-11-28, the user's ask:
+    /// <c>104 tokens</c>, not <c>104 tokens · ≈ 0 pages</c>).
+    /// </summary>
+    public static string WrittenCell(string tokens, long count) =>
+        Math.Round(count / (double)TokensPerPage) >= 1 ? tokens + Sep + Pages(count) : tokens;
+
+    /// <summary>Slowest start's context (2026-11-28, the user's ask): <c>at 34.8k context</c>.</summary>
+    public static string AtContext(long tokens) => "at " + CompactNumber(tokens) + " context";
+
+    /// <summary><paramref name="figure"/> and the star when <paramref name="star"/> (2026-11-28: the star always right after the figure).</summary>
+    private static string Starred(string figure, bool star) => star ? figure + " " + RecordStar : figure;
 
     /// <summary>The widest a model's name is in the Records' heads and cells, cut in the middle past it.</summary>
     public const int RecordModelCap = 28;
@@ -552,29 +621,29 @@ public static partial class UsageText
         bool speedBest = fastest?.TokensPerSecond is { } f && mine?.Speed is { } ms && f >= ms - Tolerance;
         bool speedNew = speedBest && !fastest!.Value.Seeded;
         rows.Add((FastestLabel,
-            fastest is { TokensPerSecond: { } fs } ? Tps(fs) + Sep + ReplyRef(fastest.Value.Number) + (speedBest ? " " + RecordStar : "") : null,
-            mine?.Speed is { } msp ? Tps(msp) + (speedNew ? Sep + NewRecord : "") : null,
+            fastest is { TokensPerSecond: { } fs } ? Starred(Tps(fs), speedBest) + Sep + ReplyRef(fastest.Value.Number) : null,
+            mine?.Speed is { } msp ? Starred(Tps(msp), speedNew) : null,
             merged.Speed is { } any ? Tps(any.Value) + Sep + CutMiddle(any.Model, RecordModelCap) : null));
 
         ReplyPoint? longest = Best(own, r => r.Output is > 0 ? r.Output : null);
         bool longBest = longest?.Output is { } lo && mine?.LongestOutput is { } ml && lo >= ml;
         bool longNew = longBest && !longest!.Value.Seeded;
         rows.Add((LongestLabel,
-            longest is { Output: { } lt } ? Tokens(lt) + Sep + ReplyRef(longest.Value.Number) + (longBest ? " " + RecordStar : "") : null,
-            mine?.LongestOutput is { } mlg ? Tokens(mlg) + (longNew ? Sep + NewRecord : "") : null,
+            longest is { Output: { } lt } ? Starred(Tokens(lt), longBest) + Sep + ReplyRef(longest.Value.Number) : null,
+            mine?.LongestOutput is { } mlg ? Starred(Tokens(mlg), longNew) : null,
             merged.LongestOutput is { } anyLong ? Tokens(anyLong.Value) + Sep + CutMiddle(anyLong.Model, RecordModelCap) : null));
 
         ReplyPoint? slowest = Best(own, r => r.FirstToken?.TotalMilliseconds);
         rows.Add((SlowestLabel,
-            slowest is { FirstToken: { } st } ? Secs((long)st.TotalMilliseconds) + Sep + ReplyRef(slowest.Value.Number) + (slowest.Value.Context is { } c ? Sep + CompactNumber(c) : "") : null,
-            mine?.SlowestStartMs is { } sm ? Secs(sm) + (mine.SlowestStartContext is { } sc ? Sep + CompactNumber(sc) : "") : null,
+            slowest is { FirstToken: { } st } ? Secs((long)st.TotalMilliseconds) + Sep + ReplyRef(slowest.Value.Number) + (slowest.Value.Context is { } c ? Sep + AtContext(c) : "") : null,
+            mine?.SlowestStartMs is { } sm ? Secs(sm) + (mine.SlowestStartContext is { } sc ? Sep + AtContext(sc) : "") : null,
             merged.SlowestStart is { } anySlow ? Secs(anySlow.Ms) + Sep + CutMiddle(anySlow.Model, RecordModelCap) : null));
 
         long written = own.Sum(r => r.Output ?? 0);
         rows.Add((WrittenLabel,
-            written > 0 ? Tokens(written) + Sep + Pages(written) : null,
-            mine is { Written: > 0 } ? CompactNumber(mine.Written) + " tokens" + Sep + Pages(mine.Written) : null,
-            merged.Written > 0 ? CompactNumber(merged.Written) + " tokens" + Sep + Pages(merged.Written) : null));
+            written > 0 ? WrittenCell(Tokens(written), written) : null,
+            mine is { Written: > 0 } ? WrittenCell(CompactNumber(mine.Written) + " tokens", mine.Written) : null,
+            merged.Written > 0 ? WrittenCell(CompactNumber(merged.Written) + " tokens", merged.Written) : null));
         return rows;
     }
 
@@ -594,6 +663,22 @@ public static partial class UsageText
         return best;
     }
 
+    /// <summary>
+    /// Whether the Records show (2026-11-28, Item #2 of the /usage cleanup, the user's call: one reply compared with itself said nothing): from
+    /// the second reply the model answered, or once the store holds another conversation's figures to compare against, its written tokens (the
+    /// model's or any model's) more than this conversation's own. The store saves this conversation's turns as they happen, so "the store has
+    /// data" alone would hold after reply 1.
+    /// </summary>
+    internal static bool RecordsShow(IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model)
+    {
+        ArgumentNullException.ThrowIfNull(replies);
+        ArgumentNullException.ThrowIfNull(bests);
+        var own = OwnReplies(replies, model);
+        return own.Count >= 2
+            || (bests.ThisModel?.Written ?? 0) > own.Sum(r => r.Output ?? 0)
+            || bests.Written > replies.Sum(r => r.Output ?? 0);
+    }
+
     /// <summary>Whether any model's column says something the model's doesn't: its holder another model, or its figure another.</summary>
     private static bool AnyDiffers(ModelBests bests, string? model) =>
         (bests.Speed is { } s && (!string.Equals(s.Model, model, StringComparison.OrdinalIgnoreCase)))
@@ -611,7 +696,7 @@ public static partial class UsageText
         var lines = new List<IRenderable>();
         var merged = Merged(replies, bests, model);
         var cells = Cells(OwnReplies(replies, model), merged);
-        if (cells.All(c => c.Conversation is null && c.Model is null))
+        if (cells.All(c => c.Conversation is null && c.Model is null) || !RecordsShow(replies, bests, model))
         {
             return lines;
         }
@@ -620,7 +705,7 @@ public static partial class UsageText
         bool withModel = model is not null && merged.ThisModel is not null;
         if (withModel)
         {
-            heads.Add(ModelEverColumn(CutMiddle(model!, RecordModelCap)));
+            heads.Add(ThisModelColumn);
         }
 
         bool withAny = withModel && merged.Any && AnyDiffers(merged, model);
@@ -640,7 +725,7 @@ public static partial class UsageText
         }
 
         var widths = Widths(columns);
-        lines.Add(new SectionRule(SectionRule.Markup(RecordsHeading, note: withModel ? RecordsNote : null)));
+        lines.Add(new SectionRule(SectionRule.Markup(RecordsHeading)));
         string indent = new(' ', SystemPromptSummary.BodyIndent);
         static string Pad(string text, int cells) => text + new string(' ', Math.Max(0, cells - TextCells.Width(text)));
         var head = new StringBuilder(indent + new string(' ', labelWidth));
@@ -675,7 +760,7 @@ public static partial class UsageText
         ArgumentNullException.ThrowIfNull(bests);
         var merged = Merged(replies, bests, model);
         var cells = Cells(OwnReplies(replies, model), merged);
-        if (cells.All(c => c.Conversation is null && c.Model is null))
+        if (cells.All(c => c.Conversation is null && c.Model is null) || !RecordsShow(replies, bests, model))
         {
             return [];
         }
@@ -687,7 +772,7 @@ public static partial class UsageText
             var extra = new List<string>(2);
             if (c.Model is { } m && model is not null)
             {
-                extra.Add(ModelEverColumn(model) + " " + m);
+                extra.Add(ThisModelColumn.ToLowerInvariant() + " " + m);
             }
 
             if (withAny && c.Any is { } a)
@@ -780,7 +865,7 @@ public static partial class UsageText
             Section(section);
         }
 
-        int initial = stopRows.Count == 0 ? -1 : Math.Max(0, stopRows.ToList().FindIndex(r => r.Sub));
+        int initial = stopRows.Count == 0 ? -1 : Math.Max(0, stopRows.ToList().FindIndex(r => r.Kind == ContextRowKind.Group));
         return new StatisticsLayoutResult(new Rows(lines), stops, stopRows, initial);
     }
 
@@ -802,11 +887,15 @@ public static partial class UsageText
                 ? new ContextMeter(BarPieces(facts), window.Tokens, ContextHeadline(facts), SystemPromptSummary.BodyIndent)
                 : new FittedMarkup(indent + "[" + Theme.Body.ToMarkup() + "]" + Markup.Escape(ContextHeadline(facts)) + "[/]"),
             new ContextLegend(LegendParts(facts), SystemPromptSummary.BodyIndent),
-            new FittedMarkup(indent + Theme.DimMarkup(ContextReference(facts))),
-            new Text(" "),
         };
+        if (ContextReference(facts) is { } reference)
+        {
+            lines.Add(new FittedMarkup(indent + Theme.DimMarkup(reference)));
+        }
+
+        lines.Add(new Text(" "));
         var rows = ContextRows(facts);
-        int labels = Math.Min(LabelCap, rows.Select(r => TextCells.Width(r.Label) + (r.Sub ? SubIndent : 0)).DefaultIfEmpty(0).Max());
+        int labels = Math.Min(LabelCap, rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max());
         int values = rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max();
         bool bars = width >= RowBarMinWidth;
         long largest = rows.Where(r => r.Piece is not (ContextPiece.Free or ContextPiece.Over) && !r.Off).Select(r => r.Tokens).DefaultIfEmpty(0).Max();
@@ -816,7 +905,7 @@ public static partial class UsageText
         var stopRows = new List<ContextRow>();
         foreach (var row in rows)
         {
-            string label = CutToCells((row.Sub ? new string(' ', SubIndent) : "") + row.Label, labels);
+            string label = CutToCells(RowLabel(row), labels);
             var labelStyle = row.Off ? Theme.DimText : row.Sub ? Theme.Body : PieceStyle(row.Piece);
             var valueStyle = row.Off ? Theme.DimText : row.Piece == ContextPiece.Over ? new Style(Theme.Warn) : Theme.Body;
             var line = new StringBuilder(indent)
@@ -865,23 +954,23 @@ public static partial class UsageText
         ArgumentNullException.ThrowIfNull(facts);
         var parts = new List<(ContextPiece, string, string)>(6)
         {
-            (ContextPiece.Prompt, LegendPrompt, CompactNumber(facts.PromptTokens)),
-            (ContextPiece.Tools, LegendTools, CompactNumber(facts.ToolTokens)),
-            (ContextPiece.History, LegendHistory, CompactNumber(facts.HistoryTokens ?? 0)),
+            (ContextPiece.Prompt, LegendPrompt, CompactNumber(facts.Scaled(facts.PromptTokens))),
+            (ContextPiece.Tools, LegendTools, CompactNumber(facts.Scaled(facts.ToolTokens))),
+            (ContextPiece.History, LegendHistory, CompactNumber(facts.Scaled(facts.HistoryTokens ?? 0))),
         };
         if (facts.History is { } history)
         {
             if (history.Pictures > 0)
             {
-                parts.Add((ContextPiece.Pictures, LegendPictures, CompactNumber(history.PictureTokenCount)));
+                parts.Add((ContextPiece.Pictures, LegendPictures, CompactNumber(facts.Scaled(history.PictureTokenCount))));
             }
 
-            parts.Add((ContextPiece.Thinking, LegendThinking, CompactNumber(history.ThinkingTokens)));
+            parts.Add((ContextPiece.Thinking, LegendThinking, CompactNumber(facts.Scaled(history.ThinkingTokens))));
         }
 
         if (facts.Window is { } window)
         {
-            long free = window.Tokens - facts.Estimate;
+            long free = window.Tokens - facts.ShownEstimate;   // scaled with the pieces (2026-11-28)
             parts.Add(free >= 0 ? (ContextPiece.Free, LegendFree, CompactNumber(free)) : (ContextPiece.Over, LegendOver, CompactNumber(-free)));
         }
 

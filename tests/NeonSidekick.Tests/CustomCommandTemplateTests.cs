@@ -134,4 +134,25 @@ public class CustomCommandTemplateTests
         CustomCommandTemplate.Escape("already \\$1", out may);
         Assert.True(may);   // \\$1 still expands: the notice says it may read differently
     }
+
+    // ── LivePlaceholders and Unescape (2026-11-28, Item #14 of the /usage cleanup) ─────────────
+
+    [Fact]
+    public void LivePlaceholders_AreWhatExpandFills()
+    {
+        Assert.Equal(["$ARGUMENTS", "$1", "$name"], CustomCommandTemplate.LivePlaceholders("Do $ARGUMENTS, then $1 and $name; $ARGUMENTS again, $other stays.", ["name"]));
+        Assert.Empty(CustomCommandTemplate.LivePlaceholders("An escaped \\$1 is text.", []));
+        Assert.Equal(["$0"], CustomCommandTemplate.LivePlaceholders("Two slashes \\\\$0 still expand.", []));   // $0 the first word
+        Assert.Equal("Two slashes \\\\x still expand.", CustomCommandTemplate.Expand("Two slashes \\\\$0 still expand.", "x", []));
+    }
+
+    [Fact]
+    public void Unescape_UndoesEscape_AndLeavesTheRest()
+    {
+        const string text = "Send $1 and $ARGUMENTS and $ARGUMENTS[2] as written; $name and a \\ alone stay.";
+        Assert.Equal(text, CustomCommandTemplate.Unescape(CustomCommandTemplate.Escape(text, out bool may)));
+        Assert.False(may);
+        Assert.Equal("keep \\\\$1", CustomCommandTemplate.Unescape("keep \\\\$1"));
+        Assert.Equal("plain $1", CustomCommandTemplate.Unescape("plain \\$1"));
+    }
 }

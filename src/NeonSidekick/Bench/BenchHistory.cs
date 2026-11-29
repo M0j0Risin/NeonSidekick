@@ -122,20 +122,60 @@ public sealed class BenchHistory
                 runs.RemoveRange(0, runs.Count - MaxRuns);
             }
 
-            string tempPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
-            try
+            return Write(runs, out _);
+        }
+    }
+
+    /// <summary><see cref="Remove(Func{BenchRun, bool}, out string?)"/> without the reason.</summary>
+    public int? Remove(Func<BenchRun, bool> match) => Remove(match, out _);
+
+    /// <summary>
+    /// Deletes the saved runs <paramref name="match"/> picks (2026-11-28, Item #8 of the /usage cleanup, the user's ask: one run, a grid row,
+    /// all), the rest kept in order, through <see cref="Append"/>'s atomic write: the count removed, or null (logged, <paramref name="error"/>
+    /// the reason) when the file could not be written, the file as it was.
+    /// </summary>
+    /// <remarks>
+    /// It writes only when something matched (review 3, pass 6): <see cref="Load"/> reads an unreadable file as no runs, so a remove that
+    /// always wrote back would replace a damaged file with an empty one. With nothing matched the count is 0 and the file is untouched.
+    /// </remarks>
+    public int? Remove(Func<BenchRun, bool> match, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        error = null;
+        lock (_gate)
+        {
+            var runs = Load();
+            int removed = runs.RemoveAll(r => match(r));
+            if (removed == 0)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-                File.WriteAllText(tempPath, JsonSerializer.Serialize(new BenchHistoryFile { Runs = runs }, BenchJsonContext.Default.BenchHistoryFile));
-                File.Move(tempPath, _filePath, overwrite: true);
-                return true;
+                return 0;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                try { File.Delete(tempPath); } catch { /* best effort */ }
-                DiagnosticLog.Error(Category, $"Could not write {FileName}: {ex.Message}", ex);
-                return false;
-            }
+
+            return Write(runs, out error) ? removed : null;
+        }
+    }
+
+    /// <summary>Deletes every saved run (<see cref="Remove(Func{BenchRun, bool}, out string?)"/> of all).</summary>
+    public int? RemoveAll(out string? error) => Remove(_ => true, out error);
+
+    /// <summary>The file written as <paramref name="runs"/> through a temporary file and a move; false (logged, the reason out) when it couldn't be. Caller holds the lock.</summary>
+    private bool Write(List<BenchRun> runs, out string? error)
+    {
+        error = null;
+        string tempPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(new BenchHistoryFile { Runs = runs }, BenchJsonContext.Default.BenchHistoryFile));
+            File.Move(tempPath, _filePath, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(tempPath); } catch { /* best effort */ }
+            DiagnosticLog.Error(Category, $"Could not write {FileName}: {ex.Message}", ex);
+            error = ex.Message;
+            return false;
         }
     }
 

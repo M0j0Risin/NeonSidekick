@@ -449,4 +449,126 @@ public sealed partial class ChatScreenTests
         Assert.Contains("/triage  Triage it. · global", output);
         Assert.Equal("my draft", UserText(Assert.Single(_chat.Requests)));
     }
+
+    // ── Convert and clone as a skill (2026-11-28, Item #14 of the /usage cleanup) ─────────────
+
+    private void CommandsPane()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+    }
+
+    private string SkillFile(string name) => Path.Combine(_settings.SkillsView.ProfileSkills, name, NeonSidekick.Skills.SkillCatalog.FileName);
+
+    /// <summary>
+    /// Clone as skill (2026-11-28): <c>/frontend:component</c> becomes skill <c>frontend-component</c> with the description and body, no argument
+    /// hint and no <c>model:</c>; an escaped placeholder is plain text, a live one named on the caption; the command stays.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_CloneAsSkill_WritesTheSkill_AndTheCommandStays()
+    {
+        CommandsPane();
+        string path = WriteCustomCommand("frontend:component", "---\ndescription: make a component\nargument-hint: <name>\nmodel: opus\n---\nBuild $ARGUMENTS as a component; keep \\$1 literal.");
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // clone as skill
+            Key(Keys.Down), Key(Keys.Enter),   // Yes
+            Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string text = File.ReadAllText(SkillFile("frontend-component"));
+        Assert.Contains("name: frontend-component\n", text);
+        Assert.Contains("description: make a component\n", text);
+        Assert.Contains("Build $ARGUMENTS as a component; keep $1 literal.", text);
+        Assert.DoesNotContain("argument-hint", text);
+        Assert.DoesNotContain("model:", text);
+        Assert.True(File.Exists(path));
+        Assert.Contains(ConvertText.CloneCommandQuestion("/frontend:component", "frontend-component"), output);
+        Assert.Contains(ConvertText.PlaceholdersNote(["$ARGUMENTS"]), output);
+        Assert.Contains(ConvertText.CommandKeysNote(["model"]), output);
+        Assert.Contains(ConvertText.CommandClonedNotice("/frontend:component", "frontend-component", NeonSidekick.Skills.SkillScope.Profile), output);
+    }
+
+    /// <summary>Convert to skill: the skill written, then the command's file through the bin.</summary>
+    [Fact]
+    public async Task CustomCommand_ConvertToSkill_SendsTheFileToTheBin()
+    {
+        CommandsPane();
+        _settings.Update(d => d.FileDeletesToRecycleBin = true);
+        var bin = new FakeRecycleBin();
+        _recycleBin = bin;
+        string path = WriteCustomCommand("review", ReviewFile);
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(File.Exists(SkillFile("review")));
+        Assert.Equal(Path.GetFullPath(path), Assert.Single(bin.Moved));
+        Assert.False(File.Exists(path));
+        Assert.Contains(ConvertText.CommandConvertedNotice("/review", "review", NeonSidekick.Skills.SkillScope.Profile, NeonSidekick.Files.DeleteWay.Recycled), output);
+    }
+
+    /// <summary>With Agent skills off the two words still write the skill (the user's call), the line saying the model isn't offered it yet.</summary>
+    [Fact]
+    public async Task CustomCommand_CloneAsSkill_WithAgentSkillsOff_WritesIt_AndSaysSo()
+    {
+        CommandsPane();
+        _settings.Update(d => d.AgentSkills = false);
+        WriteCustomCommand("review", ReviewFile);
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(File.Exists(SkillFile("review")));
+        Assert.Contains(ConvertText.SkillsOffNote, output);
+    }
+
+    /// <summary>
+    /// A body over a skill's 64,000 characters (a command file may hold 64 KiB) is refused before any question, with nothing written. A blank
+    /// body never gets here: the list shows it as a Skipped row.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_CloneAsSkill_ABodyTooLongForASkill_IsRefused()
+    {
+        CommandsPane();
+        WriteCustomCommand("empty", "---\ndescription: a long one\n---\n" + new string('a', NeonSidekick.Skills.SkillEditor.MaxInstructionChars + 500) + "\n");
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ConvertText.TooLongCommandError("/empty"), output);
+        Assert.DoesNotContain(ConvertText.CloneCommandQuestion("/empty", "empty"), output);
+        Assert.False(File.Exists(SkillFile("empty")));
+    }
+
+    /// <summary>
+    /// The external root counts for the name by External skills alone (2026-11-28): with Agent skills off and an external <c>review</c>, clone as
+    /// skill on <c>/review</c> asks for another name, and Esc there writes nothing.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_CloneAsSkill_AnExternalSkillsName_AsksForAnother()
+    {
+        CommandsPane();
+        _settings.Update(d => { d.AgentSkills = false; d.ExternalSkills = true; });
+        string external = Path.Combine(_dir, "agents-skills", "review");
+        Directory.CreateDirectory(external);
+        File.WriteAllText(Path.Combine(external, NeonSidekick.Skills.SkillCatalog.FileName), "---\nname: review\ndescription: d\n---\n\nbody\n");
+        WriteCustomCommand("review", ReviewFile);
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ConvertText.SkillNameTakenError("review", NeonSidekick.Skills.SkillScope.External), output);
+        Assert.False(File.Exists(SkillFile("review")));
+    }
 }

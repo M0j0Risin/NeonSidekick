@@ -44,7 +44,7 @@ internal sealed partial class SettingsMenu
     public static readonly string SqlWizardTimeoutQuestion =
         "Seconds a connect may take, 1 to " + Invariant(SqlConnectionConfig.MaxConnectTimeoutSeconds) + "; empty for " + Invariant(SqlConnectionConfig.DefaultConnectTimeoutSeconds) + ".";
     public const string SqlWizardDescriptionQuestion = "What the database holds, in your words (optional): the model reads it to pick a connection.";
-    public const string SqlWizardSummaryCaption = "Check the connection: Test tries it without saving; Enter on a row below changes it.";
+    public const string SqlWizardSummaryCaption = "Test tries the connection without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
 
     /// <summary>
     /// The sign-in picks, <see cref="SqlConnectionConfig.SqlAuth"/> / <c>windows</c> / <c>runas</c> in that order (<see cref="SqlWizardAuthWords"/>).

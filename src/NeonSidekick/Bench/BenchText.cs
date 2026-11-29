@@ -13,7 +13,7 @@ public static class BenchText
     public const string LogCategory = "Bench";
 
     /// <summary>The argument words, as the usage names them.</summary>
-    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> — /bench alone lists the tests";
+    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> — /bench alone lists the tests; /bench forget deletes saved runs";
 
     /// <summary>The reason on a structured-output test skipped over the Anthropic API.</summary>
     public const string SkippedOnClaudeApi = "skipped: the Anthropic API takes no response_format";
@@ -400,8 +400,179 @@ public static class BenchText
         return md.ToString();
     }
 
-    /// <summary>Between a model and its reasoning level, in the listing's head and the Bench tab's grid rows (2026-11-27).</summary>
+    /// <summary>Between a model and its reasoning level, in the listing's head (2026-11-27; the Bench tab's grid rows until 2026-11-28).</summary>
     public const string LevelSeparator = " · ";
+
+    // ── Deleting saved runs (2026-11-28, Item #8 of the /usage cleanup, the user's ask) ─────────────────────────────────────────────────
+
+    /// <summary>The word <c>/bench forget</c> takes; not a test id, so no clash. Pinned.</summary>
+    public const string ForgetWord = "forget";
+
+    /// <summary><c>/bench forget all</c>: every saved run.</summary>
+    public const string ForgetAllWord = "all";
+
+    /// <summary><c>/bench forget last</c>: the newest run.</summary>
+    public const string ForgetLastWord = "last";
+
+    /// <summary>
+    /// The level word for runs saved with no level (review 2, pass 3): the grid shows them <c>—</c>, which can't be typed, so <c>-</c>; a pasted
+    /// <c>—</c> is taken too. <c>none</c> is the reasoning level none, another row.
+    /// </summary>
+    public const string NoLevelWord = "-";
+
+    /// <summary>Whether <paramref name="args"/> starts with <see cref="ForgetWord"/> (alone or with words after it), in any case.</summary>
+    public static bool IsForgetWord(string args)
+    {
+        string first = (args ?? "").Trim().Split(' ', 2)[0];
+        return string.Equals(first, ForgetWord, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The words after <see cref="ForgetWord"/>, trimmed.</summary>
+    public static string ForgetRest(string args)
+    {
+        string[] parts = (args ?? "").Trim().Split(' ', 2);
+        return parts.Length > 1 ? parts[1].Trim() : "";
+    }
+
+    /// <summary>The forms, for a bare <c>/bench forget</c>. Pinned.</summary>
+    public const string ForgetHelp = "Usage: /bench forget all | last | <model> [<level>] — a level is none, low, medium, high, xhigh, default, or - for runs saved without one";
+
+    /// <summary>Whether <paramref name="word"/> is a level a run is saved with: a reasoning level, <see cref="ReasoningDefault"/>, or the no-level word (<c>-</c> or <c>—</c>).</summary>
+    public static bool IsLevelWord(string word) =>
+        Llm.ReasoningLevel.Levels.Contains(word, StringComparer.OrdinalIgnoreCase)
+        || string.Equals(word, ReasoningDefault, StringComparison.OrdinalIgnoreCase)
+        || word is NoLevelWord or "—";
+
+    /// <summary>
+    /// What <c>/bench forget &lt;words&gt;</c> picks over <paramref name="runs"/> (oldest first), pure: <c>all</c>, <c>last</c> (the newest), or a
+    /// model's runs, at one level when the last of two words is a level word (<see cref="IsLevelWord"/>; model ids hold no spaces), at every
+    /// level otherwise. The runs it would delete; empty for a miss.
+    /// </summary>
+    public static IReadOnlyList<BenchRun> ForgetMatches(string words, IReadOnlyList<BenchRun> runs)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        string text = (words ?? "").Trim();
+        if (runs.Count == 0 || text.Length == 0)
+        {
+            return [];
+        }
+
+        if (string.Equals(text, ForgetAllWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return runs;
+        }
+
+        if (string.Equals(text, ForgetLastWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return [runs.MaxBy(r => r.At)!];
+        }
+
+        var (model, level, anyLevel) = ForgetTarget(text);
+        return [.. runs.Where(r => anyLevel ? r.Model.Equals(model, StringComparison.OrdinalIgnoreCase) : BenchGrid.SameRow(r, model, level))];
+    }
+
+    /// <summary>A model form's model and level: the level null for <see cref="NoLevelWord"/>, <c>anyLevel</c> when none was given.</summary>
+    internal static (string Model, string? Level, bool AnyLevel) ForgetTarget(string text)
+    {
+        string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 2 && IsLevelWord(words[1]))
+        {
+            string? level = words[1] is NoLevelWord or "—" ? null : words[1];
+            return (words[0], level, false);
+        }
+
+        return (text, null, true);
+    }
+
+    /// <summary>Whether a forget's words are <see cref="ForgetAllWord"/>: its line says "all".</summary>
+    public static bool IsForgetAll(string words) => string.Equals((words ?? "").Trim(), ForgetAllWord, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The question a typed forget asks for <paramref name="picked"/> (<see cref="ForgetMatches"/>'s): all's, the one run's for <c>last</c>,
+    /// else the model's (as saved), at its level or none named.
+    /// </summary>
+    public static string ForgetQuestion(string words, IReadOnlyList<BenchRun> picked)
+    {
+        ArgumentNullException.ThrowIfNull(picked);
+        string text = (words ?? "").Trim();
+        if (IsForgetAll(text))
+        {
+            return DeleteAllQuestion(picked.Count);
+        }
+
+        if (string.Equals(text, ForgetLastWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return DeleteRunQuestion(picked[0]);
+        }
+
+        var (_, level, anyLevel) = ForgetTarget(text);
+        return DeleteRowQuestion(picked.Count, picked[0].Model, level, anyLevel);
+    }
+
+    /// <summary>
+    /// What <see cref="BenchHistory.Remove(Func{BenchRun, bool}, out string?)"/> deletes for <paramref name="picked"/>: the runs of the same time and
+    /// model (ignoring case), since the file is read again inside the remove.
+    /// </summary>
+    public static Func<BenchRun, bool> Picks(IReadOnlyList<BenchRun> picked)
+    {
+        ArgumentNullException.ThrowIfNull(picked);
+        var keys = picked.Select(r => (r.At, r.Model.ToUpperInvariant())).ToHashSet();
+        return run => keys.Contains((run.At, run.Model.ToUpperInvariant()));
+    }
+
+    /// <summary>The note beside a model or a level in <c>/bench forget</c>'s argument list: <c>3 saved runs</c>.</summary>
+    public static string SavedRunsNote(int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} saved {(count == 1 ? "run" : "runs")}");
+
+    /// <summary>A level as the lines name it: <c>at medium</c>, or <c>with no level</c> for runs saved without one.</summary>
+    private static string AtLevel(string? level) => level is null ? "with no level" : "at " + level;
+
+    /// <summary>
+    /// The question for a grid row's runs (and <c>/bench forget &lt;model&gt; &lt;level&gt;</c>): <c>Delete the 6 saved runs of qwen at medium?</c>,
+    /// the model in full; <c>the saved run</c> for one. <paramref name="anyLevel"/> (a model alone) names no level.
+    /// </summary>
+    public static string DeleteRowQuestion(int count, string model, string? level, bool anyLevel = false) =>
+        "Delete " + (count == 1 ? "the saved run" : string.Create(CultureInfo.InvariantCulture, $"the {count} saved runs")) + " of " + model
+        + (anyLevel ? "" : " " + AtLevel(level)) + "?";
+
+    /// <summary>The question for one run: <c>Delete the run of 2026-11-27 14:57 (qwen, medium, all)?</c> (no level, no level part).</summary>
+    public static string DeleteRunQuestion(BenchRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        string when = run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        string level = run.Reasoning is { Length: > 0 } r ? ", " + r : "";
+        return "Delete the run of " + when + " (" + run.Model + level + ", " + BenchGrid.WhatRan(run) + ")?";
+    }
+
+    /// <summary>The question for every run: <c>Delete all 28 saved bench runs?</c> (<c>the saved bench run</c> for one).</summary>
+    public static string DeleteAllQuestion(int count) =>
+        count == 1 ? "Delete the saved bench run?" : string.Create(CultureInfo.InvariantCulture, $"Delete all {count} saved bench runs?");
+
+    /// <summary>After a delete: <c>Deleted 6 saved bench runs.</c>, <c>Deleted 1 saved bench run.</c>, or <c>Deleted all 28 saved bench runs.</c></summary>
+    public static string Deleted(int count, bool all = false) =>
+        string.Create(CultureInfo.InvariantCulture, $"Deleted {(all && count > 1 ? "all " : "")}{count} saved bench {(count == 1 ? "run" : "runs")}.");
+
+    /// <summary>A forget that matches nothing. Pinned.</summary>
+    public static string NoneMatch(string words) => "No saved bench runs match \"" + words + "\".";
+
+    /// <summary>A forget with nothing saved (or an unreadable file, read as none). Pinned.</summary>
+    public const string NoneSaved = "No saved bench runs.";
+
+    /// <summary>A delete whose write failed: the file is as it was.</summary>
+    public static string DeleteFailed(string? reason) => "Couldn't delete the bench runs: " + (string.IsNullOrWhiteSpace(reason) ? "see the log" : reason.TrimEnd('.')) + ".";
+
+    /// <summary>A delete from the Bench tab while <c>/bench</c> runs (it appends to the same file). Pinned.</summary>
+    public const string NotWhileRunning = "Not while a bench run is going.";
+
+    /// <summary><c>/bench forget</c>'s argument note beside the word.</summary>
+    public const string ForgetNote = "delete saved runs";
+
+    /// <summary>The notes beside <c>all</c>, <c>last</c> and <c>-</c> after <c>/bench forget </c>.</summary>
+    public const string ForgetAllNote = "every saved run";
+
+    public const string ForgetLastNote = "the newest run";
+
+    public const string NoLevelNote = "the runs saved without a level";
 
     private static string Seconds(double seconds) => seconds.ToString(seconds < 10 ? "0.0" : "0", CultureInfo.InvariantCulture) + " s";
 

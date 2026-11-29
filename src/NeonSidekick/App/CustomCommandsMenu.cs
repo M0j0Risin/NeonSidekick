@@ -38,10 +38,10 @@ internal sealed record CommandsRow(string Markup, CommandsRowKind Kind, CustomCo
 /// another profile), rename, edit, delete. A Shadowed row: rename, edit, delete, and move to another profile for a global one the profile's
 /// hides; a Skipped row: edit, delete. Acts run under a reply too: no turn reads the files. No pane: <see cref="CustomCommandText.Lines"/>.</para>
 /// </summary>
-internal sealed class CustomCommandsMenu
+internal sealed partial class CustomCommandsMenu
 {
     /// <summary>The list's hint (≤119 cells). Pinned.</summary>
-    public const string Keys = "Enter = use, move, copy, rename, edit, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+    public const string Keys = "Enter = use, move, copy, rename, edit, convert, clone, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // convert, clone since 2026-11-28
 
     /// <summary>The sub-tabs' titles: all, profile, global.</summary>
     public static readonly IReadOnlyList<string> SubTitles = [SkillsText.AllSubTitle, CustomCommandText.ScopeName(CustomCommandScope.Profile), CustomCommandText.ScopeName(CustomCommandScope.Global)];
@@ -66,8 +66,17 @@ internal sealed class CustomCommandsMenu
     /// <param name="input">The line a name is typed on, under the page.</param>
     /// <param name="openFile">Opens a file in the user's editor (the screen's seam).</param>
     /// <param name="bin">The bin a delete goes to, or null to delete for good (<c>File deletes to Recycle bin</c>).</param>
-    public CustomCommandsMenu(Func<CustomCommandScan> scan, Func<CustomCommandRoots> roots, AppSettings settings, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<IRecycleBin?> bin)
+    /// <param name="skillRoots">The skills' roots (2026-11-28, Item #14 of the /usage cleanup): a command's page offers convert and clone as a skill. Null = neither word.</param>
+    /// <param name="records">The skill records: a skill made here records its creation, by the user.</param>
+    /// <param name="skillsOn">Whether <c>Agent skills</c> is on: off, the line says the model isn't offered the new skill yet.</param>
+    /// <param name="externalSkills">Whether the external root counts for a name (<c>External skills</c> alone, so a skill written while skills are off can't clash later).</param>
+    public CustomCommandsMenu(Func<CustomCommandScan> scan, Func<CustomCommandRoots> roots, AppSettings settings, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<IRecycleBin?> bin,
+        Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null)
     {
+        _skillRoots = skillRoots;
+        _records = records;
+        _skillsOn = skillsOn;
+        _externalSkills = externalSkills;
         _scan = scan ?? throw new ArgumentNullException(nameof(scan));
         _roots = roots ?? throw new ArgumentNullException(nameof(roots));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -213,9 +222,9 @@ internal sealed class CustomCommandsMenu
 
     /// <summary>
     /// Shows the list until Esc (null) or a <c>use</c> (the word and a space for the draft line, the pane closed). The facts are read on open
-    /// and after every act.
+    /// and after every act. <paramref name="reply"/> (2026-11-28, Item #14): the reply under the pane, which refuses the two acts that write a skill.
     /// </summary>
-    public async Task<string?> ShowAsync(CancellationToken cancellationToken)
+    public async Task<string?> ShowAsync(CancellationToken cancellationToken, ReplyRun reply = default)
     {
         var scan = _scan();
         if (!_pane.Enabled)
@@ -265,7 +274,7 @@ internal sealed class CustomCommandsMenu
                         break;
                     case CommandsRowKind.Command:
                     {
-                        var (use, did) = await CommandPageAsync(row.Command!, cancellationToken).ConfigureAwait(false);
+                        var (use, did) = await CommandPageAsync(row.Command!, reply, cancellationToken).ConfigureAwait(false);
                         if (use is not null)
                         {
                             return use;
@@ -297,14 +306,22 @@ internal sealed class CustomCommandsMenu
         }
     }
 
-    // A command's page: use, move, copy, rename, edit, delete. The word to use, or whether the files changed.
-    private async Task<(string? Use, bool Changed)> CommandPageAsync(CustomCommand command, CancellationToken cancellationToken)
+    // A command's page: use; move, copy, rename, edit; convert to skill, clone as skill (2026-11-28, with the skill seams); delete. The word to
+    // use, or whether the files changed.
+    private async Task<(string? Use, bool Changed)> CommandPageAsync(CustomCommand command, ReplyRun reply, CancellationToken cancellationToken)
     {
-        string[] words = [CustomCommandText.UseWord, CustomCommandText.MoveWord, CustomCommandText.CopyWord, CustomCommandText.RenameWord, CustomCommandText.EditWord, CustomCommandText.DeleteWord];
-        // Rules between use, the file's changes and delete (2026-11-24, the user's ask); the pick maps back to the word.
-        var ruled = RuledRows.Of([[Markup.Escape(words[0])], words[1..5].Select(Markup.Escape).ToList(), [Markup.Escape(words[5])]]);
+        // Rules between use, the file's changes, the conversions and delete (2026-11-24, the user's ask); the pick maps back to the word.
+        List<IReadOnlyList<string>> groups = [[CustomCommandText.UseWord], [CustomCommandText.MoveWord, CustomCommandText.CopyWord, CustomCommandText.RenameWord, CustomCommandText.EditWord]];
+        if (_skillRoots is not null)
+        {
+            groups.Add([ConvertText.ConvertToSkillWord, ConvertText.CloneAsSkillWord]);
+        }
+
+        groups.Add([CustomCommandText.DeleteWord]);
+        var words = groups.SelectMany(g => g).ToList();
+        var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(Markup.Escape).ToList()).ToList());
         var page = new MenuPage(CustomCommandText.PageTitle(command.Word), ruled.Rows, SettingsMenu.PickKeys) { Caption = command.Description, Headings = ruled.Headings };
-        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: var row } || ruled.ItemOf(row) is var item && (item < 0 || item >= words.Length))
+        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: var row } || ruled.ItemOf(row) is var item && (item < 0 || item >= words.Count))
         {
             return (null, false);
         }
@@ -316,6 +333,8 @@ internal sealed class CustomCommandsMenu
             CustomCommandText.CopyWord => (null, await CopyAsync(command, cancellationToken).ConfigureAwait(false)),
             CustomCommandText.RenameWord => (null, await RenameAsync(page, row, command.FilePath, command.Scope, command.Name, cancellationToken).ConfigureAwait(false)),
             CustomCommandText.EditWord => (null, Edit(command.FilePath)),
+            ConvertText.ConvertToSkillWord => (null, await ToSkillAsync(command, convert: true, page, row, reply, cancellationToken).ConfigureAwait(false)),
+            ConvertText.CloneAsSkillWord => (null, await ToSkillAsync(command, convert: false, page, row, reply, cancellationToken).ConfigureAwait(false)),
             _ => (null, await DeleteAsync(command.FilePath, command.Scope, command.Word, cancellationToken).ConfigureAwait(false)),
         };
     }
@@ -655,9 +674,10 @@ internal sealed class CustomCommandsMenu
     // A Skipped row's file as shown: its path under its folder, cleaned.
     private string Shown(CustomCommandProblem problem) => DiffView.Clean(CustomCommandText.ShownPath(_roots(), problem.Scope, problem.FilePath));
 
-    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken)
+    // The caption (2026-11-28, Item #14): notes under the question, one sentence each.
+    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken, string? caption = null)
     {
-        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys };
+        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys, Caption = caption, CaptionGrows = caption is not null };
         var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
         return picked is { Row: 1 };
     }

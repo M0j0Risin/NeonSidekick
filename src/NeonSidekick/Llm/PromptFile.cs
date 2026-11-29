@@ -76,6 +76,12 @@ public abstract class PromptFile
     /// <summary>The name of the file in play (<c>persona.md</c>; for <see cref="ProjectFile"/> whichever of its two).</summary>
     public string CurrentFileName => Path.GetFileName(FilePath);
 
+    /// <summary>
+    /// The raw length of the last read when <see cref="Read"/> cut it to the cap, null when it wasn't cut or nothing was read (2026-11-28,
+    /// Item #18 of the /usage cleanup: the Project tab says so; until then only the log knew). From the same read as the text.
+    /// </summary>
+    public int? TruncatedFrom { get; private set; }
+
     /// <summary>Whether the last <see cref="Read"/> returned text (the file is present and not blank).</summary>
     public bool IsActive => _cached is not null;
 
@@ -176,6 +182,7 @@ public abstract class PromptFile
             _warnedUnreadable = false;
 
             string text = Normalize(raw, _maxLength, out bool truncated);
+            TruncatedFrom = truncated ? raw.Length : null;
             if (!truncated)
             {
                 _warnedTruncated = false;
@@ -272,6 +279,7 @@ public abstract class PromptFile
 
     private void Forget()
     {
+        TruncatedFrom = null;
         _cached = null;
         _lastLength = -1;
         _lastWriteUtc = default;

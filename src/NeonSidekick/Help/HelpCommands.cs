@@ -60,6 +60,7 @@ public static class HelpCommands
         new("/bench",
         [
             new("/bench [<id>|reasoning|structured|long|all]", "Run benchmark tests against the connected model and save the results: one test by its id, a group (`reasoning`, `structured`, or `long` for the needle and multi-hop tests; saturation is in none) or `all`. A run ends with a table by group, its time and what changed since the model's last run at the same reasoning level. `/usage bench` shows the saved runs. Alone, it lists the tests with their last verdicts at the current reasoning level. The ids are `grid`, `rule`, `mind`, `sycophancy`, `json`, `state`, `needle`, `multihop` and `saturation`."),
+            new("/bench forget all|last|<model> [<level>]", "Delete saved runs: all of them, the newest, or one model's runs, at one level when it's given (`-` is the level for runs saved without one). It asks first, except headless. Del on `/usage bench`'s rows does the same."),
         ]),
         new("/botchat",
         [
@@ -132,7 +133,7 @@ public static class HelpCommands
         ]),
         new("/commands",
         [
-            new("/commands", "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit and delete. Type to filter. Works while a reply runs."),
+            new("/commands", "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill and delete (a convert sends the file to the bin, after a yes). Type to filter. Works while a reply runs."),
             new("/commands new <name> [--global]", "Write a new command from the template into the profile's `commands` folder (`--global`: the home's, every profile's) and open it in your editor. A built-in's name, or one the folder has, is refused."),
             new("/commands save <name> [--global]", "Save the last message you typed in this conversation as a command, its pictures left out; `/<name>` then sends it again. A custom command's or the app's own message is refused: copy that command on `/commands` instead. During a reply, it saves the message that reply answers, at once."),
         ]),
@@ -242,7 +243,7 @@ public static class HelpCommands
         ]),
         new("/learn",
         [
-            new("/learn [<note>]", "Write or improve a skill in the background from the last turn, a note steering what to keep; under *Reflection mode* `update-only` it only improves an existing skill. Needs *Agent skills* and *LLM offer tools* on."),
+            new("/learn [<note>]", "Write or improve a skill in the background from the last turn, a note steering what to keep; under *Reflection writes* `update-only` it only improves an existing skill. Needs *Agent skills* and *LLM offer tools* on."),
             new("/learn sessions [<n>|<search>]", "Do the same from stored sessions: the newest 5, the newest n (1–20), or those a search finds."),
         ]),
         new("/log",
@@ -517,7 +518,7 @@ public static class HelpCommands
         ]),
         new("/skills",
         [
-            new("/skills", "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model, a reflection or an update until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes."),
+            new("/skills", "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (a convert sends the skill to the bin; one installed with `/skills add` is only cloned), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model, a reflection or an update until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes."),
             new("/skills add <source> [--global|--profile]", "Install an Agent Skill from the web after a preview: search words, `owner/repo[/skill]`, a GitHub URL (the repository, a `/tree/…` folder or a `SKILL.md`) or a `.zip` URL. A pane asks where it goes (the cursor on Cancel); `--global` and the global choice only while *Global skills* is on. Refused while a reply runs."),
             new("/skills purge list|commit <age>", "List the skills unused for that long (`list`; `30` days, `12h`, `90m`), deleting nothing, or delete them, folder and record, after a yes that lists them (`commit`)."),
         ]),
@@ -596,11 +597,11 @@ public static class HelpCommands
         ]),
         new("/usage",
         [
-            new("/usage", "Open the Context tab: what fills the window, with Space and Enter on its rows, then the replies' trend, the token table and records; a `~` marks an estimate (*LLM reasoning estimate*). Its other tabs show the system prompt, the tools, the skills and the Bench, and `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
-            new("/usage context", "Open the same tab as `/usage`: what fills the context window (the system prompt, each tool group, the history, pictures and thinking), each group's share of it."),
+            new("/usage", "Open the Context tab: what fills the window, with Space and Enter on its rows, then the replies' trend, the token table and records; a `~` marks an estimate (*LLM reasoning estimate*). Its Bench tab shows each model's results, and its Automata tab holds the prompt, the tools, the skills, the memory and the project notes; `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
+            new("/usage context", "Open the same tab as `/usage`: what fills the context window (the system prompt, each tool group, the history, pictures and thinking), each row's share of it. Enter on a group lists its tools under it, Space switches one; the groups switched off sit under one Off row. Space on Thinking switches *LLM preserve thinking*, Enter opens its page."),
             new("/usage bench", "Open it on the Bench tab (`models` also works): each model in use (turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed, from the saved sessions), its latest `/bench` verdict per test at each reasoning level, your setup marked, and the recent runs. Turns a command answered (`/cmd`, `/advisor`, `/claude`) are left out."),
             new("/usage sysprompt [conversation] [to=<path>]", "Write the system message and every tool offered to `neon-sysprompt-<timestamp>.md` in the working folder, or at `to=` (a file or a folder in it), never over a file. With `conversation`, this conversation's messages too (pictures as placeholders): mind it before a commit."),
-            new("/usage prompt|tools|skills", "Open it on the Prompt tab (the system message the next turn sends, apart from the skills block: persona, rules, project notes, memory, plan mode and the voice directive), the Tools tab (each tool it offers, grouped) or the Skills tab (the skills block's directive, then each skill it offers with its scope, description and `SKILL.md` file, or why the skills are off)."),
+            new("/usage automata|prompt|tools|skills|memory|project", "Open it on the Automata tab, on that sub-tab (Prompt for `automata`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/project-init` drafts one)."),
         ]),
         new("/vault",
         [

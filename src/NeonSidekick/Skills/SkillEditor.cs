@@ -89,6 +89,9 @@ public sealed record SkillEditResult(SkillEditOutcome Outcome, string Name, Skil
     /// </summary>
     public string? Previous { get; init; }
 
+    /// <summary>How <see cref="SkillEditor.Recycle"/> removed the folder (2026-11-28, Item #14 of the /usage cleanup): the bin, or for good.</summary>
+    public Files.DeleteWay Way { get; init; }
+
     /// <summary>Whether the file the write replaced was there before it (false for a create, a new supporting file).</summary>
     public bool Existed { get; init; }
 }
@@ -1082,6 +1085,52 @@ public static class SkillEditor
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(skill);
+        if (DeleteRefusal(roots, skill) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            Directory.Delete(skill.Directory, recursive: true);
+            return new SkillEditResult(SkillEditOutcome.Deleted, skill.Name, skill.Scope);
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            return new SkillEditResult(SkillEditOutcome.Failed, skill.Name, skill.Scope, Detail: ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// A skill converted to a command (2026-11-28, Item #14 of the /usage cleanup, the user's pick: the original to the bin): <see cref="Delete"/>'s
+    /// refusals, then the folder through <see cref="Files.FileDeletes.Remove"/> — the bin when one is given, for good on a drive with none, and a bin
+    /// that refuses deletes nothing (<see cref="SkillEditOutcome.Failed"/> with its sentence). The way rides <see cref="SkillEditResult.Way"/>.
+    /// </summary>
+    public static SkillEditResult Recycle(SkillRoots roots, Skill skill, Files.IRecycleBin? bin)
+    {
+        ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(skill);
+        if (DeleteRefusal(roots, skill) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            bool link = (new DirectoryInfo(skill.Directory).Attributes & FileAttributes.ReparsePoint) != 0;
+            var way = Files.FileDeletes.Remove(Path.GetFullPath(skill.Directory), isDirectory: true, isLink: link, bin);
+            return new SkillEditResult(SkillEditOutcome.Deleted, skill.Name, skill.Scope) { Way = way };
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            return new SkillEditResult(SkillEditOutcome.Failed, skill.Name, skill.Scope, Detail: ex.Message);
+        }
+    }
+
+    // What refuses a delete before anything is touched (shared by Delete and Recycle since 2026-11-28): a read-only scope, a hidden global, the lock,
+    // a folder not right under its root or without its SKILL.md.
+    private static SkillEditResult? DeleteRefusal(SkillRoots roots, Skill skill)
+    {
         if (SkillScopes.IsReadOnly(skill.Scope))
         {
             return new SkillEditResult(SkillEditOutcome.ExternalReadOnly, skill.Name, skill.Scope);
@@ -1098,20 +1147,7 @@ public static class SkillEditor
             return new SkillEditResult(SkillEditOutcome.Locked, skill.Name, skill.Scope);
         }
 
-        if (!IsUnderItsRoot(roots, skill))
-        {
-            return new SkillEditResult(SkillEditOutcome.Missing, skill.Name, skill.Scope);
-        }
-
-        try
-        {
-            Directory.Delete(skill.Directory, recursive: true);
-            return new SkillEditResult(SkillEditOutcome.Deleted, skill.Name, skill.Scope);
-        }
-        catch (Exception ex) when (IsFileFailure(ex))
-        {
-            return new SkillEditResult(SkillEditOutcome.Failed, skill.Name, skill.Scope, Detail: ex.Message);
-        }
+        return !IsUnderItsRoot(roots, skill) ? new SkillEditResult(SkillEditOutcome.Missing, skill.Name, skill.Scope) : null;
     }
 
     /// <summary>

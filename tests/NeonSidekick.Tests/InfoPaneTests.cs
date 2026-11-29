@@ -1396,6 +1396,27 @@ public class InfoPaneTests : IDisposable
             },
         };
 
+    /// <summary>A tab's StopKeys (2026-11-28, Item #3 of the /usage cleanup) build the hint around the cursor's stop's keys; without them, the fixed hint.</summary>
+    [Fact]
+    public async Task AStopsTabsKeys_ReachTheHint_ForTheCursorsStop()
+    {
+        _console.Profile.Width = 140;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var told = new List<(int, InfoStopKey)>();
+        input.Push(Keys.Down, Keys.Escape);
+
+        var info = new InfoPane(pane, keys);
+        var tab = StopsTab(told) with { StopKeys = stop => stop == 0 ? "Enter = first" : "Space = second" };
+        await info.ShowAsync("/usage", [tab], 0, CancellationToken.None);
+
+        Assert.Contains(InfoPane.StopsHint("Enter = first", tabs: false), Output);
+        Assert.Contains(InfoPane.StopsHint("Space = second", tabs: false), Output);
+        Assert.DoesNotContain(InfoPane.StopsHintText, Output);
+        Assert.Equal("↑/↓ = move · PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close", InfoPane.StopsHint(""));
+    }
+
     [Fact]
     public async Task AStopsTab_TheArrowsMoveTheCursor_SpaceAndEnterReachIt_EnterCloses()
     {
@@ -1410,7 +1431,7 @@ public class InfoPaneTests : IDisposable
         await info.ShowAsync("/usage", [StopsTab(told)], 0, CancellationToken.None);
 
         Assert.Equal([(1, InfoStopKey.Space), (2, InfoStopKey.Enter)], told);
-        Assert.Equal((2, InfoStopKey.Enter), info.ChosenStop);
+        Assert.Equal((0, 2, InfoStopKey.Enter), info.ChosenStop);   // the tab too (2026-11-28)
         Assert.Equal(2, info.LastStop);
         Assert.Contains(InfoPane.StopPointer + "row1", Output);   // the first stop at the open
         Assert.Contains(InfoPane.StopPointer + "row3", Output);
@@ -1449,7 +1470,7 @@ public class InfoPaneTests : IDisposable
         await info.ShowAsync("/usage", [StopsTab(told)], 0, CancellationToken.None);
 
         Assert.Equal([(1, InfoStopKey.Enter)], told);
-        Assert.Equal((1, InfoStopKey.Enter), info.ChosenStop);
+        Assert.Equal((0, 1, InfoStopKey.Enter), info.ChosenStop);
         Assert.Contains(InfoPane.StopPointer + "row2", Output);
     }
 
@@ -1511,5 +1532,220 @@ public class InfoPaneTests : IDisposable
 
         Assert.Equal([(1, InfoStopKey.Space)], told);
         Assert.Contains(InfoPane.StopPointer + "line150", Output);
+    }
+
+    // ── A stop's result and a tab's button (2026-11-28, Item #1 of the /usage cleanup) ───────────────────────────────────────────────
+
+    [Fact]
+    public async Task AStopsResult_StayAt_MovesTheCursor_ThePaneStaying()
+    {
+        _console.Profile.Width = 140;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        input.Push(Keys.Char(' '), Keys.Escape);
+        var tab = new InfoTab("Rows", () => new Text("  head\n  row1\n  row2\n  row3\n  tail"))
+        {
+            Stops = () => [1, 2, 3],
+            StopKey = (stop, key) => Task.FromResult(InfoStopResult.StayAt(2)),
+        };
+
+        var info = new InfoPane(pane, keys);
+        await info.ShowAsync("/usage", [tab], 0, CancellationToken.None);
+
+        Assert.Null(info.ChosenStop);
+        Assert.Equal(2, info.LastStop);
+        Assert.Contains(InfoPane.StopPointer + "row3", Output);
+    }
+
+    [Fact]
+    public async Task AStopsResult_ShowTab_SwitchesTabs_ScrolledToTheLineThatStartsWithIt()
+    {
+        _console.Profile.Width = 60;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        input.Push(Keys.Enter, Keys.Escape);
+        var rows = new InfoTab("Rows", () => new Text("  head\n  row1\n  tail"))
+        {
+            Stops = () => [1],
+            StopKey = (stop, key) => Task.FromResult(InfoStopResult.ShowTab(1, "── Forty")),
+        };
+        string tall = string.Join('\n', Enumerable.Range(1, 60).Select(i => i == 40 ? "── Forty ── its note" : i == 41 ? "── Forty-one" : "line " + i));
+
+        var info = new InfoPane(pane, keys);
+        await info.ShowAsync("/usage", [rows, Tab("Tall", tall)], 0, CancellationToken.None);
+
+        Assert.Equal(1, info.LastTab);
+        int shown = Output.LastIndexOf("── Forty ── its note", StringComparison.Ordinal);
+        Assert.True(shown > 0);
+        Assert.NotEqual("line 39", Output[..shown].Split('\n')[^2].Trim());   // the heading the top line, not under the line before it
+    }
+
+    [Fact]
+    public async Task ATabsButton_ShowsWhileItSaysSo_ItsKeyAndItsClickPressIt()
+    {
+        _console.Profile.Width = 60;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        int presses = 0;
+        bool shown = true;
+        var tab = new InfoTab("One", () => new Text("first"))
+        {
+            Button = new InfoButton("⊟ all", new InfoKey('-'), () => shown, stop =>
+            {
+                presses++;
+                shown = presses < 2;
+                return InfoStopResult.Stay;
+            }),
+        };
+        int column = InfoPane.TabStripLayout(InfoPane.Title, ["One", "Two", "⊟ all"], 60).Places[2].Column;
+        input.Push(Keys.Char('-'));            // the key
+        input.PushClick(column + 1, 100);      // the click
+        input.Push(Keys.Char('-'));            // hidden now: the find's
+        input.Push(Keys.Escape, Keys.Escape);
+
+        await new InfoPane(pane, keys).ShowAsync(InfoPane.Title, [tab, Tab("Two", "second")], 0, CancellationToken.None);
+
+        Assert.Equal(2, presses);
+        Assert.Contains("⊟ all", Output);
+        Assert.Contains(InfoPane.FindHint("-", 0, 0), Output);
+    }
+
+    [Fact]
+    public void AShiftedButtonKey_MatchesOnlyWithItsModifiers()
+    {
+        var shiftDel = new InfoKey(null, ConsoleKey.Delete, ConsoleModifiers.Shift);
+        Assert.True(shiftDel.Matches(new ConsoleKeyInfo('\0', ConsoleKey.Delete, true, false, false)));
+        Assert.False(shiftDel.Matches(new ConsoleKeyInfo('\0', ConsoleKey.Delete, false, false, false)));
+        Assert.True(new InfoKey('-').Matches(new ConsoleKeyInfo('-', ConsoleKey.OemMinus, false, false, false)));
+    }
+
+    // ── The status line under the strip (2026-11-28, Item #5 of the /usage cleanup) ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A status written while a stop's handler awaits is drawn before the handler returns, in its kind's glyph on the spacer line under the
+    /// strip, and the next key clears it.
+    /// </summary>
+    [Fact]
+    public async Task AStatus_ShowsUnderTheStrip_DuringTheHandler_AndTheNextKeyClearsIt()
+    {
+        _console.Profile.Width = 140;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        input.Push(Keys.Char(' '), Keys.Down, Keys.Escape);
+        InfoPane? info = null;
+        string? drawnDuring = null;
+        string? afterSpace = null;
+        var tab = new InfoTab("Rows", () => new Text("  head\n  row1\n  row2\n  row3\n  tail"))
+        {
+            Stops = () => [1, 2, 3],
+            StopKey = (stop, key) =>
+            {
+                info!.Status(MenuPane.NoticeKind.Warning, "connecting chrome…");
+                drawnDuring = Output;
+                afterSpace = info.StatusLine;
+                return Task.FromResult(InfoStopResult.Stay);
+            },
+        };
+
+        info = new InfoPane(pane, keys);
+        int mark = Output.Length;
+        await info.ShowAsync("/usage", [tab, new InfoTab("Other", () => new Text("  x"))], 0, CancellationToken.None);
+
+        string warning = Markup.Remove(TranscriptRenderer.WarningMarkup("connecting chrome…"));
+        Assert.Contains(warning, drawnDuring![mark..], StringComparison.Ordinal);   // drawn while the handler still ran
+        Assert.Equal("connecting chrome…", afterSpace);
+        Assert.Null(info.StatusLine);   // the ↓ after it cleared it
+        string last = Output[Output.LastIndexOf(InfoPane.StopPointer + "row2", StringComparison.Ordinal)..];
+        Assert.DoesNotContain(warning, last, StringComparison.Ordinal);
+    }
+
+    /// <summary>A status longer than the pane is one row cut with …: the content's first line stays right under it.</summary>
+    [Fact]
+    public async Task ALongStatus_IsOneRowCut_TheContentStaysPut()
+    {
+        _console.Profile.Width = 40;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        input.Push(Keys.Char(' '), Keys.Escape);
+        InfoPane? info = null;
+        var tab = new InfoTab("A", () => new Text("  first\n  second"))
+        {
+            Stops = () => [1],
+            StopKey = (stop, key) =>
+            {
+                info!.Status(MenuPane.NoticeKind.Notice, new string('w', 200));
+                return Task.FromResult(InfoStopResult.Stay);
+            },
+        };
+        info = new InfoPane(pane, keys);
+
+        int mark = Output.Length;
+        await info.ShowAsync("/x", [tab, new InfoTab("B", () => new Text("  b"))], 0, CancellationToken.None);
+
+        string[] lines = Output[mark..].Split('\n');
+        int status = Array.FindLastIndex(lines, l => l.Contains("www", StringComparison.Ordinal));
+        Assert.True(status >= 0);
+        Assert.EndsWith("…", lines[status].TrimEnd(), StringComparison.Ordinal);
+        Assert.True(TextCells.Width(lines[status].TrimEnd()) <= 40);
+        Assert.EndsWith("first", lines[status + 1].TrimEnd(), StringComparison.Ordinal);   // the content right under the one row
+    }
+
+    // ── Sub-tabs (2026-11-28, Item #19 of the /usage cleanup: /usage' Automata) ─────────────
+
+    private IReadOnlyList<InfoTab> GroupedTabs() => [Tab("One", "first"), InfoTab.Group("Two", [Tab("A", "alpha"), Tab("B", "beta")]), Tab("Three", "third")];
+
+    private async Task<int> LeafAfterAsync(int initial, params ConsoleKeyInfo[] keys)
+    {
+        using var pane = Pane();
+        _console.Profile.Width = 60;
+        pane.Show();
+        foreach (var key in keys)
+        {
+            _console.Input.PushKey(key);
+        }
+
+        _console.Input.PushKey(Keys.Escape);
+        var info = new InfoPane(pane, Source());
+        await info.ShowAsync(InfoPane.Title, GroupedTabs(), initial, CancellationToken.None);
+        return info.LastTab;
+    }
+
+    /// <summary>
+    /// With a group (2026-11-28): ←/→ walk every leaf (One, A, B, Three) and wrap; Tab and Shift+Tab step whole tabs, a group coming back on the
+    /// sub-tab shown last; a leaf index opens that sub-tab, its second strip drawn under the first.
+    /// </summary>
+    [Fact]
+    public async Task AGroup_ArrowsWalkEveryLeaf_TabStepsWholeTabs_KeepingTheSubTab()
+    {
+        Assert.Equal(2, await LeafAfterAsync(0, Keys.Right, Keys.Right));             // One → A → B
+        Assert.Equal(0, await LeafAfterAsync(0, Keys.Right, Keys.Right, Keys.Right, Keys.Right));   // … → Three → One
+        Assert.Equal(3, await LeafAfterAsync(0, Keys.Left));                          // wraps back to Three
+        Assert.Equal(2, await LeafAfterAsync(3, Keys.Left));                          // Three → B, the group's last going left
+        Assert.Equal(3, await LeafAfterAsync(0, Keys.Tab, Keys.Tab));                 // One → Two (on A) → Three
+        Assert.Equal(2, await LeafAfterAsync(2, Keys.Tab, Keys.ShiftTab));           // B → Three → Two, B kept
+
+        _console.Profile.Width = 60;
+        Assert.Equal(1, await LeafAfterAsync(1));
+        Assert.Contains(InfoPane.SubStripLead, Output, StringComparison.Ordinal);
+        Assert.Contains("alpha", Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A pane without groups keeps leaf = tab (2026-11-28): every other info pane is unchanged.</summary>
+    [Fact]
+    public async Task NoGroups_TheLeafIsTheTab()
+    {
+        using var pane = Pane();
+        pane.Show();
+        _console.Input.PushKey(Keys.Right);
+        _console.Input.PushKey(Keys.Escape);
+        var info = new InfoPane(pane, Source());
+        await info.ShowAsync(InfoPane.Title, Tabs(), 1, CancellationToken.None);
+        Assert.Equal(2, info.LastTab);
+        Assert.DoesNotContain(InfoPane.SubStripLead, Output, StringComparison.Ordinal);
     }
 }

@@ -78,7 +78,13 @@ public static partial class UsageText
     public static string? ReasoningValue(TokenUsage usage) =>
         usage.Reasoning is { } count ? (usage.ReasoningEstimated ? EstimateMark : "") + N0(count) : null;
 
-    /// <summary>The Reasoning row's value when no request in the scope reported a count — the row is always there (the user's call 2026-09-14).</summary>
+    /// <summary>
+    /// The token table's row of the reasoning tokens (2026-11-28, Item #2 of the /usage cleanup, the user's call: "Reasoning" here and
+    /// "Thinking" on the breakdown read as two things; one word for both). Pinned.
+    /// </summary>
+    public const string ThinkingRowLabel = "Thinking";
+
+    /// <summary>The Thinking row's value when no request in the scope reported a count — the row is always there (the user's call 2026-09-14).</summary>
     public const string NoReasoningReport = "—";
 
     /// <summary>
@@ -93,7 +99,7 @@ public static partial class UsageText
             ("Total", N0(usage.Total)),
             ("Prompt", N0(usage.Input)),
             ("Completion", N0(usage.Output)),
-            ("Reasoning", ReasoningValue(usage) ?? NoReasoningReport),
+            (ThinkingRowLabel, ReasoningValue(usage) ?? NoReasoningReport),
             ("Requests", N0(usage.Requests)),
         };
         if (CacheValue(usage) is { } cache)
@@ -175,9 +181,12 @@ public static partial class UsageText
     /// <summary>The row of what the scope cost (2026-09-27, the Anthropic API at its list price), shown once a request was priced. Pinned.</summary>
     public const string CostLabel = "Cost";
 
-    /// <summary><c>12,000 read · 1,500 written</c>: the prompt tokens the cache served and took; null while no request reported either. Pinned.</summary>
+    /// <summary>
+    /// <c>12,000 read · 1,500 written</c>: the prompt tokens the cache served and took; null while no request reported either, and since
+    /// 2026-11-28 (Item #2 of the /usage cleanup) while both are 0 (llama-server reports 0, not nothing, and a row of zeros said nothing). Pinned.
+    /// </summary>
     public static string? CacheValue(TokenUsage usage) =>
-        usage.CacheRead is null && usage.CacheWrite is null ? null : N0(usage.CacheRead ?? 0) + " read" + Sep + N0(usage.CacheWrite ?? 0) + " written";
+        (usage.CacheRead ?? 0) == 0 && (usage.CacheWrite ?? 0) == 0 ? null : N0(usage.CacheRead ?? 0) + " read" + Sep + N0(usage.CacheWrite ?? 0) + " written";
 
     /// <summary>The row that says what the <c>/claude</c> runs used since launch. Pinned.</summary>
     public const string ClaudeLabel = "Claude";
@@ -267,14 +276,45 @@ public static partial class UsageText
 
     // ── The tabs from /sys (2026-11-07, the user's ask: one pane for what the model is sent) ──
 
-    /// <summary>The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then.</summary>
-    public const int PromptTabIndex = 1;
+    /// <summary>
+    /// The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then. The third since
+    /// 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: the two usage tabs together, Bench second), 1 until then.
+    /// </summary>
+    public const int PromptTabIndex = 2;
 
-    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then.</summary>
-    public const int ToolsTabIndex = 2;
+    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then; the fourth since 2026-11-28.</summary>
+    public const int ToolsTabIndex = 3;
 
-    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then.</summary>
-    public const int SkillsTabIndex = 3;
+    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then; the fifth since 2026-11-28.</summary>
+    public const int SkillsTabIndex = 4;
+
+    /// <summary>
+    /// The Memory tab's index (2026-11-28, Item #9 of the /usage cleanup, the user's call): what memory sends and costs, read-only; a section of
+    /// the Prompt tab until then. Automata's fourth sub-tab.
+    /// </summary>
+    public const int MemoryTabIndex = 5;
+
+    /// <summary>
+    /// The Project tab's index (2026-11-28, Item #18 of the /usage cleanup, the user's ask): the working folder's notes file, read-only; a
+    /// section of the Prompt tab until then. Automata's fifth sub-tab.
+    /// </summary>
+    public const int ProjectTabIndex = 6;
+
+    /// <summary>
+    /// The root tab that holds Prompt, Tools, Skills, Memory and Project as sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's
+    /// call): the root strip reads <c>Context · Bench · Automata</c>, what this conversation uses, what each model scored, and what makes up the
+    /// request the model gets. Pinned.
+    /// </summary>
+    public const string AutomataTabTitle = "Automata";
+
+    /// <summary>The word <c>/usage automata</c> takes (2026-11-28): the Automata tab on its first sub-tab. Pinned.</summary>
+    public const string AutomataWord = "automata";
+
+    /// <summary>The argument list's note beside <see cref="AutomataWord"/>.</summary>
+    public const string AutomataWordNote = "what makes up the request: prompt, tools, skills, memory, project";
+
+    /// <summary>Whether <c>/usage</c>'s words are <see cref="AutomataWord"/> alone: without the pane it prints every sub-tab's lines.</summary>
+    public static bool IsAutomataWord(string args) => string.Equals((args ?? "").Trim(), AutomataWord, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The word <c>/usage prompt</c> takes (2026-11-07). Pinned.</summary>
     public const string PromptWord = "prompt";
@@ -294,8 +334,26 @@ public static partial class UsageText
     /// <summary>The argument list's note beside <see cref="SkillsWord"/>.</summary>
     public const string SkillsWordNote = "the skills the next turn offers";
 
+    /// <summary>The word <c>/usage memory</c> takes (2026-11-28, Item #9). Pinned.</summary>
+    public const string MemoryWord = "memory";
+
+    /// <summary>The argument list's note beside <see cref="MemoryWord"/>.</summary>
+    public const string MemoryWordNote = "what memory the next turn sends";
+
+    /// <summary>The Memory tab's part of the plain hint (2026-11-28, Item #9): it is read-only. Pinned by the hint's fit test.</summary>
+    public const string MemoryManageHint = "/memory to manage";
+
+    /// <summary>The word <c>/usage project</c> takes (2026-11-28, Item #18). Pinned.</summary>
+    public const string ProjectWord = "project";
+
+    /// <summary>The argument list's note beside <see cref="ProjectWord"/>.</summary>
+    public const string ProjectWordNote = "the project notes the next turn sends";
+
+    /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
+    public const string ProjectHint = "/project-init to draft";
+
     /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07). Pinned.</summary>
-    public const string UsageError = "/usage takes context, prompt, tools, skills, bench or sysprompt, or nothing for the pane.";
+    public const string UsageError = "/usage takes context, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19
 
     // ── /usage sysprompt (2026-11-23, the user's ask: the word theirs, over "export") ─────────────
 
@@ -407,18 +465,19 @@ public static partial class UsageText
 
     /// <summary>
     /// The Thinking row's note with <c>LLM preserve thinking</c> off: the next request sends none of it back. Shortened on 2026-11-27 (the user's
-    /// call): the row's figure already says what is sent. Pinned.
+    /// call), and again on 2026-11-28 (Item #2 of the /usage cleanup, the user's ask: the setting's name read long; Space and Enter on the row
+    /// reach it). Pinned.
     /// </summary>
-    public const string ThinkingNotSent = "(LLM preserve thinking is off)";
+    public const string ThinkingNotSent = "not sent back";
 
-    /// <summary>The Thinking row's note with it on. Pinned.</summary>
-    public const string ThinkingSent = "(LLM preserve thinking is on)";
+    /// <summary>The Thinking row's note with it on (2026-11-28). Pinned.</summary>
+    public const string ThinkingSent = "sent back";
 
     /// <summary>
     /// The Thinking row's note with it on where the server takes back only the turn in flight's (2026-11-02, the review: the Anthropic
-    /// and OpenAI APIs). Pinned.
+    /// and OpenAI APIs; shortened on 2026-11-28). Pinned.
     /// </summary>
-    public const string ThinkingInFlightOnly = "only the turn in flight's sent back on this server";
+    public const string ThinkingInFlightOnly = "this turn's only";
 
     /// <summary>The note under the headline before anything was sent: the first request also carries the opening calls' results, not estimated here. Pinned.</summary>
     public const string NothingSentYet = "nothing sent yet; the first request adds the opening calls";   // shortened 2026-11-27, the user's call
@@ -435,26 +494,73 @@ public static partial class UsageText
     /// <summary>The Tools row's note: <c>41 tools in 9 groups</c>.</summary>
     public static string ToolsNote(int tools, int groups) => Plural(tools, "tool", "tools") + " in " + Plural(groups, "group", "groups");
 
-    /// <summary>The headline at the meter's right: <c>~21,400 of 32,768 · 65%</c> (2026-11-27), or <c>~21,400 tokens; window unknown</c>. Pinned.</summary>
+    /// <summary>
+    /// The headline at the meter's right: <c>~21,400 of 32,768 · 65%</c> (2026-11-27), or <c>~21,400 tokens; window unknown</c>. Since
+    /// 2026-11-28 (Item #2 of the /usage cleanup, the user's call: it read <c>~32,267</c> beside the status bar's <c>34.8k</c>) the server's
+    /// own count when nothing changed since its request (<see cref="ContextFacts.CountMatches"/>), with no <c>~</c>; else the scaled estimate,
+    /// and once a count scales it, <see cref="NextRequest"/> after it. Pinned.
+    /// </summary>
     public static string ContextHeadline(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        long estimate = facts.Estimate;
-        return facts.Window is { } w
+        if (facts.CountMatches)
+        {
+            long count = facts.LastCounted;
+            return facts.Window is { } window
+                ? N0(count) + " of " + N0(window.Tokens) + Sep + PercentText(Percent(count, window) ?? 0)
+                : N0(count) + " tokens; window " + WindowUnknown;
+        }
+
+        long estimate = facts.ShownEstimate;
+        string head = facts.Window is { } w
             ? EstimateMark + N0(estimate) + " of " + N0(w.Tokens) + Sep + PercentText(Percent(estimate, w) ?? 0)
             : EstimateMark + N0(estimate) + " tokens; window " + WindowUnknown;
+        return facts.Calibrated ? head + Sep + NextRequest(facts.LastCounted) : head;
     }
 
+    /// <summary>What the headline adds when the estimate differs from the last count (2026-11-28): something changed since. Pinned.</summary>
+    public static string NextRequest(long last) => "next request (last " + N0(last) + ")";
+
     /// <summary>
-    /// The dim line under the headline: the server's last count (the previous model's after a connect, 2026-11-02), else
-    /// <see cref="CountedAgain"/> once something was sent (a compaction or a <c>/rewind</c> forgot the count), else <see cref="NothingSentYet"/>.
+    /// The dim line under the headline: the previous model's count after a connect (2026-11-02), else <see cref="CountedAgain"/> once something
+    /// was sent (a compaction or a <c>/rewind</c> forgot the count), else <see cref="NothingSentYet"/>. The plain <see cref="ServerCounted"/>
+    /// line went on 2026-11-28 (Item #2 of the /usage cleanup): the headline carries the count, so null then, unless no frame scaled it.
     /// </summary>
-    public static string ContextReference(ContextFacts facts)
+    public static string? ContextReference(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return facts.LastCounted > 0 ? facts.PreviousModel ? PreviousModelCounted(facts.LastCounted) : ServerCounted(facts.LastCounted)
+        return facts.LastCounted > 0 ? facts.PreviousModel ? PreviousModelCounted(facts.LastCounted) : facts.Calibrated ? null : ServerCounted(facts.LastCounted)
             : facts.Sent ? CountedAgain
             : NothingSentYet;
+    }
+
+    /// <summary>The scale's bounds (2026-11-28): a stray count never multiplies the tab by more than two, or less than a half.</summary>
+    public const double MinScale = 0.5;
+
+    public const double MaxScale = 2;
+
+    /// <summary>How near the scaled estimate must be to the last count to show the count itself (2026-11-28): within 2%.</summary>
+    public const double MatchShare = 0.02;
+
+    /// <summary>
+    /// <paramref name="facts"/> scaled to the server's count (2026-11-28, Item #2 of the /usage cleanup), pure. The scale is the last request's
+    /// input count over <paramref name="basis"/>, what the app estimated that request at (its frame plus its history,
+    /// <see cref="Assistant.LastSentFrame"/>, <see cref="Assistant.LastSentEstimate"/>), clamped to <see cref="MinScale"/>–<see cref="MaxScale"/>.
+    /// When the scaled estimate now is within <see cref="MatchShare"/> of the count (the reply's own output counted on both sides), nothing
+    /// changed since: the pieces are scaled to add up to the count exactly. Unchanged with no count, the previous model's, or no basis.
+    /// </summary>
+    public static ContextFacts Calibrated(ContextFacts facts, long input, long? basis)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (facts.LastCounted <= 0 || facts.PreviousModel || input <= 0 || basis is not > 0 || facts.Estimate <= 0)
+        {
+            return facts;
+        }
+
+        double scale = Math.Clamp((double)input / basis.Value, MinScale, MaxScale);
+        long shown = (long)Math.Round(facts.Estimate * scale);
+        bool matches = Math.Abs(shown - facts.LastCounted) <= facts.LastCounted * MatchShare;
+        return facts with { Scale = matches ? (double)facts.LastCounted / facts.Estimate : scale, Calibrated = true, CountMatches = matches };
     }
 
     private static string Approx(long tokens) => tokens > 0 ? EstimateMark + CompactNumber(tokens) : "0";
@@ -464,57 +570,229 @@ public static partial class UsageText
 
     /// <summary>
     /// The Context tab's rows (2026-11-01), pure: the system prompt (its parts largest first), the tools with a row per offered group
-    /// (largest first, ties by name; each its share of the window while it is known, its prompt sentences counted, 2026-11-27; a group switched
+    /// (largest first, ties by name; each its share of the window while it is known, its own tokens only since 2026-11-28; a group switched
     /// off from the tab during the visit dimmed in its place with <see cref="GroupOff"/>), the
     /// history (its turns), the pictures and the thinking as the next request carries them, then what is free (or over). Mid-reply they are
     /// the turn's last request's, marked <see cref="HistoryAsSent"/>; before it, the history is one row from the server's count, with no
     /// picture or thinking rows. The rows add up to <see cref="ContextHeadline"/>'s estimate.
+    /// <para>Since 2026-11-28 (Items #1 and #2 of the /usage cleanup, the user's calls): an open group (<see cref="ContextFacts.Expanded"/>) has
+    /// a row per tool under it, offered ones largest first and the ones switched off in /tools after them, dimmed <c>off</c>; the System
+    /// prompt opens into its sections; the groups whose own switch is off at the visit's start sit under one <see cref="OffLabel"/> row,
+    /// each its would-be figure; the visit's first order holds (<see cref="ContextFacts.Order"/>), a row not in it after, by size. Every
+    /// row's note starts with its share of the window (none without a window or at 0 tokens), then its detail.</para>
     /// </summary>
     public static IReadOnlyList<ContextRow> ContextRows(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        var rows = new List<ContextRow>(12);
-        var parts = facts.PromptParts.Where(p => p.Tokens > 0).OrderByDescending(p => p.Tokens).ThenBy(p => p.Label, StringComparer.Ordinal);
-        rows.Add(new(PromptLabel, Approx(facts.PromptTokens), string.Join(Sep, parts.Select(p => p.Label + " " + CompactNumber(p.Tokens))), ContextPiece.Prompt, Tokens: facts.PromptTokens));
-        rows.Add(new(ToolsLabel, Approx(facts.ToolTokens), facts.Groups.Count > 0 ? ToolsNote(facts.Groups.Sum(g => g.Tools), facts.Groups.Count) : facts.NoToolsNote ?? "", ContextPiece.Tools, Tokens: facts.ToolTokens));
-        var groups = facts.Groups.Select(g => (g.Label, g.Tokens, Group: (ContextToolGroup?)g, Off: false))
-            .Concat(facts.SwitchedOff.Where(o => facts.Groups.All(g => g.Label != o.Label)).Select(o => (o.Label, o.Tokens, Group: (ContextToolGroup?)o, Off: true)));
-        foreach (var (label, tokens, group, off) in groups.OrderByDescending(g => g.Tokens).ThenBy(g => g.Label, StringComparer.Ordinal))
+        var rows = new List<ContextRow>(16);
+        var order = facts.Order;
+        string? Share(long tokens) => facts.Window is { } w && tokens > 0 ? GroupShare(Percent(tokens, w) ?? 0) : null;
+        string Note(long tokens, string detail) => string.Join(Sep, new[] { Share(tokens), detail.Length > 0 ? detail : null }.OfType<string>());
+        long S(long tokens) => facts.Scaled(tokens);
+
+        var parts = Ordered(facts.PromptParts.Where(p => p.Tokens > 0), p => p.Label, p => p.Tokens, order?.Sections).ToList();
+        bool promptOpen = parts.Count > 0 && facts.Expanded.Contains(PromptLabel);
+        long prompt = S(facts.PromptTokens);
+        rows.Add(new(PromptLabel, Approx(prompt), Note(prompt, promptOpen ? "" : string.Join(Sep, parts.Select(p => p.Label + " " + CompactNumber(S(p.Tokens))))), ContextPiece.Prompt, Tokens: prompt)
         {
-            string note = off ? GroupOff
-                : Percent(group!.Tokens + group.PromptTokens, facts.Window) is { } share ? GroupShare(share)
-                : facts.Window is not null ? GroupShare(0) : "";
-            rows.Add(new(label, Approx(tokens), note, ContextPiece.Tools, Sub: true, Tokens: tokens, Off: off, Group: group));
+            Kind = ContextRowKind.Prompt,
+            Expandable = parts.Count > 0,
+            Expanded = promptOpen,
+        });
+        if (promptOpen)
+        {
+            foreach (var (label, tokens) in parts)
+            {
+                rows.Add(new(label, Approx(S(tokens)), Note(S(tokens), ""), ContextPiece.Prompt, Sub: true, Tokens: S(tokens)) { Kind = ContextRowKind.Section, Depth = 1, Parent = PromptLabel });
+            }
+        }
+
+        long tools = S(facts.ToolTokens);
+        rows.Add(new(ToolsLabel, Approx(tools), Note(tools, facts.Groups.Count > 0 ? ToolsNote(facts.Groups.Sum(g => g.Tools), facts.Groups.Count) : facts.NoToolsNote ?? ""), ContextPiece.Tools, Tokens: tools) { Kind = ContextRowKind.Tools });
+
+        // A group's rows: the group (off: dimmed, its would-be figure, no share) and, open, its tools.
+        void GroupRows(ContextToolGroup group, bool off, int depth, bool underOff)
+        {
+            bool canOpen = group.ToolList.Count > 0 && (!off || group.Emptied || underOff);
+            bool open = canOpen && facts.Expanded.Contains(group.Label);
+            long tokens = S(group.Tokens);
+            string note = off ? (group.AllToolsOff ? AllToolsOffNote : GroupOff) : Share(tokens) ?? "";
+            rows.Add(new(group.Label, Approx(tokens), note, ContextPiece.Tools, Sub: true, Tokens: tokens, Off: off, Group: group)
+            {
+                Kind = ContextRowKind.Group,
+                Depth = depth,
+                Expandable = canOpen,
+                Expanded = open,
+                UnderOff = underOff,
+            });
+            if (!open)
+            {
+                return;
+            }
+
+            var listed = order is not null && order.Tools.TryGetValue(group.Label, out var kept) ? kept : null;
+            foreach (var tool in Ordered(group.ToolList, t => t.Name, t => t.Tokens, listed, offLast: t => t.Off))
+            {
+                bool toolOff = tool.Off || off;
+                long own = S(tool.Tokens);
+                rows.Add(new(ToolLabel(group, tool.Name), Approx(own), toolOff ? GroupOff : Share(own) ?? "", ContextPiece.Tools, Sub: true, Tokens: own, Off: toolOff, Group: group)
+                {
+                    Kind = ContextRowKind.Tool,
+                    Depth = depth + 1,
+                    Tool = tool,
+                    Parent = group.Label,
+                    UnderOff = underOff,
+                });
+            }
+        }
+
+        var offLabels = new HashSet<string>(facts.OffGroups.Select(o => o.Label), StringComparer.Ordinal);
+        var groups = facts.Groups.Where(g => !offLabels.Contains(g.Label)).Select(g => (Group: g, Off: false))
+            .Concat(facts.SwitchedOff.Where(o => !offLabels.Contains(o.Label) && facts.Groups.All(g => g.Label != o.Label)).Select(o => (Group: o, Off: true)));
+        foreach (var (group, off) in Ordered(groups, g => g.Group.Label, g => g.Group.Tokens, order?.Groups))
+        {
+            GroupRows(group, off, 1, underOff: false);
+        }
+
+        if (facts.OffGroups.Count > 0)
+        {
+            bool offOpen = facts.Expanded.Contains(OffLabel);
+            int stillOff = facts.OffGroups.Count(o => facts.Groups.All(g => g.Label != o.Label));
+            rows.Add(new(OffLabel, "", Plural(stillOff, "group", "groups"), ContextPiece.Tools, Sub: true, Off: true)
+            {
+                Kind = ContextRowKind.OffGroups,
+                Depth = 1,
+                Expandable = true,
+                Expanded = offOpen,
+            });
+            if (offOpen)
+            {
+                foreach (var entry in Ordered(facts.OffGroups, o => o.Label, o => o.Tokens, order?.Off))
+                {
+                    // Turned on during the visit: undimmed in place, its live figure, share and tools.
+                    var live = facts.Groups.FirstOrDefault(g => g.Label == entry.Label);
+                    GroupRows(live ?? entry, off: live is null, 2, underOff: true);
+                }
+            }
         }
 
         if (facts.History is { } history)
         {
-            string note = Plural(facts.Turns, "turn", "turns") + (history.ToolResultTokens > 0 ? Sep + "tool results " + CompactNumber(history.ToolResultTokens) : "")
+            string note = Plural(facts.Turns, "turn", "turns") + (history.ToolResultTokens > 0 ? Sep + "tool results " + CompactNumber(S(history.ToolResultTokens)) : "")
                 + (facts.AsLastSent ? Sep + MidReply(HistoryAsSent, facts.ReplyRunning) : "");
-            rows.Add(new(HistoryLabel, Approx(history.HistoryTokens), note, ContextPiece.History, Tokens: history.HistoryTokens));
+            long historyTokens = S(history.HistoryTokens);
+            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, note), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
             if (history.Pictures > 0)
             {
-                rows.Add(new(PicturesLabel, Approx(history.PictureTokenCount), Plural(history.Pictures, "picture", "pictures"), ContextPiece.Pictures, Tokens: history.PictureTokenCount));
+                long pictures = S(history.PictureTokenCount);
+                rows.Add(new(PicturesLabel, Approx(pictures), Note(pictures, Plural(history.Pictures, "picture", "pictures")), ContextPiece.Pictures, Tokens: pictures) { Kind = ContextRowKind.Pictures });
             }
 
             string thinking = !facts.PreserveThinking ? ThinkingNotSent : facts.InFlightOnly ? ThinkingInFlightOnly : ThinkingSent;
-            rows.Add(new(ThinkingLabel, Approx(history.ThinkingTokens), thinking, ContextPiece.Thinking, Tokens: history.ThinkingTokens));
+            long thought = S(history.ThinkingTokens);
+            rows.Add(new(ThinkingLabel, Approx(thought), Note(thought, thinking), ContextPiece.Thinking, Tokens: thought) { Kind = ContextRowKind.Thinking });
         }
         else if (facts.HistoryTokens is { } counted)
         {
-            rows.Add(new(HistoryLabel, Approx(counted), MidReply(HistoryFromCount, facts.ReplyRunning), ContextPiece.History, Tokens: counted));
+            long historyTokens = S(counted);
+            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, MidReply(HistoryFromCount, facts.ReplyRunning)), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
         }
 
         if (facts.Window is { } window)
         {
-            long free = window.Tokens - facts.Estimate;
+            long free = window.Tokens - facts.ShownEstimate;
             // Free is the window less an estimate, so an estimate too (2026-11-02, review P1-3), marked as Over is.
             rows.Add(free >= 0
-                ? new(FreeLabel, EstimateMark + CompactNumber(free), "", ContextPiece.Free, Tokens: free)
-                : new(OverLabel, EstimateMark + CompactNumber(-free), "", ContextPiece.Over, Tokens: -free));
+                ? new(FreeLabel, EstimateMark + CompactNumber(free), Share(free) ?? "", ContextPiece.Free, Tokens: free) { Kind = ContextRowKind.Free }
+                : new(OverLabel, EstimateMark + CompactNumber(-free), Share(-free) ?? "", ContextPiece.Over, Tokens: -free) { Kind = ContextRowKind.Over });
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// <paramref name="items"/> in the visit's first <paramref name="order"/> (2026-11-28: a flip never moves a row under the cursor), the ones
+    /// not in it after; with no order, the <paramref name="offLast"/> ones last, each part largest first, ties by label (ordinal).
+    /// </summary>
+    private static IEnumerable<T> Ordered<T>(IEnumerable<T> items, Func<T, string> label, Func<T, long> tokens, IReadOnlyList<string>? order, Func<T, bool>? offLast = null)
+    {
+        var list = items.ToList();
+        var sized = list.OrderBy(i => offLast?.Invoke(i) == true).ThenByDescending(tokens).ThenBy(label, StringComparer.Ordinal);
+        if (order is null)
+        {
+            return sized;
+        }
+
+        var place = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < order.Count; i++)
+        {
+            place.TryAdd(order[i], i);
+        }
+
+        return sized.OrderBy(i => place.TryGetValue(label(i), out int at) ? at : int.MaxValue);
+    }
+
+    /// <summary>
+    /// The visit's order (2026-11-28, Item #1 of the /usage cleanup), from its first facts: the groups, each group's tools (the ones switched
+    /// off by name last), the prompt's sections and the groups under Off, as <see cref="ContextRows"/> sorts them with no order. Pure.
+    /// </summary>
+    public static ContextOrder OrderOf(ContextFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var groups = facts.Groups.Concat(facts.SwitchedOff).Concat(facts.OffGroups).GroupBy(g => g.Label, StringComparer.Ordinal).Select(g => g.First()).ToList();
+        var tools = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            tools[group.Label] = [.. Ordered(group.ToolList, t => t.Name, t => t.Tokens, null, t => t.Off).Select(t => t.Name)];
+        }
+
+        return new ContextOrder(
+            [.. Ordered(facts.Groups, g => g.Label, g => g.Tokens, null).Select(g => g.Label)],
+            tools,
+            [.. Ordered(facts.PromptParts.Where(p => p.Tokens > 0), p => p.Label, p => p.Tokens, null).Select(p => p.Label)],
+            [.. Ordered(facts.OffGroups, g => g.Label, g => g.Tokens, null).Select(g => g.Label)]);
+    }
+
+    /// <summary>
+    /// A tool row's label (2026-11-28, the user's ask): its name, but under an MCP server's group without the server's own prefix
+    /// (<c>browser_navigate_back</c>, not <c>MCP_DOCKER__browser_navigate_back</c>), only when the name starts with that server's sanitized name
+    /// and <see cref="Mcp.McpToolName.Separator"/> (a name cut whole into the server part at 64 characters keeps it). Pure.
+    /// </summary>
+    public static string ToolLabel(ContextToolGroup group, string name)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        ArgumentNullException.ThrowIfNull(name);
+        if (group.McpServer is not { } server)
+        {
+            return name;
+        }
+
+        string prefix = Mcp.McpToolName.Sanitize(server) + Mcp.McpToolName.Separator;
+        return name.Length > prefix.Length && name.StartsWith(prefix, StringComparison.Ordinal) ? name[prefix.Length..] : name;
+    }
+
+    /// <summary>The marks before (or, for a top row, after) an open row's label and a closed one's (2026-11-28).</summary>
+    public const char ExpandedMark = '▾';
+
+    public const char CollapsedMark = '▸';
+
+    /// <summary>The row under Tools that holds the groups off at the visit's start (2026-11-28, the user's call). Pinned.</summary>
+    public const string OffLabel = "Off";
+
+    /// <summary>An Off group's note when its switch is on but every tool is switched off in /tools (2026-11-28). Pinned.</summary>
+    public const string AllToolsOffNote = "all tools off";
+
+    /// <summary>
+    /// A row's label as the pane draws it (2026-11-28): a top row's label (an openable one's mark after it, <c>System prompt ▸</c>); a row under
+    /// one indented <see cref="SubIndent"/> a level, an openable one's mark in its last indent's cells (<c>▸ Files</c>). Pure.
+    /// </summary>
+    public static string RowLabel(ContextRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        string mark = (row.Expanded ? ExpandedMark : CollapsedMark).ToString();
+        return row.Depth <= 0 ? row.Label + (row.Expandable ? " " + mark : "")
+            : row.Expandable ? new string(' ', (row.Depth - 1) * SubIndent) + mark + " " + row.Label
+            : new string(' ', row.Depth * SubIndent) + row.Label;
     }
 
     /// <summary>The cells a group's row sits in under the Tools row.</summary>
@@ -533,16 +811,17 @@ public static partial class UsageText
     public static IReadOnlyList<(ContextPiece Piece, long Tokens)> BarPieces(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        var pieces = new List<(ContextPiece, long)>(5) { (ContextPiece.Prompt, facts.PromptTokens), (ContextPiece.Tools, facts.ToolTokens) };
+        long S(long tokens) => facts.Scaled(tokens);   // scaled to the count (2026-11-28)
+        var pieces = new List<(ContextPiece, long)>(5) { (ContextPiece.Prompt, S(facts.PromptTokens)), (ContextPiece.Tools, S(facts.ToolTokens)) };
         if (facts.History is { } history)
         {
-            pieces.Add((ContextPiece.History, history.HistoryTokens));
-            pieces.Add((ContextPiece.Pictures, history.PictureTokenCount));
-            pieces.Add((ContextPiece.Thinking, history.ThinkingTokens));
+            pieces.Add((ContextPiece.History, S(history.HistoryTokens)));
+            pieces.Add((ContextPiece.Pictures, S(history.PictureTokenCount)));
+            pieces.Add((ContextPiece.Thinking, S(history.ThinkingTokens)));
         }
         else
         {
-            pieces.Add((ContextPiece.History, facts.HistoryTokens ?? 0));
+            pieces.Add((ContextPiece.History, S(facts.HistoryTokens ?? 0)));
         }
 
         return pieces;
@@ -632,18 +911,25 @@ public static partial class UsageText
             return [ClaudeCodeContext];
         }
 
-        long estimate = facts.Estimate;
+        // The count itself when nothing changed since (2026-11-28), else the scaled estimate and the next-request note.
+        long figure = facts.CountMatches ? facts.LastCounted : facts.ShownEstimate;
+        string mark = facts.CountMatches ? "" : EstimateMark.ToString();
+        string next = !facts.CountMatches && facts.Calibrated ? "; " + NextRequest(facts.LastCounted) : "";
         var lines = new List<string>(12)
         {
             facts.Window is { } w
-                ? $"Context: {EstimateMark}{N0(estimate)} of {N0(w.Tokens)} tokens ({PercentText(Percent(estimate, w) ?? 0)}, {w.Source})"
-                : $"Context: {EstimateMark}{N0(estimate)} tokens; window {WindowUnknown}",
+                ? $"Context: {mark}{N0(figure)} of {N0(w.Tokens)} tokens ({PercentText(Percent(figure, w) ?? 0)}, {w.Source}){next}"
+                : $"Context: {mark}{N0(figure)} tokens; window {WindowUnknown}{next}",
             PlainLegend(facts),
-            "(" + ContextReference(facts) + ")",
         };
+        if (ContextReference(facts) is { } reference)
+        {
+            lines.Add("(" + reference + ")");
+        }
+
         foreach (var row in ContextRows(facts))
         {
-            string label = row.Sub ? new string(' ', SubIndent) + row.Label : row.Label.ToLowerInvariant();
+            string label = row.Depth > 0 ? new string(' ', SubIndent * row.Depth) + row.Label : row.Label.ToLowerInvariant();
             string note = row.Note.Length == 0 ? "" : row.Note.StartsWith('(') ? " " + row.Note : " (" + row.Note + ")";
             lines.Add(label + ": " + row.Value + note);
         }
@@ -832,12 +1118,28 @@ public static partial class UsageText
             return nothing;
         }
 
-        var lines = new List<string>(5)
+        // A scope whose figures equal the next one's joins it under one heading (2026-11-28, Item #2 of the /usage cleanup, the user's call):
+        // after one reply the three lines said the same thing three times.
+        var scopes = new List<(string Scope, bool Summed, string Figures)>(3);
+        if (!tally.LastReply.IsEmpty)
         {
-            tally.LastReply.IsEmpty ? LastReplyUnreported : Line("last reply", tally.LastReply, averaged: false),
-            Line("this conversation (" + SummedNote + ")", tally.Conversation, averaged: true),
-            Line("since launch (" + SummedNote + ")", tally.Session, averaged: true),
-        };
+            scopes.Add(("last reply", false, Figures(tally.LastReply, averaged: false)));
+        }
+
+        scopes.Add(("this conversation", true, Figures(tally.Conversation, averaged: true)));
+        scopes.Add(("since launch", true, Figures(tally.Session, averaged: true)));
+        var lines = new List<string>(5);
+        if (tally.LastReply.IsEmpty)
+        {
+            lines.Add(LastReplyUnreported);
+        }
+
+        foreach (var group in MergedScopes(scopes, s => s.Figures))
+        {
+            string scope = string.Join(Sep, group.Select(s => s.Scope)) + (group.All(s => s.Summed) ? " (" + SummedNote + ")" : "");
+            lines.Add("Tokens — " + scope + ": " + group[0].Figures);
+        }
+
         if (tally.UnreportedReplies > 0)
         {
             lines.Add("(" + Unreported(tally.UnreportedReplies) + ")");
@@ -861,11 +1163,11 @@ public static partial class UsageText
     /// <c>Tokens — last reply: 1,240 (1,102 in, 138 out, 120 reasoning, 2 requests) · 0.8 s to first token · 46.0 tok/s</c>.
     /// The reasoning count only when one was reported: a sentence has no column to hold the dash the tab's row shows.
     /// </summary>
-    private static string Line(string scope, TokenUsage usage, bool averaged)
+    private static string Figures(TokenUsage usage, bool averaged)
     {
-        string reasoning = ReasoningValue(usage) is { } count ? count + " reasoning, " : "";
-        string cached = usage.CacheRead is { } read ? N0(read) + " cached, " : "";
-        string line = $"Tokens — {scope}: {N0(usage.Total)} ({N0(usage.Input)} in, {cached}{N0(usage.Output)} out, {reasoning}{Plural(usage.Requests, "request", "requests")})";
+        string reasoning = ReasoningValue(usage) is { } count ? count + " thinking, " : "";
+        string cached = usage.CacheRead is { } read and > 0 ? N0(read) + " cached, " : "";
+        string line = $"{N0(usage.Total)} ({N0(usage.Input)} in, {cached}{N0(usage.Output)} out, {reasoning}{Plural(usage.Requests, "request", "requests")})";
         if (usage.CostUsd is { } cost)
         {
             line += Sep + global::NeonSidekick.Claude.ClaudeText.Dollars(cost);
@@ -881,6 +1183,29 @@ public static partial class UsageText
         }
 
         return line;
+    }
+
+    /// <summary>
+    /// Runs of neighbouring scopes whose <paramref name="figures"/> are equal (2026-11-28, Item #2 of the /usage cleanup), in order: the token
+    /// table and the plain lines join each run under one heading. Pure.
+    /// </summary>
+    internal static List<List<T>> MergedScopes<T>(IReadOnlyList<T> scopes, Func<T, string> figures)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        var runs = new List<List<T>>(scopes.Count);
+        foreach (var scope in scopes)
+        {
+            if (runs.Count > 0 && figures(runs[^1][0]) == figures(scope))
+            {
+                runs[^1].Add(scope);
+            }
+            else
+            {
+                runs.Add([scope]);
+            }
+        }
+
+        return runs;
     }
 
     /// <summary>The wait a row shows: the scope's whole wait, or per request for an aggregate — null for an aggregate with nothing counted (the conversation after <c>/clear</c>).</summary>
@@ -921,14 +1246,51 @@ public sealed record FooterFacts(TimeSpan Elapsed, long OutputTokens, double? To
 
 /// <summary>
 /// One offered tool group on the <c>/usage</c> Context tab (2026-11-01): its label, its tools, their estimated weight, the setting that switches
-/// it (2026-11-27, for Space and Enter on its row; it was a bool), (2026-11-02, the review) the prompt's tokens that switch also takes out, and
-/// (2026-11-27) the MCP server whose row it is.
+/// it (2026-11-27, for Space and Enter on its row; it was a bool), and (2026-11-27) the MCP server whose row it is. The prompt's tokens its
+/// switch also took out went on 2026-11-28 (Item #2 of the /usage cleanup: a group's share is its own tokens).
 /// </summary>
-public sealed record ContextToolGroup(string Label, int Tools, long Tokens, SettingsField? Switch, long PromptTokens = 0, string? McpServer = null)
+public sealed record ContextToolGroup(string Label, int Tools, long Tokens, SettingsField? Switch, string? McpServer = null)
 {
     /// <summary>Whether a setting switches it.</summary>
     public bool Switchable => Switch is not null;
+
+    /// <summary>Its tools for an open row (2026-11-28): the offered ones, then the ones switched off in /tools.</summary>
+    public IReadOnlyList<ContextTool> ToolList { get; init; } = [];
+
+    /// <summary>Listed under Off because its switch is on but every tool is switched off by name (2026-11-28); Space turns them all on.</summary>
+    public bool AllToolsOff { get; init; }
+
+    /// <summary>Listed when the visit began, every tool switched off since (2026-11-28): kept in place at 0, dimmed, its tools still open.</summary>
+    public bool Emptied { get; init; }
 }
+
+/// <summary>
+/// One tool under an open group (2026-11-28): its full name (the flip's), its tokens as the wire would send it, whether it is switched off in
+/// /tools, whether it has a switch of its own (/tools or /mcp lists it), and whether a private conversation withholds it.
+/// </summary>
+public sealed record ContextTool(string Name, long Tokens, bool Off, bool Switchable, bool Withheld = false);
+
+/// <summary>What a Context row is (2026-11-28), for its keys and its hint.</summary>
+public enum ContextRowKind
+{
+    Prompt,
+    Section,
+    Tools,
+    Group,
+    Tool,
+    OffGroups,
+    History,
+    Pictures,
+    Thinking,
+    Free,
+    Over,
+}
+
+/// <summary>
+/// The visit's first order (2026-11-28, Item #1 of the /usage cleanup): the groups' labels, each group's tools, the prompt's sections and the
+/// groups under Off, so a flip that shrinks a row never moves it from under the cursor.
+/// </summary>
+public sealed record ContextOrder(IReadOnlyList<string> Groups, IReadOnlyDictionary<string, IReadOnlyList<string>> Tools, IReadOnlyList<string> Sections, IReadOnlyList<string> Off);
 
 /// <summary>The pieces of the Context tab, each with its color on the bar and its row.</summary>
 public enum ContextPiece
@@ -943,10 +1305,29 @@ public enum ContextPiece
 }
 
 /// <summary>
-/// A row of the Context tab: its label, figure, dim note, piece (its color) and whether it is a group's row under Tools; since 2026-11-27 its
-/// tokens (the row bar's), whether it is a group switched off from the tab during the visit, and the group it is (null for the rest).
+/// A row of the Context tab: its label, figure, dim note, piece (its color) and whether it is a row under another (a group under Tools, since
+/// 2026-11-28 a tool or a prompt section too); since 2026-11-27 its tokens (the row bar's), whether it is dimmed off, and the group it is or
+/// sits under (null for the rest). Since 2026-11-28 its kind, its depth, the tool it is, whether it opens and is open, and the open row it sits under.
 /// </summary>
-public sealed record ContextRow(string Label, string Value, string Note, ContextPiece Piece, bool Sub = false, long Tokens = 0, bool Off = false, ContextToolGroup? Group = null);
+public sealed record ContextRow(string Label, string Value, string Note, ContextPiece Piece, bool Sub = false, long Tokens = 0, bool Off = false, ContextToolGroup? Group = null)
+{
+    public ContextRowKind Kind { get; init; }
+
+    /// <summary>0 for a top row, 1 under it (a group, a section, the Off row), 2 a group's tool or a group under Off, 3 a tool under that.</summary>
+    public int Depth { get; init; }
+
+    public ContextTool? Tool { get; init; }
+
+    public bool Expandable { get; init; }
+
+    public bool Expanded { get; init; }
+
+    /// <summary>The open row's key a tool or section row sits under (its group's label, <see cref="UsageText.PromptLabel"/>).</summary>
+    public string? Parent { get; init; }
+
+    /// <summary>A group under the Off row, or one of its tools.</summary>
+    public bool UnderOff { get; init; }
+}
 
 /// <summary>
 /// What the <c>/usage</c> Context tab is built from (2026-11-01), gathered by the screen without side effects: the window, the server's last
@@ -982,6 +1363,26 @@ public sealed record ContextFacts(
     /// <summary>The groups switched off from the tab during this visit (2026-11-27), as they were: dimmed rows in their place, Space turning them on.</summary>
     public IReadOnlyList<ContextToolGroup> SwitchedOff { get; init; } = [];
 
+    /// <summary>The rows open this visit (2026-11-28): group labels, <see cref="UsageText.PromptLabel"/> and <see cref="UsageText.OffLabel"/>.</summary>
+    public IReadOnlySet<string> Expanded { get; init; } = NoneOpen;
+
+    /// <summary>The visit's first order (2026-11-28); null sorts by size, as a visit's first build does.</summary>
+    public ContextOrder? Order { get; init; }
+
+    /// <summary>The groups off at the visit's start (2026-11-28): under the Off row, each with its would-be figure.</summary>
+    public IReadOnlyList<ContextToolGroup> OffGroups { get; init; } = [];
+
+    /// <summary>
+    /// What every piece is multiplied by so the pieces add up to the server's count (2026-11-28, Item #2 of the /usage cleanup); 1 while
+    /// either side is missing.
+    /// </summary>
+    public double Scale { get; init; } = 1;
+
+    private static readonly IReadOnlySet<string> NoneOpen = new HashSet<string>(0, StringComparer.Ordinal);
+
+    /// <summary><paramref name="tokens"/> times <see cref="Scale"/>, rounded.</summary>
+    public long Scaled(long tokens) => Scale == 1 ? tokens : (long)Math.Round(tokens * Scale);
+
     /// <summary>The system prompt's estimate: its parts summed.</summary>
     public long PromptTokens => PromptParts.Sum(p => p.Tokens);
 
@@ -993,5 +1394,13 @@ public sealed record ContextFacts(
 
     /// <summary>The headline: every piece summed, as the next request would carry them.</summary>
     public long Estimate => PromptTokens + ToolTokens + (History is { } h ? h.Total : HistoryTokens ?? 0);
-}
 
+    /// <summary>The estimate as the tab shows it (2026-11-28): <see cref="Estimate"/> times <see cref="Scale"/>.</summary>
+    public long ShownEstimate => Scaled(Estimate);
+
+    /// <summary>Whether a count scaled <see cref="Scale"/> (2026-11-28, <see cref="UsageText.Calibrated"/>).</summary>
+    public bool Calibrated { get; init; }
+
+    /// <summary>Whether the estimate now is the last count's (2026-11-28): nothing changed since, so the headline shows the count itself.</summary>
+    public bool CountMatches { get; init; }
+}

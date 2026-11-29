@@ -42,63 +42,31 @@ public static class CustomCommandTemplate
         var declared = new HashSet<string>(names, StringComparer.Ordinal);
         var sb = new StringBuilder(body.Length + typed.Length);
         bool filled = false;
-        int i = 0;
-        while (i < body.Length)
+        foreach (var segment in Segments(body, declared))
         {
-            char c = body[i];
-            if (c == '\\')
+            if (segment.Kind != SegmentKind.Live)
             {
-                int run = i;
-                while (run < body.Length && body[run] == '\\')
-                {
-                    run++;
-                }
-
-                int slashes = run - i;
-                if (run < body.Length && body[run] == '$' && TryPlaceholder(body, run, declared, out int end, out _))
-                {
-                    if (slashes == 1)
-                    {
-                        sb.Append(body, run, end - run);   // escaped: the placeholder as written, its backslash dropped
-                        i = end;
-                        continue;
-                    }
-
-                    sb.Append(body, i, slashes);   // \\$1: both kept, and the placeholder expands below
-                    i = run;
-                    continue;
-                }
-
-                sb.Append(body, i, slashes);
-                i = run;
+                sb.Append(body, segment.Start, segment.End - segment.Start);   // text, or an escaped placeholder as written, its backslash dropped
                 continue;
             }
 
-            if (c == '$' && TryPlaceholder(body, i, declared, out int stop, out var placeholder))
+            var placeholder = segment.Placeholder;
+            string? value = placeholder.Kind switch
             {
-                string? value = placeholder.Kind switch
-                {
-                    PlaceholderKind.All => typed,
-                    PlaceholderKind.Index => placeholder.Index < words.Count ? words[placeholder.Index] : null,
-                    _ => IndexOf(names, placeholder.Name) is var at && at < words.Count ? words[at] : "",
-                };
+                PlaceholderKind.All => typed,
+                PlaceholderKind.Index => placeholder.Index < words.Count ? words[placeholder.Index] : null,
+                _ => IndexOf(names, placeholder.Name) is var at && at < words.Count ? words[at] : "",
+            };
 
-                if (value is null)
-                {
-                    sb.Append(body, i, stop - i);   // no such word: as written
-                }
-                else
-                {
-                    sb.Append(value);
-                    filled = true;
-                }
-
-                i = stop;
-                continue;
+            if (value is null)
+            {
+                sb.Append(body, segment.Start, segment.End - segment.Start);   // no such word: as written
             }
-
-            sb.Append(c);
-            i++;
+            else
+            {
+                sb.Append(value);
+                filled = true;
+            }
         }
 
         string text = sb.ToString();
@@ -196,6 +164,93 @@ public static class CustomCommandTemplate
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The placeholders <see cref="Expand"/> would fill in <paramref name="body"/>, each once as written, in order (2026-11-28, Item #14 of the
+    /// /usage cleanup: a command made a skill says which will show as written). An escaped one (<c>\$1</c>) is text and left out; <c>\\$1</c>
+    /// still expands and is listed. The same walk as <see cref="Expand"/>. Pure.
+    /// </summary>
+    public static IReadOnlyList<string> LivePlaceholders(string body, IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(names);
+        var declared = new HashSet<string>(names, StringComparer.Ordinal);
+        return Segments(body, declared).Where(s => s.Kind == SegmentKind.Live).Select(s => body[s.Start..s.End]).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// <see cref="Escape"/>'s inverse (2026-11-28, Item #14: a saved command made a skill reads as it was sent): the <c>\</c> right before a
+    /// <c>$N</c>, <c>$ARGUMENTS</c> or <c>$ARGUMENTS[N]</c> taken off, and nothing else; a <c>\\$1</c> (which still expands) as written.
+    /// <c>Unescape(Escape(x)) == x</c> for a text with no <c>\$</c> of its own. Pure.
+    /// </summary>
+    public static string Unescape(string body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var none = new HashSet<string>(StringComparer.Ordinal);
+        var sb = new StringBuilder(body.Length);
+        foreach (var segment in Segments(body, none))
+        {
+            sb.Append(body, segment.Start, segment.End - segment.Start);
+        }
+
+        return sb.ToString();
+    }
+
+    private enum SegmentKind
+    {
+        Text,
+        Escaped,
+        Live,
+    }
+
+    /// <summary>A stretch of a body: plain text, an escaped placeholder (its span past the backslash), or a placeholder to fill.</summary>
+    private readonly record struct Segment(SegmentKind Kind, int Start, int End, Placeholder Placeholder);
+
+    // The one walk (2026-11-28): a run of backslashes before a placeholder is one escape when it is a single \ (the placeholder then text, its
+    // backslash dropped), else kept whole with the placeholder live after it; any other $word is text.
+    private static IEnumerable<Segment> Segments(string body, IReadOnlySet<string> declared)
+    {
+        int i = 0;
+        while (i < body.Length)
+        {
+            char c = body[i];
+            if (c == '\\')
+            {
+                int run = i;
+                while (run < body.Length && body[run] == '\\')
+                {
+                    run++;
+                }
+
+                if (run - i == 1 && run < body.Length && body[run] == '$' && TryPlaceholder(body, run, declared, out int end, out _))
+                {
+                    yield return new Segment(SegmentKind.Escaped, run, end, default);
+                    i = end;
+                    continue;
+                }
+
+                yield return new Segment(SegmentKind.Text, i, run, default);   // \\$1: both kept, and the placeholder is read next
+                i = run;
+                continue;
+            }
+
+            if (c == '$' && TryPlaceholder(body, i, declared, out int stop, out var placeholder))
+            {
+                yield return new Segment(SegmentKind.Live, i, stop, placeholder);
+                i = stop;
+                continue;
+            }
+
+            int text = i + 1;
+            while (text < body.Length && body[text] is not ('\\' or '$'))
+            {
+                text++;
+            }
+
+            yield return new Segment(SegmentKind.Text, i, text, default);
+            i = text;
+        }
     }
 
     private enum PlaceholderKind

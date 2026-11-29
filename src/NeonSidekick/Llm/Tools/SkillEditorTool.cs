@@ -130,7 +130,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
         }
         """);
 
-    // The two schemas of a reflection under Reflection mode update-only (2026-10-16): no create in the action's enum, no scope (it only
+    // The two schemas of a reflection under Reflection writes update-only (2026-10-16): no create in the action's enum, no scope (it only
     // ever placed a new skill), and no word anywhere that invites a create. Read before the Global skills split: with no scope there is
     // no profile twin to pick.
     private static readonly JsonElement UpdateSchema = ToolSchema.Parse(
@@ -191,7 +191,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// guard's checks come first and its load hash is read again at the write, after the wait. Null in the main chat.
     /// </param>
     /// <param name="create">
-    /// Whether <c>create</c> is offered (2026-10-16, <c>Reflection mode</c>): false for a reflection under <c>update-only</c>, whose schema,
+    /// Whether <c>create</c> is offered (2026-10-16, <c>Reflection writes</c>): false for a reflection under <c>update-only</c>, whose schema,
     /// description and errors never name it and whose create, sent anyway, is refused (<see cref="SkillText.CreateRefused"/>) before any ask.
     /// The main chat's editor always offers it.
     /// </param>
@@ -210,7 +210,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     /// <summary>Whether <c>write_file</c> and <c>edit_file</c> are offered.</summary>
     public bool OffersFiles => _files is not null;
 
-    /// <summary>Whether <c>create</c> is offered (2026-10-16): false for a reflection under <c>Reflection mode</c> <c>update-only</c>.</summary>
+    /// <summary>Whether <c>create</c> is offered (2026-10-16): false for a reflection under <c>Reflection writes</c> <c>update-only</c>.</summary>
     public bool OffersCreate => _create;
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
 
     public override string Description => _create ? CreateUpdateDescription : UpdateOnlyDescription;
 
-    /// <summary>The description under <c>Reflection mode</c> <c>update-only</c> (2026-10-16): updates alone, the files sentence's own close.</summary>
+    /// <summary>The description under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): updates alone, the files sentence's own close.</summary>
     private string UpdateOnlyDescription =>
         "Updates a skill that exists: a named folder of instructions kept for later sessions, listed in the system prompt and loaded with " + LoadSkillTool.ToolName + ". " +
         "Use it to improve a listed skill with a procedure worked out since. " +
@@ -249,7 +249,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
     public const string FilesSentence =
         "A skill's supporting files (the ones load_skill lists beside its instructions) are kept current with write_file (the whole file) or edit_file (old_text to new_text), paths relative to the skill folder; the SKILL.md itself through create and update, or edit_file for part of its instructions.";
 
-    /// <summary><see cref="FilesSentence"/> for an editor that offers no create (2026-10-16, <c>Reflection mode</c> <c>update-only</c>). Pinned.</summary>
+    /// <summary><see cref="FilesSentence"/> for an editor that offers no create (2026-10-16, <c>Reflection writes</c> <c>update-only</c>). Pinned.</summary>
     public const string UpdateOnlyFilesSentence =
         "A skill's supporting files (the ones load_skill lists beside its instructions) are kept current with write_file (the whole file) or edit_file (old_text to new_text), paths relative to the skill folder; the SKILL.md itself through update, or edit_file for part of its instructions.";
 
@@ -287,7 +287,7 @@ public sealed class SkillEditorTool : AIFunction, IRefusesPrunedStubs, IAcceptsA
             default: return SkillText.BadAction(action, _files is not null, _create);
         }
 
-        // Reflection mode update-only (2026-10-16): a create the schema never offered is refused first, before the scope, the guard and
+        // Reflection writes update-only (2026-10-16): a create the schema never offered is refused first, before the scope, the guard and
         // any ask.
         if (create && !_create)
         {

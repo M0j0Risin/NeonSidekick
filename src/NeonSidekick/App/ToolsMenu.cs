@@ -509,22 +509,8 @@ internal sealed class ToolsMenu
             return SettingsChanges.None;
         }
 
-        _menu.Root = ToolsText.Label;
-        var outerReply = _menu.UnderReply(reply);
-        _menu.TakeProfileSwitched();   // never one left from another visit
-        try
-        {
-            bool done = field == SettingsField.ShellCommandPolicy
-                ? await _menu.EditCommandPolicyAsync(cancellationToken).ConfigureAwait(false)
-                : await _menu.EditToggleAsync(field, cancellationToken).ConfigureAwait(false);
-            var changes = done && SettingsMenu.IsLlmField(field) ? SettingsChanges.Llm : SettingsChanges.None;
-            return _menu.TakeProfileSwitched() ? changes | SettingsChanges.Profile : changes;
-        }
-        finally
-        {
-            _menu.UnderReply(outerReply);
-            _menu.Root = SettingsMenu.Title;
-            _pane.Close();
-        }
+        // The body shared with /usage's Thinking page since 2026-11-28 (Item #3 of the /usage cleanup): SettingsMenu.ShowFieldAsync.
+        return await _menu.ShowFieldAsync(field, ToolsText.Label, cancellationToken, reply,
+            field == SettingsField.ShellCommandPolicy ? _menu.EditCommandPolicyAsync : null).ConfigureAwait(false);
     }
 }

@@ -55,7 +55,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyWizardDenoiseQuestion = "How much of the input picture to repaint by default, 0 to 1 (0.3 keeps it close, 0.8 changes it a lot).";
     public const string ComfyWizardNegativeQuestion = "The default negative prompt (empty for none).";
     public const string ComfyWizardDescriptionQuestion = "What it is for, in your words (optional): the model reads it to pick a workflow.";
-    public const string ComfyWizardSummaryCaption = "Check the workflow: Test runs it once without saving; Enter on a row below changes it.";
+    public const string ComfyWizardSummaryCaption = "Test runs the workflow once without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
 
     /// <summary>The source picks. Pinned.</summary>
     public static readonly IReadOnlyList<string> ComfyWizardSourceRows =

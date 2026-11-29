@@ -4,6 +4,7 @@ using NeonSidekick.App;
 using NeonSidekick.Llm;
 using NeonSidekick.Llm.Tools;
 using Spectre.Console;
+using NeonSidekick.UI;
 using Spectre.Console.Testing;
 
 namespace NeonSidekick.Tests;
@@ -33,6 +34,9 @@ public class UsageContextTests
             running ? 0 : 18,
             preserve);
 
+    /// <summary>A row's share of <see cref="Window"/> as its note starts (2026-11-28).</summary>
+    private static string Share(long tokens) => UsageText.GroupShare(UsageText.Percent(tokens, Window)!.Value);
+
     [Fact]
     public void TheRows_AddUpToTheHeadline_NothingCountedTwice()
     {
@@ -54,16 +58,17 @@ public class UsageContextTests
         Assert.Equal(
             [UsageText.PromptLabel, UsageText.ToolsLabel, "Databases", "Shell", "Clock", UsageText.HistoryLabel, UsageText.ThinkingLabel, UsageText.FreeLabel],
             rows.Select(r => r.Label));
-        Assert.Equal("Rules 400 · Project 200 · Persona 100", rows[0].Note);   // largest first, the empty Memory left out
-        Assert.Equal(UsageText.ToolsNote(10, 3), rows[1].Note);
-        Assert.Equal("10 tools in 3 groups", rows[1].Note);
+        // Every row's note starts with its share (2026-11-28, Item #2 of the /usage cleanup); the parts largest first, the empty Memory left out.
+        Assert.Equal(Share(700) + " · Rules 400 · Project 200 · Persona 100", rows[0].Note);
+        Assert.Equal(Share(1_750) + " · " + UsageText.ToolsNote(10, 3), rows[1].Note);
+        Assert.Equal("10 tools in 3 groups", UsageText.ToolsNote(10, 3));
         Assert.Equal(UsageText.GroupShare(4), rows[2].Note);   // 1,200 of 32,768
         Assert.Equal(UsageText.GroupShare(0), rows[4].Note);   // every group shows its share (2026-11-27), the clock's a sliver
         Assert.Equal("<1%", UsageText.GroupShare(0));
         Assert.Equal(1_200, rows[2].Tokens);
         Assert.True(rows[2].Sub && !rows[1].Sub);
-        Assert.Equal("18 turns · tool results 1.0k", rows[5].Note);
-        Assert.Equal(UsageText.ThinkingNotSent, rows[6].Note);
+        Assert.Equal(Share(rows[5].Tokens) + " · 18 turns · tool results 1.0k", rows[5].Note);
+        Assert.Equal(UsageText.ThinkingNotSent, rows[6].Note);   // no share at 0 tokens
         Assert.Equal("0", rows[6].Value);
     }
 
@@ -96,7 +101,7 @@ public class UsageContextTests
         Assert.DoesNotContain(UsageText.MeterFull + "" + UsageText.MeterFull, output, StringComparison.Ordinal);   // the legend's marks, no meter
         Assert.DoesNotContain(UsageText.MeterEmpty, output);
         Assert.Equal(UsageText.ContextHeadline(facts), output.Split('\n')[0].Trim());   // the headline alone on the first line
-        Assert.Contains('█', output);   // the row bars scale to the largest row, not the window
+        Assert.Contains(UsageText.RowBarFull, output);   // the row bars scale to the largest row, not the window
     }
 
     [Fact]
@@ -169,7 +174,7 @@ public class UsageContextTests
         var rows = UsageText.ContextRows(facts);
 
         var history = Assert.Single(rows, r => r.Label == UsageText.HistoryLabel);
-        Assert.Equal(UsageText.HistoryFromCount, history.Note);
+        Assert.Equal(Share(history.Tokens) + " · " + UsageText.HistoryFromCount, history.Note);
         Assert.Equal(20_000 - 700 - 1_750, facts.HistoryTokens);
         Assert.Equal(20_000, facts.Estimate);
         Assert.DoesNotContain(rows, r => r.Label is UsageText.ThinkingLabel or UsageText.PicturesLabel);
@@ -182,14 +187,14 @@ public class UsageContextTests
     {
         var rows = UsageText.ContextRows(Facts(Window, history: History(thinking: 4_000), preserve: true));
         var thinking = Assert.Single(rows, r => r.Label == UsageText.ThinkingLabel);
-        Assert.Equal(("~1.0k", UsageText.ThinkingSent), (thinking.Value, thinking.Note));
+        Assert.Equal(("~1.0k", Share(1_000) + " · " + UsageText.ThinkingSent), (thinking.Value, thinking.Note));
 
         var pictures = Assert.Single(UsageText.ContextRows(Facts(Window, history: History(pictures: 2))), r => r.Label == UsageText.PicturesLabel);
-        Assert.Equal(("~2.0k", "2 pictures"), (pictures.Value, pictures.Note));
+        Assert.Equal(("~2.0k", Share(pictures.Tokens) + " · 2 pictures"), (pictures.Value, pictures.Note));
 
         // The Anthropic and OpenAI APIs take back the turn in flight's alone, whatever the switch says (2026-11-02, the review's P8-4).
         var api = UsageText.ContextRows(Facts(Window, history: History(thinking: 4_000), preserve: true) with { InFlightOnly = true });
-        Assert.Equal(UsageText.ThinkingInFlightOnly, Assert.Single(api, r => r.Label == UsageText.ThinkingLabel).Note);
+        Assert.EndsWith(" · " + UsageText.ThinkingInFlightOnly, Assert.Single(api, r => r.Label == UsageText.ThinkingLabel).Note, StringComparison.Ordinal);
     }
 
     /// <summary>A schema as the wire sends it (2026-11-02, the review's P3-2/P5-3): an indented literal weighs what its minified form does; no object, the empty one.</summary>
@@ -206,10 +211,10 @@ public class UsageContextTests
             """);
         var minified = ToolSchema.Parse("""{"type":"object","properties":{"path":{"type":"string","description":"The file."}}}""");
 
-        Assert.Equal(minified.GetRawText().Length, ChatScreen.SchemaChars(indented));
-        Assert.Equal(ChatScreen.SchemaChars(minified), ChatScreen.SchemaChars(indented));
-        Assert.Equal(ChatScreen.EmptySchema.Length, ChatScreen.SchemaChars(default));
-        Assert.Equal((4 + 5 + ChatScreen.EmptySchema.Length + ChatScreen.ToolWrapperChars) / ConversationCompactor.CharsPerToken, ChatScreen.ToolTokens(new NoSchemaTool()));
+        Assert.Equal(minified.GetRawText().Length, ConversationCompactor.SchemaChars(indented));
+        Assert.Equal(ConversationCompactor.SchemaChars(minified), ConversationCompactor.SchemaChars(indented));
+        Assert.Equal(ConversationCompactor.EmptySchema.Length, ConversationCompactor.SchemaChars(default));
+        Assert.Equal((4 + 5 + ConversationCompactor.EmptySchema.Length + ConversationCompactor.ToolWrapperChars) / ConversationCompactor.CharsPerToken, ConversationCompactor.ToolTokens(new NoSchemaTool()));
     }
 
     /// <summary>The reference line (2026-11-02, the review's P3-3/P8-3): a forgotten count is not "nothing sent", and after a connect the count is the previous model's.</summary>
@@ -228,7 +233,8 @@ public class UsageContextTests
         var facts = Facts(Window, history: History(thinking: 400, pictures: 1)) with { AsLastSent = true, ReplyRunning = true };
         var rows = UsageText.ContextRows(facts);
 
-        Assert.Equal("18 turns · tool results 1.0k · " + UsageText.HistoryAsSent + "; " + UsageText.ReplyRunningNote, Assert.Single(rows, r => r.Label == UsageText.HistoryLabel).Note);
+        var sent = Assert.Single(rows, r => r.Label == UsageText.HistoryLabel);
+        Assert.Equal(Share(sent.Tokens) + " · 18 turns · tool results 1.0k · " + UsageText.HistoryAsSent + "; " + UsageText.ReplyRunningNote, sent.Note);
         Assert.Contains(rows, r => r.Label == UsageText.PicturesLabel);
         Assert.Contains(rows, r => r.Label == UsageText.ThinkingLabel);
 
@@ -236,13 +242,16 @@ public class UsageContextTests
         Assert.EndsWith(" · " + UsageText.HistoryAsSent, Assert.Single(load, r => r.Label == UsageText.HistoryLabel).Note, StringComparison.Ordinal);
     }
 
-    /// <summary>A group's share counts the prompt's sentences its switch takes out too (2026-11-02, the review's P2-8).</summary>
+    /// <summary>
+    /// A group's share is its own tokens (2026-11-28, Item #2 of the /usage cleanup, the user's call): the prompt sentences its switch takes
+    /// out counted in it from 2026-11-02 (the review's P2-8) until then, so its figure and share disagreed.
+    /// </summary>
     [Fact]
-    public void GroupShare_CountsTheGroupsPromptSentences()
+    public void GroupShare_IsItsOwnTokens()
     {
-        var facts = new ContextFacts(Window, 0, [("Rules", 400)], [new ContextToolGroup("Shell", 3, 500, Switch: SettingsField.FileTools, PromptTokens: 1_000)], null, History(), 1, false);
+        var facts = new ContextFacts(Window, 0, [("Rules", 400)], [new ContextToolGroup("Shell", 3, 1_000, Switch: SettingsField.FileTools)], null, History(), 1, false);
 
-        Assert.Equal(UsageText.GroupShare(5), UsageText.ContextRows(facts)[2].Note);   // 1,500 of 32,768
+        Assert.Equal(UsageText.GroupShare(UsageText.Percent(1_000, Window)!.Value), UsageText.ContextRows(facts)[2].Note);   // 1,000 of 32,768
     }
 
     /// <summary>The bar (2026-11-02, the review's P6-2/P6-3): a large piece leaves the later ones their cell and a free one; past the window, the warning cell.</summary>
@@ -341,9 +350,9 @@ public class UsageContextTests
         Assert.EndsWith(ContextLengthProbe.MaxModelLenSource + ")", lines[0], StringComparison.Ordinal);
         Assert.Equal(UsageText.PlainLegend(facts), lines[1]);
         Assert.Equal("(" + UsageText.ServerCounted(2_950) + ")", lines[2]);
-        Assert.Equal("system prompt: ~700 (Rules 400 · Project 200 · Persona 100)", lines[3]);
+        Assert.Equal("system prompt: ~700 (" + Share(700) + " · Rules 400 · Project 200 · Persona 100)", lines[3]);
         Assert.Contains("  Databases: ~1.2k (" + UsageText.GroupShare(4) + ")", lines);
-        Assert.Contains("thinking: 0 " + UsageText.ThinkingNotSent, lines);   // its own parentheses, never a second pair
+        Assert.Contains("thinking: 0 (" + UsageText.ThinkingNotSent + ")", lines);   // one pair, the note's own words since 2026-11-28
         Assert.Equal(3 + UsageText.ContextRows(facts).Count, lines.Count);
     }
 
@@ -369,23 +378,28 @@ public class UsageContextTests
         Assert.DoesNotContain(UsageText.LegendFree, UsageText.PlainLegend(Facts()));   // no window, no free
     }
 
-    /// <summary>A row bar (2026-11-27): the largest row full, a sliver one eighth, zero empty.</summary>
+    /// <summary>A row bar (2026-11-27): the largest row full, a sliver half a cell, zero empty; thin lines exact to half a cell since 2026-11-28.</summary>
     [Fact]
     public void ARowBar_ScalesToTheLargestRow()
     {
-        Assert.Equal(new string('█', 20), UsageText.RowBar(1_000, 1_000, 20));
-        Assert.Equal("▏", UsageText.RowBar(1, 1_000, 20));
+        Assert.Equal(new string(UsageText.RowBarFull, 20), UsageText.RowBar(1_000, 1_000, 20));
+        Assert.Equal(UsageText.RowBarHalf.ToString(), UsageText.RowBar(1, 1_000, 20));
         Assert.Equal("", UsageText.RowBar(0, 1_000, 20));
-        Assert.Equal("█████▏", UsageText.RowBar(5_100, 20_000, 20));   // 5.1 cells: five and an eighth
+        Assert.Equal(new string(UsageText.RowBarFull, 5), UsageText.RowBar(5_100, 20_000, 20));   // 5.1 cells: five
+        Assert.Equal(new string(UsageText.RowBarFull, 5) + UsageText.RowBarHalf, UsageText.RowBar(5_300, 20_000, 20));   // 5.3: five and a half
+        foreach (long tokens in new long[] { 1, 5_100, 5_300, 19_999, 20_000, 40_000 })
+        {
+            Assert.True(TextCells.Width(UsageText.RowBar(tokens, 20_000, UsageText.RowBarCells)) <= UsageText.RowBarCells, tokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         // Free is left out of the largest: the History row, the largest of the rest, is full.
         using var console = new TestConsole();
         console.Profile.Width = 120;
         console.Write(UsageText.ContextTab(Facts(Window), 120));
         string history = console.Output.Split('\n').Single(l => l.StartsWith("  " + UsageText.HistoryLabel, StringComparison.Ordinal));
-        Assert.Contains(new string('█', UsageText.RowBarCells), history, StringComparison.Ordinal);
+        Assert.Contains(new string(UsageText.RowBarFull, UsageText.RowBarCells), history, StringComparison.Ordinal);
         string free = console.Output.Split('\n').Single(l => l.StartsWith("  " + UsageText.FreeLabel, StringComparison.Ordinal));
-        Assert.DoesNotContain('█', free);
+        Assert.DoesNotContain(UsageText.RowBarFull, free);
     }
 
     /// <summary>Below <see cref="UsageText.RowBarMinWidth"/> cells the bar column goes, before any note is cut (2026-11-27).</summary>
@@ -400,8 +414,8 @@ public class UsageContextTests
             return string.Join('\n', console.Output.Split('\n').Skip(4));   // the rows
         }
 
-        Assert.Contains('█', Drawn(UsageText.RowBarMinWidth));
-        Assert.DoesNotContain('█', Drawn(UsageText.RowBarMinWidth - 1));
+        Assert.Contains(UsageText.RowBarFull, Drawn(UsageText.RowBarMinWidth));
+        Assert.DoesNotContain(UsageText.RowBarFull, Drawn(UsageText.RowBarMinWidth - 1));
     }
 
     /// <summary>Every row is one line (2026-11-27): a long note is cut with an ellipsis, never wrapped, so a stop's line is its row.</summary>
@@ -475,5 +489,322 @@ public class UsageContextTests
     public void TheArgument_NamesTheTab(string args, int? tab)
     {
         Assert.Equal(tab, ChatScreen.UsageTab(args));
+    }
+
+    // ── Open rows (2026-11-28, Item #1 of the /usage cleanup) ─────────────────────────────────────────────────────────────────────────
+
+    private static ContextToolGroup Shell() => new("Shell", 2, 500, SettingsField.FileTools)
+    {
+        ToolList = [new("run_command", 400, false, true), new("process", 100, false, true), new("ls", 30, true, true)],
+    };
+
+    [Fact]
+    public void AnOpenGroup_ListsItsTools_LargestFirst_TheOffOnesLast_OneIndentIn()
+    {
+        var facts = Facts(Window) with { Groups = [Shell()], Expanded = new HashSet<string> { "Shell" } };
+        var rows = UsageText.ContextRows(facts);
+
+        int at = rows.ToList().FindIndex(r => r.Label == "Shell");
+        Assert.True(rows[at].Expanded && rows[at].Expandable);
+        Assert.Equal(["run_command", "process", "ls"], rows.Skip(at + 1).Take(3).Select(r => r.Label));
+        Assert.All(rows.Skip(at + 1).Take(3), r => Assert.Equal((ContextRowKind.Tool, 2, "Shell"), (r.Kind, r.Depth, r.Parent)));
+        Assert.Equal(UsageText.GroupOff, rows[at + 3].Note);
+        Assert.True(rows[at + 3].Off);
+        Assert.Equal(Share(400), rows[at + 1].Note);   // a tool's own share
+        Assert.Equal(UsageText.ExpandedMark + " Shell", UsageText.RowLabel(rows[at]));
+        Assert.Equal("    run_command", UsageText.RowLabel(rows[at + 1]));
+        Assert.Equal(UsageText.CollapsedMark + " Shell", UsageText.RowLabel(UsageText.ContextRows(facts with { Expanded = new HashSet<string>() })[at]));
+        Assert.Equal(500, facts.ToolTokens);   // the Tools row stays the offered groups' sum: the off tool isn't counted
+    }
+
+    [Fact]
+    public void TheSystemPrompt_OpensIntoItsSections_ItsMarkAfterTheLabel_AndItsNoteTheShareAlone()
+    {
+        var rows = UsageText.ContextRows(Facts(Window) with { Expanded = new HashSet<string> { UsageText.PromptLabel } });
+
+        Assert.Equal(UsageText.PromptLabel + " " + UsageText.ExpandedMark, UsageText.RowLabel(rows[0]));
+        Assert.Equal(Share(700), rows[0].Note);
+        Assert.Equal(["Rules", "Project", "Persona"], rows.Skip(1).Take(3).Select(r => r.Label));
+        Assert.All(rows.Skip(1).Take(3), r => Assert.Equal(ContextRowKind.Section, r.Kind));
+        Assert.Equal("  Rules", UsageText.RowLabel(rows[1]));
+        Assert.Equal(UsageText.ToolsLabel, rows[4].Label);
+    }
+
+    [Fact]
+    public void TheFirstOrder_Holds_AsARowShrinksPastItsNeighbor()
+    {
+        var before = Facts(Window);
+        var order = UsageText.OrderOf(before);
+        var shrunk = before with
+        {
+            Groups = [new ContextToolGroup("Shell", 3, 500, SettingsField.FileTools), new ContextToolGroup("Databases", 6, 100, SettingsField.SqlTools), new ContextToolGroup("Clock", 1, 50, null)],
+        };
+
+        Assert.Equal(["Databases", "Shell", "Clock"], UsageText.ContextRows(shrunk with { Order = order }).Where(r => r.Kind == ContextRowKind.Group).Select(r => r.Label));
+        Assert.Equal(["Shell", "Databases", "Clock"], UsageText.ContextRows(shrunk).Where(r => r.Kind == ContextRowKind.Group).Select(r => r.Label));   // a fresh visit sorts afresh
+
+        // A group new since the first read goes after the ordered ones.
+        var added = shrunk with { Order = order, Groups = [.. shrunk.Groups, new ContextToolGroup("Web", 2, 9_000, SettingsField.WebTools)] };
+        Assert.Equal("Web", UsageText.ContextRows(added).Last(r => r.Kind == ContextRowKind.Group).Label);
+    }
+
+    [Fact]
+    public void TheOffRow_HoldsTheGroupsOffAtTheStart_ItsCountTheOnesStillOff()
+    {
+        var image = new ContextToolGroup("Image", 4, 2_300, SettingsField.ImageTools) { ToolList = [new("image_edit", 2_300, false, true)] };
+        var video = new ContextToolGroup("Video", 1, 300, SettingsField.VideoTools);
+        var facts = Facts(Window) with { OffGroups = [image, video] };
+
+        var rows = UsageText.ContextRows(facts);
+        var off = Assert.Single(rows, r => r.Kind == ContextRowKind.OffGroups);
+        Assert.Equal(("", "2 groups", true), (off.Value, off.Note, off.Off));
+        Assert.DoesNotContain(rows, r => r.Label == "Image");   // closed
+        Assert.Equal(ContextRowKind.History, rows[rows.ToList().IndexOf(off) + 1].Kind);
+
+        var open = UsageText.ContextRows(facts with { Expanded = new HashSet<string> { UsageText.OffLabel } });
+        var shown = Assert.Single(open, r => r.Label == "Image");
+        Assert.Equal((true, true, UsageText.GroupOff, "~2.3k", 2), (shown.Off, shown.UnderOff, shown.Note, shown.Value, shown.Depth));
+
+        // Turned on in the visit: in place under Off, undimmed with its share, counted in the Tools row; the count one less.
+        var on = facts with { Groups = [.. facts.Groups, image], Expanded = new HashSet<string> { UsageText.OffLabel } };
+        var now = UsageText.ContextRows(on);
+        var lit = Assert.Single(now, r => r.Label == "Image");
+        Assert.Equal((false, true, Share(2_300)), (lit.Off, lit.UnderOff, lit.Note));
+        Assert.Equal("1 group", Assert.Single(now, r => r.Kind == ContextRowKind.OffGroups).Note);
+        Assert.Equal(1_750 + 2_300, on.ToolTokens);
+
+        Assert.DoesNotContain(UsageText.ContextRows(Facts(Window)), r => r.Kind == ContextRowKind.OffGroups);   // none off: no row
+    }
+
+    [Fact]
+    public void AGroupWithEveryToolOff_ReadsSo_UnderOff()
+    {
+        var help = new ContextToolGroup("Help", 1, 270, SettingsField.FileTools) { AllToolsOff = true, ToolList = [new("neon_help", 270, true, true)] };
+        var rows = UsageText.ContextRows(Facts(Window) with { OffGroups = [help], Expanded = new HashSet<string> { UsageText.OffLabel } });
+
+        Assert.Equal(UsageText.AllToolsOffNote, Assert.Single(rows, r => r.Label == "Help").Note);
+    }
+
+    [Fact]
+    public void AnEmptiedGroup_StaysInPlace_AtZero_AndStillOpens()
+    {
+        var emptied = new ContextToolGroup("Clock", 0, 0, null) { Emptied = true, ToolList = [new("clock", 50, true, true)] };
+        var before = Facts(Window);
+        var facts = before with
+        {
+            Order = UsageText.OrderOf(before),
+            Groups = [.. before.Groups.Where(g => g.Label != "Clock")],
+            SwitchedOff = [emptied],
+            Expanded = new HashSet<string> { "Clock" },
+        };
+
+        var rows = UsageText.ContextRows(facts).ToList();
+        int at = rows.FindIndex(r => r.Label == "Clock");
+        Assert.Equal(("0", UsageText.GroupOff, true, true), (rows[at].Value, rows[at].Note, rows[at].Off, rows[at].Expanded));
+        Assert.Equal("clock", rows[at + 1].Label);
+    }
+
+    [Theory]
+    [InlineData("pipe", "pipe__echo", "echo")]
+    [InlineData("my__srv", "my__srv__fetch", "fetch")]   // Sanitize keeps "_", so never "after the first __"
+    [InlineData("pipe", "echo", "echo")]                  // no prefix: the full name
+    public void AnMcpToolsLabel_LosesItsServersOwnPrefix(string server, string name, string label)
+    {
+        var group = new ContextToolGroup(SystemPromptSummary.McpGroupPrefix + server, 1, 10, null, server);
+        Assert.Equal(label, UsageText.ToolLabel(group, name));
+        Assert.Equal(name, UsageText.ToolLabel(new ContextToolGroup("Files", 1, 10, null), name));   // only an MCP server's group
+    }
+
+    [Fact]
+    public void AnMcpToolsLabel_CutIntoTheServerPart_KeepsItsFullName()
+    {
+        string server = new('s', 63);
+        string name = Mcp.McpToolName.Prefixed(server, "fetch");
+        Assert.Equal(name, UsageText.ToolLabel(new ContextToolGroup(SystemPromptSummary.McpGroupPrefix + server, 1, 10, null, server), name));
+    }
+
+    [Fact]
+    public void TheLayout_StopsLandOnTheToolRows_Too()
+    {
+        var facts = Facts(Window) with { Groups = [Shell()], Expanded = new HashSet<string> { "Shell" } };
+        var layout = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, 120);
+
+        Assert.Contains(layout.StopRows, r => r.Kind == ContextRowKind.Tool && r.Label == "process");
+        Assert.Equal("Shell", layout.StopRows[layout.InitialStop].Label);
+    }
+
+    // ── The headline scaled to the server's count (2026-11-28, Item #2 of the /usage cleanup) ─────────────────────────────────────────
+
+    /// <summary>Nothing changed since the last request: the headline is the count itself, the pieces add up to it, and no reference line.</summary>
+    [Fact]
+    public void Calibrated_Unchanged_ShowsTheCountItself_ThePiecesAddingUpToIt()
+    {
+        var plain = Facts(Window);
+        long count = (long)Math.Round(plain.Estimate * 1.1);
+        var facts = UsageText.Calibrated(plain with { LastCounted = count }, input: count, basis: plain.Estimate);
+
+        Assert.True(facts.CountMatches);
+        Assert.Equal($"{count:N0} of 32,768 · {UsageText.PercentText(UsageText.Percent(count, Window)!.Value)}", UsageText.ContextHeadline(facts));
+        Assert.Null(UsageText.ContextReference(facts));
+        Assert.InRange(UsageText.BarPieces(facts).Sum(p => p.Tokens), count - 5, count + 5);   // each piece rounded on its own
+        Assert.Equal(count, facts.ShownEstimate);
+        Assert.StartsWith($"Context: {count:N0} of 32,768 tokens (", UsageText.ContextLines(facts)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>A change since (a tool switched, a memory added): the scaled estimate, then the last count after it.</summary>
+    [Fact]
+    public void Calibrated_AChangeSince_ShowsTheNextRequest_AndTheLastCount()
+    {
+        var plain = Facts(Window);
+        long count = plain.Estimate;
+        var facts = UsageText.Calibrated(plain with { LastCounted = count }, input: count, basis: (long)(plain.Estimate * 0.8));
+
+        Assert.False(facts.CountMatches);
+        Assert.True(facts.Calibrated);
+        Assert.StartsWith(UsageText.EstimateMark + facts.ShownEstimate.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), UsageText.ContextHeadline(facts), StringComparison.Ordinal);
+        Assert.EndsWith(" · " + UsageText.NextRequest(count), UsageText.ContextHeadline(facts), StringComparison.Ordinal);
+        Assert.Null(UsageText.ContextReference(facts));
+        Assert.EndsWith("; " + UsageText.NextRequest(count), UsageText.ContextLines(facts)[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>A stray count never scales the tab past two, nor under a half; no count, no basis or the previous model's count, no scale.</summary>
+    [Fact]
+    public void Calibrated_IsClamped_AndNeedsACountOfThisModel()
+    {
+        var plain = Facts(Window);
+        Assert.Equal(UsageText.MaxScale, UsageText.Calibrated(plain, input: 1_000_000, basis: 10).Scale);
+        Assert.Equal(UsageText.MinScale, UsageText.Calibrated(plain, input: 1, basis: 1_000_000).Scale);
+
+        Assert.False(UsageText.Calibrated(Facts(Window, counted: 0), 500, 400).Calibrated);
+        Assert.False(UsageText.Calibrated(plain, 500, null).Calibrated);
+        var previous = UsageText.Calibrated(plain with { PreviousModel = true }, 500, 400);
+        Assert.Equal((false, 1d), (previous.Calibrated, previous.Scale));
+        Assert.Equal(UsageText.PreviousModelCounted(2_950), UsageText.ContextReference(previous));
+    }
+
+    // ── What Space does on a row, and the hint's keys (2026-11-28, Item #3 of the /usage cleanup) ─────────────────────────────────────
+
+    private static ContextRow GroupRow(SettingsField? field, string? server = null, bool off = false, bool underOff = false, bool expanded = false, bool allToolsOff = false) =>
+        new("G", "~1", "", ContextPiece.Tools, Off: off, Group: new ContextToolGroup("G", 1, 1, field, server) { AllToolsOff = allToolsOff })
+        {
+            Kind = ContextRowKind.Group,
+            Expandable = true,
+            Expanded = expanded,
+            UnderOff = underOff,
+        };
+
+    private static ContextRow KindRow(ContextRowKind kind, bool expanded = false, ContextTool? tool = null) =>
+        new("R", "~1", "", ContextPiece.Prompt) { Kind = kind, Expanded = expanded, Tool = tool };
+
+    /// <summary>SpaceFor, in the handler's order: an MCP server first (refused under a reply), all-tools-off, the resources group, no switch, more than on and off, else the flip.</summary>
+    [Fact]
+    public void SpaceFor_ClassesEveryRow()
+    {
+        Assert.Equal(UsageText.ContextSpace.Flip, UsageText.SpaceFor(GroupRow(SettingsField.FileTools), replyRunning: false));
+        Assert.Equal(UsageText.ContextSpace.McpFlip, UsageText.SpaceFor(GroupRow(null, server: "chrome"), false));
+        Assert.Equal(UsageText.ContextSpace.NotNow, UsageText.SpaceFor(GroupRow(null, server: "chrome"), true));
+        Assert.Equal(UsageText.ContextSpace.McpNoSwitch, UsageText.SpaceFor(GroupRow(SettingsField.McpServers), false));
+        Assert.Equal(UsageText.ContextSpace.NoSwitch, UsageText.SpaceFor(GroupRow(null), false));
+        Assert.Equal(UsageText.ContextSpace.NotASwitch, UsageText.SpaceFor(GroupRow(SettingsField.ShellCommandPolicy), false));
+        Assert.Equal(UsageText.ContextSpace.AllTools, UsageText.SpaceFor(GroupRow(SettingsField.FileTools, underOff: true, allToolsOff: true), false));
+        Assert.Equal(UsageText.ContextSpace.Thinking, UsageText.SpaceFor(KindRow(ContextRowKind.Thinking), false));
+        Assert.Equal(UsageText.ContextSpace.ToolFlip, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("read_file", 10, false, true)), false));
+        Assert.Equal(UsageText.ContextSpace.Withheld, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("read_file", 10, false, true, Withheld: true)), false));
+        Assert.Equal(UsageText.ContextSpace.ToolNoSwitch, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("ralph_step", 10, false, false)), false));
+        Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.History), false));
+        Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.Prompt), false));
+    }
+
+    /// <summary>StopKeysFor: Space only where it switches, Enter by what it does there, the collapse-all part while it fits.</summary>
+    [Fact]
+    public void StopKeysFor_NamesEachRowsKeys()
+    {
+        string S = UsageText.KeySwitch, sep = " · ";
+        Assert.Equal(S + sep + UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools), false, anyOpen: false));
+        Assert.Equal(S + sep + UsageText.KeyCollapse, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools, expanded: true), false, anyOpen: true));   // 127 cells with the part
+        Assert.Equal(UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.ShellCommandPolicy), false, false));
+        Assert.Equal(UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.McpServers), false, false));   // Resources (MCP): /mcp switches it
+        Assert.Equal(UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(null, server: "chrome"), replyRunning: true, false));   // no Space under a reply
+        Assert.Equal(S, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools, off: true), false, false));   // switched off from the tab: no Enter
+        Assert.Equal(S + sep + UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.ImageTools, off: true, underOff: true), false, false));
+        Assert.Equal(S + sep + UsageText.KeyCollapse, UsageText.StopKeysFor(KindRow(ContextRowKind.Tool, tool: new("read_file", 10, false, true)), false, false));
+        Assert.Equal(UsageText.KeyCollapse, UsageText.StopKeysFor(KindRow(ContextRowKind.Tool, tool: new("ralph_step", 10, false, false)), false, false));
+        Assert.Equal(UsageText.KeyExpand, UsageText.StopKeysFor(KindRow(ContextRowKind.Prompt), false, false));
+        Assert.Equal(UsageText.KeyCollapse + sep + UsageText.KeyCollapseAll, UsageText.StopKeysFor(KindRow(ContextRowKind.Prompt, expanded: true), false, true));
+        Assert.Equal(UsageText.KeyRead + sep + UsageText.KeyCollapseAll, UsageText.StopKeysFor(KindRow(ContextRowKind.Section), false, true));
+        Assert.Equal(UsageText.KeyToolsTab, UsageText.StopKeysFor(KindRow(ContextRowKind.Tools), false, false));
+        Assert.Equal(UsageText.KeyCompact, UsageText.StopKeysFor(KindRow(ContextRowKind.History), false, false));
+        Assert.Equal(S + sep + UsageText.KeyChoose, UsageText.StopKeysFor(KindRow(ContextRowKind.Thinking), false, false));
+        Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Pictures), false, false));
+        Assert.Equal("- = collapse all", UsageText.KeyCollapseAll);
+    }
+
+    /// <summary>The collapse-all part is dropped exactly when the whole hint would pass 119 cells.</summary>
+    [Fact]
+    public void StopKeysFor_DropsCollapseAll_ExactlyPastTheHintsRoom()
+    {
+        foreach (var row in new[] { GroupRow(SettingsField.FileTools), GroupRow(SettingsField.FileTools, expanded: true), KindRow(ContextRowKind.Tools), KindRow(ContextRowKind.Thinking), KindRow(ContextRowKind.History) })
+        {
+            string bare = UsageText.StopKeysFor(row, false, anyOpen: false);
+            string with = (bare.Length == 0 ? "" : bare + " · ") + UsageText.KeyCollapseAll;
+            bool fits = TextCells.Width(InfoPane.StopsHint(with)) <= UsageText.HintCells;
+            Assert.Equal(fits ? with : bare, UsageText.StopKeysFor(row, false, anyOpen: true));
+            Assert.True(TextCells.Width(InfoPane.StopsHint(UsageText.StopKeysFor(row, false, true))) <= UsageText.HintCells);
+        }
+    }
+
+    // ── The cursor row's band (2026-11-28, Item #4 of the /usage cleanup) ────────────────────────────────────────────────────────────────
+
+    /// <summary>The Context tab's rows as the pane gets them: each line's segments at <paramref name="width"/>.</summary>
+    private static List<Spectre.Console.Rendering.Segment[]> RenderedLines(Spectre.Console.Rendering.IRenderable content, int width)
+    {
+        using var console = new TestConsole();
+        console.Profile.Width = width;
+        var segments = content.Render(Spectre.Console.Rendering.RenderOptions.Create(console, console.Profile.Capabilities), width);
+        return [.. Spectre.Console.Rendering.Segment.SplitLines(segments, width).Select(l => l.ToArray())];
+    }
+
+    /// <summary>
+    /// The cursor on a group row: every cell from the pointer through the note to one short of the pane's width is on the highlight (the
+    /// user's screenshot: the band stopped at the bar, the note outside it), and the pointer replaces the indent.
+    /// </summary>
+    [Fact]
+    public void TheCursorsRow_IsOnTheBand_ThroughTheNote_ToThePanesWidth()
+    {
+        const int Width = 120;
+        var facts = Facts(Window);
+        var layout = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, Width);
+        var lines = RenderedLines(layout.Content, Width);
+        int stop = layout.InitialStop;
+        var row = layout.StopRows[stop];
+        Assert.False(string.IsNullOrEmpty(row.Note));
+        var drawn = lines[layout.Stops[stop]];
+
+        var pointed = InfoPane.Pointed(drawn, Width);
+
+        var cells = pointed.Where(s => !s.IsLineBreak && !s.IsControlCode).ToList();
+        Assert.All(cells, s => Assert.Equal(Theme.MenuHighlight.Background, s.Style.Background));
+        Assert.Equal(Width - 1, cells.Sum(s => TextCells.Width(s.Text)));
+        string text = string.Concat(cells.Select(s => s.Text));
+        Assert.StartsWith(InfoPane.StopPointer, text, StringComparison.Ordinal);
+        Assert.StartsWith(row.Label, text[InfoPane.StopPointer.Length..].TrimStart().TrimStart(UsageText.CollapsedMark).TrimStart(), StringComparison.Ordinal);
+        Assert.Contains(row.Note, text, StringComparison.Ordinal);   // the note inside the band
+    }
+
+    /// <summary>A row already at the width gets no pad; one narrower is padded to it, never past.</summary>
+    [Fact]
+    public void Pointed_PadsToTheWidth_NeverPastIt()
+    {
+        // Rows start with their indent, which the pointer takes.
+        var full = new[] { new Spectre.Console.Rendering.Segment("  " + new string('x', 37)) };
+        Assert.Equal(39, InfoPane.Pointed(full, 40).Sum(s => TextCells.Width(s.Text)));
+        Assert.Equal(2, InfoPane.Pointed(full, 40).Count);   // the pointer and the row, no pad
+        var wide = new[] { new Spectre.Console.Rendering.Segment("  " + new string('x', 58)) };
+        Assert.Equal(60, InfoPane.Pointed(wide, 40).Sum(s => TextCells.Width(s.Text)));
+        var shortRow = new[] { new Spectre.Console.Rendering.Segment("  History"), new Spectre.Console.Rendering.Segment("  0") };
+        var pointed = InfoPane.Pointed(shortRow, 40);
+        Assert.Equal(39, pointed.Sum(s => TextCells.Width(s.Text)));
+        Assert.Equal(InfoPane.StopPointer + "History  0", string.Concat(pointed.Select(s => s.Text)).TrimEnd());
+        Assert.Equal(InfoPane.StopPointer + "History  0", string.Concat(InfoPane.Pointed(shortRow).Select(s => s.Text)));   // no width, no pad
     }
 }

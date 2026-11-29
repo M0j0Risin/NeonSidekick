@@ -1,0 +1,111 @@
+using System.Globalization;
+using NeonSidekick.CustomCommands;
+using NeonSidekick.Files;
+using NeonSidekick.Skills;
+using NeonSidekick.UI;
+using Spectre.Console;
+
+namespace NeonSidekick.App;
+
+/// <summary>
+/// The words of <c>/skills</c>' and <c>/commands</c>' convert and clone (2026-11-28, Item #14 of the /usage cleanup, the user's idea and words): a
+/// skill made a command or a command made a skill, the original kept (clone) or sent to the bin (convert, always asked). One home for both panes,
+/// so the action reads the same both ways. Every bin mention is <see cref="FileText.RecycleBinName"/>, so a Mac reads "Trash". Pinned.
+/// </summary>
+public static class ConvertText
+{
+    /// <summary>The skill page's words: nine cells or fewer, so the row's description keeps the page's column (the user's pick).</summary>
+    public const string ConvertWord = "convert";
+
+    public const string CloneWord = "clone";
+
+    /// <summary>The <c>/commands</c> page's words, in full (that page lists bare words).</summary>
+    public const string ConvertToSkillWord = "convert to skill";
+
+    public const string CloneAsSkillWord = "clone as skill";
+
+    /// <summary>The skill page's convert row: the word padded to nine, what it does dim; <paramref name="bin"/> false while deletes go for good.</summary>
+    public static string SkillConvertRow(bool bin) => Markup.Escape(ConvertWord.PadRight(9))
+        + Theme.DimMarkup(bin ? "make it a /command; the skill goes to the " + FileText.RecycleBinName : "make it a /command; the skill is deleted");
+
+    /// <summary>The skill page's clone row (the user's wording: the row's word, not "copy", which the row above uses for another profile).</summary>
+    public static string SkillCloneRow => Markup.Escape(CloneWord.PadRight(9)) + Theme.DimMarkup("clone it as a /command; the skill stays");
+
+    /// <summary>The project page's clone row, padded to its sixteen.</summary>
+    public static string ProjectCloneRow => Markup.Escape(CloneWord.PadRight(16)) + Theme.DimMarkup("clone it as a /command in the profile's commands");
+
+    public static string CloneSkillQuestion(string skill, string word) => $"Clone skill '{skill}' as {word}?";
+
+    public static string ConvertSkillQuestion(string skill, string word) => $"Convert skill '{skill}' to {word}?";
+
+    public static string CloneCommandQuestion(string word, string skill) => $"Clone {word} as skill '{skill}'?";
+
+    public static string ConvertCommandQuestion(string word, string skill) => $"Convert {word} to skill '{skill}'?";
+
+    /// <summary>The count as the caption says it: <c>3</c>, or <c>50 or more</c> when the list was cut.</summary>
+    private static string Count(int count, bool more) => count.ToString(CultureInfo.InvariantCulture) + (more ? " or more" : "");
+
+    private static string Files(int count, bool more) => Count(count, more) + (count == 1 && !more ? " supporting file" : " supporting files");
+
+    /// <summary>A convert refused before any question: the supporting files would be lost (the user's pick).</summary>
+    public static string ConvertLosesFilesError(string skill, int count, bool more) => $"Convert would lose skill '{skill}''s {Files(count, more)}; clone it instead.";
+
+    /// <summary>The clone question's caption note: what stays behind.</summary>
+    public static string SupportingFilesNote(int count, bool more) => $"Clone copies SKILL.md alone; its {Files(count, more)} stay with the skill.";
+
+    /// <summary>A skill's frontmatter keys a command has no place for.</summary>
+    public static string FrontmatterKeysNote(IReadOnlyList<string> keys) => $"Its frontmatter's {string.Join(", ", keys)} {(keys.Count == 1 ? "isn't" : "aren't")} carried over.";
+
+    /// <summary>A command's Claude Code keys a skill would start to act on (<see cref="CustomCommandFile.RestrictingKeys"/>).</summary>
+    public static string CommandKeysNote(IReadOnlyList<string> keys) => $"Its {string.Join(", ", keys)} {(keys.Count == 1 ? "isn't" : "aren't")} carried over.";
+
+    /// <summary>A command's live placeholders: a skill takes no arguments, so they show as written.</summary>
+    public static string PlaceholdersNote(IReadOnlyList<string> placeholders) =>
+        $"Its {string.Join(", ", placeholders)} {(placeholders.Count == 1 ? "placeholder" : "placeholders")} will show as written in the skill.";
+
+    /// <summary>The convert question's caption while <c>File deletes to Recycle bin</c> is off: the yes is made knowing it.</summary>
+    public static string ForGoodNote(string noun) => $"The {noun} is deleted for good ({SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin)} is off).";
+
+    /// <summary>How the original went: the bin, or for good.</summary>
+    private static string Gone(DeleteWay way) => way switch
+    {
+        DeleteWay.Recycled => "to the " + FileText.RecycleBinName,
+        DeleteWay.DeletedNoBin => "deleted (the drive has no bin)",
+        _ => "deleted for good",
+    };
+
+    public static string SkillClonedNotice(string skill, string word) => $"({NoticeGlyphs.Skill}cloned: {skill} → {word})";
+
+    public static string SkillConvertedNotice(string skill, string word, DeleteWay way) => $"({NoticeGlyphs.Skill}converted: {skill} → {word}, the skill {Gone(way)})";
+
+    public static string CommandClonedNotice(string word, string skill, SkillScope scope) => $"{CustomCommandText.Glyph} {word} cloned as skill '{skill}' ({SkillScopes.Name(scope)})";
+
+    public static string CommandConvertedNotice(string word, string skill, SkillScope scope, DeleteWay way) =>
+        $"{CustomCommandText.Glyph} {word} converted to skill '{skill}' ({SkillScopes.Name(scope)}), the file {Gone(way)}";
+
+    /// <summary>The new item written, the original's delete refused after it: both are kept, nothing rolled back.</summary>
+    public static string OriginalKeptError(string written, string reason) => $"{written} written; the original couldn't be deleted: {reason}.";
+
+    /// <summary>A skill written while <c>Agent skills</c> is off (the user's call: still offered on <c>/commands</c>).</summary>
+    public static string SkillsOffNote => $"{SettingsMenu.FieldName(SettingsField.AgentSkills)} is off, so the model isn't offered it until you turn it on.";
+
+    public static string UnreadableSkillError(string skill, string problem) => $"Could not read skill '{skill}': {problem}";
+
+    public static string BlankCommandError(string word) => $"{word} has no text to make a skill of";
+
+    public static string TooLongCommandError(string word) =>
+        string.Create(CultureInfo.InvariantCulture, $"{word} is over {SkillEditor.MaxInstructionChars:N0} characters, more than a skill holds");
+
+    public static string NoDescriptionError(string word) => $"{word} has no description or first line to describe the skill";
+
+    /// <summary>A global command while the profile has global skills off: nowhere to write its skill.</summary>
+    public static string GlobalOffError(string word) =>
+        $"{word} is global, and global skills are off for this profile: turn {SettingsMenu.FieldName(SettingsField.GlobalSkills)} on, or move it to this profile first";
+
+    /// <summary>The proposed skill name is taken: the in-row prompt asks for another.</summary>
+    public static string SkillNameTakenError(string skill, SkillScope scope) => $"A skill named '{skill}' is already in the {SkillScopes.Name(scope)} skills; type another name";
+
+    public const string SkillBadNameError = "A skill name is letters, digits and hyphens; type another name";
+
+    public static string SkillWriteFailedError(string detail) => $"Could not write the skill: {detail}";
+}

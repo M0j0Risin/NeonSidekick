@@ -15,10 +15,17 @@ public partial class ChatScreenTests
     /// <summary>
     /// The <c>/usage</c> pane's title row: its label, then the five tabs (one tab, the label alone, until the Context tab on 2026-11-01; two until
     /// /sys' Prompt and Tools tabs and the new Skills tab came on 2026-11-07; five until the Models tab on 2026-11-21; six until Statistics and
-    /// Context merged on 2026-11-27).
+    /// Context merged on 2026-11-27; Context, Bench and Automata since 2026-11-28, Items #6 and #19 of the /usage cleanup, the prompt's tabs
+    /// Automata's sub-tabs).
     /// </summary>
-    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · "
-        + SystemPromptSummary.PromptTabTitle + " · " + SystemPromptSummary.ToolsTabTitle + " · " + SystemPromptSummary.SkillsTabTitle + " · " + UsageText.BenchTabTitle + " ";
+    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
+
+    /// <summary>
+    /// Automata's second strip (2026-11-28, Item #19 of the /usage cleanup), as drawn at the tests' 240 columns with <paramref name="active"/>
+    /// (0 Prompt, 1 Tools, 2 Skills, 3 Memory since Item #9, 4 Project since Item #18) lit: the row right under <see cref="UsagePaneTitle"/>'s while a sub-tab shows.
+    /// </summary>
+    private static string UsageSubStrip(int active) => Spectre.Console.Markup.Remove(InfoPane.SubStripRows(UsageText.Label,
+        [SystemPromptSummary.PromptTabTitle, SystemPromptSummary.ToolsTabTitle, SystemPromptSummary.SkillsTabTitle, SystemPromptSummary.MemoryTabTitle, SystemPromptSummary.ProjectTabTitle], active, 240)[0]);   // Project since Item #18
 
     [Fact]
     public async Task WithGeometry_UsageContext_OpensOnTheContextTab()
@@ -176,14 +183,63 @@ public partial class ChatScreenTests
         Assert.Equal(
         [
             new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
+            new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (models from 2026-11-21, which still opens the tab); second since 2026-11-28
+            new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // the root over the prompt's tabs (2026-11-28)
             new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),   // the three from /sys in tab order (2026-11-07)
             new CompletionItem(UsageText.ToolsWord, UsageText.ToolsWordNote),
             new CompletionItem(UsageText.SkillsWord, UsageText.SkillsWordNote),
-            new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (models from 2026-11-21, which still opens the tab)
+            new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
+            new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
             new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
         ], ChatScreen.ArgumentItems("/usage", "", sources));
         Assert.Single(ChatScreen.ArgumentItems("/usage", "co", sources));
         Assert.Equal([UsageText.SkillsWord, UsageText.SyspromptWord], ChatScreen.ArgumentItems("/usage", "s", sources).Select(i => i.Text));
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "x", sources));
+    }
+
+    /// <summary>
+    /// Automata (2026-11-28, Item #19 of the /usage cleanup): <c>/usage automata</c> opens on Prompt under the second strip; → from Bench lands
+    /// on Prompt; Tab from Bench lands on Automata's sub-tab shown last.
+    /// </summary>
+    [Fact]
+    public async Task WithGeometry_UsageAutomata_OpensOnPrompt_AndTheKeysReachItFromBench()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });
+        _console.Profile.Height = 150;
+        _geometry = new ScreenGeometry(() => null);
+        PushLine("/usage automata");
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/usage bench");
+        _console.Input.PushKey(Keys.Right);
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        int first = output.IndexOf(Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0), StringComparison.Ordinal);
+        Assert.True(first >= 0);
+        Assert.Contains(HeadingRow("── Persona ── default"), output[first..], StringComparison.Ordinal);
+        int bench = output.IndexOf("/usage bench", first, StringComparison.Ordinal);
+        Assert.True(output.IndexOf(Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0), bench, StringComparison.Ordinal) > bench);   // → from Bench: Prompt
+    }
+
+    /// <summary><c>/usage automata</c> with no pane (review 11, pass 6): every sub-tab's lines, each under its title, in strip order.</summary>
+    [Fact]
+    public async Task Usage_WithoutThePane_Automata_PrintsEverySubTab_InOrder()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/usage automata");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string[] titles = [SystemPromptSummary.PromptTabTitle, SystemPromptSummary.ToolsTabTitle, SystemPromptSummary.SkillsTabTitle, SystemPromptSummary.MemoryTabTitle, SystemPromptSummary.ProjectTabTitle];
+        int at = 0;
+        foreach (string title in titles)
+        {
+            int next = output.IndexOf(UsageText.AutomataTabTitle + " › " + title, at, StringComparison.Ordinal);
+            Assert.True(next >= at, title);
+            at = next;
+        }
     }
 }

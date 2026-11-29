@@ -77,7 +77,7 @@ internal sealed partial class SettingsMenu
     public const string ComputerWizardActionsQuestion = "The actions allowed, joined by commas; all (or empty) for every one, none for none.";
     public const string ComputerWizardDetailQuestion = "What the main chat's model reads here (the bots and advisors always read redacted).";
     public const string ComputerWizardDescriptionQuestion = "What the computer is, in your words (optional): the model reads it to pick one.";
-    public const string ComputerWizardSummaryCaption = "Check the computer: Test reads it under its account without saving; Enter on a row below changes it.";
+    public const string ComputerWizardSummaryCaption = "Test reads the computer under its account without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
     public const string ComputerWizardSaveHiddenRow = "Save, hidden from the model until you offer it";
     public const string ComputerWizardTestRow = "Test the computer";
     public const string ComputerWizardHostRequired = "A host is required.";

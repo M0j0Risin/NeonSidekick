@@ -187,7 +187,7 @@ public partial class ChatScreenTests
     public void Test_CompletesTheIds_TheGroups_AndAll()
     {
         var items = ChatScreen.ArgumentItems("/bench", "", Sources());
-        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all"], items.Select(i => i.Text));
+        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "forget"], items.Select(i => i.Text));   // forget since 2026-11-28 (Item #8 of the /usage cleanup)
         Assert.Equal(["multihop", "mind"], ChatScreen.ArgumentItems("/bench", "m", Sources()).Select(i => i.Text).OrderByDescending(t => t.Length));
         Assert.Empty(ChatScreen.ArgumentItems("/bench", "mind x", Sources()));
     }
@@ -240,7 +240,212 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(UsageText.BenchTestsHeading, output, StringComparison.Ordinal);
-        Assert.Contains("llama" + BenchText.LevelSeparator + "none", output, StringComparison.Ordinal);
+        Assert.Matches(@"llama\s+none ", output);   // the grid's model and level columns (2026-11-28, Item #7 of the /usage cleanup)
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
+    }
+
+    // ── Deleting saved runs (2026-11-28, Item #8 of the /usage cleanup) ─────────────────────────────────────────────────────────────
+
+    private static readonly DateTimeOffset BenchT0 = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private BenchHistory SaveBenchRuns(params (string Model, string? Level, int Hours)[] runs)
+    {
+        var history = new BenchHistory(_settings.ProfileDirectory);
+        foreach (var (model, level, hours) in runs)
+        {
+            history.Append(new BenchRun
+            {
+                At = BenchT0.AddHours(hours),
+                Model = model,
+                Reasoning = level,
+                Results = [new BenchResult { Test = "grid", Verdict = BenchVerdict.Pass, Reason = "ok", Seconds = 12 }],
+            });
+        }
+
+        return history;
+    }
+
+    private void BenchPane()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });
+        _console.Profile.Height = 80;
+        _geometry = new ScreenGeometry(() => null);
+    }
+
+    /// <summary>
+    /// Del on a grid row asks, and a yes deletes every run of that model and level (the older ones too), says so, and reopens on Bench with
+    /// the cursor on the row that took its place. The grid's newest row is first: gemma, then qwen low.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_DelOnAGridRow_AndYes_DeletesItsRuns_AndComesBackOnBench()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("qwen", "low", 1), ("gemma", "high", 2));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Down), Key(Keys.Delete), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.DeleteRowQuestion(2, "qwen", "low"), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.Deleted(2), output, StringComparison.Ordinal);
+        Assert.Equal("gemma", Assert.Single(history.Runs()).Model);
+        Assert.Contains(UsageText.BenchStopKeys, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BenchTab_DelThenNo_ChangesNothing()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("gemma", "high", 1));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Delete), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));   // Enter on No
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.DeleteRowQuestion(1, "gemma", "high"), output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Deleted ", output, StringComparison.Ordinal);
+        Assert.Equal(2, history.Runs().Count);
+    }
+
+    /// <summary>Del on a Recent runs line deletes that run alone: its row keeps the other. Stops: two grid rows, then the runs newest first.</summary>
+    [Fact]
+    public async Task BenchTab_DelOnARun_DeletesOnlyIt()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("qwen", "low", 1), ("gemma", "high", 2));
+        var steps = new List<Action<ScriptedInput>> { Line("/usage bench") };
+        steps.AddRange(Enumerable.Repeat(Key(Keys.Down), 4));   // gemma, qwen low, then runs +2h, +1h, +0h: the oldest
+        steps.AddRange([Key(Keys.Delete), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
+        StepsWhenIdle([.. steps]);
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.Deleted(1), output, StringComparison.Ordinal);
+        var left = history.Runs();
+        Assert.Equal([BenchT0.AddHours(1), BenchT0.AddHours(2)], left.Select(r => r.At));
+    }
+
+    /// <summary>Backspace with no find typed is Del on a stop (the Mac's delete key): it asks too.</summary>
+    [Fact]
+    public async Task BenchTab_BackspaceWithNoFind_AsksToDelete()
+    {
+        BenchPane();
+        SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Backspace), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.DeleteRowQuestion(1, "qwen", "low"), output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Shift+Del presses 🗑 delete all: a yes empties the file and the tab shows its empty state.</summary>
+    [Fact]
+    public async Task BenchTab_ShiftDel_DeletesAll()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("gemma", "high", 1), ("gemma", null, 2));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Shift(ConsoleKey.Delete)), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.DeleteAllQuestion(3), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.Deleted(3, all: true), output, StringComparison.Ordinal);
+        Assert.Empty(history.Runs());
+    }
+
+    [Fact]
+    public async Task ContextTab_HasNoDeleteAllButton()
+    {
+        BenchPane();
+        SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage context"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The typed forms ask, then delete: a model at a level, a model at every level; a No keeps; a miss is an error; bare, the forms.</summary>
+    [Fact]
+    public async Task BenchForget_Typed_AsksAndDeletes_AMissIsAnError()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("qwen", null, 1), ("gemma", "high", 2), ("llama", "none", 3));
+        StepsWhenIdle(
+            Line("/bench forget nobody"),
+            Line("/bench forget qwen -"), Key(Keys.Char('y')), Key(Keys.Enter),
+            Line("/bench forget gemma"), Key(Keys.Char('y')), Key(Keys.Enter),
+            Line("/bench forget last"), Key(Keys.Enter),   // No
+            Line("/bench forget"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.NoneMatch("nobody"), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.DeleteRowQuestion(1, "qwen", null), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.DeleteRowQuestion(1, "gemma", null, anyLevel: true), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.ForgetHelp, output, StringComparison.Ordinal);
+        Assert.Equal([("qwen", "low"), ("llama", "none")], history.Runs().Select(r => (r.Model, r.Reasoning)));
+    }
+
+    [Fact]
+    public async Task BenchForget_AllWithNothingSaved_SaysSo()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/bench forget all");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.NoneSaved, output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A delete from the Bench tab while /bench runs is refused (it appends to the same file); the run's own save still lands.</summary>
+    [Fact]
+    public async Task BenchTab_ADeleteDuringABenchRun_IsRefused()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0));
+        _chat.EnqueueText("German");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 0)
+            {
+                PushLine("/usage bench");
+                _console.Input.PushKey(Keys.Delete);
+                var until = DateTime.UtcNow.AddSeconds(20);
+                while (!_console.Output.Contains(BenchText.NotWhileRunning, StringComparison.Ordinal) && DateTime.UtcNow < until)
+                {
+                    await Task.Delay(20, CancellationToken.None);
+                }
+
+                _console.Input.PushKey(Keys.Escape);
+            }
+        };
+        PushLine("/bench grid");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.NotWhileRunning, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(BenchText.DeleteRowQuestion(1, "qwen", "low"), output, StringComparison.Ordinal);
+        Assert.Equal(2, history.Runs().Count);
+    }
+
+    /// <summary>The argument list after forget: all, last and the models; after a model, its saved levels (- for none). Nothing past that.</summary>
+    [Fact]
+    public void BenchForget_Completion_TheWords_TheModels_ThenTheirLevels()
+    {
+        var runs = new List<BenchRun>
+        {
+            new() { At = BenchT0, Model = "qwen", Reasoning = "low" },
+            new() { At = BenchT0.AddHours(1), Model = "QWEN", Reasoning = null },
+            new() { At = BenchT0.AddHours(2), Model = "gemma", Reasoning = "high" },
+        };
+
+        var first = ChatScreen.BenchForgetChoices("forget ", runs).Select(c => c.Text).ToList();
+        Assert.Equal(["forget all", "forget last", "forget qwen", "forget gemma"], first);
+        Assert.Equal(["forget gemma"], ChatScreen.BenchForgetChoices("forget g", runs).Select(c => c.Text));
+        Assert.Equal(["forget qwen low", "forget qwen -"], ChatScreen.BenchForgetChoices("forget qwen ", runs).Select(c => c.Text));
+        Assert.Empty(ChatScreen.BenchForgetChoices("forget qwen low ", runs));
     }
 }
