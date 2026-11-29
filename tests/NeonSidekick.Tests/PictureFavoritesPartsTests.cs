@@ -65,6 +65,9 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     [InlineData("splash", FavoritesVerb.Splash, null)]
     [InlineData("random pets", FavoritesVerb.Random, "pets")]
     [InlineData("categories", FavoritesVerb.Categories, null)]
+    [InlineData("clear all", FavoritesVerb.Clear, null)]   // 2026-11-29
+    [InlineData("clear pets", FavoritesVerb.Clear, "pets")]
+    [InlineData("clear \"my pets\"", FavoritesVerb.Clear, "my pets")]
     public void Parse_ReadsEveryOneArgumentForm(string args, FavoritesVerb verb, string? category)
     {
         var line = FavoritesCommand.Parse(args);
@@ -94,6 +97,8 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     public void Parse_RefusesAPinWithNoCategory_AnAlbumWithNoKind_AndAnUnknownWord()
     {
         Assert.Equal(FavoritesText.PinNeedsCategory, FavoritesCommand.Parse("pin").Error);
+        Assert.Equal(FavoritesText.ClearNeedsTarget, FavoritesCommand.Parse("clear").Error);   // 2026-11-29: everything takes the word all
+        Assert.Equal("Usage: /favorites clear <category> (or /favorites clear all)", FavoritesText.ClearNeedsTarget);
         Assert.Equal(FavoritesText.AlbumUsage, FavoritesCommand.Parse("album pets").Error);
         Assert.Equal(FavoritesText.Usage, FavoritesCommand.Parse("frobnicate").Error);
         Assert.Equal(FavoritesAlbum.Docx, FavoritesCommand.Parse("album docx pets").Album);
@@ -121,6 +126,104 @@ public sealed class PictureFavoritesPartsTests : IDisposable
         Assert.Equal(["Error: " + FavoritesText.NeedsScreen], FavoritesCommand.Headless(store.Snapshot(), "attach"));
     }
 
+    // ── Clear (2026-11-29) ──
+
+    [Fact]
+    public void ClearCategory_UnmarksItsOnlyPictures_UntagsTheRest_AndKeepsTheCategoryAndItsNote()
+    {
+        var store = new PictureFavorites(_profile);
+        store.AddCategory("pets");
+        store.AddCategory("best");
+        store.SetCategoryNote("pets", "the cats");
+        string a = Picture("a.png", 1), b = Picture("b.png", 2), c = Picture("c.png", 3);
+        store.Add(a, "pets", out _);
+        store.Add(b, "pets", out _);
+        store.SetCategory(b, "best", on: true);
+        store.Add(c, null, out _);
+        Assert.Equal((1, 1), PictureFavorites.ClearCounts(store.Snapshot(), "PETS"));
+        Assert.Null(PictureFavorites.ClearCounts(store.Snapshot(), "dogs"));
+        int changes = 0;
+        void Count(string path)
+        {
+            if (path == store.FilePath)
+            {
+                changes++;
+            }
+        }
+
+        PictureFavorites.Changed += Count;
+        FavoriteOutcome outcome;
+        int unmarked, kept;
+        try
+        {
+            outcome = store.ClearCategory("pets", out unmarked, out kept);
+        }
+        finally
+        {
+            PictureFavorites.Changed -= Count;
+        }
+
+        Assert.Equal(FavoriteOutcome.Done, outcome);
+        Assert.Equal((1, 1, 1), (unmarked, kept, changes));   // one write
+        var snapshot = store.Snapshot();
+        Assert.False(snapshot.IsFavorite(a));
+        Assert.Equal(["best"], snapshot.CategoriesOf(b));
+        Assert.True(snapshot.IsFavorite(c));
+        Assert.Equal("the cats", snapshot.Category("pets")!.Note);
+        Assert.Empty(snapshot.Set("pets")!);
+        Assert.True(File.Exists(a));
+        Assert.Equal(FavoriteOutcome.Unchanged, store.ClearCategory("pets", out _, out _));
+        Assert.Equal(FavoriteOutcome.CategoryNotFound, store.ClearCategory("dogs", out _, out _));
+    }
+
+    [Fact]
+    public void ClearAll_UnmarksEveryFavorite_AndKeepsTheCategories()
+    {
+        var store = new PictureFavorites(_profile);
+        store.AddCategory("pets");
+        store.Add(Picture("a.png", 1), "pets", out _);
+        store.Add(Picture("b.png", 2), null, out _);
+        Assert.Equal((2, 0), PictureFavorites.ClearCounts(store.Snapshot(), null));
+
+        Assert.Equal(FavoriteOutcome.Done, store.ClearAll(out int unmarked));
+
+        Assert.Equal(2, unmarked);
+        Assert.Equal(0, store.Snapshot().Count);
+        Assert.Equal(["pets"], store.Snapshot().Categories.Select(k => k.Name));
+        Assert.Equal(FavoriteOutcome.Unchanged, store.ClearAll(out int none));
+        Assert.Equal(0, none);
+    }
+
+    [Fact]
+    public void ClearTexts_NameTheCounts()
+    {
+        Assert.Equal("Clear pets's 3 pictures? 2 stop being favorites; 1 stay in their other categories. The files stay.", FavoritesText.ClearQuestion("pets", 2, 1));
+        Assert.Equal("Unmark all 1 favorite? The categories stay, empty. The files stay.", FavoritesText.ClearQuestion(null, 1, 0));
+        Assert.Equal("(pets cleared: 2 unmarked, 1 kept in other categories)", FavoritesText.Cleared("pets", 2, 1));
+        Assert.Equal("(47 favorites unmarked)", FavoritesText.Cleared(null, 47, 0));
+    }
+
+    /// <summary>
+    /// The pane's strip (2026-11-29): a button's letter is findable on its title, the seven that start with theirs after the glyph and the five
+    /// that don't ending with it; the clear button has no letter and is Shift+Del. The hints name Shift+Del.
+    /// </summary>
+    [Fact]
+    public void ThePanesButtons_ShowTheirLetters_AndClearIsShiftDel()
+    {
+        foreach (var button in FavoritesMenu.Buttons.Where(b => b.Key is not null))
+        {
+            string word = button.Title[(button.Title.IndexOf(' ', StringComparison.Ordinal) + 1)..];
+            Assert.True(word.StartsWith(button.Key!.Value) || word.EndsWith(" " + button.Key.Value, StringComparison.Ordinal), button.Title);
+        }
+
+        var clear = FavoritesMenu.Buttons[^1];
+        Assert.Equal((FavoritesText.ClearButton, (char?)null, (ConsoleKey?)ConsoleKey.Delete, ConsoleModifiers.Shift), (clear.Title, clear.Key, clear.NamedKey, clear.NamedModifiers));
+        Assert.Contains("Shift+Del = clear", FavoritesText.PaneKeys);
+        Assert.Contains("Shift+Del = clear", FavoritesText.CategoryKeys);
+        Assert.Equal(FavoritesText.ClearPicturesRow, FavoritesMenu.CategoryActionLabels[4]);
+        Assert.Equal(FavoritesText.DeleteCategoryRow, FavoritesMenu.CategoryActionLabels[^1]);
+    }
+
     // ── The Web UI's verdicts and the mid-reply classes ──
 
     [Theory]
@@ -129,6 +232,7 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     [InlineData("random", "sheet")]
     [InlineData("list", "list")]
     [InlineData("view pets", "pane")]
+    [InlineData("clear pets", "run")]   // 2026-11-29: its yes/no asked on the page
     public void WebCommands_ClassTheForms(string args, string expected)
     {
         var verdict = WebCommands.Check(("/favorites " + args).Trim(), new WebCommandSettings(Commands: true, FileTools: true, ObsidianTools: false));
@@ -140,6 +244,9 @@ public sealed class PictureFavoritesPartsTests : IDisposable
                 break;
             case "list":
                 Assert.Same(WebCommandVerdict.List, verdict);
+                break;
+            case "run":
+                Assert.Equal(WebCommandKind.Run, verdict.Kind);
                 break;
             default:
                 Assert.Equal(WebCommandKind.Refused, verdict.Kind);   // a PC pane: the page names the form that works
@@ -154,6 +261,8 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     [InlineData("show", MidTurnClass.Quick)]
     [InlineData("attach pets", MidTurnClass.Deferred)]
     [InlineData("pin pets", MidTurnClass.Deferred)]
+    [InlineData("clear pets", MidTurnClass.Pane)]   // 2026-11-29: its question over the reply
+    [InlineData("clear", MidTurnClass.Deferred)]    // the usage error waits, as a bare pin's
     public void UnderAReply_TheFormsAreClassed(string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Favorites, args));
 

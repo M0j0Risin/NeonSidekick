@@ -46,6 +46,10 @@ public sealed class TerminalHandoffTests
     [InlineData(0x10, true, false, WindowKey.None)]     // Shift pressed with Ctrl held
     [InlineData(0x5B, true, false, WindowKey.None)]     // the Windows key
     [InlineData(0x14, true, false, WindowKey.None)]     // Caps Lock
+    [InlineData(0x5A, true, false, WindowKey.None)]     // Ctrl+Z: the line's undo, unseen from a window (2026-11-29)
+    [InlineData(0x59, true, false, WindowKey.None)]     // Ctrl+Y: its redo
+    [InlineData(0x5A, true, true, WindowKey.Pass)]      // Ctrl+Alt+Z: /splash
+    [InlineData(0x48, true, true, WindowKey.Pass)]      // Ctrl+Alt+H: /theme
     public void Decide_TabFocuses_ChordsPass_TheRestStay(int key, bool control, bool alt, WindowKey expected) =>
         Assert.Equal(expected, TerminalHandoff.Decide(key, control, alt));
 

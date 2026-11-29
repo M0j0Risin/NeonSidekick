@@ -60,10 +60,13 @@ public sealed class ScriptedInput : IAnsiConsoleInput, IInputEvents
         return this;
     }
 
-    /// <summary>The terminal's paste of <paramref name="text"/> (one block, as the console reader delivers a burst), queued in order with the keys.</summary>
-    public ScriptedInput PushPaste(string text)
+    /// <summary>
+    /// The terminal's paste of <paramref name="text"/> (one block, as the console reader delivers a burst), queued in order with the keys;
+    /// <paramref name="continues"/> marks it the next chunk of the paste before it (<see cref="InputEvent.Paste.Continues"/>).
+    /// </summary>
+    public ScriptedInput PushPaste(string text, bool continues = false)
     {
-        _events.Enqueue(new InputEvent.Paste(text));
+        _events.Enqueue(new InputEvent.Paste(text) { Continues = continues });
         return this;
     }
 

@@ -62,6 +62,10 @@ public static class HelpCommands
             new("/advisor new <template> [<name>]", "Make a new profile from a template (named after it unless you give a one-word name) with its persona, role, description and avatar, and add it as an advisor. It answers on this profile's saved server and model; no switch, and a taken name is refused."),
             new("/advisor <name> <question>", "Ask one advisor, named by its profile or a word of its role, on its own profile's server and model, with the last 10 messages of this conversation. It may use this chat's read-only tools, and its answer joins the conversation, so the model can build on it. Works whether or not *Advisors enabled* is on."),
         ]),
+        new("/ask",
+        [
+            new("/ask [on|off]", "Turn the model's questions (`ask_user`) on or off (*Ask user*): alone it flips the setting; `on` and `off` say which. Works while a reply runs: off refuses the reply's next question, and on starts at your next message."),
+        ]),
         new("/avatar",
         [
             new("/avatar", "Open the emoji picker for the profile's *Model avatar*. Its tabs are For you (from the profile's name and persona), Recent, then each Unicode group; type to search names and keywords, Enter on a hand or a person for its skin tones, 🎲 for one at random."),
@@ -208,9 +212,9 @@ public static class HelpCommands
         ]),
         new("/favorites",
         [
-            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the lettered buttons act on the tab's set. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
+            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the lettered buttons act on the tab's set, and Shift+Del clears it after a yes. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
             new("/favorites list [<category>]", "Print the favorites, numbered, with their categories and notes. Headless, the one form that works."),
-            new("/favorites categories", "Make, rename, merge, sort and delete categories, and give each a note."),
+            new("/favorites categories", "Make, rename, merge, sort, clear and delete categories, and give each a note."),
             new("/favorites add [<path>|last] [<category>]", "Mark a picture: a path, `last` (the conversation's newest picture with a file), or the strip's highlighted one. Quote a name with spaces."),
             new("/favorites attach [<category>]", "Put a set's pictures on the input line, with the notes as text beside them. No category means every favorite."),
             new("/favorites random [<category>]", "Put one favorite of a set on the input line, picked at random."),
@@ -218,6 +222,7 @@ public static class HelpCommands
             new("/favorites show [<category>]", "Open a set in the picture viewer with its slide show running."),
             new("/favorites collage [<category>]", "Draw a set as one captioned picture (needs a browser) and put it on the input line."),
             new("/favorites pin <category>|unpin", "Send a set with every message of this conversation, frozen as pinned (📌 on the lower rule); a new pin replaces the old. `/new` and a profile switch drop it."),
+            new("/favorites clear all|<category>", "Unmark a set's pictures after a yes, naming how many leave favorites; a picture also in another category stays there. The files stay."),
             new("/favorites copy [<category>] [<folder>]", "Copy a set into the working folder (its root by default); a taken name gets -2, nothing is overwritten."),
             new("/favorites album pdf|docx [<category>]", "Make a PDF or Word album of a set, each picture with its note as caption, in the working folder."),
             new("/favorites splash [<category>]", "Copy a set into the profile's welcome splash pictures."),
@@ -514,7 +519,7 @@ public static class HelpCommands
         ]),
         new("/sessions",
         [
-            new("/sessions [<id>]", "List the stored sessions on a pane, or restore one by its id (`#12` works too); a session that worked in another folder offers to switch to it. Ctrl+Y runs it too."),
+            new("/sessions [<id>]", "List the stored sessions on a pane, or restore one by its id (`#12` works too); a session that worked in another folder offers to switch to it. Ctrl+Alt+E runs it too."),
             new("/sessions here", "List only the sessions of the working folder in force; a session saved without a folder isn't listed. Works while a reply runs."),
             new("/sessions purge <id>|all", "Delete one stored session, or every one."),
             new("/sessions purge older <age>", "Delete the sessions older than an age: a number of days (`30`) or a duration (`12h`, `90m`, `2 hours`, `1d 6h`)."),
@@ -531,7 +536,7 @@ public static class HelpCommands
         ]),
         new("/shopping",
         [
-            new("/shopping", "Open the shopping list on a pane, in the active store's aisle order: each aisle a heading over its items, the ticked ones last. Enter or Space ticks an item; `i` adds items (typed, or from the recently bought), `p` places the highlighted one at an aisle, `+` and `-` change its quantity, `n` renames it, `r` removes it, `a` ticks every item (or unticks them all), `c` clears the ticked ones and `s` opens the stores' manager. The toolbar's 🛒 opens it too; without the pane, the list is printed."),
+            new("/shopping", "Open the shopping list on a pane, in the active store's aisle order: each aisle a heading over its items, the ticked ones last. Enter or Space ticks an item; `i` adds items (typed, or from the recently bought), `p` places the highlighted one at an aisle, `+` and `-` change its quantity, `r` renames it, Del removes it, `a` ticks every item (or unticks them all), `c` clears the ticked ones and `s` opens the stores' manager. The toolbar's 🛒 opens it too; without the pane, the list is printed."),
             new("/shopping add [<items>]", "Put items on the list, separated by commas; a quantity may lead or follow one (`2 milk`, `eggs x3`). An item already there gets the quantity added. Alone, the add page on the pane: type new items, or Enter on one bought before (the most often first) to add it again."),
             new("/shopping check|uncheck|remove <item>", "Tick an item as bought, untick it, or take it off the list, by its name or its number in the order added."),
             new("/shopping rename <item> to <new-name>", "Rename an item, by its name or its number in the order added; its quantity and tick are kept, and it moves to wherever the store places the new name. A name already on the list merges the two, their quantities added."),
@@ -584,7 +589,7 @@ public static class HelpCommands
         ]),
         new("/theme",
         [
-            new("/theme [<name>]", "Switch the color theme (*Theme*), built-in or your own. Alone, it lists the themes, previewing the highlighted one beside the list when the window is wide enough. On the pane, a typed letter jumps to the next theme starting with it, → edits the highlighted theme (the list comes back after) and Del deletes one of yours (after a yes). The theme changes on Enter, or, when a Del took the one in force, as the list closes. During a reply, it runs when the reply ends; Ctrl+Z runs it too."),
+            new("/theme [<name>]", "Switch the color theme (*Theme*), built-in or your own. Alone, it lists the themes, previewing the highlighted one beside the list when the window is wide enough. On the pane, a typed letter jumps to the next theme starting with it, → edits the highlighted theme (the list comes back after) and Del deletes one of yours (after a yes). The theme changes on Enter, or, when a Del took the one in force, as the list closes. During a reply, it runs when the reply ends; Ctrl+Alt+H runs it too."),
             new("/theme export <name> [<new-name>]", "Write a theme to the `themes` folder as a file to edit, under a new name if one is given."),
             new("/theme delete <name>", "Delete one of your themes, after a yes: to the Recycle bin while *File deletes to Recycle bin* is on (a drive with no bin deletes for good), else for good. A built-in can't be deleted; deleting a file that replaces a built-in brings the built-in back. Deleting the theme in force puts the default in force."),
             new("/theme edit [<name>]", "Edit a theme's colors in a pane, previewed live, with pairs that read poorly listed; alone, the theme in force. Enter opens a hue, saturation and lightness picker or takes a hex value. A built-in offers its `<name>-custom` copy. Saving the theme in force redraws the screen in it."),
@@ -653,7 +658,7 @@ public static class HelpCommands
         ]),
         new("/view",
         [
-            new("/view <image>|<folder>", "Open an image from the working directory in the picture viewer, or a folder there on its newest picture. The arrows or the mouse wheel step through the pictures, and a right-click opens the picture menu (rotate, flip, color, resize, convert, shrink, copy the path, show in the file browser, attach, print, add to the splash images, delete; edits go where *Image edit mode* says). Works while a reply runs. A PDF (`/view report.pdf`) opens in the Browser window's own PDF viewer instead, a copy of it that goes when the window closes; where the window can't take it, in its own program."),
+            new("/view <image>|<folder>", "Open an image from the working directory in the picture viewer, or a folder there on its newest picture. The arrows or the mouse wheel step through the pictures, and a right-click opens the picture menu (show in the thumbnails, rotate, flip, color, resize, convert, shrink, copy the path, show in the file browser, attach, print, add to the splash images, delete; edits go where *Image edit mode* says). Works while a reply runs. A PDF (`/view report.pdf`) opens in the Browser window's own PDF viewer instead, a copy of it that goes when the window closes; where the window can't take it, in its own program."),
             new("/view <image> --chat", "Draw the image in the transcript instead; `--chat` may be the first or last word."),
             new("/view <image>|<folder> --thumbs", "Open the folder (an image's folder, with the image selected) as thumbnails in a window of their own, in step with the picture viewer and the picture strip. A click shows the picture in the viewer, a double-click or Enter opens it there, and the viewer's own moves select it here; new pictures go on the end, so nothing moves. + and − or Ctrl+wheel resize the tiles, F5 lists and fits again, and a right-click opens the picture menu. `--thumbs` may be the first or last word. Works while a reply runs."),
             new("/view <video>", "Play a video file (MP4, M4V, MOV, WebM or MKV) as `/video <path>` does."),

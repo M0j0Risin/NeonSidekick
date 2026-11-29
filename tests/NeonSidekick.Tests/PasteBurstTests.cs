@@ -70,13 +70,28 @@ public class PasteBurstTests
     {
         // ConPTY's next chunk happened to be one '\r': a paste, not Enter.
         var events = Coalesce(true, out bool paste, K(LiveEnter));
-        Assert.Equal(new InputEvent[] { new InputEvent.Paste("\n") }, events);
+        Assert.Equal(new InputEvent[] { new InputEvent.Paste("\n") { Continues = true } }, events);
         Assert.True(paste);
 
         // Only the first run joins; after a bare key the usual rule is back.
         events = Coalesce(true, out paste, K(Keys.Char('x')), K(Keys.Left), K(Keys.Char('y')));
-        Assert.Equal(new InputEvent[] { new InputEvent.Paste("x"), new InputEvent.Key(Keys.Left), new InputEvent.Key(Keys.Char('y')) }, events);
+        Assert.Equal(new InputEvent[] { new InputEvent.Paste("x") { Continues = true }, new InputEvent.Key(Keys.Left), new InputEvent.Key(Keys.Char('y')) }, events);
         Assert.False(paste);
+    }
+
+    /// <summary>
+    /// A joined run's first paste continues the paste before it (2026-11-29, the line's undo: one chunked paste is one undo step); a run
+    /// that joins nothing never does, nor a later paste in a joined run.
+    /// </summary>
+    [Fact]
+    public void AJoinedRun_ItsFirstPasteContinues_AndNoOther()
+    {
+        var events = Coalesce(true, out _, K(Keys.Char('a')), K(Keys.Char('b')), K(Keys.Left), K(Keys.Char('c')), K(Keys.Char('d')));
+        Assert.True(Assert.IsType<InputEvent.Paste>(events[0]).Continues);
+        Assert.False(Assert.IsType<InputEvent.Paste>(events[2]).Continues);
+
+        events = Coalesce(false, out _, K(Keys.Char('a')), K(Keys.Char('b')));
+        Assert.False(Assert.IsType<InputEvent.Paste>(Assert.Single(events)).Continues);
     }
 
     [Fact]

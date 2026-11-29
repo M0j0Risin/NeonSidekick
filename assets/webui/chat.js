@@ -744,7 +744,7 @@ function drawFavorites() {
     .concat(favoritesView.categories.map(c => ({ name: c.name, label: c.name + ' (' + c.count + ')' })));
   favoritesTabs.replaceChildren(...tabs.map(t => {
     const b = favEl('button', { type: 'button', class: 'sheet-tab favorites-tab' + (t.name === favoritesTab ? ' on' : ''), role: 'tab' }, t.label);
-    b.addEventListener('click', () => { favoritesTab = t.name; drawFavorites(); });
+    b.addEventListener('click', () => { Neon.disarm(); favoritesTab = t.name; drawFavorites(); });
     return b;
   }));
   const set = favoritesSet();
@@ -786,7 +786,7 @@ function openFavorites() {
   loadFavorites();
 }
 
-function closeFavorites() { favoritesEl.classList.add('hidden'); }
+function closeFavorites() { Neon.disarm(); favoritesEl.classList.add('hidden'); }
 
 document.getElementById('favorites-close').addEventListener('click', closeFavorites);
 document.addEventListener('keydown', ev => {
@@ -794,6 +794,20 @@ document.addEventListener('keydown', ev => {
 });
 document.getElementById('favorites-attach').addEventListener('click', () => attachFavorites(false));
 document.getElementById('favorites-random').addEventListener('click', () => attachFavorites(true));
+
+// Clear (2026-11-29, /favorites clear): the tab's set unmarked, two taps (Neon.armTwice), the armed label naming how many. The files stay;
+// the sheet redraws from the store's favorites event.
+const favoritesClear = document.getElementById('favorites-clear');
+Neon.armTwice(favoritesClear, on => {
+  favoritesClear.classList.toggle('armed', on);
+  const text = on ? 'Clear ' + favoritesSet().length + '?' : '🗑️ clear';
+  favoritesClear.textContent = text;
+  favoritesClear.setAttribute('aria-label', on ? text : (favoritesTab ? 'Clear ' + favoritesTab : 'Clear all favorites'));
+}, async () => {
+  const r = await post('/api/favorites/clear', { category: favoritesTab || null });
+  favoritesSay(r.message);
+  loadFavorites();
+});
 
 // ── Live (later on 2026-10-15) ──
 // As the PC's viewer: on the newest slot, the first (the far left, in the strip's order and the transcript's alike), the overlay follows new

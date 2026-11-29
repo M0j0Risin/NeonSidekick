@@ -307,6 +307,14 @@ public sealed class AskUserTool : AIFunction, IAcceptsArguments
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
+        // Ask user switched off since the turn's list was built (2026-11-29, /ask off under a reply): refused at the call, ahead of the
+        // arguments, so a malformed call made while off gets "off", not an error the model would retry. The repeat guard remembers nothing.
+        if (!_effective().AskUser)
+        {
+            DiagnosticLog.Info(AskUserText.LogCategory, AskUserText.TurnedOffLogLine);
+            return AskUserText.TurnedOff;
+        }
+
         if (TryParse(arguments, Limits, out var questions) is { } error)
         {
             return error;

@@ -105,6 +105,7 @@ public sealed class WebRateLimit
                 or WebUiHost.SessionResumePath   // and its Sessions tab's resume
                 or WebUiHost.AttachForgetPath   // a 📎 chip's ✕ (2026-11-16); the upload itself spends Attach past its own checks
                 or WebUiHost.FavoriteTogglePath or WebUiHost.FavoriteCategoryPath or WebUiHost.FavoritesAttachPath   // the favorites' ☆, 🏷️ and Attach (2026-11-29, G31)
+                or WebUiHost.FavoritesClearPath   // and its Clear (2026-11-29)
                 or WebUiHost.YouTubeSavedPlayPath or WebUiHost.YouTubeSavedRemovePath or WebUiHost.YouTubeSavedClearPath or WebUiHost.YouTubeSavedMovePath
                 or WebUiHost.YouTubeSavedSavePath or WebUiHost.YouTubeSavedSaveListPath   // the Video tab's saved list (later on 2026-10-16; the list's ☆ 2026-11-08)
                 or WebUiHost.ShopAddPath or WebUiHost.ShopReAddPath or WebUiHost.ShopForgetPath or WebUiHost.ShopQuantityPath or WebUiHost.ShopRenamePath

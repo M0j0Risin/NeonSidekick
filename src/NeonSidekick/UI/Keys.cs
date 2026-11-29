@@ -157,7 +157,7 @@ public static class Keys
     /// "." carries its character and stays a ".". OemPeriod is the "." key of a US layout and of most others; Shift, Alt and
     /// Ctrl+Alt are no chord.
     /// On 2026-10-04 (the user's ask) Ctrl+Z is <c>/theme</c>, the theme picker: its SUB counts as no character. Nothing in the
-    /// app used Ctrl+Z (the line has no undo), and the app's windows hand it back to the terminal as every Ctrl chord.
+    /// app used Ctrl+Z (the line had no undo then; it has since 2026-11-29, below), and the app's windows handed it back to the terminal.
     /// On 2026-10-05 (the user's pick, the Ctrl+Alt letters running low) the bare F-keys became a chord space of their own: F9
     /// <c>/camera snap</c> and F10 <c>/screen</c>, no modifier held and no character (an F-key types none). Both came off the
     /// push-to-talk key's list that day (<c>SettingsMenu.PushToTalkKeys</c>), so a key means one thing everywhere. Neither runs
@@ -184,13 +184,18 @@ public static class Keys
     /// Terminal's own find has its chord back), Ctrl+N <c>/rename</c> (Ctrl+Alt+R until then), Ctrl+T <c>/tools</c> (Ctrl+Alt+T until
     /// then) and Ctrl+W <c>/webui browser</c> (the Web UI on this PC, signed in). Ctrl+Alt+P is <c>/prompts</c> (Ctrl+Alt+W until then),
     /// Ctrl+Alt+T <c>/tools shell allowed</c> (Ctrl+Alt+L until then), Ctrl+Alt+W <c>/webui</c> (its pane), Ctrl+Alt+Y <c>/sessions</c>
-    /// (Ctrl+Alt+E until then) and Ctrl+Alt+Z <c>/splash</c> (Ctrl+Alt+P until then); Ctrl+Alt+E, H, L and R are free. Their STX, ACK,
+    /// (Ctrl+Alt+E until then) and Ctrl+Alt+Z <c>/splash</c> (Ctrl+Alt+P until then); Ctrl+Alt+E, H, L and R are free (E and H taken again
+    /// on 2026-11-29, below). Their STX, ACK,
     /// SO, DC4, ETB, DLE, EM and SUB count as no character, and an AltGr key that types one (ż on AltGr+Z, € on AltGr+E) is still that
     /// character. A freed chord does nothing and says nothing (the user's pick): the editor types no control character.
     /// On 2026-11-07 (the user's pick) plain Ctrl+Y went with the bare <c>/sys</c>, whose pane's tabs moved to <c>/usage</c> (Ctrl+U): its EM
     /// counts as no character, and the chord did nothing until the next day.
     /// On 2026-11-08 (the user's pick) <c>/sessions</c> moved to plain Ctrl+Y and Ctrl+Alt+Y went: the EM counts as no character on both, so
     /// Ctrl+Alt+Y does nothing and says nothing, as every freed chord does. Under a reply it opens the list over the reply, as before.
+    /// On 2026-11-29 (the user's pick) Ctrl+Z and Ctrl+Y are the input line's undo and redo (<see cref="LineUndo"/>), so neither is a
+    /// chord any more: <c>/sessions</c> moved back to Ctrl+Alt+E and <c>/theme</c> to Ctrl+Alt+H, both free since 2026-10-18. Their ENQ
+    /// and BS count as no character, and an AltGr+E that types € is still €. On a Mac, ESC ENQ and ESC BS reach them with Option as
+    /// Meta; Ctrl+Option+Delete sends ESC BS too, so it opens <c>/theme</c> there. Ctrl+Alt+Y stays free.
     /// </summary>
     public static string? ShortcutLine(ConsoleKeyInfo key)
     {
@@ -223,8 +228,7 @@ public static class Keys
                 (ConsoleKey.T, '\0' or '\x14') => "/tools",   // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
                 (ConsoleKey.U, '\0' or '\x15') => "/usage",
                 (ConsoleKey.W, '\0' or '\x17') => "/webui browser",   // 2026-10-18, the user's pick (/homebar until then)
-                (ConsoleKey.Y, '\0' or '\x19') => App.SlashCommands.SessionsWord,   // 2026-11-08, the user's pick (Ctrl+Alt+Y until then; /sys until 2026-11-07)
-                (ConsoleKey.Z, '\0' or '\x1a') => "/theme",
+                // Ctrl+Y and Ctrl+Z are the line's redo and undo since 2026-11-29 (the user's pick): /sessions and /theme moved to Ctrl+Alt+E and H.
                 (ConsoleKey.Oem2, '\0' or '\x1f') => "/settings",
                 (ConsoleKey.OemPeriod, '\0') => "/terminal",
                 (ConsoleKey.Oem6, '\0' or '\x1d') when OperatingSystem.IsMacOS() => "/terminal",
@@ -250,11 +254,14 @@ public static class Keys
             (ConsoleKey.S, '\0' or '\x13') => "/skills",
             (ConsoleKey.M, '\0' or '\r') => "/memory",
             (ConsoleKey.D, '\0' or '\x04') => "/mcp",
+            (ConsoleKey.E, '\0' or '\x05') => App.SlashCommands.SessionsWord,   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+            (ConsoleKey.H, '\0' or '\x08') => "/theme",   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             (ConsoleKey.O, '\0' or '\x0f') => "/tools shell police",
             (ConsoleKey.U, '\0' or '\x15') => "/comfy view",
             (ConsoleKey.V, '\0' or '\x16') => "/camera live",
             (ConsoleKey.W, '\0' or '\x17') => "/webui",   // 2026-10-18, the user's pick (/prompts until then)
-            // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (the user's pick): freed for plain Ctrl+Y.
+            // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (the user's pick): freed for plain Ctrl+Y, and still free since
+            // 2026-11-29, when /sessions moved to Ctrl+Alt+E.
             (ConsoleKey.Z, '\0' or '\x1a') => "/splash",   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
             (ConsoleKey.A, '\0' or '\x01') when OperatingSystem.IsMacOS() => "/memory",
             _ => null,

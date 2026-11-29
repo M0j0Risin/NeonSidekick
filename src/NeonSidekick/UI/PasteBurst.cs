@@ -80,7 +80,9 @@ public static class PasteBurst
 
             if (textKeys >= 2 || (first && joinsPrevious))
             {
-                events.Add(new InputEvent.Paste(text.ToString()));
+                // The run's first paste continues the one before it when the run joins it (2026-11-29, the line's undo): one paste
+                // ConPTY handed over in chunks stays one undo step.
+                events.Add(new InputEvent.Paste(text.ToString()) { Continues = first && joinsPrevious });
                 ended = true;
             }
             else

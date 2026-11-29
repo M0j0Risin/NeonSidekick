@@ -807,6 +807,9 @@ public partial class KeySourceTests
         Assert.Equal("/tts", KeySource.LineText(line));
         Assert.Equal("", KeySource.LineText([new InputEvent.Key(Keys.Backspace), new InputEvent.Key(Keys.Enter)]));
         Assert.Null(KeySource.LineText([new InputEvent.Key(Keys.Char('a')), new InputEvent.Paste("b"), new InputEvent.Key(Keys.Enter)]));
+        // A run holding the line's undo or redo (2026-11-29) is no command: "/clear", Ctrl+Z, "help" is replayed whole, never run as "/clearhelp".
+        Assert.Null(KeySource.LineText([.. "/clear".Select(c => new InputEvent.Key(Keys.Char(c))), new InputEvent.Key(Keys.Ctrl(ConsoleKey.Z)), .. "help".Select(c => new InputEvent.Key(Keys.Char(c)))]));
+        Assert.Null(KeySource.LineText([new InputEvent.Key(Keys.Char('a')), new InputEvent.Key(Keys.Ctrl(ConsoleKey.Y))]));
         // A surrogate pair goes as one.
         Assert.Equal("a", KeySource.LineText([new InputEvent.Key(Keys.Char('a')), new InputEvent.Key(Keys.Char('\ud83d')), new InputEvent.Key(Keys.Char('\ude00')), new InputEvent.Key(Keys.Backspace)]));
     }

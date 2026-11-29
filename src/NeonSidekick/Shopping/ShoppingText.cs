@@ -648,22 +648,24 @@ public static class ShoppingText
 
     /// <summary>
     /// The pane's hint row. Pinned. Its words are the buttons' own (2026-10-16, the user's ask: every hint fits a 120-column window;
-    /// Enter ticks as Space does, INTERFACE.md's pane keys say so).
+    /// Enter ticks as Space does, INTERFACE.md's pane keys say so). 2026-11-29 (the user's ask): <c>r</c> renames and Del removes, so "+ / -"
+    /// became "+/-" to stay at 119 cells.
     /// </summary>
-    public const string PaneKeys = "Space = tick · i = add · p = place · n = rename · r = del · a = all · c = clear · s = store · + / - = qty · Esc = close";
+    public const string PaneKeys = "Space = tick · i = add · p = place · r = rename · Del = del · a = all · c = clear · s = store · +/- = qty · Esc = close";
 
     /// <summary>
     /// The pane's buttons' titles and keys, each with a glyph in the other panes' style (2026-10-11, the user's ask: <c>⊠ clear all</c>,
     /// <c>✖  kill</c>, <c>☑  offered</c>; the wide-or-narrow ✖, ☑ and ☐ two spaces before their word, as there). Pinned.
+    /// 2026-11-29, the user's ask: <c>r</c> renames, Del alone removes, <c>n</c> freed, on the list and in the stores' manager alike (the del
+    /// button stays, a click with no letter).
     /// </summary>
     public const string MoreButton = "⊕ +1";
     public const char MoreKey = '+';
     public const string LessButton = "⊖ -1";
     public const char LessKey = '-';
     public const string RenameButton = "✎ rename";
-    public const char RenameKey = 'n';
+    public const char RenameKey = 'r';
     public const string RemoveButton = "✖  del";
-    public const char RemoveKey = 'r';
     public const string TickAllButton = "☑  all";
     public const string UntickAllButton = "☐  none";
     public const char TickAllKey = 'a';
@@ -726,13 +728,15 @@ public static class ShoppingText
     public const string AddStoreRow = "+ add a store…";
 
     /// <summary>The manager's hint row. Pinned.</summary>
-    public const string StoresKeys = "Enter = shop here (the first row adds) · l = layout · n = rename · r = remove · f = folder · i = reindex · Esc = back";
+    public const string StoresKeys = "Enter = shop here (the first row adds) · l = layout · r = rename · Del = remove · f = folder · i = reindex · Esc = back";
 
-    /// <summary>The manager's buttons' titles and keys. Pinned.</summary>
+    /// <summary>
+    /// The manager's buttons' titles and keys. Pinned. 2026-11-29, the user's ask: <c>r</c> renames, Del alone removes, <c>n</c> freed, on the
+    /// list and in the stores' manager alike (the remove button stays, a click with no letter, still asked).
+    /// </summary>
     public const string RenameStoreButton = "✎ rename";
-    public const char RenameStoreKey = 'n';
+    public const char RenameStoreKey = 'r';
     public const string RemoveStoreButton = "✖  remove";
-    public const char RemoveStoreKey = 'r';
     public const string FolderButton = "📂 folder";
     public const char FolderKey = 'f';
     public const string ReindexButton = "⟳ reindex";

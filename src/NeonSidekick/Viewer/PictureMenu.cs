@@ -54,13 +54,14 @@ public static class PictureMenu
     public const int CategoryCommandBase = 1000;
 
     /// <summary>
-    /// The rows for the picture at <paramref name="path"/>: Open in the viewer first in the thumbnail browser; Rotate and flip, Colour,
+    /// The rows for the picture at <paramref name="path"/>: Open in the viewer first in the thumbnail browser, and Show in the thumbnails first
+    /// in the viewer (2026-11-29, the user's ask; greyed when <paramref name="thumbsAvailable"/> is false); Rotate and flip, Colour,
     /// Resize, Convert to (the picture's own format greyed) and Shrink the file as submenus; Strip metadata (lossless; greyed but for
     /// a JPEG, PNG, WebP or GIF, 2026-10-05); the file's actions; Delete apart; and the
     /// edit mode as a last row that cannot be chosen. Add to the splash images (2026-11-23) is greyed with no <paramref name="splashFolder"/>
     /// or for a picture already in it. Pure.
     /// </summary>
-    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null, FavoriteMark? favorite = null)
+    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null, FavoriteMark? favorite = null, bool thumbsAvailable = true)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(mode);
@@ -69,6 +70,11 @@ public static class PictureMenu
         if (thumbs)
         {
             rows.Add(Row(PictureMenuText.OpenInViewer, PictureCommand.OpenInViewer));
+            rows.Add(ContextMenuItem.Separator);
+        }
+        else
+        {
+            rows.Add(new ContextMenuItem(PictureMenuText.ShowInThumbs, (int)PictureCommand.ShowInThumbs, Enabled: thumbsAvailable));
             rows.Add(ContextMenuItem.Separator);
         }
 
@@ -175,7 +181,36 @@ public static class PictureMenu
     {
         var mark = MarkNow(path);
         categories = mark?.Categories.Select(c => c.Name).ToList() ?? [];
-        return Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow(), mark);
+        return Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow(), mark, ThumbsWindow.IsAvailable);
+    }
+
+    /// <summary>
+    /// Show in the thumbnails (2026-11-29, the user's ask), from the viewer's own thread: a favorites set (<paramref name="isSet"/>) opens the
+    /// browser on the same set, <paramref name="path"/> selected; any other picture opens it on its folder, the picture selected. The browser
+    /// opens, or the open one is pointed there and brought forward. A failure is logged as a warning; nothing is told to the chat.
+    /// </summary>
+    internal static void ShowInThumbs(string path, string? setCategory, bool isSet) =>
+        ShowInThumbs(path, setCategory, isSet, ThumbsWindow.Open, ThumbsWindow.OpenSet);
+
+    /// <summary><see cref="ShowInThumbs(string, string?, bool)"/> over the given opens (tests pass fakes).</summary>
+    internal static void ShowInThumbs(string path, string? setCategory, bool isSet, Action<string, string?> open, Action<FavoriteSetOpen> openSet)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        try
+        {
+            if (isSet)
+            {
+                openSet(new FavoriteSetOpen(setCategory, Select: path));
+            }
+            else if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            {
+                open(folder, path);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or ArgumentException or IOException)
+        {
+            DiagnosticLog.Warn("Viewer", $"Could not open the thumbnails on {Path.GetFileName(path)}: {ex.Message}");
+        }
     }
 
     // ── Favorites (2026-11-29) ───────────────────────────────────────────

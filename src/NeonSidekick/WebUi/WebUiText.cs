@@ -783,6 +783,9 @@ public static class WebUiText
     /// <summary>The PC's hint row after the page cleared the message history.</summary>
     public static string HistoryClearedFlash(int count) => "📱 cleared " + App.ChatScreen.HistoryMessages(count);
 
+    /// <summary>The PC's flash for the page's favorites Clear (2026-11-29): what the clear said, from the phone.</summary>
+    public static string FavoritesClearedFlash(string said) => "📱 " + said.Trim('(', ')');
+
     /// <summary>The audit lines for the sheet's changes: what changed and from where, never a prompt's or a memory's text (the log is shareable).</summary>
     public static string PromptSavedLogLine(int number, IPAddress? remote) =>
         "Web UI saved prompt " + number.ToString(CultureInfo.InvariantCulture) + " from " + Where(remote) + ".";

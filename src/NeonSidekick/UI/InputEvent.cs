@@ -24,7 +24,14 @@ public abstract record InputEvent
     /// breaks as <c>'\n'</c>, tabs as <c>'\t'</c> (<see cref="PasteBurst"/> decides what is a burst).
     /// It is never a key: no Enter inside it submits anything.
     /// </summary>
-    public sealed record Paste(string Text) : InputEvent;
+    public sealed record Paste(string Text) : InputEvent
+    {
+        /// <summary>
+        /// The next chunk of the paste before it (2026-11-29, the line's undo): set by <see cref="PasteBurst.Coalesce"/> on a joined run's
+        /// first paste, so the editor folds it into that paste's undo step. The app's own pastes (a photo's path, a draft file) leave it false.
+        /// </summary>
+        public bool Continues { get; init; }
+    }
 
     /// <summary>
     /// A mouse button pressed at a cell; <see cref="X"/> / <see cref="Y"/> are screen-buffer coordinates, 0-based. <see cref="Opener"/>

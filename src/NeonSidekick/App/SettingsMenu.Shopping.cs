@@ -19,7 +19,7 @@ internal sealed partial class SettingsMenu
     [
         new(ShoppingText.LayoutButton, ShoppingText.LayoutKey),
         new(ShoppingText.RenameStoreButton, ShoppingText.RenameStoreKey),
-        new(ShoppingText.RemoveStoreButton, ShoppingText.RemoveStoreKey),
+        new(ShoppingText.RemoveStoreButton, null),   // Del alone removes (2026-11-29); the button a click, still asked
         new(ShoppingText.FolderButton, ShoppingText.FolderKey),
         new(ShoppingText.ReindexButton, ShoppingText.ReindexKey),
     ];

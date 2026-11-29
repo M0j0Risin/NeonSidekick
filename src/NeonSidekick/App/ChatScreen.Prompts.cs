@@ -135,12 +135,14 @@ internal sealed partial class ChatScreen
     private void FillDraft(string text, bool keepOld)
     {
         string old = _input.Chat.Text;
+        bool remembered = false;
         if (keepOld && !string.IsNullOrWhiteSpace(old) && !string.Equals(_input.Pastes.Expand(old), text, StringComparison.Ordinal))
         {
-            _input.RememberDraft(old);
+            remembered = _input.RememberDraft(old);
         }
 
-        _input.Chat.Load(_input.Pastes.Literals(text));
+        // The fill is one undo step (2026-11-29, the line's undo), marked when it remembered the old draft so its undo takes that back.
+        _input.Chat.Load(_input.Pastes.Literals(text), rememberedOld: remembered);
     }
 
     /// <summary>

@@ -89,6 +89,15 @@ public static class AskUserText
     /// <summary>The log line for a refused repeat (2026-11-24, F). Pinned.</summary>
     public const string RepeatRefusedLogLine = "ask_user: repeat refused";
 
+    /// <summary>
+    /// The answer to a call made after the user switched questions off (2026-11-29, <c>/ask off</c> under a reply): the running turn
+    /// still holds the tool, so the call is refused, no pane shown. Pinned.
+    /// </summary>
+    public const string TurnedOff = "The user turned questions off; carry on without asking.";
+
+    /// <summary>The log line for a call refused because questions are off (2026-11-29). Pinned.</summary>
+    public const string TurnedOffLogLine = "ask_user: turned off";
+
     // ── The model's mistakes ────────────────────────────────────────────────
 
     /// <summary>The most cells of what was sent that the <see cref="NoQuestions"/> sentence repeats, on one line; a longer text is cut in the middle — its head and its tail with an ellipsis between (2026-09-16: the fault SGLang's parser leaves is a brace at the very end, which a head alone hid).</summary>

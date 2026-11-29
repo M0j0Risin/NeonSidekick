@@ -57,6 +57,8 @@ internal sealed class FavoritesMenu
         new(FavoritesText.FindMissingButton, 'f'),
         new(FavoritesText.RemoveMissingButton, 'x'),
         new(FavoritesText.SuggestButton, 'g'),
+        // 2026-11-29 (/favorites clear, the user's pick): Shift+Del, no letter; last, so no index above moves.
+        new(FavoritesText.ClearButton, null) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },
     ];
 
     private const int AttachButton = 0;
@@ -71,6 +73,7 @@ internal sealed class FavoritesMenu
     private const int FindMissingButton = 9;
     private const int RemoveMissingButton = 10;
     private const int SuggestButton = 11;
+    private const int ClearButton = 12;
 
     /// <summary>The most category tabs before the rest fold into <c>More (k)</c>.</summary>
     public const int MaxCategoryTabs = 8;
@@ -145,9 +148,12 @@ internal sealed class FavoritesMenu
                 var view = tabs[tab];
                 var shownItems = Shown(view, filter);
                 int at = onId is null ? -1 : shownItems.FindIndex(i => i.Id == onId);
+                // TabButtons (2026-11-29, the line-undo plan's §7 first step): without it a tabbed page neither draws its buttons nor
+                // presses them, so the strip and its letters never worked here.
                 var page = MenuPage.Tabbed(FavoritesText.PaneTitle, menuTabs, tab, FavoritesText.PaneKeys) with
                 {
                     Buttons = Buttons,
+                    TabButtons = true,
                     Footer = (t, row) => Footer(tabs[Math.Clamp(t, 0, tabs.Count - 1)], filter, row, missing),
                 };
                 if (await _pane.PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false) is not { } pick)
@@ -198,6 +204,14 @@ internal sealed class FavoritesMenu
                         return Set(FavoritesAct.PinSet, view, shownItems);
                     case PinButton:
                         _pane.Error(FavoritesText.PinNeedsATab);
+                        continue;
+                    case ClearButton when view.Kind is TabKind.All or TabKind.Category:
+                        // The tab's whole set (2026-11-29), not the rows a find shows: the question names how many.
+                        await ClearAsync(view.Kind == TabKind.All ? null : view.Category, cancellationToken).ConfigureAwait(false);
+                        onId = null;
+                        continue;
+                    case ClearButton:
+                        _pane.Error(FavoritesText.ClearNeedsATab);
                         continue;
                     case AlbumButton:
                         if (await AskAlbumAsync(cancellationToken).ConfigureAwait(false) is { } kind && Set(FavoritesAct.AlbumSet, view, shownItems) is { } album)
@@ -784,19 +798,31 @@ internal sealed class FavoritesMenu
     private int PictureFavoritesIndex(string name) =>
         _store().Snapshot().Categories.Select((c, i) => (c, i)).FirstOrDefault(x => string.Equals(x.c.Name, name, StringComparison.OrdinalIgnoreCase)).i;
 
-    // A category's actions: Rename…, Edit note…, Show its pictures, Merge into…, Delete. The category to show, or null.
+    // A category action's row (2026-11-29: named, as TaskConfigFile.EditRow is, when Clear its pictures… went in before Delete).
+    private const int RenameAction = 0;
+    private const int NoteAction = 1;
+    private const int ShowAction = 2;
+    private const int MergeAction = 3;
+    private const int ClearAction = 4;
+    private const int DeleteAction = 5;
+
+    /// <summary>A category's actions in their rows' order (<see cref="RenameAction"/> … <see cref="DeleteAction"/>).</summary>
+    internal static readonly IReadOnlyList<string> CategoryActionLabels =
+        [FavoritesText.RenameRow, FavoritesText.EditNoteRow, FavoritesText.ShowPicturesRow, FavoritesText.MergeRow, FavoritesText.ClearPicturesRow, FavoritesText.DeleteCategoryRow];
+
+    // A category's actions: Rename…, Edit note…, Show its pictures, Merge into…, Clear its pictures… (2026-11-29), Delete. The category to
+    // show, or null.
     private async Task<string?> CategoryActionsAsync(MenuPage parent, int row, FavoriteCategory category, CancellationToken cancellationToken)
     {
-        string[] labels = [FavoritesText.RenameRow, FavoritesText.EditNoteRow, FavoritesText.ShowPicturesRow, FavoritesText.MergeRow, FavoritesText.DeleteCategoryRow];
-        var page = new MenuPage(FavoritesText.Star + " " + category.Name, labels.Select(Markup.Escape).ToList(), FavoritesText.ActionKeys);
-        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: >= 0 and < 5 } pick)
+        var page = new MenuPage(FavoritesText.Star + " " + category.Name, CategoryActionLabels.Select(Markup.Escape).ToList(), FavoritesText.ActionKeys);
+        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: >= 0 } pick || pick.Row >= CategoryActionLabels.Count)
         {
             return null;
         }
 
         switch (pick.Row)
         {
-            case 0:
+            case RenameAction:
                 if (await TypeAsync(parent, row, category.Name, FavoritesText.RenameTitle(category.Name), cancellationToken).ConfigureAwait(false) is { Length: > 0 } typed)
                 {
                     string to = typed.Trim();
@@ -817,7 +843,7 @@ internal sealed class FavoritesMenu
                 }
 
                 return null;
-            case 1:
+            case NoteAction:
                 if (await TypeAsync(parent, row, category.Note ?? "", FavoritesText.NoteTitle(category.Name), cancellationToken, allowEmpty: true).ConfigureAwait(false) is { } note)
                 {
                     var outcome = _store().SetCategoryNote(category.Name, note);
@@ -828,9 +854,9 @@ internal sealed class FavoritesMenu
                 }
 
                 return null;
-            case 2:
+            case ShowAction:
                 return category.Name;
-            case 3:
+            case MergeAction:
             {
                 var others = _store().Snapshot().Categories.Where(c => !string.Equals(c.Name, category.Name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Name).ToList();
                 if (others.Count == 0)
@@ -848,9 +874,51 @@ internal sealed class FavoritesMenu
                 return null;
             }
 
+            case ClearAction:
+                await ClearAsync(category.Name, cancellationToken).ConfigureAwait(false);
+                return null;
+            case DeleteAction:
             default:
                 await DeleteCategoryAsync(category.Name, cancellationToken).ConfigureAwait(false);
                 return null;
+        }
+    }
+
+    /// <summary>
+    /// <c>/favorites clear</c> in the pane (2026-11-29, the user's ask): the tab's set (null: every favorite) or a category's, asked with its
+    /// counts first (<see cref="PictureFavorites.ClearCounts"/>), then cleared in one write and said with what the clear itself did. Nothing to
+    /// clear is said with no question; a No is <see cref="ChatScreen.KeptNotice"/>.
+    /// </summary>
+    private async Task ClearAsync(string? category, CancellationToken cancellationToken)
+    {
+        var counts = PictureFavorites.ClearCounts(_store().Snapshot(), category);
+        if (counts is not { } c)
+        {
+            _pane.Error(FavoritesText.CategoryGone(category!));
+            return;
+        }
+
+        if (c.Unmarked + c.Kept == 0)
+        {
+            _pane.Notice(FavoritesText.NothingToClear(category));
+            return;
+        }
+
+        if (!await ConfirmAsync(FavoritesText.ClearQuestion(category, c.Unmarked, c.Kept), cancellationToken).ConfigureAwait(false))
+        {
+            _pane.Notice(ChatScreen.KeptNotice);
+            return;
+        }
+
+        int unmarked, kept = 0;
+        var outcome = category is null ? _store().ClearAll(out unmarked) : _store().ClearCategory(category, out unmarked, out kept);
+        if (outcome is FavoriteOutcome.Done or FavoriteOutcome.Unchanged)
+        {
+            _pane.Notice(outcome == FavoriteOutcome.Done ? FavoritesText.Cleared(category, unmarked, kept) : FavoritesText.NothingToClear(category));
+        }
+        else
+        {
+            _pane.Error(FavoritesText.Refusal(outcome, category ?? FavoritesCommand.AllWord) ?? outcome.ToString());
         }
     }
 

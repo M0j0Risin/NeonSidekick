@@ -232,7 +232,7 @@ The short version; [INTERFACE.md](docs/INTERFACE.md) has every key, bar and wind
 | Ctrl+M | `/model`: pick the model |
 | Ctrl+R | `/reasoning`: how hard the model thinks |
 | Ctrl+P | `/profile`: switch profile |
-| Ctrl+Z | `/theme`: pick a color theme |
+| Ctrl+Alt+H | `/theme`: pick a color theme |
 | Ctrl+Alt+W | `/webui`: the Web UI and its QR code |
 | Ctrl+Alt+N | `/new`: a new conversation, keeping the screen |
 | Ctrl+Alt+C | `/clear`: a new conversation on a cleared screen |

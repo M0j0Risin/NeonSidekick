@@ -96,14 +96,15 @@ public sealed partial class ChatScreenTests
     public async Task CustomCommand_ABlankExpansion_IsItsError_AndNothingIsSent()
     {
         _settings.Update(d => d.TtsOutput = false);
-        WriteCustomCommand("ask", "---\nargument-hint: <question>\n---\n$ARGUMENTS");
-        PushLine("/ask");
+        // "query", not "ask": /ask is built in since 2026-11-29 and would hide it.
+        WriteCustomCommand("query", "---\nargument-hint: <question>\n---\n$ARGUMENTS");
+        PushLine("/query");
         PushLine("/exit");
 
         string output = await RunAsync();
 
         Assert.Empty(_chat.Requests);
-        Assert.Contains("  ✗ " + CustomCommandText.EmptyPromptError("/ask", "<question>"), output);
+        Assert.Contains("  ✗ " + CustomCommandText.EmptyPromptError("/query", "<question>"), output);
     }
 
     [Fact]

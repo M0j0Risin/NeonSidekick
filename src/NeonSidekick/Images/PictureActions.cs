@@ -48,6 +48,12 @@ public enum PictureCommand
 
     /// <summary>★ Favorite (2026-11-29, the picture favorites): marked or unmarked. A category row's command is <c>PictureMenu.CategoryCommandBase</c> plus its index.</summary>
     ToggleFavorite,
+
+    /// <summary>
+    /// Show in the thumbnails (2026-11-29, the user's ask): the viewer's way back to the browser, the mirror of <see cref="OpenInViewer"/>. Last,
+    /// so no command's number moves, and outside <see cref="PictureActions.IsEdit"/>'s range.
+    /// </summary>
+    ShowInThumbs,
 }
 
 /// <summary>The settings a menu edit reads (2026-10-04): <c>Image edit quality</c>, <c>Image edit metadata</c> and <c>Image edit mode</c>.</summary>

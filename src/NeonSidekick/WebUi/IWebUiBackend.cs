@@ -332,6 +332,9 @@ public interface IWebUiBackend
     /// <summary>The sheet's Attach (2026-11-29, G22): the page's free places filled with the set's pictures.</summary>
     WebReply AttachFavorites(WebFavoritesAttach request, IPAddress? remote) => new(WebOutcome.NotFound);
 
+    /// <summary>The sheet's Clear (2026-11-29, <c>/favorites clear</c>): the tab's set unmarked, the page's two taps its yes.</summary>
+    WebReply ClearFavorites(WebFavoritesClear request, IPAddress? remote) => new(WebOutcome.NotFound);
+
     /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI profile theme</i> is off.</summary>
     string ThemeCss();
 

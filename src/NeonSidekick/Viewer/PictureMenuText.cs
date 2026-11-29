@@ -8,6 +8,7 @@ namespace NeonSidekick.Viewer;
 public static class PictureMenuText
 {
     public const string OpenInViewer = "Open in the viewer";
+    public const string ShowInThumbs = "Show in the thumbnails";   // 2026-11-29, the viewer's first row
     public const string Rotate = "Rotate and flip";
     public const string RotateRight = "Rotate right 90°";
     public const string RotateLeft = "Rotate left 90°";

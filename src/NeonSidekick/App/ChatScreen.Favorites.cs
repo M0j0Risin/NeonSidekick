@@ -159,6 +159,9 @@ internal sealed partial class ChatScreen
             case FavoritesVerb.Unpin:
                 UnpinFavorites(sink);
                 return;
+            case FavoritesVerb.Clear:
+                await ClearFavoritesAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
         }
     }
 

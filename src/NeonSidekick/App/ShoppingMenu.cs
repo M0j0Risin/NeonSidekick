@@ -27,7 +27,7 @@ internal sealed class ShoppingMenu
         new(ShoppingText.AddButton, ShoppingText.AddKey),
         new(ShoppingText.PlaceButton, ShoppingText.PlaceKey),
         new(ShoppingText.RenameButton, ShoppingText.RenameKey),
-        new(ShoppingText.RemoveButton, ShoppingText.RemoveKey),
+        new(ShoppingText.RemoveButton, null),   // Del alone removes (2026-11-29); the button a click
         new(anyOpen ? ShoppingText.TickAllButton : ShoppingText.UntickAllButton, ShoppingText.TickAllKey),
         new(ShoppingText.ClearButton, ShoppingText.ClearKey),
         new(ShoppingText.StoreButton, ShoppingText.StoreKey),

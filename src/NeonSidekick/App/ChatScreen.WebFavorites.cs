@@ -146,6 +146,44 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The sheet's Clear (2026-11-29, <c>/favorites clear</c>): the page's two taps are its yes, so it clears at once (Kestrel's thread; nothing
+    /// written to the transcript, as the history's clear). The page reads the notice; the PC gets a flash and the log who asked. The windows'
+    /// marks and the sheet follow from the store's <c>Changed</c>.
+    /// </summary>
+    private WebReply WebClearFavorites(WebFavoritesClear request, IPAddress? remote)
+    {
+        var store = FavoritesNow();
+        var snapshot = store.Snapshot();
+        string? category = request.Category?.Trim();
+        if (category is not null)
+        {
+            if (snapshot.Category(category) is not { } found)
+            {
+                return new WebReply(WebOutcome.NotFound, FavoritesText.NoSuchCategory(category, snapshot.Categories.Select(c => c.Name).ToList()));
+            }
+
+            category = found.Name;
+        }
+
+        int unmarked, kept = 0;
+        var outcome = category is null ? store.ClearAll(out unmarked) : store.ClearCategory(category, out unmarked, out kept);
+        if (outcome == FavoriteOutcome.Unchanged)
+        {
+            return new WebReply(WebOutcome.Ok, FavoritesText.NothingToClear(category));
+        }
+
+        if (outcome != FavoriteOutcome.Done)
+        {
+            return new WebReply(WebOutcome.Refused, FavoritesText.Refusal(outcome, category ?? FavoritesCommand.AllWord) ?? outcome.ToString());
+        }
+
+        string said = FavoritesText.Cleared(category, unmarked, kept);
+        _webUi.FlashPc(WebUiText.FavoritesClearedFlash(said));
+        Diagnostics.DiagnosticLog.Info(WebUiCategory, WebUiText.FavoriteLogLine(said, remote));
+        return new WebReply(WebOutcome.Ok, said);
+    }
+
+    /// <summary>
     /// The sheet's Attach (G22, L1): the set's present pictures loaded and held for the page's next message, as many as it has places for; the
     /// reply says how many of how many. <c>random</c> holds one at random.
     /// </summary>

@@ -13049,17 +13049,18 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(new KeyRow("Ctrl+D", "open the model picker", "/model"), mac.Single(r => r.Key == "Ctrl+D"));
         Assert.Equal(new KeyRow("Ctrl+Alt+A", "open the memory pane", "/memory"), mac.Single(r => r.Key == "Ctrl+Alt+A"));
         Assert.Equal("open the model picker (in the app's windows; Ctrl+D in the terminal)", mac.Single(r => r.Key == "Ctrl+M").Meaning);
-        Assert.Equal(new KeyRow("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)"), mac[13]);   // pictures off the pasteboard, 2026-10-07
-        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Alt+V" or "Ctrl+J")),
-            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right")));
+        Assert.Equal(new KeyRow("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)"), mac[15]);   // pictures off the pasteboard, 2026-10-07; after Ctrl+Z and Y since 2026-11-29
+        Assert.Equal(new KeyRow("Ctrl+Z", "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)"), mac[13]);   // 2026-11-29, the line's undo
+        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Alt+V" or "Ctrl+J" or "Ctrl+Z")),
+            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z")));
         Assert.Equal(new KeyRow("Option+Up / Down", "jump to the previous or next message (Mission Control may hold Ctrl+Up / Down)"), mac[Array.IndexOf(keys, "Ctrl+Up / Down") + 1]);
         Assert.Equal("Option+Left / Right", mac[Array.IndexOf(keys, "Ctrl+Left / Right") + 1].Key);   // in Editing since 2026-11-24 (the last-7 review's #5)
     }
 
     [Theory]
-    [InlineData(false, false, 56)]   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
-    [InlineData(true, false, 57)]
-    [InlineData(true, true, 58)]   // the word moves and deletes joined (2026-10-04)
+    [InlineData(false, false, 58)]   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
+    [InlineData(true, false, 59)]
+    [InlineData(true, true, 60)]   // the word moves and deletes joined (2026-10-04)
     public void KeyRows_ListWhatApplies(bool voiceOn, bool wakeReady, int count)
     {
         var rows = ChatScreen.KeyRows(voiceOn, ConsoleKey.F8, wakeReady, "hey neon", mac: false);   // Windows' list on any machine (2026-10-07)
@@ -13081,12 +13082,14 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+A", "select all the text on the line"),
             new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · press twice to exit"),
             new("Ctrl+X", "cut the selection"),   // 2026-09-25
+            new("Ctrl+Z", "undo the last edit on the line (a word at a time)"),   // 2026-11-29, the user's pick (/theme until then)
+            new("Ctrl+Y", "redo what Ctrl+Z undid on the line"),   // 2026-11-29 (/sessions until then)
             new("Alt+V", "paste text or pictures"),
             new("PgUp / PgDn", "scroll the transcript a page at a time"),
             new("Ctrl+Home", "scroll to the top of the transcript"),
             new("Ctrl+End", "scroll to the bottom of the transcript"),
             new("Ctrl+Up / Down", "jump to the previous or next message"),   // 2026-11-01, message jumps
-        ], rows[..17]);
+        ], rows[..19]);
         Assert.DoesNotContain(rows, r => r.Key is "Mouse" or "Drag" or "Drop" or "@" or "#" or "$");
 
         // The talk keys while they apply, then the bare F-key chords (2026-10-05, the user's pick), Ctrl+. and Ctrl+/, and the
@@ -13094,13 +13097,13 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(voiceOn, rows.Any(r => r.Key == "F8"));
         if (voiceOn)
         {
-            Assert.Equal(new KeyRow("F8", "talk (the push-to-talk key)"), rows[17]);
+            Assert.Equal(new KeyRow("F8", "talk (the push-to-talk key)"), rows[19]);
         }
 
         Assert.Equal(wakeReady, rows.Any(r => r.Key == "say \"hey neon\""));
         if (wakeReady)
         {
-            Assert.Equal(new KeyRow("say \"hey neon\"", "talk without a key · during a spoken reply, cut it short", "/stt interrupt"), rows[18]);
+            Assert.Equal(new KeyRow("say \"hey neon\"", "talk without a key · during a spoken reply, cut it short", "/stt interrupt"), rows[20]);
         }
 
         Assert.Equal(
@@ -13126,9 +13129,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+T", "open the tools pane", "/tools"),   // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
             new("Ctrl+U", "open the usage pane", "/usage"),   // from Ctrl+Alt+G
             new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"),   // 2026-10-18, the user's pick (/homebar until then)
-            new("Ctrl+Y", "open the sessions pane", "/sessions"),   // 2026-11-08, the user's pick (Ctrl+Alt+Y until then)
-            new("Ctrl+Z", "open the theme picker", "/theme"),   // 2026-10-04, the user's ask
-        ], rows[^39..^16]);   // ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08)
+        ], rows[^39..^18]);   // ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
 
         // The command chords after them (2026-09-30), one block A to Z by the letter since the pane chords joined later that day.
         Assert.Equal(
@@ -13136,6 +13137,8 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+B", "resume the last botchat · during one, end it at once", "/botchat --resume"),   // 2026-10-11, the user's ask
             new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"),
             new("Ctrl+Alt+D", "open the MCP pane", "/mcp"),
+            new("Ctrl+Alt+E", "open the sessions pane", "/sessions"),   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+            new("Ctrl+Alt+H", "open the theme picker", "/theme"),   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", "/botchat --kill"),   // 2026-10-11, the user's ask
             new("Ctrl+Alt+M", "open the memory pane", "/memory"),
             new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"),
@@ -13149,7 +13152,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+W", "open the Web UI pane", "/webui"),   // 2026-10-18, the user's pick
             new("Ctrl+Alt+X", "unload the embedded model at once (press twice)"),   // 2026-10-01, the user's place
             new("Ctrl+Alt+Z", "start a new conversation with the splash", "/splash"),   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
-        ], rows[^16..]);   // Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y)
+        ], rows[^18..]);   // Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
 
         // Every chord's command is the one it runs, and a row with none runs none: Ctrl+L (the learning's cancel, 2026-10-04) and
         // the kill switch (2026-10-01). The ESC ESC and wake rows name a command they do not type for you.
@@ -13174,8 +13177,8 @@ public partial class ChatScreenTests : IDisposable
             ["Ctrl+T"] = Keys.CtrlT,
             ["Ctrl+U"] = Keys.CtrlU,
             ["Ctrl+W"] = Keys.Ctrl(ConsoleKey.W),
-            ["Ctrl+Y"] = Keys.Ctrl(ConsoleKey.Y),   // 2026-11-08
-            ["Ctrl+Z"] = Keys.Ctrl(ConsoleKey.Z),
+            ["Ctrl+Y"] = Keys.Ctrl(ConsoleKey.Y),   // the line's redo since 2026-11-29: no command, no chord
+            ["Ctrl+Z"] = Keys.Ctrl(ConsoleKey.Z),   // the line's undo
         };
         foreach (var row in rows.Where(r => r.Key.StartsWith("Ctrl+Alt+", StringComparison.Ordinal)))
         {
@@ -13188,7 +13191,7 @@ public partial class ChatScreenTests : IDisposable
         }
 
         Assert.Null(Keys.ShortcutLine(Keys.CtrlL));
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions until 2026-11-08 (the user's pick): plain Ctrl+Y since
+        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions until 2026-11-08 (the user's pick): plain Ctrl+Y, then Ctrl+Alt+E since 2026-11-29
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.X)));
         Assert.All(rows.Where(r => r.Command is not null && !chords.ContainsKey(r.Key)), r => Assert.Contains(r.Key, new[] { "Esc Esc", "say \"hey neon\"" }));
         Assert.All(rows, r => Assert.DoesNotContain("(/", r.Meaning, StringComparison.Ordinal));   // the command in its own column
@@ -13238,7 +13241,6 @@ public partial class ChatScreenTests : IDisposable
         string all = string.Join("\n", basic.Concat(advanced));
         Assert.DoesNotContain("/windowsize", all);
         Assert.DoesNotContain("(also", all);
-        Assert.DoesNotContain("/ask", all);
         Assert.DoesNotContain("/files", all);
         Assert.DoesNotMatch(@"/web(?!ui)\b", all);   // the retired /web toggle (2026-09-18); /webui (2026-10-14) is its own command
     }
@@ -20351,17 +20353,18 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task CtrlY_OpensTheSessionsPane_AsSlashSessions_TheDraftKept()
+    public async Task CtrlAltE_OpensTheSessionsPane_AsSlashSessions_TheDraftKept()
     {
         // Later on 2026-10-03 (the user's ask): the bare /sessions through the dispatch, no transcript row, the draft back after ESC.
-        // Ctrl+Alt+E until 2026-10-18 (the user's pick), Ctrl+Alt+Y until 2026-11-08, plain Ctrl+Y since, pressed as the console sends it (EM).
+        // Ctrl+Alt+E until 2026-10-18 (the user's pick), Ctrl+Alt+Y until 2026-11-08, plain Ctrl+Y until 2026-11-29 (the line's redo since),
+        // Ctrl+Alt+E again since, pressed as the console sends it (ENQ).
         _settings.Update(d => d.TtsOutput = false);
         _console.Profile.Height = 40;
         _geometry = new ScreenGeometry(() => null);
         long id = SeedSession();
         _chat.EnqueueText("one");
         StepsWhenIdle(
-            input => { input.Push("keep".Select(Keys.Char).ToArray()); input.Push(new ConsoleKeyInfo('\x19', ConsoleKey.Y, false, false, true)); },
+            input => { input.Push("keep".Select(Keys.Char).ToArray()); input.Push(new ConsoleKeyInfo('\x05', ConsoleKey.E, false, true, true)); },
             Key(Keys.Escape),
             Key(Keys.Enter),
             Line("/exit"));
@@ -20374,14 +20377,14 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task MidTurn_CtrlY_OpensTheSessionsPane_OverTheReply_WhichRunsOn()
+    public async Task MidTurn_CtrlAltE_OpensTheSessionsPane_OverTheReply_WhichRunsOn()
     {
         SeedSession();
         MidTurnFixture(i =>
         {
             if (i == 1)
             {
-                _scripted!.Push(new ConsoleKeyInfo('\x19', ConsoleKey.Y, false, false, true));   // Ctrl+Alt+Y until 2026-11-08
+                _scripted!.Push(new ConsoleKeyInfo('\x05', ConsoleKey.E, false, true, true));   // Ctrl+Alt+Y until 2026-11-08, plain Ctrl+Y until 2026-11-29
             }
             else if (i == 2)
             {
@@ -20424,6 +20427,7 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>
     /// Ctrl+Alt+Y does nothing since 2026-11-08 (the user's pick: <c>/sessions</c> moved to plain Ctrl+Y, which did nothing from 2026-11-07, when
     /// the bare /sys went): no pane, nothing typed. The key as the console sends it, EM (0x19): typed, it would make the next line a message.
+    /// Plain Ctrl+Y is the line's redo since 2026-11-29, no chord either: nothing to redo, it opens nothing.
     /// </summary>
     [Fact]
     public async Task CtrlAltY_DoesNothing()
@@ -20432,12 +20436,15 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 112;
         _geometry = new ScreenGeometry(() => null);
         SeedSession();
-        StepsWhenIdle(Key(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: true, control: true)), Line("/exit"));
+        StepsWhenIdle(
+            input => { input.Push(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: true, control: true)); input.Push(new ConsoleKeyInfo('\x19', ConsoleKey.Y, false, false, true)); },
+            Line("/exit"));
 
         string output = await RunAsync();
 
         Assert.DoesNotContain(Titled(SessionsMenu.Title), output);
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));
+        Assert.Null(Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Y)));
         Assert.Empty(_chat.Requests);
     }
 
@@ -20477,14 +20484,13 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ConsoleKey.H)]
-    [InlineData(ConsoleKey.E)]
     [InlineData(ConsoleKey.L)]
     [InlineData(ConsoleKey.R)]
     public async Task AFreedCtrlAltChord_DoesNothing_TheDraftSentIntact(ConsoleKey key)
     {
         // Ctrl+Alt+H was /help, then /header from later still on 2026-10-01; E /sessions, L the allowed commands, R /rename. All four went
         // on 2026-10-18 (the user's picks): a freed chord does nothing and says nothing, types nothing, and the draft is sent as it was.
+        // On 2026-11-29 (the user's pick) E and H were taken again, by /sessions and /theme: L and R stay free.
         _settings.Update(d => d.TtsOutput = false);
         _chat.EnqueueText("one");
         StepsWhenIdle(
@@ -20527,6 +20533,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("/header takes on or off, or nothing to toggle.", HeaderToggle.UsageError);
         Assert.Equal(SlashCommand.Header, SlashCommands.Parse("/header off").Command);
         Assert.Contains("/header", SlashCommands.Words);
+        Assert.Contains("/ask", SlashCommands.Words);   // 2026-11-29
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Header, ""));
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicyUnderLoad(SlashCommand.Header, "off"));
     }

@@ -382,7 +382,8 @@ public sealed class ShoppingCommandTests : IDisposable
         var keys = new KeySource(input, TimeSpan.FromMilliseconds(1));
         var menu = new ShoppingMenu(_list, new MenuPane(pane, keys), input: new InputLine(pane, keys));
         pane.Show();
-        input.Push(Keys.Char('n'));                              // the first line (no store: in the order added): Soda
+        input.Push(Keys.Char('n'));                              // n is free since 2026-11-29: nothing
+        input.Push(Keys.Char('r'));                              // r renames (2026-11-29): the first line (no store: in the order added): Soda
         foreach (char _ in "Soda")
         {
             input.Push(Keys.Backspace);
@@ -407,7 +408,7 @@ public sealed class ShoppingCommandTests : IDisposable
         // The bar drawn (later on 2026-10-11, the user's pick: the title row ran out of room): + and - keys alone, hidden and last.
         var buttons = ShoppingMenu.ButtonsFor(anyOpen: true);
         Assert.Equal(["⊕ add", "⌖ place", "✎ rename", "✖  del", "☑  all", "⊠ clear", "⇄ store"], buttons.Where(b => !b.Hidden).Select(b => b.Title));
-        Assert.Equal(['i', 'p', 'n', 'r', 'a', 'c', 's', '+', '-'], buttons.Select(b => b.Key!.Value));
+        Assert.Equal(['i', 'p', 'r', null, 'a', 'c', 's', '+', '-'], buttons.Select(b => b.Key));   // 2026-11-29: r renames, Del alone removes
         Assert.Equal([false, false, false, false, false, false, false, true, true], buttons.Select(b => b.Hidden));
         Assert.Equal("☐  none", ShoppingMenu.ButtonsFor(anyOpen: false)[4].Title);
         Assert.Equal(new ShoppingCommandLine(ShoppingVerb.Add, ""), ShoppingCommand.Parse("add"));   // alone: the add page on the pane
@@ -605,7 +606,7 @@ public sealed class ShoppingCommandTests : IDisposable
         input.Push(Keys.Up);                    // Bread
         input.Push(Keys.Char('+'));             // Bread ×2
         input.Push(Keys.Down);                  // Eggs
-        input.Push(Keys.Char('r'));             // Eggs removed
+        input.Push(Keys.Delete);                // Eggs removed (Del alone since 2026-11-29)
         input.Push(Keys.Char('c'));             // the ticked lines cleared: Soy milk gone
         input.Push(Keys.Escape);
 

@@ -76,7 +76,7 @@ From top to bottom:
 
 ## The input line
 
-* **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word.
+* **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word. Ctrl+Z undoes the line's last edit, a word at a time, and Ctrl+Y redoes (not in a password field); `/undo` puts back files a turn changed.
 * **Enter** sends; Ctrl+Enter starts a new line. ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts. A right-click on the line, or Alt+V, pastes, pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
@@ -169,8 +169,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove) · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the lettered buttons act on the tab's set · type to filter |
-| `/favorites categories` | Enter: rename, note, show its pictures, merge, delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
+| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove) · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the lettered buttons act on the tab's set · Shift+Del clears it (asks) · type to filter |
+| `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `d` to the draft line · `a` add · `s` save the draft · `e` edit (a long one in the draft editor) · `m` save as a [custom command](COMMANDS.md#custom-commands) · `r` or Del removes, `c` clears all (both ask) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser list` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
 | `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -207,9 +207,9 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/commands` | ←/→ all, profile, global, then the Options tab · **new command…** asks a name and where, then opens the template · type to filter |
 | `/commands` › a command | Enter: use (to the draft line), move, copy, rename, edit, convert or clone as a skill, delete; changes ask · a Shadowed file: rename, edit, delete (a hidden global one: move) · a Skipped file: edit, delete |
 | **Shopping** | |
-| `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `n` rename · `r` or Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
+| `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `r` rename · Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
 | Its add page (`i`) | Enter on the first row types new items · Enter on a past item adds it · `x` or Del forgets it · type to filter |
-| *Shopping stores* (`s`) | Enter shops there (the first row adds one) · `l` layout · `n` rename · `r` or Del remove (asks) · `f` its folder · `i` reindex |
+| *Shopping stores* (`s`) | Enter shops there (the first row adds one) · `l` layout · `r` rename · Del remove (asks) · `f` its folder · `i` reindex |
 | A store's layout (`l`) | tabs **Aisles**, **Sections**, **Facts**, **Guesses** · Enter renames, moves or removes · Del removes · on **Aisles**, Shift+↑/↓ move an aisle along the walk, Shift+Home/End to either end |
 | **Settings and bars** | |
 | `/settings changed` | Enter edits · `r` back to default |
@@ -307,11 +307,11 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+T | `/tools` | over it |
 | Ctrl+U | `/usage` | over it |
 | Ctrl+W | `/webui browser` (the [Web UI](#web-ui) on the app's computer) | at once |
-| Ctrl+Y | `/sessions` | over it |
-| Ctrl+Z | `/theme` | waits |
 | Ctrl+Alt+B | `/botchat --resume` | ends a running botchat at once, else waits |
 | Ctrl+Alt+C | `/clear` | stops it first |
 | Ctrl+Alt+D | `/mcp` | over it |
+| Ctrl+Alt+E | `/sessions` | over it |
+| Ctrl+Alt+H | `/theme` | waits |
 | Ctrl+Alt+K | `/botchat --kill` (the extra embedded servers a botchat left) | waits |
 | Ctrl+Alt+M | `/memory` | over it |
 | Ctrl+Alt+N | `/new` | stops it first |
@@ -502,7 +502,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 What every window shares:
 
 * **Focus:** opened by its key chord, a window stays behind the terminal; by a typed command, it comes to the front. However it closes (Esc, Alt+F4, ×, its chord), the terminal gets the keyboard back.
-* **Keys:** Tab brings the terminal forward; a Ctrl or Alt chord the window doesn't use runs in the chat. The Browser window keeps every key for its pages; on Windows the video window keeps Tab.
+* **Keys:** Tab brings the terminal forward; a Ctrl or Alt chord the window doesn't use runs in the chat, except Ctrl+Z and Ctrl+Y, which do nothing there. The Browser window keeps every key for its pages; on Windows the video window keeps Tab.
 * **Place and look:** a window reopens where it last closed, closes with the app, and wears the theme unless *Themed external windows* is off.
 * **On a Mac:** the shared keys (⌘W, ⌃⌘F) and why there are no windows over SSH: [What differs](MAC.md#what-differs).
 
@@ -530,6 +530,7 @@ What every window shares:
 
 A right-click in the viewer or the thumbnail browser.
 
+* **The other window:** Open in the viewer (in the thumbnail browser), Show in the thumbnails (in the viewer: the picture's folder, or the favorites set it's showing, the picture selected).
 * **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
 * **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on).
 * **Favorites:** ★ Favorite marks or unmarks it; Categories › puts it in one category per click (several at once: the `/favorites` pane or the Web UI). Make categories in `/favorites`.
@@ -765,7 +766,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 * **🎞️** (while *ComfyUI picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.
 * **🗑️** (two taps) deletes a picture as the viewer's Del does: to the Recycle bin or Trash under *File deletes to Recycle bin*, else for good. A pasted or phone picture or a camera watch frame has none; a favorite's is dimmed.
 * **☆/★** marks or unmarks a picture with a saved file as a [favorite](COMMANDS.md#picture-favorites); **🏷️** (with categories made at the PC) checks it into them.
-* **`/favorites`** opens the Favorites sheet: a tab per category, tiles that open full view, **Attach** (the set as chips for the next message, as many as the page holds) and 🎲 one at random.
+* **`/favorites`** opens the Favorites sheet: a tab per category, tiles that open full view, **Attach** (the set as chips for the next message, as many as the page holds), 🎲 one at random, and 🗑️ **clear** (tap twice: unmarks the tab's set; the files stay).
 * A picture is served only while the page's transcript holds it: after `/clear` or a rewind its address answers nothing.
 * **On a Mac**, where the app makes no thumbnails, the page shows the originals scaled down.
 

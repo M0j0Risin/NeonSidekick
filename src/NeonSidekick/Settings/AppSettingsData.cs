@@ -1914,6 +1914,8 @@ public sealed class AppSettingsData
     /// Whether a turn offers the model <c>ask_user</c> (the questions pane, 2026-09-15); read at each
     /// turn like <see cref="WebTools"/>, no reconnect. The bottom pane stays a gate: without it
     /// nothing can draw the questions, whatever this says. The row is the one switch (<c>/ask</c> went 2026-09-18). No variable.
+    /// On 2026-11-29 (the user's ask) <c>/ask [on|off]</c> came back as a second switch for this row (<see cref="App.AskToggle"/>), one that
+    /// runs while a reply runs: <c>ask_user</c> reads the setting at each call, so an off refuses the reply's next question.
     /// </summary>
     public bool AskUser { get; set; } = true;
 

@@ -167,6 +167,14 @@ public sealed partial class InputLine
         private Func<int, bool>? _liveEmptyArrow;
         private Func<bool>? _liveEmptyEnter;
         private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring, _tilding;
+        // The line's undo and redo (2026-11-29, the user's picks, LineUndo): made at the first recorded step, so an editor never edited
+        // allocates none. The draft's stacks set aside while the history walk shows a recalled line (↓ back to the draft brings them
+        // back). The epoch bumps wherever the stacks are emptied or swapped mid-event (a submit, a take, a walk step), so the event's
+        // wrapper never records the sent, taken or set-aside draft back. The history entry Esc's clear added, for its step's mark.
+        private LineUndo? _undo;
+        private LineUndo.Stacks? _undoAside;
+        private int _undoEpoch;
+        private string? _rememberedNow;
 
         internal Editor(InputLine line, string initialText)
         {
@@ -187,11 +195,16 @@ public sealed partial class InputLine
         /// <summary>Whether a completion list is open over the row.</summary>
         public bool ListOpen => _list is not null;
 
+        /// <summary>Whether this editor has made its undo stacks yet (2026-11-29): only at its first recorded step, so the tests pin a drag making none.</summary>
+        internal bool HasUndo => _undo is not null;
+
         /// <summary>The walk's held line forgotten (2026-11-25, a private conversation's end): the walk at the bottom again, the line it set aside gone.</summary>
         internal void ForgetWalk()
         {
             _historyBack = 0;
             _draft = "";
+            // The stacks hold the private draft and its paste tokens, which PasteBlocks.BlankFrom empties (2026-11-29): they go too.
+            DropUndo();
         }
 
         /// <summary>A read starts: its options, the history walk at the bottom again; the draft, cursor and selection kept.</summary>
@@ -210,6 +223,7 @@ public sealed partial class InputLine
             _tilding = onPane && _line.Favorites is not null;   // the picture favorites (2026-11-29, G19)
             _historyBack = 0;
             _draft = "";
+            _undoAside = null;   // the draft the walk set aside is gone with it; the line's own stacks carry on (2026-11-29)
             _goalCol = -1;
             _walking = false;
             _deleteSpent = false;
@@ -292,6 +306,7 @@ public sealed partial class InputLine
 
             _historyBack = 0;
             _draft = "";
+            DropUndo();   // the line is gone: nothing to undo back to (2026-11-29)
             _text.Clear();
             _cursor = 0;
             _anchor = -1;
@@ -303,16 +318,21 @@ public sealed partial class InputLine
         /// <paramref name="draft"/> on the row, the cursor at its end (a replacement the typo intercept offers, a withdrawn
         /// line coming back). <paramref name="prependToCurrent"/> puts it ahead of what is there, a line break between.
         /// Not drawn: the next read, or <see cref="Redraw"/>, draws it.
+        /// One undo step when the text changes (2026-11-29, the line's undo): dictation, a saved prompt, <c>/rewind</c>'s message, the
+        /// typo check's replacement and a line put back can each be undone. <paramref name="rememberedOld"/> marks the step when the
+        /// caller remembered the old draft in the history (<see cref="InputLine.RememberDraft"/>): its undo takes that entry back.
         /// </summary>
-        public void Load(string draft, bool prependToCurrent = false)
+        public void Load(string draft, bool prependToCurrent = false, bool rememberedOld = false)
         {
             ArgumentNullException.ThrowIfNull(draft);
-            string current = _text.ToString();
+            var before = Snap();
+            string current = before.Text;
             string value = prependToCurrent && current.Length > 0 ? draft + "\n" + current : draft;
             _text.Clear().Append(value);
             _cursor = prependToCurrent && current.Length > 0 ? draft.Length : _text.Length;
             _anchor = -1;
             _dismissed = null;
+            RecordChange(before, rememberedOld ? current : null);
         }
 
         /// <summary>
@@ -322,11 +342,13 @@ public sealed partial class InputLine
         public void InsertAtCursor(string text)
         {
             ArgumentNullException.ThrowIfNull(text);
+            var before = Snap();
             DeleteSelection();
             _cursor = Math.Clamp(_cursor, 0, _text.Length);
             _text.Insert(_cursor, text);
             _cursor += text.Length;
             _dismissed = null;
+            RecordChange(before, null);   // the emoji pick, one undo step (2026-11-29)
         }
 
         /// <summary>The keys go to a pane (a mid-turn command's, a tool's question): the list closes; <see cref="Redraw"/> brings the row back after.</summary>
@@ -369,10 +391,166 @@ public sealed partial class InputLine
         /// <see cref="EditOutcome.Submit"/>, a bare ESC with no list and a click off the input rows are
         /// <see cref="EditOutcome.Declined"/>, and the idle-only hooks never run. A null key event is the read's own
         /// business (the wake, the alert, the end of the keyboard): never passed here.
+        ///
+        /// <para>The line's undo (2026-11-29, the user's picks): one central hook rather than an edit at each of the ~20 places the draft
+        /// changes. Before an event that can edit (a key, a paste, a click of either button, a release) the draft is taken, and when the
+        /// event changed its text, that is one step (<see cref="LineUndo"/>), its kind from the event. Drags, wheel notches and resizes
+        /// take nothing. Ctrl+Z and Ctrl+Y (Control alone) undo and redo here, ahead of every other key; a masked field has neither and
+        /// records nothing, so no copy of a secret is kept.</para>
         /// </summary>
         public async ValueTask<EditOutcome> FeedAsync(InputEvent input, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(input);
+            if (_o.Mask || input is not (InputEvent.Key or InputEvent.Paste or InputEvent.Click or InputEvent.Release))
+            {
+                return await FeedCoreAsync(input, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (input is InputEvent.Key { Info: var key } && UndoKey(key) is { } redo)
+            {
+                StepUndo(redo);
+                return EditOutcome.Handled;
+            }
+
+            var before = Snap();
+            var (kind, first, last, startsRun, continues) = StepOf(input);
+            int epoch = _undoEpoch;
+            _rememberedNow = null;
+            var outcome = await FeedCoreAsync(input, cancellationToken).ConfigureAwait(false);
+            if (epoch == _undoEpoch && !_text.Equals(before.Text.AsSpan()))
+            {
+                Undo.Record(before, kind, _cursor, first, last, startsRun, continues, _rememberedNow);
+            }
+
+            _rememberedNow = null;
+            return outcome;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="k"/> is the line's undo (false) or redo (true): Ctrl+Z or Ctrl+Y with neither Alt nor Shift; else null. The
+        /// character must be the chord's own (the console's SUB or EM, or none), as the chords' arms in <see cref="Keys.ShortcutLine"/> match
+        /// it: a key that types a letter is typing (2026-11-29, the gate: Spectre's test console sends a capital letter with Control set).
+        /// </summary>
+        internal static bool? UndoKey(ConsoleKeyInfo k) =>
+            (k.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) != ConsoleModifiers.Control ? null
+            : (k.Key, k.KeyChar) switch
+            {
+                (ConsoleKey.Z, '\0' or '\x1a') => false,
+                (ConsoleKey.Y, '\0' or '\x19') => true,
+                _ => null,
+            };
+
+        // The draft as it stands, for a step: the anchor only while something is selected.
+        private LineUndo.Snapshot Snap() => new(_text.ToString(), _cursor, HasSelection ? _anchor : -1);
+
+        private LineUndo Undo => _undo ??= new LineUndo();
+
+        // A change made outside an event (Load, the emoji pick): one step of its own when the text changed.
+        private void RecordChange(LineUndo.Snapshot before, string? remembered)
+        {
+            if (!_o.Mask && !_text.Equals(before.Text.AsSpan()))
+            {
+                Undo.Record(before, LineUndo.StepKind.Other, _cursor, remembered: remembered);
+            }
+        }
+
+        // The stacks and the set-aside ones gone: the draft ended (sent, taken, accepted, forgotten).
+        private void DropUndo()
+        {
+            _undo?.Clear();
+            _undoAside = null;
+            _undoEpoch++;
+        }
+
+        // What step the event would be, judged before it runs. A printable key is typing (over a selection, a run of its own); a plain
+        // Backspace or Delete of one element with nothing selected is a deleting step, one kind per direction (Backspace moves the
+        // cursor, Delete leaves it, so a change of direction starts a new step); a paste of at most three characters with no line
+        // break, tab or token that continues no paste is typing (Windows Terminal hands fast typing over as a paste, PasteBurst), the
+        // burst judged by its first character as one typed key would be; a continuing paste joins the paste before it; anything else
+        // is a step of its own.
+        private (LineUndo.StepKind Kind, char First, char Last, bool StartsRun, bool Continues) StepOf(InputEvent input)
+        {
+            bool selected = HasSelection;
+            switch (input)
+            {
+                case InputEvent.Key { Info: var k }:
+                {
+                    bool alt = (k.Modifiers & ConsoleModifiers.Alt) != 0;
+                    bool control = (k.Modifiers & ConsoleModifiers.Control) != 0;
+                    bool shift = (k.Modifiers & ConsoleModifiers.Shift) != 0;
+                    if (k.KeyChar != '\0' && !char.IsControl(k.KeyChar) && !(alt && !control))
+                    {
+                        return (LineUndo.StepKind.Typing, k.KeyChar, k.KeyChar, selected, false);
+                    }
+
+                    if (!selected && !control && !alt && k.Key == ConsoleKey.Backspace && _cursor > 0 && _cursor <= _text.Length)
+                    {
+                        return (LineUndo.StepKind.DeletingBack, _text[_cursor - 1], _text[_cursor - 1], false, false);
+                    }
+
+                    if (!selected && !control && !alt && !shift && k.Key == ConsoleKey.Delete && _cursor < _text.Length)
+                    {
+                        return (LineUndo.StepKind.DeletingForward, _text[_cursor], _text[_cursor], false, false);
+                    }
+
+                    break;
+                }
+
+                case InputEvent.Paste paste when paste.Continues:
+                    return (LineUndo.StepKind.Paste, '\0', '\0', false, true);
+
+                case InputEvent.Paste { Text: { Length: > 0 and <= 3 } burst } when !burst.Any(c => c is '\n' or '\r' or '\t' || PasteBlocks.IsToken(c)):
+                    return (LineUndo.StepKind.Typing, burst[0], burst[^1], selected, false);
+
+                case InputEvent.Paste:
+                    return (LineUndo.StepKind.Paste, '\0', '\0', false, false);
+            }
+
+            return (LineUndo.StepKind.Other, '\0', '\0', false, false);
+        }
+
+        // Ctrl+Z or Ctrl+Y: the step's draft restored, its cursor and its selection with it (a cut, a deleted selection or typing over one
+        // comes back selected); the list follows the draft, so an undone completion puts the partial word back with its list open over it.
+        // A step that remembered a draft in the history takes it back on undo and remembers it again on redo. Nothing to undo: nothing.
+        private void StepUndo(bool redo)
+        {
+            if (_undo is null)
+            {
+                return;
+            }
+
+            var now = Snap();
+            if (!(redo ? _undo.TryRedo(now, out var step) : _undo.TryUndo(now, out step)))
+            {
+                return;
+            }
+
+            if (step.Remembered is { } remembered)
+            {
+                if (!redo)
+                {
+                    _line.TakeBackDraft(remembered);
+                }
+                else if (!_line.RememberDraft(remembered))
+                {
+                    _undo.UnmarkTop();
+                }
+            }
+
+            _text.Clear().Append(step.State.Text);
+            _cursor = Math.Clamp(step.State.Cursor, 0, _text.Length);
+            _anchor = step.State.Anchor >= 0 ? Math.Min(step.State.Anchor, _text.Length) : -1;
+            _dismissed = null;
+            _goalCol = -1;
+            _walking = false;
+            _deleteSpent = false;
+            _line._hintClicks.Reset();
+            Redraw();
+        }
+
+        // One event, as FeedAsync was before the undo's hook (2026-11-29).
+        private async ValueTask<EditOutcome> FeedCoreAsync(InputEvent input, CancellationToken cancellationToken)
+        {
             if (input is InputEvent.Resize)
             {
                 // A value typed under a menu (2026-11-02, review P7-3): the draft and its pairs as they were; the menu behind it is laid out at
@@ -687,6 +865,7 @@ public sealed partial class InputLine
                             _line.Remember(draftText);
                         }
 
+                        DropUndo();
                         _text.Clear();
                         _cursor = 0;
                         _anchor = -1;
@@ -707,7 +886,8 @@ public sealed partial class InputLine
 
                     _line.LastSubmittedDraft = _o.Mask ? null : draftText;
                     var images = _line._pastes.ImagesIn(draftText);
-                    // The chat line's draft is the session's (2026-09-25): sent, the row starts empty.
+                    // The chat line's draft is the session's (2026-09-25): sent, the row starts empty, with nothing to undo (2026-11-29).
+                    DropUndo();
                     _text.Clear();
                     _cursor = 0;
                     _anchor = -1;
@@ -732,9 +912,16 @@ public sealed partial class InputLine
                     // memory alone (2026-10-05): never stored by Keep message history.
                     if (_o.Remember && !_o.Mask)
                     {
-                        _line.RememberDraft(_text.ToString());
+                        // The entry it added marks the clear's undo step (2026-11-29), whose undo takes it back.
+                        string cleared = _text.ToString();
+                        if (_line.RememberDraft(cleared))
+                        {
+                            _rememberedNow = cleared;
+                        }
+
                         _historyBack = 0;   // the walk starts past it, so the next Up is the line just cleared
                         _walking = false;
+                        _undoAside = null;   // the walk's set-aside draft is already gone: the next Up sets this line aside instead
                     }
 
                     _text.Clear();
@@ -1035,8 +1222,16 @@ public sealed partial class InputLine
                             if (_historyBack == 0)
                             {
                                 _draft = _text.ToString();
+                                // The draft's stacks go aside with it (2026-11-29, the user's pick), replacing any older ones; a
+                                // recalled line starts with none, and the recall is never a step itself.
+                                _undoAside = _undo?.Detach();
+                            }
+                            else
+                            {
+                                _undo?.Clear();
                             }
 
+                            _undoEpoch++;
                             _historyBack++;
                             Replace(history[^_historyBack]);
                             _walking = true;
@@ -1045,6 +1240,19 @@ public sealed partial class InputLine
                     else if (_historyBack > 0)
                     {
                         _historyBack--;
+                        _undo?.Clear();
+                        if (_historyBack == 0 && _undoAside is { } aside)
+                        {
+                            // Back to the draft: its own undo with it.
+                            Undo.Attach(aside);
+                        }
+
+                        if (_historyBack == 0)
+                        {
+                            _undoAside = null;
+                        }
+
+                        _undoEpoch++;
                         Replace(_historyBack == 0 ? _draft : history[^_historyBack]);
                         _walking = true;
                     }

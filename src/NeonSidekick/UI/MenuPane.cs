@@ -140,8 +140,16 @@ public sealed record MenuButton(string Title, char? Key, bool On = false)
     /// button's pick as <see cref="Key"/> does, a tabbed page's by the same rule (<see cref="MenuButton.Tab"/>, <see cref="MenuPage.TabButtons"/>).
     /// A page that sets one gives that key to the button over its own job: the cursor's move, a nudge, a side, a tab step, a grid's move. A
     /// held key's queued presses go with it, so they never reach the next page. Null: none.
+    /// 2026-11-29 (the favorites pane's Shift+Del = clear): typed with exactly <see cref="NamedModifiers"/>, unmodified by default.
     /// </summary>
     public ConsoleKey? NamedKey { get; init; }
+
+    /// <summary>
+    /// The modifiers <see cref="NamedKey"/> is typed with (2026-11-29, the favorites pane's Shift+Del = clear, the user's pick): exactly these
+    /// of Shift, Ctrl and Alt, none by default. A Delete with a modifier is matched by Backspace with it too, as <see cref="InfoKey.Matches"/>
+    /// does (Windows sends Shift+Backspace for Shift+Del's place on some keyboards); a plain Backspace never is, so it still erases a find.
+    /// </summary>
+    public ConsoleModifiers NamedModifiers { get; init; }
 }
 
 /// <summary>
@@ -1259,12 +1267,14 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub);
                 }
 
-                if (count > 0 && k.Modifiers == 0 && !page.Placeholder && page.IsStop(_cursor) && page.Buttons is { Count: > 0 } named
-                    && NamedButton(page, named, k.Key) is int namedPress)
+                if (count > 0 && !page.Placeholder && page.IsStop(_cursor) && page.Buttons is { Count: > 0 } named
+                    && NamedButton(page, named, k.Key, k.Modifiers) is int namedPress)
                 {
                     // A button's named key (2026-11-20, MenuButton.NamedKey: /theme's → edit), ahead of every other job the key has here. A held
-                    // key's presses already queued go with it, so none reaches the next page (the editor's colour nudges, after →).
-                    while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && q.Key == k.Key && q.Modifiers == 0) is not null)
+                    // key's presses already queued go with it, so none reaches the next page (the editor's colour nudges, after →). The
+                    // modifiers must match (2026-11-29, MenuButton.NamedModifiers): an unmodified named key as before, Shift+Del as Shift+Del.
+                    var held = k;
+                    while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && q.Key == held.Key && q.Modifiers == held.Modifiers) is not null)
                     {
                     }
 
@@ -1607,8 +1617,8 @@ public sealed class MenuPane : INoticeSink
         ButtonFor(buttons, key, page.Tabs is null ? null : page.Tab) is int i && KeysOn(page, buttons[i]) ? i : null;
 
     /// <summary>The button <paramref name="key"/> presses as its <see cref="MenuButton.NamedKey"/> on <paramref name="page"/>, by <see cref="KeyedButton"/>'s rule. Null for none.</summary>
-    private static int? NamedButton(MenuPage page, IReadOnlyList<MenuButton> buttons, ConsoleKey key) =>
-        NamedButtonFor(buttons, key, page.Tabs is null ? null : page.Tab) is int i && KeysOn(page, buttons[i]) ? i : null;
+    private static int? NamedButton(MenuPage page, IReadOnlyList<MenuButton> buttons, ConsoleKey key, ConsoleModifiers modifiers) =>
+        NamedButtonFor(buttons, key, page.Tabs is null ? null : page.Tab, modifiers) is int i && KeysOn(page, buttons[i]) ? i : null;
 
     /// <summary>Whether <paramref name="button"/>'s keys work on <paramref name="page"/>: any on a one-list page or one with <see cref="MenuPage.TabButtons"/>, else only one tied to a tab.</summary>
     private static bool KeysOn(MenuPage page, MenuButton button) => page.Tabs is null || page.TabButtons || button.Tab is not null;
@@ -1616,14 +1626,19 @@ public sealed class MenuPane : INoticeSink
     /// <summary>
     /// The first button whose <see cref="MenuButton.NamedKey"/> is <paramref name="key"/> on tab <paramref name="tab"/>, a button tied to another
     /// tab passed over as <see cref="ButtonFor(IReadOnlyList{MenuButton}, char, int?)"/> does (2026-11-20); null <paramref name="tab"/> (a one-list
-    /// page) passes none over. Null for none. Pure.
+    /// page) passes none over. Null for none. Pure. <paramref name="modifiers"/> (2026-11-29) must be the button's
+    /// <see cref="MenuButton.NamedModifiers"/> exactly, of Shift, Ctrl and Alt; a modified Delete is matched by Backspace with the same.
     /// </summary>
-    public static int? NamedButtonFor(IReadOnlyList<MenuButton> buttons, ConsoleKey key, int? tab)
+    public static int? NamedButtonFor(IReadOnlyList<MenuButton> buttons, ConsoleKey key, int? tab, ConsoleModifiers modifiers = 0)
     {
         ArgumentNullException.ThrowIfNull(buttons);
+        const ConsoleModifiers chords = ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift;
+        var typed = modifiers & chords;
         for (int i = 0; i < buttons.Count; i++)
         {
-            if (buttons[i].NamedKey == key && (tab is null || buttons[i].Tab is null || buttons[i].Tab == tab))
+            var b = buttons[i];
+            bool sameKey = b.NamedKey == key || (b.NamedKey == ConsoleKey.Delete && key == ConsoleKey.Backspace && b.NamedModifiers != 0);
+            if (sameKey && b.NamedModifiers == typed && (tab is null || b.Tab is null || b.Tab == tab))
             {
                 return i;
             }

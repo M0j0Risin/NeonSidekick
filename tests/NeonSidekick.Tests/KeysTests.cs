@@ -82,6 +82,8 @@ public class KeysTests
     [InlineData(ConsoleKey.S, '\x13', "/skills")]   // from Ctrl+Alt+K later still on 2026-10-01 (the user's ask)
     [InlineData(ConsoleKey.M, '\r', "/memory")]
     [InlineData(ConsoleKey.D, '\x04', "/mcp")]
+    [InlineData(ConsoleKey.E, '\x05', "/sessions")]   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+    [InlineData(ConsoleKey.H, '\x08', "/theme")]      // 2026-11-29, the user's pick (plain Ctrl+Z until then)
     [InlineData(ConsoleKey.O, '\x0f', "/tools shell police")]    // /police until 2026-10-09
     [InlineData(ConsoleKey.P, '\x10', "/prompts")]   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
     // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (plain Ctrl+Y since): KeysTests.ShortcutLine_CtrlAltY_IsFree.
@@ -107,7 +109,7 @@ public class KeysTests
         Assert.Equal("/explore", Keys.ShortcutLine(Keys.CtrlE));
         Assert.Equal("/explore", Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.E)));
         Assert.Contains("/explore", NeonSidekick.App.SlashCommands.Words);
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));   // /sessions from later on 2026-10-03 until 2026-10-18 (Ctrl+Alt+Y then, plain Ctrl+Y since 2026-11-08)
+        Assert.Equal("/sessions", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));   // from later on 2026-10-03 until 2026-10-18, and again since 2026-11-29
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\x05', ConsoleKey.E, shift: true, alt: false, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('E', ConsoleKey.E, shift: false, alt: false, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.E, shift: false, alt: true, control: false)));
@@ -131,8 +133,8 @@ public class KeysTests
     [InlineData(ConsoleKey.T, '\x14', "/tools")]     // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
     [InlineData(ConsoleKey.U, '\x15', "/usage")]     // from Ctrl+Alt+G
     [InlineData(ConsoleKey.W, '\x17', "/webui browser")]   // 2026-10-18, the user's pick (/homebar until then)
-    [InlineData(ConsoleKey.Y, '\x19', "/sessions")]   // 2026-11-08, the user's pick (Ctrl+Alt+Y until then; /sys from 2026-10-03 until 2026-11-07)
-    [InlineData(ConsoleKey.Z, '\x1a', "/theme")]     // 2026-10-04 (the user's ask)
+    // Ctrl+Y (/sessions from 2026-11-08) and Ctrl+Z (/theme from 2026-10-04) are the line's redo and undo since 2026-11-29:
+    // ShortcutLine_CtrlZAndCtrlY_AreNoChord.
     public void ShortcutLine_ThePlainCtrlChords_AreTheirBareCommands_AndATypedLetterStaysALetter(ConsoleKey key, char control, string line)
     {
         // Later still on 2026-10-01 (the user's ask): Ctrl+M, R and S, then H, P and U, Ctrl+E's shape — the console's CR, DC2 and DC3 and the
@@ -150,14 +152,34 @@ public class KeysTests
 
     /// <summary>
     /// Ctrl+Alt+Y is free since 2026-11-08 (the user's pick): <c>/sessions</c> moved to plain Ctrl+Y (free since 2026-11-07, when it went with the
-    /// bare <c>/sys</c>); its EM is no character.
+    /// bare <c>/sys</c>); its EM is no character. Since 2026-11-29 plain Ctrl+Y is the line's redo and <c>/sessions</c> is Ctrl+Alt+E.
     /// </summary>
     [Fact]
     public void ShortcutLine_CtrlAltY_IsFree()
     {
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: true, control: true)));
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));
-        Assert.Equal("/sessions", Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Y)));   // plain Ctrl+Y has it
+        Assert.Null(Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Y)));   // the line's redo
+        Assert.Equal("/sessions", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));
+    }
+
+    /// <summary>
+    /// Ctrl+Z and Ctrl+Y are the input line's undo and redo since 2026-11-29 (the user's pick), so neither is a chord, with the test
+    /// factory's '\0' or the console's SUB and EM; the editor reads them (<c>InputLine.Editor.UndoKey</c>). An AltGr+E that types € is still €.
+    /// </summary>
+    [Fact]
+    public void ShortcutLine_CtrlZAndCtrlY_AreNoChord()
+    {
+        Assert.Null(Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Z)));
+        Assert.Null(Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Y)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: false, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: false, control: true)));
+        Assert.False(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: false, control: true)));
+        Assert.True(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: false, control: true)));
+        Assert.Null(InputLine.Editor.UndoKey(new ConsoleKeyInfo('Y', ConsoleKey.Y, shift: false, alt: false, control: true)));   // a typed capital (Spectre's test console sets Control)
+        Assert.Null(InputLine.Editor.UndoKey(Keys.CtrlAlt(ConsoleKey.Z)));   // /splash
+        Assert.Null(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: true, alt: false, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('€', ConsoleKey.E, shift: false, alt: true, control: true)));   // AltGr+E types
     }
 
     /// <summary>
@@ -231,12 +253,12 @@ public class KeysTests
         // on 2026-10-12 when /log moved to plain Ctrl+G), and Ctrl+Alt+K with /skills' move.
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.G)));
         Assert.Equal("/log", Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.G)));
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.H)));   // /header from later still on 2026-10-01 until 2026-10-18 (the bar chords went)
+        Assert.Equal("/theme", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.H)));   // /header from later still on 2026-10-01 until 2026-10-18; /theme since 2026-11-29
         // Ctrl+Alt+K and Ctrl+Alt+B came back on 2026-10-11 as the botchat chords (ShortcutLine_TheBotChatChords_…).
         Assert.Equal(NeonSidekick.App.BotChat.KillLine, Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.K)));
         Assert.Equal(NeonSidekick.App.BotChat.ResumeLine, Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.B)));   // /toolbar on Ctrl+T, /perfbar on Ctrl+F since later still on 2026-10-01
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));   // /sessions from later on 2026-10-03 until 2026-10-18
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions here from 2026-10-18 until 2026-11-08 (plain Ctrl+Y since)
+        Assert.Equal("/sessions", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));   // from later on 2026-10-03 until 2026-10-18, again since 2026-11-29
+        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions here from 2026-10-18 until 2026-11-08 (plain Ctrl+Y until 2026-11-29)
         Assert.Equal("/tools shell allowed", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.T)));   // /tools until 2026-10-18
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.L)));   // /tools shell allowed until 2026-10-18
     }

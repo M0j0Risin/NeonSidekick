@@ -83,6 +83,27 @@ public static class FavoritesText
 
     public const string PinNeedsCategory = "Usage: /favorites pin <category> (or /favorites pin all)";
 
+    /// <summary>A bare <c>/favorites clear</c> (2026-11-29, the user's pick: clearing everything takes the word all). Pinned.</summary>
+    public const string ClearNeedsTarget = "Usage: /favorites clear <category> (or /favorites clear all)";
+
+    /// <summary>A clear with nothing in its set: said, no question asked.</summary>
+    public static string NothingToClear(string? category) => category is null ? "(no favorites)" : $"({category} has no pictures)";
+
+    /// <summary>
+    /// The clear's question (2026-11-29), naming the counts first: for a category how many stop being favorites and how many stay in their
+    /// other categories; for all, that the categories stay. The files always stay.
+    /// </summary>
+    public static string ClearQuestion(string? category, int unmarked, int kept) => category is null
+        ? $"Unmark all {Pictures(unmarked, "favorite")}? The categories stay, empty. The files stay."
+        : $"Clear {category}'s {Pictures(unmarked + kept, "picture")}? {Count(unmarked)} stop being favorites; {Count(kept)} stay in their other categories. The files stay.";
+
+    /// <summary>What a clear did, from the store's own counts.</summary>
+    public static string Cleared(string? category, int unmarked, int kept) => category is null
+        ? $"({Pictures(unmarked, "favorite")} unmarked)"
+        : $"({category} cleared: {Count(unmarked)} unmarked, {Count(kept)} kept in other categories)";
+
+    private static string Pictures(int n, string noun) => Count(n) + " " + noun + (n == 1 ? "" : "s");
+
     /// <summary>Headless: every form but the list (gap review G8).</summary>
     public const string NeedsScreen = "that /favorites form needs the screen; headless has /favorites list";
 
@@ -121,19 +142,27 @@ public static class FavoritesText
     public const string ThumbsButton = "▦ thumbs";
     public const string ShowButton = "▶ show";
     public const string PinButton = "📌 pin";
-    public const string CollageButton = "◫ collage";
-    public const string CopyButton = "⧉ copy";
-    public const string AlbumButton = "▤ album";
+    public const string CollageButton = "◫ collage o";
+    public const string CopyButton = "⧉ copy y";
+    public const string AlbumButton = "▤ album b";
     public const string CategoriesButton = "≡ categories";
     public const string FindMissingButton = "⌕ find missing";
-    public const string RemoveMissingButton = "⊗ remove missing";
-    public const string SuggestButton = "✦ suggest";
+    public const string RemoveMissingButton = "⊗ remove missing x";
+    public const string SuggestButton = "✦ suggest g";
 
-    /// <summary>The pane's hint (gap review #11 Q2: the buttons' letters show on the strip, as <c>/prompts</c>').</summary>
-    public const string PaneKeys = "Enter = actions · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    /// <summary>The clear button (2026-11-29, the user's ask): no letter, Shift+Del (<c>FavoritesMenu.Buttons</c>' named key).</summary>
+    public const string ClearButton = "⊠ clear";
+
+    /// <summary>
+    /// The pane's hint (gap review #11 Q2: the buttons' letters show on the strip, as <c>/prompts</c>'). The strip draws titles only
+    /// (<c>MenuPane.Titles</c>), so on 2026-11-29 (the user's pick) the five titles that don't start with their letter carry it after the
+    /// word — copy y, collage o, album b, remove missing x, suggest g — and the other seven start with theirs after the glyph. The clear
+    /// button's Shift+Del is a named key, which no title shows, so the hint names it.
+    /// </summary>
+    public const string PaneKeys = "Enter = actions · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
 
     /// <summary>A category tab's hint: its order moves too.</summary>
-    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
 
     public const string DuplicatesKeys = "Enter = keep this one · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
 
@@ -236,6 +265,9 @@ public static class FavoritesText
 
     public const string PinNeedsATab = "pin a set from All or a category's tab";
 
+    /// <summary>The clear button on Missing, Duplicates or More (2026-11-29), as the pin's.</summary>
+    public const string ClearNeedsATab = "clear a set from All or a category's tab";
+
     public const string FindMissingUnavailable = "Find missing can't run here";
 
     public const string NeedsInput = "there is no input line to type on here";
@@ -288,6 +320,7 @@ public static class FavoritesText
     public const string RenameRow = "Rename…";
     public const string ShowPicturesRow = "Show its pictures";
     public const string MergeRow = "Merge into…";
+    public const string ClearPicturesRow = "Clear its pictures…";   // 2026-11-29, /favorites clear's category action
     public const string DeleteCategoryRow = "Delete";
 
     public static string RenameTitle(string name) => $"Rename {name} to";

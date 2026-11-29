@@ -1536,6 +1536,12 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             return;
         }
 
+        if (command == PictureCommand.ShowInThumbs)
+        {
+            PictureMenu.ShowInThumbs(path, _setCategory, _state.IsSet);   // 2026-11-29: the browser on its folder or the set
+            return;
+        }
+
         if (command == PictureCommand.Delete)
         {
             if (PictureMenu.Delete(path) && _state.Remove(path))

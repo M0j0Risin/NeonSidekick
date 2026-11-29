@@ -420,18 +420,39 @@ public sealed partial class InputLine
     /// A draft ESC cleared, to the history in memory alone (2026-10-05, the code review and the user's call): Up brings it back this
     /// session, but <see cref="Remembered"/> is not told, so <c>Keep message history</c> never writes a line the user threw away (a
     /// pasted token, a password in the wrong box). Sent after all (Up, Enter), it is told then.
+    /// True when it added an entry (2026-11-29, the line's undo): an empty text or a repeat of the newest line adds none, and an undo of
+    /// the clear takes back only an entry it added (<see cref="TakeBackDraft"/>).
     /// </summary>
-    internal void RememberDraft(string text) => Add(text, keep: false);
+    internal bool RememberDraft(string text) => Add(text, keep: false);
 
-    private void Add(string text, bool keep)
+    /// <summary>
+    /// The draft ESC (or a saved prompt's fill) remembered, taken back by an undo of that step (2026-11-29, the line's undo): the newest
+    /// entry goes while it is still that memory-only draft, so Up does not first show the very text the undo put on the line. A line
+    /// sent or remembered since leaves it alone. Draft entries are never stored, so nothing stored changes. An entry the add trimmed
+    /// off at the cap is not restored.
+    /// </summary>
+    internal void TakeBackDraft(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        lock (_historyGate)
+        {
+            if (_history.Count > 0 && _history[^1].Draft && string.Equals(_history[^1].Text, text, StringComparison.Ordinal))
+            {
+                _history.RemoveAt(_history.Count - 1);
+            }
+        }
+    }
+
+    // True only from the new-entry branch (2026-11-29): RememberDraft's caller marks its undo step by it.
+    private bool Add(string text, bool keep)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0)
         {
-            return;
+            return false;
         }
 
-        bool tell;
+        bool tell, added = false;
         lock (_historyGate)
         {
             bool isPrivate = IsPrivateNow?.Invoke() == true;
@@ -451,6 +472,7 @@ public sealed partial class InputLine
                 _history.Add(new HistoryEntry(text, !keep, isPrivate ? PrivateMark.Added : PrivateMark.None));
                 TrimToCap(isPrivate);
                 tell = keep;
+                added = true;
             }
 
             // A private line is never stored (the same read that tagged it).
@@ -462,6 +484,8 @@ public sealed partial class InputLine
         {
             Remembered?.Invoke(text);
         }
+
+        return added;
     }
 
     /// <summary>

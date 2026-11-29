@@ -2208,6 +2208,34 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(new MenuPick(2, 0), await menu.PickAsync(Tabbed(1) with { Buttons = [buttons[0] with { Tab = 0 }] }, 0, CancellationToken.None));   // another tab's
         Assert.Equal(0, MenuPane.NamedButtonFor(buttons, ConsoleKey.RightArrow, null));
         Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.LeftArrow, null));
+        Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.RightArrow, null, ConsoleModifiers.Shift));   // 2026-11-29: modifiers must match
+        menu.Close();
+    }
+
+    /// <summary>
+    /// A named key with modifiers (2026-11-29, MenuButton.NamedModifiers: the favorites pane's Shift+Del = clear): Shift+Del and Shift+Backspace
+    /// press it; a plain Del is still the row's remove, and a plain Backspace never presses it.
+    /// </summary>
+    [Fact]
+    public async Task ANamedKeyWithModifiers_PressesOnlyWithThem()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        MenuButton[] buttons = [new MenuButton("clear", null) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];
+        var page = Page("a", "b") with { Buttons = buttons, Removes = true };
+
+        Push(new ConsoleKeyInfo('\0', ConsoleKey.Delete, shift: true, alt: false, control: false));
+        Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page, 0, CancellationToken.None));
+        Push(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, shift: true, alt: false, control: false));
+        Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page, 0, CancellationToken.None));
+        Push(Keys.Delete);
+        Assert.Equal(new MenuPick(0, 0, Remove: true), await menu.PickAsync(page, 0, CancellationToken.None));
+
+        Assert.Equal(0, MenuPane.NamedButtonFor(buttons, ConsoleKey.Backspace, null, ConsoleModifiers.Shift));
+        Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Backspace, null));
+        Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Delete, null));
+        Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Delete, null, ConsoleModifiers.Shift | ConsoleModifiers.Control));
         menu.Close();
     }
 

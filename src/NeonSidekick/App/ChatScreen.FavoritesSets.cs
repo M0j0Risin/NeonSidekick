@@ -503,6 +503,50 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// <c>/favorites clear all|&lt;category&gt;</c> (2026-11-29, the user's ask): the counts asked first (<see cref="PictureFavorites.ClearCounts"/>),
+    /// then one write and the counts the clear itself made. Nothing to clear is said, unasked. The question is <see cref="ConfirmAsync"/>'s: the
+    /// pane at the PC (over a reply too, <see cref="MidTurnClass.Pane"/>), on the page and the PC for the page's command. Files stay.
+    /// </summary>
+    private async Task ClearFavoritesAsync(string? category, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        var store = FavoritesNow();
+        var snapshot = store.Snapshot();
+        if (PictureFavorites.ClearCounts(snapshot, category) is not { } counts)
+        {
+            sink.Error(FavoritesText.NoSuchCategory(category!, snapshot.Categories.Select(c => c.Name).ToList()));
+            return;
+        }
+
+        string? named = category is null ? null : snapshot.Category(category)!.Name;
+        if (counts.Unmarked + counts.Kept == 0)
+        {
+            sink.Notice(FavoritesText.NothingToClear(named));
+            return;
+        }
+
+        if (!await ConfirmAsync(FavoritesText.ClearQuestion(named, counts.Unmarked, counts.Kept), cancellationToken).ConfigureAwait(false))
+        {
+            sink.Notice(KeptNotice);
+            return;
+        }
+
+        int unmarked, kept = 0;
+        var outcome = named is null ? store.ClearAll(out unmarked) : store.ClearCategory(named, out unmarked, out kept);
+        switch (outcome)
+        {
+            case FavoriteOutcome.Done:
+                sink.Notice(FavoritesText.Cleared(named, unmarked, kept));
+                break;
+            case FavoriteOutcome.Unchanged:
+                sink.Notice(FavoritesText.NothingToClear(named));
+                break;
+            default:
+                sink.Error(FavoritesText.Refusal(outcome, named ?? FavoritesCommand.AllWord) ?? outcome.ToString());
+                break;
+        }
+    }
+
+    /// <summary>
     /// The pin dropped (gap review #4 T1): <c>/new</c>, <c>/clear</c>, a fresh Ralph or audit pass, <c>/project-init</c>, a setting that reshapes
     /// the conversation, a profile switch and a resume each call it; <paramref name="sink"/> says so (null: quietly).
     /// </summary>

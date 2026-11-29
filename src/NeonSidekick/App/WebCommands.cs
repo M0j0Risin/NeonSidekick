@@ -93,7 +93,7 @@ public static class WebCommands
     public static readonly IReadOnlySet<SlashCommand> Offered = new HashSet<SlashCommand>
     {
         SlashCommand.Help, SlashCommand.Clear, SlashCommand.New, SlashCommand.Splash, SlashCommand.Rewind, SlashCommand.Undo, SlashCommand.Compact,
-        SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Memory,
+        SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Ask, SlashCommand.Memory,   // /ask (2026-11-29): on|off, as /tts
         SlashCommand.Timer, SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Browser, SlashCommand.Prompts, SlashCommand.Favorites,
         SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
@@ -208,7 +208,8 @@ public static class WebCommands
             SlashCommand.Print => text.Length == 0 || Is(text, PrintText.PrintersWord) ? WebCommandVerdict.List : WebCommandVerdict.Run,
             SlashCommand.Avatar => Emojis.AvatarCommand.ParseLine(args).Verb is Emojis.AvatarVerb.Set or Emojis.AvatarVerb.Clear ? WebCommandVerdict.Run : Pane(word, "/avatar <emoji>|clear"),
             SlashCommand.Rename => text.Length > 0 ? WebCommandVerdict.Run : Pane(word, "/rename <name>"),
-            SlashCommand.Tts or SlashCommand.Voice => Is(text, "on") || Is(text, "off") ? WebCommandVerdict.Run : Pane(word, word + " on|off"),
+            // /ask (2026-11-29) as /tts and /voice: from a phone a flip is a guess, so the page says which.
+            SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Ask => Is(text, "on") || Is(text, "off") ? WebCommandVerdict.Run : Pane(word, word + " on|off"),
             // /memory remember <text> (2026-11-20, /remember folded in) runs as /remember did, its usage error too.
             // The screen's own grammar (2026-11-20, review #6): a mode word, disabled among them, as at the PC.
             SlashCommand.Memory => ChatScreen.ParseMemoryArgs(text).Kind is MemoryActionKind.Mode or MemoryActionKind.Remember ? WebCommandVerdict.Run
@@ -256,6 +257,7 @@ public static class WebCommands
             {
                 Favorites.FavoritesVerb.List => WebCommandVerdict.List,
                 Favorites.FavoritesVerb.Pane or Favorites.FavoritesVerb.Attach or Favorites.FavoritesVerb.Random => WebCommandVerdict.FavoritesSheet,
+                Favorites.FavoritesVerb.Clear => WebCommandVerdict.Run,   // 2026-11-29: its yes/no asked on the page and the PC (ConfirmAsync)
                 _ => Pane(word, Favorites.FavoritesCommand.Word + " " + Favorites.FavoritesCommand.ListWord),
             },
             SlashCommand.Browser => BrowserCommand.Parse(args).Verb is BrowserVerb.Save or BrowserVerb.Unsave ? WebCommandVerdict.Run : Pane(word, "/browser save [<url> [<name>]]|unsave <n>"),

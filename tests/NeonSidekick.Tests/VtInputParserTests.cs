@@ -77,7 +77,9 @@ public class VtInputParserTests
         Assert.Equal(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, false, true, false), keys[4]);
         Assert.Equal("/help", Keys.ShortcutLine(keys[0]));
         Assert.Equal("/settings", Keys.ShortcutLine(keys[1]));
-        Assert.Null(Keys.ShortcutLine(keys[3]));   // Ctrl+Alt+H, /header until 2026-10-18 (the bar chords went)
+        // Ctrl+Alt+H (ESC BS), /header until 2026-10-18, /theme since 2026-11-29. A Mac terminal's Ctrl+Option+Delete sends ESC BS too, so
+        // with Option as Meta it opens /theme as well (it did nothing before).
+        Assert.Equal("/theme", Keys.ShortcutLine(keys[3]));
         // A Mac terminal sends Ctrl+Shift+F as Ctrl+F's ACK: /find since 2026-10-18, either way (/perfbar until then).
         Assert.Equal("/find", Keys.ShortcutLine(Parse("\x06").Select(Key).Single()));
         Assert.Equal(OperatingSystem.IsMacOS() ? "/terminal" : null, Keys.ShortcutLine(keys[2]));
@@ -101,6 +103,15 @@ public class VtInputParserTests
         Assert.Null(Keys.ShortcutLine(keys[3]));
         Assert.Equal("/model", Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.M)));   // Windows' own chords stay, everywhere
         Assert.Equal("/terminal", Keys.ShortcutLine(Keys.CtrlPeriod));
+
+        // ESC ENQ is Ctrl+Option+E, /sessions since 2026-11-29 (on every OS: no stand-in, Ctrl+Alt+E's own shape); SUB and EM are the
+        // line's undo and redo, no chord.
+        var more = Parse("\x1b\x05\x1a\x19").Select(Key).ToList();
+        Assert.Equal(new ConsoleKeyInfo('\x05', ConsoleKey.E, false, true, true), more[0]);
+        Assert.Equal("/sessions", Keys.ShortcutLine(more[0]));
+        Assert.Null(Keys.ShortcutLine(more[1]));
+        Assert.False(InputLine.Editor.UndoKey(more[1]));
+        Assert.True(InputLine.Editor.UndoKey(more[2]));
     }
 
     [Fact]

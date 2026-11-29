@@ -604,6 +604,121 @@ public sealed class PictureFavorites
         return FavoriteOutcome.Done;
     });
 
+    /// <summary>
+    /// What <c>/favorites clear</c> would do, for its question (2026-11-29, the user's ask): for a category, how many of its pictures would stop
+    /// being favorites (in no other category) and how many stay in their others; for null (all), every favorite unmarked. Null for a name
+    /// that is no category. Pure over <paramref name="snapshot"/>: the clear itself reports what it did, which may differ after a change.
+    /// </summary>
+    public static (int Unmarked, int Kept)? ClearCounts(FavoritesSnapshot snapshot, string? category)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (category is null)
+        {
+            return (snapshot.Count, 0);
+        }
+
+        if (snapshot.Category(category) is not { } found)
+        {
+            return null;
+        }
+
+        var others = snapshot.Categories.Where(c => !string.Equals(c.Name, found.Name, StringComparison.OrdinalIgnoreCase)).Select(c => c.Name).ToList();
+        int unmarked = 0, kept = 0;
+        foreach (var item in snapshot.Items.Where(i => HasTag(i.Favorite, found.Name)))
+        {
+            if (item.Favorite.Categories.Any(n => others.Contains(n, StringComparer.OrdinalIgnoreCase)))
+            {
+                kept++;
+            }
+            else
+            {
+                unmarked++;
+            }
+        }
+
+        return (unmarked, kept);
+    }
+
+    /// <summary>
+    /// Every picture out of category <paramref name="name"/> (2026-11-29, <c>/favorites clear</c>, the user's pick): one in no other category
+    /// stops being a favorite (<paramref name="unmarked"/>), one in another stays there (<paramref name="kept"/>). The category stays, empty,
+    /// with its note. One write. Files are never touched. <see cref="FavoriteOutcome.Unchanged"/> when it held nothing.
+    /// </summary>
+    public FavoriteOutcome ClearCategory(string name, out int unmarked, out int kept)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        // A lambda can't set the out parameters: counted in locals, copied after.
+        int gone = 0, stayed = 0;
+        var outcome = Change(file =>
+        {
+            if (FindCategoryIndex(file, name) is not { } c)
+            {
+                return FavoriteOutcome.CategoryNotFound;
+            }
+
+            string cleared = file.Categories[c].Name;
+            var others = file.Categories.Where(k => !string.Equals(k.Name, cleared, StringComparison.OrdinalIgnoreCase)).Select(k => k.Name).ToList();
+            for (int i = file.Favorites.Count - 1; i >= 0; i--)
+            {
+                var f = file.Favorites[i];
+                if (!HasTag(f, cleared))
+                {
+                    continue;
+                }
+
+                var left = f.Categories.Where(n => !string.Equals(n, cleared, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (left.Any(n => others.Contains(n, StringComparer.OrdinalIgnoreCase)))
+                {
+                    file.Favorites[i] = f with { Categories = left };
+                    stayed++;
+                }
+                else
+                {
+                    RemoveAt(file, i);
+                    gone++;
+                }
+            }
+
+            if (gone + stayed == 0)
+            {
+                return FavoriteOutcome.Unchanged;
+            }
+
+            file.Categories[c] = file.Categories[c] with { Order = [] };
+            return FavoriteOutcome.Done;
+        });
+        unmarked = gone;
+        kept = stayed;
+        return outcome;
+    }
+
+    /// <summary>
+    /// Every favorite unmarked (2026-11-29, <c>/favorites clear all</c>): the categories stay, empty, with their notes. One write; files are
+    /// never touched. <see cref="FavoriteOutcome.Unchanged"/> with none.
+    /// </summary>
+    public FavoriteOutcome ClearAll(out int unmarked)
+    {
+        int gone = 0;
+        var outcome = Change(file =>
+        {
+            gone = file.Favorites.Count;
+            if (gone == 0)
+            {
+                return FavoriteOutcome.Unchanged;
+            }
+
+            file.Favorites.Clear();
+            for (int c = 0; c < file.Categories.Count; c++)
+            {
+                file.Categories[c] = file.Categories[c] with { Order = [] };
+            }
+
+            return FavoriteOutcome.Done;
+        });
+        unmarked = outcome == FavoriteOutcome.Done ? gone : 0;
+        return outcome;
+    }
+
     /// <summary>The category moved in the order (the tabs' and menus' order): <see cref="MoveInCategory"/>'s deltas.</summary>
     public FavoriteOutcome MoveCategory(string name, int delta) => Change(file =>
     {

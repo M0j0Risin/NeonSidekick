@@ -2555,6 +2555,29 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// <c>/ask [on|off]</c> (2026-11-29, the user's ask): <c>Ask user</c> flipped or set and saved (<see cref="AskToggle.Toggle"/>), at the
+    /// idle line or under a reply (<paramref name="midTurn"/>, whose notice says when each takes hold). On names the first thing that
+    /// still keeps <c>ask_user</c> out, in the order <see cref="AskUserOffered"/> checks.
+    /// </summary>
+    private void HandleAsk(string args, bool midTurn)
+    {
+        if (AskToggle.Toggle(args, _settings.Current.AskUser) is not { } on)
+        {
+            _transcript.Error(AskToggle.UsageError);
+            return;
+        }
+
+        _settings.Update(d => d.AskUser = on);
+        var effective = _effective();
+        string blocked = !on ? ""
+            : !effective.LlmOfferTools ? AskToggle.OfferToolsOff
+            : !AskOffered(effective) ? AskToggle.PaneOff
+            : !AskUserOffered(effective) ? AskToggle.ToolOff
+            : "";
+        _transcript.Notice(AskToggle.Notice(on, midTurn, blocked));
+    }
+
+    /// <summary>
     /// A command chord pressed in a pane that leaves it open (2026-10-01, the user's call): Ctrl+F <c>/perfbar</c> and Ctrl+T
     /// <c>/toolbar</c> (Ctrl+Alt+E and B until later still that day) toggle their bar as typed — here at the idle line, posted to the turn task under a reply — and the tick
     /// repaints the pane's new shape. Ctrl+Alt+H <c>/header</c> the same (later still that day): a setting saved, nothing on the pane. Ctrl+E <c>/explore</c> the same (later on 2026-10-01): it opens a window outside the
@@ -3175,8 +3198,11 @@ internal sealed partial class ChatScreen
     /// (<c>/browser</c>), Ctrl+F (<c>/find</c>, a Mac's too; the Ctrl+Shift+F row gone), Ctrl+N (<c>/rename</c>), Ctrl+T (<c>/tools</c>),
     /// Ctrl+W (<c>/webui browser</c>), Ctrl+Alt+P (<c>/prompts</c>), Ctrl+Alt+T (<c>/tools shell allowed</c>), Ctrl+Alt+W (<c>/webui</c>),
     /// Ctrl+Alt+Y (<c>/sessions</c>) and Ctrl+Alt+Z (<c>/splash</c>, after the kill switch's X); the bar rows (<c>/perfbar</c>,
-    /// <c>/toolbar</c>, <c>/homebar</c>, <c>/header</c>) and Ctrl+Alt+E, H, L and R went.
+    /// <c>/toolbar</c>, <c>/homebar</c>, <c>/header</c>) and Ctrl+Alt+E, H, L and R went (E and H back on 2026-11-29, below).
     /// On 2026-11-08 (the user's pick) <c>/sessions</c> moved from Ctrl+Alt+Y to plain Ctrl+Y, its row's wording kept, after Ctrl+W.
+    /// On 2026-11-29 (the user's pick) Ctrl+Z and Ctrl+Y are the line's undo and redo, two Editing rows after Ctrl+X with no command
+    /// (worded "on the line", so <c>neon_help</c> keeps them apart from <c>/undo</c>'s files); <c>/sessions</c> moved to Ctrl+Alt+E and
+    /// <c>/theme</c> to Ctrl+Alt+H, in letter order, their rows' wording kept. Ctrl+Alt+E and H were freed on 2026-10-18 and taken again.
     /// </summary>
     public static KeyRow[] KeyRows(bool voiceOn, ConsoleKey pushToTalk, bool wakeReady, string wakePhrase) =>
         KeyRows(voiceOn, pushToTalk, wakeReady, wakePhrase, OperatingSystem.IsMacOS());
@@ -3241,6 +3267,9 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+A", "select all the text on the line"));
         rows.Add(new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · press twice to exit"));
         rows.Add(new("Ctrl+X", "cut the selection"));
+        // The line's undo and redo (2026-11-29, the user's pick), word-sized steps; Cmd+Z on a Mac is the terminal's, as its Cmd+V.
+        rows.Add(new("Ctrl+Z", mac ? "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)" : "undo the last edit on the line (a word at a time)"));
+        rows.Add(new("Ctrl+Y", "redo what Ctrl+Z undid on the line"));
         // A PDF copied in Finder pastes as its path, which attaches it (2026-10-14, the PDF plan's gap 77).
         rows.Add(mac ? new("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)") : new("Alt+V", "paste text or pictures"));
         // The transcript's scroll together (2026-10-05).
@@ -3306,8 +3335,6 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+T", "open the tools pane", "/tools"));   // 2026-10-18, the user's pick (Ctrl+Alt+T until then)
         rows.Add(new("Ctrl+U", "open the usage pane", "/usage"));
         rows.Add(new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"));   // 2026-10-18, the user's pick
-        rows.Add(new("Ctrl+Y", "open the sessions pane", SlashCommands.SessionsWord));   // 2026-11-08, the user's pick (Ctrl+Alt+Y until then)
-        rows.Add(new("Ctrl+Z", "open the theme picker", "/theme"));
         int ctrlAlt = rows.Count;
         if (mac)
         {
@@ -3318,6 +3345,8 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+B", "resume the last botchat · during one, end it at once", BotChat.ResumeLine));
         rows.Add(new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"));
         rows.Add(new("Ctrl+Alt+D", "open the MCP pane", "/mcp"));
+        rows.Add(new("Ctrl+Alt+E", "open the sessions pane", SlashCommands.SessionsWord));   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+        rows.Add(new("Ctrl+Alt+H", "open the theme picker", "/theme"));   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
         rows.Add(new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", BotChat.KillLine));
         rows.Add(new("Ctrl+Alt+M", mac ? "open the memory pane (in the app's windows; Ctrl+Alt+A in the terminal)" : "open the memory pane", "/memory"));
         rows.Add(new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"));
@@ -6050,6 +6079,9 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Header:
                 return MentionCompleter.Matches(HeaderToggle.Words.Select(word => new CompletionItem(word, HeaderToggle.DescribeWord(word))).ToList(), argText);
+
+            case SlashCommand.Ask:
+                return MentionCompleter.Matches(AskToggle.Words.Select(word => new CompletionItem(word, AskToggle.DescribeWord(word))).ToList(), argText);
 
             case SlashCommand.Mark:
                 // The colors and default (2026-10-18), one word.
@@ -16182,6 +16214,10 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Header:
                 HandleHeader(args);
+                return false;
+
+            case SlashCommand.Ask:
+                HandleAsk(args, midTurn: false);
                 return false;
 
             case SlashCommand.Mark:

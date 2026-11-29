@@ -136,6 +136,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens one group's page: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `clock` or `help`. |
 | `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings. |
+| `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills add <source> [--global\|--profile]` | Installs an [Agent Skill](https://agentskills.io) after a preview: search words, `owner/repo[/skill]`, a GitHub URL or a `.zip` URL. See [Installing skills](SETTINGS.md#installing-skills). |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
@@ -197,12 +198,13 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
 | `/favorites` | Your favorite pictures by category (per profile): attach, view, pin or copy a set. See [Picture favorites](#picture-favorites). |
 | `/favorites list [<category>]` | Prints the favorites, numbered, with their categories and notes. |
-| `/favorites categories` | The pane's Categories page: make, rename, order, merge or delete categories, and give each a note. |
+| `/favorites categories` | The pane's Categories page: make, rename, order, merge, clear or delete categories, and give each a note. |
 | `/favorites add [<path>\|last] [<category>]` | Marks the strip's highlighted picture, the transcript's newest saved one (`last`) or a path. Quote a name with spaces. |
 | `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
 | `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
 | `/favorites collage [<category>]` | Draws the set as one captioned picture in *Render output folder* and attaches it. Needs a browser. |
 | `/favorites pin <category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
+| `/favorites clear all\|<category>` | Unmarks a set's pictures after a yes; one also in another category stays there. The files stay. |
 | `/favorites copy [<category>] [<folder>]` | Copies the set into the working folder (its root by default); a taken name is numbered, never overwritten. |
 | `/favorites album pdf\|docx [<category>]` | A PDF or Word album of the set, each picture with its note, in the working folder's root. |
 | `/favorites splash [<category>]` | Copies the set into the profile's welcome splash pictures. |
@@ -615,7 +617,7 @@ A run ends with a table by group, the time it took, and what changed since the m
 A favorite points at a picture's file, never copies it. Favorites and categories are the profile's, in `configs/favorites.json`.
 
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
-* **Kept safe:** Del and the purges skip a favorite; unmark it first. A private conversation's end keeps it too.
+* **Kept safe:** Del and the purges skip a favorite; unmark it first. A private conversation's end keeps it too. Clearing only unmarks.
 * **Missing:** a file moved or renamed outside the app shows as missing; the pane's *find missing* looks in the working and images folders by name and contents.
 * **Attaching** takes up to *File view image max (per call)* and says how the set fits *LLM max images* and *LLM max images (MB)*. A camera photo or screenshot follows *Camera keep in sessions* or *Screen keep in sessions*.
 * **Typing `~`** in a message lists the categories and favorites; a pick attaches it. Inside a command (`/imagine wf --image ~…`) it puts the favorite's path.

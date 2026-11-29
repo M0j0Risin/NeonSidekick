@@ -96,6 +96,8 @@ public sealed class WebCommandsTests
     [InlineData("/timer 10m tea", WebCommandKind.Run)]
     [InlineData("/rename Trip notes", WebCommandKind.Run)]
     [InlineData("/tts off", WebCommandKind.Run)]
+    [InlineData("/ask on", WebCommandKind.Run)]    // 2026-11-29, as /tts
+    [InlineData("/ask off", WebCommandKind.Run)]
     [InlineData("/stt on", WebCommandKind.Run)]
     [InlineData("/memory read-only", WebCommandKind.Run)]
     [InlineData("/memory disabled", WebCommandKind.Run)]   // off's retired word, as at the PC (2026-11-20, review #6)
@@ -145,6 +147,7 @@ public sealed class WebCommandsTests
     [InlineData("/avatar cat", WebCommandKind.Refused)]
     [InlineData("/rename", WebCommandKind.Refused)]
     [InlineData("/tts", WebCommandKind.Refused)]
+    [InlineData("/ask", WebCommandKind.Refused)]   // 2026-11-29: a flip from a phone is a guess, so the page says which
     [InlineData("/stt wake on", WebCommandKind.Refused)]
     [InlineData("/memory", WebCommandKind.Refused)]
     [InlineData("/memory forget", WebCommandKind.Refused)]

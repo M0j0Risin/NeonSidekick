@@ -188,6 +188,12 @@ public sealed class WebFavoriteCategory
     public bool On { get; set; }
 }
 
+/// <summary>The sheet's Clear (2026-11-29, <c>/favorites clear</c>): a category's pictures unmarked, or every favorite for a null category.</summary>
+public sealed class WebFavoritesClear
+{
+    public string? Category { get; set; }
+}
+
 /// <summary>The sheet's Attach (2026-11-29, G22): a page's set (a category, or every favorite; one at random) held as chips for its next message.</summary>
 public sealed class WebFavoritesAttach
 {
@@ -1172,6 +1178,7 @@ public sealed class WebVideoReport
 [JsonSerializable(typeof(WebFavoriteToggle))]
 [JsonSerializable(typeof(WebFavoriteCategory))]
 [JsonSerializable(typeof(WebFavoritesAttach))]
+[JsonSerializable(typeof(WebFavoritesClear))]
 [JsonSerializable(typeof(WebFavoritesView))]
 [JsonSerializable(typeof(WebFavoriteMarks))]
 [JsonSerializable(typeof(WebStripSelect))]

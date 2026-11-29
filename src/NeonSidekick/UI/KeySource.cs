@@ -168,6 +168,8 @@ public sealed class KeySource : IAnsiConsoleInput
     /// never a mid-turn command — it is type-ahead for the input line, which lays a paste out) or a
     /// typed line break (Ctrl+Enter, 2026-09-22: a message of several lines is no command either).
     /// The Enter that ends the run is not part of it. Pinned.
+    /// A run holding the line's undo or redo (Ctrl+Z, Ctrl+Y; 2026-11-29) is null too: it is replayed whole at the idle line, where
+    /// the editor applies it, so "/clear", Ctrl+Z, "help" is never run as "/clearhelp".
     /// </summary>
     public static string? LineText(IEnumerable<InputEvent> events)
     {
@@ -175,7 +177,7 @@ public sealed class KeySource : IAnsiConsoleInput
         var text = new System.Text.StringBuilder();
         foreach (var e in events)
         {
-            if (e is InputEvent.Paste || (e is InputEvent.Key { Info: var b } && Keys.IsLineBreak(b)))
+            if (e is InputEvent.Paste || (e is InputEvent.Key { Info: var b } && (Keys.IsLineBreak(b) || InputLine.Editor.UndoKey(b) is not null)))
             {
                 return null;
             }

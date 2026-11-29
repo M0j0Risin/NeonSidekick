@@ -787,6 +787,12 @@ internal sealed class MacPictureWindow : AppKitWindow
             return;
         }
 
+        if (command == PictureCommand.ShowInThumbs)
+        {
+            PictureMenu.ShowInThumbs(path, _setCategory, _state.IsSet);   // 2026-11-29: on the main thread, as the browser's OpenInViewer
+            return;
+        }
+
         if (command == PictureCommand.Delete)
         {
             if (PictureMenu.Delete(path) && _state.Remove(path))

@@ -263,7 +263,7 @@ public static partial class HelpSettings
         SettingsField.TimerTone => "The tone a timer rings with: silent, chime, bell, beep or alarm. It rings again until you silence or stop the timer. This PC only.",
         SettingsField.SessionTool => "Offers the model session_manager, to search, list and read this profile's earlier sessions. It can never restore or delete them.",
         SettingsField.SessionSearchMaxResults => "The most sessions one session_manager search or list returns (1–20).",
-        SettingsField.AskUser => "Lets the model ask you questions, by choice or in your own words (ask_user).",
+        SettingsField.AskUser => "Lets the model ask you questions, by choice or in your own words (ask_user). /ask switches it, even during a reply.",
         SettingsField.AskRepeatGuard => "Stops the model asking the same questions again in one reply after you declined them.",
         SettingsField.AskMaxQuestions => "The most questions one ask_user call may ask (1–10).",
         SettingsField.AskMaxChoices => "The most options one question may offer (2–15).",

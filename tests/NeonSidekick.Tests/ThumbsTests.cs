@@ -517,9 +517,38 @@ public sealed class ThumbsTests
         Assert.Equal((int)PictureCommand.ToGif, convert[2].Command);
         Assert.Equal(["Fit in 3840 px", "Fit in 1920 px", "Fit in 1280 px", "Fit in 1024 px", "Fit in 512 px"], rows[4].Children!.Skip(3).Select(r => r.Label));
         Assert.Equal(["Under 2 MB", "Under 1 MB", "Under 500 KB", "Under 200 KB"], rows[6].Children!.Select(r => r.Label));
-        Assert.Equal(PictureMenuText.Rotate, PictureMenu.Build(thumbs: false, @"D:\pics\cat.jpg", "overwrite-original")[0].Label);   // no Open in the viewer itself
+        // The viewer's (2026-11-29, the user's ask): Show in the thumbnails, a separator, then Rotate; no Open in the viewer itself.
+        var viewer = PictureMenu.Build(thumbs: false, @"D:\pics\cat.jpg", "overwrite-original");
+        Assert.Equal([PictureMenuText.ShowInThumbs, "", PictureMenuText.Rotate], viewer.Take(3).Select(r => r.Label));
+        Assert.Equal((int)PictureCommand.ShowInThumbs, viewer[0].Command);
+        Assert.True(viewer[0].Enabled);
+        Assert.False(PictureMenu.Build(thumbs: false, @"D:\pics\cat.jpg", "overwrite-original", thumbsAvailable: false)[0].Enabled);
+        Assert.DoesNotContain(rows, r => r.Label == PictureMenuText.ShowInThumbs);
         Assert.All(rows.Where(r => r.Selectable && !r.HasChildren).Concat(rows.Where(r => r.HasChildren).SelectMany(r => r.Children!).Where(r => r.Selectable)),
             r => Assert.NotEqual(0, r.Command));
+    }
+
+    /// <summary>
+    /// Show in the thumbnails (2026-11-29, the user's ask): a favorites set opens the browser on the same set with the picture selected; any
+    /// other picture opens it on its folder, selected; a failure is only logged.
+    /// </summary>
+    [Fact]
+    public void PictureMenu_ShowInThumbs_OpensTheSetOrTheFolder()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "pics", "cat.png");
+        (string Folder, string? Select)? opened = null;
+        FavoriteSetOpen? set = null;
+
+        PictureMenu.ShowInThumbs(path, "pets", isSet: true, (f, s) => opened = (f, s), s => set = s);
+        Assert.Equal(new FavoriteSetOpen("pets", Select: path), set);
+        Assert.Null(opened);
+
+        set = null;
+        PictureMenu.ShowInThumbs(path, null, isSet: false, (f, s) => opened = (f, s), s => set = s);
+        Assert.Equal((Path.GetDirectoryName(path)!, (string?)path), opened);
+        Assert.Null(set);
+
+        PictureMenu.ShowInThumbs(path, null, isSet: false, (_, _) => throw new InvalidOperationException("no window"), _ => { });   // logged, not thrown
     }
 
     /// <summary>Add to the splash images (2026-11-23, the user's ask): greyed with no splash folder or for a picture already in it, else offered.</summary>

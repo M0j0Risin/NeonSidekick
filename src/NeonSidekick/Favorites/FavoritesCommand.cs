@@ -53,6 +53,9 @@ public enum FavoritesVerb
 
     /// <summary>One picture of the set at random, attached.</summary>
     Random,
+
+    /// <summary>A set's pictures unmarked after a yes (2026-11-29, the user's ask): a category's, or every favorite for null.</summary>
+    Clear,
 }
 
 /// <summary>An album's kind (<c>/favorites album pdf|docx</c>).</summary>
@@ -91,6 +94,7 @@ public static class FavoritesCommand
     public const string AlbumWord = "album";
     public const string SplashWord = "splash";
     public const string RandomWord = "random";
+    public const string ClearWord = "clear";   // 2026-11-29, the user's ask
 
     /// <summary>The word for every favorite, accepted where a category goes.</summary>
     public const string AllWord = "all";
@@ -121,6 +125,7 @@ public static class FavoritesCommand
         (AlbumWord, "a set as a PDF or Word album: /favorites album pdf|docx [<category>]"),
         (SplashWord, "copy a set into the welcome splash pictures"),
         (RandomWord, "attach one favorite of a set at random"),
+        (ClearWord, "unmark a set's pictures, after a yes: /favorites clear all|<category>"),
     ];
 
     public static FavoritesCommandLine Parse(string? args)
@@ -149,6 +154,11 @@ public static class FavoritesCommand
                 return new FavoritesCommandLine(FavoritesVerb.Unpin);
             case PinWord when rest.Length == 0:
                 return Error(FavoritesText.PinNeedsCategory);
+            case ClearWord when rest.Length == 0:
+                // A bare clear names nothing (2026-11-29, the user's pick): clearing everything takes the word all.
+                return Error(FavoritesText.ClearNeedsTarget);
+            case ClearWord:
+                return new FavoritesCommandLine(FavoritesVerb.Clear, CategoryOf(rest));
             case PinWord:
                 return new FavoritesCommandLine(FavoritesVerb.Pin, CategoryOf(rest));
             case AttachWord:
@@ -280,7 +290,7 @@ public static class FavoritesCommand
 
             head = argText[..(space + 1 + second + 1)];
         }
-        else if (word is not (ListWord or AttachWord or ViewWord or ThumbsWord or ShowWord or CollageWord or PinWord or SplashWord or RandomWord or CopyWord or AddWord))
+        else if (word is not (ListWord or AttachWord or ViewWord or ThumbsWord or ShowWord or CollageWord or PinWord or SplashWord or RandomWord or CopyWord or AddWord or ClearWord))
         {
             return [];
         }

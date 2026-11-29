@@ -161,6 +161,7 @@ internal sealed partial class ChatScreen
             FavoritesNow = WebFavoritesView,
             FavoritePictureOf = WebFavoritePicture,
             FavoritesAttachNow = WebAttachFavorites,
+            FavoritesClearNow = WebClearFavorites,
             FavoriteMarksNow = WebFavoriteMarksNow,
             // The page's saved prompts sheet (later on 2026-10-15): the loaded profile's, read at each opening; with their ids since 2026-10-16.
             PromptsNow = () => SavedPromptsNow().List(),

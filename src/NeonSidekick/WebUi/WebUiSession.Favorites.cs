@@ -26,6 +26,9 @@ public sealed partial class WebUiSession
     /// <summary>The sheet's Attach; null: none.</summary>
     public Func<WebFavoritesAttach, IPAddress?, WebReply>? FavoritesAttachNow { get; set; }
 
+    /// <summary>The sheet's Clear (2026-11-29); null: none.</summary>
+    public Func<WebFavoritesClear, IPAddress?, WebReply>? FavoritesClearNow { get; set; }
+
     /// <summary>The marks the snapshot and the <c>favorites</c> event carry (G13, X2); null: none.</summary>
     public Func<WebFavoriteMarks?>? FavoriteMarksNow { get; set; }
 
@@ -79,6 +82,22 @@ public sealed partial class WebUiSession
         }
 
         return attach(request, remote);
+    }
+
+    /// <summary>
+    /// The sheet's Clear (2026-11-29): a given category must be a non-blank name of at most the store's length (the screen checks it is one);
+    /// null or absent is every favorite.
+    /// </summary>
+    public WebReply ClearFavorites(WebFavoritesClear request, IPAddress? remote)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (FavoritesClearNow is not { } clear
+            || (request.Category is { } named && (string.IsNullOrWhiteSpace(named) || named.Length > NeonSidekick.Favorites.PictureFavorites.MaxCategoryName || named.Any(char.IsControl))))
+        {
+            return new WebReply(WebOutcome.NotFound, WebUiText.BadRequest);
+        }
+
+        return clear(request, remote);
     }
 
     /// <summary>The favorites changed (the store's <c>Changed</c>, any thread): every page's marks replaced whole.</summary>

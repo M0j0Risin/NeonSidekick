@@ -609,6 +609,7 @@ public sealed class WebUiHost : IWebUiHost
                     FavoriteTogglePath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoriteToggle).ConfigureAwait(false) is { } star ? _backend.ToggleFavorite(star, remote) : null,   // 2026-11-29
                     FavoriteCategoryPath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoriteCategory).ConfigureAwait(false) is { } tag ? _backend.SetFavoriteCategory(tag, remote) : null,
                     FavoritesAttachPath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoritesAttach).ConfigureAwait(false) is { } set ? _backend.AttachFavorites(set, remote) : null,
+                    FavoritesClearPath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoritesClear).ConfigureAwait(false) is { } cleared ? _backend.ClearFavorites(cleared, remote) : null,
                     PromptSavePath => await ReadAsync(context, WebUiJsonContext.Default.WebTextBody).ConfigureAwait(false) is { } prompt ? _backend.SavePrompt(prompt, remote) : null,
                     PromptDeletePath => await ReadAsync(context, WebUiJsonContext.Default.WebPromptDelete).ConfigureAwait(false) is { } unsaved ? _backend.DeletePrompt(unsaved, remote) : null,
                     MemorySavePath => await ReadAsync(context, WebUiJsonContext.Default.WebTextBody).ConfigureAwait(false) is { } memory ? _backend.SaveMemory(memory, remote) : null,
@@ -791,7 +792,7 @@ public sealed class WebUiHost : IWebUiHost
                 or PromptSavePath or PromptDeletePath or MemoryPath or MemorySavePath or MemoryDeletePath or MemoryEditPath or MemoryTogglePath or HistoryPath or HistoryClearPath
                 or LearnCancelPath or QueueResumePath or QueuePath or QueueRemovePath or QueueSendPath or QueueModePath or QueueCancelPath or BotSkipPath or BotResumePath
                 or SessionsPath or SessionResumePath or FilesPath or AttachPath or AttachForgetPath
-                or FavoritesPath or FavoriteCategoryPath or FavoritesAttachPath   // the favorites (2026-11-29): the Chat tab's, as the overlay is
+                or FavoritesPath or FavoriteCategoryPath or FavoritesAttachPath or FavoritesClearPath   // the favorites (2026-11-29): the Chat tab's, as the overlay is
                 or BotCheckFramePath or BotCheckInputPath
             || path.StartsWith(EntryPrefix, StringComparison.Ordinal) || path.StartsWith(PicturePrefix, StringComparison.Ordinal)
             || path.StartsWith(FavoritePicturePrefix, StringComparison.Ordinal)
@@ -1232,6 +1233,9 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>The sheet's Attach (2026-11-29, G22).</summary>
     public const string FavoritesAttachPath = "/api/favorites/attach";
+
+    /// <summary>The sheet's Clear (2026-11-29, <c>/favorites clear</c>).</summary>
+    public const string FavoritesClearPath = "/api/favorites/clear";
 
     /// <summary>Where a favorite's tiles are served: <c>/api/favorites/picture/{run}/{key}/{thumb|mid|full}</c>.</summary>
     public const string FavoritePicturePrefix = "/api/favorites/picture/";

@@ -36,6 +36,8 @@ public static class TerminalHandoff
     private const int VkTab = 0x09;
     private const int VkSpace = 0x20;
     private const int VkF4 = 0x73;
+    private const int VkY = 0x59;
+    private const int VkZ = 0x5A;
 
     private static IntPtr s_terminal;
 
@@ -46,6 +48,9 @@ public static class TerminalHandoff
     /// What a key the window has no use for does: TAB with neither Ctrl nor Alt (Shift does not matter) brings the terminal forward;
     /// a key with Ctrl or Alt held is passed, unless it is a modifier or lock key itself, Alt+F4 (the window's close) or
     /// Alt+Space (its system menu); anything else is nothing. Pure.
+    /// On 2026-11-29 (the line's undo, the user's pick) Ctrl+Z and Ctrl+Y without Alt are nothing too: they undo and redo the
+    /// draft, which a window hides, so a press there would change it unseen. Ctrl+Alt+Z (<c>/splash</c>) still passes. There is no
+    /// Shift input, so Ctrl+Shift+Z is nothing as well (never a chord).
     /// </summary>
     public static WindowKey Decide(int virtualKey, bool control, bool alt)
     {
@@ -60,6 +65,11 @@ public static class TerminalHandoff
         }
 
         if (alt && !control && virtualKey is VkF4 or VkSpace)
+        {
+            return WindowKey.None;
+        }
+
+        if (control && !alt && virtualKey is VkY or VkZ)
         {
             return WindowKey.None;
         }

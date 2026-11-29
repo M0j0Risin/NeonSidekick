@@ -77,6 +77,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **No key for these.** Shift+F3 goes back in a find. Click the ☺ for the emoji picker (Ctrl+J arrives as a line break).
 * **Links and paths.** Option+click (Shift+click in iTerm2) opens one; Cmd+click is the terminal's own. In iTerm2, Cmd+click on a fold's summary also folds or unfolds it.
 * **Copy and paste.** Cmd+V is the terminal's paste, text only. The app's paste (Ctrl+V, Option+V, or a right-click the terminal passes on) takes a picture first, such as a ⌃⇧⌘4 screenshot.
+* **Undo.** Ctrl+Z and Ctrl+Y undo and redo on the line; Cmd+Z is the terminal's and never reaches the app.
 * **Pasting files.** A file copied in Finder pastes as its path, which attaches a picture or PDF. A right-click in a filter or find box pastes the first copied file's path (on Windows, nothing).
 * **Right-clicks in iTerm2** reach the app with *Enable mouse reporting* on (Settings › Profiles › Terminal) and the *Right Button* › *Open Context Menu* row deleted (Settings › Pointer › Bindings).
 * **Without them** iTerm2 opens its own menu: use Ctrl+V to paste, and double-click a bar's open space for `/settings`.
@@ -188,6 +189,7 @@ Not yet tried on a Mac:
 * **The menus marking the row under the pointer.** The same setting in Terminal.app.
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
+* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E and H.
 
 Known limits:
 * **YouTube may ask for consent each run:** WebKit blocks the player's third-party cookies, so a consent isn't kept.

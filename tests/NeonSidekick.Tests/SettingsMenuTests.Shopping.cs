@@ -30,7 +30,7 @@ public partial class SettingsMenuTests
 
         _console.Input.PushText("Costco Business");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Char(ShoppingText.RemoveStoreKey)); // H-E-B: remove, asked
+        Push(Keys.Down, Keys.Delete);                            // H-E-B: remove (Del alone since 2026-11-29), asked
         Push(Keys.Down, Keys.Enter);                             // Yes
         Push(Keys.Escape);
 
@@ -103,6 +103,7 @@ public partial class SettingsMenuTests
         Assert.Equal(ShoppingText.ManageListLabel, SettingsMenu.FieldValue(SettingsField.ShoppingList, new Settings.AppSettingsData(), _settings.ProfileDirectory));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShoppingStores));
         Assert.Equal(["▦ layout", "✎ rename", "✖  remove", "📂 folder", "⟳ reindex"], SettingsMenu.StoreButtons.Select(b => b.Title));
+        Assert.Equal(['l', 'r', null, 'f', 'i'], SettingsMenu.StoreButtons.Select(b => b.Key));   // 2026-11-29: r renames, Del alone removes
         Assert.Equal("● H-E-B (active)", ShoppingText.StoreRow(new ShopStore(1, "H-E-B", "h-e-b", ""), active: true));
     }
 }

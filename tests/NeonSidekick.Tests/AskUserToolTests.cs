@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Settings;
 
@@ -189,6 +190,33 @@ public class AskUserToolTests
         _reply = AskReply.Declined("   ");
         Assert.Equal(AskUserText.NotAnswered, await InvokeAsync(TwoQuestions));
         Assert.Equal(5, _asked.Count);
+    }
+
+    /// <summary>
+    /// Ask user switched off after the turn's list was built (2026-11-29, /ask off under a reply): the call is refused at once, ahead of
+    /// its arguments (a malformed one gets "off" too), nothing asked, and the log says why.
+    /// </summary>
+    [Fact]
+    public async Task TurnedOff_IsRefusedAtTheCall_NothingAsked_AheadOfTheArguments()
+    {
+        _effective.AskUser = false;
+        var log = new List<string>();
+        void Listen(DiagnosticEvent e) => log.Add(e.Message);
+        DiagnosticLog.Emitted += Listen;
+        try
+        {
+            Assert.Equal(AskUserText.TurnedOff, await InvokeAsync(TwoQuestions));
+            Assert.Equal(AskUserText.TurnedOff, await _tool.InvokeAsync(Args("not a list"), CancellationToken.None));
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= Listen;
+        }
+
+        Assert.Empty(_asked);
+        Assert.Contains(AskUserText.TurnedOffLogLine, log);
+        Assert.Equal("The user turned questions off; carry on without asking.", AskUserText.TurnedOff);
+        Assert.Equal("ask_user: turned off", AskUserText.TurnedOffLogLine);
     }
 
     [Fact]
