@@ -1149,6 +1149,28 @@ public sealed class Assistant
     private sealed record SentRequest(ConversationCompactor.TokenEstimate History, long Frame);
 
     /// <summary>
+    /// The last request the server counted, with the estimate the app sent it at (2026-11-29, the review of 48472034's #1): published with
+    /// the <see cref="TurnEvent.Usage"/> it reports, so the Context tab's scale is the counted request's own frame and history over its own
+    /// count, never the in-flight request's estimate over the previous one's count. Kept past a turn's start until the new turn's first
+    /// report; the tab uses it only while <see cref="Usage"/> is still the tally's last request.
+    /// </summary>
+    public sealed record CountedRequest(ConversationCompactor.TokenEstimate History, long Frame, TokenUsage Usage);
+
+    /// <summary>The last counted request (<see cref="CountedRequest"/>), null before the first report; published as <see cref="PublishSentEstimate"/> says.</summary>
+    public CountedRequest? LastCounted => Volatile.Read(ref _lastCounted) as CountedRequest;
+
+    private object? _lastCounted;
+
+    /// <summary>Publishes <paramref name="usage"/> with the request it counts (<see cref="LastCounted"/>), when that request was published.</summary>
+    private void PublishCounted(SentRequest? sent, TokenUsage usage)
+    {
+        if (sent is not null)
+        {
+            Volatile.Write(ref _lastCounted, new CountedRequest(sent.History, sent.Frame, usage));
+        }
+    }
+
+    /// <summary>
     /// Whether <see cref="LastSentEstimate"/> is published (2026-11-02, review P1-11): the chat session's assistant alone, whose Context tab
     /// reads it. A bot's or an advisor's would walk its whole history before every request for nobody.
     /// </summary>
@@ -2069,6 +2091,9 @@ public sealed class Assistant
         // (2026-11-09): a long turn can recover more than once, but never loops on one round.
         bool overflowRetried = false;
 
+        // The offered tools' estimated tokens, summed once (2026-11-29, the review's #54): _tools doesn't change within a turn.
+        long? toolFrame = null;
+
         for (int iteration = 1; iteration <= MaxToolIterations; iteration++)
         {
             if (_time.GetElapsedTime(started) >= _timeouts.Turn)
@@ -2121,6 +2146,7 @@ public sealed class Assistant
 
             var request = _history.BuildRequest();
             var history = _history.Messages;
+            SentRequest? sentNow = null;
             var (sentPictures, sentBytes) = PictureBudget.Measure(request);
             log.Requests++;
 
@@ -2130,8 +2156,10 @@ public sealed class Assistant
             {
                 // After answerRound (2026-11-28): the frame counts the tools this request offers, none on an answer round.
                 var estimate = ConversationCompactor.Estimate(history, ConversationCompactor.ThinkingFrom(history, EarlierThinkingSent));
-                long frame = ConversationCompactor.FrameTokens(_history.SystemPrompt, answerRound ? [] : _tools);
-                Volatile.Write(ref _lastSent, new SentRequest(estimate, frame));
+                toolFrame ??= _tools.Sum(ConversationCompactor.ToolTokens);
+                long frame = ConversationCompactor.FrameTokens(_history.SystemPrompt, answerRound ? 0 : toolFrame.Value);
+                sentNow = new SentRequest(estimate, frame);
+                Volatile.Write(ref _lastSent, sentNow);
             }
 
             var roundOptions = options;
@@ -2420,6 +2448,7 @@ public sealed class Assistant
                 if (!spent.IsEmpty)
                 {
                     DiagnosticLog.Debug(Category, UsageLogLine(spent));
+                    PublishCounted(sentNow, spent);
                     yield return new TurnEvent.Usage(spent);
                 }
 
@@ -2501,6 +2530,7 @@ public sealed class Assistant
                     guardState.Armed = true;
                 }
 
+                PublishCounted(sentNow, usage);
                 yield return new TurnEvent.Usage(usage);
             }
             else

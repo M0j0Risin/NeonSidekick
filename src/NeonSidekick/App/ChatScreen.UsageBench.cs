@@ -18,9 +18,12 @@ internal sealed partial class ChatScreen
     /// Whether <c>/bench</c> is running a test now (2026-11-28, pass 6 of the gap review): the run appends to the same <c>tests.json</c>, and
     /// each caller makes its own <see cref="BenchHistory"/>, so its lock doesn't serialize a run against a delete; the Bench tab's Del, Backspace
     /// and <see cref="UsageText.BenchDeleteAllButton"/> refuse while it's set. The typed <c>/bench forget</c> needs no check: under a run it is
-    /// deferred to the run's end, as every <c>/bench</c> form is.
+    /// deferred to the run's end, as every <c>/bench</c> form is. Since 2026-11-29 (the review of 48472034's #4 and #48) a count of the runs
+    /// under way (<see cref="_benchRuns"/>), held from the run's start through its append.
     /// </summary>
-    private volatile bool _benchRunning;
+    private bool _benchRunning => Volatile.Read(ref _benchRuns) > 0;
+
+    private int _benchRuns;
 
     /// <summary>The Bench tab's content, its stops kept for the keys (the pane reads <see cref="InfoTab.Stops"/> after this build).</summary>
     private IRenderable UsageBenchTab()
@@ -41,20 +44,26 @@ internal sealed partial class ChatScreen
             return 0;
         }
 
-        if (_usageReturnKey is { } key && targets.ToList().IndexOf(key) is int at and >= 0)
+        // Used once (2026-11-29, the review of 48472034's #53): a Tab away and back after the delete starts on the first row again.
+        var returnKey = _usageReturnKey;
+        int returnIndex = _usageReturnIndex;
+        _usageReturnKey = null;
+        _usageReturnIndex = -1;
+        if (returnKey is { } key && targets.ToList().IndexOf(key) is int at and >= 0)
         {
             return at;
         }
 
-        return _usageReturnIndex >= 0 ? Math.Clamp(_usageReturnIndex, 0, targets.Count - 1) : 0;
+        return returnIndex >= 0 ? Math.Clamp(returnIndex, 0, targets.Count - 1) : 0;
     }
 
     /// <summary>A Bench stop's key: Del (or Backspace with no find typed) closes the pane for the delete's question, refused while a run goes.</summary>
     private Task<InfoStopResult> UsageBenchStopKeyAsync(int stop, InfoStopKey key, ReplyRun reply)
     {
+        // Space and Enter do nothing on a Bench row, so nothing is rebuilt (2026-11-29, the review of 48472034's #45).
         if (key != InfoStopKey.Delete)
         {
-            return Task.FromResult(InfoStopResult.Stay);
+            return Task.FromResult(InfoStopResult.Ignored);
         }
 
         if (_benchRunning)
@@ -88,19 +97,27 @@ internal sealed partial class ChatScreen
         });
 
     /// <summary>
-    /// The delete a Bench stop (or the delete-all button, <paramref name="stop"/> -1) closed the pane for (2026-11-28): the app's yes/no, cursor on
-    /// No, then the runs deleted on a yes and one line through the visit's sink (posted under a reply, never written into it); a failed write
-    /// to the status line too, the file as it was. A grid row deletes every run of that model and level, older ones too.
+    /// The delete a Bench stop (or the delete-all button, <paramref name="key"/> <see cref="InfoStopKey.Button"/>) closed the pane for
+    /// (2026-11-28): the app's yes/no, cursor on No, then the runs deleted on a yes and one line through the visit's sink (posted under a
+    /// reply, never written into it); a failed write to the status line too, the file as it was. A grid row deletes every run of that model
+    /// and level, older ones too. Since 2026-11-29 (the review of 48472034's #16, #40 and #59): only the button deletes all, a Del whose stop
+    /// is gone doing nothing; a No says kept; a file changed since the tab was drawn says the runs are gone, on the status line.
     /// </summary>
-    private async Task UsageBenchDeleteAsync(int stop, ReplyRun reply, CancellationToken cancellationToken)
+    private async Task UsageBenchDeleteAsync(int stop, InfoStopKey key, ReplyRun reply, CancellationToken cancellationToken)
     {
         var lines = UsageSink(reply);
+        var status = new UsageStatusSink(lines, _info);
         var targets = _benchLayout?.Targets ?? [];
         var target = stop >= 0 && stop < targets.Count ? targets[stop] : null;
         if (target is not null)
         {
             _usageReturnKey = target;
             _usageReturnIndex = stop;
+        }
+        else if (key != InfoStopKey.Button)
+        {
+            status.Notice(BenchText.AlreadyGone);
+            return;
         }
 
         var history = new BenchHistory(_settings.ProfileDirectory);
@@ -111,6 +128,7 @@ internal sealed partial class ChatScreen
         {
             if (runs.Count == 0)
             {
+                status.Notice(BenchText.NoneSaved);
                 return;
             }
 
@@ -121,6 +139,7 @@ internal sealed partial class ChatScreen
         {
             if (runs.FirstOrDefault(target.Matches) is not { } run)
             {
+                status.Notice(runs.Count == 0 ? BenchText.NoneSaved : BenchText.AlreadyGone);
                 return;
             }
 
@@ -132,6 +151,7 @@ internal sealed partial class ChatScreen
             int count = runs.Count(target.Matches);
             if (count == 0)
             {
+                status.Notice(runs.Count == 0 ? BenchText.NoneSaved : BenchText.AlreadyGone);
                 return;
             }
 
@@ -141,6 +161,7 @@ internal sealed partial class ChatScreen
 
         if (!await ConfirmAsync(question, cancellationToken).ConfigureAwait(false))
         {
+            lines.Notice(KeptNotice);
             return;
         }
 
@@ -161,6 +182,10 @@ internal sealed partial class ChatScreen
         if (n > 0)
         {
             lines.Notice(BenchText.Deleted(n, all: target is null));
+        }
+        else
+        {
+            status.Notice(BenchText.AlreadyGone);   // the file changed during the question: the typed form's NoneMatch
         }
     }
 
@@ -194,6 +219,7 @@ internal sealed partial class ChatScreen
 
         if (!await ConfirmAsync(BenchText.ForgetQuestion(words, picked), cancellationToken).ConfigureAwait(false))
         {
+            _transcript.Notice(KeptNotice);   // 2026-11-29, the review of 48472034's #40
             return;
         }
 
@@ -204,12 +230,20 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (n == 0)
+        {
+            _transcript.Error(BenchText.NoneMatch(words));   // the file changed during the question (#16)
+            return;
+        }
+
         _transcript.Notice(BenchText.Deleted(n, all: BenchText.IsForgetAll(words)));
     }
 
     /// <summary>
     /// <c>/bench</c>'s argument list after <c>forget </c> (2026-11-28, Item #8): <c>all</c>, <c>last</c> and the saved runs' models (distinct,
-    /// ignoring case); after a model, the levels its runs were saved at (<c>-</c> for none). Nothing past that.
+    /// ignoring case); after a model, the levels its runs were saved at (<c>-</c> for none, an empty level too). Nothing past that. Since
+    /// 2026-11-29 (the review of 48472034's #9 and #67) a model's name may hold spaces: the model is the longest saved one the text starts
+    /// with, followed by a space; with none, the models are offered again over the whole text, so <c>forget my mo</c> completes <c>my model</c>.
     /// </summary>
     internal static IReadOnlyList<CompletionItem> BenchForgetChoices(string argText, IReadOnlyList<BenchRun> runs)
     {
@@ -222,8 +256,10 @@ internal sealed partial class ChatScreen
 
         string prefix = argText[..(first + 1)];
         string rest = argText[prefix.Length..];
-        int space = rest.IndexOf(' ', StringComparison.Ordinal);
-        if (space < 0)
+        string? model = runs.Select(r => r.Model).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(m => m.Length > 0 && rest.Length > m.Length && rest[m.Length] == ' ' && rest.StartsWith(m, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(m => m.Length);
+        if (model is null)
         {
             var items = new List<CompletionItem>
             {
@@ -235,15 +271,14 @@ internal sealed partial class ChatScreen
             return MentionCompleter.Matches(items, argText);
         }
 
-        string model = rest[..space];
-        if (rest[(space + 1)..].Contains(' ', StringComparison.Ordinal))
+        if (rest[(model.Length + 1)..].Contains(' ', StringComparison.Ordinal))
         {
             return [];
         }
 
-        string head = prefix + model + " ";
+        string head = prefix + rest[..(model.Length + 1)];
         var levels = runs.Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(r => r.Reasoning ?? BenchText.NoLevelWord, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(r => string.IsNullOrEmpty(r.Reasoning) ? BenchText.NoLevelWord : r.Reasoning, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CompletionItem(head + g.Key, g.Key == BenchText.NoLevelWord ? BenchText.NoLevelNote : BenchText.SavedRunsNote(g.Count())))
             .ToList();
         return MentionCompleter.Matches(levels, argText);

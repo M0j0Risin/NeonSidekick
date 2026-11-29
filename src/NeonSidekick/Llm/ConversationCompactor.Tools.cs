@@ -57,6 +57,9 @@ public static partial class ConversationCompactor
     internal static long FrameTokens(string? systemPrompt, IEnumerable<AIFunction> tools)
     {
         ArgumentNullException.ThrowIfNull(tools);
-        return (systemPrompt?.Length ?? 0) / CharsPerToken + tools.Sum(ToolTokens);
+        return FrameTokens(systemPrompt, tools.Sum(ToolTokens));
     }
+
+    /// <summary><see cref="FrameTokens(string?, IEnumerable{AIFunction})"/> with the tools' tokens already summed (2026-11-29, once a turn).</summary>
+    internal static long FrameTokens(string? systemPrompt, long toolTokens) => (systemPrompt?.Length ?? 0) / CharsPerToken + toolTokens;
 }

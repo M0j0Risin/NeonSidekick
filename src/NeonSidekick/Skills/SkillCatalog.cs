@@ -726,7 +726,19 @@ public sealed class SkillCatalog
     /// <summary>The body of <paramref name="skill"/>'s SKILL.md right now, frontmatter stripped, cut at <see cref="MaxBodyChars"/>.</summary>
     public static ReadResult ReadBody(Skill skill)
     {
+        var read = ReadWhole(skill, out _);
+        return read.Outcome == ReadOutcome.Ok ? Cut(read.Text, MaxBodyChars) : read;
+    }
+
+    /// <summary>
+    /// <paramref name="skill"/>'s SKILL.md read as <see cref="ReadBody"/> reads it, uncut (2026-11-29, the review of 48472034's #18: a skill made a
+    /// command reads the same way): a project skill's size cap, <see cref="WorkingDirectory.Decode"/>, and Claude's rules for a Claude-style skill
+    /// (a nameless one named for its folder, <c>when_to_use</c> folded in). <paramref name="frontmatter"/> is the parse's, null unless Ok.
+    /// </summary>
+    public static ReadResult ReadWhole(Skill skill, out SkillFrontmatter? frontmatter)
+    {
         ArgumentNullException.ThrowIfNull(skill);
+        frontmatter = null;
         try
         {
             if (!File.Exists(skill.FilePath))
@@ -741,19 +753,69 @@ public sealed class SkillCatalog
 
             string text = WorkingDirectory.Decode(File.ReadAllBytes(skill.FilePath), out _);
             bool parsed = skill.ClaudeRules
-                ? SkillFrontmatter.TryParseClaude(text, skill.FolderName, out _, out string body, out string? problem)
-                : SkillFrontmatter.TryParse(text, out _, out body, out problem);
-            if (!parsed)
+                ? SkillFrontmatter.TryParseClaude(text, skill.FolderName, out frontmatter, out string body, out string? problem)
+                : SkillFrontmatter.TryParse(text, out frontmatter, out body, out problem);
+            if (!parsed || frontmatter is null)
             {
+                frontmatter = null;
                 return new ReadResult(ReadOutcome.Unparseable, "", false, problem ?? "");
             }
 
-            return Cut(body, MaxBodyChars);
+            return new ReadResult(ReadOutcome.Ok, body, false);
         }
         catch (Exception ex) when (IsFileFailure(ex))
         {
             return new ReadResult(ReadOutcome.Failed, "", false, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Whether a file right in a skill's folder is the app's, never the skill's own (shared since 2026-11-29): the SKILL.md, the sidecar
+    /// <c>/skills add</c> writes (2026-09-26), the lock (2026-10-07) and the disable (2026-10-09).
+    /// </summary>
+    public static bool IsAppFile(string fileName) =>
+        string.Equals(fileName, FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(fileName, SkillProvenance.FileName, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(fileName, SkillLock.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(fileName, SkillDisable.FileName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="directory"/> holds anything of the skill's own besides the app's files (2026-11-29, the review of 48472034's #11: a
+    /// convert deletes the whole folder): a full walk with no depth cap and no skipped folders, a link counted and never followed. A listing
+    /// that fails answers true with <paramref name="error"/>, so a convert is refused rather than risk what couldn't be seen.
+    /// </summary>
+    public static bool HasOwnFiles(string directory, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        error = null;
+        try
+        {
+            return HasOwnFilesIn(directory, depth: 0);
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            error = ex.Message;
+            return true;
+        }
+    }
+
+    private static bool HasOwnFilesIn(string directory, int depth)
+    {
+        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            if (depth > 0 || !IsAppFile(Path.GetFileName(file)) || WorkingDirectory.RealLinkTarget(file) is not null)
+            {
+                return true;
+            }
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(directory))
+        {
+            if (WorkingDirectory.RealLinkTarget(folder) is not null || HasOwnFilesIn(folder, depth + 1))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -827,10 +889,8 @@ public sealed class SkillCatalog
                 continue;
             }
 
-            // The SKILL.md itself, and the sidecar /skills add writes (2026-09-26): the app's, never the skill's.
-            // The lock (2026-10-07) and the disable (2026-10-09) are the app's too.
-            if (depth == 0 && (string.Equals(Path.GetFileName(file), FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetFileName(file), SkillProvenance.FileName, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetFileName(file), SkillLock.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(Path.GetFileName(file), SkillDisable.FileName, StringComparison.OrdinalIgnoreCase)))
+            // The SKILL.md itself, the sidecar, the lock and the disable (IsAppFile): the app's, never the skill's.
+            if (depth == 0 && IsAppFile(Path.GetFileName(file)))
             {
                 continue;
             }

@@ -14,7 +14,12 @@ namespace NeonSidekick.App;
 /// whether saving is held back in a private conversation (<see cref="SystemPromptFacts"/> has no such fact, and <c>MemoryHere</c> is false for
 /// other reasons too, review 4, pass 9), and whether a <c>/project-init</c> pass is under way (memory isn't sent then).
 /// </summary>
-public sealed record MemoryTabFacts(IReadOnlyList<MemoryEntry> Entries, string? Folder, SystemPromptFacts Prompt, bool SavingHeld = false, bool InitPass = false);
+/// <remarks>
+/// <see cref="Opener"/> (2026-11-29, the review of 48472034's #42): the conversation's history holds the opening <c>recall_memory</c> call, or
+/// the next turn seeds it (none yet). False when memory or the tool came on after the first message: the list then rides no call.
+/// </remarks>
+public sealed record MemoryTabFacts(IReadOnlyList<MemoryEntry> Entries, string? Folder, SystemPromptFacts Prompt, bool SavingHeld = false, bool InitPass = false,
+    bool Opener = true);
 
 // ── The Memory tab (2026-11-28, Item #9 of the /usage cleanup, the user's call: read-only; managing stays in /memory) ──────────────────
 
@@ -25,6 +30,9 @@ public static partial class SystemPromptSummary
 
     /// <summary>Where the list goes, with tools and <c>recall_memory</c> on. Pinned.</summary>
     public const string MemoryRidesRecall = "The list rides the opening " + RecallMemoryTool.ToolName + " call; the prompt carries the directive.";
+
+    /// <summary>With <c>recall_memory</c> on but no opening call in this conversation (#42): the model reaches the list only by calling it. Pinned.</summary>
+    public const string MemoryRecallOnly = "This conversation has no opening " + RecallMemoryTool.ToolName + " call; the list is reached only by calling it.";
 
     /// <summary>Where the list goes with <c>recall_memory</c> off or <c>LLM offer tools</c> off. Pinned.</summary>
     public const string MemoryInPrompt = "The list is in the system prompt.";
@@ -129,7 +137,7 @@ public static partial class SystemPromptSummary
         if (MemorySent(facts))
         {
             long section = MemorySectionBody(facts.Prompt).Length / ConversationCompactor.CharsPerToken;
-            if (MemoryRecalled(facts.Prompt))
+            if (MemoryRecalled(facts.Prompt) && facts.Opener)
             {
                 long list = MemoryPrompt.Recalled(facts.Prompt.Memories).Length / ConversationCompactor.CharsPerToken;
                 parts.Add(Tokens(section + list) + " tokens (directive " + Tokens(section) + " · list " + Tokens(list) + ", in History)");
@@ -147,7 +155,7 @@ public static partial class SystemPromptSummary
     internal static string MemoryWhereLine(MemoryTabFacts facts) =>
         !facts.Prompt.Memory ? MemoryOffLine
         : facts.InitPass ? MemoryInitPassLine
-        : MemoryRecalled(facts.Prompt) ? MemoryRidesRecall
+        : MemoryRecalled(facts.Prompt) ? facts.Opener ? MemoryRidesRecall : MemoryRecallOnly
         : MemoryInPrompt;
 
     /// <summary>The directive as the prompt carries it, while memory is sent: the recall case's section, else the tool-free first sentence.</summary>

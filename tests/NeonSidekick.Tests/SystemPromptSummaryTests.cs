@@ -195,6 +195,31 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal(expected, SystemPromptSummary.SystemPrompt(facts));
     }
 
+    /// <summary>
+    /// With admin groups on (2026-11-29, the review of 48472034's #69): the Operata section carries their sentences, as the prompt the
+    /// turn sends does, so the tab's figure and the sent prompt agree.
+    /// </summary>
+    [Fact]
+    public void TheIncludedSections_AreTheSystemPrompt_WithAdminRules()
+    {
+        var plain = Facts(null, true, ["Their name is Chris."], speechOutput: false, speechReady: false);
+        var facts = plain with { Admin = AdminRules.Network | AdminRules.Services };
+        string Joined(SystemPromptFacts f) => string.Join("\n\n", SystemPromptSummary.PromptSections(f).Where(s => s.InPrompt).Select(s => s.Body));
+
+        Assert.Equal(SystemPromptSummary.SystemPrompt(facts), Joined(facts));
+        Assert.True(Joined(facts).Length > Joined(plain).Length, "the admin sentences are in the Operata section");
+        Assert.NotEqual(SystemPromptSummary.SystemPrompt(plain), SystemPromptSummary.SystemPrompt(facts));
+
+        // The tab's figure (each section's tokens summed) is the frame's within the separators' and each section's rounding (#49).
+        foreach (var f in new[] { plain, facts })
+        {
+            var included = SystemPromptSummary.PromptSections(f).Where(s => s.InPrompt).ToList();
+            long summed = included.Sum(s => (long)(s.Body.Length / ConversationCompactor.CharsPerToken));
+            long frame = ConversationCompactor.FrameTokens(SystemPromptSummary.SystemPrompt(f), []);
+            Assert.InRange(frame - summed, 0, included.Count);
+        }
+    }
+
     [Fact]
     public void FileToolsOff_TheRulesLoseTheFileSentences()
     {
@@ -1261,8 +1286,8 @@ public class SystemPromptSummaryTests : IDisposable
 
     // ── The Project tab (2026-11-28, Item #18 of the /usage cleanup) ─────────────
 
-    private static ProjectTabFacts ProjectFacts(SystemPromptFacts prompt, int? cut = null, IReadOnlyList<string>? others = null) =>
-        new(prompt, Path.Combine("C:", "repo"), Path.Combine("C:", "repo", "NEON.md"), cut, others ?? []);
+    private static ProjectTabFacts ProjectFacts(SystemPromptFacts prompt, int? cut = null, IReadOnlyList<string>? others = null, bool present = false) =>
+        new(prompt, Path.Combine("C:", "repo"), Path.Combine("C:", "repo", "NEON.md"), cut, others ?? [], present);
 
     private static string ProjectTabText(ProjectTabFacts facts)
     {
@@ -1304,5 +1329,22 @@ public class SystemPromptSummaryTests : IDisposable
 
         var off = SystemPromptSummary.ProjectLines(ProjectFacts(Facts(skills: false))).ToArray();
         Assert.Equal(["Project notes — off (" + SystemPromptSummary.SkillsOffSuffix + ")"], off);
+    }
+
+    /// <summary>
+    /// A notes file that's there but blank or unreadable (2026-11-29, the review of 48472034's #25): its own heading note, the path, the blank
+    /// line and the others line naming the file itself, never the none line.
+    /// </summary>
+    [Fact]
+    public void ProjectTab_ABlankFile_SaysSo_NotNone()
+    {
+        var lines = SystemPromptSummary.ProjectLines(ProjectFacts(Facts(), others: ["AGENTS.md"], present: true)).ToArray();
+
+        Assert.Equal("Project notes — " + SystemPromptSummary.ProjectBlankNote("NEON.md"), lines[0]);
+        Assert.Equal("  " + Path.Combine("C:", "repo", "NEON.md"), lines[1]);
+        Assert.Equal("  " + SystemPromptSummary.ProjectBlankLine("NEON.md"), lines[2]);
+        Assert.Equal("  AGENTS.md is here too; only NEON.md is read.", lines[3]);
+        Assert.Equal(4, lines.Length);
+        Assert.DoesNotContain(lines, l => l.Contains(SystemPromptSummary.NoProjectNotesLine(Path.Combine("C:", "repo")), StringComparison.Ordinal));
     }
 }

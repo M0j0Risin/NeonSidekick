@@ -2072,6 +2072,56 @@ public class SkillsMenuTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "deploy")));
     }
 
+    /// <summary>A project skill edited after its trust (2026-11-29, the review of 48472034's #17): its clone is refused, as its copy is, and nothing is written.</summary>
+    [Fact]
+    public async Task ProjectClone_ASkillEditedSinceItsTrust_IsRefused()
+    {
+        var commands = UseCommands();
+        string repo = UseRepo();
+        PutProject(repo, "deploy", "Ships it.");
+        TrustRepo(repo);
+        _openFile = path => File.AppendAllText(path, "\nMore steps.\n");
+        _console.Profile.Width = 200;
+        var (menu, _) = PaneMenu();
+        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter, Keys.Enter);   // deploy's page, edit: the file changes
+        Push(Keys.Enter);
+        Push([.. Enumerable.Repeat(Keys.Down, 1 + _roots.WritableScopes.Count)]);       // past edit and the copies: clone
+        Push(Keys.Enter, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.ProjectCloneChangedError("deploy"), Output);
+        Assert.False(File.Exists(Path.Combine(commands.Profile, "deploy.md")));
+    }
+
+    /// <summary>
+    /// A project <c>.claude</c> skill with no name (2026-11-29, #18): the clone reads it by Claude's rules, as the catalog does, so it is cloned under
+    /// its folder's name with its description and <c>when_to_use</c>, never "Could not read".
+    /// </summary>
+    [Fact]
+    public async Task ProjectClone_ANamelessClaudeSkill_IsCloned()
+    {
+        var commands = UseCommands();
+        string repo = UseRepo();
+        string folder = Path.Combine(repo, ".claude", "skills", "deploy");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, SkillCatalog.FileName), "---\ndescription: Ships it.\nwhen_to_use: on release day\n---\n\nThe repo's steps.\n");
+        TrustRepo(repo);
+        _console.Profile.Width = 200;
+        var (menu, _) = PaneMenu();
+        Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down, Keys.Enter);
+        Push([.. Enumerable.Repeat(Keys.Down, 1 + _roots.WritableScopes.Count)]);
+        Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // clone, Yes
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        string text = File.ReadAllText(Path.Combine(commands.Profile, "deploy.md"));
+        Assert.Contains("Ships it.", text);
+        Assert.Contains("on release day", text);
+        Assert.Contains("The repo's steps.", text);
+        Assert.DoesNotContain("Could not read", Output);
+    }
+
     /// <summary>A nameless <c>.claude</c> skill takes its folder's name (review #49): it blocks a profile "foo" kept in a folder named apart from it.</summary>
     [Fact]
     public async Task MoveToProject_ANamelessClaudeSkill_BlocksItsFoldersName()
@@ -2149,8 +2199,9 @@ public class SkillsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// Clone (2026-11-28): the command holds the skill's description whole (past Save's 60) and its body escaped, so it sends the body as written;
-    /// the frontmatter's other keys are named on the caption and left out; the skill stays; the command catalog is read again.
+    /// Clone (2026-11-28): the command holds the skill's description whole (past Save's 60); the frontmatter's other keys are named on the
+    /// caption and left out; the skill stays; the command catalog is read again. Since 2026-11-29 (#60, the user's call) the body is kept as
+    /// written, its placeholders live and named on the caption, filled with what is typed after the command.
     /// </summary>
     [Fact]
     public async Task CloneAsCommand_WritesTheCommand_AndTheSkillStays()
@@ -2168,10 +2219,11 @@ public class SkillsMenuTests : IDisposable
 
         string text = File.ReadAllText(Path.Combine(roots.Profile, "haiku.md"));
         Assert.Contains("description: " + LongDescription + "\n", text);
-        Assert.Contains("Write about \\$1 as \\$ARGUMENTS says.", text);
+        Assert.Contains("Write about $1 as $ARGUMENTS says.", text);
         Assert.DoesNotContain("license", text);
         var read = NeonSidekick.CustomCommands.CustomCommandFile.Read(text);
-        Assert.Equal("Write about $1 as $ARGUMENTS says.", NeonSidekick.CustomCommands.CustomCommandTemplate.Expand(read.Body, "", read.Arguments));
+        Assert.Equal("Write about waves as sea waves says.", NeonSidekick.CustomCommands.CustomCommandTemplate.Expand(read.Body, "sea waves", read.Arguments));   // $0 the first word, $1 the second
+        Assert.Contains(ConvertText.FilledPlaceholdersNote(["$1", "$ARGUMENTS"], "/haiku"), Output.Replace("\n", " ", StringComparison.Ordinal).Replace("  ", " ", StringComparison.Ordinal));
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         Assert.Contains(Titled(ConvertText.CloneSkillQuestion("haiku", "/haiku")), Output);
         Assert.Contains(ConvertText.FrontmatterKeysNote(["license"]), Output);
@@ -2198,7 +2250,7 @@ public class SkillsMenuTests : IDisposable
         Assert.Equal(Path.GetFullPath(Path.Combine(_roots.Profile, "haiku")), Assert.Single(_bin.Moved));
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         Assert.Contains(ConvertText.SkillConvertedNotice("haiku", "/haiku", DeleteWay.Recycled), Output);
-        Assert.DoesNotContain(ConvertText.ForGoodNote("skill"), Output);
+        Assert.DoesNotContain(ConvertText.SkillForGoodNote(), Output);
         pane.Dispose();
     }
 
@@ -2213,7 +2265,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(ConvertText.ForGoodNote("skill"), Output);
+        Assert.Contains(ConvertText.SkillForGoodNote(), Output);
         Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
         Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
         Assert.Contains(ConvertText.SkillConvertedNotice("haiku", "/haiku", DeleteWay.Deleted), Output);
@@ -2239,6 +2291,115 @@ public class SkillsMenuTests : IDisposable
         Assert.Contains(ConvertText.SupportingFilesNote(1, false), Output);
         Assert.False(File.Exists(Path.Combine(roots.Profile, "haiku.md")));   // No kept everything
         Assert.True(Exists(SkillScope.Profile, "haiku"));
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Files the listing never shows still refuse a convert (2026-11-29, the review of 48472034's #11): one under <c>.git</c> and one five folders
+    /// deep. The convert would have deleted the whole folder.
+    /// </summary>
+    [Theory]
+    [InlineData(".git/config")]
+    [InlineData("a/b/c/d/e/deep.txt")]
+    public async Task ConvertToCommand_AFileTheListingSkips_IsStillRefused(string relative)
+    {
+        var roots = UseCommands();
+        Put(SkillScope.Profile, "haiku", "Writes haiku.");
+        string file = Path.Combine(_roots.Profile, "haiku", relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "x\n");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.ConvertLosesFilesError("haiku", 1, true), Output);
+        Assert.DoesNotContain(ConvertText.ConvertSkillQuestion("haiku", "/haiku"), Output);
+        Assert.False(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        Assert.True(File.Exists(file));
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// The bin's probe finds no bin (2026-11-29, #36, a twin of the project delete's): the question says for good with the reason, Yes deletes
+    /// for good with nothing handed to the bin, and the notice says the drive has none.
+    /// </summary>
+    [Fact]
+    public async Task ConvertToCommand_TheProbeFindsNoBin_AsksForGood_WithTheReason()
+    {
+        var roots = UseCommands();
+        _bin = new FakeRecycleBin { ProbeAnswer = new RecycleResult(RecycleOutcome.NoBin) };
+        Put(SkillScope.Profile, "haiku", "Writes haiku.");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.SkillForGoodNote(NeonSidekick.Files.FileText.RecycleNoBinHere), Output);
+        Assert.Empty(_bin.Moved);
+        Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
+        Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        Assert.Contains(ConvertText.SkillConvertedNotice("haiku", "/haiku", DeleteWay.DeletedNoBin), Output);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// No bin found only at the move (#36): nothing went; the for-good question is asked again. Yes deletes; No keeps both, saying so.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConvertToCommand_ALateNoBin_AsksAgain(bool yes)
+    {
+        var roots = UseCommands();
+        _bin = new FakeRecycleBin { Answer = new RecycleResult(RecycleOutcome.NoBin) };
+        Put(SkillScope.Profile, "haiku", "Writes haiku.");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // convert, Yes
+        Push(yes ? [Keys.Down, Keys.Enter] : [Keys.Enter]);                                                 // the second question
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Single(_bin.Moved);
+        Assert.Contains(ConvertText.SkillForGoodNote(NeonSidekick.Files.FileText.RecycleNoBinHere), Output);
+        Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        Assert.Equal(!yes, Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
+        Assert.Contains(yes ? ConvertText.SkillConvertedNotice("haiku", "/haiku", DeleteWay.DeletedNoBin) : ConvertText.OriginalKeptNotice("/haiku"), Output);
+        pane.Dispose();
+    }
+
+    /// <summary>A linked skill folder (2026-11-29, #63): the caption and the notice say only the link goes; never to the bin; what it points at stays.</summary>
+    [Fact]
+    public async Task ConvertToCommand_ALinkedSkill_LosesOnlyTheLink()
+    {
+        var roots = UseCommands();
+        _bin = new FakeRecycleBin();
+        string target = Path.Combine(_dir, "shared", "haiku");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, SkillCatalog.FileName), "---\nname: haiku\ndescription: Writes haiku.\n---\n\nSteps.\n");
+        string link = Path.Combine(_roots.Profile, "haiku");
+        if (OperatingSystem.IsWindows())
+        {
+            Junction.Make(link, target);
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.LinkOnlyNote, Output.Replace("\n", " ", StringComparison.Ordinal).Replace("  ", " ", StringComparison.Ordinal));
+        Assert.Empty(_bin.Moved);
+        Assert.False(Directory.Exists(link));
+        Assert.True(File.Exists(Path.Combine(target, SkillCatalog.FileName)));
+        Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        Assert.Contains(ConvertText.SkillConvertedNotice("haiku", "/haiku", DeleteWay.Deleted, link: true), Output);
         pane.Dispose();
     }
 

@@ -38,12 +38,21 @@ internal sealed partial class ChatScreen
         string? noTools = groups.Count == 0 ? SystemPromptSummary.NoToolsLine(effective.LlmOfferTools) : null;
         ConversationCompactor.TokenEstimate? history = null;
         bool asSent = false;
+        long thinkingGap = 0;
         // By the reply, not the turn (2026-11-02, review P11-1): a turn waiting on a watch alone has no request in flight, so the whole history
         // is what the next one sends, not "as last sent".
         if (!_replyRunning)
         {
             var list = _session.History.Messages;
-            history = ConversationCompactor.Estimate(list, effective.LlmPreserveThinking && !inFlightOnly ? 0 : list.Count);
+            int thinkingFrom = effective.LlmPreserveThinking && !inFlightOnly ? 0 : list.Count;
+            history = ConversationCompactor.Estimate(list, thinkingFrom);
+
+            // The last turn's thinking, which its counted request carried (within the turn, and its reply's reasoning as output) but the
+            // next request drops (2026-11-29, the review's #3): allowed for when the estimate is held against the count.
+            if (thinkingFrom > 0)
+            {
+                thinkingGap = ConversationCompactor.Estimate(list, ConversationHistory.InFlightStart(list)).ThinkingTokens;
+            }
         }
         else if (_session.Assistant?.LastSentEstimate is { } sent)
         {
@@ -63,10 +72,15 @@ internal sealed partial class ChatScreen
         };
 
         // Scaled to the server's count of the last request (2026-11-28, Item #2 of the /usage cleanup): what the app estimated that request
-        // at, its frame and its history, as the main assistant published them.
-        var assistant = _session.Assistant;
-        long? basis = assistant?.LastSentFrame is { } frame && assistant.LastSentEstimate is { } last ? frame + last.Total : null;
-        return UsageText.Calibrated(facts, usage.LastRequest.Input, basis);
+        // at, its frame and its history, as the main assistant published them with its count (2026-11-29, the review's #1: the counted
+        // request's own pair, and only while its count is still the tally's last; a compact, rewind, new conversation or other request
+        // since drops the scale).
+        if (counted <= 0 || _session.Assistant?.LastCounted is not { } last || last.Usage != usage.LastRequest)
+        {
+            return facts;
+        }
+
+        return UsageText.Calibrated(facts, last.Usage.Input, last.Frame + last.History.Total, thinkingGap);
     }
 
     /// <summary>
@@ -98,16 +112,30 @@ internal sealed partial class ChatScreen
     /// </summary>
     private static ContextToolGroup UsageGroup(ToolGroup group, UsageTools tools)
     {
-        // The server an MCP row is (2026-11-27): Space switches that server alone, never the shared McpServers.
-        string? server = group.Label.StartsWith(SystemPromptSummary.McpGroupPrefix, StringComparison.Ordinal) ? group.Label[SystemPromptSummary.McpGroupPrefix.Length..] : null;
+        var (listed, server, _) = UsageListed(group.Label, tools);
         var offered = group.Tools.Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), false, tools.Switchable.Contains(t.Name), tools.Withheld.Contains(t.Name))).ToList();
         var names = new HashSet<string>(offered.Select(t => t.Name), StringComparer.Ordinal);
-        IEnumerable<AIFunction> listed = server is not null
-            ? tools.Mcp.FirstOrDefault(s => s.Name == server)?.Tools ?? []
-            : tools.All.TryGetValue(group.Label, out var whole) ? whole.Tools : [];
         var off = listed.Where(t => tools.Off.Contains(t.Name) && names.Add(t.Name))
             .Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), true, tools.Switchable.Contains(t.Name), tools.Withheld.Contains(t.Name)));
-        return new ContextToolGroup(group.Label, group.Tools.Count, group.Tools.Sum(ConversationCompactor.ToolTokens), group.Switch, server) { ToolList = [.. offered, .. off] };
+        // A group only a mode offers (2026-11-29, the review's #13): no server, no switch, and /tools doesn't list it.
+        bool modeOnly = server is null && group.Switch is null && !tools.All.ContainsKey(group.Label);
+        return new ContextToolGroup(group.Label, group.Tools.Count, group.Tools.Sum(ConversationCompactor.ToolTokens), group.Switch, server) { ToolList = [.. offered, .. off], ModeOnly = modeOnly };
+    }
+
+    /// <summary>
+    /// A group's whole list by its label (2026-11-29, the review of 48472034's #12, one lookup for an offered group and an emptied one): an
+    /// MCP server's from the server's own list, with the server it is (Space switches that server alone, never the shared McpServers) and
+    /// McpServers for its switch; any other from /tools' list, with its switch; nothing for a label neither holds.
+    /// </summary>
+    private static (IReadOnlyList<AIFunction> Listed, string? Server, SettingsField? Switch) UsageListed(string label, UsageTools tools)
+    {
+        if (label.StartsWith(SystemPromptSummary.McpGroupPrefix, StringComparison.Ordinal))
+        {
+            string server = label[SystemPromptSummary.McpGroupPrefix.Length..];
+            return (tools.Mcp.FirstOrDefault(s => s.Name == server)?.Tools ?? [], server, SettingsField.McpServers);
+        }
+
+        return tools.All.TryGetValue(label, out var whole) ? (whole.Tools, null, whole.Switch) : ([], null, null);
     }
 
     /// <summary>
@@ -130,6 +158,8 @@ internal sealed partial class ChatScreen
                 continue;
             }
 
+            bool allOffByName = group.Tools.All(t => tools.Off.Contains(t.Name));
+            var names = group.Tools.Select(t => t.Name).ToList();
             if (group.Switch is { } field && SettingsMenu.IsToggle(field) && !SettingsMenu.IsOn(field, effective))
             {
                 var copy = Settings.AppSettings.Copy(effective);
@@ -138,16 +168,27 @@ internal sealed partial class ChatScreen
                 {
                     groups.Add(UsageGroup(on, tools));
                 }
-            }
-            else if (group.Tools.All(t => tools.Off.Contains(t.Name)))
-            {
-                // Every tool switched off by name: offered with them back on?
-                var without = new HashSet<string>(disabled, StringComparer.Ordinal);
-                without.ExceptWith(group.Tools.Select(t => t.Name));
-                if (ToolGroups(effective, without).Any(g => g.Label == group.Label))
+                else if (allOffByName)
                 {
-                    var list = group.Tools.Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), true, true, tools.Withheld.Contains(t.Name))).ToList();
-                    groups.Add(new ContextToolGroup(group.Label, group.Tools.Count, list.Sum(t => t.Tokens), group.Switch) { ToolList = list, AllToolsOff = true });
+                    // Its switch off and every tool off by name too (2026-11-29, the review's #61, the user's call D3): offered with both
+                    // back on? Then one Space turns on both, and Space again switches both off. Only as this second try, so a group with
+                    // some tools still on is listed by the switch alone, as above.
+                    copy.ToolsDisabled = ToolsText.SetAll(copy.ToolsDisabled, names, off: false);
+                    if (ToolGroups(copy, TurnDisabled(copy)).Any(g => g.Label == group.Label))
+                    {
+                        groups.Add(AllToolsOffEntry(group, tools, switchOff: true));
+                    }
+                }
+            }
+            else if (allOffByName)
+            {
+                // Every tool switched off by name: offered with them back on? Only the group's names come out of the saved list (2026-11-29,
+                // the review's #37): the plan, audit and project-init bans stay, as TurnDisabled adds them.
+                var copy = Settings.AppSettings.Copy(effective);
+                copy.ToolsDisabled = ToolsText.SetAll(copy.ToolsDisabled, names, off: false);
+                if (ToolGroups(copy, TurnDisabled(copy)).Any(g => g.Label == group.Label))
+                {
+                    groups.Add(AllToolsOffEntry(group, tools, switchOff: false));
                 }
             }
         }
@@ -155,9 +196,17 @@ internal sealed partial class ChatScreen
         return groups;
     }
 
+    /// <summary>An Off group whose tools are all off by name: each tool off, the cost of all of them (<see cref="ContextToolGroup.AllToolsOff"/>).</summary>
+    private static ContextToolGroup AllToolsOffEntry(ToolGroup group, UsageTools tools, bool switchOff)
+    {
+        var list = group.Tools.Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), true, true, tools.Withheld.Contains(t.Name))).ToList();
+        return new ContextToolGroup(group.Label, group.Tools.Count, list.Sum(t => t.Tokens), group.Switch) { ToolList = list, AllToolsOff = true, SwitchOff = switchOff };
+    }
+
     /// <summary>
     /// The groups listed when the visit began whose every tool was switched off since (2026-11-28): each kept in place at 0, dimmed, its tools
-    /// open for Space to turn back on. Built from <c>/tools</c>' list, as <see cref="UsageGroup"/> lists an offered group's off tools.
+    /// open for Space to turn back on. Built from <c>/tools</c>' list, as <see cref="UsageGroup"/> lists an offered group's off tools, an MCP
+    /// server's from its own list (2026-11-29, the review's #12), so its row and server stay.
     /// </summary>
     private List<ContextToolGroup> UsageEmptied(IReadOnlyList<string> listed, IReadOnlyList<ContextToolGroup> now, IReadOnlyList<ContextToolGroup> already)
     {
@@ -165,15 +214,16 @@ internal sealed partial class ChatScreen
         var emptied = new List<ContextToolGroup>();
         foreach (string label in listed)
         {
-            if (now.Any(g => g.Label == label) || already.Any(g => g.Label == label) || !tools.All.TryGetValue(label, out var group))
+            if (now.Any(g => g.Label == label) || already.Any(g => g.Label == label))
             {
                 continue;
             }
 
-            var list = group.Tools.Where(t => tools.Off.Contains(t.Name)).Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), true, tools.Switchable.Contains(t.Name), tools.Withheld.Contains(t.Name))).ToList();
+            var (whole, server, field) = UsageListed(label, tools);
+            var list = whole.Where(t => tools.Off.Contains(t.Name)).Select(t => new ContextTool(t.Name, ConversationCompactor.ToolTokens(t), true, tools.Switchable.Contains(t.Name), tools.Withheld.Contains(t.Name))).ToList();
             if (list.Count > 0)
             {
-                emptied.Add(new ContextToolGroup(label, 0, 0, group.Switch) { ToolList = list, Emptied = true });
+                emptied.Add(new ContextToolGroup(label, 0, 0, field, server) { ToolList = list, Emptied = true });
             }
         }
 

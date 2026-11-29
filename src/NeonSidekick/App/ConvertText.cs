@@ -47,8 +47,17 @@ public static class ConvertText
 
     private static string Files(int count, bool more) => Count(count, more) + (count == 1 && !more ? " supporting file" : " supporting files");
 
-    /// <summary>A convert refused before any question: the supporting files would be lost (the user's pick).</summary>
-    public static string ConvertLosesFilesError(string skill, int count, bool more) => $"Convert would lose skill '{skill}''s {Files(count, more)}; clone it instead.";
+    /// <summary>A convert refused before any question: the supporting files would be lost (the user's pick; reworded 2026-11-29, #22).</summary>
+    public static string ConvertLosesFilesError(string skill, int count, bool more) => $"Convert would lose the {Files(count, more)} of skill '{skill}'; clone it instead.";
+
+    /// <summary>A convert refused because the skill's folder couldn't be listed (2026-11-29, the review of 48472034's #11): what it holds is unknown.</summary>
+    public static string UnlistedFilesError(string skill, string detail) => $"Could not list the files of skill '{skill}' ({detail}); clone it instead.";
+
+    /// <summary>A command whose frontmatter didn't read (#51): a convert would lose it, so only clone.</summary>
+    public static string FrontmatterConvertError(string word) => $"{word}'s frontmatter didn't read, so a convert would lose it; clone it instead.";
+
+    /// <summary>The clone question's caption for such a command (#51): its own warning, which says what the clone carries.</summary>
+    public static string FrontmatterWarningNote(string warning) => $"Its {warning}.";
 
     /// <summary>The clone question's caption note: what stays behind.</summary>
     public static string SupportingFilesNote(int count, bool more) => $"Clone copies SKILL.md alone; its {Files(count, more)} stay with the skill.";
@@ -63,20 +72,37 @@ public static class ConvertText
     public static string PlaceholdersNote(IReadOnlyList<string> placeholders) =>
         $"Its {string.Join(", ", placeholders)} {(placeholders.Count == 1 ? "placeholder" : "placeholders")} will show as written in the skill.";
 
-    /// <summary>The convert question's caption while <c>File deletes to Recycle bin</c> is off: the yes is made knowing it.</summary>
-    public static string ForGoodNote(string noun) => $"The {noun} is deleted for good ({SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin)} is off).";
+    /// <summary>A skill's placeholders made a command's (2026-11-29, #60, the user's call: kept live): filled with what is typed after the command.</summary>
+    public static string FilledPlaceholdersNote(IReadOnlyList<string> placeholders, string word) =>
+        $"Its {string.Join(", ", placeholders)} {(placeholders.Count == 1 ? "placeholder" : "placeholders")} will be filled with what you type after {word}.";
+
+    /// <summary>
+    /// The convert question's caption when the original goes for good: <paramref name="why"/> when the bin can't take it (2026-11-29, #34 and
+    /// #36: the probe's reason), else <c>File deletes to Recycle bin</c> off.
+    /// </summary>
+    private static string ForGoodNote(string noun, string? why) =>
+        $"The {noun} is deleted for good ({why ?? SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin) + " is off"}).";
+
+    public static string SkillForGoodNote(string? why = null) => ForGoodNote("skill", why);
+
+    public static string CommandForGoodNote(string? why = null) => ForGoodNote("command", why);
+
+    /// <summary>The convert question's caption for a skill folder that is a link (2026-11-29, #63): only the link goes, never what it points at.</summary>
+    public const string LinkOnlyNote = "The skill's folder is a link: only the link is removed, never what it points at.";
 
     /// <summary>How the original went: the bin, or for good.</summary>
     private static string Gone(DeleteWay way) => way switch
     {
         DeleteWay.Recycled => "to the " + FileText.RecycleBinName,
-        DeleteWay.DeletedNoBin => "deleted (the drive has no bin)",
+        DeleteWay.DeletedNoBin => "deleted (" + FileText.RecycleNoBinHere + ")",   // 2026-11-29, #21: never "bin" on a Mac
         _ => "deleted for good",
     };
 
     public static string SkillClonedNotice(string skill, string word) => $"({NoticeGlyphs.Skill}cloned: {skill} → {word})";
 
-    public static string SkillConvertedNotice(string skill, string word, DeleteWay way) => $"({NoticeGlyphs.Skill}converted: {skill} → {word}, the skill {Gone(way)})";
+    /// <summary>A convert's notice: how the skill went, or for a linked folder (#63) that only the link was removed.</summary>
+    public static string SkillConvertedNotice(string skill, string word, DeleteWay way, bool link = false) =>
+        $"({NoticeGlyphs.Skill}converted: {skill} → {word}, {(link ? "only the skill's link removed" : "the skill " + Gone(way))})";
 
     public static string CommandClonedNotice(string word, string skill, SkillScope scope) => $"{CustomCommandText.Glyph} {word} cloned as skill '{skill}' ({SkillScopes.Name(scope)})";
 
@@ -85,6 +111,45 @@ public static class ConvertText
 
     /// <summary>The new item written, the original's delete refused after it: both are kept, nothing rolled back.</summary>
     public static string OriginalKeptError(string written, string reason) => $"{written} written; the original couldn't be deleted: {reason}.";
+
+    /// <summary>A convert refused before its question, since the skill couldn't be deleted after it (2026-11-29, #20): nothing written.</summary>
+    public static string ConvertRefusedError(string skill, string reason) => $"Could not convert skill '{skill}': {reason}; clone it instead.";
+
+    /// <summary>The new item written, and a No to the for-good question a late no-bin asked (#36): both are kept.</summary>
+    public static string OriginalKeptNotice(string written) => $"{written} written; the original is kept.";
+
+    /// <summary>The skill a command made, as the lines name it (2026-11-29, #24).</summary>
+    public static string SkillWritten(string name) => $"Skill '{name}'";
+
+    /// <summary>Why a converted skill's delete was refused, in plain words for <see cref="OriginalKeptError"/> (#24).</summary>
+    public static string SkillKeptReason(SkillEditResult gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        return gone.Outcome switch
+        {
+            SkillEditOutcome.Locked => "it is locked",
+            SkillEditOutcome.Missing => "its folder is gone",
+            SkillEditOutcome.GlobalOff => "global skills are off for this profile",
+            SkillEditOutcome.ExternalReadOnly => "it is read only here",
+            _ => gone.Detail,
+        };
+    }
+
+    /// <summary>Why a converted command's delete was refused, in plain words for <see cref="OriginalKeptError"/> (#24).</summary>
+    public static string CommandKeptReason(CustomCommandEditResult gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        return gone.Outcome switch
+        {
+            CustomCommandEditOutcome.Missing => "its file is gone",
+            CustomCommandEditOutcome.Linked => "its file or a folder on the way is a link",
+            _ => gone.Detail,
+        };
+    }
+
+    /// <summary>A project skill's clone refused because it changed since it was trusted (2026-11-29, #17): only what you trusted is cloned.</summary>
+    public static string ProjectCloneChangedError(string name) =>
+        $"Could not clone skill '{name}': it changed since you trusted it; review it in /skills › project first";
 
     /// <summary>A skill written while <c>Agent skills</c> is off (the user's call: still offered on <c>/commands</c>).</summary>
     public static string SkillsOffNote => $"{SettingsMenu.FieldName(SettingsField.AgentSkills)} is off, so the model isn't offered it until you turn it on.";

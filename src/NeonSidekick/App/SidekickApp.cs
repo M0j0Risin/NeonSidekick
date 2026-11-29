@@ -3317,11 +3317,6 @@ public sealed partial class SidekickApp
     }
 
     /// <summary>
-    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing or a run with a <c>[notice]</c>
-    /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
-    /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
-    /// </summary>
-    /// <summary>
     /// <c>/bench forget</c> headless (2026-11-28, Item #8 of the /usage cleanup): no question, the typed command is the yes; the deleted line, or
     /// <c>[error]</c> for a miss, nothing saved or a failed write. Bare, the forms.
     /// </summary>
@@ -3343,10 +3338,17 @@ public sealed partial class SidekickApp
 
         int? removed = history.Remove(Bench.BenchText.Picks(picked), out string? error);
         await (removed is { } n
-            ? HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.Deleted(n, all: Bench.BenchText.IsForgetAll(words)))
+            ? n > 0
+                ? HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.Deleted(n, all: Bench.BenchText.IsForgetAll(words)))
+                : HeadlessLineAsync("[error] " + Bench.BenchText.NoneMatch(words))   // the file changed since it was read (2026-11-29, #16)
             : HeadlessLineAsync("[error] " + Bench.BenchText.DeleteFailed(error))).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing or a run with a <c>[notice]</c>
+    /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
+    /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
+    /// </summary>
     private async Task HeadlessBenchAsync(LlmSession session, string args, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
         var history = new Bench.BenchHistory(_settings.ProfileDirectory);

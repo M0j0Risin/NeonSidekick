@@ -45,6 +45,12 @@ public enum CustomCommandEditOutcome
 
     /// <summary>A file failure: <see cref="CustomCommandEditResult.Detail"/> says what.</summary>
     Failed,
+
+    /// <summary>
+    /// A delete asked not to go for good found no bin on the drive (2026-11-29, the review of 48472034's #36): nothing was deleted, so the caller
+    /// asks before deleting for good.
+    /// </summary>
+    NoBin,
 }
 
 /// <summary>
@@ -95,7 +101,8 @@ public static class CustomCommandEditor
     /// <paramref name="description"/> (2026-11-28, Item #14 of the /usage cleanup: a skill made a command keeps its own) is written in place of the
     /// first line, whole; every other caller passes none.
     /// </summary>
-    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text, string? description = null)
+    /// <remarks><paramref name="escape"/> false (2026-11-29, #60, the user's call: a skill made a command) writes the body as it is, its placeholders live.</remarks>
+    public static CustomCommandEditResult Save(CustomCommandRoots roots, CustomCommandScope scope, string name, string text, string? description = null, bool escape = true)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(name);
@@ -107,7 +114,7 @@ public static class CustomCommandEditor
             return new CustomCommandEditResult(CustomCommandEditOutcome.Blank, name, scope);
         }
 
-        string content = SavedFile(body, out bool mayReadDifferently, description);
+        string content = SavedFile(body, out bool mayReadDifferently, description, escape);
         if (Utf8NoBom.GetByteCount(content) > CustomCommandFile.MaxBytes)
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.TooLarge, name, scope);
@@ -120,7 +127,7 @@ public static class CustomCommandEditor
     /// The whole file <see cref="Save"/> writes for <paramref name="body"/> (already folded and cleaned): the description from the first line,
     /// cut to <see cref="SavedDescriptionLength"/>, or <paramref name="description"/> whole when given (its control characters blanked). Pure.
     /// </summary>
-    public static string SavedFile(string body, out bool mayReadDifferently, string? description = null)
+    public static string SavedFile(string body, out bool mayReadDifferently, string? description = null, bool escape = true)
     {
         ArgumentNullException.ThrowIfNull(body);
         string first = description ?? CustomCommandFile.FallbackDescription(body) ?? "";
@@ -141,7 +148,8 @@ public static class CustomCommandEditor
         // The frontmatter's own scalar rule (2026-10-31, review P4-9), plain when that reads back the same, so the reader and writer agree.
         sb.Append(CustomCommandFile.DescriptionKey).Append(": ").Append(Skills.SkillFrontmatter.Scalar(first)).Append('\n');
         sb.Append("---\n");
-        sb.Append(CustomCommandTemplate.Escape(body, out mayReadDifferently)).Append('\n');
+        mayReadDifferently = false;
+        sb.Append(escape ? CustomCommandTemplate.Escape(body, out mayReadDifferently) : body).Append('\n');
         return sb.ToString();
     }
 
@@ -301,8 +309,12 @@ public static class CustomCommandEditor
     /// </summary>
     internal static Func<string, Stream> OpenNew { get; set; } = static path => new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
-    /// <summary>The file deleted, through the bin when one is given (<see cref="FileDeletes.Remove"/>); a subfolder it empties goes too.</summary>
-    public static CustomCommandEditResult Delete(CustomCommandRoots roots, CustomCommandScope scope, string file, IRecycleBin? bin)
+    /// <summary>
+    /// The file deleted, through the bin when one is given (<see cref="FileDeletes.Remove"/>); a subfolder it empties goes too. With
+    /// <paramref name="forGoodOnNoBin"/> false (2026-11-29, the review of 48472034's #36: a convert asked for the bin) a drive with no bin deletes
+    /// nothing and answers <see cref="CustomCommandEditOutcome.NoBin"/>.
+    /// </summary>
+    public static CustomCommandEditResult Delete(CustomCommandRoots roots, CustomCommandScope scope, string file, IRecycleBin? bin, bool forGoodOnNoBin = true)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
@@ -315,7 +327,26 @@ public static class CustomCommandEditor
 
         try
         {
-            var way = FileDeletes.Remove(Path.GetFullPath(file), isDirectory: false, isLink: false, bin);
+            DeleteWay way;
+            if (!forGoodOnNoBin && bin is not null)
+            {
+                var moved = bin.Move(Path.GetFullPath(file));
+                switch (moved.Outcome)
+                {
+                    case RecycleOutcome.Recycled:
+                        way = DeleteWay.Recycled;
+                        break;
+                    case RecycleOutcome.NoBin:
+                        return new CustomCommandEditResult(CustomCommandEditOutcome.NoBin, name, scope, file);
+                    default:
+                        return new CustomCommandEditResult(CustomCommandEditOutcome.Failed, name, scope, file, moved.Message.Length > 0 ? moved.Message : FileText.RecycleNoAnswer);
+                }
+            }
+            else
+            {
+                way = FileDeletes.Remove(Path.GetFullPath(file), isDirectory: false, isLink: false, bin);
+            }
+
             RemoveEmptied(root, Path.GetDirectoryName(Path.GetFullPath(file))!);
             return new CustomCommandEditResult(CustomCommandEditOutcome.Deleted, name, scope, file) { Way = way };
         }

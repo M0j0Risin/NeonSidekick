@@ -407,6 +407,105 @@ public partial class ChatScreenTests
         Assert.Contains(UsageText.AllToolsOffNote, output, StringComparison.Ordinal);
         Assert.Contains(InfoPane.StopPointer + "  " + UsageText.CollapsedMark + " Help ", output, StringComparison.Ordinal);
         Assert.Empty(_settings.Current.ToolsDisabled);
+        Assert.Contains(ToolsText.GroupFlippedNotice("Help", 1, on: true), output, StringComparison.Ordinal);   // one line (the review's #58)
+    }
+
+    /// <summary>
+    /// Space again on that group (2026-11-29, the review of 48472034's #2): the cursor still on it, its tools go off again, the switch left
+    /// as it was.
+    /// </summary>
+    [Fact]
+    public async Task UsagePane_AGroupWithEveryToolOff_SpaceTwice_TurnsThemOffAgain()
+    {
+        UsagePane();
+        _settings.Update(d => d.ToolsDisabled = [Llm.Tools.NeonHelpTool.ToolName]);
+        var before = _settings.Current;
+        PushLine("/usage");
+        for (int i = 0; i < OffDowns - 1; i++)
+        {
+            _console.Input.PushKey(Keys.Down);
+        }
+
+        _console.Input.PushKey(Keys.Enter);
+        for (int i = 0; i < 9; i++)
+        {
+            _console.Input.PushKey(Keys.Down);
+        }
+
+        _console.Input.PushKey(Keys.Char(' '));   // on
+        _console.Input.PushKey(Keys.Char(' '));   // off again
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal([Llm.Tools.NeonHelpTool.ToolName], _settings.Current.ToolsDisabled);
+        Assert.Equal(before.HelpTools, _settings.Current.HelpTools);
+        Assert.Contains(ToolsText.GroupFlippedNotice("Help", 1, on: false), output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// An MCP server whose every tool goes off during the visit (2026-11-29, the review's #12) keeps its row, at 0 and dimmed, its tools still
+    /// open; Space on the row brings back the tools switched off during the visit, not the server's switch.
+    /// </summary>
+    [Fact]
+    public async Task UsagePane_AnMcpServersLastToolOff_KeepsItsRow_AndSpaceBringsTheToolsBack()
+    {
+        UsagePane();
+        _mcpServers.ReadOnly("pipe", "echo", "fail");
+        McpServer();
+        PushLine("/usage");
+        for (int i = 0; i < 11; i++)
+        {
+            _console.Input.PushKey(Keys.Down);   // the server's row
+        }
+
+        _console.Input.PushKey(Keys.Enter);       // open
+        _console.Input.PushKey(Keys.Down);
+        _console.Input.PushKey(Keys.Char(' '));   // the first tool off
+        _console.Input.PushKey(Keys.Down);
+        _console.Input.PushKey(Keys.Char(' '));   // the second: the group is empty
+        _console.Input.PushKey(Keys.Up);
+        _console.Input.PushKey(Keys.Up);          // the group's row, still there
+        _console.Input.PushKey(Keys.Char(' '));   // both back
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Matches(UsageText.ExpandedMark + " " + SystemPromptSummary.McpGroupPrefix + @"pipe\s+0\s+" + UsageText.GroupOff, output);
+        Assert.Empty(_settings.Current.ToolsDisabled);
+        Assert.Empty(_settings.Current.McpServersDisabled);
+    }
+
+    /// <summary>
+    /// Plan mode with every Shell tool off by name (2026-11-29, the review's #37): plan mode bans them anyway, so Shell isn't listed under Off
+    /// as a group Space would bring back.
+    /// </summary>
+    [Fact]
+    public async Task UsagePane_InPlanMode_AGroupPlanModeBans_IsNotUnderOff()
+    {
+        UsagePane();
+        _settings.Update(d => d.ToolsDisabled = ["execute_code", "process", "run_command"]);
+        _chat.EnqueueText("What should it cover?");
+        PushLine("/plan Add a guide");
+        PushLine("/usage");
+        for (int i = 0; i < 40; i++)
+        {
+            _console.Input.PushKey(Keys.Down);   // to the last stop, Thinking
+        }
+
+        _console.Input.PushKey(Keys.Up);
+        _console.Input.PushKey(Keys.Up);          // History, then the Off row
+        _console.Input.PushKey(Keys.Enter);
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/plan cancel");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(CursorOnOpen(UsageText.OffLabel), output, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.AllToolsOffNote, output, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -704,6 +803,32 @@ public partial class ChatScreenTests
         Assert.Contains(UsageText.NoSwitchNotice(SystemPromptSummary.McpResourcesGroup, UsageText.McpCommand), output, StringComparison.Ordinal);
         Assert.Empty(_settings.Current.McpServersDisabled);
         Assert.True(_settings.Current.McpServers);
+    }
+
+    /// <summary>Space on <c>mcp_read</c>'s own row under the resources group (2026-11-29, pass 57 of the review's #13): /mcp, as the group's row says.</summary>
+    [Fact]
+    public async Task UsagePane_SpaceOnTheResourcesTool_SaysSeeMcp_AndChangesNothing()
+    {
+        UsagePane();
+        _mcpServers.ReadOnly("pipe", "echo", "fail");
+        _mcpServers.Resources("pipe", ("file:///notes.txt", "notes", "hello"));
+        McpServer();
+        PushLine("/usage");
+        for (int i = 0; i < ResourcesDowns; i++)
+        {
+            _console.Input.PushKey(Keys.Down);
+        }
+
+        _console.Input.PushKey(Keys.Enter);
+        _console.Input.PushKey(Keys.Down);
+        _console.Input.PushKey(Keys.Char(' '));
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.NoSwitchNotice(McpReadTool.ToolName, UsageText.McpCommand), output, StringComparison.Ordinal);
+        Assert.Empty(_settings.Current.ToolsDisabled);
     }
 
     /// <summary>

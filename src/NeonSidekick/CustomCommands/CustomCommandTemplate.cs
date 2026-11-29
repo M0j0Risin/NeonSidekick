@@ -184,12 +184,19 @@ public static class CustomCommandTemplate
     /// <c>$N</c>, <c>$ARGUMENTS</c> or <c>$ARGUMENTS[N]</c> taken off, and nothing else; a <c>\\$1</c> (which still expands) as written.
     /// <c>Unescape(Escape(x)) == x</c> for a text with no <c>\$</c> of its own. Pure.
     /// </summary>
-    public static string Unescape(string body)
+    public static string Unescape(string body) => Unescape(body, []);
+
+    /// <summary>
+    /// <see cref="Unescape(string)"/> with the file's declared argument names (2026-11-29, the review of 48472034's #19): a <c>\$name</c> loses its
+    /// <c>\</c> too, as it read when the command ran.
+    /// </summary>
+    public static string Unescape(string body, IReadOnlyList<string> names)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var none = new HashSet<string>(StringComparer.Ordinal);
+        ArgumentNullException.ThrowIfNull(names);
+        var declared = new HashSet<string>(names.Where(n => n.Length > 0), StringComparer.Ordinal);
         var sb = new StringBuilder(body.Length);
-        foreach (var segment in Segments(body, none))
+        foreach (var segment in Segments(body, declared))
         {
             sb.Append(body, segment.Start, segment.End - segment.Start);
         }

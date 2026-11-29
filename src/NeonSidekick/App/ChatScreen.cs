@@ -1892,7 +1892,9 @@ internal sealed partial class ChatScreen
         _commandsMenu = new CustomCommandsMenu(_customCommands.Scan, () => CustomCommandRoots.For(_settings), settings, _flow, _menuPane, _input, _openFile,
             () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
             // Convert and clone as a skill (2026-11-28, Item #14 of the /usage cleanup): the live roots, the records, and the two switches read at each act.
-            skillRoots: _skillRoots, records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills);
+            // The trusted project skills' names ride the roots (2026-11-29, the review of 48472034's #50), read at each convert: a skill made of a
+            // command can't take one's name and hide the repo's, as skill_editor refuses.
+            skillRoots: () => WithProjectNames(_skillRoots(), _catalog), records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills);
         _skillsMenu = new SkillsMenu(SkillsFacts, settings, _menu, _flow, _menuPane, _input, _openFile, name => SkillsMenu.UsageCaption(_skillRecords, _catalog.Find(name), _time.LocalTimeZone), _skillRecords, SkillVersions, RestoreSkill, ForgetSkillVersions,
             session: _session.History,   // the loaded sub-tab (2026-10-12): the one history the session keeps, watched while the pane is open
             // The repo's skills (2026-11-23): the trust question reads through the catalog, saves to the profile's store, and views in the info pane.
@@ -3562,7 +3564,7 @@ internal sealed partial class ChatScreen
         };
         foreach (var (title, lines) in parts)
         {
-            yield return UsageText.AutomataTabTitle + " › " + title;
+            yield return UsageText.AutomataPartTitle(title);
             foreach (string line in lines)
             {
                 yield return line;
@@ -4263,6 +4265,12 @@ internal sealed partial class ChatScreen
     /// <summary>The refusal for <c>/learn</c> with no turn to learn from. Pinned.</summary>
     public const string LearnNoTurnError = "Nothing to learn from yet; send a message first.";
 
+    /// <summary>
+    /// The refusal for <c>/learn</c> and <c>/learn sessions</c> under <c>Reflection confirm mode</c> <c>all</c> with no bottom pane (2026-11-29,
+    /// the review of 48472034's #56): every write would be declined, so nothing is asked of the model. Pinned.
+    /// </summary>
+    public const string LearnNoOneToAskError = "Reflection confirm mode is all, and with no pane there is no one to ask: nothing was written.";
+
     /// <summary>The word after <c>/learn</c> that makes a pass over the stored sessions (2026-09-19). Pinned.</summary>
     public const string LearnSessionsWord = "sessions";
 
@@ -4505,6 +4513,22 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        // Confirm mode all with no pane (2026-11-29, the review of 48472034's #56): LearnConfirm would decline every write, so the request
+        // would be spent for nothing. Skipped the same way; new and edit still let the other kind through, so they run.
+        if (NoOneToAsk(effective))
+        {
+            if (forced)
+            {
+                _transcript.Error(LearnNoOneToAskError);
+            }
+            else
+            {
+                DiagnosticLog.Debug(SkillCatalog.Category, NoOneToAskSkippedLogLine(tally));
+            }
+
+            return;
+        }
+
         // A loop's passes never feed a reflection (2026-11-24, the session log review): their turns are left out of the window.
         var turn = Llm.ConversationHistory.WithoutPassTurns(assistant.History.LastTurns(ReflectionWindow.Resolve(effective)));
         if (turn.Count == 0)
@@ -4547,6 +4571,20 @@ internal sealed partial class ChatScreen
 
         var installed = ReflectionInstalledSkills.Resolve(effective);
         return !_catalog.Skills.Any(skill => ReflectionWriteGuard.Updatable(skill, installed));
+    }
+
+    /// <summary>
+    /// Whether no reflection could write (#56): no pane to ask on and <c>Reflection confirm mode</c> <c>all</c>, which <see cref="LearnConfirm"/>
+    /// declines before the Web UI's ask.
+    /// </summary>
+    private bool NoOneToAsk(AppSettingsData effective) =>
+        !_pane.Enabled && ReflectionConfirmMode.Resolve(effective) == ReflectionConfirmScope.All;
+
+    /// <summary><c>No reflection: 4 calls, 0 errors; Reflection confirm mode is all and there is no pane to ask on.</c> — the Debug line when an automatic one is skipped for it (#56). Pinned.</summary>
+    public static string NoOneToAskSkippedLogLine(TurnTrace tally)
+    {
+        ArgumentNullException.ThrowIfNull(tally);
+        return "No reflection: " + tally + "; Reflection confirm mode is all and there is no pane to ask on.";
     }
 
     /// <summary><c>No reflection: 4 calls, 0 errors; Reflection writes is set to update-only and no skill can be updated.</c> — the Debug line when an automatic one is skipped for it (2026-10-16). Pinned.</summary>
@@ -4967,6 +5005,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (NoOneToAsk(effective))
+        {
+            _transcript.Error(LearnNoOneToAskError);   // #56
+            return;
+        }
+
         var ids = new List<long>();
         if (action.Query is { } query)
         {
@@ -5052,11 +5096,6 @@ internal sealed partial class ChatScreen
     private SystemPromptFacts SystemPromptFacts() => SystemPromptFacts(_effective());
 
     /// <summary>
-    /// The Memory tab's facts (2026-11-28, Item #9 of the /usage cleanup): every stored entry, the working folder, the prompt's facts
-    /// (<paramref name="prompt"/>, or built now), saving held back in a private conversation (<c>MemoryMode.Saves</c> but not
-    /// <see cref="LearnsNow"/>) and a <c>/project-init</c> pass. Reads the store once, with no side effects.
-    /// </summary>
-    /// <summary>
     /// The Project tab's facts (2026-11-28, Item #18 of the /usage cleanup): the prompt's, then the screen's own <see cref="_project"/> for the
     /// path and the cut (the instance the prompt reads, so the three describe one read), and the later notes names also in the folder.
     /// </summary>
@@ -5067,14 +5106,22 @@ internal sealed partial class ChatScreen
         string path = _project.FilePath;
         int read = Array.FindIndex(ProjectFile.FileNames, n => string.Equals(n, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));
         var others = ProjectFile.FileNames.Skip(read + 1).Where(n => File.Exists(Path.Combine(folder, n))).ToList();
-        return new ProjectTabFacts(facts, folder, path, facts.Project is null ? null : _project.TruncatedFrom, others);
+        return new ProjectTabFacts(facts, folder, path, facts.Project is null ? null : _project.TruncatedFrom, others, Present: File.Exists(path));
     }
 
+    /// <summary>
+    /// The Memory tab's facts (2026-11-28, Item #9 of the /usage cleanup): every stored entry, the working folder, the prompt's facts
+    /// (<paramref name="prompt"/>, or built now), saving held back in a private conversation (<c>MemoryMode.Saves</c> but not
+    /// <see cref="LearnsNow"/>) and a <c>/project-init</c> pass. Reads the store once, with no side effects. Since 2026-11-29 (#42) whether the
+    /// list rides an opening call: none sent yet (the next turn seeds it), or the history holds it.
+    /// </summary>
     private MemoryTabFacts MemoryTabFacts(SystemPromptFacts? prompt = null)
     {
         var effective = _effective();
+        var history = _session.History;
         return new MemoryTabFacts(_memory.EntriesSnapshot(), _files.Root, prompt ?? SystemPromptFacts(effective),
-            SavingHeld: MemoryMode.Saves(effective) && !LearnsNow(effective), InitPass: _projectInit.InPass);
+            SavingHeld: MemoryMode.Saves(effective) && !LearnsNow(effective), InitPass: _projectInit.InPass,
+            Opener: history.TurnCount == 0 || history.HoldsToolResult(Assistant.OpeningMemoryCallId));
     }
 
     /// <summary><see cref="SystemPromptFacts()"/> over <paramref name="effective"/> and <paramref name="disabled"/> already worked out (2026-11-02, the review: the Context tab builds them once).</summary>
@@ -6922,7 +6969,7 @@ internal sealed partial class ChatScreen
             Midi: MidiChoices,
             VideoFiles: prefix => _files.Complete(prefix, VideoFile.IsVideoPath),   // /video's paths (2026-11-12), folders kept
             SettingsZips: SettingsZipChoices,   // /settings import's zips in Downloads (2026-11-13)
-            BenchRuns: BenchRuns);   // /bench forget's models and levels (2026-11-28)
+            BenchRuns: BenchCompletionRuns);   // /bench forget's models and levels (2026-11-28), read once a change (2026-11-29, #65)
         return ArgumentPaths(command, argText, sources) is { } paths
             ? new ArgumentList([], paths.Paths, paths.Truncated)
             : new ArgumentList(ArgumentItems(command, argText, sources));
@@ -6935,6 +6982,13 @@ internal sealed partial class ChatScreen
     private static IReadOnlyList<T> CompletionRead<T>(string path, Func<IReadOnlyList<T>> list) => Computers.ConfigCache.Get(CompletionCacheFamily, path, list);
 
     private const string CompletionCacheFamily = "completion";
+
+    /// <summary>The saved bench runs for <c>/bench forget</c>'s argument list (2026-11-29, the review of 48472034's #65): through <see cref="CompletionRead{T}"/>, so a keystroke doesn't parse tests.json again.</summary>
+    private IReadOnlyList<NeonSidekick.Bench.BenchRun> BenchCompletionRuns()
+    {
+        var history = new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory);
+        return CompletionRead(history.FilePath, history.Runs);
+    }
 
     /// <summary>The note beside <c>/plan open --chat</c> on the argument list (2026-10-27). Pinned.</summary>
     public const string PlanOpenChatNote = "pick a plan up to talk it through: nothing is sent until your next message";
@@ -8739,8 +8793,12 @@ internal sealed partial class ChatScreen
     {
         new LoadSkillTool(catalog, used: records is null ? null : skill => { if (learns?.Invoke() != false) { records.Used(skill); } }),
         // The trusted project skills' names (2026-11-23): a create or rename into one is refused, a copy would hide the repo's.
-        new SkillEditorTool(() => roots() with { ProjectNames = catalog.All.Where(s => s.Scope == SkillScope.Project).Select(s => s.Name).ToList() }, external, files, records is null ? null : records.Edited),
+        new SkillEditorTool(() => WithProjectNames(roots(), catalog), external, files, records is null ? null : records.Edited),
     };
+
+    /// <summary><paramref name="roots"/> with <paramref name="catalog"/>'s project skills' names (2026-11-23; shared since 2026-11-29, #50): a create or rename into one is refused.</summary>
+    internal static SkillRoots WithProjectNames(SkillRoots roots, SkillCatalog catalog) =>
+        roots with { ProjectNames = catalog.All.Where(s => s.Scope == SkillScope.Project).Select(s => s.Name).ToList() };
 
     /// <summary>
     /// The tool loop's guard for a turn (<see cref="Assistant.ContextGuard"/>): the window

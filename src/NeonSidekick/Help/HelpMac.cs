@@ -114,6 +114,8 @@ public static partial class HelpMac
     /// <summary>The command forms whose text differs on a Mac, by syntax as <see cref="HelpCommands"/> writes it.</summary>
     public static readonly IReadOnlyDictionary<string, string> Forms = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["/commands"] = HelpCommands.CommandsForm(mac: true),   // a convert's delete names the Trash row (2026-11-29, #15)
+        ["/skills"] = HelpCommands.SkillsForm(mac: true),
         ["/rewind [<n>] files"] = "The same, the cursor on **Conversation and files**: revert the files those turns changed as well. Files you changed since are asked about: restore over them (yours to the Trash first) or skip them.",
         ["/undo [<n>]"] = "Put back the files the last turn (or the last n turns) changed through the file tools, the conversation kept; it lists the files and asks first. Files changed since are asked about: restore over them (yours to the Trash first) or skip them. Files a turn made go to the Trash. Only turns the model still sees can be undone, and Ralph passes and botchat turns aren't checkpointed; shell commands, git, shares, the vault, databases and MCP tools aren't undone. The next message tells the model what came back. There is no redo.",
         ["/undo purge [all]"] = "Delete the file checkpoints of this working folder (every conversation's), or with `all` of every folder in the profile, after a yes naming what it frees; deleted for good, never to the Trash, so those turns can no longer be undone.",

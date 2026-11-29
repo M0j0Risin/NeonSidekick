@@ -512,6 +512,52 @@ public sealed partial class ChatScreenTests
         Assert.Contains(ConvertText.CommandConvertedNotice("/review", "review", NeonSidekick.Skills.SkillScope.Profile, NeonSidekick.Files.DeleteWay.Recycled), output);
     }
 
+    /// <summary>
+    /// The bin's probe finds no bin on the command's drive (2026-11-29, the review of 48472034's #36): the question says for good with the reason,
+    /// and Yes deletes the file for good, nothing handed to the bin.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_ConvertToSkill_TheProbeFindsNoBin_AsksForGood()
+    {
+        CommandsPane();
+        _settings.Update(d => d.FileDeletesToRecycleBin = true);
+        var bin = new FakeRecycleBin { ProbeAnswer = new NeonSidekick.Files.RecycleResult(NeonSidekick.Files.RecycleOutcome.NoBin) };
+        _recycleBin = bin;
+        string path = WriteCustomCommand("review", ReviewFile);
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ConvertText.CommandForGoodNote(NeonSidekick.Files.FileText.RecycleNoBinHere), output);
+        Assert.Empty(bin.Moved);
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(SkillFile("review")));
+        Assert.Contains(ConvertText.CommandConvertedNotice("/review", "review", NeonSidekick.Skills.SkillScope.Profile, NeonSidekick.Files.DeleteWay.DeletedNoBin), output);
+    }
+
+    /// <summary>
+    /// A command whose frontmatter has no closing line (2026-11-29, #51): convert is refused before any question (it would lose the frontmatter),
+    /// and the file stays.
+    /// </summary>
+    [Fact]
+    public async Task CustomCommand_ConvertToSkill_AFrontmatterWarning_IsRefused()
+    {
+        CommandsPane();
+        string path = WriteCustomCommand("broken", "---\ndescription: half a header\nCheck the build.\n");
+        StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ConvertText.FrontmatterConvertError("/broken"), output);
+        Assert.DoesNotContain(ConvertText.ConvertCommandQuestion("/broken", "broken"), output);
+        Assert.True(File.Exists(path));
+        Assert.False(File.Exists(SkillFile("broken")));
+    }
+
     /// <summary>With Agent skills off the two words still write the skill (the user's call), the line saying the model isn't offered it yet.</summary>
     [Fact]
     public async Task CustomCommand_CloneAsSkill_WithAgentSkillsOff_WritesIt_AndSaysSo()

@@ -65,6 +65,25 @@ public class NeonHelpTests
     }
 
     /// <summary>
+    /// A convert's delete (2026-11-29, the review of 48472034's #15, a safety fact): the help says it goes for good with the setting off, and a
+    /// drive with no bin asks again; the Mac's forms name the Trash row and never the Recycle bin.
+    /// </summary>
+    [Fact]
+    public void TheConvertForms_SayForGood_AndTheMacsNameTheTrashRow()
+    {
+        foreach (string form in new[] { "/commands", "/skills" })
+        {
+            string windows = NeonSidekick.Help.HelpCommands.AsWritten.SelectMany(c => c.Forms).Single(f => f.Syntax == form).Meaning;
+            Assert.Contains("*File deletes to Recycle bin*", windows, StringComparison.Ordinal);
+            Assert.Contains("else for good", windows, StringComparison.Ordinal);
+            string mac = NeonSidekick.Help.HelpMac.Forms[form];
+            Assert.Contains("*File deletes to Trash*", mac, StringComparison.Ordinal);
+            Assert.Contains("asks again", mac, StringComparison.Ordinal);
+            Assert.DoesNotContain("Recycle bin", mac, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// The two event-log rows a Mac's Event log tab shows with no Mac text until 2026-11-03 (the docs pass) say what they do there, never
     /// "Windows only"; and the switch's text no longer says a Mac does not use the offered list.
     /// </summary>

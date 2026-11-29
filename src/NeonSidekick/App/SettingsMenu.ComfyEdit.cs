@@ -53,7 +53,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<string> ComfySectionHeadings = ["Model", "Defaults", "For the model", "Saving"];
 
     public const string ComfyEditSaveRow = "Save";
-    public const string ComfyEditCaption = "Save writes the files. Test runs it once without saving. Enter on a row to change it.";   // two short sentences since 2026-11-28 (the user's pick: "Check the …: …; Enter on a row below changes it." until then)
+    public const string ComfyEditCaption = "Save writes the files. Test runs it once without saving. Enter on a row to change it.";   // three short sentences since 2026-11-28 (the user's pick: "Enter on a row changes it; Save writes the files, Test runs it once without saving." until then)
     public const string ComfyEditSavedNotice = "Saved.";
     public const string ComfyEditDiscardedNotice = "Nothing saved.";
     public const string ComfyFamilysNote = "the family's";

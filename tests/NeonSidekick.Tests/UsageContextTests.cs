@@ -574,6 +574,41 @@ public class UsageContextTests
         Assert.Equal(1_750 + 2_300, on.ToolTokens);
 
         Assert.DoesNotContain(UsageText.ContextRows(Facts(Window)), r => r.Kind == ContextRowKind.OffGroups);   // none off: no row
+
+        // Both turned on (2026-11-29, the review of 48472034's #33): "all on", not "0 groups".
+        var both = facts with { Groups = [.. facts.Groups, image, video] };
+        Assert.Equal(UsageText.OffAllOn, Assert.Single(UsageText.ContextRows(both), r => r.Kind == ContextRowKind.OffGroups).Note);
+    }
+
+    /// <summary>
+    /// A group under Off turned on during the visit keeps the entry's flags (2026-11-29, the review's #2 and the user's call D3 on #61): the
+    /// live row is still classed AllTools, so a second Space turns off what the first turned on, the switch too for a D3 group.
+    /// </summary>
+    [Fact]
+    public void AnOffGroupTurnedOn_KeepsTheEntrysFlags_SoSpaceTurnsItOffAgain()
+    {
+        var entry = new ContextToolGroup("Help", 1, 270, SettingsField.FileTools) { AllToolsOff = true, SwitchOff = true, ToolList = [new("neon_help", 270, true, true)] };
+        var live = new ContextToolGroup("Help", 1, 270, SettingsField.FileTools) { ToolList = [new("neon_help", 270, false, true)] };
+        var facts = Facts(Window) with { OffGroups = [entry], Groups = [.. Facts(Window).Groups, live], Expanded = new HashSet<string> { UsageText.OffLabel } };
+
+        var row = Assert.Single(UsageText.ContextRows(facts), r => r.Label == "Help" && r.Kind == ContextRowKind.Group);
+        Assert.False(row.Off);
+        Assert.True(row.Group is { AllToolsOff: true, SwitchOff: true });
+        Assert.Equal(UsageText.ContextSpace.AllTools, UsageText.SpaceFor(row, replyRunning: false));
+    }
+
+    /// <summary>A tool turned on under a group that is still off reads on, dimmed with the group, never a share (2026-11-29, the review's #30).</summary>
+    [Fact]
+    public void AToolOnUnderAnOffGroup_ReadsOn_NoShare()
+    {
+        var image = new ContextToolGroup("Image", 2, 2_300, SettingsField.ImageTools) { ToolList = [new("image_edit", 2_000, false, true), new("image_info", 300, true, true)] };
+        var facts = Facts(Window) with { OffGroups = [image], Expanded = new HashSet<string> { UsageText.OffLabel, "Image" } };
+
+        var rows = UsageText.ContextRows(facts);
+        var on = Assert.Single(rows, r => r.Kind == ContextRowKind.Tool && r.Tool?.Name == "image_edit");
+        var off = Assert.Single(rows, r => r.Kind == ContextRowKind.Tool && r.Tool?.Name == "image_info");
+        Assert.Equal((true, ToolsText.State(true)), (on.Off, on.Note));
+        Assert.Equal(UsageText.GroupOff, off.Note);
     }
 
     [Fact]
@@ -667,6 +702,25 @@ public class UsageContextTests
         Assert.EndsWith("; " + UsageText.NextRequest(count), UsageText.ContextLines(facts)[0], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The last turn's thinking (2026-11-29, the review of 48472034's #3, the user's call D1): its count holds the reasoning the next request
+    /// drops, so the gap is allowed for and the headline is the server's count; without the gap the same facts read as a change since.
+    /// </summary>
+    [Fact]
+    public void Calibrated_TheLastTurnsThinking_StillShowsTheCount()
+    {
+        var plain = Facts(Window);
+        long thinking = plain.Estimate / 5;
+        long count = plain.Estimate + thinking;
+        var facts = plain with { LastCounted = count };
+
+        var withGap = UsageText.Calibrated(facts, input: plain.Estimate, basis: plain.Estimate, thinkingGap: thinking);
+        Assert.True(withGap.CountMatches);
+        Assert.StartsWith($"{count:N0} of 32,768", UsageText.ContextHeadline(withGap), StringComparison.Ordinal);
+
+        Assert.False(UsageText.Calibrated(facts, input: plain.Estimate, basis: plain.Estimate).CountMatches);
+    }
+
     /// <summary>A stray count never scales the tab past two, nor under a half; no count, no basis or the previous model's count, no scale.</summary>
     [Fact]
     public void Calibrated_IsClamped_AndNeedsACountOfThisModel()
@@ -684,17 +738,19 @@ public class UsageContextTests
 
     // ── What Space does on a row, and the hint's keys (2026-11-28, Item #3 of the /usage cleanup) ─────────────────────────────────────
 
-    private static ContextRow GroupRow(SettingsField? field, string? server = null, bool off = false, bool underOff = false, bool expanded = false, bool allToolsOff = false) =>
-        new("G", "~1", "", ContextPiece.Tools, Off: off, Group: new ContextToolGroup("G", 1, 1, field, server) { AllToolsOff = allToolsOff })
+    /// <summary>A group row as ContextRows builds it: it opens unless it was switched off from the tab (under Off, or emptied, it still does).</summary>
+    private static ContextRow GroupRow(SettingsField? field, string? server = null, bool off = false, bool underOff = false, bool expanded = false, bool allToolsOff = false,
+        bool modeOnly = false, bool emptied = false, bool switchOff = false) =>
+        new("G", "~1", "", ContextPiece.Tools, Off: off, Group: new ContextToolGroup("G", 1, 1, field, server) { AllToolsOff = allToolsOff, ModeOnly = modeOnly, Emptied = emptied, SwitchOff = switchOff })
         {
             Kind = ContextRowKind.Group,
-            Expandable = true,
+            Expandable = !off || underOff || emptied,
             Expanded = expanded,
             UnderOff = underOff,
         };
 
-    private static ContextRow KindRow(ContextRowKind kind, bool expanded = false, ContextTool? tool = null) =>
-        new("R", "~1", "", ContextPiece.Prompt) { Kind = kind, Expanded = expanded, Tool = tool };
+    private static ContextRow KindRow(ContextRowKind kind, bool expanded = false, ContextTool? tool = null, bool? expandable = null) =>
+        new("R", "~1", "", ContextPiece.Prompt) { Kind = kind, Expanded = expanded, Tool = tool, Expandable = expandable ?? kind is ContextRowKind.Prompt or ContextRowKind.OffGroups };
 
     /// <summary>SpaceFor, in the handler's order: an MCP server first (refused under a reply), all-tools-off, the resources group, no switch, more than on and off, else the flip.</summary>
     [Fact]
@@ -713,6 +769,13 @@ public class UsageContextTests
         Assert.Equal(UsageText.ContextSpace.ToolNoSwitch, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("ralph_step", 10, false, false)), false));
         Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.History), false));
         Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.Prompt), false));
+
+        // The rows the review of 48472034 added (2026-11-29, #13, #31, #61): a mode's own group, an emptied MCP group, a D3 group under Off.
+        Assert.Equal(UsageText.ContextSpace.ModeOnly, UsageText.SpaceFor(GroupRow(null, modeOnly: true), false));
+        Assert.False(UsageText.SpaceSwitches(UsageText.ContextSpace.ModeOnly));
+        Assert.Equal(UsageText.ContextSpace.AllTools, UsageText.SpaceFor(GroupRow(SettingsField.McpServers, server: "chrome", off: true, emptied: true), false));
+        Assert.Equal(UsageText.ContextSpace.AllTools, UsageText.SpaceFor(GroupRow(SettingsField.FileTools, underOff: true, allToolsOff: true, switchOff: true), false));
+        Assert.Equal("Ralph is offered while the loop runs; it has no switch", UsageText.NoSwitchHereNotice("Ralph", UsageText.RalphModeWord));
     }
 
     /// <summary>StopKeysFor: Space only where it switches, Enter by what it does there, the collapse-all part while it fits.</summary>
@@ -736,6 +799,9 @@ public class UsageContextTests
         Assert.Equal(UsageText.KeyCompact, UsageText.StopKeysFor(KindRow(ContextRowKind.History), false, false));
         Assert.Equal(S + sep + UsageText.KeyChoose, UsageText.StopKeysFor(KindRow(ContextRowKind.Thinking), false, false));
         Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Pictures), false, false));
+        // Enter by whether the row opens (2026-11-29, the review's #5): an emptied group switched off from the tab opens, a prompt with no parts doesn't.
+        Assert.Equal(S + sep + UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools, off: true, emptied: true), false, false));
+        Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Prompt, expandable: false), false, false));
         Assert.Equal("- = collapse all", UsageText.KeyCollapseAll);
     }
 

@@ -176,6 +176,26 @@ public class TokenTallyTests
         Assert.Equal(One(100, 10) + One(50, 5), tally.Session);
     }
 
+    /// <summary>
+    /// The Ralph loop's reviewer (2026-11-29, the review of 48472034's #23): billed to the conversation and the session, but the last
+    /// request and the last reply stay the conversation's own, so the status bar, the auto-compact and the Context tab's scale don't read it.
+    /// </summary>
+    [Fact]
+    public void AddReview_Bills_ButLeavesTheLastRequestAndReply()
+    {
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(One(100, 10));
+        tally.EndTurn();
+
+        tally.AddReview(One(5_000, 3));
+
+        Assert.Equal(One(100, 10), tally.LastRequest);
+        Assert.Equal(One(100, 10), tally.LastReply);
+        Assert.Equal(One(100, 10) + One(5_000, 3), tally.Conversation);
+        Assert.Equal(One(100, 10) + One(5_000, 3), tally.Session);
+    }
+
     [Fact]
     public void LastRequest_IsTheLatestAdd_NotASum_AndGoesWithTheConversation()
     {

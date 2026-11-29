@@ -101,6 +101,12 @@ public enum InfoStopKind
 
     /// <summary>The pane stays and shows <see cref="InfoStopResult.Tab"/>, scrolled to <see cref="InfoStopResult.ScrollTo"/>'s line.</summary>
     ShowTab,
+
+    /// <summary>
+    /// The key did nothing (2026-11-29, the review of 48472034's #45): the pane stays with nothing rebuilt, so a key a tab has no use for
+    /// doesn't measure every tab again.
+    /// </summary>
+    Ignored,
 }
 
 /// <summary>
@@ -117,6 +123,8 @@ public readonly record struct InfoStopResult(InfoStopKind Kind, int Stop = -1, i
     public static InfoStopResult StayAt(int stop) => new(InfoStopKind.StayAt, Stop: stop);
 
     public static InfoStopResult ShowTab(int tab, string? scrollTo = null) => new(InfoStopKind.ShowTab, Tab: tab, ScrollTo: scrollTo);
+
+    public static InfoStopResult Ignored => new(InfoStopKind.Ignored);
 }
 
 /// <summary>
@@ -125,7 +133,10 @@ public readonly record struct InfoStopResult(InfoStopKind Kind, int Stop = -1, i
 /// </summary>
 public readonly record struct InfoKey(char? Char, ConsoleKey? Key = null, ConsoleModifiers Modifiers = 0)
 {
-    /// <summary>Whether <paramref name="key"/> is this one: the character typed bare, or the named key with exactly these modifiers.</summary>
+    /// <summary>
+    /// Whether <paramref name="key"/> is this one: the character typed bare, or the named key with exactly these modifiers. Backspace is a
+    /// Del key too (2026-11-29, the review of 48472034's #47: a Mac's delete key sends it), so Shift+⌫ is Shift+Del.
+    /// </summary>
     public bool Matches(ConsoleKeyInfo key)
     {
         const ConsoleModifiers chords = ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift;
@@ -134,7 +145,8 @@ public readonly record struct InfoKey(char? Char, ConsoleKey? Key = null, Consol
             return !InfoPane.ShiftedLetter(key) && InfoPane.FindChar(key) == c;
         }
 
-        return Key is { } named && key.Key == named && (key.Modifiers & chords) == Modifiers;
+        return Key is { } named && (key.Key == named || (named == ConsoleKey.Delete && key.Key == ConsoleKey.Backspace))
+            && (key.Modifiers & chords) == Modifiers;
     }
 }
 
@@ -805,6 +817,10 @@ public sealed class InfoPane
     // The find off for this visit (2026-11-04, self-update, the user's call on the update panes): typed characters, Shift+letter, Ctrl+V and a right-click's paste do nothing, so nothing invites typing beside an Install button.
     private bool _noFind;
 
+    // A Backspace just emptied the find (2026-11-29, the review of 48472034's #32): until another key, Backspace is no Del, so a held one that
+    // erases a find never goes on to a stop's delete question or the delete-all button.
+    private bool _findErased;
+
     /// <summary>
     /// Shows the pane under <paramref name="label"/> on <paramref name="tabs"/>[<paramref name="initial"/>]
     /// and reads keys until ESC, the token, or the end of input; on every path the pane is closed, or the one it opened over
@@ -815,7 +831,11 @@ public sealed class InfoPane
     public Action<string>? Opening { get; set; }
 
     /// <param name="initialStop">The initial tab's cursor stop (2026-11-27, a host reopening on the row it left); -1 for the tab's own start.</param>
-    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1)
+    /// <param name="keepSubTabs">
+    /// A host's reopen of the same pane (2026-11-29, the review of 48472034's #57: /usage after a jump): each group keeps the sub-tab it
+    /// last showed, when the groups' sub-tab counts are the last show's; else, and on every fresh show, each starts on its first.
+    /// </param>
+    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -840,7 +860,7 @@ public sealed class InfoPane
 
         // The leaves from here on (2026-11-28, InfoTab.SubTabs): a group's sub-tabs in its place, so every index below is a leaf's; a pane
         // without groups has leaf = tab.
-        tabs = Flatten(tabs);
+        tabs = Flatten(tabs, keepSubTabs);
         int active = Math.Clamp(initial, 0, tabs.Count - 1);
         Keep(active);
         LastTab = active;
@@ -858,6 +878,7 @@ public sealed class InfoPane
         _contentWidth = -1;
         _toggled.Clear();
         _find = "";
+        _findErased = false;
         _hits = [];
         _hit = 0;
         _hitsTab = -1;
@@ -892,6 +913,12 @@ public sealed class InfoPane
                 if (input is InputEvent.Key or InputEvent.Click)
                 {
                     _status = null;
+                }
+
+                // Any key but Backspace ends an erased find's hold on Backspace (#32); a tab key is one, so a tab switch does too.
+                if (input is InputEvent.Key { Info.Key: not ConsoleKey.Backspace })
+                {
+                    _findErased = false;
                 }
 
                 int next = active;
@@ -1088,14 +1115,14 @@ public sealed class InfoPane
                     _clicks.Reset();
                     flip = true;
                 }
-                else if (_find.Length == 0 && button is not null && button.Key.Matches(k))
+                else if (_find.Length == 0 && button is not null && button.Key.Matches(k) && !(_findErased && k.Key == ConsoleKey.Backspace))
                 {
                     // A tab button's key (2026-11-28) while no find is typed, beside the toggle's and before the stops' (so Shift+Del reaches the
                     // button and a plain Del the stop).
                     _clicks.Reset();
                     press = true;
                 }
-                else if (_find.Length == 0 && StopInView(tabs, active) && (k.Key is ConsoleKey.Delete or ConsoleKey.Backspace)
+                else if (_find.Length == 0 && StopInView(tabs, active) && (k.Key == ConsoleKey.Delete || (k.Key == ConsoleKey.Backspace && !_findErased))
                     && (k.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) == 0)
                 {
                     // Del on the cursor's stop (2026-11-28, the Bench tab's delete), Backspace too while no find is typed (a Mac's delete key
@@ -1138,6 +1165,7 @@ public sealed class InfoPane
                     if (_find.Length > 0)
                     {
                         _find = _find[..^1];
+                        _findErased = _find.Length == 0;
                         _findMoved = true;
                         redraw = true;
                     }
@@ -1301,6 +1329,8 @@ public sealed class InfoPane
                 _jumpTab = result.Tab;
                 _scrollTo = result.ScrollTo;
                 break;
+            case InfoStopKind.Ignored:
+                return false;
         }
 
         _content = null;
@@ -1309,8 +1339,11 @@ public sealed class InfoPane
     }
 
     /// <summary>The leaves of <paramref name="roots"/> (2026-11-28): each group's sub-tabs in its place; the maps from leaf to root and sub-tab kept for the visit.</summary>
-    private List<InfoTab> Flatten(IReadOnlyList<InfoTab> roots)
+    private List<InfoTab> Flatten(IReadOnlyList<InfoTab> roots, bool keepSubTabs = false)
     {
+        bool sameShape = keepSubTabs && _roots.Count == roots.Count && _kept.Length == roots.Count
+            && Enumerable.Range(0, roots.Count).All(r => (_roots[r].SubTabs?.Count ?? 0) == (roots[r].SubTabs?.Count ?? 0));
+        var kept = _kept;
         var leaves = new List<InfoTab>(roots.Count);
         var root = new List<int>(roots.Count);
         var sub = new List<int>(roots.Count);
@@ -1336,7 +1369,7 @@ public sealed class InfoPane
         _roots = roots;
         _leafRoot = [.. root];
         _leafSub = [.. sub];
-        _kept = new int[roots.Count];
+        _kept = sameShape ? kept : new int[roots.Count];
         return leaves;
     }
 

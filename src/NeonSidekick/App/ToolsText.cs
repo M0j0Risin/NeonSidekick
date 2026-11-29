@@ -505,6 +505,13 @@ public static class ToolsText
     /// <summary>The status line after a flip: <c>read_file: off</c>, the <see cref="SettingsMenu.SavedNotice"/> shape. Pinned.</summary>
     public static string FlippedNotice(string tool, bool on) => $"{tool}: {State(on)}";
 
+    /// <summary>
+    /// A group's tools switched together (2026-11-29, the review of 48472034's #58: /usage's Off row): <c>Files: 6 tools on</c>, shaped like
+    /// <see cref="FlippedNotice"/>.
+    /// </summary>
+    public static string GroupFlippedNotice(string group, int count, bool on) =>
+        $"{group}: {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(count == 1 ? "tool" : "tools")} {State(on)}";
+
     /// <summary>A flip of a tool a private conversation withholds (2026-11-26): <c>save_memory: not offered in a private conversation (…)</c>, nothing changed.</summary>
     public static string WithheldNotice(string tool) => $"{tool}: {PrivateText.ToolsNote}";
 

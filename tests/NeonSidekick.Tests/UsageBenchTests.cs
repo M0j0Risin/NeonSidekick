@@ -263,6 +263,33 @@ public sealed class UsageBenchTests
         Assert.True(layout.Stops.SequenceEqual(layout.Stops.Order()), "the stops in order");
     }
 
+    /// <summary>
+    /// The stops' lines from a running count (2026-11-29, the review of 48472034's #28): the same as rendering every row before each stop
+    /// again, blank rows and a wrapped dim note included, at the app's own render.
+    /// </summary>
+    [Theory]
+    [InlineData(40)]
+    [InlineData(120)]
+    public void TheStops_RunningCount_IsTheRowsBeforeEach(int width)
+    {
+        var runs = new List<BenchRun>
+        {
+            Run("qwen", "low", T0, ("grid", BenchVerdict.Pass)),
+            Run("gemma", null, T0.AddHours(1), ("mind", BenchVerdict.Fail)),
+        };
+        using var console = new TestConsole();
+        console.Profile.Width = width;
+        int Lines(Spectre.Console.Rendering.IRenderable r) => ScreenPane.RenderLines(r, console, width).Count;
+        var layout = UsageText.BenchLayout([Stat("qwen")], runs, null, logging: false, width, Lines);
+        var drawn = ScreenPane.RenderLines(layout.Content, console, width).Select(l => string.Concat(l.Select(s => s.Text))).ToList();
+
+        Assert.Equal(4, layout.Stops.Count);
+        for (int i = 0; i < layout.Stops.Count; i++)
+        {
+            Assert.Contains(layout.Targets[i].Model, drawn[layout.Stops[i]], StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void NoSavedRuns_NoStops()
     {

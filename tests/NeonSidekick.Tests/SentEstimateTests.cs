@@ -67,6 +67,42 @@ public class SentEstimateTests
         }
     }
 
+    /// <summary>
+    /// The counted pair (2026-11-29, the review of 48472034's #1): published with the usage it reports, the estimate it was sent at, and
+    /// a later request still in flight doesn't replace it until its own count comes in.
+    /// </summary>
+    [Fact]
+    public async Task LastCounted_IsPublishedWithItsUsage_AndAnInFlightRequestDoesNotReplaceIt()
+    {
+        var client = new FakeChatClient();
+        var assistant = NewAssistant(client);
+        client.Enqueue(FakeChatClient.Text("Hi."), FakeChatClient.Usage(120, 7));
+        await foreach (var _ in assistant.RunTurnAsync("first", []))
+        {
+        }
+
+        var counted = assistant.LastCounted;
+        Assert.NotNull(counted);
+        Assert.Equal(120, counted.Usage.Input);
+        Assert.Equal(assistant.LastSentFrame, counted.Frame);
+        Assert.Equal(assistant.LastSentEstimate, counted.History);
+
+        Assistant.CountedRequest? midRequest = null;
+        client.BeforeUpdate = (i, _) =>
+        {
+            midRequest ??= assistant.LastCounted;
+            return Task.CompletedTask;
+        };
+        client.Enqueue(FakeChatClient.Text("Again."), FakeChatClient.Usage(300, 9));
+        await foreach (var _ in assistant.RunTurnAsync(new string('m', 400), []))
+        {
+        }
+
+        Assert.Same(counted, midRequest);   // the new turn's request is out, its count not in: the last pair holds
+        Assert.Equal(300, assistant.LastCounted!.Usage.Input);
+        Assert.True(assistant.LastCounted.History.TextChars > counted.History.TextChars);
+    }
+
     [Theory]
     [InlineData("http://localhost:8080/v1", false)]
     [InlineData("https://api.anthropic.com/v1", true)]

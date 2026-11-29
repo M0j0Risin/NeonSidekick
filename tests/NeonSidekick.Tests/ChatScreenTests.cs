@@ -23595,6 +23595,25 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
+    /// Reflection confirm mode all with no pane (2026-11-29, the review of 48472034's #56): every write would be declined, so an automatic
+    /// reflection over a qualifying turn is never started, and <c>/learn</c> and <c>/learn sessions</c> say why, with no request.
+    /// </summary>
+    [Fact]
+    public async Task ReflectionMode_ConfirmAllWithNoPane_NothingIsAsked_AndLearnSaysWhy()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ReflectionAutoLearn = true; d.ReflectionConfirmMode = "all"; });
+        EnqueueFiveCallTurn();
+        LinesWhenIdle("what time is it, twice", "/learn keep it", "/learn sessions", "/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, CountOf(output, "  ✗ " + ChatScreen.LearnNoOneToAskError));
+        Assert.Equal(2, _chat.Requests.Count);   // the turn's two; no reflection request, automatic or forced
+        Assert.Null(_session.Learning);
+        Assert.Equal("No reflection: " + new TurnTrace() + "; Reflection confirm mode is all and there is no pane to ask on.", ChatScreen.NoOneToAskSkippedLogLine(new TurnTrace()));
+    }
+
+    /// <summary>
     /// Reflection confirm mode (2026-10-12, the user's ask): under <c>confirm-new</c> a reflection's new skill waits for the user — the idle
     /// read is cut short and the pane asks, Keep / View / Discard. Keep writes it and says learned; Discard writes nothing and says so.
     /// </summary>

@@ -47,6 +47,9 @@ public static partial class UsageText
 
         /// <summary>A tool with no switch of its own (the Ralph, plan and audit tools, which /tools doesn't list).</summary>
         ToolNoSwitch,
+
+        /// <summary>A group a mode alone offers (2026-11-29, the review's #13; <see cref="NoSwitchHereNotice"/>). After Thinking: it switches nothing.</summary>
+        ModeOnly,
     }
 
     /// <summary>
@@ -64,6 +67,13 @@ public static partial class UsageText
             case ContextRowKind.Tool when row.Tool is { } tool:
                 return tool.Withheld ? ContextSpace.Withheld : !tool.Switchable ? ContextSpace.ToolNoSwitch : ContextSpace.ToolFlip;
             case ContextRowKind.Group when row.Group is { } group:
+                // A group listed at the visit's start whose every tool went off since (2026-11-29, the review's #31): its tools come back,
+                // an MCP server's too, never the server's own switch.
+                if (group.Emptied)
+                {
+                    return ContextSpace.AllTools;
+                }
+
                 if (group.McpServer is not null)
                 {
                     return replyRunning ? ContextSpace.NotNow : ContextSpace.McpFlip;
@@ -77,6 +87,11 @@ public static partial class UsageText
                 if (group.Switch == SettingsField.McpServers)
                 {
                     return ContextSpace.McpNoSwitch;
+                }
+
+                if (group.ModeOnly)
+                {
+                    return ContextSpace.ModeOnly;
                 }
 
                 if (group.Switch is not { } field)
@@ -129,10 +144,10 @@ public static partial class UsageText
             parts.Add(KeySwitch);
         }
 
+        // A group, the System prompt and the Off row by whether they open (2026-11-29, the review's #5): what Enter checks.
         string? enter = row.Kind switch
         {
-            ContextRowKind.Group when row.Off && !row.UnderOff => null,
-            ContextRowKind.Group or ContextRowKind.Prompt or ContextRowKind.OffGroups => row.Expanded ? KeyCollapse : KeyExpand,
+            ContextRowKind.Group or ContextRowKind.Prompt or ContextRowKind.OffGroups => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.Tool => KeyCollapse,
             ContextRowKind.Section => KeyRead,
             ContextRowKind.Tools => KeyToolsTab,

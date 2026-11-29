@@ -428,7 +428,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Reflection auto-run | After enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill; off, only `/learn` does. A loop's passes (gap review, audit, Ralph, `/project-init`) never feed one, and it waits while a gap review or audit runs. | on |
+| Reflection auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
 | Reflection tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
 | Reflection cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
 | Reflection cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
@@ -438,7 +438,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Reflection reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level). | `none` |
 | Reflection max requests | Model requests one reflection may spend (1–20). | 4 |
 | Reflection writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
-| Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`. It asks **Keep**, **View** or **Discard** at the idle line and on a connected Web UI page; the first answer wins. | `all` |
+| Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |
 | Reflection edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
 | Reflection edit installed skills | Skills from `/skills add`: `read-only` makes it write a companion skill instead (unless *Reflection writes* is `update-only`); `allow-and-mark` lets it change the skill, and a later update warns first. | `allow-and-mark` |
 

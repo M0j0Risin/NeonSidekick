@@ -155,4 +155,12 @@ public class CustomCommandTemplateTests
         Assert.Equal("keep \\\\$1", CustomCommandTemplate.Unescape("keep \\\\$1"));
         Assert.Equal("plain $1", CustomCommandTemplate.Unescape("plain \\$1"));
     }
+
+    /// <summary>With the file's declared names (2026-11-29, the review of 48472034's #19): a <c>\$name</c> loses its backslash too; an undeclared one keeps it.</summary>
+    [Fact]
+    public void Unescape_WithTheDeclaredNames_TakesTheirBackslashToo()
+    {
+        Assert.Equal("Send $name and $1; \\$other stays.", CustomCommandTemplate.Unescape("Send \\$name and \\$1; \\$other stays.", ["name"]));
+        Assert.Equal("Send \\$name and $1", CustomCommandTemplate.Unescape("Send \\$name and \\$1"));
+    }
 }

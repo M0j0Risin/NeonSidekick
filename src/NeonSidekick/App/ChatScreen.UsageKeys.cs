@@ -28,6 +28,10 @@ internal sealed partial class ChatScreen
     private ContextOrder? _usageOrder;
     private List<ContextToolGroup>? _usageOffGroups;
 
+    // The tools switched off in /tools as the visit opened (2026-11-29, the review of 48472034's #31): an emptied group's Space turns back
+    // on only the ones switched off during the visit.
+    private IReadOnlySet<string> _usageStartOff = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>
     /// The facts the Context tab reads this visit (2026-11-27): the groups switched off from it in their places, and since 2026-11-28 the
     /// groups listed at the start whose every tool went off since (kept at 0), the Off row's groups, the open rows and the first order.
@@ -45,8 +49,13 @@ internal sealed partial class ChatScreen
             _usageOffGroups ??= UsageOffGroups();
             var emptied = _usageOrder is { } first ? UsageEmptied(first.Groups, facts.Groups, _usageSwitchedOff) : [];
             var off = ToolsText.DisabledSet(_effective().ToolsDisabled);
-            // Each Off group's tools read again: a tool switched there shows its state while the group stays off.
-            var offGroups = _usageOffGroups.Select(g => g with { ToolList = [.. g.ToolList.Select(t => t with { Off = off.Contains(t.Name) })] }).ToList();
+            // Each Off group's tools read again: a tool switched there shows its state while the group stays off, and its figure is the
+            // tools still on (2026-11-29, the review's #62), but for a group whose tools all come back together.
+            var offGroups = _usageOffGroups.Select(g =>
+            {
+                List<ContextTool> list = [.. g.ToolList.Select(t => t with { Off = off.Contains(t.Name) })];
+                return g with { ToolList = list, Tokens = g.AllToolsOff ? g.Tokens : list.Where(t => !t.Off).Sum(t => t.Tokens) };
+            }).ToList();
             facts = facts with { SwitchedOff = [.. _usageSwitchedOff, .. emptied], OffGroups = offGroups, Expanded = new HashSet<string>(_usageExpanded, StringComparer.Ordinal) };
             _usageOrder ??= UsageText.OrderOf(facts);
             return facts with { Order = _usageOrder };
@@ -126,17 +135,21 @@ internal sealed partial class ChatScreen
         _usageOffGroups = null;
         _usageReturnKey = null;
         _usageReturnIndex = -1;
+        _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
+        bool reopened = false;
         try
         {
             while (true)
             {
                 _usageFacts = null;
                 _benchLayout = null;
-                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken).ConfigureAwait(false);
+                // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first.
+                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened).ConfigureAwait(false);
+                reopened = true;
                 // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
                 if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex } bench)
                 {
-                    await UsageBenchDeleteAsync(bench.Stop, reply, cancellationToken).ConfigureAwait(false);
+                    await UsageBenchDeleteAsync(bench.Stop, bench.Key, reply, cancellationToken).ConfigureAwait(false);
                     tab = UsageText.BenchTabIndex;
                     continue;
                 }
@@ -170,6 +183,7 @@ internal sealed partial class ChatScreen
             _usageExpanded.Clear();
             _usageOrder = null;
             _usageOffGroups = null;
+            _usageStartOff = new HashSet<string>(StringComparer.Ordinal);
             var owed = _usageChanges;
             _usageChanges = SettingsChanges.None;
             if (owed != SettingsChanges.None)
@@ -248,9 +262,10 @@ internal sealed partial class ChatScreen
 
     private async Task<InfoStopResult> UsageStopKeyCoreAsync(int stop, InfoStopKey key, ReplyRun reply, CancellationToken cancellationToken)
     {
-        if (stop < 0 || stop >= _usageStopRows.Count)
+        // A key the tab has nothing for, or a stop out of range, rebuilds nothing (2026-11-29, the review of 48472034's #45).
+        if (stop < 0 || stop >= _usageStopRows.Count || key is not (InfoStopKey.Enter or InfoStopKey.Space))
         {
-            return InfoStopResult.Stay;
+            return InfoStopResult.Ignored;
         }
 
         var row = _usageStopRows[stop];
@@ -259,10 +274,42 @@ internal sealed partial class ChatScreen
             return UsageEnter(row);
         }
 
-        if (key != InfoStopKey.Space)
+        return UsageStayOn(row, await UsageSpaceAsync(row, reply, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// After a Space (2026-11-29, the review of 48472034's #38): the stops built again and the cursor on the same row (its kind, label, parent
+    /// and place under Off), so a row that opened, closed or moved above it never takes the cursor elsewhere; where the row is gone, the
+    /// cursor stays where it was.
+    /// </summary>
+    private InfoStopResult UsageStayOn(ContextRow row, bool changed)
+    {
+        if (!changed)
         {
             return InfoStopResult.Stay;
         }
+
+        _usageFacts = null;
+        var rows = UsageStopsOf(UsageFactsNow());
+        int at = rows.FindIndex(r => r.Kind == row.Kind && r.Label == row.Label && r.Parent == row.Parent && r.UnderOff == row.UnderOff);
+        return at >= 0 ? InfoStopResult.StayAt(at) : InfoStopResult.Stay;
+    }
+
+    /// <summary>A switch /usage won't flip because a flag or variable overrides it this launch (2026-11-29, the review's #52), said; null to go on.</summary>
+    private bool UsageOverridden(SettingsField field, INoticeSink sink)
+    {
+        if (_menu.OverriddenNow(field) is not { } by)
+        {
+            return false;
+        }
+
+        sink.Warning(SettingsMenu.OverrideNotice(by));
+        return true;
+    }
+
+    /// <summary>Space on <paramref name="row"/>: whether anything changed (the stops are then built again).</summary>
+    private async Task<bool> UsageSpaceAsync(ContextRow row, ReplyRun reply, CancellationToken cancellationToken)
+    {
 
         // One classifier for Space and its hint (2026-11-28, Item #3 of the /usage cleanup): UsageText.SpaceFor. The answers that are only a
         // message go to the pane's status line too (Item #5), so the pane over the transcript doesn't hide them; a flip's own line, whose
@@ -272,36 +319,35 @@ internal sealed partial class ChatScreen
         switch (UsageText.SpaceFor(row, reply.Running))
         {
             case UsageText.ContextSpace.ToolFlip or UsageText.ContextSpace.Withheld or UsageText.ContextSpace.ToolNoSwitch when row.Tool is { } tool:
-                UsageFlipTool(tool, sink, lines);
-                return InfoStopResult.Stay;
+                return UsageFlipTool(tool, row.Group, sink, lines);
             case UsageText.ContextSpace.NotNow:
                 sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
-                return InfoStopResult.Stay;
+                return false;
             case UsageText.ContextSpace.McpFlip when row.Group is { McpServer: { } server } mcp:
                 bool live = await FlipMcpServerAsync(server, sink, lines, cancellationToken).ConfigureAwait(false);
                 Switched(mcp, live);
-                return InfoStopResult.Stay;
+                return true;
             case UsageText.ContextSpace.AllTools when row.Group is { } allOff:
-            {
-                // A group under Off whose tools were all switched off by name (2026-11-28, the user's call): Space turns them all on, and off again.
-                var names = allOff.ToolList.Select(t => t.Name).ToList();
-                bool on = row.Off;
-                _settings.Update(d => d.ToolsDisabled = ToolsText.SetAll(d.ToolsDisabled, names, off: !on));
-                _usageFacts = null;
-                return InfoStopResult.Stay;
-            }
-
+                return await UsageAllToolsAsync(row, allOff, lines, sink, cancellationToken).ConfigureAwait(false);
             case UsageText.ContextSpace.McpNoSwitch when row.Group is { } group:
                 sink.Notice(UsageText.NoSwitchNotice(group.Label, UsageText.McpCommand));
-                return InfoStopResult.Stay;
+                return false;
+            case UsageText.ContextSpace.ModeOnly when row.Group is { } group:
+                sink.Notice(UsageText.NoSwitchHereNotice(group.Label, UsageModeWord(group.Label)));
+                return false;
             case UsageText.ContextSpace.NoSwitch when row.Group is { } group:
                 sink.Notice(UsageText.NoSwitchNotice(group.Label, UsageText.ToolsCommand));
-                return InfoStopResult.Stay;
+                return false;
             case UsageText.ContextSpace.NotASwitch when row.Group is { } group:
                 sink.Notice(UsageText.NotASwitchNotice(group.Label));
-                return InfoStopResult.Stay;
+                return false;
             case UsageText.ContextSpace.Thinking:
                 // Thinking's Space (2026-11-28, Item #3 of the /usage cleanup): LLM preserve thinking flips in place, read at the next turn.
+                if (UsageOverridden(SettingsField.LlmPreserveThinking, sink))
+                {
+                    return false;
+                }
+
                 if (await _menu.FlipAsync(SettingsField.LlmPreserveThinking, cancellationToken).ConfigureAwait(false))
                 {
                     if (SettingsMenu.IsLlmField(SettingsField.LlmPreserveThinking))
@@ -309,11 +355,16 @@ internal sealed partial class ChatScreen
                         _usageChanges |= SettingsChanges.Llm;
                     }
 
-                    _usageFacts = null;
+                    return true;
                 }
 
-                return InfoStopResult.Stay;
+                return false;
             case UsageText.ContextSpace.Flip when row.Group is { Switch: { } field } flipped:
+                if (UsageOverridden(field, sink))
+                {
+                    return false;
+                }
+
                 if (await _menu.FlipAsync(field, cancellationToken).ConfigureAwait(false))
                 {
                     if (SettingsMenu.IsLlmField(field))
@@ -321,22 +372,63 @@ internal sealed partial class ChatScreen
                         _usageChanges |= SettingsChanges.Llm;
                     }
 
-                    if (row.UnderOff)
+                    if (!row.UnderOff)
                     {
-                        _usageFacts = null;   // under Off it stays in place, on or off
-                    }
-                    else
-                    {
-                        // On or off by the switch as it now reads (2026-11-28: a group kept at 0 is on with every tool off).
+                        // On or off by the switch as it now reads (2026-11-28: a group kept at 0 is on with every tool off); under Off it
+                        // stays in place, on or off.
                         Switched(flipped, live: SettingsMenu.IsOn(field, _effective()));
                     }
+
+                    return true;
                 }
 
-                return InfoStopResult.Stay;
+                return false;
             default:
-                return InfoStopResult.Stay;
+                return false;
         }
     }
+
+    /// <summary>
+    /// Space on a group whose tools come back together (2026-11-28, the user's call; 2026-11-29, the review of 48472034's #31, #58 and #61):
+    /// under Off, a group whose tools were all switched off by name turns them all on, and off again; one whose switch is off too
+    /// (<see cref="ContextToolGroup.SwitchOff"/>, D3) has its switch flipped with them, the switch's own saved notice first; a group emptied
+    /// during the visit turns back on only the tools switched off since it opened. One line names the group, the count and on or off.
+    /// </summary>
+    private async Task<bool> UsageAllToolsAsync(ContextRow row, ContextToolGroup group, INoticeSink lines, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        bool on = row.Off;
+        var names = group.ToolList.Select(t => t.Name).Where(n => !group.Emptied || !_usageStartOff.Contains(n)).ToList();
+        if (group.SwitchOff && group.Switch is { } field)
+        {
+            if (UsageOverridden(field, sink) || !await _menu.FlipAsync(field, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            if (SettingsMenu.IsLlmField(field))
+            {
+                _usageChanges |= SettingsChanges.Llm;
+            }
+        }
+
+        _settings.Update(d => d.ToolsDisabled = ToolsText.SetAll(d.ToolsDisabled, names, off: !on));
+        lines.Notice(ToolsText.GroupFlippedNotice(group.Label, names.Count, on));   // the screen's lines alone: the row shows it
+        if (group.Emptied)
+        {
+            _usageSwitchedOff.RemoveAll(g => g.Label == group.Label);
+        }
+
+        return true;
+    }
+
+    /// <summary>The mode that offers a group of its own (2026-11-29, the review's #13), by its label: the loop, the audit, /project-init, else plan mode.</summary>
+    private static string UsageModeWord(string label) => label switch
+    {
+        RalphGroupName => UsageText.RalphModeWord,
+        AuditGroupName => UsageText.AuditModeWord,
+        ProjectNotesGroupName => UsageText.ProjectInitModeWord,
+        _ => UsageText.PlanModeWord,
+    };
 
     /// <summary>
     /// The hint's keys for the stop at <paramref name="stop"/> (2026-11-28, Item #3 of the /usage cleanup): <see cref="UsageText.StopKeysFor"/>
@@ -395,24 +487,31 @@ internal sealed partial class ChatScreen
     /// (<see cref="ToolsText.Flip"/>, its notice to the screen's lines), refused for a tool a private conversation withholds and one with no
     /// switch of its own (the Ralph, plan and audit tools, which /tools doesn't list). Read at the next turn, so nothing is owed.
     /// </summary>
-    private void UsageFlipTool(ContextTool tool, INoticeSink sink, INoticeSink flipped)
+    /// <remarks>
+    /// A tool with no switch is answered by its group (2026-11-29, the review's #13 and pass 57): a mode's group by the mode, the MCP
+    /// resources' by /mcp, any other by /tools. Whether anything changed.
+    /// </remarks>
+    private bool UsageFlipTool(ContextTool tool, ContextToolGroup? group, INoticeSink sink, INoticeSink flipped)
     {
         if (tool.Withheld)
         {
             sink.Notice(ToolsText.WithheldNotice(tool.Name));
-            return;
+            return false;
         }
 
         if (!tool.Switchable)
         {
-            sink.Notice(UsageText.NoSwitchNotice(tool.Name, UsageText.ToolsCommand));
-            return;
+            sink.Notice(group is { ModeOnly: true } ? UsageText.NoSwitchHereNotice(tool.Name, UsageModeWord(group.Label))
+                : group is { Switch: SettingsField.McpServers } ? UsageText.NoSwitchNotice(tool.Name, UsageText.McpCommand)
+                : UsageText.NoSwitchNotice(tool.Name, UsageText.ToolsCommand));
+            return false;
         }
 
         bool on = ToolsText.DisabledSet(_settings.Current.ToolsDisabled).Contains(tool.Name);   // off now → on
         _settings.Update(d => d.ToolsDisabled = ToolsText.Flip(d.ToolsDisabled, tool.Name));
         flipped.Notice(ToolsText.FlippedNotice(tool.Name, on));   // the screen's lines alone: the row shows it (2026-11-28, Item #5)
         _usageFacts = null;
+        return true;
     }
 
     /// <summary>

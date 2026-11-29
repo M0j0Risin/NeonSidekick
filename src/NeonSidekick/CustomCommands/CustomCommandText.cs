@@ -32,6 +32,9 @@ public static class CustomCommandText
 
     // ── Problems (Skipped rows) and warnings ────────────────────────────────
 
+    /// <summary>A skill's SKILL.md parsed with no frontmatter to make a command of (2026-11-29, the review of 48472034's #7). Pinned.</summary>
+    public const string UnreadSkillFrontmatter = "its frontmatter can't be read";
+
     public const string UnclosedFrontmatterWarning = "the frontmatter has no closing --- line, so the whole file after line 1 is the prompt";
 
     public static string UnreadFrontmatterWarning(string problem) => "the frontmatter didn't read (" + problem + "), so no field is set";
@@ -334,7 +337,7 @@ public static class CustomCommandText
     public static string DeletedNotice(string word, Files.DeleteWay way) => Glyph + " " + word + way switch
     {
         Files.DeleteWay.Recycled => OperatingSystem.IsMacOS() ? " moved to the Trash" : " moved to the Recycle Bin",
-        Files.DeleteWay.DeletedNoBin => " deleted (the drive has no bin)",
+        Files.DeleteWay.DeletedNoBin => " deleted (" + Files.FileText.RecycleNoBinHere + ")",   // 2026-11-29, the review of 48472034's #21
         _ => " deleted",
     };
 

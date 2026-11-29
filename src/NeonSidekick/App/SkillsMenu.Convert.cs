@@ -54,19 +54,46 @@ internal sealed partial class SkillsMenu
     /// then a yes with its notes on the caption, the command written, and on a convert the skill sent through the bin (its records with it). A
     /// delete refused after a good write says so and keeps both. True when anything was written.
     /// </summary>
+    /// <remarks>
+    /// Since 2026-11-29 (the review of 48472034's #11, #17, #18, #20, #36, #39, #60, #63), modeled on <see cref="DeleteProjectAsync"/>: a full walk
+    /// for files of its own, the catalog's read, a project skill's trust checked before the question and the write, every delete refusal before
+    /// the question, a link said and never binned, the bin probed off the pane's task with its reason on the caption, and a late no-bin asked
+    /// again before anything goes for good. The command keeps the skill's placeholders live (the user's call).
+    /// </remarks>
     private async Task<bool> ToCommandAsync(Skill skill, SkillRoots roots, bool convert, MenuPage page, int row, CancellationToken cancellationToken)
     {
         var commandRoots = _commandRoots!();
-        var resources = SkillCatalog.Resources(skill, out bool more);
-        if (convert && resources.Count > 0)
+        if (convert && SkillCatalog.HasOwnFiles(skill.Directory, out string? listError))
         {
-            Sink.Error(ConvertText.ConvertLosesFilesError(skill.Name, resources.Count, more));
+            if (listError is not null)
+            {
+                Sink.Error(ConvertText.UnlistedFilesError(skill.Name, listError));
+            }
+            else
+            {
+                var listed = SkillCatalog.Resources(skill, out bool many);
+                Sink.Error(ConvertText.ConvertLosesFilesError(skill.Name, Math.Max(1, listed.Count), many || listed.Count == 0));
+            }
+
             return false;
         }
 
-        if (SkillCommandConversion.FromSkill(Path.Combine(skill.Directory, SkillCatalog.FileName), out string? problem) is not { } source)
+        var resources = SkillCatalog.Resources(skill, out bool more);
+        if (convert && SkillEditor.DeleteRefusal(roots, skill) is { } refusedNow)
         {
-            Sink.Error(ConvertText.UnreadableSkillError(skill.Name, problem ?? ""));
+            Sink.Error(ConvertText.ConvertRefusedError(skill.Name, ConvertText.SkillKeptReason(refusedNow)));
+            return false;
+        }
+
+        if (!await StillTrustedAsync(skill, cancellationToken).ConfigureAwait(false))
+        {
+            Sink.Error(ConvertText.ProjectCloneChangedError(skill.Name));
+            return false;
+        }
+
+        if (SkillCommandConversion.FromSkill(skill, out var failed) is not { } source)
+        {
+            Sink.Error(ConvertText.UnreadableSkillError(skill.Name, UnreadableReason(skill, failed)));
             return false;
         }
 
@@ -88,16 +115,46 @@ internal sealed partial class SkillsMenu
             notes.Add(ConvertText.FrontmatterKeysNote(source.DroppedKeys));
         }
 
+        if (source.LivePlaceholders.Count > 0)
+        {
+            notes.Add(ConvertText.FilledPlaceholdersNote(source.LivePlaceholders, word));
+        }
+
         if (source.MayReadDifferently)
         {
             notes.Add(CustomCommandText.SavedMayReadDifferently);
         }
 
-        // The way, read once: the yes below is to this question.
-        IRecycleBin? bin = convert ? _bin?.Invoke() : null;
-        if (convert && bin is null)
+        // The way, decided once: the yes below is to this question. A link is never handed to the bin (only the link goes); a bin that can't take
+        // the folder says why, and the delete then goes for good, as asked.
+        IRecycleBin? bin = null;
+        bool link = false;
+        bool noBin = false;
+        if (convert)
         {
-            notes.Add(ConvertText.ForGoodNote("skill"));
+            link = IsLinkedFolder(skill.Directory);
+            string? why = null;
+            if (!link && _bin?.Invoke() is { } recycle)
+            {
+                if (await Task.Run(() => recycle.Probe(Path.GetFullPath(skill.Directory)), cancellationToken).ConfigureAwait(false) is { } refused)
+                {
+                    noBin = refused.Outcome == RecycleOutcome.NoBin;
+                    why = noBin || refused.Message.Length == 0 ? FileText.RecycleNoBinHere : refused.Message;
+                }
+                else
+                {
+                    bin = recycle;
+                }
+            }
+
+            if (link)
+            {
+                notes.Add(ConvertText.LinkOnlyNote);
+            }
+            else if (bin is null)
+            {
+                notes.Add(ConvertText.SkillForGoodNote(why));
+            }
         }
 
         string question = convert ? ConvertText.ConvertSkillQuestion(skill.Name, word) : ConvertText.CloneSkillQuestion(skill.Name, word);
@@ -107,7 +164,13 @@ internal sealed partial class SkillsMenu
             return false;
         }
 
-        var saved = CustomCommandEditor.Save(commandRoots, scope, name, source.Body, source.Description);
+        if (!await StillTrustedAsync(skill, cancellationToken).ConfigureAwait(false))
+        {
+            Sink.Error(ConvertText.ProjectCloneChangedError(skill.Name));
+            return false;
+        }
+
+        var saved = CustomCommandEditor.Save(commandRoots, scope, name, source.Body, source.Description, escape: false);
         if (saved.Outcome != CustomCommandEditOutcome.Saved)
         {
             Sink.Error(CustomCommandsMenu.Refusal(saved));
@@ -122,24 +185,77 @@ internal sealed partial class SkillsMenu
             return true;
         }
 
-        var gone = SkillEditor.Recycle(roots, skill, bin);
+        var gone = await Task.Run(() => SkillEditor.Recycle(roots, skill, bin, forGoodOnNoBin: false), cancellationToken).ConfigureAwait(false);
+        if (gone.Outcome == SkillEditOutcome.NoBin)
+        {
+            // No bin there after all: nothing went, and nothing is deleted for good behind the question's back.
+            if (!await ConfirmAsync(ConvertText.ConvertSkillQuestion(skill.Name, word), cancellationToken, ConvertText.SkillForGoodNote(FileText.RecycleNoBinHere)).ConfigureAwait(false))
+            {
+                Sink.Notice(ConvertText.OriginalKeptNotice(word));
+                return true;
+            }
+
+            gone = await Task.Run(() => SkillEditor.Recycle(roots, skill, bin: null), cancellationToken).ConfigureAwait(false);
+            noBin = true;
+        }
+
+        if (noBin && gone.Outcome == SkillEditOutcome.Deleted)
+        {
+            gone = gone with { Way = DeleteWay.DeletedNoBin };   // the drive has no bin: said so, as the project delete says it
+        }
+
         if (gone.Outcome == SkillEditOutcome.Deleted)
         {
             _records?.Deleted(skill.Scope, skill.FolderName);
-            Sink.Notice(ConvertText.SkillConvertedNotice(skill.Name, word, gone.Way) + shadow);
+            Sink.Notice(ConvertText.SkillConvertedNotice(skill.Name, word, gone.Way, link) + shadow);
         }
         else
         {
-            Sink.Error(ConvertText.OriginalKeptError(word, gone.Outcome switch
-            {
-                SkillEditOutcome.Locked => SkillRecordText.LockedNotice(skill.Name),
-                SkillEditOutcome.Missing => MissingError(skill.Name),
-                SkillEditOutcome.GlobalOff => SkillRecordText.GlobalOffNotice(skill.Name),
-                _ => gone.Detail,
-            }));
+            Sink.Error(ConvertText.OriginalKeptError(word, ConvertText.SkillKeptReason(gone)));
         }
 
         return true;
+    }
+
+    // A project skill's trust, read again off the pane's task (2026-11-29, #17, as CopyProjectAsync does); the user's own scopes always pass.
+    private async Task<bool> StillTrustedAsync(Skill skill, CancellationToken cancellationToken) =>
+        skill.Scope != SkillScope.Project || _catalog is not { } catalog
+        || await Task.Run(() => catalog.StillTrusted(skill), cancellationToken).ConfigureAwait(false);
+
+    // Whether the skill's folder is itself a link (a junction or symlink): its delete removes only the link.
+    private static bool IsLinkedFolder(string directory)
+    {
+        try
+        {
+            var info = new DirectoryInfo(Path.TrimEndingDirectorySeparator(directory));
+            return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    // The shared read's refusal in the page's words (2026-11-29, #18): a SKILL.md over the cap with its size, a gone one, else the detail.
+    private string UnreadableReason(Skill skill, SkillCatalog.ReadResult failed)
+    {
+        switch (failed.Outcome)
+        {
+            case SkillCatalog.ReadOutcome.TooBig:
+                try
+                {
+                    return SkillInstallText.SkillMdTooBigRefusal(new FileInfo(skill.FilePath).Length, ProjectSkillTrust.MaxSkillFileBytes);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return ex.Message;
+                }
+
+            case SkillCatalog.ReadOutcome.Missing:
+                return MissingError(skill.Name);
+            default:
+                return failed.Detail.Length > 0 ? failed.Detail : CustomCommandText.UnreadSkillFrontmatter;
+        }
     }
 
     // The command's name: the proposal when the folder takes it, else typed in the row, prefilled, until one is taken or Esc (null).

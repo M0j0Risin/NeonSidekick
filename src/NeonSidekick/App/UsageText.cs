@@ -307,6 +307,9 @@ public static partial class UsageText
     /// </summary>
     public const string AutomataTabTitle = "Automata";
 
+    /// <summary>A part's heading on the Automata tab without the pane (2026-11-29, the review of 48472034's #34): <c>Automata › Memory</c>.</summary>
+    public static string AutomataPartTitle(string title) => AutomataTabTitle + " › " + title;
+
     /// <summary>The word <c>/usage automata</c> takes (2026-11-28): the Automata tab on its first sub-tab. Pinned.</summary>
     public const string AutomataWord = "automata";
 
@@ -548,8 +551,11 @@ public static partial class UsageText
     /// <see cref="Assistant.LastSentFrame"/>, <see cref="Assistant.LastSentEstimate"/>), clamped to <see cref="MinScale"/>–<see cref="MaxScale"/>.
     /// When the scaled estimate now is within <see cref="MatchShare"/> of the count (the reply's own output counted on both sides), nothing
     /// changed since: the pieces are scaled to add up to the count exactly. Unchanged with no count, the previous model's, or no basis.
+    /// <paramref name="thinkingGap"/> (2026-11-29, the review's #3) is the last turn's thinking the count holds but the estimate leaves
+    /// out, the next request not sending it back: added to the scaled estimate for the match alone, so a thinking model's headline still
+    /// shows the server's count when only that differs.
     /// </summary>
-    public static ContextFacts Calibrated(ContextFacts facts, long input, long? basis)
+    public static ContextFacts Calibrated(ContextFacts facts, long input, long? basis, long thinkingGap = 0)
     {
         ArgumentNullException.ThrowIfNull(facts);
         if (facts.LastCounted <= 0 || facts.PreviousModel || input <= 0 || basis is not > 0 || facts.Estimate <= 0)
@@ -559,7 +565,8 @@ public static partial class UsageText
 
         double scale = Math.Clamp((double)input / basis.Value, MinScale, MaxScale);
         long shown = (long)Math.Round(facts.Estimate * scale);
-        bool matches = Math.Abs(shown - facts.LastCounted) <= facts.LastCounted * MatchShare;
+        long gap = (long)Math.Round(Math.Max(0, thinkingGap) * scale);
+        bool matches = Math.Abs(shown + gap - facts.LastCounted) <= facts.LastCounted * MatchShare;
         return facts with { Scale = matches ? (double)facts.LastCounted / facts.Estimate : scale, Calibrated = true, CountMatches = matches };
     }
 
@@ -635,7 +642,10 @@ public static partial class UsageText
             {
                 bool toolOff = tool.Off || off;
                 long own = S(tool.Tokens);
-                rows.Add(new(ToolLabel(group, tool.Name), Approx(own), toolOff ? GroupOff : Share(own) ?? "", ContextPiece.Tools, Sub: true, Tokens: own, Off: toolOff, Group: group)
+                // Its note by its own state (2026-11-29, the review's #30): a tool on under an off group reads on, dimmed with the group,
+                // never a share of a context it isn't sent in.
+                string toolNote = tool.Off ? GroupOff : off ? ToolsText.State(true) : Share(own) ?? "";
+                rows.Add(new(ToolLabel(group, tool.Name), Approx(own), toolNote, ContextPiece.Tools, Sub: true, Tokens: own, Off: toolOff, Group: group)
                 {
                     Kind = ContextRowKind.Tool,
                     Depth = depth + 1,
@@ -658,7 +668,7 @@ public static partial class UsageText
         {
             bool offOpen = facts.Expanded.Contains(OffLabel);
             int stillOff = facts.OffGroups.Count(o => facts.Groups.All(g => g.Label != o.Label));
-            rows.Add(new(OffLabel, "", Plural(stillOff, "group", "groups"), ContextPiece.Tools, Sub: true, Off: true)
+            rows.Add(new(OffLabel, "", stillOff == 0 ? OffAllOn : Plural(stillOff, "group", "groups"), ContextPiece.Tools, Sub: true, Off: true)
             {
                 Kind = ContextRowKind.OffGroups,
                 Depth = 1,
@@ -669,9 +679,10 @@ public static partial class UsageText
             {
                 foreach (var entry in Ordered(facts.OffGroups, o => o.Label, o => o.Tokens, order?.Off))
                 {
-                    // Turned on during the visit: undimmed in place, its live figure, share and tools.
+                    // Turned on during the visit: undimmed in place, its live figure, share and tools, with the entry's flags (2026-11-29, the
+                    // review's #2), so a second Space turns off what the first turned on.
                     var live = facts.Groups.FirstOrDefault(g => g.Label == entry.Label);
-                    GroupRows(live ?? entry, off: live is null, 2, underOff: true);
+                    GroupRows(live is { } l ? l with { AllToolsOff = entry.AllToolsOff, SwitchOff = entry.SwitchOff } : entry, off: live is null, 2, underOff: true);
                 }
             }
         }
@@ -781,6 +792,9 @@ public static partial class UsageText
 
     /// <summary>An Off group's note when its switch is on but every tool is switched off in /tools (2026-11-28). Pinned.</summary>
     public const string AllToolsOffNote = "all tools off";
+
+    /// <summary>The Off row's note once every group under it is back on (2026-11-29, the review's #33), not "0 groups". Pinned.</summary>
+    public const string OffAllOn = "all on";
 
     /// <summary>
     /// A row's label as the pane draws it (2026-11-28): a top row's label (an openable one's mark after it, <c>System prompt ▸</c>); a row under
@@ -1195,7 +1209,9 @@ public static partial class UsageText
         var runs = new List<List<T>>(scopes.Count);
         foreach (var scope in scopes)
         {
-            if (runs.Count > 0 && figures(runs[^1][0]) == figures(scope))
+            // A scope with nothing in it never joins or takes a neighbor (2026-11-29, the review of 48472034's #26): two empty columns after
+            // /clear are two columns, each under its own heading.
+            if (runs.Count > 0 && figures(scope) is { Length: > 0 } key && figures(runs[^1][0]) == key)
             {
                 runs[^1].Add(scope);
             }
@@ -1262,6 +1278,18 @@ public sealed record ContextToolGroup(string Label, int Tools, long Tokens, Sett
 
     /// <summary>Listed when the visit began, every tool switched off since (2026-11-28): kept in place at 0, dimmed, its tools still open.</summary>
     public bool Emptied { get; init; }
+
+    /// <summary>
+    /// Listed under Off with <see cref="AllToolsOff"/> because its own switch is off too (2026-11-29, the review of 48472034's #61, the
+    /// user's call D3): one Space turns on the switch and its tools together, and Space again switches both back off.
+    /// </summary>
+    public bool SwitchOff { get; init; }
+
+    /// <summary>
+    /// Offered only by a mode (2026-11-29, the review's #13): the Ralph, audit, project-notes and plan groups, which /tools doesn't list and
+    /// no switch turns off; Space says so (<see cref="UsageText.NoSwitchHereNotice"/>).
+    /// </summary>
+    public bool ModeOnly { get; init; }
 }
 
 /// <summary>

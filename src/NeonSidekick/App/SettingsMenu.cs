@@ -11396,6 +11396,13 @@ internal sealed partial class SettingsMenu
         WarnIfOverridden(field);
     }
 
+    /// <summary>
+    /// What overrides <paramref name="field"/> this launch while the saved value wouldn't be in force (<see cref="OverrideHolds"/>), else null
+    /// (2026-11-29, the review of 48472034's #52): /usage refuses a Space flip there, since the row would show a change the launch doesn't make.
+    /// </summary>
+    internal string? OverriddenNow(SettingsField field) =>
+        _overriddenBy(field) is { } by && OverrideHolds(field, _settings.Current) ? by : null;
+
     /// <summary>The override reminder, when the saved value of <paramref name="field"/> will not be the one in force (a save's, and the policy buttons' lit press and declined yolo, 2026-11-21).</summary>
     private void WarnIfOverridden(SettingsField field)
     {

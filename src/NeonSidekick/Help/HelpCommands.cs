@@ -20,6 +20,22 @@ public sealed record CommandHelp(string Command, IReadOnlyList<CommandForm> Form
 /// </summary>
 public static class HelpCommands
 {
+    /// <summary>
+    /// A convert's delete as the help says it (2026-11-29, the review of 48472034's #15, a safety fact): to the bin while the setting is on, else
+    /// for good, and a drive with no bin asks again. <paramref name="mac"/> names the Trash and its row.
+    /// </summary>
+    private static string ConvertDeletes(string what, bool mac) =>
+        mac ? $"a convert deletes {what} after a yes: to the Trash while *File deletes to Trash* is on, else for good; a volume with no Trash asks again"
+            : $"a convert deletes {what} after a yes: to the Recycle bin while *File deletes to Recycle bin* is on, else for good; a drive with no bin asks again";
+
+    /// <summary>The <c>/commands</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
+    internal static string CommandsForm(bool mac) =>
+        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. Works while a reply runs.";
+
+    /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
+    internal static string SkillsForm(bool mac) =>
+        "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (" + ConvertDeletes("the skill", mac) + "; one installed with `/skills add` is only cloned), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model, a reflection or an update until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes.";
+
     /// <summary>The forms as written here, every system's but where <see cref="HelpMac.Forms"/> has a Mac text.</summary>
     internal static readonly IReadOnlyList<CommandHelp> AsWritten =
     [
@@ -60,7 +76,7 @@ public static class HelpCommands
         new("/bench",
         [
             new("/bench [<id>|reasoning|structured|long|all]", "Run benchmark tests against the connected model and save the results: one test by its id, a group (`reasoning`, `structured`, or `long` for the needle and multi-hop tests; saturation is in none) or `all`. A run ends with a table by group, its time and what changed since the model's last run at the same reasoning level. `/usage bench` shows the saved runs. Alone, it lists the tests with their last verdicts at the current reasoning level. The ids are `grid`, `rule`, `mind`, `sycophancy`, `json`, `state`, `needle`, `multihop` and `saturation`."),
-            new("/bench forget all|last|<model> [<level>]", "Delete saved runs: all of them, the newest, or one model's runs, at one level when it's given (`-` is the level for runs saved without one). It asks first, except headless. Del on `/usage bench`'s rows does the same."),
+            new("/bench forget all|last|<model> [<level>]", "Delete saved runs: all of them, the newest, or one model's runs, at one level when it's given (`-` is the level for runs saved without one). A model's name may hold spaces; a model named `all` or `last` is reached with a level. It asks first, except headless. Del on `/usage bench`'s rows does the same."),
         ]),
         new("/botchat",
         [
@@ -133,7 +149,7 @@ public static class HelpCommands
         ]),
         new("/commands",
         [
-            new("/commands", "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill and delete (a convert sends the file to the bin, after a yes). Type to filter. Works while a reply runs."),
+            new("/commands", CommandsForm(mac: false)),
             new("/commands new <name> [--global]", "Write a new command from the template into the profile's `commands` folder (`--global`: the home's, every profile's) and open it in your editor. A built-in's name, or one the folder has, is refused."),
             new("/commands save <name> [--global]", "Save the last message you typed in this conversation as a command, its pictures left out; `/<name>` then sends it again. A custom command's or the app's own message is refused: copy that command on `/commands` instead. During a reply, it saves the message that reply answers, at once."),
         ]),
@@ -518,7 +534,7 @@ public static class HelpCommands
         ]),
         new("/skills",
         [
-            new("/skills", "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (a convert sends the skill to the bin; one installed with `/skills add` is only cloned), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model, a reflection or an update until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes."),
+            new("/skills", SkillsForm(mac: false)),
             new("/skills add <source> [--global|--profile]", "Install an Agent Skill from the web after a preview: search words, `owner/repo[/skill]`, a GitHub URL (the repository, a `/tree/…` folder or a `SKILL.md`) or a `.zip` URL. A pane asks where it goes (the cursor on Cancel); `--global` and the global choice only while *Global skills* is on. Refused while a reply runs."),
             new("/skills purge list|commit <age>", "List the skills unused for that long (`list`; `30` days, `12h`, `90m`), deleting nothing, or delete them, folder and record, after a yes that lists them (`commit`)."),
         ]),

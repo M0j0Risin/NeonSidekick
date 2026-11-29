@@ -22,13 +22,13 @@ public class UsageMemoryTests
 
     /// <summary>The facts as the screen builds them: the prompt's <c>Memories</c> the store's snapshot for <see cref="Here"/>.</summary>
     private static MemoryTabFacts Facts(IReadOnlyList<MemoryEntry> entries, bool memory = true, bool tools = true, bool recall = true,
-        bool save = true, bool savingHeld = false, bool initPass = false)
+        bool save = true, bool savingHeld = false, bool initPass = false, bool opener = true)
     {
         var sent = entries.Where(e => !e.Disabled && (e.Folder is null || NeonSidekick.Files.FolderMatch.Same(e.Folder, Here)))
             .Select(e => e.Folder is null ? e.Text : e.Text + MemoryPrompt.FolderOnlyMark).ToList();
         var prompt = new SystemPromptFacts(null, null, null, memory, memory ? sent : [], false, false, tools,
             DisabledTools: recall ? null : ToolsText.DisabledSet([RecallMemoryTool.ToolName]), MemorySave: save);
-        return new MemoryTabFacts(entries, Here, prompt, savingHeld, initPass);
+        return new MemoryTabFacts(entries, Here, prompt, savingHeld, initPass, opener);
     }
 
     private static List<string> Lines(MemoryTabFacts facts) => SystemPromptSummary.MemoryLines(facts).ToList();
@@ -72,6 +72,23 @@ public class UsageMemoryTests
         Assert.EndsWith("~" + (directive + list) + " tokens (directive ~" + directive + " · list ~" + list + ", in History)", note, StringComparison.Ordinal);
         Assert.Contains("  " + SystemPromptSummary.MemoryRidesRecall, Lines(facts));
         Assert.Contains("  " + MemoryPrompt.Directive, Lines(facts));
+    }
+
+    /// <summary>
+    /// Recall on but no opening call (2026-11-29, the review of 48472034's #42: memory came on after the first message): the list is reached
+    /// only by calling recall_memory, and the heading has no "list … in History" figure.
+    /// </summary>
+    [Fact]
+    public void RecallOn_NoOpener_TheListIsReachedByTheToolAlone()
+    {
+        var facts = Facts(Mixed, opener: false);
+        long directive = MemoryPrompt.Section(facts.Prompt.Memories, tools: true, save: true).Length / NeonSidekick.Llm.ConversationCompactor.CharsPerToken;
+        string note = SystemPromptSummary.MemoryHeadingNote(facts);
+
+        Assert.EndsWith(" · ~" + directive + " tokens", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("in History", note, StringComparison.Ordinal);
+        Assert.Contains("  " + SystemPromptSummary.MemoryRecallOnly, Lines(facts));
+        Assert.DoesNotContain("  " + SystemPromptSummary.MemoryRidesRecall, Lines(facts));
     }
 
     /// <summary>With recall_memory off the list is in the prompt: one figure, the section's, and the tool-free directive.</summary>

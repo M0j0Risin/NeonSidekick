@@ -43,6 +43,12 @@ internal sealed partial class CustomCommandsMenu
     /// <summary>The list's hint (≤119 cells). Pinned.</summary>
     public const string Keys = "Enter = use, move, copy, rename, edit, convert, clone, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // convert, clone since 2026-11-28
 
+    /// <summary>The hint without the skill seams (2026-11-29, the review of 48472034's #10): no convert or clone is offered then.</summary>
+    public const string KeysNoSkills = "Enter = use, move, copy, rename, edit, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+
+    // The hint the page shows: convert and clone only when they are offered.
+    private static string KeysFor(bool skills) => skills ? Keys : KeysNoSkills;
+
     /// <summary>The sub-tabs' titles: all, profile, global.</summary>
     public static readonly IReadOnlyList<string> SubTitles = [SkillsText.AllSubTitle, CustomCommandText.ScopeName(CustomCommandScope.Profile), CustomCommandText.ScopeName(CustomCommandScope.Global)];
 
@@ -191,9 +197,9 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>
     /// The page over the three sub-tabs, <paramref name="sub"/> on show, and each sub-tab's rows (2026-10-31, review P5-8: the pick built them
-    /// again), indexed by sub-tab. Pure.
+    /// again), indexed by sub-tab. Pure. <paramref name="skills"/> (2026-11-29, #10): convert and clone are offered, so the hint names them.
     /// </summary>
-    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub)
+    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true)
     {
         ArgumentNullException.ThrowIfNull(scan);
         var built = Enumerable.Range(0, SubTitles.Count).Select(i => Rows(scan, filter, ScopeOf(i))).ToList();
@@ -205,14 +211,14 @@ internal sealed partial class CustomCommandsMenu
             return new MenuTab(SubTitles[i], rows.Select(r => r.Markup).ToList())
             {
                 Headings = Enumerable.Range(0, rows.Count).Where(r => rows[r].Heading).ToHashSet(),
-                Hint = MenuFilter.Hint(Keys, filter),
+                Hint = MenuFilter.Hint(KeysFor(skills), filter),
                 Filter = filter,
                 Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Kind == CommandsRowKind.Command), total),
                 Footer = r => r >= 0 && r < rows.Count ? Footer(rows[r], scan.Note) : null,
             };
         }).ToList();
         var tab = new MenuTab(CustomCommandText.Label, []) { SubTabs = subTabs, Sub = Math.Clamp(sub, 0, subTabs.Count - 1) };
-        var page = MenuPage.Tabbed(CustomCommandText.Title, [tab], 0, Keys) with
+        var page = MenuPage.Tabbed(CustomCommandText.Title, [tab], 0, KeysFor(skills)) with
         {
             // The sub-tabs' own bands; the page's turns the band on.
             Footer = (_, _) => null,
@@ -244,7 +250,7 @@ internal sealed partial class CustomCommandsMenu
         {
             while (true)
             {
-                var (page, built) = Page(scan, filter, sub);
+                var (page, built) = Page(scan, filter, sub, _skillRoots is not null);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;

@@ -798,6 +798,14 @@ public sealed class ConversationHistory
         AddSkillsFrom(message);   // this message alone (2026-10-13, the code review): no walk of the whole history per tool call
     }
 
+    /// <summary>Whether a tool result carrying <paramref name="callId"/> is held (2026-11-29, the review of 48472034's #42: the opening recall's).</summary>
+    public bool HoldsToolResult(string callId)
+    {
+        ArgumentNullException.ThrowIfNull(callId);
+        return _messages.Any(m => m.Role == ChatRole.Tool
+            && m.Contents.Any(c => c is FunctionResultContent found && string.Equals(found.CallId, callId, StringComparison.Ordinal)));
+    }
+
     /// <summary>
     /// The one in-place edit of the transcript: replaces the text of the tool result carrying
     /// <paramref name="callId"/>, for a seeded result that must stay current (the working

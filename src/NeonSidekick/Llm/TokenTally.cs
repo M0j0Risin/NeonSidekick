@@ -282,6 +282,20 @@ public sealed class TokenTally
         }
     }
 
+    /// <summary>
+    /// A side request beside the conversation (2026-11-29, the review of 48472034's #23: the Ralph loop's reviewer): billed to the
+    /// conversation and the session like any other, but the last request and the last reply are <b>not</b> touched, so the status bar,
+    /// the auto-compact, the Context tab's scale, the last reply's speed and the records keep reading the conversation's own request.
+    /// </summary>
+    public void AddReview(TokenUsage usage)
+    {
+        lock (_gate)
+        {
+            _conversation += usage;
+            _session += usage;
+        }
+    }
+
     /// <summary>What the skill-learning reflections cost since launch; zero until one ran.</summary>
     public TokenUsage Learning { get { lock (_gate) { return _learning; } } }
 

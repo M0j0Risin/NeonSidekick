@@ -1735,6 +1735,58 @@ public class InfoPaneTests : IDisposable
         Assert.Contains("alpha", Output, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A host's reopen (2026-11-29, the review of 48472034's #57): with keepSubTabs a group comes back on the sub-tab it showed last; a fresh
+    /// show starts it on its first.
+    /// </summary>
+    [Fact]
+    public async Task AReopen_KeepsAGroupsSubTab_AFreshShowDoesNot()
+    {
+        using var pane = Pane();
+        _console.Profile.Width = 60;
+        pane.Show();
+        var info = new InfoPane(pane, Source());
+        _console.Input.PushKey(Keys.Escape);
+        await info.ShowAsync(InfoPane.Title, GroupedTabs(), 2, CancellationToken.None);   // on B
+
+        _console.Input.PushKey(Keys.Tab);
+        _console.Input.PushKey(Keys.Escape);
+        await info.ShowAsync(InfoPane.Title, GroupedTabs(), 0, CancellationToken.None, keepSubTabs: true);
+        Assert.Equal(2, info.LastTab);   // One → Two, on B as it was left
+
+        _console.Input.PushKey(Keys.Tab);
+        _console.Input.PushKey(Keys.Escape);
+        await info.ShowAsync(InfoPane.Title, GroupedTabs(), 0, CancellationToken.None);
+        Assert.Equal(1, info.LastTab);   // a fresh show: Two on A
+    }
+
+    /// <summary>An ignored key (2026-11-29, the review's #45) builds nothing again; a stay rebuilds the content.</summary>
+    [Fact]
+    public async Task AStopsResult_Ignored_RebuildsNothing()
+    {
+        async Task<int> BuildsAfterSpace(InfoStopResult result)
+        {
+            _console.Profile.Width = 140;
+            var (pane, input, keys) = ClickablePane(cursorTop: 100);
+            using var _ = pane;
+            pane.Show();
+            input.Push(Keys.Char(' '), Keys.Char(' '), Keys.Char(' '), Keys.Escape);
+            int builds = 0;
+            var tab = new InfoTab("Rows", () => { builds++; return new Text("  head\n  row1\n  row2\n  tail"); })
+            {
+                Stops = () => [1, 2],
+                StopKey = (stop, key) => Task.FromResult(result),
+            };
+
+            await new InfoPane(pane, keys).ShowAsync("/usage", [tab], 0, CancellationToken.None);
+            return builds;
+        }
+
+        int ignored = await BuildsAfterSpace(InfoStopResult.Ignored);
+        int stayed = await BuildsAfterSpace(InfoStopResult.Stay);
+        Assert.True(ignored < stayed, $"ignored {ignored}, stayed {stayed}");
+    }
+
     /// <summary>A pane without groups keeps leaf = tab (2026-11-28): every other info pane is unchanged.</summary>
     [Fact]
     public async Task NoGroups_TheLeafIsTheTab()

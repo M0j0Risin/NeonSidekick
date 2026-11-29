@@ -756,6 +756,27 @@ public class UsageTextTests
         Assert.Equal(3, UsageText.Lines(cleared).Count(l => l.StartsWith("Tokens — ", StringComparison.Ordinal)));
     }
 
+    /// <summary>
+    /// Right after /clear, a new turn before its first report (2026-11-29, the review of 48472034's #26): the last reply and the conversation
+    /// are both empty, yet each keeps its own column and heading, never one joined heading.
+    /// </summary>
+    [Fact]
+    public void TheTokens_TwoEmptyScopes_NeverMerge()
+    {
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+        tally.ResetConversation();
+        tally.BeginTurn();
+
+        string[] lines = Tab(tally);
+        string heads = lines[Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100)) + 1];
+        Assert.DoesNotContain(UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn]), heads, StringComparison.Ordinal);
+        Assert.Contains(UsageText.LastReplyColumn, heads, StringComparison.Ordinal);
+        Assert.Contains(UsageText.ConversationColumn, heads, StringComparison.Ordinal);
+    }
+
     /// <summary>The Cache row: gone when both figures are 0 (llama-server reports 0, not nothing), shown at any figure.</summary>
     [Fact]
     public void TheCacheRow_IsHiddenAtZeros_AndShownAtAnyFigure()

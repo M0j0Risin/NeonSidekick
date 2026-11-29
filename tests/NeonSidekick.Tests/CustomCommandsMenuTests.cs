@@ -92,5 +92,8 @@ public class CustomCommandsMenuTests
     {
         Assert.True(TextCells.Width(MenuFilter.Hint(CustomCommandsMenu.Keys, "x")) <= 119);
         Assert.True(TextCells.Width(CustomCommandsMenu.Keys) <= 119);
+        Assert.True(TextCells.Width(MenuFilter.Hint(CustomCommandsMenu.KeysNoSkills, "x")) <= 119);
+        Assert.DoesNotContain("convert", CustomCommandsMenu.KeysNoSkills, StringComparison.Ordinal);   // 2026-11-29, #10: not offered without the skill seams
+        Assert.DoesNotContain("convert", CustomCommandsMenu.Page(new CustomCommandScan([], [], []), "", 0, skills: false).Page.Tabs![0].SubTabs![0].Hint!, StringComparison.Ordinal);
     }
 }

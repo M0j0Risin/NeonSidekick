@@ -896,6 +896,22 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("keeping 1.5", Output);
     }
 
+    /// <summary>
+    /// What /usage asks before a Space flip (2026-11-29, the review of 48472034's #52): the overriding flag or variable while it holds, else
+    /// null; the embedded switch turned on is the one the override forces, so it holds nothing back.
+    /// </summary>
+    [Fact]
+    public void OverriddenNow_NamesTheOverride_WhileItHolds()
+    {
+        Assert.Null(_menu.OverriddenNow(SettingsField.FileTools));
+        _overrides[SettingsField.FileTools] = "--no-files";
+        Assert.Equal("--no-files", _menu.OverriddenNow(SettingsField.FileTools));
+
+        _overrides[SettingsField.EmbeddedLlmServer] = "--url";
+        _settings.Update(d => d.EmbeddedLlmServer = true);
+        Assert.Null(_menu.OverriddenNow(SettingsField.EmbeddedLlmServer));
+    }
+
     [Fact]
     public async Task OverriddenField_IsLabelled_AndSavingWarns()
     {

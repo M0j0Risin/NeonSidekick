@@ -679,6 +679,12 @@ public sealed class BenchTests : IDisposable
         Assert.True(BenchText.IsForgetWord("Forget qwen") && BenchText.IsForgetWord("forget") && !BenchText.IsForgetWord("forgetful"));
         Assert.Equal("qwen low", BenchText.ForgetRest("forget  qwen low "));
         Assert.False(BenchText.IsLevelWord("max"));   // there is no max (review 2, pass 4)
+
+        // A model whose name holds spaces (2026-11-29, the review of 48472034's #9): the last word the level, the rest the model.
+        var spaced = new List<BenchRun> { At("my model", "low", t0), At("my model", "high", t0.AddHours(1)), At("all", "low", t0.AddHours(2)) };
+        Assert.Equal("low", Assert.Single(BenchText.ForgetMatches("my model low", spaced)).Reasoning);
+        Assert.Equal(2, BenchText.ForgetMatches("my model", spaced).Count);
+        Assert.Equal("all", Assert.Single(BenchText.ForgetMatches("all low", spaced)).Model);   // a model named all, reached with its level
     }
 
     [Fact]

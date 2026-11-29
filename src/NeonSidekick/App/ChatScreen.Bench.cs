@@ -78,59 +78,67 @@ internal sealed partial class ChatScreen
 
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
         bool live = _pane.Enabled;
-        _benchRunning = true;   // the Bench tab's deletes wait (2026-11-28)
-        using var testCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var stop = new CancellationTokenSource();
-        using var killScope = BeginKillScope(testCts);
-        // The reply's watch (2026-09-30, UnderWatchAsync's shape; StartReplyWatch's since 2026-10-01): a line typed or a glyph's word goes through the mid-turn policy.
-        var watcher = StartReplyWatch(testCts, stop.Token, cancellationToken);
+        // The Bench tab's deletes wait until the run is saved (2026-11-28; 2026-11-29, the review of 48472034's #4 and #48: through the
+        // turn's end, whose hand-over may run a pane, and the append, not only the tests): a count, so nothing nested clears the guard.
+        Interlocked.Increment(ref _benchRuns);
         try
         {
-            await _transcript.WithSpinnerAsync(BenchText.Label(1, tests.Count, tests[0]), setLabel => BenchRunner.RunAsync(
-                assistant, tests, context, claudeApi, _time,
-                (index, count, test) => setLabel(BenchText.Label(index, count, test)),
-                result =>
-                {
-                    run.Results.Add(result);
-                    if (live)
+            using var testCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var stop = new CancellationTokenSource();
+            using var killScope = BeginKillScope(testCts);
+            // The reply's watch (2026-09-30, UnderWatchAsync's shape; StartReplyWatch's since 2026-10-01): a line typed or a glyph's word goes through the mid-turn policy.
+            var watcher = StartReplyWatch(testCts, stop.Token, cancellationToken);
+            try
+            {
+                await _transcript.WithSpinnerAsync(BenchText.Label(1, tests.Count, tests[0]), setLabel => BenchRunner.RunAsync(
+                    assistant, tests, context, claudeApi, _time,
+                    (index, count, test) => setLabel(BenchText.Label(index, count, test)),
+                    result =>
                     {
-                        WriteTestResult(result);
-                    }
-                },
-                testCts.Token)).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (testCts.IsCancellationRequested)
-        {
-            run.Cancelled = true;
+                        run.Results.Add(result);
+                        if (live)
+                        {
+                            WriteTestResult(result);
+                        }
+                    },
+                    testCts.Token)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (testCts.IsCancellationRequested)
+            {
+                run.Cancelled = true;
+            }
+            finally
+            {
+                stop.Cancel();
+                await watcher.ConfigureAwait(false);
+                await EndTurnAsync(closePane: testCts.IsCancellationRequested, cancellationToken, run: true).ConfigureAwait(false);
+            }
+
+            if (!live)
+            {
+                foreach (var result in run.Results)
+                {
+                    WriteTestResult(result);
+                }
+            }
+
+            if (run.Cancelled)
+            {
+                _transcript.Notice(BenchText.Cancelled(run.Results.Count, tests.Count));
+            }
+
+            if (run.Results.Count > 0)
+            {
+                WriteMarkdownReply(BenchText.Summary(run, history.Previous(run)));   // read before the append, so never this run
+                if (!history.Append(run))
+                {
+                    _transcript.Warning(BenchText.NotSaved);
+                }
+            }
         }
         finally
         {
-            _benchRunning = false;
-            stop.Cancel();
-            await watcher.ConfigureAwait(false);
-            await EndTurnAsync(closePane: testCts.IsCancellationRequested, cancellationToken, run: true).ConfigureAwait(false);
-        }
-
-        if (!live)
-        {
-            foreach (var result in run.Results)
-            {
-                WriteTestResult(result);
-            }
-        }
-
-        if (run.Cancelled)
-        {
-            _transcript.Notice(BenchText.Cancelled(run.Results.Count, tests.Count));
-        }
-
-        if (run.Results.Count > 0)
-        {
-            WriteMarkdownReply(BenchText.Summary(run, history.Previous(run)));   // read before the append, so never this run
-            if (!history.Append(run))
-            {
-                _transcript.Warning(BenchText.NotSaved);
-            }
+            Interlocked.Decrement(ref _benchRuns);
         }
 
         DiagnosticLog.Info(BenchText.LogCategory, $"/bench {args}: {run.Passed}/{run.Counted} passed on {run.Model}{(run.Cancelled ? ", canceled" : "")}.");

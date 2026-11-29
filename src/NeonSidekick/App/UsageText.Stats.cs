@@ -68,6 +68,18 @@ public static partial class UsageText
     /// <summary>Space on a group with no switch of its own: <c>Clock has no switch of its own; see /tools</c> (or <c>/mcp</c>, for mcp_read's; reworded 2026-11-28).</summary>
     public static string NoSwitchNotice(string group, string where) => group + " has no switch of its own; see " + where;
 
+    /// <summary>
+    /// Space on a group a mode alone offers, or on one of its tools (2026-11-29, the review of 48472034's #13): <c>Ralph is offered while the
+    /// loop runs; it has no switch</c>. <paramref name="mode"/> is one of the mode words below.
+    /// </summary>
+    public static string NoSwitchHereNotice(string name, string mode) => name + " is offered while " + mode + " runs; it has no switch";
+
+    /// <summary>The modes that offer a group of their own (<see cref="NoSwitchHereNotice"/>). Pinned.</summary>
+    public const string PlanModeWord = "plan mode";
+    public const string RalphModeWord = "the loop";
+    public const string AuditModeWord = "the audit";
+    public const string ProjectInitModeWord = "/project-init";
+
     /// <summary>History's Enter (2026-11-27): the question before <c>/compact</c>.</summary>
     public const string CompactQuestion = "Compact the conversation now?";
 
@@ -751,8 +763,8 @@ public static partial class UsageText
     }
 
     /// <summary>
-    /// The records as plain lines (2026-11-27, no pane): <c>fastest reply: 187 tok/s · reply 3 (Qwen ever 187 tok/s · any model 412 tok/s · Qwen-4B)</c>;
-    /// the all-time parts only with saved figures. None with nothing to show.
+    /// The records as plain lines (2026-11-27, no pane): <c>fastest reply: 187 tok/s · reply 3 (this model 187 tok/s · any model 412 tok/s · Qwen-4B)</c>
+    /// (the column words since Item #2 of the /usage cleanup, the user's call); the all-time parts only with saved figures. None with nothing to show.
     /// </summary>
     public static IReadOnlyList<string> RecordLines(IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model)
     {

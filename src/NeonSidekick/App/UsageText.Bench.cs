@@ -116,13 +116,18 @@ public static partial class UsageText
         var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
+        // Each row rendered once, a running count kept (2026-11-29, the review of 48472034's #28: the rows before every stop were rendered
+        // again for each). A row alone draws the lines it draws among the others, a blank one included.
+        int drawn = 0;
         for (int i = 0; i < rows.Count; i++)
         {
             if (rows[i].Stop is { } stop)
             {
-                stops.Add(i == 0 ? 0 : lines(new Rows(shown.Take(i))));
+                stops.Add(drawn);
                 targets.Add(stop);
             }
+
+            drawn += lines(shown[i]);
         }
 
         return new BenchLayoutResult(new Rows(shown), stops, targets);

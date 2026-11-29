@@ -435,7 +435,7 @@ public static class BenchText
     }
 
     /// <summary>The forms, for a bare <c>/bench forget</c>. Pinned.</summary>
-    public const string ForgetHelp = "Usage: /bench forget all | last | <model> [<level>] — a level is none, low, medium, high, xhigh, default, or - for runs saved without one";
+    public const string ForgetHelp = "Usage: /bench forget all | last | <model> [<level>] — a level is none, low, medium, high, xhigh, default, or - for runs saved without one; a model named all or last needs its level";
 
     /// <summary>Whether <paramref name="word"/> is a level a run is saved with: a reasoning level, <see cref="ReasoningDefault"/>, or the no-level word (<c>-</c> or <c>—</c>).</summary>
     public static bool IsLevelWord(string word) =>
@@ -445,8 +445,8 @@ public static class BenchText
 
     /// <summary>
     /// What <c>/bench forget &lt;words&gt;</c> picks over <paramref name="runs"/> (oldest first), pure: <c>all</c>, <c>last</c> (the newest), or a
-    /// model's runs, at one level when the last of two words is a level word (<see cref="IsLevelWord"/>; model ids hold no spaces), at every
-    /// level otherwise. The runs it would delete; empty for a miss.
+    /// model's runs, at one level when the last of two words or more is a level word (<see cref="IsLevelWord"/>; the words before it the model,
+    /// which may hold spaces, 2026-11-29, the review of 48472034's #9), at every level otherwise. The runs it would delete; empty for a miss.
     /// </summary>
     public static IReadOnlyList<BenchRun> ForgetMatches(string words, IReadOnlyList<BenchRun> runs)
     {
@@ -474,14 +474,15 @@ public static class BenchText
     /// <summary>A model form's model and level: the level null for <see cref="NoLevelWord"/>, <c>anyLevel</c> when none was given.</summary>
     internal static (string Model, string? Level, bool AnyLevel) ForgetTarget(string text)
     {
-        string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 2 && IsLevelWord(words[1]))
+        string trimmed = text.Trim();
+        int last = trimmed.LastIndexOf(' ');
+        if (last > 0 && trimmed[(last + 1)..] is var word && IsLevelWord(word))
         {
-            string? level = words[1] is NoLevelWord or "—" ? null : words[1];
-            return (words[0], level, false);
+            string? level = word is NoLevelWord or "—" ? null : word;
+            return (trimmed[..last].TrimEnd(), level, false);
         }
 
-        return (text, null, true);
+        return (trimmed, null, true);
     }
 
     /// <summary>Whether a forget's words are <see cref="ForgetAllWord"/>: its line says "all".</summary>
@@ -557,6 +558,9 @@ public static class BenchText
 
     /// <summary>A forget with nothing saved (or an unreadable file, read as none). Pinned.</summary>
     public const string NoneSaved = "No saved bench runs.";
+
+    /// <summary>A Bench tab delete whose runs went since the tab was drawn (2026-11-29, the review of 48472034's #16): nothing to delete. Pinned.</summary>
+    public const string AlreadyGone = "Those runs are already gone.";
 
     /// <summary>A delete whose write failed: the file is as it was.</summary>
     public static string DeleteFailed(string? reason) => "Couldn't delete the bench runs: " + (string.IsNullOrWhiteSpace(reason) ? "see the log" : reason.TrimEnd('.')) + ".";

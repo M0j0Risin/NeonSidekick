@@ -25,6 +25,11 @@ internal sealed partial class CustomCommandsMenu
     /// on the caption, the skill written and recorded, and on a convert the command's file through the bin. A delete refused after a good write says
     /// so and keeps both. True when the commands may have changed.
     /// </summary>
+    /// <remarks>
+    /// Since 2026-11-29 (the review of 48472034's #36, #39, #51): a file whose frontmatter didn't read is only cloned, its warning on the caption;
+    /// the bin is probed (the file's folder) off the pane's task with its reason on the caption, the delete runs off it too, and a late no-bin is
+    /// asked again before the file goes for good.
+    /// </remarks>
     private async Task<bool> ToSkillAsync(CustomCommand command, bool convert, MenuPage page, int row, ReplyRun reply, CancellationToken cancellationToken)
     {
         if (reply.Running)
@@ -58,6 +63,12 @@ internal sealed partial class CustomCommandsMenu
             return false;
         }
 
+        if (convert && source.FrontmatterWarning is not null)
+        {
+            Sink.Error(ConvertText.FrontmatterConvertError(word));
+            return false;
+        }
+
         var roots = _skillRoots!();
         var scope = SkillCommandConversion.SkillScopeOf(command.Scope);
         if (roots.Hides(scope))
@@ -83,10 +94,35 @@ internal sealed partial class CustomCommandsMenu
             notes.Add(ConvertText.CommandKeysNote(source.DroppedKeys));
         }
 
-        IRecycleBin? bin = convert ? _bin() : null;
-        if (convert && bin is null)
+        if (source.FrontmatterWarning is { } warning)
         {
-            notes.Add(ConvertText.ForGoodNote("command"));
+            notes.Add(ConvertText.FrontmatterWarningNote(warning));
+        }
+
+        // The way, decided once: the yes below is to this question. The bin judges a folder, so the file's own is probed.
+        IRecycleBin? bin = null;
+        bool noBin = false;
+        if (convert)
+        {
+            string? why = null;
+            if (_bin() is { } recycle)
+            {
+                string folder = Path.GetDirectoryName(Path.GetFullPath(command.FilePath))!;
+                if (await Task.Run(() => recycle.Probe(folder), cancellationToken).ConfigureAwait(false) is { } probed)
+                {
+                    noBin = probed.Outcome == RecycleOutcome.NoBin;
+                    why = noBin || probed.Message.Length == 0 ? FileText.RecycleNoBinHere : probed.Message;
+                }
+                else
+                {
+                    bin = recycle;
+                }
+            }
+
+            if (bin is null)
+            {
+                notes.Add(ConvertText.CommandForGoodNote(why));
+            }
         }
 
         string question = convert ? ConvertText.ConvertCommandQuestion(word, name) : ConvertText.CloneCommandQuestion(word, name);
@@ -111,14 +147,33 @@ internal sealed partial class CustomCommandsMenu
             return true;
         }
 
-        var gone = CustomCommandEditor.Delete(_roots(), command.Scope, command.FilePath, bin);
+        var commandRoots = _roots();
+        var gone = await Task.Run(() => CustomCommandEditor.Delete(commandRoots, command.Scope, command.FilePath, bin, forGoodOnNoBin: false), cancellationToken).ConfigureAwait(false);
+        if (gone.Outcome == CustomCommandEditOutcome.NoBin)
+        {
+            // No bin there after all: nothing went, and nothing is deleted for good behind the question's back.
+            if (!await ConfirmAsync(question, cancellationToken, ConvertText.CommandForGoodNote(FileText.RecycleNoBinHere)).ConfigureAwait(false))
+            {
+                Sink.Notice(ConvertText.OriginalKeptNotice(ConvertText.SkillWritten(name)) + off);
+                return true;
+            }
+
+            gone = await Task.Run(() => CustomCommandEditor.Delete(commandRoots, command.Scope, command.FilePath, bin: null), cancellationToken).ConfigureAwait(false);
+            noBin = true;
+        }
+
+        if (noBin && gone.Outcome == CustomCommandEditOutcome.Deleted)
+        {
+            gone = gone with { Way = DeleteWay.DeletedNoBin };
+        }
+
         if (gone.Outcome == CustomCommandEditOutcome.Deleted)
         {
             Sink.Notice(ConvertText.CommandConvertedNotice(word, name, scope, gone.Way) + off);
         }
         else
         {
-            Sink.Error(ConvertText.OriginalKeptError("Skill '" + name + "'", Refusal(gone)));
+            Sink.Error(ConvertText.OriginalKeptError(ConvertText.SkillWritten(name), ConvertText.CommandKeptReason(gone)));
         }
 
         return true;

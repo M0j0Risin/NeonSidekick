@@ -302,7 +302,46 @@ public partial class ChatScreenTests
 
         Assert.Contains(BenchText.DeleteRowQuestion(1, "gemma", "high"), output, StringComparison.Ordinal);
         Assert.DoesNotContain("Deleted ", output, StringComparison.Ordinal);
+        Assert.Contains(ChatScreen.KeptNotice, output, StringComparison.Ordinal);   // a No says so (2026-11-29, the review's #40)
         Assert.Equal(2, history.Runs().Count);
+    }
+
+    /// <summary>
+    /// A find erased with one Backspace too many (2026-11-29, the review of 48472034's #32): the extra Backspace, a held key's repeat, asks
+    /// nothing; the next one, after another key, is Del again.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_AFindErasedWithABackspaceTooMany_DoesNotAsk()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Char('q')), Key(Keys.Backspace), Key(Keys.Backspace), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(BenchText.DeleteRowQuestion(1, "qwen", "low"), output, StringComparison.Ordinal);
+        Assert.Single(history.Runs());
+    }
+
+    /// <summary>
+    /// After a delete the cursor comes back once (2026-11-29, the review's #53): a Tab away and back starts on the first row again, not on the
+    /// row the delete left from.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_AfterADelete_TabAwayAndBack_StartsOnTheFirstRow()
+    {
+        BenchPane();
+        SaveBenchRuns(("qwen", "low", 0), ("llama", "high", 1), ("gemma", "high", 2));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Down), Key(Keys.Delete), Key(Keys.Char('y')), Key(Keys.Enter),   // llama's row
+            Key(Keys.Tab), Key(Keys.ShiftTab), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.Deleted(1), output, StringComparison.Ordinal);
+        int last = output.LastIndexOf(InfoPane.StopPointer, StringComparison.Ordinal);
+        string line = output[last..].Split('\n')[0];
+        Assert.Contains("gemma", line, StringComparison.Ordinal);   // the first row, not qwen's, which took llama's place
+        Assert.DoesNotContain("qwen", line, StringComparison.Ordinal);
     }
 
     /// <summary>Del on a Recent runs line deletes that run alone: its row keeps the other. Stops: two grid rows, then the runs newest first.</summary>
@@ -352,6 +391,20 @@ public partial class ChatScreenTests
         Assert.Empty(history.Runs());
     }
 
+    /// <summary>Shift+Backspace is Shift+Del (2026-11-29, the review of 48472034's #47: a Mac's delete key): 🗑 delete all.</summary>
+    [Fact]
+    public async Task BenchTab_ShiftBackspace_DeletesAll()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("gemma", "high", 1));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Shift(ConsoleKey.Backspace)), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(BenchText.DeleteAllQuestion(2), output, StringComparison.Ordinal);
+        Assert.Empty(history.Runs());
+    }
+
     [Fact]
     public async Task ContextTab_HasNoDeleteAllButton()
     {
@@ -384,6 +437,7 @@ public partial class ChatScreenTests
         Assert.Contains(BenchText.DeleteRowQuestion(1, "qwen", null), output, StringComparison.Ordinal);
         Assert.Contains(BenchText.DeleteRowQuestion(1, "gemma", null, anyLevel: true), output, StringComparison.Ordinal);
         Assert.Contains(BenchText.ForgetHelp, output, StringComparison.Ordinal);
+        Assert.Contains(ChatScreen.KeptNotice, output, StringComparison.Ordinal);   // last's No (the review's #40)
         Assert.Equal([("qwen", "low"), ("llama", "none")], history.Runs().Select(r => (r.Model, r.Reasoning)));
     }
 
@@ -447,5 +501,12 @@ public partial class ChatScreenTests
         Assert.Equal(["forget gemma"], ChatScreen.BenchForgetChoices("forget g", runs).Select(c => c.Text));
         Assert.Equal(["forget qwen low", "forget qwen -"], ChatScreen.BenchForgetChoices("forget qwen ", runs).Select(c => c.Text));
         Assert.Empty(ChatScreen.BenchForgetChoices("forget qwen low ", runs));
+
+        // An empty level groups as "-" (2026-11-29, the review's #67); a model whose name holds spaces (#9) completes, then its levels.
+        List<BenchRun> more = [.. runs, new() { At = BenchT0.AddHours(3), Model = "qwen", Reasoning = "" }, new() { At = BenchT0.AddHours(4), Model = "my model", Reasoning = "medium" }];
+        Assert.Equal(["forget qwen low", "forget qwen -"], ChatScreen.BenchForgetChoices("forget qwen ", more).Select(c => c.Text));
+        Assert.Equal(["forget my model"], ChatScreen.BenchForgetChoices("forget my mo", more).Select(c => c.Text));
+        Assert.Equal(["forget my model medium"], ChatScreen.BenchForgetChoices("forget my model ", more).Select(c => c.Text));
+        Assert.Empty(ChatScreen.BenchForgetChoices("forget my model medium ", more));
     }
 }
