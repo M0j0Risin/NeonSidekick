@@ -98,6 +98,13 @@ internal sealed partial class SkillsMenu
         }
 
         var scope = SkillCommandConversion.CommandScopeOf(skill.Scope);
+        if (commandRoots.Hides(scope))
+        {
+            // A global skill makes a global command (2026-11-29): refused while Global commands is off, before the name is asked.
+            Sink.Error(ConvertText.GlobalCommandsOffError(skill.Name));
+            return false;
+        }
+
         if (await CommandNameAsync(page, row, KebabName(skill.Name), commandRoots.Of(scope), scope, cancellationToken).ConfigureAwait(false) is not { } name)
         {
             return false;

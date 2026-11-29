@@ -1158,6 +1158,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.ProjectSkills,   // 2026-11-23, a repo's own skills once trusted
                 SettingsField.AskRepeatGuard,   // 2026-11-24, the ask_user plan's repeat guard
                 SettingsField.RenderOutputFolder,   // 2026-11-27, the render tools' pictures in the images folder
+                SettingsField.GlobalCommands,   // 2026-11-29, /commands' Options tab
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -1900,7 +1901,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("10", SettingsMenu.EditableValue(SettingsField.AskMaxChoices, data));
         Assert.Equal("must be 1 to 10 questions", SettingsMenu.AskMaxQuestionsRangeError);
         Assert.Equal("must be 2 to 15 choices", SettingsMenu.AskMaxChoicesRangeError);
-        Assert.Equal(Enum.GetValues<SettingsField>().Order(), SettingsMenu.TabFields.Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.ToolsTabFields).Concat(SettingsMenu.McpTabFields).SelectMany(t => t).Order());   // the four panes together, every field once
+        Assert.Equal(Enum.GetValues<SettingsField>().Order(), SettingsMenu.TabFields.Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.ToolsTabFields).Concat(SettingsMenu.McpTabFields).Concat(SettingsMenu.CommandsTabFields).SelectMany(t => t).Order());   // the five panes together, every field once (/commands since 2026-11-29)
         Assert.Equal(29, SettingsMenu.TabLabelWidth(SettingsTab.Chat));   // "Working directory in header", 27 (2026-09-21; "Hide /exit autocomplete", 23, from 2026-09-18; "Show image thumbnails", 21, before)
         Assert.Equal(26, SettingsMenu.TabLabelWidth(SettingsTab.Common));       // "LLM compact show summary" again since 2026-10-21 (the plan, Ralph and audit rows moved to Automation); "LLM code audit pass tool calls", 32 (2026-10-18); "LLM plan gap clean passes", 27 (2026-10-17; "LLM compact show summary", 26, from 2026-10-10, the Http tab's rows gone; "LLM sampling from Hugging Face", 32, from 2026-09-28; "LLM compact show summary", 24, from 2026-09-21; "LLM request timeout (s)", 23, before)
         Assert.Equal(29, SettingsMenu.TabLabelWidth(SettingsTab.Automation));       // "Code audit low keeps streak" (2026-11-17); "Code audit pass tool calls" and "Ralph loop max step passes" (2026-10-21, their rows without "LLM "); "LLM code audit pass tool calls", 32, off Common earlier that day
@@ -6162,9 +6163,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsMenu.ToolsTabFields.Count, SettingsMenu.ToolsMenuSections.Count);
         Assert.Equal(SettingsMenu.SkillsTabFields.Count, SettingsMenu.SkillsMenuSections.Count);
         Assert.Equal(SettingsMenu.McpTabFields.Count, SettingsMenu.McpMenuSections.Count);
+        Assert.Equal(SettingsMenu.CommandsTabFields.Count, SettingsMenu.CommandsMenuSections.Count);
         var menus = SettingsMenu.ToolsTabFields.Zip(SettingsMenu.ToolsMenuSections)
             .Concat(SettingsMenu.SkillsTabFields.Zip(SettingsMenu.SkillsMenuSections))
-            .Concat(SettingsMenu.McpTabFields.Zip(SettingsMenu.McpMenuSections));
+            .Concat(SettingsMenu.McpTabFields.Zip(SettingsMenu.McpMenuSections))
+            .Concat(SettingsMenu.CommandsTabFields.Zip(SettingsMenu.CommandsMenuSections));
         Assert.All(menus, menu =>
         {
             var (fields, sections) = menu;
@@ -6185,6 +6188,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Sources", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));
         Assert.Equal(["When it runs", "What it reads", "Effort", "What it may change"], SettingsMenu.SkillsMenuSections[1].Select(s => s.Title));   // 2026-11-28 (Learning, What it reads, Pace, What it may change from 2026-10-10)
         Assert.Equal(["Servers", "Pictures"], SettingsMenu.McpMenuSections[0].Select(s => s.Title));
+        Assert.Equal(["Sources"], SettingsMenu.CommandsMenuSections[0].Select(s => s.Title));   // /commands' Options (2026-11-29)
 
         // The rows moved to sit under their headings: YouTube's playing pair after the search rows, the reflection's sessions switch under What it reads.
         Assert.Equal([SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice], SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].TakeLast(3));

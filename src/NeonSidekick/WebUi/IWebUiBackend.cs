@@ -317,6 +317,21 @@ public interface IWebUiBackend
     /// </summary>
     WebReply DeletePicture(WebPictureDelete request, IPAddress? remote);
 
+    /// <summary>The overlay's ☆/★ (2026-11-29, the picture favorites plan): a picture's mark flipped, by the screen's own path for its id or key.</summary>
+    WebReply ToggleFavorite(WebFavoriteToggle request, IPAddress? remote) => new(WebOutcome.NotFound);
+
+    /// <summary>The overlay's 🏷️ (2026-11-29): a picture put into or out of an existing category (never a new one, G34).</summary>
+    WebReply SetFavoriteCategory(WebFavoriteCategory request, IPAddress? remote) => new(WebOutcome.NotFound);
+
+    /// <summary>The Favorites sheet's rows (2026-11-29, R5), read each time it opens; null with none.</summary>
+    WebFavoritesView? Favorites() => null;
+
+    /// <summary>A favorite's picture by its key (2026-11-29): looked up in the store, never a path from the page.</summary>
+    WebPictureSource? FavoritePicture(string key) => null;
+
+    /// <summary>The sheet's Attach (2026-11-29, G22): the page's free places filled with the set's pictures.</summary>
+    WebReply AttachFavorites(WebFavoritesAttach request, IPAddress? remote) => new(WebOutcome.NotFound);
+
     /// <summary><c>/theme.css</c> (2026-10-15): the profile's theme, empty while <i>Web UI profile theme</i> is off.</summary>
     string ThemeCss();
 

@@ -372,8 +372,11 @@ public static class MentionCompleter
 
     private static bool IsBoundary(char c) => char.IsWhiteSpace(c) || PasteBlocks.IsToken(c);
 
-    /// <summary>The characters that start a mention: <c>@</c> a path, <c>#</c> a skill, <c>$</c> a tool, <c>%</c> a database connection, <c>^</c> a workflow, <c>*</c> a UNC share (2026-10-01). Pinned.</summary>
-    public const string Triggers = "@#$%^*";
+    /// <summary>
+    /// The characters that start a mention: <c>@</c> a path, <c>#</c> a skill, <c>$</c> a tool, <c>%</c> a database connection, <c>^</c> a workflow,
+    /// <c>*</c> a UNC share (2026-10-01), <c>~</c> a favorite picture or a set of them (2026-11-29, the picture favorites plan's G19). Pinned.
+    /// </summary>
+    public const string Triggers = "@#$%^*~";
 
     /// <summary>
     /// The mention character the word under <paramref name="cursor"/> starts with (2026-09-30, the user's ask: a mention inside a

@@ -434,6 +434,21 @@ public sealed partial class SidekickApp
     /// <summary>Long-term memory lives in the loaded profile's directory (under the home, so <c>NEONSIDEKICK_HOME</c> moves it too). Headless builds one; the screen binds its own.</summary>
     private MemoryStore BuildMemoryStore() => new(_settings.ProfileDirectory);
 
+    private Favorites.PictureFavorites? _headlessFavorites;
+
+    /// <summary>Headless's picture favorites (2026-11-29, gap review #10 U1): its own store, made again if the profile's folder moved.</summary>
+    internal Favorites.PictureFavorites HeadlessFavorites()
+    {
+        var favorites = _headlessFavorites;
+        if (favorites is null || !string.Equals(favorites.ProfileDirectory, Path.TrimEndingDirectorySeparator(Path.GetFullPath(_settings.ProfileDirectory)), StringComparison.OrdinalIgnoreCase))
+        {
+            favorites = new Favorites.PictureFavorites(_settings.ProfileDirectory, _time);
+            _headlessFavorites = favorites;
+        }
+
+        return favorites;
+    }
+
     private PersonaFile BuildPersonaFile() => new(_settings.ProfileDirectory);
 
     private OperataFile BuildOperataFile() => new(_settings.ProfileDirectory);
@@ -1069,6 +1084,10 @@ public sealed partial class SidekickApp
         // A private run (2026-11-25): opened before the start's log lines (2026-11-26, the review's #72), the process-wide switches for the whole run, put
         // back as it ends (the tests share one process).
         using var privateRun = HeadlessPrivate ? new PrivateRunScope(HeadlessPrivateReason(), EffectiveSettings, _checkpoints, _settings.ProfileDirectory) : null;
+        if (privateRun is not null)
+        {
+            privateRun.Conversation.IsFavorite = path => HeadlessFavorites().Snapshot().IsFavorite(path);   // its end spares favorites (2026-11-29, G6)
+        }
         LogStartup();
         _headlessAllowances = new HeadlessAllowances(_options.AllowList);
         EncryptStoredSecrets();
@@ -1130,7 +1149,8 @@ public sealed partial class SidekickApp
         var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null);
         // The picture tools (2026-10-10): their own group, Image tools the switch.
         var rendering = new Render.PictureRendering(_web.Browser, () => EffectiveSettings.WebBrowserPath);
-        var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time);   // the render tools headless too (2026-11-16, #9)
+        var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time, HeadlessFavorites,
+            new ChatScreen.FavoriteToolHooks(_headlessAllowances.Confirm(AllowKind.Favorites), NotAskedTail: AllowText.NotAskedTail(AllowKind.Favorites)));   // the render tools headless too (2026-11-16, #9); the favorites (2026-11-29)
         // The skills need no console either (2026-09-16); the two settings decide per turn. The skill records (2026-09-30) are the home's.
         using var skillStore = new SkillRecordStore(_settings.StorageDirectory);
         _headlessSkillRecords = new SkillRecords(skillStore, () => SkillRoots.For(_settings, _externalSkills), _time);
@@ -1908,6 +1928,17 @@ public sealed partial class SidekickApp
                     foreach (string promptsRow in PromptsCommand.Headless(new Prompts.SavedPrompts(_settings.ProfileDirectory, _time), promptsArgs))
                     {
                         await HeadlessLineAsync(promptsRow.StartsWith("Error: ", StringComparison.Ordinal) ? "[error] " + promptsRow["Error: ".Length..] : promptsRow).ConfigureAwait(false);
+                    }
+
+                    continue;
+                }
+
+                // /favorites (2026-11-29, gap review G8, G29): the list prints; every other form is an [error] naming the screen, never a message.
+                if (LineParse(text) is (SlashCommand.Favorites, var favoritesArgs))
+                {
+                    foreach (string favoritesRow in Favorites.FavoritesCommand.Headless(HeadlessFavorites().Snapshot(), favoritesArgs))
+                    {
+                        await HeadlessLineAsync(favoritesRow.StartsWith("Error: ", StringComparison.Ordinal) ? "[error] " + favoritesRow["Error: ".Length..] : favoritesRow).ConfigureAwait(false);
                     }
 
                     continue;
@@ -4295,6 +4326,9 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
 
     /// <summary>The loaded profile's splash folder (2026-11-23, <see cref="Viewer.PictureMenu.SplashFolder"/>): read at each press, so a profile switch is followed.</summary>
     public string PictureSplashFolder => _settings.ProfileSplashDirectory;
+
+    /// <summary>The loaded profile's folder, whose favorites the windows mark (2026-11-29, <see cref="Viewer.PictureMenu.FavoritesProfile"/>): read at each use.</summary>
+    public string FavoritesProfileDirectory => _settings.ProfileDirectory;
 
     /// <summary>Whether <c>Welcome splash</c> is <c>robot</c> in force (2026-11-23, <see cref="Viewer.PictureMenu.RobotSplash"/>).</summary>
     public bool PictureRobotSplash => UI.SplashMode.TryParse(EffectiveSettings.WelcomeSplashMode, out var style) && style == UI.SplashStyle.Robot;

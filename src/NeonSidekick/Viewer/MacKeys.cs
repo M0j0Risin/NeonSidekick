@@ -48,7 +48,7 @@ public static class MacKeys
             return Viewer.ViewerAction.None;
         }
 
-        return ViewerState.ActionFor(vk == VkBack ? ViewerState.VkDelete : vk, fullScreen, slideShow, shift);
+        return ViewerState.ActionFor(vk == VkBack ? ViewerState.VkDelete : vk, fullScreen, slideShow, shift, control);   // F a favorite, but not ⌃F (2026-11-29)
     }
 
     /// <summary>

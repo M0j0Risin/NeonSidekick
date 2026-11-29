@@ -166,7 +166,7 @@ public sealed partial class InputLine
         // The empty-line hooks a live read keeps (2026-09-28, SetLiveHooks): the picture strip's keys under a reply.
         private Func<int, bool>? _liveEmptyArrow;
         private Func<bool>? _liveEmptyEnter;
-        private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring;
+        private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring, _tilding;
 
         internal Editor(InputLine line, string initialText)
         {
@@ -207,6 +207,7 @@ public sealed partial class InputLine
             _percenting = onPane && _line._connections is not null;
             _careting = onPane && _line._workflows is not null;
             _starring = onPane && _line._shares is not null;
+            _tilding = onPane && _line.Favorites is not null;   // the picture favorites (2026-11-29, G19)
             _historyBack = 0;
             _draft = "";
             _goalCol = -1;
@@ -1497,7 +1498,7 @@ public sealed partial class InputLine
         // when there is none (or nothing matches, or ESC dismissed this very word).
         private void RefreshList()
         {
-            if (!_completing && !_commanding && !_arguing && !_hashing && !_dollaring && !_percenting && !_careting && !_starring)
+            if (!_completing && !_commanding && !_arguing && !_hashing && !_dollaring && !_percenting && !_careting && !_starring && !_tilding)
             {
                 return;
             }
@@ -1537,7 +1538,7 @@ public sealed partial class InputLine
         }
 
         /// <summary>The lists this line completes, as its options and sources say.</summary>
-        private CompletionLists Lists => new(_commanding, _arguing, _completing, _hashing, _dollaring, _percenting, _careting, _starring);
+        private CompletionLists Lists => new(_commanding, _arguing, _completing, _hashing, _dollaring, _percenting, _careting, _starring, _tilding);
 
         /// <summary>The line's sources; a list switched off is never asked, so a missing one is never read.</summary>
         private CompletionSources Sources => new(
@@ -1548,7 +1549,8 @@ public sealed partial class InputLine
             () => _line._connections!(),
             () => _line._workflows!(),
             () => _line._shares!(),
-            typed => _line._mentions!(typed));
+            typed => _line._mentions!(typed),
+            _line.Favorites);
 
         private void ShowList()
         {
@@ -1593,6 +1595,22 @@ public sealed partial class InputLine
         private void ApplyMention(MentionList open)
         {
             string pick = open.Matches[open.Cursor];
+            // A ~ pick (2026-11-29, G19): the screen's say. In a message the set's attach is queued and the ~word goes; in a command a single
+            // favorite's quoted path takes its place.
+            if (open.Prefix == "~" && _line.FavoritePicked?.Invoke(pick, _text.Length > 0 && _text[0] == '/') is { } with)
+            {
+                (string written, int landed) = with.Length == 0
+                    ? (_text.ToString().Remove(open.Start, open.End - open.Start), open.Start)
+                    : MentionCompleter.Apply(_text.ToString(), open.Start, open.End, with, true);
+                _text.Clear().Append(written);
+                _cursor = landed;
+                _anchor = -1;
+                _dismissed = null;
+                CloseList();
+                Redraw();
+                return;
+            }
+
             // A folder ends in '/', or in '\' on /cwd's list of any drive's folders (2026-10-05).
             bool remain = !open.IsWordList && (pick.EndsWith('/') || pick.EndsWith('\\')) && _o.Mentions == MentionFolderAction.Remain;
             (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, open.Prefix + pick, !remain);

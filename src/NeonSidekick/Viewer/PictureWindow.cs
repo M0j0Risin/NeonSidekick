@@ -146,6 +146,38 @@ public static class PictureWindow
         return view;
     }
 
+    /// <summary>
+    /// A favorites set in the viewer (2026-11-29, the picture favorites plan's phase 4b): opened, or the open window pointed at it and brought
+    /// forward, in the set's order, held on <see cref="FavoriteSetOpen.Select"/> (else the set's first), the slide show started when
+    /// <see cref="FavoriteSetOpen.Slides"/>. No watcher: the set is listed again when the favorites change. Throws as <see cref="Open(string)"/> does.
+    /// </summary>
+    public static void OpenSet(FavoriteSetOpen set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        if (!IsAvailable)
+        {
+            throw new PlatformNotSupportedException(ViewerText.UnavailableHere);
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            MacPictureWindows.OpenSet(set);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open && open.RetargetSet(set))
+            {
+                return;
+            }
+
+            var window = new PictureWindowThread(null, set: set);
+            window.Start();
+            s_open = window;
+        }
+    }
+
     private static void OpenOn(string folder, string? select, bool activate = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
@@ -192,6 +224,27 @@ public static class PictureWindow
             if (s_open is { Alive: true } open)
             {
                 open.Follow(picture);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The favorites changed (2026-11-29, <see cref="Favorites.PictureFavorites.Changed"/>, any thread): the open viewer reads its ★ again.
+    /// Nothing without one.
+    /// </summary>
+    public static void FavoritesChanged()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            MacPictureWindows.FavoritesChanged();
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open)
+            {
+                open.FavoritesChanged();
             }
         }
     }
@@ -258,6 +311,33 @@ public static class PictureWindow
         return alive;
     }
 
+    /// <summary>
+    /// The viewer closed when it shows a favorites set (2026-11-29, gap review G30: a profile switch, the set being the last profile's); true
+    /// when one was closed. A folder's window stays.
+    /// </summary>
+    public static bool CloseSet()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            return AppKitHost.IsRunning && MacPictureWindows.CloseSet();
+        }
+
+        PictureWindowThread? open;
+        lock (s_gate)
+        {
+            if (s_open is not { Alive: true, ShowsSet: true })
+            {
+                return false;
+            }
+
+            open = s_open;
+            s_open = null;
+        }
+
+        open.Close();
+        return true;
+    }
+
     /// <summary>The open windows closed — the picture viewer and the camera's — each waited for briefly; nothing without one.</summary>
     public static void CloseAll()
     {
@@ -322,6 +402,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private const uint MenuChosenMessage = WmApp + 8;
     private const uint ProbeMessage = WmApp + 9;
     private const uint EditedMessage = WmApp + 10;
+    private const uint FavoritesMessage = WmApp + 11;
     private static readonly IntPtr ProbeAnswer = new(0x5EE);
     private static readonly IntPtr DebounceTimer = new(1);
     private static readonly IntPtr DeleteArmTimer = new(2);
@@ -344,13 +425,16 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private static ushort s_atom;
     private static IntPtr s_hand;   // the cursor over an arrow (2026-10-03), the system's shared one
 
-    private readonly ViewerState _state = new();
+    private readonly ViewerState _state = new() { IsFavorite = PictureMenu.IsFavorite };
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ManualResetEventSlim _ready = new();
     private readonly Lock _gate = new();
     private readonly WindowChrome _chrome = new("picture viewer");
     private readonly string? _startFolder;
     private readonly string? _startSelect;
+    private readonly FavoriteSetOpen? _startSet;
+    private FavoriteSetOpen? _pendingSet;
+    private string? _setCategory;   // the shown set's category while _state.IsSet (null: every favorite)
     private readonly bool _startActivate;
     private LiveView? _live;
     private LiveView? _pendingLive;
@@ -364,6 +448,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private bool _pendingRaise = true;
     private ContextMenuWindow? _menu;
     private string? _menuPath;
+    private IReadOnlyList<string> _menuCategories = [];
     private PictureEditOutcome? _edited;
     private int _wheel;
     private Thread? _thread;
@@ -410,10 +495,11 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
     private sealed record Change(int Generation, ChangeKind Kind, string Path, string? OldPath);
 
-    public PictureWindowThread(string? folder, string? select = null, LiveView? live = null, bool activate = true)
+    public PictureWindowThread(string? folder, string? select = null, LiveView? live = null, bool activate = true, FavoriteSetOpen? set = null)
     {
         _startFolder = folder;
         _startSelect = select;
+        _startSet = set;
         _live = live;
         _camera = live is not null;
         _startActivate = activate && live is null;
@@ -425,6 +511,9 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     public string? ShownFolder => Volatile.Read(ref _shownFolder);
 
     private string? _shownFolder;
+
+    /// <summary>Whether the window shows a favorites set (its label in place of a folder), read from any thread.</summary>
+    public bool ShowsSet => Volatile.Read(ref _shownFolder)?.StartsWith(Favorites.FavoritesText.Star + " ", StringComparison.Ordinal) == true;
 
     /// <summary>
     /// The thread started and the window made; throws with the reason when it could not be.
@@ -467,6 +556,24 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
     }
+
+    /// <summary>Points the window at a favorites set and brings it forward (<see cref="PictureWindow.OpenSet"/>); false when the window is gone.</summary>
+    public bool RetargetSet(FavoriteSetOpen set)
+    {
+        lock (_gate)
+        {
+            _pendingSet = set;
+            _pendingFolder = null;
+            _pendingSelect = null;
+            _pendingActivate = true;
+            _pendingRaise = true;
+        }
+
+        return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>The title read again (2026-11-29, <see cref="PictureWindow.FavoritesChanged"/>); false when the window is gone.</summary>
+    public bool FavoritesChanged() => _alive && PostMessageW(_hwnd, FavoritesMessage, IntPtr.Zero, IntPtr.Zero);
 
     /// <summary>Moves the live window to <paramref name="picture"/> quietly (<see cref="PictureWindow.Follow"/>); false when the window is gone.</summary>
     public bool Follow(string picture)
@@ -774,8 +881,16 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             }
             else
             {
-                Show(_startFolder!);
-                Select(_startSelect);
+                if (_startSet is { } set)
+                {
+                    ShowSet(set.Category, set.Select, set.Slides);
+                }
+                else
+                {
+                    Show(_startFolder!);
+                    Select(_startSelect);
+                }
+
                 if (_startActivate)
                 {
                     ShowWindow(_hwnd, SwShow);
@@ -887,7 +1002,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 }
 
                 // A key with Alt held is never the viewer's (2026-10-03): it goes to the terminal (TerminalHandoff) with the rest.
-                var action = alt ? ViewerAction.None : ViewerState.ActionFor((int)wParam, _chrome.FullScreen, _state.SlideShow, GetKeyState(VkShift) < 0);
+                var action = alt ? ViewerAction.None : ViewerState.ActionFor((int)wParam, _chrome.FullScreen, _state.SlideShow, GetKeyState(VkShift) < 0, GetKeyState(VkControl) < 0);
                 if (_live is not null)
                 {
                     // A camera's picture (2026-10-02): full screen and closing only.
@@ -901,9 +1016,9 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                     UpdateTitle();
                 }
 
-                if (action == ViewerAction.Delete && ViewerState.IsAutoRepeat((long)lParam))
+                if (action is ViewerAction.Delete or ViewerAction.ToggleFavorite && ViewerState.IsAutoRepeat((long)lParam))
                 {
-                    return IntPtr.Zero;   // a held Del is one press (2026-10-05): the second must be a key of its own
+                    return IntPtr.Zero;   // a held Del is one press (2026-10-05): the second must be a key of its own; a held F one mark (2026-11-29, Z1)
                 }
 
                 if (action == ViewerAction.None)
@@ -1033,12 +1148,15 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             {
                 string? folder;
                 string? select;
+                FavoriteSetOpen? set;
                 lock (_gate)
                 {
                     folder = _pendingFolder;
                     select = _pendingSelect;
+                    set = _pendingSet;
                     _pendingFolder = null;
                     _pendingSelect = null;
+                    _pendingSet = null;
                 }
 
                 bool activate;
@@ -1048,13 +1166,24 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                     _pendingActivate = true;
                 }
 
-                if (folder is not null && !string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
+                if (set is not null)
                 {
-                    Show(folder);
+                    ShowSet(set.Category, set.Select, set.Slides);   // a favorites set (2026-11-29), listed again even when it is the one shown
                 }
+                else if (_state.IsSet && !activate && select is not null && InSet(select))
+                {
+                    Select(select);   // a click in the thumbnails on the same set (2026-11-29): moved within it, the set kept
+                }
+                else
+                {
+                    if (folder is not null && !string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Show(folder);
+                    }
 
-                // The same folder still moves to the clicked picture (2026-09-27): a double-click on an older one jumps to it.
-                Select(select);
+                    // The same folder still moves to the clicked picture (2026-09-27): a double-click on an older one jumps to it.
+                    Select(select);
+                }
 
                 ApplyStyle();
 
@@ -1182,6 +1311,16 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             case EditedMessage:
                 TakeEdited();
                 return IntPtr.Zero;
+            case FavoritesMessage:
+                // The ★ (2026-11-29): a mark here, in another window, the pane or the page; a set shown is listed again (an unmarked
+                // picture drops out, a newly tagged one joins), the shown picture kept when it stays.
+                if (_state.IsSet)
+                {
+                    RelistSet();
+                }
+
+                UpdateTitle();
+                return IntPtr.Zero;
             case WmClose:
                 TerminalHandoff.ReturnFocus(hwnd);   // the terminal in front again when this window had it (2026-10-13, the user's ask)
                 _menu?.Close();
@@ -1296,6 +1435,13 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             case ViewerAction.Delete:
                 DeleteShown();
                 break;
+            case ViewerAction.ToggleFavorite:
+                if (_state.Current is { } current && PictureMenu.ToggleFavorite(current))
+                {
+                    UpdateTitle();
+                }
+
+                break;
             case ViewerAction.ToggleSlideShow or ViewerAction.StopSlideShow or ViewerAction.ToggleShuffle or ViewerAction.LongerSlides or ViewerAction.ShorterSlides:
                 if (_state.Slides(action))
                 {
@@ -1361,7 +1507,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         }
 
         _menuPath = path;
-        _menu.Open(PictureMenu.BuildNow(thumbs: false, path), x, y, PictureMenu.StyleNow(_chrome), keyboard);
+        _menu.Open(PictureMenu.BuildNow(thumbs: false, path, out _menuCategories), x, y, PictureMenu.StyleNow(_chrome), keyboard);
     }
 
     // A menu row chosen (posted by the menu after it closed): an edit off the thread, Delete, or a file action.
@@ -1403,7 +1549,8 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             return;
         }
 
-        PictureMenu.RunFileAction(path, command);
+        PictureMenu.RunFileAction(path, command, _menuCategories);
+        UpdateTitle();   // a ★ row's change shows at once
     }
 
     // An edit's end (2026-10-04): a new picture shown (the strip and the thumbnails told), one replaced in place read again, a
@@ -1653,6 +1800,48 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
         UpdateTitle();
         LoadCurrent();
+    }
+
+    // A favorites set listed (2026-11-29, phase 4b): no watcher (the old one's events dropped by generation), the set's order, held on
+    // select or the set's first; a gone category shows an empty window under its label. The slide show starts when asked.
+    private void ShowSet(string? category, string? select, bool slides)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        ++_generation;
+        var found = PictureMenu.SetNow(category);
+        string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
+        var paths = found?.Paths ?? [];
+        _state.ResetOrdered(label, paths.Select(p => new ViewerEntry(p, default)), select, Favorites.PictureFavorites.Key);
+        _setCategory = category;
+        Volatile.Write(ref _shownFolder, label);
+        if (slides && !_state.SlideShow && _state.Count > 0)
+        {
+            _state.Slides(ViewerAction.ToggleSlideShow);
+        }
+
+        RestartSlides();
+        UpdateTitle();
+        LoadCurrent();
+    }
+
+    // The set read again after a change: shown again only when its pictures moved, the shown one kept when it stays.
+    private void RelistSet()
+    {
+        var found = PictureMenu.SetNow(_setCategory);
+        var paths = found?.Paths ?? [];
+        if (paths.Reverse().SequenceEqual(_state.Pictures.Select(p => p.Path), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        ShowSet(_setCategory, _state.Current, slides: false);
+    }
+
+    private bool InSet(string path)
+    {
+        string key = Favorites.PictureFavorites.Key(path);
+        return _state.Pictures.Any(p => Favorites.PictureFavorites.Key(p.Path) == key);
     }
 
     // A double-clicked picture shown (2026-09-27): held on it, or live on the newest; nothing without one.

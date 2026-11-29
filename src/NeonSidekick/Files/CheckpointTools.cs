@@ -15,6 +15,7 @@ public static class CheckpointTools
         "write_file", "patch_file", "create_directory", "move", "copy", "delete", "zip", "unzip",
         "convert_to_pdf", "convert_to_docx", "convert_to_xlsx", "pdf_edit", "image_edit", "download_file", "generate_image", "unc_fetch",
         "render_picture", "render_chart", "render_collage",
+        "favorite_copy",   // 2026-11-29 (G25): favorites copied into the working folder
         // stills and exports saved into the images folder or the working folder
         "camera_capture", "screen_capture", "ha_camera", "ad_user", "ad_group", "ad_memberof", "ad_computer", "ad_find", "ad_ou",
         "sql_query", "oracle_query", "mysql_query", "postgres_query", "sqlite_query", "duckdb_query",
@@ -60,6 +61,7 @@ public static class CheckpointTools
     public static readonly IReadOnlySet<string> NoFiles = new HashSet<string>(StringComparer.Ordinal)
     {
         "start_timer", "stop_timer", "open", "open_url", "web_save_link", "save_memory", "print_file",
+        "favorite_edit",   // 2026-11-29 (G25): the favorites list, not a file
         "ha_lights", "ha_scene", "ha_media", "ha_todo", "ha_call_service", "ha_assist",
         "docker_lifecycle", "docker_pull", "docker_remove", "docker_prune",
         "service_control", "service_start_type", "task_control",

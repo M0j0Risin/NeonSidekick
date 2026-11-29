@@ -122,6 +122,7 @@ public static partial class HelpSettings
         SettingsField.SttVoskModel => "The Vosk model that listens for the wake word and interrupt: `vosk-model-small-en-us-0.15`, `vosk-model-en-us-0.22-lgraph` or `vosk-model-small-en-in-0.4`.",
         SettingsField.FileMentionFolderMode => "What picking a folder from the `@` list does: `remain` keeps the list open inside it; `apply` writes `@folder/` and closes.",
         SettingsField.GlobalSkills => "Reads the global skills, the home folder's `skills` folder that every profile shares. Off, this profile sees and writes only its own skills. Needs *Agent skills*.",
+        SettingsField.GlobalCommands => "Reads the global custom commands, the home folder's `commands` folder that every profile shares. Off, this profile sees and writes only its own commands, and `--global` is refused.",
         SettingsField.AgentSkills => "Lists the skills in the prompt and offers `load_skill` and `skill_editor`. Off also turns off *Project file*.",
         SettingsField.ExternalSkills => "Also reads the skills in `%USERPROFILE%\\.agents\\skills`, read-only.",
         SettingsField.ProjectSkills => "Reads the skills in the `.agents` and `.claude` folders from the working folder up to the repo root, once you trust them.",

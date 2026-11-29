@@ -283,10 +283,10 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     }
 
     /// <summary>A picture as an entry carries it: its three addresses under this run's tag. Pure but for the tag.</summary>
-    public WebPicture Describe(int id, string name, int width, int height, bool tooLarge, string? key = null, bool deletable = false)
+    public WebPicture Describe(int id, string name, int width, int height, bool tooLarge, string? key = null, bool deletable = false, bool markable = false)
     {
         string root = "/api/picture/" + s_pictureRun + "/" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/";
-        return new WebPicture(id, name, root + "thumb", root + "mid", root + "full", width, height, tooLarge, key, deletable);
+        return new WebPicture(id, name, root + "thumb", root + "mid", root + "full", width, height, tooLarge, key, deletable, markable);
     }
 
     /// <summary>
@@ -910,7 +910,22 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         var voice = page is not null && VoiceSnapshot is { } pieces ? pieces(page) : default;
         return new WebSnapshot(Feed.Snapshot((Func<string, string, string>)WebUiMarkdown.ToHtml, defer: true), Asks.OpenAsks().Select(View).ToList(), _state(), WebUiText.Words, TakeDrafts(), StatusNow?.Invoke().Status,
             StripView?.Invoke(), PointNow?.Invoke(), page, voice.Heard, voice.Speaking, voice.Listen,
-            page is not null ? ChipsOf(page) : null, NeonSidekick.Files.ImageFile.MaxFileBytes, NeonSidekick.Files.ImageFile.MaxPixels, MaxHeldPerPage);
+            page is not null ? ChipsOf(page) : null, NeonSidekick.Files.ImageFile.MaxFileBytes, NeonSidekick.Files.ImageFile.MaxPixels, MaxHeldPerPage,
+            FavoriteMarksSafe());
+    }
+
+    // The marks for a snapshot (2026-11-29, X2); a store that won't read is none, never a failed snapshot.
+    private WebFavoriteMarks? FavoriteMarksSafe()
+    {
+        try
+        {
+            return FavoriteMarksNow?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DiagnosticLog.Debug(Category, "Web UI: the favorites could not be read: " + e.Message);
+            return null;
+        }
     }
 
     /// <summary>The Chat tab's voice (2026-11-13, the webui-voice plan), filled by the screen, as <see cref="Video"/> is; null without one.</summary>

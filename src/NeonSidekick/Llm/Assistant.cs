@@ -1034,6 +1034,90 @@ public sealed class Assistant
     public PictureBudget PictureBudget { get; set; } = PictureBudget.Default;
 
     /// <summary>
+    /// A pinned favorites set (2026-11-29, the picture favorites plan's pin, gap review G15, #17 K2): pictures that ride each request outside
+    /// the history, put into a clone of the request's first user message (no extra message, so roles still alternate), so a session never
+    /// holds their bytes and the request's front stays the same for a server's prefix cache. Counted against <see cref="PictureBudget"/> first:
+    /// the history keeps what they leave. Null or empty: none. The screen sets it per turn; a bot's turn never carries one (T2).
+    /// </summary>
+    public IReadOnlyList<AIContent>? Pinned { get; set; }
+
+    /// <summary>
+    /// The pin's way for a server that keeps its own conversation (G33, the Claude Code server, which reads only what follows the model's last
+    /// message): the pinned pictures go once, into the newest user message of the next request, then this turns false. Off for every other client.
+    /// </summary>
+    public bool PinnedOnce { get; set; }
+
+    /// <summary>Whether the pin went with a request since <see cref="PinnedOnce"/> was set (the screen's 📌 reads "sent once").</summary>
+    public bool PinnedSent { get; private set; }
+
+    /// <summary>A new pin: under <see cref="PinnedOnce"/> it goes again with the next request.</summary>
+    public void ResetPinnedSent() => PinnedSent = false;
+
+    /// <summary>The estimated tokens of a pinned set's parts (2026-11-29, gap review #3 S3): its pictures and labels, as the history's are counted.</summary>
+    public static long PinnedTokens(IReadOnlyList<AIContent> parts) =>
+        ConversationCompactor.Estimate([new ChatMessage(ChatRole.User, [.. parts])], 1).Total;
+
+    /// <summary>The pinned set's name and count for the too-long message (gap review #3 S4: <c>pets, 12 pictures</c>); null with none.</summary>
+    public string? PinnedLabel { get; set; }
+
+    /// <summary>
+    /// The request with the pinned pictures put in (G15): the first user message's clone, the pictures before its own parts; under
+    /// <see cref="PinnedOnce"/> the newest user message's instead, once. Pure but for <see cref="PinnedSent"/>.
+    /// </summary>
+    internal List<ChatMessage> WithPinned(List<ChatMessage> request)
+    {
+        if (Pinned is not { Count: > 0 } pinned || (PinnedOnce && PinnedSent))
+        {
+            return request;
+        }
+
+        int at = -1;
+        for (int i = 0; i < request.Count; i++)
+        {
+            if (request[i].Role == ChatRole.User)
+            {
+                at = i;
+                if (!PinnedOnce)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (at < 0)
+        {
+            return request;
+        }
+
+        var list = new List<ChatMessage>(request);
+        var original = list[at];
+        list[at] = new ChatMessage(ChatRole.User, [.. pinned, .. original.Contents]) { AuthorName = original.AuthorName, MessageId = original.MessageId, AdditionalProperties = original.AdditionalProperties };
+        if (PinnedOnce)
+        {
+            PinnedSent = true;
+        }
+
+        return list;
+    }
+
+    /// <summary>The picture budget the history keeps under a pin (G15): what the pinned pictures leave of each cap, one picture at least.</summary>
+    internal PictureBudget HistoryBudget()
+    {
+        if (Pinned is not { Count: > 0 } pinned || (PinnedOnce && PinnedSent))
+        {
+            return PictureBudget;
+        }
+
+        var (pictures, bytes) = PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pinned])], PictureBudget.DocumentsAsText);
+        int megabytes = (int)Math.Ceiling(bytes / (1024.0 * 1024.0));
+        return PictureBudget with
+        {
+            Pictures = Math.Max(1, PictureBudget.Pictures - pictures),
+            Megabytes = Math.Max(1, PictureBudget.Megabytes - megabytes),
+        };
+    }
+
+    /// <summary>
     /// The context window the tool loop measures a request's usage against (<see cref="WindowTokens"/>,
     /// the figure behind <c>/usage</c>), the share of it that trips the guard (<see cref="Percent"/>,
     /// the setting <c>LLM auto compact (%)</c>; 0 = never) and what the loop then does (<see cref="Mode"/>,
@@ -1643,6 +1727,7 @@ public sealed class Assistant
     {
         GenerateImageTool.ToolName, ViewImageTool.ToolName, CameraCaptureTool.ToolName, ScreenCaptureTool.ToolName, ImageEditTool.ToolName,
         RenderPictureTool.ToolName, RenderChartTool.ToolName, RenderCollageTool.ToolName,
+        FavoritePicturesTool.ToolName,   // 2026-11-29 (G10): its view hands back the user's favorites
     };
 
     /// <summary><paramref name="unseen"/> with every tool this turn offers that hands back pictures: the built-in ones and the MCP ones (#39).</summary>
@@ -2136,7 +2221,7 @@ public sealed class Assistant
             cancellationToken.ThrowIfCancellationRequested();
 
             // The picture budget (2026-10-03): the oldest pictures out of the history itself, in a batch, before the request is built.
-            var trimmed = _history.ApplyPictureBudget(PictureBudget);
+            var trimmed = _history.ApplyPictureBudget(HistoryBudget());   // a pin's pictures first (2026-11-29, G15)
             if (trimmed.Pictures > 0)
             {
                 string notice = PictureBudget.TakenOutNotice(trimmed.Pictures, trimmed.Bytes, trimmed.Documents);
@@ -2144,7 +2229,9 @@ public sealed class Assistant
                 yield return new TurnEvent.Notice(notice, IsError: false);
             }
 
-            var request = _history.BuildRequest();
+            var built = _history.BuildRequest();
+            var request = WithPinned(built);
+            bool pinnedNow = !ReferenceEquals(request, built);   // WithPinned hands back a new list only when it put the pin in
             var history = _history.Messages;
             SentRequest? sentNow = null;
             var (sentPictures, sentBytes) = PictureBudget.Measure(request);
@@ -2158,6 +2245,12 @@ public sealed class Assistant
                 var estimate = ConversationCompactor.Estimate(history, ConversationCompactor.ThinkingFrom(history, EarlierThinkingSent));
                 toolFrame ??= _tools.Sum(ConversationCompactor.ToolTokens);
                 long frame = ConversationCompactor.FrameTokens(_history.SystemPrompt, answerRound ? 0 : toolFrame.Value);
+                // A pinned set rides this request outside the history (2026-11-29, S3): counted in the frame, as /usage shows it.
+                if (pinnedNow && Pinned is { Count: > 0 } pinned)
+                {
+                    frame += PinnedTokens(pinned);
+                }
+
                 sentNow = new SentRequest(estimate, frame);
                 Volatile.Write(ref _lastSent, sentNow);
             }
@@ -2408,6 +2501,10 @@ public sealed class Assistant
 
                     // The final error from the overflow already read (2026-11-10, review P2-7), with the way on that fits.
                     tooLongText = ModelErrorText.TooLong(tooLong, known?.Mode, reason);
+                    if (reason == TooLongReason.Fixed && Pinned is { Count: > 0 } && PinnedLabel is { } pinnedLabel)
+                    {
+                        tooLongText += " " + ModelErrorText.UnpinNextStep(pinnedLabel);   // a pinned set is part of the fixed part (2026-11-29, S4)
+                    }
                 }
 
                 if (options.Tools is not null && LooksLikeToolRoleRejection(explained))

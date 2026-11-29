@@ -51,6 +51,12 @@ public enum LowerRuleKind
     /// jobs at its right. A double-click is <c>/queue</c>.
     /// </summary>
     Queued = 12,
+
+    /// <summary>
+    /// The pinned favorites set (2026-11-29, the picture favorites plan, gap review G20), <c>📌 pets 12</c>: dropped before the camera (rank 1).
+    /// A double-click opens <c>/favorites</c>; it never unpins.
+    /// </summary>
+    Pinned = 13,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

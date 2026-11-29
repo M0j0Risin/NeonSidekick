@@ -44,7 +44,9 @@ public sealed class NeonAdvisorTool : AIFunction
          // A home camera's picture (2026-10-27, ha_camera): it would go to the advisor's provider too, DB4's reasoning.
          HaCameraTool.ToolName,
          // An MCP server's resources (2026-11-21, mcp_read): a Notion page or a Linear issue would go to the advisor's provider, DB4's reasoning.
-         Mcp.McpReadTool.ToolName],
+         Mcp.McpReadTool.ToolName,
+         // The user's favorite pictures (2026-11-29, the picture favorites plan's G12): they would go to the advisor's provider, DB4's reasoning.
+         FavoritePicturesTool.ToolName, FavoriteEditTool.ToolName, FavoriteCopyTool.ToolName],
         StringComparer.Ordinal);
 
     private static IReadOnlySet<string>? s_excluded;

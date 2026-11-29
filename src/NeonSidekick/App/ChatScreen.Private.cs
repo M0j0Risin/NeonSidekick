@@ -389,9 +389,9 @@ internal sealed partial class ChatScreen
 
         deletedNow.Value = delete;
         var result = Guard(() => _private.DeleteFiles(delete, IsHeldOpen), new PrivateFilesResult(0, 0, [], []));
-        if ((delete && pictures + pdfs > 0) || result.Failed.Count > 0)
+        if ((delete && pictures + pdfs + result.Favorites > 0) || result.Failed.Count > 0)
         {
-            lines.Add(PrivateText.DeletedLine(result.Pictures, result.Pdfs, result.Open, result.Failed));
+            lines.Add(PrivateText.DeletedLine(result.Pictures, result.Pdfs, result.Open, result.Failed, result.Favorites));
         }
 
         if (!delete && _private.Pictures == PrivatePicturesMode.Ask && pictures + pdfs > 0)

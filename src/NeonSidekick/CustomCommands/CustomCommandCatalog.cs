@@ -174,9 +174,11 @@ public sealed class CustomCommandCatalog
         var profile = ReadRoot(roots.Profile, CustomCommandScope.Profile, seen, problems);
         List<CustomCommand> global;
         bool same = roots.Same;
-        if (same)
+        if (same || !roots.GlobalOn)
         {
-            // A note, not a problem (2026-10-31, review P5-6): nothing was skipped, and the empty lists still read as empty.
+            // A note, not a problem (2026-10-31, review P5-6): nothing was skipped, and the empty lists still read as empty. With Global
+            // commands off (2026-11-29) the home's folder isn't read at all: its files neither run nor shadow nor are shadowed. Two folders
+            // linked to one place stay read, since the files are the profile's.
             global = [];
         }
         else

@@ -30,7 +30,7 @@ public static class ViewerText
     /// <see cref="DeleteArmedHint"/> takes the app title's place, so it is not cut off a narrow title bar; while the slide
     /// show runs (<paramref name="slideSeconds"/> not null), <see cref="SlideShowTail"/> does. Pinned.
     /// </summary>
-    public static string Title(string? name, int position, int count, bool live, string folder, bool deleteArmed = false, int? slideSeconds = null, bool shuffle = false)
+    public static string Title(string? name, int position, int count, bool live, string folder, bool deleteArmed = false, int? slideSeconds = null, bool shuffle = false, bool favorite = false, bool deleteRefused = false, bool set = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
         if (name is null || count == 0)
@@ -38,8 +38,12 @@ public static class ViewerText
             return $"{AppTitle} — {folder}";
         }
 
-        string tail = deleteArmed ? DeleteArmedHint : slideSeconds is int seconds ? SlideShowTail(seconds, shuffle) : AppTitle;
-        return $"{name} — {position.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)} ({(live ? "live" : "paused")}) · {tail}";
+        // A favorite's name wears ★ (2026-11-29); a Del refused on one says how to unmark it in the tail's place.
+        string tail = deleteRefused ? Favorites.FavoritesText.DeleteRefused : deleteArmed ? DeleteArmedHint : slideSeconds is int seconds ? SlideShowTail(seconds, shuffle) : AppTitle;
+        string shown = favorite ? Favorites.FavoritesText.Star + " " + name : name;
+        // A favorites set (2026-11-29) names itself where a folder says live or paused: it has no arrivals to follow.
+        string where = set ? "· " + folder : live ? "(live)" : "(paused)";
+        return $"{shown} — {position.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)} {where} · {tail}";
     }
 
     /// <summary>The title's tail while the slide show runs (later on 2026-09-27): <c>▶ 3 s</c>, <c>▶ 3 s · random</c>. Pinned.</summary>
@@ -89,14 +93,14 @@ public static class ViewerText
 
     /// <summary>The viewer's keys, the line under <see cref="Opened"/> (later on 2026-09-27): newest at the left since 2026-10-03,
     /// TAB back to the terminal; the wheel and the right-click menu since 2026-10-04. Pinned.</summary>
-    public const string Keys = "(← or wheel up newer · → or wheel down older · Home newest · End oldest · right-click picture menu · F9 slide show · F10 random · ↑ ↓ slide time · F11 full screen · Del twice delete · Tab terminal · Esc close)";
+    public const string Keys = "(← or wheel up newer · → or wheel down older · Home newest · End oldest · right-click picture menu · F9 slide show · F10 random · ↑ ↓ slide time · F favorite · F11 full screen · Del twice delete · Tab terminal · Esc close)";
 
     /// <summary>
     /// The viewer's keys on a Mac (2026-10-07, the viewer over AppKit): the Mac's extras in (⌫ for Del, ⌘W beside ESC, and ⌃⌘F for
     /// full screen in F11's place: macOS keeps F11 for Show Desktop unless the user frees it, which still works then) and, since
     /// phase 4, TAB to the terminal as on Windows. Pinned.
     /// </summary>
-    public const string KeysMac = "(← or wheel up newer · → or wheel down older · Home newest · End oldest · right-click picture menu · F9 slide show · F10 random · ↑ ↓ slide time · ⌃⌘F full screen · ⌫ twice delete · Tab terminal · Esc or ⌘W close)";
+    public const string KeysMac = "(← or wheel up newer · → or wheel down older · Home newest · End oldest · right-click picture menu · F9 slide show · F10 random · ↑ ↓ slide time · F favorite · ⌃⌘F full screen · ⌫ twice delete · Tab terminal · Esc or ⌘W close)";
 
     /// <summary>The keys line for this system: <see cref="KeysMac"/> on a Mac, <see cref="Keys"/> elsewhere.</summary>
     public static string KeysHere => OperatingSystem.IsMacOS() ? KeysMac : Keys;

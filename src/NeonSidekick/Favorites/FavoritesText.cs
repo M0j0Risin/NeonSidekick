@@ -1,0 +1,604 @@
+using System.Globalization;
+
+namespace NeonSidekick.Favorites;
+
+/// <summary>The picture favorites' words (2026-11-29, the picture favorites plan): the menus, the windows' lines, the store's refusals.</summary>
+public static class FavoritesText
+{
+    /// <summary>The mark on a favorite: titles, captions, rows.</summary>
+    public const string Star = "★";
+
+    /// <summary>The page's and a row's mark for a picture that isn't one.</summary>
+    public const string OpenStar = "☆";
+
+    // ── The picture menu (both windows) ──
+
+    /// <summary>The menu's mark row, checked on a favorite.</summary>
+    public const string MenuFavorite = "★ Favorite";
+
+    /// <summary>The menu's categories submenu.</summary>
+    public const string MenuCategories = "Categories";
+
+    /// <summary>The submenu's one greyed row with no categories yet.</summary>
+    public const string MenuNoCategories = "Make categories in /favorites";
+
+    /// <summary>The most category rows the submenu shows; the rest are named by a greyed row.</summary>
+    public const int MenuMaxCategories = 20;
+
+    /// <summary>The greyed row past <see cref="MenuMaxCategories"/>.</summary>
+    public static string MenuMoreCategories(int more) => "… " + more.ToString(CultureInfo.InvariantCulture) + " more: /favorites";
+
+    /// <summary>The greyed mark row on a temporary copy (gap review G23).</summary>
+    public const string MenuTemporary = "★ Favorite (save the picture first)";
+
+    // ── What a mark did, for the chat ──
+
+    public static string Marked(string name) => $"({Star} {name} is a favorite)";
+
+    public static string Unmarked(string name) => $"({OpenStar} {name} is no longer a favorite)";
+
+    public static string Tagged(string name, string category) => $"({Star} {name} is in {category})";
+
+    public static string Untagged(string name, string category) => $"({Star} {name} is no longer in {category}; still a favorite)";
+
+    /// <summary>A category row clicked after its category went (gap review G34).</summary>
+    public static string CategoryGone(string category) => $"{category} is no longer a category: the menu was older than the change";
+
+    /// <summary>F or the menu on a picture with no lasting file (gap review G23).</summary>
+    public static string TemporaryCopy(string name) => $"{name} is a temporary copy: save it first to make it a favorite";
+
+    /// <summary>The windows' hint when Del meets a favorite (the delete is refused).</summary>
+    public const string DeleteRefused = "★ a favorite: F unmarks it first";
+
+    /// <summary>The page's and the menu's word for a favorite's refused delete.</summary>
+    public static string DeleteRefusedLine(string name) => $"{name} is a favorite: unmark it before deleting it";
+
+    // ── Purges, deletes, the private end (phase 3) ──
+
+    /// <summary>The purge question's clause (a favorite, and a folder holding one, are left).</summary>
+    public static string PurgeSpared(int count) => count == 1 ? "1 favorite is kept" : count.ToString(CultureInfo.InvariantCulture) + " favorites are kept";
+
+    /// <summary>A purge where everything left is a favorite or holds one: nothing asked, nothing gone.</summary>
+    public static string PurgeAllFavoritesNotice(string path, int count) =>
+        $"({Star} nothing to purge in {path}: what's there is {(count == 1 ? "a favorite" : "favorites")} or holds one)";
+
+    /// <summary>The private end's clause (gap review G6): its favorites stay.</summary>
+    public static string PrivateKept(int count) => count == 1 ? "1 favorite kept" : count.ToString(CultureInfo.InvariantCulture) + " favorites kept";
+
+    /// <summary>An undo that removed favorites the model had made (gap review G5): they show as missing.</summary>
+    public static string UndoRemoved(int count) => count == 1 ? "1 was a favorite; it shows as missing" : count.ToString(CultureInfo.InvariantCulture) + " were favorites; they show as missing";
+
+    // ── /favorites (phase 4) ──
+
+    public const string Usage = "Usage: /favorites [list|attach|view|thumbs|show|collage|splash|random [<category>]] · add [<path>|last] [<category>] · pin <category> · unpin · copy [<category>] [<folder>] · album pdf|docx [<category>] · categories";
+
+    public const string AddUsage = "Usage: /favorites add [<path>|last] [<category>] (quote a name or path with a space)";
+
+    public const string CopyUsage = "Usage: /favorites copy [<category>] [<folder>] (quote a name or folder with a space)";
+
+    public const string AlbumUsage = "Usage: /favorites album pdf|docx [<category>]";
+
+    /// <summary>The log's category for the favorites (headless's <c>--allow favorites</c> logs under it).</summary>
+    public const string Category = "Favorites";
+
+    public const string PinNeedsCategory = "Usage: /favorites pin <category> (or /favorites pin all)";
+
+    /// <summary>Headless: every form but the list (gap review G8).</summary>
+    public const string NeedsScreen = "that /favorites form needs the screen; headless has /favorites list";
+
+    public const string NoneYet = "(★ no favorites yet: F in the picture viewer or thumbnails marks one)";
+
+    public static string EmptyCategory(string category) => $"(★ nothing in {category} yet)";
+
+    public static string NoSuchCategory(string category, IReadOnlyList<string> known) =>
+        known.Count == 0 ? $"{category} is not a category: there are none yet (/favorites categories makes one)"
+            : $"{category} is not a category: {string.Join(", ", known.Take(12))}{(known.Count > 12 ? ", …" : "")}";
+
+    public static string ListHeading(string? category, int count) =>
+        $"{Star} {(category ?? "All favorites")} ({count.ToString(CultureInfo.InvariantCulture)})";
+
+    /// <summary>A printed row: number, name, folder, categories, note; a missing file says so.</summary>
+    public static string ListRow(int number, int width, FavoriteItem item, IReadOnlyList<string> categories, bool exists) =>
+        $"  {number.ToString(CultureInfo.InvariantCulture).PadLeft(width)}. {item.Name} — {Path.GetDirectoryName(item.FullPath)}"
+        + (categories.Count > 0 ? " · " + string.Join(", ", categories) : "")
+        + (item.Favorite.Note is { } note ? " · " + note : "")
+        + (exists ? "" : " · " + MissingWord);
+
+    public const string MissingWord = "(missing)";
+
+    public static string MoreListed(int more) => $"  … {more.ToString(CultureInfo.InvariantCulture)} more: /favorites opens them all";
+
+    // ── The Favorites pane (phase 4) ──
+
+    public const string PaneTitle = Star + " Favorites";
+
+    /// <summary>A set's label in the viewer's and thumbnails' titles: ★ and its category, or All favorites.</summary>
+    public static string SetLabel(string? category) => Star + " " + (category ?? "All favorites");
+
+
+    public const string AttachButton = "⊕ attach";
+    public const string ViewButton = "▣ view";
+    public const string ThumbsButton = "▦ thumbs";
+    public const string ShowButton = "▶ show";
+    public const string PinButton = "📌 pin";
+    public const string CollageButton = "◫ collage";
+    public const string CopyButton = "⧉ copy";
+    public const string AlbumButton = "▤ album";
+    public const string CategoriesButton = "≡ categories";
+    public const string FindMissingButton = "⌕ find missing";
+    public const string RemoveMissingButton = "⊗ remove missing";
+    public const string SuggestButton = "✦ suggest";
+
+    /// <summary>The pane's hint (gap review #11 Q2: the buttons' letters show on the strip, as <c>/prompts</c>').</summary>
+    public const string PaneKeys = "Enter = actions · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+
+    /// <summary>A category tab's hint: its order moves too.</summary>
+    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+
+    public const string DuplicatesKeys = "Enter = keep this one · Del = remove · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+
+    public const string MoreKeys = "Enter = its pictures · " + UI.MenuFilter.TypeOrShiftAndCloseKeys;
+
+    public const string FoldedKeys = "Enter = actions · Esc = back";
+
+    public const string ActionKeys = "Enter = pick · Esc = back";
+
+    public const string TagKeys = "Space or Enter = check · Esc = back";
+
+    // ── Vision-suggested categories (gap review #6 Y1) ──
+
+    /// <summary>The answer tool's description (never offered to the conversation's model).</summary>
+    public const string SuggestToolDescription = "Answer with the categories that fit each picture you were shown, by its number.";
+
+    /// <summary>The one-off request's system prompt.</summary>
+    public const string SuggestSystem =
+        "You sort a person's favorite pictures into categories. Look at each numbered picture and answer by calling suggest_categories once, "
+        + "with one to three short category names for each picture. Prefer the existing categories where one fits; suggest a short new name "
+        + "(a word or two, lower case) only when none does. Never answer in prose.";
+
+    /// <summary>The request's text before the pictures.</summary>
+    public static string SuggestRequest(IReadOnlyList<string> existing, int pictures) =>
+        (existing.Count == 0 ? "There are no categories yet." : "The existing categories: " + string.Join(", ", existing) + ".")
+        + $" {(pictures == 1 ? "1 picture follows" : Count(pictures) + " pictures follow")}, each after its number.";
+
+    /// <summary>A picture's label in the request: "Picture 2: biscuit.png (our beagle)".</summary>
+    public static string SuggestPictureLabel(int number, string name, string? note) =>
+        $"Picture {Count(number)}: {name}" + (string.IsNullOrWhiteSpace(note) ? "" : $" ({note})");
+
+    public const string Suggesting = "Asking the model for categories (Esc stops)";
+    public const string SuggestNotConnected = "No model is connected to ask.";
+    public const string SuggestUnavailable = "Suggest can't run here";
+    public const string SuggestNothing = "nothing to suggest for: on All, every present favorite is in a category already";
+    public const string SuggestNone = "the model suggested no categories";
+
+    public static string SuggestFailed(string reason) => "the suggestion request failed: " + reason;
+
+    /// <summary>The accept page's title: "Suggested for biscuit.png (2 of 9)".</summary>
+    public static string SuggestTitle(string name, int at, int of) => $"Suggested for {name} ({Count(at)} of {Count(of)})";
+
+    public const string SuggestKeys = "Space = check · Enter on Accept = take the checked · Esc = stop";
+    public const string SuggestNewMark = " (new)";
+    public const string SuggestAcceptRow = "✓ Accept";
+
+    /// <summary>The run's end: "suggestions taken for 6 pictures; 2 new categories".</summary>
+    public static string SuggestDone(int pictures, int made, bool stopped) =>
+        $"suggestions taken for {(pictures == 1 ? "1 picture" : Count(pictures) + " pictures")}"
+        + (made == 0 ? "" : $"; {(made == 1 ? "1 new category" : Count(made) + " new categories")}")
+        + (stopped ? " (stopped)" : "");
+
+    public const string CategoriesKeys = "Enter = actions · Shift+↑↓ = move · Del = delete · Esc = back";
+
+    public static string AllTab(int count) => $"All ({Count(count)})";
+
+    public static string CategoryTab(string name, int count) => $"{name} ({Count(count)})";
+
+    public static string MoreTab(int count) => $"More ({Count(count)})";
+
+    public static string MissingTab(int count) => $"Missing ({Count(count)})";
+
+    public static string DuplicatesTab(int count) => $"Duplicates ({Count(count)})";
+
+    /// <summary>A favorite's row: its name, folder and categories; a missing one says so.</summary>
+    public static string PaneRow(FavoriteItem item, IReadOnlyList<string> categories, bool missing) =>
+        item.Name + " — " + (Path.GetDirectoryName(item.FullPath) ?? "")
+        + (categories.Count > 0 ? " · " + string.Join(", ", categories) : "")
+        + (missing ? " " + MissingWord : "");
+
+    /// <summary>The footer: the full path, size, date added and note.</summary>
+    public static string Footer(FavoriteItem item, bool missing, DateTimeOffset added) =>
+        item.FullPath
+        + (item.Favorite.Size is long size ? " · " + SizeText(size) : "")
+        + " · added " + added.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        + (missing ? " · " + MissingWord : "")
+        + (item.Favorite.Note is { } note ? " · " + note : "");
+
+    /// <summary>A file's size in KB or MB.</summary>
+    public static string SizeText(long bytes) =>
+        bytes >= 1024 * 1024 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024.0):0.0} MB")
+            : string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, (bytes + 1023) / 1024)} KB");
+
+    /// <summary>The More tab's row and the Categories page's: name, count, note.</summary>
+    public static string CategoryRow(string name, int count, string? note) =>
+        $"{name} · {Count(count)} {(count == 1 ? "picture" : "pictures")}" + (note is null ? "" : " · " + note);
+
+    public static string CategoryFooter(FavoritesSnapshot snapshot, string name)
+    {
+        var set = snapshot.Set(name) ?? [];
+        int alone = set.Count(i => i.Favorite.Categories.Count == 1);
+        return $"{Count(set.Count)} {(set.Count == 1 ? "picture" : "pictures")} · {Count(alone)} in no other category";
+    }
+
+    /// <summary>Whether a typed filter matches a name or note (case-blind).</summary>
+    public static bool Matches(string filter, string text) =>
+        filter.Length == 0 || text.Contains(filter, StringComparison.OrdinalIgnoreCase);
+
+    public const string NothingInSet = "nothing to act on here";
+
+    public const string PinNeedsATab = "pin a set from All or a category's tab";
+
+    public const string FindMissingUnavailable = "Find missing can't run here";
+
+    public const string NeedsInput = "there is no input line to type on here";
+
+    public const string OpenInViewerRow = "Open in the viewer";
+    public const string OpenInThumbsRow = "Open in the thumbnails";
+    public const string AttachOneRow = "Attach this picture";
+    public const string CopyOneRow = "Copy to the working folder";
+    public const string ComfyInputRow = "Use as ComfyUI input…";
+    public const string CategoriesRow = "Categories…";
+    public const string EditNoteRow = "Edit note…";
+    public const string RemoveRow = "Remove from favorites";
+
+    public static string RowTitle(string name, bool missing) => Star + " " + name + (missing ? " " + MissingWord : "");
+
+    public static string TagTitle(string name) => $"{Star} {name}: categories";
+
+    public const string CheckOn = "[x] ";
+    public const string CheckOff = "[ ] ";
+
+    public const string NewCategoryRow = "+ New category…";
+
+    public const string NewCategoryTitle = "New category: type its name";
+
+    public static string NoteTitle(string name) => $"Note for {name} (empty clears it)";
+
+    public static string NoteSaved(string name, string note) => note.Length == 0 ? $"{name}: note cleared" : $"{name}: note saved";
+
+    public static string RemovePrompt(string name) => $"Remove {name} from the favorites? The file stays.";
+
+    public const string NoneMissing = "every favorite is there";
+
+    public static string RemoveMissingPrompt(int count) => $"Remove {Count(count)} missing {(count == 1 ? "favorite" : "favorites")} from the list?";
+
+    public static string RemovedMissing(int count) => $"{Count(count)} missing {(count == 1 ? "favorite" : "favorites")} removed";
+
+    public static string KeepOnePrompt(string name, int others) =>
+        $"Keep {name} and unmark its {Count(others)} {(others == 1 ? "twin" : "twins")}? Their categories and notes fold in; no file is deleted.";
+
+    public static string KeptOne(string name, int others) => $"{name} kept; {Count(others)} {(others == 1 ? "twin" : "twins")} unmarked";
+
+    public const string AlbumTitle = "Album: which kind?";
+    public const string AlbumPdfRow = "PDF";
+    public const string AlbumDocxRow = "Word (.docx)";
+
+    public const string CategoriesTitle = Star + " Categories";
+
+    public static string CategoryMade(string name) => $"{name} made";
+
+    public const string RenameRow = "Rename…";
+    public const string ShowPicturesRow = "Show its pictures";
+    public const string MergeRow = "Merge into…";
+    public const string DeleteCategoryRow = "Delete";
+
+    public static string RenameTitle(string name) => $"Rename {name} to";
+
+    public static string Renamed(string from, string to) => $"{from} is now {to}";
+
+    public const string NothingToMergeInto = "there is no other category to merge into";
+
+    public static string MergeTitle(string name) => $"Merge {name} into";
+
+    public static string MergePrompt(string from, string into, int count) =>
+        $"Merge {from} into {into}? {Count(count)} {(count == 1 ? "picture" : "pictures")}, {from} goes.";
+
+    public static string Merged(string from, string into) => $"{from} merged into {into}";
+
+    public static string DeleteCategoryPrompt(string name, int count, int alone) =>
+        $"Delete {name}? {Count(count)} {(count == 1 ? "picture" : "pictures")} lose it; {Count(alone)} will be in no category (they stay favorites).";
+
+    public static string CategoryDeleted(string name) => $"{name} deleted";
+
+    // ── The screen's acts (phases 4b, 5 and the improvements) ──
+
+    public const string AllFavorites = "All favorites";
+
+    public const string AfterTheReply = "★ that runs when the reply ends";
+
+    public const string NoneYetError = "there are no favorites yet: F in the picture viewer or thumbnails marks one";
+
+    public const string NoPictureToAdd = "there is no picture with a file in this conversation to mark: /favorites add <path>";
+
+    public static string NewestIsTemporary(string name) => $"the newest picture, {name}, is only a temporary copy: save it first, or /favorites add <path>";
+
+    public static string MarkedInto(string name, string category) => $"{Star} {name} marked, in {category}";
+
+    public static string AlreadyFavorite(string name) => $"{Star} {name} is a favorite already";
+
+    public const string PrivateMarkNote = "(a favorite outlives this private conversation)";
+
+    public static string OpenFailed(string detail) => $"Could not open the window: {detail}";
+
+    public const string ModelCantSee = "this model can't see pictures: they go as their names";
+
+    public static string AllMissing(int count) => count == 1 ? "the favorite's file is missing" : $"all {Count(count)} favorites' files are missing";
+
+    public const string Checking = "Checking the favorites…";
+
+    /// <summary>The text put on the line before a set's pictures: the category and its note (G7). Null for none.</summary>
+    public static string? AttachHeading(string? category, string? note) =>
+        category is null ? null : note is null ? category + ":" : $"{category} ({note}):";
+
+    /// <summary>The notice after an attach: how many went on the line, how many were missing, how many the cap left out.</summary>
+    public static string Attached(string? category, int put, int missing, int capped, int cap)
+    {
+        string what = $"{Star} {(category ?? AllFavorites)}: {Count(put)} {(put == 1 ? "picture" : "pictures")} on the line";
+        if (missing > 0)
+        {
+            what += $", {Count(missing)} missing";
+        }
+
+        if (capped > 0)
+        {
+            what += $"; {Count(capped)} left out (File view image max (per call) is {Count(cap)})";
+        }
+
+        return what;
+    }
+
+    public static string RandomPicked(string name) => $"{Star} {name} on the line";
+
+    public const string Stopped = "(stopped)";
+
+    public const string Copying = "Copying…";
+
+    public const string Drawing = "Drawing…";
+
+    public const string MakingAlbum = "Making the album…";
+
+    public const string Searching = "Looking for the missing…";
+
+    public const string TheWorkingFolder = "the working folder";
+
+    /// <summary>The copy's summary: "pets: 9 copied to art/refs, 2 already there, 1 renamed, 1 missing".</summary>
+    public static string CopySummary(string? category, string? one, int copied, int already, int renamed, int missing, string folder)
+    {
+        string head = one ?? category ?? AllFavorites;
+        var parts = new List<string> { $"{Count(copied)} copied to {folder}" };
+        if (already > 0)
+        {
+            parts.Add($"{Count(already)} already there");
+        }
+
+        if (renamed > 0)
+        {
+            parts.Add($"{Count(renamed)} renamed");
+        }
+
+        if (missing > 0)
+        {
+            parts.Add($"{Count(missing)} missing");
+        }
+
+        return $"{Star} {head}: {string.Join(", ", parts)}";
+    }
+
+    /// <summary>The splash copy's summary (gap review #12 P1).</summary>
+    public static string SplashSummary(string? category, int added, int already, int notShown, int missing, bool replaces, bool robot)
+    {
+        var parts = new List<string> { $"{Count(added)} added to the splash images" };
+        if (already > 0)
+        {
+            parts.Add($"{Count(already)} already there");
+        }
+
+        if (notShown > 0)
+        {
+            parts.Add($"{Count(notShown)} not a picture the splash shows");
+        }
+
+        if (missing > 0)
+        {
+            parts.Add($"{Count(missing)} missing or unread");
+        }
+
+        string line = $"{Star} {(category ?? AllFavorites)}: {string.Join(", ", parts)}";
+        if (replaces)
+        {
+            line += "; they replace the built-in ones";
+        }
+
+        return robot && added > 0 ? line + " (the splash is the robot now: Welcome splash mode shows pictures)" : line;
+    }
+
+    public const string NeedsBrowser = "a collage needs a browser (Edge, Chrome or Brave), as render_collage does";
+
+    public static string CollageMade(string? category, int put, int missing, int capped, string path) =>
+        $"{Star} {(category ?? AllFavorites)}: a collage of {Count(put)} on the line, saved as {path}"
+        + (missing > 0 ? $"; {Count(missing)} missing" : "")
+        + (capped > 0 ? $"; {Count(capped)} left out (a collage holds 48)" : "");
+
+    public static string AlbumTail(int put, int missing, int cut) =>
+        $" ({Count(put)} {(put == 1 ? "picture" : "pictures")}"
+        + (missing > 0 ? $", {Count(missing)} missing" : "")
+        + (cut > 0 ? $", {Count(cut)} left out past 64 MB" : "") + ")";
+
+    public static string PinnedHeading(string? category, string? note) =>
+        $"[Pinned pictures: {(category ?? AllFavorites)}{(note is null ? "" : " — " + note)}. They come with every message of this conversation.]";
+
+    public static string PinnedPictureLabel(string name, string? note) => note is null ? $"[{name}]" : $"[{name}: {note}]";
+
+    public static string PinTooLarge(string? category, int pictures, string megabytes, int keep, int maxMegabytes) =>
+        $"{(category ?? AllFavorites)} is too large to pin: {Count(pictures)} pictures, {megabytes}, over half of LLM max images ({Count(keep)}) or LLM max images (MB) ({Count(maxMegabytes)})";
+
+    public static string Pinned(string? category, int put, int missing, string? replaced) =>
+        $"📌 {(category ?? AllFavorites)} pinned: {Count(put)} {(put == 1 ? "picture goes" : "pictures go")} with every message of this conversation"
+        + (missing > 0 ? $" ({Count(missing)} missing)" : "")
+        + (replaced is null ? "" : $"; {replaced} unpinned");
+
+    public const string NothingPinned = "nothing is pinned";
+
+    /// <summary>The page's Attach (G22): "4 of 12 attached: the page holds 4 pictures for a message".</summary>
+    public static string PageAttached(int taken, int of) =>
+        taken >= of ? $"{Star} {Count(taken)} attached" : $"{Star} {Count(taken)} of {Count(of)} attached: the page holds {Count(WebUi.WebUiSession.MaxHeldPerPage)} pictures for a message";
+
+    /// <summary>The <c>/usage</c> Context tab's row for a pinned set (S3): <c>📌 pets · 12 pictures</c>.</summary>
+    public static string UsagePinned(string? category, int count) => $"📌 {(category ?? AllFavorites)} · {Count(count)} {(count == 1 ? "picture" : "pictures")}";
+
+    /// <summary>The session export's facts part for a pinned set (T4).</summary>
+    public static string ExportPinned(string? category) => $"📌 {(category ?? AllFavorites)} pinned";
+
+    public static string PinnedCount(string? category, int count) => $"{(category ?? AllFavorites)}, {Count(count)} {(count == 1 ? "picture" : "pictures")}";
+
+    /// <summary>The lower rule's pin item: <c>📌 pets 12</c>, with "not sent" or "sent once" after it when so.</summary>
+    public static string PinRule(string? category, int count, bool unseen, bool once) =>
+        $"📌 {(category ?? "all")} {Count(count)}" + (unseen ? " not sent" : once ? " sent once" : "");
+
+    public static string PinGone(string category) => $"📌 {category} is no longer a category; nothing pinned";
+
+    public static string Unpinned(string? category) => $"📌 {(category ?? AllFavorites)} unpinned";
+
+    public static string PinNotSent(string? category) => $"📌 {(category ?? AllFavorites)} isn't sent: this model can't see pictures";
+
+    public static string FoundMissing(int found, int still) =>
+        $"{Count(found)} found and relinked; {Count(still)} still missing" + (still > 0 ? " (only favorites with a fingerprint can be found)" : "");
+
+    public const string NoComfyInput = "no ComfyUI workflow here takes a picture (or ComfyUI URL is empty)";
+
+    public static string ComfyPickTitle(string name) => $"{name}: which workflow?";
+
+    public static string ComfyMoreImages(string workflow, int count) => $"{workflow} takes {Count(count)} pictures: add --image2{(count > 2 ? " and --image3" : "")} yourself";
+
+    // ── The model's tools (phase 6) ──
+
+    public const string PicturesToolDescription =
+        "The user's favorite pictures, which they mark and sort into categories. action list: the favorites (or one category's), numbered, with their categories, notes and whether each is there; " +
+        "action view: look at favorites by those numbers (or the set's first ones) — only those in the working directory or the images folder; for any other, ask the user to /favorites attach it. Nothing opens on the user's screen.";
+
+    public const string EditToolDescription =
+        "Marks a picture the user's favorite (action add, with path; with category it is also tagged), or puts favorites into or takes them out of one of the user's existing categories " +
+        "(action tag or untag, with numbers from favorite_pictures' list of every favorite). Never makes a category: the user does that in /favorites. Only when the user asks.";
+
+    public const string CopyToolDescription =
+        "Copies the user's favorite pictures (a category's, or chosen by number) into the working directory, or a folder in it, so other tools can use them; asks the user every time. " +
+        "Never overwrites: a taken name gets -2, -3; the same file already there is skipped.";
+
+    public static string BadAction(string action, string known) => $"Error: action must be one of {known}{(action.Length == 0 ? "" : $", not \"{action}\"")}";
+
+    public const string ToolNoneYet = "The user has no favorite pictures yet.";
+
+    public static string ToolNoSuchCategory(string category, IReadOnlyList<string> known) =>
+        $"Error: \"{category}\" is not a category" + (known.Count == 0 ? "; the user has none" : "; the categories are: " + string.Join(", ", known));
+
+    public static string ToolEmptyCategory(string category) => $"The category {category} is empty.";
+
+    public static string ToolListHeading(string? category, int count, string? note) =>
+        $"{(category ?? AllFavorites)}: {Count(count)} {(count == 1 ? "favorite" : "favorites")}" + (note is null ? "" : $" ({note})");
+
+    public static string ToolListRow(int number, string name, IReadOnlyList<string> categories, string? note, string state) =>
+        $"{Count(number)}. {name}" + (categories.Count > 0 ? " [" + string.Join(", ", categories) + "]" : "") + (note is null ? "" : " — " + note) + (state.Length == 0 ? "" : " (" + state + ")");
+
+    public static string ToolMoreListed(int more) => $"… {Count(more)} more: pass a category to list fewer";
+
+    public const string ToolOk = "";
+
+    public const string ToolMissing = "missing";
+
+    public const string ToolOutOfReach = "out of reach: ask the user to /favorites attach it";
+
+    public static string ToolViewCapped(int limit) => $"(at most {Count(limit)} pictures per call: call again for the rest)";
+
+    public static string ToolViewMissing(int number, string name) => $"{Count(number)}. {name}: the file is missing";
+
+    public static string ToolViewOutOfReach(int number, string name) => $"{Count(number)}. {name}: out of reach; ask the user to /favorites attach it";
+
+    public static string ToolViewLine(int number, string line, string? note) => $"{Count(number)}. {line}" + (note is null ? "" : " — " + note);
+
+    public static string ToolBadNumbers(string raw) => $"Error: numbers must be whole numbers from the list, not {raw}";
+
+    public static string ToolNumberOutOfRange(int number, int count) => $"Error: {Count(number)} is not in the list (1 to {Count(count)})";
+
+    public static string ToolNewCategoryRefused(string category, IReadOnlyList<string> known) =>
+        $"Error: \"{category}\" is not one of the user's categories; only the user makes categories, in /favorites" + (known.Count == 0 ? "" : ". The categories are: " + string.Join(", ", known));
+
+    public const string ToolTagNeedsCategory = "Error: tag and untag need a category";
+
+    public const string ToolTagNeedsNumbers = "Error: tag and untag need numbers from favorite_pictures' list of every favorite";
+
+    public const string ToolAddNeedsPath = "Error: add needs the picture's path";
+
+    public static string ToolNotAPicture(string path) => $"Error: {path} is not a picture file";
+
+    public static string ToolTemporary(string name) => $"Error: {name} is only a temporary copy; the user has to save it first";
+
+    public static string ToolAdded(string name, string? category) => $"{Star} {name} is a favorite now" + (category is null ? "" : $", in {category}");
+
+    public static string ToolAlready(string name, string? category) => $"{Star} {name} was a favorite already" + (category is null ? "" : $" (in {category} now)");
+
+    public static string ToolTagged(string category, int changed, int already, bool on) =>
+        $"{Star} {Count(changed)} {(on ? "put into" : "taken out of")} {category}" + (already > 0 ? $", {Count(already)} {(on ? "already in it" : "weren't in it")}" : "");
+
+    public static string CopyQuestion(string category, int count, string folder, int outOfReach) =>
+        $"Copy {Count(count)} {(count == 1 ? "favorite" : "favorites")} from {category} into {folder}?" + (outOfReach > 0 ? $" {Count(outOfReach)} {(outOfReach == 1 ? "is" : "are")} outside the model's reach until copied." : "");
+
+    public const string CopyNotAsked = "Error: the copy needs the user's yes, and nobody could be asked.";
+
+    public const string CopyDeclined = "The user said no to the copy.";
+
+    private static string Count(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The size check (the plan's Size check): "pets: 12 pictures, 9.8 MB after fitting; all fit the picture limits (20, 24 MB)", or "… 4 older
+    /// pictures will be taken out of later requests". The limits named by their menu names.
+    /// </summary>
+    public static string FitNote(string? category, int pictures, string megabytes, int takenOut, int keep, int maxMegabytes)
+    {
+        string head = $"{(category ?? AllFavorites)}: {(pictures == 1 ? "1 picture" : Count(pictures) + " pictures")}, {megabytes} after fitting; ";
+        string limits = $"{App.SettingsMenu.FieldName(App.SettingsField.LlmPictureKeep)} {Limit(keep)}, {App.SettingsMenu.FieldName(App.SettingsField.LlmPictureMegabytes)} {Limit(maxMegabytes)}";
+        return takenOut == 0
+            ? head + $"all fit the picture limits ({limits})"
+            : head + $"{(takenOut == 1 ? "1 older picture" : Count(takenOut) + " older pictures")} will be taken out of later requests ({limits})";
+    }
+
+    private static string Limit(int n) => n <= 0 ? "no limit" : Count(n);
+
+    /// <summary>A category's note on the <c>~</c> list (G19): "12 pictures · my dog and cat".</summary>
+    public static string TildeSetNote(int count, string? note) =>
+        (count == 1 ? "1 picture" : Count(count) + " pictures") + (string.IsNullOrWhiteSpace(note) ? "" : " · " + note);
+
+    // ── The store's refusals ──
+
+    /// <summary>A refusal in words; null for an outcome that is no refusal.</summary>
+    public static string? Refusal(FavoriteOutcome outcome, string name) => outcome switch
+    {
+        FavoriteOutcome.NotFound => $"{name} is not a favorite",
+        FavoriteOutcome.CategoryNotFound => CategoryGone(name),
+        FavoriteOutcome.BadName => BadNameError,
+        FavoriteOutcome.ReservedName => ReservedName(name),
+        FavoriteOutcome.Duplicate => $"There is a category named {name} already",
+        FavoriteOutcome.TooMany => string.Create(CultureInfo.InvariantCulture, $"The favorites hold {PictureFavorites.MaxFavorites:N0} pictures already: remove some first"),
+        FavoriteOutcome.TooManyCategories => string.Create(CultureInfo.InvariantCulture, $"There are {PictureFavorites.MaxCategories} categories already: delete one first"),
+        FavoriteOutcome.NotAPicture => $"{name} is not a picture the app reads",
+        FavoriteOutcome.Missing => $"{name} is not there",
+        FavoriteOutcome.Newer => NewerError,
+        FavoriteOutcome.Failed => FailedError,
+        _ => null,
+    };
+
+    public static readonly string BadNameError = string.Create(CultureInfo.InvariantCulture, $"A category name is 1 to {PictureFavorites.MaxCategoryName} characters, with no control characters");
+
+    public static string ReservedName(string name) => $"{name} is a word /favorites keeps (all, last, categories): pick another name";
+
+    public const string NewerError = "favorites.json is from a newer NeonSidekick: the favorites can't be changed here";
+
+    public const string FailedError = "Could not save the favorites (the log says why)";
+}

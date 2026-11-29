@@ -1566,6 +1566,16 @@ public sealed class AppSettingsData
     public bool GlobalSkills { get; set; } = true;
 
     /// <summary>
+    /// Whether this profile reads the global custom commands, <c>&lt;home&gt;\commands</c> (2026-11-29, the user's ask, the
+    /// <see cref="GlobalSkills"/> shape): on (the default) as always; off, the profile sees only its own commands — the global ones are not
+    /// listed, run, completed or shadowing, and nothing this profile does writes them: <c>/commands new|save --global</c> is refused,
+    /// the pane has no global sub-tab, no move to global and no scope question, <c>/prompts</c>' m saves to the profile, and a global
+    /// skill isn't converted or cloned into a command. Two folders linked to one place stay read (the files are the profile's). Read at
+    /// each scan (<see cref="CustomCommands.CustomCommandRoots.For"/>), no reconnect. The Options tab of <c>/commands</c>. No variable.
+    /// </summary>
+    public bool GlobalCommands { get; set; } = true;
+
+    /// <summary>
     /// Whether the cross-client folder <c>%USERPROFILE%\.agents\skills</c> is scanned too
     /// (2026-09-16); read only while <see cref="AgentSkills"/> is on. Off by default: another
     /// client's skills were written for its tools. Read only, never written. No variable.

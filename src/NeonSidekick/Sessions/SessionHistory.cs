@@ -159,6 +159,14 @@ public sealed class StoredHistory
     public string? Mark { get; set; }
 
     /// <summary>
+    /// The pinned favorites set (2026-11-29, the picture favorites plan, gap review G16 and K1): the category's name, <c>""</c> for all
+    /// favorites; absent with no pin. Only the name: a resume pins the category as it stands then. Kept in this envelope beside
+    /// <see cref="Mark"/> rather than a column of its own, so no column add can fail over it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PinnedSet { get; set; }
+
+    /// <summary>
     /// The files the model made (2026-11-16, plan lucid-roaming-lantern #41: the Web UI's Files tab lists a resumed session's own): each path
     /// with its turn's store ordinal when it has one; absent with none, so an older row reads as having made nothing.
     /// </summary>
@@ -238,13 +246,13 @@ public static class SessionHistory
     /// in sessions</c>, 2026-10-04), and an MCP tool's picture (<see cref="ConversationHistory.McpKey"/>) unless <paramref name="keepMcp"/>
     /// (<c>MCP keep in sessions</c>, 2026-11-21, off by default: a browser screenshot can hold anything on the page).
     /// </summary>
-    public static string ToJson(IReadOnlyList<ChatMessage> messages, StoredPlan? plan = null, StoredPlan? executing = null, string? claudeSessionId = null, bool withThinking = false, string? claudeServerSessionId = null, bool keepCamera = false, bool keepScreen = false, Dictionary<string, List<Advisors.AdvisorPair>>? advisorThreads = null, Dictionary<string, string>? advisorSessions = null, string? mark = null, IReadOnlyList<Files.StoredMadeFile>? madeFiles = null, bool keepMcp = false)
+    public static string ToJson(IReadOnlyList<ChatMessage> messages, StoredPlan? plan = null, StoredPlan? executing = null, string? claudeSessionId = null, bool withThinking = false, string? claudeServerSessionId = null, bool keepCamera = false, bool keepScreen = false, Dictionary<string, List<Advisors.AdvisorPair>>? advisorThreads = null, Dictionary<string, string>? advisorSessions = null, string? mark = null, IReadOnlyList<Files.StoredMadeFile>? madeFiles = null, bool keepMcp = false, string? pinnedSet = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
         var document = new StoredHistory
         {
             Plan = plan, Executing = executing, ClaudeSessionId = claudeSessionId, ClaudeServerSessionId = claudeServerSessionId, AdvisorThreads = advisorThreads,
-            AdvisorSessions = advisorSessions, Mark = mark, MadeFiles = madeFiles is { Count: > 0 } made ? [.. made] : null,
+            AdvisorSessions = advisorSessions, Mark = mark, MadeFiles = madeFiles is { Count: > 0 } made ? [.. made] : null, PinnedSet = pinnedSet,
         };
         foreach (var message in messages)
         {
@@ -261,6 +269,23 @@ public static class SessionHistory
         try
         {
             return JsonSerializer.Deserialize(json, SessionJsonContext.Default.StoredHistory)?.AdvisorThreads;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The pinned favorites set <paramref name="json"/> stored (2026-11-29, gap review #4 T4: the export names it): the category, <c>""</c> for all
+    /// favorites; null when it holds none or is not a document.
+    /// </summary>
+    public static string? PinnedSetOf(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            return JsonSerializer.Deserialize(json, SessionJsonContext.Default.StoredHistory)?.PinnedSet;
         }
         catch (JsonException)
         {

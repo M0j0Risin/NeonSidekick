@@ -7,8 +7,11 @@ namespace NeonSidekick.CustomCommands;
 /// The two <c>commands</c> folders a scan reads (2026-10-30): the loaded profile's, then the home's, the profile's file winning a name both
 /// hold (the skills' and ComfyUI's two-root rule). Either may be a link to another folder (Claude Code's <c>~/.claude/commands</c>, shared), and
 /// is followed; a link below it is not.
+/// <para><see cref="GlobalOn"/> (2026-11-29, the profile's <c>Global commands</c> switch, <see cref="Skills.SkillRoots"/>' shape): while false
+/// the global folder is neither read nor written — the scan skips it, <see cref="WritableScopes"/> leaves it out — though <see cref="Of"/>
+/// still names it.</para>
 /// </summary>
-public sealed record CustomCommandRoots(string Profile, string Global)
+public sealed record CustomCommandRoots(string Profile, string Global, bool GlobalOn = true)
 {
     /// <summary>The folder's name under a profile and under the home.</summary>
     public const string DirectoryName = "commands";
@@ -16,15 +19,31 @@ public sealed record CustomCommandRoots(string Profile, string Global)
     /// <summary>No folders: a scan built by hand (<see cref="CustomCommandScan.Empty"/>).</summary>
     public static readonly CustomCommandRoots None = new("", "");
 
-    /// <summary>The loaded profile's two folders.</summary>
+    private static readonly IReadOnlyList<CustomCommandScope> ProfileOnly = [CustomCommandScope.Profile];
+    private static readonly IReadOnlyList<CustomCommandScope> Both = [CustomCommandScope.Profile, CustomCommandScope.Global];
+
+    /// <summary>
+    /// The loaded profile's two folders and its <c>Global commands</c> switch, the folder and the switch read under one lock
+    /// (<see cref="AppSettings.CommandsView"/>).
+    /// </summary>
     public static CustomCommandRoots For(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new CustomCommandRoots(settings.ProfileCustomCommandsDirectory, settings.GlobalCustomCommandsDirectory);
+        var (profile, globalOn) = settings.CommandsView;
+        return new CustomCommandRoots(profile, settings.GlobalCustomCommandsDirectory, globalOn);
     }
 
     /// <summary>The folder of <paramref name="scope"/>.</summary>
     public string Of(CustomCommandScope scope) => scope == CustomCommandScope.Profile ? Profile : Global;
+
+    /// <summary>Whether this profile may see <paramref name="scope"/>'s commands (2026-11-29): the profile's always, the global ones while <see cref="GlobalOn"/>.</summary>
+    public bool Reads(CustomCommandScope scope) => scope != CustomCommandScope.Global || GlobalOn;
+
+    /// <summary>Whether <paramref name="scope"/> is the global folder while this profile has it switched off (2026-11-29).</summary>
+    public bool Hides(CustomCommandScope scope) => !Reads(scope);
+
+    /// <summary>The scopes this profile may write, in order (2026-11-29): the profile's, then the global while <see cref="GlobalOn"/>.</summary>
+    public IReadOnlyList<CustomCommandScope> WritableScopes => GlobalOn ? Both : ProfileOnly;
 
     /// <summary>Whether both folders are one (both linked to the same place): then the global one is not read again.</summary>
     public bool Same => SameFolder(Profile, Global);

@@ -168,6 +168,39 @@ public sealed class WebQuestionAnswer
     public string? Other { get; set; }
 }
 
+/// <summary>The page's ☆/★ on a picture (2026-11-29): its id (as the transcript or strip carries it) or a favorite's key, never a path.</summary>
+public sealed class WebFavoriteToggle
+{
+    public int Id { get; set; } = -1;
+
+    public string? Key { get; set; }
+}
+
+/// <summary>The page's 🏷️ checklist (2026-11-29): a picture (id or key) put into or taken out of an existing category.</summary>
+public sealed class WebFavoriteCategory
+{
+    public int Id { get; set; } = -1;
+
+    public string? Key { get; set; }
+
+    public string Name { get; set; } = "";
+
+    public bool On { get; set; }
+}
+
+/// <summary>The sheet's Attach (2026-11-29, G22): a page's set (a category, or every favorite; one at random) held as chips for its next message.</summary>
+public sealed class WebFavoritesAttach
+{
+    public string Page { get; set; } = "";
+
+    public string? Category { get; set; }
+
+    public bool Random { get; set; }
+
+    /// <summary>One favorite by its key (a tile's Attach).</summary>
+    public string? Key { get; set; }
+}
+
 /// <summary>A picture the page's 🗑️ deletes (later on 2026-10-15): its id alone.</summary>
 public sealed class WebPictureDelete
 {
@@ -339,7 +372,23 @@ public sealed record WebReplaced(long Seq, string Text, bool Failed);
 /// without its path (<see cref="WebPictureKey"/>; none for a picture with bytes only), so a <c>point</c> from the PC finds it in either view;
 /// <see cref="Deletable"/> says it has a file of its own the page's 🗑️ may delete.
 /// </summary>
-public sealed record WebPicture(int Id, string Name, string Thumb, string Mid, string Full, int Width, int Height, bool TooLarge, string? Key = null, bool Deletable = false);
+public sealed record WebPicture(int Id, string Name, string Thumb, string Mid, string Full, int Width, int Height, bool TooLarge, string? Key = null, bool Deletable = false, bool Markable = false);
+
+/// <summary>
+/// The profile's favorites as the page marks them (2026-11-29, the picture favorites plan's G13, X2): the keys (<see cref="WebPictureKey"/>) of
+/// every favorite and the category names in their order, for the overlay's ★ and 🏷️. Always whole, in the snapshot and the <c>favorites</c>
+/// event, so an event sent twice or before the snapshot changes nothing.
+/// </summary>
+public sealed record WebFavoriteMarks(IReadOnlyList<string> Keys, IReadOnlyList<string> Categories, IReadOnlyDictionary<string, IReadOnlyList<string>> Tags);
+
+/// <summary>The Favorites sheet (2026-11-29, R5): names, keys, categories and notes only; the tiles load by key, lazily.</summary>
+public sealed record WebFavoritesView(IReadOnlyList<WebFavoriteCategoryView> Categories, IReadOnlyList<WebFavoriteItem> Items);
+
+/// <summary>A category on the sheet: its name, note and count.</summary>
+public sealed record WebFavoriteCategoryView(string Name, string? Note, int Count);
+
+/// <summary>A favorite on the sheet: its key, name, categories, note, whether its file is gone, and its tile's address.</summary>
+public sealed record WebFavoriteItem(string Key, string Name, IReadOnlyList<string> Categories, string? Note, bool Missing, string Thumb, string Mid);
 
 /// <summary>
 /// The picture the PC's own hand moved to (later on 2026-10-15, the user's ask): its file's key (<see cref="WebPictureKey"/>) and a sequence that
@@ -601,7 +650,7 @@ public sealed record WebState(
 /// the chips a page may hold (2026-11-16, the review's #82: the server's count, 0 from an old app, where the page keeps its own 4).
 /// </remarks>
 public sealed record WebSnapshot(IReadOnlyList<WebEntry> Entries, IReadOnlyList<WebAskView> Asks, WebState State, WebWords? Words = null, IReadOnlyList<string>? Drafts = null, WebStatus? Status = null, WebStrip? Strip = null, WebPoint? Point = null,
-    string? Page = null, WebHeard? Heard = null, WebSpeaking? Speaking = null, string? Listen = null, IReadOnlyList<WebChip>? Chips = null, long AttachMaxBytes = 0, long AttachMaxPixels = 0, int AttachMaxHeld = 0);
+    string? Page = null, WebHeard? Heard = null, WebSpeaking? Speaking = null, string? Listen = null, IReadOnlyList<WebChip>? Chips = null, long AttachMaxBytes = 0, long AttachMaxPixels = 0, int AttachMaxHeld = 0, WebFavoriteMarks? Favorites = null);
 
 /// <summary>
 /// The PC's picture strip as the page's drawer shows it (later on 2026-10-15): its ComfyUI pictures newest first and the one the PC has
@@ -1120,6 +1169,11 @@ public sealed class WebVideoReport
 [JsonSerializable(typeof(WebStrip))]
 [JsonSerializable(typeof(WebPoint))]
 [JsonSerializable(typeof(WebPictureDelete))]
+[JsonSerializable(typeof(WebFavoriteToggle))]
+[JsonSerializable(typeof(WebFavoriteCategory))]
+[JsonSerializable(typeof(WebFavoritesAttach))]
+[JsonSerializable(typeof(WebFavoritesView))]
+[JsonSerializable(typeof(WebFavoriteMarks))]
 [JsonSerializable(typeof(WebStripSelect))]
 [JsonSerializable(typeof(WebWords))]
 [JsonSerializable(typeof(WebStatus))]

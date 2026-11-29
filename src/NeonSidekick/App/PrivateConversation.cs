@@ -29,7 +29,7 @@ public enum PrivateReason
 /// <param name="Pdfs">The page's PDFs deleted (or kept).</param>
 /// <param name="Open">Files held open, left where they are.</param>
 /// <param name="Failed">Files a delete failed on, other than an open one.</param>
-public sealed record PrivateFilesResult(int Pictures, int Pdfs, IReadOnlyList<string> Open, IReadOnlyList<string> Failed);
+public sealed record PrivateFilesResult(int Pictures, int Pdfs, IReadOnlyList<string> Open, IReadOnlyList<string> Failed, int Favorites = 0);
 
 /// <summary>
 /// A private conversation (2026-11-25, the private-conversations plan; the screen and headless alike): whether the conversation is private and why, the
@@ -283,12 +283,31 @@ public sealed class PrivateConversation
         }
     }
 
-    /// <summary>The tracked pictures and PDFs still on disk, as (pictures, PDFs).</summary>
+    /// <summary>
+    /// Whether a tracked picture is a favorite (2026-11-29, the picture favorites; gap review G6): never deleted at the end, nor counted in its
+    /// question, and named as kept in its line. Null, none is.
+    /// </summary>
+    public Func<string, bool>? IsFavorite { get; set; }
+
+    private bool Favorite(string path)
+    {
+        try
+        {
+            return IsFavorite?.Invoke(path) == true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(PrivateText.Category, $"The favorites could not be read: {ex.GetType().Name}");
+            return true;   // unsure: kept, never deleted
+        }
+    }
+
+    /// <summary>The tracked pictures and PDFs still on disk, as (pictures, PDFs); favorites left out.</summary>
     public (int Pictures, int Pdfs) CountFiles()
     {
         lock (_gate)
         {
-            var there = _pictures.Where(File.Exists).ToList();
+            var there = _pictures.Where(p => File.Exists(p) && !Favorite(p)).ToList();
             int pdfs = there.Count(IsPdf);
             return (there.Count - pdfs, pdfs);
         }
@@ -301,7 +320,7 @@ public sealed class PrivateConversation
         {
             lock (_gate)
             {
-                return _pictures.Where(File.Exists).ToList();
+                return _pictures.Where(p => File.Exists(p) && !Favorite(p)).ToList();
             }
         }
     }
@@ -331,11 +350,17 @@ public sealed class PrivateConversation
 
         var open = new List<string>();
         var failed = new List<string>();
-        int deletedPictures = 0, deletedPdfs = 0;
+        int deletedPictures = 0, deletedPdfs = 0, favorites = 0;
         foreach (string path in pictures)
         {
             if (!File.Exists(path))
             {
+                continue;
+            }
+
+            if (Favorite(path))
+            {
+                favorites++;   // a favorite stays (2026-11-29): off the list for good, as a deleted one is
                 continue;
             }
 
@@ -380,7 +405,7 @@ public sealed class PrivateConversation
             }
         }
 
-        return new PrivateFilesResult(deletedPictures, deletedPdfs, open, failed);
+        return new PrivateFilesResult(deletedPictures, deletedPdfs, open, failed, favorites);
     }
 
     private static bool TryDelete(string path)

@@ -1,0 +1,521 @@
+using System.Collections.Concurrent;
+using NeonSidekick.Favorites;
+using NeonSidekick.UI;
+using NeonSidekick.Viewer;
+
+namespace NeonSidekick.App;
+
+/// <summary>
+/// The picture favorites at the screen (2026-11-29, the picture favorites plan): the profile's store, made again when a profile switch moves
+/// its folder (<see cref="SavedPromptsNow"/>'s shape, gap review #10 U1), and <c>/favorites</c>: the pane, the list, add, attach, a set in the
+/// viewer or thumbnails, random, and the acts of <c>ChatScreen.FavoritesSets.cs</c>.
+/// </summary>
+internal sealed partial class ChatScreen
+{
+    private PictureFavorites? _favorites;
+
+    // The pane's picks made under a reply that need the idle line (an attach, a copy, a collage…), run by TakeWindowWorkAsync.
+    private readonly ConcurrentQueue<FavoritesPick> _favoritesDeferred = new();
+
+    /// <summary>A favorites set's viewer (2026-11-29, phase 4b, <see cref="PictureWindow.OpenSet"/>); <c>Program</c> sets it, null where there is none.</summary>
+    internal static Action<FavoriteSetOpen>? FavoritesViewer { get; set; }
+
+    /// <summary>A favorites set's thumbnail browser (<see cref="ThumbsWindow.OpenSet"/>); null where there is none.</summary>
+    internal static Action<FavoriteSetOpen>? FavoritesThumbs { get; set; }
+
+    /// <summary>The windows' set closers (G30, <see cref="PictureWindow.CloseSet"/>); <c>Program</c> sets them, null where there are none.</summary>
+    internal static Func<bool>? FavoritesCloseSets { get; set; }
+
+    /// <summary>
+    /// A profile switch (gap review G30, from <c>BindProfile</c>): the pin dropped (said), the windows showing a favorites set closed (the set was
+    /// the last profile's), the store made again on next use.
+    /// </summary>
+    private void FavoritesForget()
+    {
+        ForgetPin(_transcript);
+        try
+        {
+            FavoritesCloseSets?.Invoke();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
+        {
+            Diagnostics.DiagnosticLog.Warn("Favorites", $"A favorites window could not be closed: {ex.Message}");
+        }
+    }
+
+    /// <summary>The loaded profile's favorites: the one made for its directory, or a new one once a profile switch moved it.</summary>
+    internal PictureFavorites FavoritesNow()
+    {
+        var favorites = _favorites;
+        if (favorites is null || !string.Equals(favorites.ProfileDirectory, Path.TrimEndingDirectorySeparator(Path.GetFullPath(_settings.ProfileDirectory)), StringComparison.OrdinalIgnoreCase))
+        {
+            favorites = new PictureFavorites(_settings.ProfileDirectory, _time);
+            _favorites = favorites;
+        }
+
+        return favorites;
+    }
+
+    /// <summary>The favorites as they stand, empty when they can't be read (logged by the store).</summary>
+    private FavoritesSnapshot FavoritesSnapshotNow()
+    {
+        try
+        {
+            return FavoritesNow().Snapshot();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Diagnostics.DiagnosticLog.Warn("Favorites", $"The favorites could not be read: {ex.Message}");
+            return FavoritesSnapshot.Empty;
+        }
+    }
+
+    /// <summary>The completion after <c>/favorites </c>: the words, then the categories (read only when a word takes one).</summary>
+    private IReadOnlyList<CompletionItem> FavoriteChoices(string argText) =>
+        FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList());
+
+    /// <summary>
+    /// <c>/favorites</c> (2026-11-29, the picture favorites plan's phase 4): every form of <see cref="FavoritesCommand"/>. <paramref name="onWatcher"/>:
+    /// under a reply (the pane and the windows' forms only, gap review G27), where a pick that needs the idle line waits for it.
+    /// </summary>
+    private async Task HandleFavoritesAsync(string args, INoticeSink sink, CancellationToken cancellationToken, bool onWatcher = false)
+    {
+        var line = FavoritesCommand.Parse(args);
+        if (line.Error is { } error)
+        {
+            sink.Error(error);
+            return;
+        }
+
+        var snapshot = FavoritesSnapshotNow();
+        if (line.Category is { } named && line.Verb is not (FavoritesVerb.Add or FavoritesVerb.Categories) && snapshot.Category(named) is null)
+        {
+            sink.Error(FavoritesText.NoSuchCategory(named, snapshot.Categories.Select(c => c.Name).ToList()));
+            return;
+        }
+
+        switch (line.Verb)
+        {
+            case FavoritesVerb.Pane or FavoritesVerb.Categories when _pane.Enabled:
+            {
+                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = PinRenamed, Suggest = SuggestCategoriesAsync };
+                if (await menu.ShowAsync(line.Category, line.Verb == FavoritesVerb.Categories, cancellationToken).ConfigureAwait(false) is { } pick)
+                {
+                    if (onWatcher && pick.Act is not (FavoritesAct.ViewSet or FavoritesAct.ThumbsSet or FavoritesAct.ShowSet or FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs))
+                    {
+                        _favoritesDeferred.Enqueue(pick);   // the idle line runs it (an attach goes on the line there, a copy writes then)
+                        sink.Notice(FavoritesText.AfterTheReply);
+                    }
+                    else
+                    {
+                        await RunFavoritesPickAsync(pick, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                return;
+            }
+
+            case FavoritesVerb.Pane or FavoritesVerb.List or FavoritesVerb.Categories:
+                foreach (string row in FavoritesCommand.Printed(snapshot, line.Category))
+                {
+                    if (row.StartsWith("Error: ", StringComparison.Ordinal))
+                    {
+                        sink.Error(row["Error: ".Length..]);
+                    }
+                    else
+                    {
+                        sink.Notice(row);
+                    }
+                }
+
+                return;
+            case FavoritesVerb.Add:
+                AddFavorite(line, sink);
+                return;
+            case FavoritesVerb.Attach:
+                await AttachFavoritesAsync(line.Category, null, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.Random:
+                await AttachRandomFavoriteAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.View or FavoritesVerb.Thumbs or FavoritesVerb.Show:
+                OpenFavoritesSet(line.Verb, line.Category, null, sink);
+                return;
+            case FavoritesVerb.Copy:
+                await CopyFavoritesAsync(line.Category, null, line.Folder, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.Splash:
+                await SplashFavoritesAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.Collage:
+                await CollageFavoritesAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.Album:
+                await AlbumFavoritesAsync(line.Category, line.Album, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesVerb.Pin:
+                PinFavorites(line.Category, sink);
+                return;
+            case FavoritesVerb.Unpin:
+                UnpinFavorites(sink);
+                return;
+        }
+    }
+
+    /// <summary>A pane pick done (at the idle line, or under a reply for the windows' acts).</summary>
+    private async Task RunFavoritesPickAsync(FavoritesPick pick, CancellationToken cancellationToken)
+    {
+        var sink = (INoticeSink)_transcript;
+        switch (pick.Act)
+        {
+            case FavoritesAct.AttachSet:
+                await AttachFavoritesAsync(pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.ViewSet:
+                OpenFavoritesSet(FavoritesVerb.View, pick.Category, null, sink);
+                return;
+            case FavoritesAct.ThumbsSet:
+                OpenFavoritesSet(FavoritesVerb.Thumbs, pick.Category, null, sink);
+                return;
+            case FavoritesAct.ShowSet:
+                OpenFavoritesSet(FavoritesVerb.Show, pick.Category, null, sink);
+                return;
+            case FavoritesAct.PinSet:
+                PinFavorites(pick.Category, sink);
+                return;
+            case FavoritesAct.CollageSet:
+                await CollageFavoritesAsync(pick.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.CopySet:
+                await CopyFavoritesAsync(pick.Category, null, null, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.AlbumSet:
+                await AlbumFavoritesAsync(pick.Category, pick.Album, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.OpenViewer when pick.Item is { } item:
+                OpenFavoriteIn(_viewPicture is null ? null : () => _viewPicture(item.FullPath), sink);
+                return;
+            case FavoritesAct.OpenThumbs when pick.Item is { } item:
+                OpenFavoriteIn(_openThumbs is null ? null : () => _openThumbs(Path.GetDirectoryName(item.FullPath)!, item.FullPath), sink);
+                return;
+            case FavoritesAct.AttachOne when pick.Item is { } item:
+                await AttachFavoritesAsync(null, [item], sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.CopyOne when pick.Item is { } item:
+                await CopyFavoritesAsync(null, [item], null, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.ComfyInput when pick.Item is { } item:
+                await ComfyInputAsync(item, sink, cancellationToken).ConfigureAwait(false);
+                return;
+        }
+    }
+
+    private static void OpenFavoriteIn(Action? open, INoticeSink sink)
+    {
+        if (open is null)
+        {
+            sink.Error(ViewerText.UnavailableHere);
+            return;
+        }
+
+        try
+        {
+            open();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or PlatformNotSupportedException)
+        {
+            sink.Error(FavoritesText.OpenFailed(ex.Message));
+        }
+    }
+
+    // ── add ──
+
+    /// <summary>
+    /// <c>/favorites add [&lt;path&gt;|last] [&lt;category&gt;]</c> (gap review #8 W3, #13 O3): a relative path is the working folder's, a full one
+    /// anywhere; <c>last</c> the transcript's newest picture with a lasting file (G23); neither, the strip's highlighted one, else as last.
+    /// The category must exist (made in the pane, G34).
+    /// </summary>
+    private void AddFavorite(FavoritesCommandLine line, INoticeSink sink)
+    {
+        string? full;
+        if (line.Path is { } typed)
+        {
+            try
+            {
+                full = Path.IsPathFullyQualified(typed) ? Path.GetFullPath(typed) : Path.GetFullPath(Path.Combine(_files.Root, typed));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                sink.Error(FavoritesText.Refusal(FavoriteOutcome.Missing, typed)!);
+                return;
+            }
+        }
+        else
+        {
+            string? skipped = null;
+            full = line.Last ? null : StripPicturePath();
+            full ??= NewestLastingPicture(out skipped);
+            if (full is null)
+            {
+                sink.Error(skipped is null ? FavoritesText.NoPictureToAdd : FavoritesText.NewestIsTemporary(skipped));
+                return;
+            }
+        }
+
+        if (!PictureMenu.Markable(full))
+        {
+            sink.Error(FavoritesText.TemporaryCopy(Path.GetFileName(full)));
+            return;
+        }
+
+        var store = FavoritesNow();
+        string name = Path.GetFileName(full);
+        if (line.Category is { } category)
+        {
+            if (store.Snapshot().Category(category) is not { } known)
+            {
+                sink.Error(FavoritesText.NoSuchCategory(category, store.Snapshot().Categories.Select(c => c.Name).ToList()));
+                return;
+            }
+
+            bool was = store.Snapshot().IsFavorite(full);
+            var outcome = store.Add(full, known.Name, out _);
+            Report(outcome, name, was ? FavoritesText.Tagged(name, known.Name) : FavoritesText.MarkedInto(name, known.Name));
+            return;
+        }
+
+        var added = store.Add(full, null, out _);
+        Report(added, name, FavoritesText.Marked(name));
+
+        void Report(FavoriteOutcome outcome, string what, string done)
+        {
+            if (outcome == FavoriteOutcome.Done)
+            {
+                sink.Notice(done + (_private.IsPrivate ? " " + FavoritesText.PrivateMarkNote : ""));
+                FillFingerprintsLater(store);
+            }
+            else if (outcome == FavoriteOutcome.Unchanged)
+            {
+                sink.Notice(FavoritesText.AlreadyFavorite(what));
+            }
+            else
+            {
+                sink.Error(FavoritesText.Refusal(outcome, what) ?? outcome.ToString());
+            }
+        }
+    }
+
+    // The strip's highlighted picture's file (gap review #13 O3); null with none or no file.
+    private string? StripPicturePath()
+    {
+        if (_pictureStrip.SelectedId is not { } id)
+        {
+            return null;
+        }
+
+        lock (_pictures)
+        {
+            return id >= 0 && id < _pictures.Count && _pictures[id].FullPath is { } path && PictureMenu.Markable(path) && File.Exists(path) ? path : null;
+        }
+    }
+
+    // The transcript's newest picture with a lasting file (G23); skipped names a newer one that was only a temporary copy.
+    private string? NewestLastingPicture(out string? skipped)
+    {
+        skipped = null;
+        lock (_pictures)
+        {
+            for (int i = _pictures.Count - 1; i >= 0; i--)
+            {
+                if (_pictures[i].FullPath is not { } path || _pictures[i].WebOnly)
+                {
+                    skipped ??= _pictures[i].Name;
+                    continue;
+                }
+
+                if (!PictureMenu.Markable(path))
+                {
+                    skipped ??= _pictures[i].Name;
+                    continue;
+                }
+
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static void FillFingerprintsLater(PictureFavorites store) => _ = Task.Run(() =>
+    {
+        try
+        {
+            store.FillFingerprints(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.DiagnosticLog.Warn("Favorites", $"The fingerprints could not be filled: {ex.Message}");
+        }
+    });
+
+    // ── attach, random ──
+
+    /// <summary>
+    /// A set on the input line (2026-11-29, phase 5): the missing and unreadable left out off the idle loop (gap review #3 S2, under the
+    /// watch so Esc stops it), capped at <c>File view image max (per call)</c>, the category's note first and each favorite's note after it
+    /// (G7). <paramref name="items"/> given: those pictures instead of a category's.
+    /// </summary>
+    private async Task AttachFavoritesAsync(string? category, IReadOnlyList<FavoriteItem>? items, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        var snapshot = FavoritesSnapshotNow();
+        var set = items ?? snapshot.Set(category) ?? [];
+        if (set.Count == 0)
+        {
+            sink.Error(category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category));
+            return;
+        }
+
+        if (!ModelSeesPictures())
+        {
+            sink.Warning(FavoritesText.ModelCantSee);
+        }
+
+        var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
+        if (cancelled || present is null)
+        {
+            return;
+        }
+
+        int missing = set.Count - present.Count;
+        int cap = Llm.Tools.ViewImageTool.LimitOf(_effective());
+        var taken = present.Take(cap).ToList();
+        if (taken.Count == 0)
+        {
+            sink.Error(FavoritesText.AllMissing(set.Count));
+            return;
+        }
+
+        string? name = category is null ? null : snapshot.Category(category)?.Name;
+        string? heading = items is null ? FavoritesText.AttachHeading(name, snapshot.Category(category)?.Note) : null;
+        AttachPictures(taken.Select(i => (i.FullPath, i.Favorite.Note)).ToList(), heading);
+        sink.Notice(FavoritesText.Attached(name, taken.Count, missing, present.Count - taken.Count, cap));
+        await SayFitAsync(name, taken, sink, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The size check (2026-11-29, the plan's Size check, G14): the attached pictures loaded as the line will fit them, and the conversation with
+    /// them run through the app's own picture limits, the same code the next request runs. Said only when the model sees pictures (the warning
+    /// before says otherwise); a picture that won't load is left to the line, which says why.
+    /// </summary>
+    private async Task SayFitAsync(string? name, IReadOnlyList<FavoriteItem> taken, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        if (!ModelSeesPictures() || taken.Count == 0)
+        {
+            return;
+        }
+
+        var effective = _effective();
+        var history = _session.History.Messages.ToList();
+        try
+        {
+            var pictures = await Task.Run(() => taken.Select(i => Files.ImageFile.Load(i.FullPath, out _)).OfType<Files.ImageAttachment>().ToList(), cancellationToken).ConfigureAwait(false);
+            if (pictures.Count > 0)
+            {
+                sink.Notice(FitNote(name, history, pictures, effective.LlmPictureKeep, effective.LlmPictureMegabytes));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>The size check's line for <paramref name="pictures"/> joining <paramref name="history"/> under the two limits (pure, for the tests).</summary>
+    internal static string FitNote(string? name, IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> history, IReadOnlyList<Files.ImageAttachment> pictures, int keep, int megabytes)
+    {
+        var added = new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User,
+            pictures.Select(p => (Microsoft.Extensions.AI.AIContent)new Microsoft.Extensions.AI.DataContent(p.Bytes, p.MediaType)).ToList());
+        var (count, bytes) = Llm.PictureBudget.Measure([added]);
+        var trim = new Llm.PictureBudget(keep, megabytes).Apply([.. history, added]);
+        return FavoritesText.FitNote(name, count, Llm.PictureBudget.FormatMegabytes(bytes), trim.Pictures, keep, megabytes);
+    }
+
+    // The set's pictures that are there and are pictures this machine reads, on a pool task under the watch (or the plain spinner under a reply).
+    private async Task<(List<FavoriteItem>? Present, bool Cancelled)> ExistingFavoritesAsync(IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken)
+    {
+        Task<List<FavoriteItem>> Work(CancellationToken token) => Task.Run(() =>
+            set.Where(i =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Files.ImageFile.IsImagePath(i.FullPath) && File.Exists(i.FullPath);
+            }).ToList(), token);
+
+        try
+        {
+            if (_turnRunning)
+            {
+                return (await Work(cancellationToken).ConfigureAwait(false), false);
+            }
+
+            var (result, cancelled) = await UnderWatchAsync<List<FavoriteItem>>(FavoritesText.Checking, Work, cancellationToken).ConfigureAwait(false);
+            return (result, cancelled);
+        }
+        catch (OperationCanceledException)
+        {
+            return (null, true);
+        }
+    }
+
+    /// <summary><c>/favorites random [&lt;category&gt;]</c>: one of the set's present pictures attached (gap review #18 J1: <see cref="FavoritesCommand.Pick"/>).</summary>
+    private async Task AttachRandomFavoriteAsync(string? category, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        var snapshot = FavoritesSnapshotNow();
+        var set = snapshot.Set(category) ?? [];
+        var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
+        if (cancelled || present is null)
+        {
+            return;
+        }
+
+        if (FavoritesCommand.Pick(present, Random.Shared) is not { } item)
+        {
+            sink.Error(set.Count == 0 ? (category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category)) : FavoritesText.AllMissing(set.Count));
+            return;
+        }
+
+        AttachPictures([(item.FullPath, item.Favorite.Note)]);
+        sink.Notice(FavoritesText.RandomPicked(item.Name));
+        await SayFitAsync(snapshot.Category(category)?.Name, [item], sink, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ── view, thumbs, show ──
+
+    /// <summary>A set in the viewer (<c>show</c>: its slide show running) or the thumbnails (2026-11-29, phase 4b). Missing ones are left out by the window.</summary>
+    private void OpenFavoritesSet(FavoritesVerb verb, string? category, string? select, INoticeSink sink)
+    {
+        var open = verb == FavoritesVerb.Thumbs ? FavoritesThumbs : FavoritesViewer;
+        if (open is null)
+        {
+            sink.Error(ViewerText.UnavailableHere);
+            return;
+        }
+
+        var snapshot = FavoritesSnapshotNow();
+        if ((snapshot.Set(category) ?? []).Count == 0)
+        {
+            sink.Error(category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category));
+            return;
+        }
+
+        try
+        {
+            open(new FavoriteSetOpen(category is null ? null : snapshot.Category(category)!.Name, select, verb == FavoritesVerb.Show));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or PlatformNotSupportedException)
+        {
+            sink.Error(FavoritesText.OpenFailed(ex.Message));
+        }
+    }
+}

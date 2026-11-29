@@ -343,6 +343,14 @@ internal sealed partial class ChatScreen
         {
             ForgetDeletedFile(picture);
         }
+
+        // An undo may take a picture the model made that is now a favorite (2026-11-29, gap review G5): no refusal (the undo is explicit), but said.
+        var favorites = FavoritesSnapshotNow();
+        int favoritesGone = report.Pictures.Count(p => favorites.IsFavorite(p) && !File.Exists(p));
+        if (favoritesGone > 0)
+        {
+            _transcript.Notice("(" + Favorites.FavoritesText.Star + " " + Favorites.FavoritesText.UndoRemoved(favoritesGone) + ")");
+        }
     }
 
     /// <summary>

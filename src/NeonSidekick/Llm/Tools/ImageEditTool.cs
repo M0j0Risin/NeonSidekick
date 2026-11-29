@@ -121,10 +121,15 @@ public sealed class ImageEditTool : FileTool
     /// <c>to</c> says, or into <c>Image edit output folder</c>, a folder under this one since 2026-10-10); null = the working directory alone,
     /// the output folder then under it as before.
     /// </param>
-    public ImageEditTool(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null) : base(files, images)
+    /// <param name="favorites">The loaded profile's picture favorites (2026-11-29): a conversion that replaces its source moves the source's mark
+    /// to the new file; null leaves them alone.</param>
+    public ImageEditTool(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null, Func<Favorites.PictureFavorites>? favorites = null) : base(files, images)
     {
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
+        _favorites = favorites;
     }
+
+    private readonly Func<Favorites.PictureFavorites>? _favorites;
 
     public override string Name => ToolName;
 
@@ -499,7 +504,13 @@ public sealed class ImageEditTool : FileTool
         else if (replace)
         {
             // The converted picture is written: the source goes now. A refusal leaves both, and says so.
+            bool sourceKnown = FilesFor(read.Relative).Resolve(read.Relative, forWrite: false, out string sourceFull) == FileOutcome.Ok;
             var deleted = FilesFor(read.Relative).Delete(read.Relative);
+            if (deleted.Outcome == FileOutcome.Ok && sourceKnown && _favorites is not null && FilesFor(written.Relative).Resolve(written.Relative, forWrite: false, out string writtenFull) == FileOutcome.Ok)
+            {
+                _favorites().Repoint(sourceFull, writtenFull);   // a favorite follows its converted picture (2026-11-29)
+            }
+
             text = ImageText.Written(written.Relative, result, request.MaxKb) + (deleted.Outcome == FileOutcome.Ok
                 ? ImageText.SourceDeleted(deleted.Relative)
                 : ImageText.SourceKept(read.Relative, FileText.Error(deleted.Outcome, deleted.Relative, "delete", deleted.Detail)));

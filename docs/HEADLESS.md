@@ -46,6 +46,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
   - Home Assistant calls outside the safe services under *Home Assistant action policy* `ask`;
   - MCP tools that would ask, by their server's `"ask"` ([TOOLS.md](TOOLS.md#mcp-servers));
   - `execute_code` scripts under *Shell command policy* `ask`;
+  - `favorite_copy`, which asks every call;
   - `shopping_clear` with `all`, which `--allow` doesn't cover.
 - **No Browser window:** a web tool that meets a bot check reports it.
 - **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md`) is never changed; the model is told you can make the change.
@@ -149,6 +150,7 @@ They need no server unless the row says so.
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
 | `/project-init …` | An error: it asks before it writes, so it runs only in the full-screen app. |
 | `/private …` | An error: use `--private`, which makes the whole run private. |
+| `/favorites`, `/favorites list [<category>]` | Prints the [picture favorites](COMMANDS.md#picture-favorites), numbered. Every other form is an error: it needs the screen. |
 
 - Case doesn't matter. `/exit`, `/new`, `/clear` and `/splash` must be alone on the line: `/new please` goes to the model as text.
 - With no server, messages and the commands that need one get `Neon: [error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.`
@@ -202,7 +204,7 @@ Each flag lasts one run and outranks its variable and the saved setting. Each ex
 | `--log <path>` | Every diagnostic line to a file, first the flags, profile and variables in force; `{ts}` becomes the start time. | `--log C:\Logs\neon_{ts}.log` |
 | `--yolo` | Every shell command runs without asking ([below](#running-yolo-every-shell-command-allowed)). | `--yolo --cwd D:\Repo\MyApp` |
 | `--no-police` | The path police off ([below](#turning-off-the-path-police)). | `--no-police --cwd D:\Repo\MyApp` |
-| `--allow <list>` | Runs the calls that would ask: `docker`, `print`, `ha`, `advisor`, `mcp` (every server), `mcp:<server>`, `code` (every script language) or `code:<language>`. Repeats join; each allowed call is logged with `--log`. | `--allow mcp:github,docker` |
+| `--allow <list>` | Runs the calls that would ask: `docker`, `print`, `ha`, `advisor`, `favorites` (`favorite_copy`), `mcp` (every server), `mcp:<server>`, `code` (every script language) or `code:<language>`. Repeats join; each allowed call is logged with `--log`. | `--allow mcp:github,docker` |
 | `--prompt "<text>"` | One line, then the end ([One question, one answer](#one-question-one-answer)); implies `--headless`. | `--prompt "Summarize README.md"` |
 | `--prompt-file <file>` | As `--prompt`, the file one message; a relative path starts from where you launch. A missing or blank file is exit 2. | `--prompt-file D:\Jobs\ask.md` |
 | `--quiet` | Only the replies on stdout; everything else on stderr. | `--quiet 2> run.log` |
@@ -280,7 +282,7 @@ The run carries on. At the end, if a command was refused, it prints a summary an
 [notice] 2 commands were not run: "npm install", "python script"
 ```
 
-A call that would ask (MCP, Docker, print, Home Assistant, an advisor, a script) is refused the same way, with a line per kind naming its `--allow`:
+A call that would ask (MCP, Docker, print, Home Assistant, an advisor, a favorite copy, a script) is refused the same way, with a line per kind naming its `--allow`:
 
 ```
 [notice] 2 MCP calls were refused: github__create_issue, github__push_files (--allow mcp:github allows them)

@@ -18,7 +18,7 @@ Elsewhere:
   - [Integrations](#integrations) · [Admin](#admin) · [Display and windows](#display-and-windows) · [Automation](#automation)
 - [Command details](#command-details)
   - [Plan mode](#plan-mode) · [Ralph loop](#ralph-loop) · [Code audit](#code-audit) · [Project notes](#project-notes) · [Bot conversations](#bot-conversations) · [Claude Code from the chat](#claude-code-from-the-chat)
-  - [Advisor](#advisor) · [Your own shell line](#your-own-shell-line) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Camera](#camera)
+  - [Advisor](#advisor) · [Your own shell line](#your-own-shell-line) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Picture favorites](#picture-favorites) · [Camera](#camera)
   - [Screen capture](#screen-capture) · [Profiles](#profiles) · [Moving settings](#moving-settings-to-another-computer) · [Desktop shortcuts](#desktop-shortcuts) · [Custom themes](#custom-themes) · [Voice presets](#voice-presets) · [Updating](#updating)
 - The app's windows, pasting a picture, the folder picker and the file browser: [Using the app](INTERFACE.md).
 
@@ -68,8 +68,8 @@ Elsewhere:
 | `/prompts list [--clear]` | Prints the prompts, numbered; `--clear` removes them all after a yes. |
 | `/<name> [<words>]` | Sends one of your [custom commands](#custom-commands)' prompt, filled from the words. A built-in command's name always wins. |
 | `/commands` | Lists your custom commands, to use, move, copy, rename, edit, convert or clone as a skill, or delete; **new command…** starts one. |
-| `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. |
-| `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. |
+| `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
+| `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
 | `/sessions [<id>]` | Lists the stored sessions, or restores one with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. |
 | `/sessions here` | Lists only this folder's sessions, marked `this folder` on the full list. A session saved without a folder isn't listed. |
 | `/sessions purge <id>\|all`, `/sessions purge older <age>` | Deletes one stored session, all, or those older than an age (`30` days, `12h`, `1d 6h`), with their file checkpoints: those turns can't be undone. |
@@ -170,6 +170,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 * A drive with no bin (a share, a removable drive) is asked about as for good, saying why. On a Mac, a volume with no Trash deletes nothing and asks again, for good.
 * An item the bin refuses (a path too long for it) stays; the rest go, and the notice counts them.
 * A top-level link is removed, never what it points at. Esc stops a purge between items.
+* A [favorite](#picture-favorites) is kept, and so is a folder holding one; the question says how many.
 
 | Command | What it does |
 |---|---|
@@ -194,6 +195,17 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/pasted view`, `/pasted thumbs`, `/pasted purge` | The same for *Pasted images folder*, where pasted pictures and the Web UI's attachments are saved as their messages are sent. |
 | `/render view`, `/render thumbs`, `/render purge` | The same for *Render output folder*, where the drawn diagrams, charts and collages are saved. |
 | `/ha stills view\|thumbs\|purge` | The same for the Home Assistant camera stills (`home-cameras` under the profile's `images` folder). |
+| `/favorites` | Your favorite pictures by category (per profile): attach, view, pin or copy a set. See [Picture favorites](#picture-favorites). |
+| `/favorites list [<category>]` | Prints the favorites, numbered, with their categories and notes. |
+| `/favorites categories` | The pane's Categories page: make, rename, order, merge or delete categories, and give each a note. |
+| `/favorites add [<path>\|last] [<category>]` | Marks the strip's highlighted picture, the transcript's newest saved one (`last`) or a path. Quote a name with spaces. |
+| `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
+| `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
+| `/favorites collage [<category>]` | Draws the set as one captioned picture in *Render output folder* and attaches it. Needs a browser. |
+| `/favorites pin <category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
+| `/favorites copy [<category>] [<folder>]` | Copies the set into the working folder (its root by default); a taken name is numbered, never overwritten. |
+| `/favorites album pdf\|docx [<category>]` | A PDF or Word album of the set, each picture with its note, in the working folder's root. |
+| `/favorites splash [<category>]` | Copies the set into the profile's welcome splash pictures. |
 
 ### Voice
 
@@ -544,7 +556,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 A custom command is a Markdown file holding a prompt you send often: `/review src/app.cs` sends it with your words filled in. The files follow [Claude Code's format](https://code.claude.com/docs/en/slash-commands), so its command files work as they are.
 
-* **Folders:** the profile's `commands` folder and the home's (global), made when a profile loads; the profile's file wins over a global one of the same name.
+* **Folders:** the profile's `commands` folder and the home's (global, read only under [*Global commands*](SETTINGS.md#custom-commands-commands)), made when a profile loads; the profile's file wins over a global one of the same name.
   * `commands` may be a link (to `~/.claude/commands`, say). The model can't write in either folder or where it points; `/commands` changes them.
 * **Names:** the file's name, lowercased: letters, digits, `-` and `_`. A subfolder adds a prefix (`frontend/test.md` is `/frontend:test`), up to 4 folders deep.
 * **Frontmatter** (optional): `description`, `argument-hint` (shown as you type), `arguments` (names for `$name`) and `user-invocable: false` (can't be typed). `allowed-tools`, `model` and `disable-model-invocation` aren't honored (a note says so); other fields are ignored.
@@ -597,6 +609,19 @@ A run ends with a table by group, the time it took, and what changed since the m
 * `-- <negative>` sets the negative prompt; `--no-negative` sends none, not even the workflow's own.
 * Flags go anywhere; quote a value with spaces. *ComfyUI max images per call* caps `--count`.
 * `--image` takes a path or a pasted picture's label (`"[Image #1]"`); `--image2` and `--image3` feed several-picture workflows (`/imagine faceswap --image a.png --image2 b.png`).
+
+### Picture favorites
+
+A favorite points at a picture's file, never copies it. Favorites and categories are the profile's, in `configs/favorites.json`.
+
+* **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
+* **Kept safe:** Del and the purges skip a favorite; unmark it first. A private conversation's end keeps it too.
+* **Missing:** a file moved or renamed outside the app shows as missing; the pane's *find missing* looks in the working and images folders by name and contents.
+* **Attaching** takes up to *File view image max (per call)* and says how the set fits *LLM max images* and *LLM max images (MB)*. A camera photo or screenshot follows *Camera keep in sessions* or *Screen keep in sessions*.
+* **Typing `~`** in a message lists the categories and favorites; a pick attaches it. Inside a command (`/imagine wf --image ~…`) it puts the favorite's path.
+* **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
+* **Suggest** on the pane asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.
+* **Headless** has `/favorites list` only ([HEADLESS.md](HEADLESS.md#the-ones-that-work)). The model's tools: [TOOLS.md](TOOLS.md#image).
 
 ### Camera
 

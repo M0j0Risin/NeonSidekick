@@ -297,7 +297,7 @@ public sealed record SidekickOptions(
         "  --yolo         run every shell command without asking, this launch only (outranks NEONSIDEKICK_COMMAND_POLICY; the path police still applies unless --no-police)\n" +
         "  --no-police    let shell commands name paths outside the working directory, this launch only (outranks NEONSIDEKICK_SHELL_POLICE)\n" +
         "  --private      every conversation of this run private: nothing of it saved (outranks NEONSIDEKICK_PRIVATE)\n" +
-        "  --allow <list>  --headless or --prompt only: run the calls that would ask, this run only: docker, print, ha, advisor, mcp, code, mcp:<server> or code:<language>, comma-separated\n" +
+        "  --allow <list>  --headless or --prompt only: run the calls that would ask, this run only: docker, print, ha, advisor, favorites, mcp, code, mcp:<server> or code:<language>, comma-separated\n" +
         "  --prompt <text>  one input line, then exit; implies --headless; stdout carries the reply alone; piped stdin joins it as context\n" +
         "  --prompt-file <file>  as --prompt, the whole file one message (never a command)\n" +
         "  --quiet        --headless only: stdout carries only the replies; everything else goes to stderr\n" +

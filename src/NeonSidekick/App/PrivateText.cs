@@ -164,19 +164,20 @@ public static class PrivateText
     /// The line after the end's deletes: what went, the open files kept, and the files a delete failed on (a spill log or a temp copy, 2026-11-26, the
     /// review's #98: said apart from the open ones, and tried again at the exit). With no picture deleted or kept open, the failed part alone. Pinned.
     /// </summary>
-    public static string DeletedLine(int pictures, int pdfs, IReadOnlyList<string> open, IReadOnlyList<string> failed)
+    public static string DeletedLine(int pictures, int pdfs, IReadOnlyList<string> open, IReadOnlyList<string> failed, int favorites = 0)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(failed);
         string failedPart = failed.Count == 0 ? "" : $"couldn't delete {Names(failed)}, tried again at the exit";
+        string favoritePart = favorites > 0 ? "; " + Favorites.FavoritesText.PrivateKept(favorites) : "";   // 2026-11-29, gap review G6
         if (pictures + pdfs == 0 && open.Count == 0 && failed.Count > 0)
         {
-            return $"({Glyph} {failedPart})";
+            return $"({Glyph} {failedPart}{favoritePart})";
         }
 
         string what = pictures + pdfs == 0 ? "nothing" : ResultCount(pictures, pdfs);
         string openPart = open.Count == 0 ? "" : $"; kept {Names(open)}, {(open.Count == 1 ? "which is" : "which are")} open";
-        return $"({Glyph} deleted {what}{openPart}{(failedPart.Length == 0 ? "" : "; " + failedPart)})";
+        return $"({Glyph} deleted {what}{openPart}{(failedPart.Length == 0 ? "" : "; " + failedPart)}{favoritePart})";
     }
 
     /// <summary>"a.png", "a.png and b.png", "a.png, b.png and c.png", "a.png, b.png, c.png and 2 more": file names only.</summary>

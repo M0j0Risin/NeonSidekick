@@ -123,6 +123,7 @@ internal static class HelpLocation
 
         Add(rows, "/skills", SkillsMenu.SettingsTabTitles, SettingsMenu.SkillsTabFields);
         Add(rows, "/mcp", [McpText.OptionsTabTitle], SettingsMenu.McpTabFields);
+        Add(rows, "/commands", [CustomCommands.CustomCommandText.OptionsTabTitle], SettingsMenu.CommandsTabFields);
         return rows;
     }
 

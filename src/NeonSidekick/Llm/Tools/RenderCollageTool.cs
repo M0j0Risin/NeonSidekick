@@ -148,10 +148,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             return RenderText.CaptionsCount(captions.Count, paths.Count);
         }
 
-        // Each picture fitted to its tile (#78): the columns first guessed from the candidates, the settled ones after the skips.
-        int guess = Math.Min(columns ?? CollageHtml.ColumnsFor(paths.Count), paths.Count);
-        int Tile(int count) => (int)Math.Clamp(width / (double)count * scale, 64, 4096);
-        var kept = new List<(byte[] Bytes, string Name, string? Caption, ImageAttachment Image)>(paths.Count);
+        var pictures = new List<(byte[] Bytes, string Name, string? Caption)>(paths.Count);
         for (int i = 0; i < paths.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -176,13 +173,51 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
                 return FileText.Error(read.Outcome, path, "read", read.Detail);
             }
 
+            string? caption = names ? Path.GetFileNameWithoutExtension(path) : captions.Count > 0 ? captions[i] : null;
+            pictures.Add((bytes, name, caption));
+        }
+
+        return await DrawCollageAsync(pictures, paths.Count, columns, ToolArguments.ReadString(arguments, TitleArgument), dark, png, width, scale, skipped, tail, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>/favorites collage</c>'s draw (2026-11-29, the picture favorites plan, gap review G17): the pictures' bytes as the user's own act reads
+    /// them (a favorite anywhere), each with its caption, under <paramref name="title"/>, light, as a JPEG at the default width, saved in the
+    /// render folder as the tool's are. The tool's answer: a refusal's text, or the picture.
+    /// </summary>
+    public Task<object?> CollageAsync(IReadOnlyList<(byte[] Bytes, string Name, string? Caption)> pictures, string? title, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pictures);
+        if (pictures.Count == 0)
+        {
+            return Task.FromResult<object?>(RenderText.NoPictures);
+        }
+
+        if (pictures.Count > CollageHtml.MaxPictures)
+        {
+            return Task.FromResult<object?>(RenderText.TooManyPictures(CollageHtml.MaxPictures));
+        }
+
+        return DrawCollageAsync(pictures, pictures.Count, null, title ?? "", dark: false, png: false, DefaultWidth, DefaultScale, [], "", cancellationToken);
+    }
+
+    // The part after the reads, the tool's and the command's (G17): each picture fitted to its tile, the page drawn and saved.
+    private async Task<object?> DrawCollageAsync(IReadOnlyList<(byte[] Bytes, string Name, string? Caption)> read, int candidates, int? columns, string title, bool dark, bool png, int width, double scale,
+        List<(string Name, string Reason)> skipped, string tail, CancellationToken cancellationToken)
+    {
+        // Each picture fitted to its tile (#78): the columns first guessed from the candidates, the settled ones after the skips.
+        int guess = Math.Min(columns ?? CollageHtml.ColumnsFor(candidates), candidates);
+        int Tile(int count) => (int)Math.Clamp(width / (double)count * scale, 64, 4096);
+        var kept = new List<(byte[] Bytes, string Name, string? Caption, ImageAttachment Image)>(read.Count);
+        foreach (var (bytes, name, caption) in read)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!ImageFile.TryLoad(bytes, name, out var image, out var failure, photo: true, maxSide: Tile(guess)) || image is null)
             {
                 skipped.Add((name, failure == ImageLoadFailure.TooLarge ? RenderText.SkipTooLarge : RenderText.SkipNotPicture));
                 continue;
             }
 
-            string? caption = names ? Path.GetFileNameWithoutExtension(path) : captions.Count > 0 ? captions[i] : null;
             kept.Add((bytes, name, caption, image));
         }
 
@@ -201,7 +236,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
         }
 
         var format = png ? PictureFormat.Png : PictureFormat.Jpeg;
-        string page = CollageHtml.Page(items, settled, ToolArguments.ReadString(arguments, TitleArgument), dark);
+        string page = CollageHtml.Page(items, settled, title, dark);
         var job = new RenderJob(null, page, format, width, scale, PictureColors.For(dark).GroundColor, Svg: false);
         return await DrawAndSaveAsync(job, Stem, png ? ".png" : ".jpg", RenderText.Skipped(skipped) + tail, cancellationToken).ConfigureAwait(false);
     }

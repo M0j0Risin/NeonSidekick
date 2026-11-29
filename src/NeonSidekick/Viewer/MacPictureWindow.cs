@@ -58,6 +58,44 @@ internal static class MacPictureWindows
     /// <summary>The open window moved to <paramref name="picture"/> quietly, only on its folder (<see cref="PictureWindow.Follow"/>).</summary>
     public static void Follow(string picture) => AppKitHost.Post(() => s_open?.FollowTo(picture));
 
+    /// <summary>A favorites set in the viewer (2026-11-29, <see cref="PictureWindow.OpenSet"/>): opened, or the open one pointed at it.</summary>
+    public static void OpenSet(FavoriteSetOpen set)
+    {
+        RegisterEnd();
+        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenSetOnMain(set)))
+        {
+            return;
+        }
+
+        if (!AppKitHost.Invoke(() => OpenSetOnMain(set), out _))
+        {
+            throw new InvalidOperationException("the window did not start");
+        }
+    }
+
+    private static bool OpenSetOnMain(FavoriteSetOpen set)
+    {
+        if (s_open is { Alive: true } open)
+        {
+            open.RetargetSet(set);
+            return true;
+        }
+
+        var window = new MacPictureWindow();
+        window.StartSet(set);
+        s_open = window;
+        return true;
+    }
+
+    /// <summary>The open viewer's ★ read again (2026-11-29, <see cref="PictureWindow.FavoritesChanged"/>), on the main thread.</summary>
+    public static void FavoritesChanged()
+    {
+        if (s_open is { Alive: true })
+        {
+            AppKitHost.Post(() => s_open?.FavoritesChanged());
+        }
+    }
+
     /// <summary><see cref="PictureWindow.ShowQuietly"/>: followed on the shown folder, pointed at another quietly, or opened quietly.</summary>
     public static void ShowQuietly(string picture, string folder)
     {
@@ -77,9 +115,9 @@ internal static class MacPictureWindows
     {
         if (s_open is { Alive: true } open)
         {
-            if (string.Equals(open.Folder, folder, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(open.Folder, folder, StringComparison.OrdinalIgnoreCase) || open.ShowsInSet(picture))
             {
-                open.FollowTo(picture);
+                open.FollowTo(picture);   // a set shown (2026-11-29): a thumbnail click on the same set moves within it
             }
             else
             {
@@ -94,6 +132,20 @@ internal static class MacPictureWindows
         s_open = window;
         return true;
     }
+
+    /// <summary>The viewer closed when it shows a favorites set (2026-11-29, G30); true when one was closed.</summary>
+    public static bool CloseSet() =>
+        AppKitHost.Invoke(() =>
+        {
+            if (s_open is not { Alive: true } open || !open.ShowsSet)
+            {
+                return false;
+            }
+
+            s_open = null;
+            open.Close();
+            return true;
+        }, out bool closed) && closed;
 
     /// <summary>The viewer closed; true when one was open.</summary>
     public static bool CloseViewer() =>
@@ -232,7 +284,7 @@ internal sealed class MacPictureWindow : AppKitWindow
     /// <summary>How far (points) the mouse moves with the button down before the picture is dragged out: AppKit's own feel.</summary>
     private const int DragThreshold = 4;
 
-    private readonly ViewerState _state = new();
+    private readonly ViewerState _state = new() { IsFavorite = PictureMenu.IsFavorite };
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly MainTimer _debounce;
     private readonly MainTimer _deleteArm;
@@ -303,6 +355,40 @@ internal sealed class MacPictureWindow : AppKitWindow
         DiagnosticLog.Info("Viewer", $"Picture viewer opened on {folder}.");
     }
 
+    /// <summary>The window made and shown on a favorites set (2026-11-29, phase 4b).</summary>
+    public void StartSet(FavoriteSetOpen set)
+    {
+        Create(DefaultWidth, DefaultHeight, PictureWindow.Position);
+        MakeLayers();
+        ApplyStyle();
+        ShowSet(set.Category, set.Select, set.Slides);
+        ShowWindow(true);
+        DiagnosticLog.Info("Viewer", $"Picture viewer opened on {_state.Folder}.");
+    }
+
+    /// <summary>Pointed at a favorites set and brought forward (2026-11-29), listed again even when it is the one shown.</summary>
+    public void RetargetSet(FavoriteSetOpen set)
+    {
+        ShowSet(set.Category, set.Select, set.Slides);
+        ApplyStyle();
+        ShowWindow(true, true);
+    }
+
+    /// <summary>Whether a favorites set is shown (main thread).</summary>
+    public bool ShowsSet => _state.IsSet;
+
+    /// <summary>Whether a set is shown and holds <paramref name="picture"/>.</summary>
+    public bool ShowsInSet(string picture)
+    {
+        if (!_state.IsSet)
+        {
+            return false;
+        }
+
+        string key = Favorites.PictureFavorites.Key(picture);
+        return _state.Pictures.Any(p => Favorites.PictureFavorites.Key(p.Path) == key);
+    }
+
     /// <summary>Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly.</summary>
     public void Retarget(string folder, string? select, bool activate, bool raise)
     {
@@ -320,7 +406,7 @@ internal sealed class MacPictureWindow : AppKitWindow
     /// <summary>The strip's picture: on this folder only, never a retarget and never brought forward.</summary>
     public void FollowTo(string picture)
     {
-        if (Alive && string.Equals(Path.GetDirectoryName(picture), _state.Folder, StringComparison.OrdinalIgnoreCase) && File.Exists(picture))
+        if (Alive && (string.Equals(Path.GetDirectoryName(picture), _state.Folder, StringComparison.OrdinalIgnoreCase) || ShowsInSet(picture)) && File.Exists(picture))
         {
             Select(picture);
             RestartSlides();
@@ -365,7 +451,7 @@ internal sealed class MacPictureWindow : AppKitWindow
             UpdateTitle();
         }
 
-        if (action == ViewerAction.Delete && key.Repeat)
+        if (action is ViewerAction.Delete or ViewerAction.ToggleFavorite && key.Repeat)
         {
             return true;   // a held Del is one press: the second must be a key of its own
         }
@@ -557,6 +643,13 @@ internal sealed class MacPictureWindow : AppKitWindow
             case ViewerAction.Delete:
                 DeleteShown();
                 break;
+            case ViewerAction.ToggleFavorite:
+                if (_state.Current is { } current && PictureMenu.ToggleFavorite(current))
+                {
+                    UpdateTitle();
+                }
+
+                break;
             case ViewerAction.ToggleSlideShow or ViewerAction.StopSlideShow or ViewerAction.ToggleShuffle or ViewerAction.LongerSlides or ViewerAction.ShorterSlides:
                 if (_state.Slides(action))
                 {
@@ -631,14 +724,62 @@ internal sealed class MacPictureWindow : AppKitWindow
         }
 
         var (width, height) = ClientSize;
-        if (MacPictureMenu.Show(ContentView, mouse, new CGPoint(width / 2, height / 2), thumbs: false, path) is { } command && Alive)
+        if (MacPictureMenu.Show(ContentView, mouse, new CGPoint(width / 2, height / 2), thumbs: false, path, out var categories) is { } command && Alive)
         {
-            RunCommand(command, path);
+            RunCommand(command, path, categories);
         }
     }
 
+    /// <summary>The title read again (2026-11-29): the favorites changed.</summary>
+    internal void FavoritesChanged()
+    {
+        if (Alive)
+        {
+            if (_state.IsSet)
+            {
+                RelistSet();   // a set shown (2026-11-29): an unmarked picture drops out, a newly tagged one joins
+            }
+
+            UpdateTitle();
+        }
+    }
+
+    // A favorites set listed (2026-11-29, phase 4b; PictureWindow's ShowSet): no watcher, the set's order, the show started when asked.
+    private void ShowSet(string? category, string? select, bool slides)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        ++_generation;
+        var found = PictureMenu.SetNow(category);
+        string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
+        var paths = found?.Paths ?? [];
+        _state.ResetOrdered(label, paths.Select(p => new ViewerEntry(p, default)), select, Favorites.PictureFavorites.Key);
+        _setCategory = category;
+        if (slides && !_state.SlideShow && _state.Count > 0)
+        {
+            _state.Slides(ViewerAction.ToggleSlideShow);
+        }
+
+        RestartSlides();
+        UpdateTitle();
+        LoadCurrent();
+    }
+
+    private void RelistSet()
+    {
+        var paths = PictureMenu.SetNow(_setCategory)?.Paths ?? [];
+        if (paths.Reverse().SequenceEqual(_state.Pictures.Select(p => p.Path), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        ShowSet(_setCategory, _state.Current, slides: false);
+    }
+
+    private string? _setCategory;   // the shown set's category while _state.IsSet
+
     // A menu row chosen: an edit off the thread, Delete, or a file action.
-    private void RunCommand(PictureCommand command, string path)
+    private void RunCommand(PictureCommand command, string path, IReadOnlyList<string> categories)
     {
         if (PictureActions.IsEdit(command))
         {
@@ -659,7 +800,8 @@ internal sealed class MacPictureWindow : AppKitWindow
             return;
         }
 
-        PictureMenu.RunFileAction(path, command);
+        PictureMenu.RunFileAction(path, command, categories);
+        UpdateTitle();   // a ★ row's change shows at once
     }
 
     // An edit's end: a new picture shown (the strip and the thumbnails told), one replaced in place read again, a converted one shown

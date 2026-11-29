@@ -142,6 +142,8 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, configs + YouTube.YouTubeLibrary.FileName, "the saved YouTube videos and playlists and where each was left", "`/youtube`"),
             new(HelpFileScope.Profile, configs + Midi.MidiBindings.FileName, "the MIDI bindings: each learned button and the command it runs", "`/midi`"),
             new(HelpFileScope.Profile, configs + Prompts.SavedPrompts.FileName, "the saved prompts", "`/prompts`"),
+            // The picture favorites (2026-11-29, G1): the marks, not the pictures; a settings export carries it, the pictures stay put.
+            new(HelpFileScope.Profile, configs + Favorites.PictureFavorites.FileName, "the favorite pictures' marks, categories and notes (the pictures stay where they are)", "`/favorites`"),
             new(HelpFileScope.Profile, configs + Viewer.BrowserHistory.FileName, "the Browser window's visits, kept while *Web browser privacy* says `keep-history`"),
             new(HelpFileScope.Profile, configs + Mcp.McpTokenStore.FileName, "the MCP sign-ins, encrypted for this Windows user or Keychain and left out of the settings zip; one that won't parse is moved to `mcp-tokens.json.bad`", "`/mcp`"),
             new(HelpFileScope.Profile, configs + Skills.ProjectSkillTrust.FileName, "the folders whose project skills you trusted, and the project skills you disabled; left out of the settings zip; one that won't parse is moved to `project-trust.json.bad`", "`/skills`", SettingsField.ProjectSkills),

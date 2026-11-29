@@ -127,6 +127,11 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Camera, CameraText.Glyph));
         }
 
+        if (PinnedRuleText() is { Length: > 0 } pinned)
+        {
+            items.Add(new(LowerRuleKind.Pinned, pinned));   // the pinned favorites set (2026-11-29, G20)
+        }
+
         if (ProcessWindowText.RuleTitle(_processes.Running) is { Length: > 0 } processes)
         {
             items.Add(new(LowerRuleKind.Processes, processes));
@@ -161,6 +166,8 @@ internal sealed partial class ChatScreen
                 return ProcessWindowText.Word;
             case LowerRuleKind.Queued:
                 return SlashCommands.QueueWord;
+            case LowerRuleKind.Pinned:
+                return Favorites.FavoritesCommand.Word;   // the pane, never an unpin (G20)
             case LowerRuleKind.Loop:
                 AskLoopEnd();
                 return null;

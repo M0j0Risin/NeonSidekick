@@ -29,6 +29,9 @@ public sealed record WebHeldAttachment(string Id, WebAttachKind Kind, byte[] Byt
     /// <summary>The full path it was saved as under <i>Pasted images folder</i>; null until then, or when the save failed.</summary>
     public string? Saved { get; init; }
 
+    /// <summary>A favorite held from the Favorites sheet (2026-11-29, L1): sent as "from &lt;path&gt;", its file never copied.</summary>
+    public bool Favorite { get; init; }
+
     /// <summary>The sniffed media type of <see cref="Bytes"/> (a picture's source, <c>application/pdf</c> for a PDF): the saved file's extension.</summary>
     public string MediaType { get; init; } = "";
 

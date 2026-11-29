@@ -1036,6 +1036,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void ResetConversationLight(string notice, bool quiet = false)
     {
+        ForgetPin(quiet ? null : _transcript);   // a Ralph or audit pass, /project-init: a fresh conversation never carries a set (2026-11-29, T1)
         if (!quiet)
         {
             using (_pane.Batch())

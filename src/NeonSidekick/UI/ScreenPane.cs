@@ -7788,6 +7788,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     public static int? LowerRuleDropRank(LowerRuleKind kind) => kind switch
     {
         LowerRuleKind.Update => 0,
+        LowerRuleKind.Pinned => 1,   // 2026-11-29: the pin's mark, a reminder (the pane names it too)
         LowerRuleKind.Pictures => 11,
         LowerRuleKind.Learning => 2,
         LowerRuleKind.Speech => 3,

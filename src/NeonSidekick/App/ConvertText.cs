@@ -167,6 +167,10 @@ public static class ConvertText
     public static string GlobalOffError(string word) =>
         $"{word} is global, and global skills are off for this profile: turn {SettingsMenu.FieldName(SettingsField.GlobalSkills)} on, or move it to this profile first";
 
+    /// <summary>A global skill while the profile has global commands off (2026-11-29): nowhere to write its command.</summary>
+    public static string GlobalCommandsOffError(string skill) =>
+        $"{skill} is global, and global commands are off for this profile: turn {SettingsMenu.FieldName(SettingsField.GlobalCommands)} on, or move the skill to this profile first";
+
     /// <summary>The proposed skill name is taken: the in-row prompt asks for another.</summary>
     public static string SkillNameTakenError(string skill, SkillScope scope) => $"A skill named '{skill}' is already in the {SkillScopes.Name(scope)} skills; type another name";
 

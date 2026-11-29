@@ -45,14 +45,15 @@ From top to bottom:
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), and 🕶️ while the conversation is [private](#private-conversations).
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
-* **The lower rule** shows the pictures under way and the queued count at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── 📥 ⠋ 42% ── 🔌 1/3 ── 🎙️ 42% ── 🔈 ── 🧠 ── 🧟 ── 📷 ── ⚡ 1 ─`.
+* **The lower rule** shows the pictures under way and the queued count at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── 📌 pets 12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── 📥 ⠋ 42% ── 🔌 1/3 ── 🎙️ 42% ── 🔈 ── 🧠 ── 🧟 ── 📷 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
   * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`). A double-click ends it after the pass in progress (`· ending`).
   * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up.
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the background processes running.
-  * **A narrow window** drops 📦, 🧠, 🔈, 🎙️, 🔌, 📥, the loop, 🧟, 📤, then ⚡ n; 🖼️ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures).
+  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥, the loop, 🧟, 📤, then ⚡ n; 🖼️ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|
@@ -66,6 +67,7 @@ From top to bottom:
 | 🧠 | cancels the learning, like Ctrl+L |
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
 | 📷 | `/camera off` |
+| 📌 | `/favorites` |
 | ⚡ n | `/process` |
 | 📤 n queued | `/queue` |
 * **A mark:** `/mark <color>` colors both rules for the conversation, kept with its session; `/mark default` takes it off.
@@ -78,7 +80,7 @@ From top to bottom:
 * **Enter** sends; Ctrl+Enter starts a new line. ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts. A right-click on the line, or Alt+V, pastes, pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
-* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
+* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI workflows, `*` UNC shares, `~` [picture favorites](COMMANDS.md#picture-favorites). They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
 * **Drop a picture** from the picture strip or the transcript onto the input row to attach it (**🖼️ drop on line**).
 * **During a reply** Enter queues the message. Esc stops the speech, then closes an open list, then cancels the reply; it never clears your draft.
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
@@ -102,7 +104,9 @@ From top to bottom:
 
 ### Completion lists
 
-A list opens over the input line as you type `/` at the start, a command's argument, or `@`, `#`, `$`, `%`, `^` or `*` before a word.
+A list opens over the input line as you type `/` at the start, a command's argument, or `@`, `#`, `$`, `%`, `^`, `*` or `~` before a word.
+
+* **`~`** lists the favorites' categories and each favorite. In a message a pick attaches the set or the picture; in a command it puts a favorite's quoted path.
 
 * **Keys:** ↑/↓ move the highlight, Enter or Tab applies it, Esc closes the list (it stays closed for that word).
 * **Mouse:** the row under the pointer is marked. A click highlights a row, a double-click applies it. The wheel over the list moves the highlight; elsewhere it scrolls the transcript. A click on the `▲▼` row pages.
@@ -165,6 +169,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
+| `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove) · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the lettered buttons act on the tab's set · type to filter |
+| `/favorites categories` | Enter: rename, note, show its pictures, merge, delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `d` to the draft line · `a` add · `s` save the draft · `e` edit (a long one in the draft editor) · `m` save as a [custom command](COMMANDS.md#custom-commands) · `r` or Del removes, `c` clears all (both ask) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser list` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
 | `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -198,7 +204,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` clear all (asks) |
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
-| `/commands` | ←/→ all, profile, global · **new command…** asks a name and where, then opens the template · type to filter |
+| `/commands` | ←/→ all, profile, global, then the Options tab · **new command…** asks a name and where, then opens the template · type to filter |
 | `/commands` › a command | Enter: use (to the draft line), move, copy, rename, edit, convert or clone as a skill, delete; changes ask · a Shadowed file: rename, edit, delete (a hidden global one: move) · a Skipped file: edit, delete |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `n` rename · `r` or Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
@@ -512,11 +518,12 @@ What every window shares:
 | Right-click, Apps key, Shift+F10 | The [picture menu](#the-picture-menu) |
 | F11 or double-click | Full screen |
 | Drag the picture | Copies it where you drop it |
-| Del twice within 2 s | Deletes the picture: to the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good |
+| Del twice within 2 s | Deletes the picture: to the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good. Refused on a favorite |
+| F | Marks or unmarks the picture as a [favorite](COMMANDS.md#picture-favorites) (★ in the title); Ctrl+F still goes to the chat |
 | F9 · ↑ / ↓ · F10 | Slide show on or off (5 s) · a second more or less · folder or random order |
 | Esc | Stops the slide show, then leaves full screen, then closes |
 
-* The viewer, the thumbnail browser and the picture strip follow each other's selection.
+* The viewer, the thumbnail browser and the picture strip follow each other's selection. A set of favorites (`/favorites view`) shows in its own order.
 * **On a Mac** ⌫ is Del, a two-finger swipe steps, Control-click is a right-click.
 
 ### The picture menu
@@ -525,6 +532,7 @@ A right-click in the viewer or the thumbnail browser.
 
 * **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
 * **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on).
+* **Favorites:** ★ Favorite marks or unmarks it; Categories › puts it in one category per click (several at once: the `/favorites` pane or the Web UI). Make categories in `/favorites`.
 
 ### The thumbnail browser
 
@@ -536,7 +544,8 @@ A right-click in the viewer or the thumbnail browser.
 | Arrows, PgUp / PgDn, Home / End, the wheel | Move, scroll |
 | + / − or Ctrl+wheel | Bigger / smaller thumbnails |
 | F5 | Re-read the folder and fit the thumbnails |
-| Del twice within 2 s | Deletes the picture, as in the viewer (to the Recycle bin or Trash, else for good) |
+| Del twice within 2 s | Deletes the picture, as in the viewer (to the Recycle bin or Trash, else for good); refused on a favorite |
+| F | Marks or unmarks the selected picture as a favorite (★ on its caption) |
 | F11 or double-click between thumbnails | Full screen |
 | Esc | Closes the menu, then leaves full screen, then closes |
 
@@ -622,7 +631,7 @@ A private conversation leaves nothing in the session history. `/private` makes t
 * **Every conversation:** `--private`, `NEONSIDEKICK_PRIVATE` or [Private at start](SETTINGS.md#sessions). Under the flag or variable `/private off` is refused; `/new` starts a fresh private one.
 * **It ends** with `/private off`, `/new`, `/clear`, `/splash`, `/bench`, a profile switch, restoring a session (it asks first) or the exit.
 * **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, the shell's cut-output logs in `.neon/shell`, and its file checkpoints (`/undo` of a private turn works only until then).
-* **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent.
+* **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent. Favorites are always kept, and counted.
 * **Under the flag,** restoring a session opens a private copy: the stored session isn't changed.
 * **Headless,** `--private` covers the whole run ([HEADLESS.md](HEADLESS.md#carrying-on-a-session)).
 
@@ -754,7 +763,9 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 * **A tap** opens it full screen: swipe or ‹ › to step; *Open original* opens the file itself. On the newest picture it's live, replaced as new ones arrive.
 * **It follows the PC:** moving to a picture at the PC (strip, viewer or thumbnail browser) moves an open full view to it.
 * **🎞️** (while *ComfyUI picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.
-* **🗑️** (two taps) deletes a picture as the viewer's Del does: to the Recycle bin or Trash under *File deletes to Recycle bin*, else for good. A pasted or phone picture or a camera watch frame has none.
+* **🗑️** (two taps) deletes a picture as the viewer's Del does: to the Recycle bin or Trash under *File deletes to Recycle bin*, else for good. A pasted or phone picture or a camera watch frame has none; a favorite's is dimmed.
+* **☆/★** marks or unmarks a picture with a saved file as a [favorite](COMMANDS.md#picture-favorites); **🏷️** (with categories made at the PC) checks it into them.
+* **`/favorites`** opens the Favorites sheet: a tab per category, tiles that open full view, **Attach** (the set as chips for the next message, as many as the page holds) and 🎲 one at random.
 * A picture is served only while the page's transcript holds it: after `/clear` or a rewind its address answers nothing.
 * **On a Mac**, where the app makes no thumbnails, the page shows the originals scaled down.
 

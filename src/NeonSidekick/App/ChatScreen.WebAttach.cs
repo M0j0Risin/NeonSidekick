@@ -50,7 +50,8 @@ internal sealed partial class ChatScreen
             {
                 kept.Add(held);
                 images.Add(held.Saved is { } path ? picture with { Path = path } : picture);
-                sent.Add(held.Saved is { } savedAs ? PasteBlocks.SavedLabel(number, savedAs) : PasteBlocks.ImageLabel(number));
+                // A favorite from the sheet is sent as where it is (2026-11-29, L1), not as an upload this send saved.
+                sent.Add(held.Saved is { } savedAs ? (held.Favorite ? PasteBlocks.FileLabel(number, savedAs) : PasteBlocks.SavedLabel(number, savedAs)) : PasteBlocks.ImageLabel(number));
                 bare.Add(PasteBlocks.ImageLabel(number));
                 continue;
             }

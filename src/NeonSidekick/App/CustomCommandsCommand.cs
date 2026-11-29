@@ -85,8 +85,11 @@ public static class CustomCommandsCommand
     /// <summary>Whether the line is the pane on the watcher under a reply (the bare word).</summary>
     public static bool IsPane(string? args) => Parse(args).Verb == CustomCommandsVerb.Pane;
 
-    /// <summary>The input line's argument list after <c>/commands </c>: <c>new</c> and <c>save</c> as the first word, then <c>--global</c> after a name.</summary>
-    public static IReadOnlyList<CompletionItem> Complete(string argText)
+    /// <summary>
+    /// The input line's argument list after <c>/commands </c>: <c>new</c> and <c>save</c> as the first word, then <c>--global</c> after a name,
+    /// left out while <paramref name="globalOn"/> is false (2026-11-29, the <c>Global commands</c> switch: the editor refuses it then).
+    /// </summary>
+    public static IReadOnlyList<CompletionItem> Complete(string argText, bool globalOn = true)
     {
         ArgumentNullException.ThrowIfNull(argText);
         if (!argText.Contains(' ', StringComparison.Ordinal))
@@ -95,7 +98,7 @@ public static class CustomCommandsCommand
         }
 
         var words = argText.Split(' ');
-        if (words.Length == 3 && words[0].ToLowerInvariant() is CustomCommandText.NewWord or CustomCommandText.SaveWord && words[1].Length > 0)
+        if (globalOn && words.Length == 3 && words[0].ToLowerInvariant() is CustomCommandText.NewWord or CustomCommandText.SaveWord && words[1].Length > 0)
         {
             string head = words[0] + " " + words[1] + " ";
             return MentionCompleter.Matches([new CompletionItem(head + CustomCommandText.GlobalSwitch, CustomCommandText.GlobalSwitchNote)], argText);

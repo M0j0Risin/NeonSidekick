@@ -16,9 +16,25 @@ public static class PictureDeletes
     /// <summary>The system's bin, <see cref="RecycleBin.Platform"/>.</summary>
     public static IRecycleBin? Bin { get; set; }
 
-    /// <summary>Deletes the picture at <paramref name="path"/>: to the bin while the setting is on and there is one, else directly.</summary>
-    public static DeleteWay Delete(string path) =>
-        FileDeletes.Remove(path, isDirectory: false, isLink: false, ToRecycleBin?.Invoke() == true ? Bin : null);
+    /// <summary>
+    /// Whether a picture is kept from deletes (2026-11-29, the picture favorites: a favorite). The windows refuse before this (no arming); this
+    /// is the backstop, so no caller deletes one by another way. Null, none is.
+    /// </summary>
+    public static Func<string, bool>? Protected { get; set; }
+
+    /// <summary>
+    /// Deletes the picture at <paramref name="path"/>: to the bin while the setting is on and there is one, else directly. A protected one
+    /// (a favorite) throws <see cref="FavoriteDeleteRefusedException"/>, an <see cref="IOException"/>, which each window's catch shows as a failed delete.
+    /// </summary>
+    public static DeleteWay Delete(string path)
+    {
+        if (Protected?.Invoke(path) == true)
+        {
+            throw new FavoriteDeleteRefusedException(Favorites.FavoritesText.DeleteRefusedLine(Path.GetFileName(path)));
+        }
+
+        return FileDeletes.Remove(path, isDirectory: false, isLink: false, ToRecycleBin?.Invoke() == true ? Bin : null);
+    }
 
     /// <summary>What a log line adds after "Deleted path": where it went.</summary>
     public static string LogTail(DeleteWay way) => way switch
@@ -27,4 +43,22 @@ public static class PictureDeletes
         DeleteWay.DeletedNoBin => " (no " + FileText.RecycleBinName + " on that drive)",
         _ => "",
     };
+}
+
+/// <summary>A delete refused because the picture is a favorite (2026-11-29, <see cref="PictureDeletes.Protected"/>).</summary>
+public sealed class FavoriteDeleteRefusedException : IOException
+{
+    public FavoriteDeleteRefusedException()
+    {
+    }
+
+    public FavoriteDeleteRefusedException(string message)
+        : base(message)
+    {
+    }
+
+    public FavoriteDeleteRefusedException(string message, Exception inner)
+        : base(message, inner)
+    {
+    }
 }

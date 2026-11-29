@@ -29,12 +29,13 @@ internal sealed partial class ChatScreen
     /// <summary>The viewer moved to a picture without the keyboard, opened when there is none (<see cref="PictureWindow.ShowQuietly"/>); null where there is none.</summary>
     private readonly Action<string>? _showInViewer;
 
-    // The pictures the windows' menus asked to attach or print, for the idle line (full paths).
-    private readonly ConcurrentQueue<string> _windowAttaches = new();
+    // The attaches the windows' menus and /favorites asked for, for the idle line: each one replay (a picture's path pastes, a favorite's
+    // notes between them, 2026-11-29); and the prints (full paths).
+    private readonly ConcurrentQueue<IReadOnlyList<InputEvent>> _windowAttaches = new();
     private readonly ConcurrentQueue<string> _windowPrints = new();
 
-    /// <summary>Whether a window's attach or print waits for the idle line: the read is woken for it.</summary>
-    private bool WindowWorkReady => !_windowAttaches.IsEmpty || !_windowPrints.IsEmpty;
+    /// <summary>Whether a window's attach or print, or a favorites act left for the idle line, waits: the read is woken for it.</summary>
+    private bool WindowWorkReady => !_windowAttaches.IsEmpty || !_windowPrints.IsEmpty || !_favoritesDeferred.IsEmpty;
 
     /// <summary>
     /// <c>/view &lt;folder or picture&gt; --thumbs</c> (<see cref="ViewThumbsFlag"/>; <c>/thumbs &lt;folder&gt;</c> until later on 2026-10-04):
@@ -188,8 +189,49 @@ internal sealed partial class ChatScreen
     public void AttachPicture(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
-        _windowAttaches.Enqueue(path);
+        AttachPictures([(path, null)]);
+    }
+
+    /// <summary>
+    /// Pictures for the line in one replay (2026-11-29, the picture favorites plan's phase 5): an optional heading, then each path's paste
+    /// (the drop rule makes each its own token) and a space, its note after it as a text paste of its own (gap review G7: a short paste stays
+    /// text you can edit). Queued for the idle line; any thread.
+    /// </summary>
+    public void AttachPictures(IReadOnlyList<(string Path, string? Note)> pictures, string? heading = null)
+    {
+        ArgumentNullException.ThrowIfNull(pictures);
+        if (pictures.Count == 0)
+        {
+            return;
+        }
+
+        _windowAttaches.Enqueue(AttachEvents(pictures, heading));
         SignalAlert();
+    }
+
+    /// <summary>The replay <see cref="AttachPictures"/> queues. Pure.</summary>
+    internal static IReadOnlyList<InputEvent> AttachEvents(IReadOnlyList<(string Path, string? Note)> pictures, string? heading)
+    {
+        var space = new InputEvent.Key(new ConsoleKeyInfo(' ', ConsoleKey.Spacebar, false, false, false));
+        var events = new List<InputEvent>();
+        if (!string.IsNullOrWhiteSpace(heading))
+        {
+            events.Add(new InputEvent.Paste(heading.Trim()));
+            events.Add(space);
+        }
+
+        foreach (var (path, note) in pictures)
+        {
+            events.Add(new InputEvent.Paste("\"" + path + "\""));
+            events.Add(space);
+            if (!string.IsNullOrWhiteSpace(note))
+            {
+                events.Add(new InputEvent.Paste(note.Trim()));
+                events.Add(space);
+            }
+        }
+
+        return events;
     }
 
     /// <summary>The picture menu's Print (<see cref="PictureMenu.Print"/>): queued for the idle line, which prints it as <c>/print</c> would. Any thread.</summary>
@@ -223,10 +265,15 @@ internal sealed partial class ChatScreen
             await HandlePrintAsync("\"" + _files.Relative(print) + "\"", cancellationToken).ConfigureAwait(false);
         }
 
-        if (_attachReplay is null && _draftReplay is null && _windowAttaches.TryDequeue(out string? attach))
+        while (_favoritesDeferred.TryDequeue(out var favorites))
         {
-            // The path as a paste (the drop rule makes it the token), then a space, so what the user types next is a word apart.
-            _attachReplay = [new InputEvent.Paste("\"" + attach + "\""), new InputEvent.Key(new ConsoleKeyInfo(' ', ConsoleKey.Spacebar, false, false, false))];
+            await RunFavoritesPickAsync(favorites, cancellationToken).ConfigureAwait(false);   // a pane pick under a reply (2026-11-29)
+        }
+
+        if (_attachReplay is null && _draftReplay is null && _windowAttaches.TryDequeue(out var attach))
+        {
+            // Each path as a paste (the drop rule makes it the token), then a space, so what the user types next is a word apart.
+            _attachReplay = attach;
         }
     }
 

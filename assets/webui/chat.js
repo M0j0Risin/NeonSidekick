@@ -549,6 +549,7 @@ function paintOverlayBar() {
   overlayLive.textContent = words.live || 'live';
   overlayLive.classList.toggle('hidden', !isLive());
   paintDelete();
+  paintFavorite();
 }
 
 // ── The 🗑️ (later on 2026-10-15, the user's ask) ──
@@ -588,6 +589,7 @@ async function pressDelete() {
   if (!shown) return;
   const p = shown.list[shown.at];
   if (!p || !p.deletable) return;
+  if (shownKey(p) && favoriteKeys.has(shownKey(p))) { overlayNoteSay(words.pictureIsFavorite || '★ a favorite: unmark it first.'); return; }
   if (!armed || armed.id !== p.id) {
     disarmDelete();
     armed = { id: p.id, timer: setTimeout(disarmDelete, 3000) };
@@ -615,6 +617,184 @@ async function pressDelete() {
 
 overlayDelete.addEventListener('click', ev => { ev.stopPropagation(); pressDelete(); });
 
+// ── The picture favorites (2026-11-29, the picture favorites plan's phase 7) ──
+// The marks are a set of keys the snapshot and the whole-set 'favorites' event carry (G13, X2), never a field on a picture. ☆ shows on a picture
+// with a lasting file (markable, G28) and toggles; 🏷️, with categories made at the PC, drops a checklist of them (a check puts it in, which makes
+// it a favorite; unchecking the last leaves it one). While ★, 🗑️ is dimmed and says to unmark first. The sheet lists the favorites by category
+// (tiles lazily loaded by key, R5) and holds a set or one at random as chips for the next message (only the free places, G22).
+const overlayFavorite = document.getElementById('overlay-favorite');
+const overlayTags = document.getElementById('overlay-tags');
+const overlayTagPanel = document.getElementById('overlay-tag-panel');
+const favoritesEl = document.getElementById('favorites');
+const favoritesTabs = document.getElementById('favorites-tabs');
+const favoritesGrid = document.getElementById('favorites-grid');
+const favoritesNote = document.getElementById('favorites-note');
+const TagPanelMax = 30;
+
+// An element with attributes and children (the page's el takes a class and text alone).
+function favEl(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (name === 'class') e.className = value; else e.setAttribute(name, value);
+  }
+  for (const child of children) e.append(child);
+  return e;
+}
+let favoriteMarks = { keys: [], categories: [], tags: {} };
+let favoriteKeys = new Set();
+let tagPanelOpen = false;
+let favoritesView = null;
+let favoritesTab = '';
+let favoritesNoteTimer = null;
+
+function applyFavorites(marks) {
+  favoriteMarks = marks || { keys: [], categories: [], tags: {} };
+  favoriteKeys = new Set(favoriteMarks.keys || []);
+  if (shown) paintFavorite();
+  if (!favoritesEl.classList.contains('hidden')) loadFavorites();
+}
+
+function shownKey(p) { return p ? (p.favoriteKey || p.key || null) : null; }
+
+function paintFavorite() {
+  const p = shown && shown.list[shown.at];
+  const markable = !!(p && (p.markable || p.favoriteKey));
+  const key = shownKey(p);
+  const on = !!(key && favoriteKeys.has(key));
+  overlayFavorite.classList.toggle('hidden', !markable);
+  overlayFavorite.textContent = on ? '★' : '☆';
+  overlayFavorite.classList.toggle('on', on);
+  overlayFavorite.setAttribute('aria-pressed', on ? 'true' : 'false');
+  overlayTags.classList.toggle('hidden', !markable || !(favoriteMarks.categories || []).length);
+  overlayDelete.classList.toggle('dim', on);
+  if (!markable) closeTagPanel(); else if (tagPanelOpen) drawTagPanel();
+}
+
+function favoriteBody(p, extra) {
+  const body = p.favoriteKey ? { key: p.favoriteKey } : { id: p.id };
+  return Object.assign(body, extra || {});
+}
+
+async function pressFavorite() {
+  const p = shown && shown.list[shown.at];
+  if (!p) return;
+  const r = await post('/api/picture/favorite', favoriteBody(p));
+  overlayNoteSay(r.message);
+}
+
+function drawTagPanel() {
+  const p = shown && shown.list[shown.at];
+  const key = shownKey(p);
+  const mine = new Set((key && favoriteMarks.tags && favoriteMarks.tags[key]) || []);
+  const names = favoriteMarks.categories || [];
+  const rows = [];
+  for (const name of names.slice(0, TagPanelMax)) {
+    const box = favEl('input', { type: 'checkbox' });
+    box.checked = mine.has(name);
+    box.addEventListener('change', async () => {
+      const r = await post('/api/favorites/category', favoriteBody(p, { name, on: box.checked }));
+      overlayNoteSay(r.message);
+      if (!r.ok) box.checked = !box.checked;
+    });
+    rows.push(favEl('label', {}, box, document.createTextNode(name)));
+  }
+  if (names.length > TagPanelMax) rows.push(favEl('span', { class: 'tag-more' }, '+' + (names.length - TagPanelMax) + ' more at the PC: /favorites'));
+  if (!names.length) rows.push(favEl('span', { class: 'tag-more' }, 'Make categories at the PC: /favorites'));
+  overlayTagPanel.replaceChildren(...rows);
+}
+
+function openTagPanel() {
+  tagPanelOpen = true;
+  drawTagPanel();
+  overlayTagPanel.classList.remove('hidden');
+  overlayTags.setAttribute('aria-expanded', 'true');
+}
+
+function closeTagPanel() {
+  tagPanelOpen = false;
+  overlayTagPanel.classList.add('hidden');
+  overlayTags.setAttribute('aria-expanded', 'false');
+}
+
+overlayFavorite.addEventListener('click', ev => { ev.stopPropagation(); pressFavorite(); });
+overlayTags.addEventListener('click', ev => { ev.stopPropagation(); if (tagPanelOpen) closeTagPanel(); else openTagPanel(); });
+overlayTagPanel.addEventListener('click', ev => ev.stopPropagation());
+
+function favoritesSay(text) {
+  clearTimeout(favoritesNoteTimer);
+  favoritesNote.textContent = text || '';
+  favoritesNote.classList.toggle('hidden', !text);
+  if (text) favoritesNoteTimer = setTimeout(() => favoritesNote.classList.add('hidden'), 4000);
+}
+
+async function loadFavorites() {
+  const r = await Neon.get('/api/favorites');
+  if (!r.ok || !r.json) { favoritesView = { categories: [], items: [] }; } else favoritesView = r.json;
+  drawFavorites();
+}
+
+function favoritesSet() {
+  if (!favoritesView) return [];
+  return favoritesTab ? favoritesView.items.filter(i => (i.categories || []).includes(favoritesTab)) : favoritesView.items;
+}
+
+function drawFavorites() {
+  if (favoritesTab && !favoritesView.categories.some(c => c.name === favoritesTab)) favoritesTab = '';
+  const tabs = [{ name: '', label: 'All (' + favoritesView.items.length + ')' }]
+    .concat(favoritesView.categories.map(c => ({ name: c.name, label: c.name + ' (' + c.count + ')' })));
+  favoritesTabs.replaceChildren(...tabs.map(t => {
+    const b = favEl('button', { type: 'button', class: 'sheet-tab favorites-tab' + (t.name === favoritesTab ? ' on' : ''), role: 'tab' }, t.label);
+    b.addEventListener('click', () => { favoritesTab = t.name; drawFavorites(); });
+    return b;
+  }));
+  const set = favoritesSet();
+  if (!set.length) {
+    favoritesGrid.replaceChildren(favEl('div', { class: 'favorites-note' }, favoritesView.items.length ? '(nothing in this category yet)' : 'No favorites yet: ☆ on a picture marks one.'));
+    return;
+  }
+  favoritesGrid.replaceChildren(...set.map((item, i) => {
+    const tile = favEl('button', { type: 'button', class: 'favorites-tile' + (item.missing ? ' missing' : ''), title: item.note ? item.name + ': ' + item.note : item.name });
+    if (item.missing) tile.textContent = item.name + ' ' + words.pictureGone;
+    else {
+      const img = favEl('img', { alt: item.name, loading: 'lazy' });
+      img.src = item.thumb;
+      tile.appendChild(img);
+    }
+    tile.addEventListener('click', () => openFavoriteOverlay(i));
+    return tile;
+  }));
+}
+
+// The overlay over the sheet's set: its own list, which no transcript refresh replaces (fromSheet).
+function openFavoriteOverlay(at) {
+  const list = favoritesSet().filter(i => !i.missing).map((i, n) => ({ id: -1 - n, name: i.name, mid: i.mid, full: i.mid, key: i.key, favoriteKey: i.key, markable: true }));
+  const pick = favoritesSet()[at];
+  const id = list.findIndex(p => p.key === pick.key);
+  if (id < 0) return;
+  openOverlayOn(list, list[id].id, false);
+  if (shown) shown.fromSheet = true;
+}
+
+async function attachFavorites(random) {
+  const r = await post('/api/favorites/attach', { page: chatPage, category: favoritesTab || null, random: !!random });
+  favoritesSay(r.message);
+}
+
+function openFavorites() {
+  favoritesEl.classList.remove('hidden');
+  favoritesSay('');
+  loadFavorites();
+}
+
+function closeFavorites() { favoritesEl.classList.add('hidden'); }
+
+document.getElementById('favorites-close').addEventListener('click', closeFavorites);
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && !ev.defaultPrevented && !shown && !favoritesEl.classList.contains('hidden')) { ev.preventDefault(); closeFavorites(); }
+});
+document.getElementById('favorites-attach').addEventListener('click', () => attachFavorites(false));
+document.getElementById('favorites-random').addEventListener('click', () => attachFavorites(true));
+
 // ── Live (later on 2026-10-15) ──
 // As the PC's viewer: on the newest slot, the first (the far left, in the strip's order and the transcript's alike), the overlay follows new
 // pictures; a step off it holds the shown picture, and a step back onto it follows again. A live swap sends the PC no pick (its viewer follows on
@@ -626,7 +806,7 @@ function isLive() {
 let liveWait = 0;
 
 function refreshOverlay(waited) {
-  if (!shown) return;
+  if (!shown || shown.fromSheet) return;   // the favorites sheet's own list (2026-11-29)
   const list = shown.fromStrip ? stripPictures() : transcriptPictures();
   if (!list.length) {
     closeOverlay();
@@ -679,6 +859,7 @@ function closeOverlay() {
 
 function hideOverlay() {
   disarmDelete();
+  closeTagPanel();
   overlayNoteSay('');
   shown = null;
   overlayEl.classList.add('hidden');
@@ -711,7 +892,8 @@ overlayEl.addEventListener('click', ev => { if (ev.target === overlayEl || ev.ta
 overlayOpen.addEventListener('click', ev => ev.stopPropagation());
 document.addEventListener('keydown', ev => {
   if (!shown) return;
-  if (ev.key === 'Escape' && armed) { ev.preventDefault(); disarmDelete(); }   // an armed 🗑️ first, then the overlay
+  if (ev.key === 'Escape' && tagPanelOpen) { ev.preventDefault(); closeTagPanel(); }   // the 🏷️ checklist first (2026-11-29)
+  else if (ev.key === 'Escape' && armed) { ev.preventDefault(); disarmDelete(); }   // an armed 🗑️ first, then the overlay
   else if (ev.key === 'Escape') { ev.preventDefault(); closeOverlay(); }
   else if (ev.key === 'ArrowLeft') step(-1);
   else if (ev.key === 'ArrowRight') step(1);
@@ -1927,6 +2109,7 @@ async function sendText(text, opts) {
     }
     say(r.message || (leftOut ? words.attachLeftOut : ''));   // an attachment let go meanwhile, or one that didn't upload
     if (r.json && r.json.open === 'prompts') openPrompts('prompts');   // bare /prompts: the page's own sheet, on its Prompts tab
+    else if (r.json && r.json.open === 'favorites') openFavorites();   // bare /favorites and attach (2026-11-29): the Favorites sheet
     else if (r.json && r.json.open === 'queue') openQueue();   // bare /queue: the same sheet's Queue tab (the 🗂️ sheet's until 2026-11-21)
     else if (r.json && r.json.open === 'sessionsHere' && manage()) manage().openHere();   // /sessions here: this folder's rows alone (the review's #52)
     else if (r.json && r.json.open && manage() && manage().has(r.json.open)) manage().open(r.json.open);
@@ -3655,6 +3838,7 @@ function connect() {
     if (typeof s.state.voiceSpeak === 'string' && speakOn()) post('/api/voice/speak', { page: chatPage, on: true });   // this page's 🔊
     adoptSpeaking(s.speaking);   // the clips made while the stream was down
     applyStrip(s.strip);
+    applyFavorites(s.favorites);   // the favorites' marks (2026-11-29, X2)
     // The PC's point: a fresh page takes its sequence without moving; a reconnect follows one newer than it had (the strip's view survives it).
     if (lastPointSeq === null) lastPointSeq = s.point ? s.point.seq : 0; else applyPoint(s.point);
     window.scrollTo(0, document.body.scrollHeight);
@@ -3664,6 +3848,7 @@ function connect() {
   });
   source.addEventListener('watch', ev => Neon.watch(JSON.parse(ev.data).text || null));
   source.addEventListener('strip', ev => applyStrip(JSON.parse(ev.data)));
+  source.addEventListener('favorites', ev => applyFavorites(JSON.parse(ev.data)));
   source.addEventListener('point', ev => applyPoint(JSON.parse(ev.data)));
   source.addEventListener('append', ev => append(JSON.parse(ev.data)));
   source.addEventListener('delta', ev => delta(JSON.parse(ev.data)));

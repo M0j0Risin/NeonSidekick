@@ -341,6 +341,19 @@ public sealed partial class InputLine
         _hintClicks = new DoubleClick(pane.Time);
     }
 
+    /// <summary>
+    /// The <c>~</c> list's source (2026-11-29, the picture favorites plan's G19): the categories (<c>pets</c>, the set) and the favorites
+    /// (<c>pets/biscuit.png</c>, one); null = that list never opens.
+    /// </summary>
+    public Func<IReadOnlyList<CompletionItem>>? Favorites { get; init; }
+
+    /// <summary>
+    /// A <c>~</c> pick (G19), given the picked word and whether the line is a slash command: the text to write in the <c>~word</c>'s place (a
+    /// single favorite's quoted path inside a command; <c>""</c> when the screen queued the set's attach instead), or null to write the word as
+    /// typed, as the other mentions do.
+    /// </summary>
+    public Func<string, bool, string?>? FavoritePicked { get; init; }
+
     /// <summary>Ctrl+C over a selection when the clipboard would not take it. Pinned.</summary>
     public const string CopyFailedNotice = "Could not write the selection to the clipboard; try again.";
 

@@ -375,6 +375,12 @@ public sealed class WebUiHost : IWebUiHost
                 return;
             }
 
+            if (get && path.StartsWith(FavoritePicturePrefix, StringComparison.Ordinal))
+            {
+                await FavoritePictureAsync(context, path[FavoritePicturePrefix.Length..]).ConfigureAwait(false);
+                return;
+            }
+
             if (get && path.StartsWith(YouTubeFilePrefix, StringComparison.Ordinal))
             {
                 await YouTubeFileAsync(context, path[YouTubeFilePrefix.Length..]).ConfigureAwait(false);
@@ -437,6 +443,19 @@ public sealed class WebUiHost : IWebUiHost
                         {
                             response.Headers.CacheControl = "no-store";
                             await JsonAsync(context, StatusCodes.Status200OK, places, WebUiJsonContext.Default.WebShopPlaces).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            response.StatusCode = StatusCodes.Status404NotFound;
+                        }
+
+                        return;
+                    case FavoritesPath:
+                        // The Favorites sheet (2026-11-29): read each time it opens; none is a 404.
+                        response.Headers.CacheControl = "no-store";
+                        if (_backend.Favorites() is { } favorites)
+                        {
+                            await JsonAsync(context, StatusCodes.Status200OK, favorites, WebUiJsonContext.Default.WebFavoritesView).ConfigureAwait(false);
                         }
                         else
                         {
@@ -587,6 +606,9 @@ public sealed class WebUiHost : IWebUiHost
                     ShopClearPath => _backend.ShopClearTicked(remote),   // the body is not read, as Stop's
                     "/api/strip/select" => await ReadAsync(context, WebUiJsonContext.Default.WebStripSelect).ConfigureAwait(false) is { } pick ? _backend.SelectStripPicture(pick, remote) : null,
                     PictureDeletePath => await ReadAsync(context, WebUiJsonContext.Default.WebPictureDelete).ConfigureAwait(false) is { } gone ? _backend.DeletePicture(gone, remote) : null,
+                    FavoriteTogglePath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoriteToggle).ConfigureAwait(false) is { } star ? _backend.ToggleFavorite(star, remote) : null,   // 2026-11-29
+                    FavoriteCategoryPath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoriteCategory).ConfigureAwait(false) is { } tag ? _backend.SetFavoriteCategory(tag, remote) : null,
+                    FavoritesAttachPath => await ReadAsync(context, WebUiJsonContext.Default.WebFavoritesAttach).ConfigureAwait(false) is { } set ? _backend.AttachFavorites(set, remote) : null,
                     PromptSavePath => await ReadAsync(context, WebUiJsonContext.Default.WebTextBody).ConfigureAwait(false) is { } prompt ? _backend.SavePrompt(prompt, remote) : null,
                     PromptDeletePath => await ReadAsync(context, WebUiJsonContext.Default.WebPromptDelete).ConfigureAwait(false) is { } unsaved ? _backend.DeletePrompt(unsaved, remote) : null,
                     MemorySavePath => await ReadAsync(context, WebUiJsonContext.Default.WebTextBody).ConfigureAwait(false) is { } memory ? _backend.SaveMemory(memory, remote) : null,
@@ -769,8 +791,10 @@ public sealed class WebUiHost : IWebUiHost
                 or PromptSavePath or PromptDeletePath or MemoryPath or MemorySavePath or MemoryDeletePath or MemoryEditPath or MemoryTogglePath or HistoryPath or HistoryClearPath
                 or LearnCancelPath or QueueResumePath or QueuePath or QueueRemovePath or QueueSendPath or QueueModePath or QueueCancelPath or BotSkipPath or BotResumePath
                 or SessionsPath or SessionResumePath or FilesPath or AttachPath or AttachForgetPath
+                or FavoritesPath or FavoriteCategoryPath or FavoritesAttachPath   // the favorites (2026-11-29): the Chat tab's, as the overlay is
                 or BotCheckFramePath or BotCheckInputPath
             || path.StartsWith(EntryPrefix, StringComparison.Ordinal) || path.StartsWith(PicturePrefix, StringComparison.Ordinal)
+            || path.StartsWith(FavoritePicturePrefix, StringComparison.Ordinal)
             || path.StartsWith(VoicePrefix, StringComparison.Ordinal)   // the voice (2026-11-13)
             || path.StartsWith(MadeFilePrefix, StringComparison.Ordinal)   // the made files (2026-11-16, #41)
             ? WebTab.Chat
@@ -1197,6 +1221,21 @@ public sealed class WebUiHost : IWebUiHost
     /// <summary>Where the pictures are served: <c>/api/picture/{run}/{id}/{thumb|mid|full}</c>.</summary>
     public const string PicturePrefix = "/api/picture/";
 
+    /// <summary>The overlay's ☆/★ (2026-11-29, the picture favorites plan); under <see cref="PicturePrefix"/>, so the Chat tab's.</summary>
+    public const string FavoriteTogglePath = "/api/picture/favorite";
+
+    /// <summary>The overlay's 🏷️ checklist (2026-11-29).</summary>
+    public const string FavoriteCategoryPath = "/api/favorites/category";
+
+    /// <summary>The Favorites sheet's rows (2026-11-29).</summary>
+    public const string FavoritesPath = "/api/favorites";
+
+    /// <summary>The sheet's Attach (2026-11-29, G22).</summary>
+    public const string FavoritesAttachPath = "/api/favorites/attach";
+
+    /// <summary>Where a favorite's tiles are served: <c>/api/favorites/picture/{run}/{key}/{thumb|mid|full}</c>.</summary>
+    public const string FavoritePicturePrefix = "/api/favorites/picture/";
+
     /// <summary>
     /// Where the Video tab's <c>&lt;video&gt;</c> fetches a video file from the PC (2026-11-12, the video-files plan):
     /// <c>/api/youtube/file/{token}/{name}</c>, the name only for the browser's display.
@@ -1265,6 +1304,20 @@ public sealed class WebUiHost : IWebUiHost
         if (parts.Length != 3 || !string.Equals(parts[0], _backend.PictureRun, StringComparison.Ordinal)
             || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id)
             || PictureServer.SizeOf(parts[2]) is not { } size || _backend.Picture(id) is not { } source)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await _pictures.ServeAsync(context, source, size).ConfigureAwait(false);
+    }
+
+    // A favorite's tile (2026-11-29): this run's tag, a key the store holds, a size; anything else a 404.
+    private async Task FavoritePictureAsync(HttpContext context, string rest)
+    {
+        string[] parts = rest.Split('/');
+        if (parts.Length != 3 || !string.Equals(parts[0], _backend.PictureRun, StringComparison.Ordinal)
+            || PictureServer.SizeOf(parts[2]) is not { } size || _backend.FavoritePicture(parts[1]) is not { } source)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;

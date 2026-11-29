@@ -244,6 +244,9 @@ Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File
 | `render_picture` | `mermaid? \| svg? \| html?, width?, scale?, background?` | Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG ([Rendered pictures](#rendered-pictures)). |
 | `render_chart` | `kind, data? \| from?, x, y, horizontal?, stacked?, title?, x_label?, y_label?, style?, width?, scale?` | Draws a bar, line or pie chart of a table: CSV or JSON text, or a `.csv`, `.tsv` or `.json` file. |
 | `render_collage` | `paths? \| folder?, pattern?, columns?, captions?, title?, style?, format?, width?, scale?` | Lays up to 48 pictures out in a grid with captions and a title, saved as a JPEG (or a PNG with `format: png`). |
+| `favorite_pictures` | `action, category?, numbers?` | Lists your [picture favorites](COMMANDS.md#picture-favorites) (100 at a time, numbered) or shows some to the model by number or set. It never takes a path. |
+| `favorite_edit` | `action, path?, category?, numbers?` | Marks a picture as a favorite, or puts favorites in or out of a category. Existing categories only; each mark is said. |
+| `favorite_copy` | `category?, numbers?, folder?` | Copies favorites into the working directory, asking every time; refused in a private conversation. `/undo` takes the copies back. |
 
 #### Editing pictures
 
@@ -261,7 +264,7 @@ The render tools draw in a headless Edge, Chrome or Brave (or the one *Web brows
 
 * **Safe by design:** the model's SVG and HTML run no script and fetch nothing; the browser has no network. Mermaid, shipped inside the app, runs in its strict mode, so web icons (`fa:`) don't draw.
 * **Pictures in a page** come only from the working directory (`<img src="photo.jpg">`) or, by full path, the profile's `images` folder. Any not found or over the size budget are named in the answer.
-* **Output:** `diagram-<date>-<time>.png` (or `picture-`, `chart-`, `collage-…jpg`) in *Render output folder* ([SETTINGS](SETTINGS.md#image)); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back.
+* **Output:** `diagram-<date>-<time>.png` (or `picture-`, `chart-`, `collage-…jpg`) in *Render output folder* ([SETTINGS](SETTINGS.md#image)); the answer gives its full path. Like camera photos, they stay off the Files tab and a private conversation deletes them. `/undo` takes it back, a favorite among them too (it then shows as missing).
 * **Using them:** copy, `print_file`, `convert_to_pdf` and `convert_to_docx` take a saved picture by its full path; copy doesn't in a private conversation.
 * **Limits:** at most 4,096 pixels a side (a taller or wider page is cut, and the answer says so); a chart takes 1,000 rows and 12 series, a pie 12 slices (the rest as Other).
 * **Collages** skip a file that isn't a picture, can't be read or is too large, and say why. A folder of more than 48 gives its first 48 in name order.

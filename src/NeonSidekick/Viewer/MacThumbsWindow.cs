@@ -53,8 +53,60 @@ internal static class MacThumbsWindows
         return true;
     }
 
+    /// <summary>A favorites set in the browser (2026-11-29, <see cref="ThumbsWindow.OpenSet"/>): opened, or the open one pointed at it.</summary>
+    public static void OpenSet(FavoriteSetOpen set)
+    {
+        RegisterEnd();
+        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenSetOnMain(set)))
+        {
+            return;
+        }
+
+        if (!AppKitHost.Invoke(() => OpenSetOnMain(set), out _))
+        {
+            throw new InvalidOperationException("the window did not start");
+        }
+    }
+
+    private static bool OpenSetOnMain(FavoriteSetOpen set)
+    {
+        if (s_open is { Alive: true } open)
+        {
+            open.RetargetSet(set);
+            return true;
+        }
+
+        var window = new MacThumbsWindow();
+        window.StartSet(set);
+        s_open = window;
+        return true;
+    }
+
     /// <summary>The open browser's selection moved to <paramref name="picture"/> quietly (<see cref="ThumbsWindow.Follow"/>).</summary>
     public static void Follow(string picture) => AppKitHost.Post(() => s_open?.FollowTo(picture));
+
+    /// <summary>The open browser's ★ drawn again (2026-11-29, <see cref="ThumbsWindow.FavoritesChanged"/>), on the main thread.</summary>
+    public static void FavoritesChanged()
+    {
+        if (s_open is { Alive: true })
+        {
+            AppKitHost.Post(() => s_open?.FavoritesChanged());
+        }
+    }
+
+    /// <summary>The browser closed when it shows a favorites set (2026-11-29, G30); true when one was closed.</summary>
+    public static bool CloseSet() =>
+        AppKitHost.IsRunning && AppKitHost.Invoke(() =>
+        {
+            if (s_open is not { Alive: true } open || !open.ShowsSet)
+            {
+                return false;
+            }
+
+            s_open = null;
+            open.Close();
+            return true;
+        }, out bool closed) && closed;
 
     /// <summary>The browser closed; true when one was open.</summary>
     public static bool Close() =>
@@ -116,7 +168,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
     private static int s_probeDraws;
 
-    private readonly ThumbsState _state = new();
+    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite };
     private readonly ThumbCache _cache = new(ThumbCache.DefaultBudget);
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ConcurrentQueue<Decoded> _decoded = new();
@@ -171,6 +223,28 @@ internal sealed class MacThumbsWindow : AppKitWindow
         DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {folder}.");
     }
 
+    /// <summary>Whether a favorites set is shown (main thread).</summary>
+    public bool ShowsSet => _state.IsSet;
+
+    /// <summary>The window made and brought forward on a favorites set (2026-11-29, phase 4b).</summary>
+    public void StartSet(FavoriteSetOpen set)
+    {
+        Create(DefaultWidth, DefaultHeight, ThumbsWindow.Position, drawn: true);
+        MeasureFont();
+        ApplyStyle();
+        ShowSet(set.Category, set.Select);
+        ShowWindow(activate: true);
+        DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {_state.Folder}.");
+    }
+
+    /// <summary>Pointed at a favorites set and brought forward (2026-11-29), listed again even when it is the one shown.</summary>
+    public void RetargetSet(FavoriteSetOpen set)
+    {
+        ShowSet(set.Category, set.Select);
+        ApplyStyle();
+        ShowWindow(activate: true);
+    }
+
     /// <summary>Pointed at <paramref name="folder"/> (<paramref name="select"/> selected) and brought forward.</summary>
     public void Retarget(string folder, string? select)
     {
@@ -187,7 +261,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
     /// <summary>The viewer's or the strip's picture: on this folder only, never brought forward, never told back.</summary>
     public void FollowTo(string picture)
     {
-        if (Alive && string.Equals(Path.GetDirectoryName(picture), _state.Folder, StringComparison.OrdinalIgnoreCase) && File.Exists(picture))
+        if (Alive && (_state.IsSet ? InSet(picture) : string.Equals(Path.GetDirectoryName(picture), _state.Folder, StringComparison.OrdinalIgnoreCase)) && File.Exists(picture))
         {
             Select(picture);
         }
@@ -214,7 +288,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
             DisarmDelete();   // any key but Del disarms a first Del, mapped or not
         }
 
-        if (action == ThumbsAction.Delete && key.Repeat)
+        if (action is ThumbsAction.Delete or ThumbsAction.ToggleFavorite && key.Repeat)
         {
             return true;   // a held Del is one press
         }
@@ -376,11 +450,26 @@ internal sealed class MacThumbsWindow : AppKitWindow
             case ThumbsAction.Delete:
                 DeleteSelected();
                 break;
+            case ThumbsAction.ToggleFavorite:
+                if (_state.SelectedPath is { } marked && PictureMenu.ToggleFavorite(marked))
+                {
+                    Refresh();
+                }
+
+                break;
             case ThumbsAction.Refresh:
             {
                 string? selected = _state.SelectedPath;
-                Show(_state.Folder);
-                Select(selected);
+                if (_state.IsSet)
+                {
+                    ShowSet(_setCategory, selected);   // F5 on a set (2026-11-29): the set read again, never its label as a folder
+                }
+                else
+                {
+                    Show(_state.Folder);
+                    Select(selected);
+                }
+
                 break;
             }
 
@@ -435,13 +524,65 @@ internal sealed class MacThumbsWindow : AppKitWindow
             return;
         }
 
-        if (MacPictureMenu.Show(ContentView, mouse, at, thumbs: true, path) is { } command && Alive)
+        if (MacPictureMenu.Show(ContentView, mouse, at, thumbs: true, path, out var categories) is { } command && Alive)
         {
-            RunCommand(command, path);
+            RunCommand(command, path, categories);
         }
     }
 
-    private void RunCommand(PictureCommand command, string path)
+    /// <summary>The title and captions drawn again (2026-11-29): the favorites changed.</summary>
+    internal void FavoritesChanged()
+    {
+        if (_state.IsSet)
+        {
+            RelistSet();   // a set shown (2026-11-29): an unmarked picture drops out, a newly tagged one joins
+        }
+
+        Refresh();
+    }
+
+    // A favorites set listed (2026-11-29, phase 4b; ThumbsWindow's ShowSet): no watcher, the set's order.
+    private void ShowSet(string? category, string? select)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        _decodes?.Cancel();
+        _decodes = new CancellationTokenSource();
+        ++_generation;
+        _cache.Clear();
+        _inFlight.Clear();
+        _versions.Clear();
+        _touched.Clear();
+        _stale.Clear();
+        var found = PictureMenu.SetNow(category);
+        string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
+        var paths = found?.Paths ?? [];
+        _state.ResetOrdered(label, paths.Select(p => new ThumbEntry(p, default)), select, Favorites.PictureFavorites.Key);
+        _setCategory = category;
+        Layout();
+        Refresh();
+    }
+
+    private void RelistSet()
+    {
+        var paths = PictureMenu.SetNow(_setCategory)?.Paths ?? [];
+        if (paths.SequenceEqual(_state.Entries.Select(e => e.Path), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        ShowSet(_setCategory, _state.SelectedPath);
+    }
+
+    private bool InSet(string path)
+    {
+        string key = Favorites.PictureFavorites.Key(path);
+        return _state.Entries.Any(e => Favorites.PictureFavorites.Key(e.Path) == key);
+    }
+
+    private string? _setCategory;   // the shown set's category while _state.IsSet
+
+    private void RunCommand(PictureCommand command, string path, IReadOnlyList<string> categories)
     {
         if (PictureActions.IsEdit(command))
         {
@@ -462,7 +603,8 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
                 break;
             default:
-                PictureMenu.RunFileAction(path, command);
+                PictureMenu.RunFileAction(path, command, categories);
+                Refresh();   // a ★ row's change shows at once
                 break;
         }
     }
@@ -937,9 +1079,10 @@ internal sealed class MacThumbsWindow : AppKitWindow
         else
         {
             var (first, last) = _state.Visible();
+            var favorites = PictureMenu.SnapshotNow();   // one read a paint, not one a tile
             for (int i = first; i <= last; i++)
             {
-                DrawTile(context, i);
+                DrawTile(context, i, favorites);
             }
         }
 
@@ -956,7 +1099,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
     }
 
     // One tile: the placeholder square, the picture fitted in it (or the unreadable mark), the selection's frame, the name under it.
-    private void DrawTile(nint context, int index)
+    private void DrawTile(nint context, int index, Favorites.FavoritesSnapshot favorites)
     {
         var entry = _state.Entries[index];
         var (x, y, side) = _state.TileRect(index);
@@ -994,7 +1137,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
             }
         }
 
-        DrawText(Path.GetFileName(entry.Path), new CGRect(x + 2, y + side + (_captionHeight - _lineHeight) / 2, side - 4, _lineHeight), selected ? _style.SelectedText : _style.Caption);
+        DrawText(ThumbsText.Caption(Path.GetFileName(entry.Path), favorites.IsFavorite(entry.Path)), new CGRect(x + 2, y + side + (_captionHeight - _lineHeight) / 2, side - 4, _lineHeight), selected ? _style.SelectedText : _style.Caption);
     }
 
     // A line of text centred in rect, cut with an ellipsis when it is too long, in the system font.

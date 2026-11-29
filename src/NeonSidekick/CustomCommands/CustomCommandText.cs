@@ -15,8 +15,11 @@ public static class CustomCommandText
     /// <summary>The <c>/commands</c> word.</summary>
     public const string Word = "/commands";
 
-    /// <summary>The pane's label and its one tab's title.</summary>
+    /// <summary>The pane's label and its first tab's title.</summary>
     public const string Label = "Commands";
+
+    /// <summary>The pane's settings tab (2026-11-29, the Global commands switch), as <c>/skills</c>' and <c>/mcp</c>'s.</summary>
+    public const string OptionsTabTitle = "Options";
 
     /// <summary>The pane's heading (2026-11-01, the user's ask): the glyph before the label, as <c>🎓 Skills</c> and the other panes wear theirs; the breadcrumbs start from it. Pinned.</summary>
     public const string Title = Glyph + " " + Label;
@@ -294,6 +297,12 @@ public static class CustomCommandText
 
     public const string BlankError = "the text to save is blank";
 
+    /// <summary>
+    /// A write into the home's folder while this profile has <c>Global commands</c> off (2026-11-29): <c>--global</c>, a stale page's act on a
+    /// global file. Pinned.
+    /// </summary>
+    public const string GlobalCommandsOff = "global commands are off for this profile: turn Global commands on in /commands › Options";
+
     public const string TooLargeError = "the text is over 64 KB";
 
     public static string OpenFailedError(string detail) => "the editor couldn't open it: " + detail;
@@ -448,8 +457,9 @@ public static class CustomCommandText
             lines.Add(NotePrefix + note);
         }
 
-        lines.Add("Folders: " + scan.Roots.Profile + " (profile), " + scan.Roots.Global + " (global)");
-        lines.Add("New: " + Word + " new <name> [--global]");
+        // With Global commands off (2026-11-29) the home's folder is said off and the new form has no --global.
+        lines.Add("Folders: " + scan.Roots.Profile + " (profile), " + scan.Roots.Global + (scan.Roots.GlobalOn ? " (global)" : " (global: off)"));
+        lines.Add("New: " + Word + " new <name>" + (scan.Roots.GlobalOn ? " [--global]" : ""));
         return lines;
     }
 

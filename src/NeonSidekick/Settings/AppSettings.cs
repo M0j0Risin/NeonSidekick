@@ -140,6 +140,22 @@ public sealed class AppSettings : IDisposable
     }
 
     /// <summary>
+    /// The loaded profile's commands folder and its <see cref="AppSettingsData.GlobalCommands"/> switch, read together under one lock
+    /// (2026-11-29, the Global commands switch, <see cref="SkillsView"/>'s shape): <see cref="CustomCommands.CustomCommandRoots.For"/>
+    /// builds every roots value from it, so a profile switch never pairs one profile's folder with another's switch.
+    /// </summary>
+    public (string ProfileCommands, bool GlobalCommands) CommandsView
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (Path.Combine(Profiles.Directory(StorageDirectory, _profileName), CustomCommands.CustomCommandRoots.DirectoryName), _data.GlobalCommands);
+            }
+        }
+    }
+
+    /// <summary>
     /// The loaded profile's own splash folder, whose pictures stand in for the embedded set (<see cref="UI.SplashImages.FromDirectory"/>):
     /// <c>splash</c> under <see cref="ProfileImagesDirectory"/> since 2026-10-20, <c>splash_images</c> there from 2026-10-10 (the user's
     /// call), <c>splash</c> under <see cref="ProfileDirectory"/> until then.
@@ -1160,6 +1176,7 @@ public sealed class AppSettings : IDisposable
         SttWhisperModel = source.SttWhisperModel,
         AgentSkills = source.AgentSkills,
         GlobalSkills = source.GlobalSkills,
+        GlobalCommands = source.GlobalCommands,
         ExternalSkills = source.ExternalSkills,
         ProjectSkills = source.ProjectSkills,
         ProjectFile = source.ProjectFile,

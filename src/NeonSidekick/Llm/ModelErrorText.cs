@@ -164,6 +164,9 @@ public static class ModelErrorText
     public const string MessageNextStep = "Your message and its attachments alone are past the window: send it in parts, or attach less.";
 
     /// <summary>The way on when the fixed part (the instructions and the tool list) alone is past the window (2026-11-10, review P3-1). Pinned.</summary>
+    /// <summary>The too-long message's tail while a favorites set is pinned (2026-11-29, S4): the pin is part of what's always sent.</summary>
+    public static string UnpinNextStep(string pinned) => $"A pinned set rides every request too: /favorites unpin ({pinned}).";
+
     public const string FixedNextStep = "The instructions and tool list alone are past the window: turn off tool families in /tools, or use a larger window on the server.";
 
     /// <summary>

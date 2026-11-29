@@ -188,6 +188,12 @@ internal sealed partial class SettingsMenu
         [(SettingsField.McpServers, "Servers"), (SettingsField.McpKeepInSessions, "Pictures")],
     ];
 
+    /// <summary>The section headings of <c>/commands</c>' Options tab, indexed like <see cref="CommandsTabFields"/> (2026-11-29). Pinned.</summary>
+    public static readonly IReadOnlyList<IReadOnlyList<(SettingsField First, string Title)>> CommandsMenuSections =
+    [
+        [(SettingsField.GlobalCommands, "Sources")],
+    ];
+
     /// <summary>Each settings tab's rows as the pane shows them: its field, or null for a heading. Built once from <see cref="TabFields"/> and <see cref="TabSections"/>.</summary>
     private static readonly IReadOnlyList<SettingsField?>[] s_tabRows = BuildTabRows();
 

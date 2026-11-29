@@ -210,6 +210,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Skills => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
         // /commands (2026-10-30): the pane over the reply; new and save wait, so "the last message" is the one the reply answers and the editor opens at the idle line.
         SlashCommand.Commands => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
+        SlashCommand.Favorites => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,   // 2026-11-29: the args overload reads the word (G27)
         SlashCommand.Custom => MidTurnClass.Deferred,   // a custom command (2026-10-30) sends a message, as /help <words> does
         SlashCommand.Cwd => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Copy
@@ -279,6 +280,14 @@ internal sealed partial class ChatScreen
         SlashCommand.Perf when PerfBarMode.IsEdit(args) => MidTurnClass.Pane,       // /perfbar edit, the same
         SlashCommand.Browser when BrowserCommand.IsPane(args) => MidTurnClass.Pane,   // later on 2026-10-13: the saved links' pane, a question, a bare save
         SlashCommand.Prompts when PromptsCommand.IsPane(args) => MidTurnClass.Pane,   // 2026-10-13: the saved prompts' pane, list --clear's question
+        // /favorites (2026-11-29, gap review G27): the pane, the list and the Categories page over the reply; a set's window at once; every
+        // other form (an attach, a copy, a pin…) after the reply, so the line's paste and the request being built are the idle line's.
+        SlashCommand.Favorites => Favorites.FavoritesCommand.Parse(args).Verb switch
+        {
+            Favorites.FavoritesVerb.Pane or Favorites.FavoritesVerb.List or Favorites.FavoritesVerb.Categories => MidTurnClass.Pane,
+            Favorites.FavoritesVerb.View or Favorites.FavoritesVerb.Thumbs or Favorites.FavoritesVerb.Show => MidTurnClass.Quick,
+            _ => MidTurnClass.Deferred,
+        },
         // /commands (2026-10-31, review P3-11, P8-2): the bare word the pane; save at once on the turn task, so it saves the message the reply
         // answers, never one queued since (one typed during turn 1's opening calls, before the message lands, sees the one before); new
         // opens the editor after the reply.
@@ -775,6 +784,10 @@ internal sealed partial class ChatScreen
                 // The bare /commands (2026-10-30): the pane over the reply; a use is kept (_commandsDraft) for the hook after this phase.
                 await HandleCommandsAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
                 break;
+            case SlashCommand.Favorites:
+                // /favorites (2026-11-29): the pane, the list or the Categories page on the watcher; a pick needing the idle line waits for it.
+                await HandleFavoritesAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
+                break;
             case SlashCommand.Prompts:
                 // /prompts and list --clear (2026-10-13): the pane or the question on the watcher; a pick is only kept (_promptPick), the
                 // hook queueing it after this phase (2026-10-16; to draft puts it on the draft there; OnMidTurnLineAsync), and no draft
@@ -916,6 +929,10 @@ internal sealed partial class ChatScreen
                 // /browser (2026-10-13): the Browser window is its own thread, as the log window's; an open, a save of an address, an
                 // unsave and the history's clear return at once. The pane, the questions and a bare save are panes (later on 2026-10-13).
                 await HandleBrowserAsync(args, _flow, cancellationToken).ConfigureAwait(false);
+                break;
+            case SlashCommand.Favorites:
+                // /favorites view, thumbs and show (2026-11-29): a window of their own, at once.
+                await HandleFavoritesAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
                 break;
             case SlashCommand.Prompts:
                 // /prompts save, remove and list (2026-10-13): the file and the flow sink, nothing the draft holds (<n> fills on the watcher).

@@ -664,6 +664,9 @@ public static class WebUiText
     /// <summary>What the page opens for bare <c>/prompts</c>.</summary>
     public const string OpenPrompts = "prompts";
 
+    /// <summary>The Favorites sheet's name in a command's answer (2026-11-29).</summary>
+    public const string OpenFavorites = "favorites";
+
     /// <summary>A Page line that reached the PC (never by the page's own path): what it is.</summary>
     public const string OpensOnThePage = "That opens on the page itself.";
 
@@ -1103,6 +1106,15 @@ public static class WebUiText
 
     /// <summary>A delete of a picture with no file of its own (pasted, a camera watch frame).</summary>
     public const string PictureHasNoFile = "That picture has no file of its own to delete.";
+
+    /// <summary>The page's 🗑️ on a favorite (2026-11-29, the picture favorites): refused, as at the PC.</summary>
+    public const string PictureIsFavorite = "★ a favorite: unmark it first.";
+
+    /// <summary>A ☆ on a picture with no lasting file (2026-11-29, G28: a page-only picture or a temporary copy).</summary>
+    public const string PictureNotMarkable = "This picture has no lasting file to mark: save it at the PC first.";
+
+    /// <summary>The log's line for a favorites act from the page (2026-11-29).</summary>
+    public static string FavoriteLogLine(string said, System.Net.IPAddress? remote) => "Web UI favorites: " + said + (remote is null ? "" : " (from " + remote + ")");
 
     /// <summary>The page's note after a delete: where it went (the Trash on a Mac).</summary>
     public static string PictureDeleted(string name, Files.DeleteWay way) => way switch

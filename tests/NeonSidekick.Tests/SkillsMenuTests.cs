@@ -2274,6 +2274,25 @@ public class SkillsMenuTests : IDisposable
 
     /// <summary>Supporting files (the user's pick): convert is refused before any question; clone says they stay. The app's markers don't count.</summary>
     [Fact]
+    public async Task ConvertToCommand_AGlobalSkill_WithGlobalCommandsOff_IsRefused()
+    {
+        var roots = UseCommands();
+        _commandRoots = roots with { GlobalOn = false };   // Global commands off (2026-11-29): a global skill would make a global command
+        Put(SkillScope.Global, "haiku", "Writes haiku.");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // clone (from the global row, past convert): refused before the name
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.GlobalCommandsOffError("haiku"), Output.Replace("\n", " ", StringComparison.Ordinal).Replace("  ", " ", StringComparison.Ordinal));
+        Assert.DoesNotContain(ConvertText.CloneSkillQuestion("haiku", "/haiku"), Output);
+        Assert.False(Directory.Exists(roots.Global) && Directory.EnumerateFiles(roots.Global).Any());
+        Assert.True(Exists(SkillScope.Global, "haiku"));
+        pane.Dispose();
+    }
+
+    [Fact]
     public async Task ConvertToCommand_WithSupportingFiles_IsRefused_CloneSaysTheyStay()
     {
         var roots = UseCommands();

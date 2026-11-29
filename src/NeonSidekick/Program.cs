@@ -562,6 +562,35 @@ NeonSidekick.Viewer.PictureMenu.Reported = app.PictureReported;
 NeonSidekick.Viewer.PictureMenu.Created = app.PictureCreated;
 NeonSidekick.Viewer.PictureMenu.SplashFolder = () => app.PictureSplashFolder;   // Add to the splash images (2026-11-23), both systems
 NeonSidekick.Viewer.PictureMenu.RobotSplash = () => app.PictureRobotSplash;
+NeonSidekick.Viewer.PictureMenu.FavoritesProfile = () => app.FavoritesProfileDirectory;   // the picture favorites (2026-11-29), both systems
+if (NeonSidekick.Viewer.PictureWindow.IsAvailable)
+{
+    NeonSidekick.App.ChatScreen.FavoritesViewer = NeonSidekick.Viewer.PictureWindow.OpenSet;   // /favorites view|show (2026-11-29, phase 4b)
+}
+
+if (NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
+{
+    NeonSidekick.App.ChatScreen.FavoritesThumbs = NeonSidekick.Viewer.ThumbsWindow.OpenSet;   // /favorites thumbs
+}
+
+if (NeonSidekick.Viewer.PictureWindow.IsAvailable || NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
+{
+    NeonSidekick.App.ChatScreen.FavoritesCloseSets = () => NeonSidekick.Viewer.PictureWindow.CloseSet() | NeonSidekick.Viewer.ThumbsWindow.CloseSet();   // a profile switch (G30)
+}
+NeonSidekick.Viewer.PictureDeletes.Protected = NeonSidekick.Viewer.PictureMenu.IsFavorite;   // the delete backstop: a favorite is unmarked first
+NeonSidekick.Favorites.PictureFavorites.Changed += _ =>
+{
+    // Any thread: each posts to its window's own thread (the ★ in titles and captions).
+    if (NeonSidekick.Viewer.PictureWindow.IsAvailable)
+    {
+        NeonSidekick.Viewer.PictureWindow.FavoritesChanged();
+    }
+
+    if (NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
+    {
+        NeonSidekick.Viewer.ThumbsWindow.FavoritesChanged();
+    }
+};
 // The Browser window's address box searches words with the Web search method in force, and its home button and a bare /browser
 // go to Web browser home page (2026-10-13, the navigation bar), both read from the effective settings when used.
 if (OperatingSystem.IsWindows())

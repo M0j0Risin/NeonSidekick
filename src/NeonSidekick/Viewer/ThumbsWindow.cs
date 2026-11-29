@@ -72,6 +72,38 @@ public static class ThumbsWindow
         }
     }
 
+    /// <summary>
+    /// A favorites set in the thumbnail browser (2026-11-29, the picture favorites plan's phase 4b): opened, or the open window pointed at it and
+    /// brought forward, in the set's order, <see cref="FavoriteSetOpen.Select"/> selected. No watcher: the set is listed again when the
+    /// favorites change. Throws as <see cref="Open"/> does.
+    /// </summary>
+    public static void OpenSet(FavoriteSetOpen set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        if (!IsAvailable)
+        {
+            throw new PlatformNotSupportedException(ThumbsText.UnavailableHere);
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            MacThumbsWindows.OpenSet(set);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open && open.RetargetSet(set))
+            {
+                return;
+            }
+
+            var window = new ThumbsWindowThread(null, null, set);
+            window.Start();
+            s_open = window;
+        }
+    }
+
     /// <summary>The open window's selection moved to <paramref name="picture"/> (a full path) quietly: only a window on that picture's folder. Nothing without a window.</summary>
     public static void Follow(string picture)
     {
@@ -87,6 +119,24 @@ public static class ThumbsWindow
             if (s_open is { Alive: true } open)
             {
                 open.Follow(picture);
+            }
+        }
+    }
+
+    /// <summary>The favorites changed (2026-11-29, any thread): the open browser draws its ★ again. Nothing without one.</summary>
+    public static void FavoritesChanged()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            MacThumbsWindows.FavoritesChanged();
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open)
+            {
+                open.FavoritesChanged();
             }
         }
     }
@@ -111,6 +161,30 @@ public static class ThumbsWindow
         return alive;
     }
 
+    /// <summary>The browser closed when it shows a favorites set (2026-11-29, gap review G30); true when one was closed.</summary>
+    public static bool CloseSet()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            return MacThumbsWindows.CloseSet();
+        }
+
+        ThumbsWindowThread? open;
+        lock (s_gate)
+        {
+            if (s_open is not { Alive: true, ShowsSet: true })
+            {
+                return false;
+            }
+
+            open = s_open;
+            s_open = null;
+        }
+
+        open.Close();
+        return true;
+    }
+
     /// <summary>
     /// <c>viewer:thumbs</c> for the smoke: the class registered, a hidden window answering through its <c>[UnmanagedCallersOnly]</c>
     /// procedure, a caption measured in Segoe UI and a tile drawn into a memory DC with <c>StretchDIBits</c>. Nothing is shown.
@@ -128,6 +202,7 @@ internal sealed unsafe class ThumbsWindowThread
     private const uint FollowMessage = WmApp + 4;
     private const uint EditedMessage = WmApp + 5;
     private const uint MenuChosenMessage = WmApp + 6;
+    private const uint FavoritesMessage = WmApp + 7;
     private const uint ProbeMessage = WmApp + 9;
     private static readonly IntPtr ProbeAnswer = new(0x7B5);
     private static readonly IntPtr DebounceTimer = new(1);
@@ -147,7 +222,7 @@ internal sealed unsafe class ThumbsWindowThread
     private static IntPtr s_className;
     private static ushort s_atom;
 
-    private readonly ThumbsState _state = new();
+    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite };
     private readonly ThumbCache _cache = new(ThumbCache.DefaultBudget);
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ConcurrentQueue<Decoded> _decoded = new();
@@ -159,10 +234,14 @@ internal sealed unsafe class ThumbsWindowThread
     private readonly Lock _gate = new();
     private readonly WindowChrome _chrome = new("thumbnail browser");
     private readonly int _maxInFlight = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
-    private readonly string _startFolder;
+    private readonly string? _startFolder;
     private readonly string? _startSelect;
+    private readonly FavoriteSetOpen? _startSet;
+    private FavoriteSetOpen? _pendingSet;
+    private string? _setCategory;   // the shown set's category while _state.IsSet (null: every favorite)
     private ContextMenuWindow? _menu;
     private string? _menuPath;
+    private IReadOnlyList<string> _menuCategories = [];
     private PictureEditOutcome? _edited;
     private Thread? _thread;
     private IntPtr _hwnd;
@@ -199,13 +278,19 @@ internal sealed unsafe class ThumbsWindowThread
 
     private sealed record Decoded(int Generation, string Path, int Version, int Bucket, ViewerBitmap? Bitmap);
 
-    public ThumbsWindowThread(string folder, string? select)
+    public ThumbsWindowThread(string? folder, string? select, FavoriteSetOpen? set = null)
     {
         _startFolder = folder;
         _startSelect = select;
+        _startSet = set;
     }
 
     public bool Alive => _alive;
+
+    /// <summary>Whether the window shows a favorites set, read from any thread.</summary>
+    public bool ShowsSet => _showsSet;
+
+    private volatile bool _showsSet;
 
     /// <summary>The thread started and the window made; throws with the reason when it could not be (the picture viewer's <c>Start</c>).</summary>
     public void Start()
@@ -235,6 +320,22 @@ internal sealed unsafe class ThumbsWindowThread
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
     }
+
+    /// <summary>Points the window at a favorites set and brings it forward (<see cref="ThumbsWindow.OpenSet"/>); false when the window is gone.</summary>
+    public bool RetargetSet(FavoriteSetOpen set)
+    {
+        lock (_gate)
+        {
+            _pendingSet = set;
+            _pendingFolder = null;
+            _pendingSelect = null;
+        }
+
+        return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>The title and captions drawn again (2026-11-29, <see cref="ThumbsWindow.FavoritesChanged"/>); false when the window is gone.</summary>
+    public bool FavoritesChanged() => _alive && PostMessageW(_hwnd, FavoritesMessage, IntPtr.Zero, IntPtr.Zero);
 
     /// <summary>Moves the selection to <paramref name="picture"/> quietly (<see cref="ThumbsWindow.Follow"/>); false when the window is gone.</summary>
     public bool Follow(string picture)
@@ -439,11 +540,19 @@ internal sealed unsafe class ThumbsWindowThread
             _chrome.SizeForDpi(DefaultWidth, DefaultHeight);
             SetFont(Math.Max(96u, GetDpiForWindow(_hwnd)));
             ApplyStyle();   // before it is shown: the bar is never light first
-            Show(_startFolder);
-            Select(_startSelect);
+            if (_startSet is { } set)
+            {
+                ShowSet(set.Category, set.Select);
+            }
+            else
+            {
+                Show(_startFolder!);
+                Select(_startSelect);
+            }
+
             ShowWindow(_hwnd, SwShow);
             _chrome.BringForward();
-            DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {_startFolder}.");
+            DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {_startFolder ?? _state.Folder}.");
 
             _started = true;
             _ready.Set();
@@ -559,7 +668,7 @@ internal sealed unsafe class ThumbsWindowThread
                     DisarmDelete();
                 }
 
-                if (action == ThumbsAction.Delete && ViewerState.IsAutoRepeat((long)lParam))
+                if (action is ThumbsAction.Delete or ThumbsAction.ToggleFavorite && ViewerState.IsAutoRepeat((long)lParam))
                 {
                     return IntPtr.Zero;   // a held Del is one press (2026-10-05, the viewer's): the second must be a key of its own
                 }
@@ -704,20 +813,31 @@ internal sealed unsafe class ThumbsWindowThread
             case RetargetMessage:
             {
                 string? folder, select;
+                FavoriteSetOpen? set;
                 lock (_gate)
                 {
                     folder = _pendingFolder;
                     select = _pendingSelect;
+                    set = _pendingSet;
                     _pendingFolder = null;
                     _pendingSelect = null;
+                    _pendingSet = null;
                 }
 
-                if (folder is not null && !string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
+                if (set is not null)
                 {
-                    Show(folder);
+                    ShowSet(set.Category, set.Select);   // a favorites set (2026-11-29), listed again even when it is the one shown
+                }
+                else
+                {
+                    if (folder is not null && !string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Show(folder);
+                    }
+
+                    Select(select);
                 }
 
-                Select(select);
                 ApplyStyle();
                 _chrome.BringForward();
                 return IntPtr.Zero;
@@ -733,7 +853,7 @@ internal sealed unsafe class ThumbsWindowThread
                 }
 
                 // The viewer's or the strip's picture: on this folder only, never brought forward, never told back.
-                if (follow is not null && string.Equals(Path.GetDirectoryName(follow), _state.Folder, StringComparison.OrdinalIgnoreCase) && File.Exists(follow))
+                if (follow is not null && (_state.IsSet ? InSet(follow) : string.Equals(Path.GetDirectoryName(follow), _state.Folder, StringComparison.OrdinalIgnoreCase)) && File.Exists(follow))
                 {
                     Select(follow);
                 }
@@ -741,6 +861,15 @@ internal sealed unsafe class ThumbsWindowThread
                 return IntPtr.Zero;
             }
 
+            case FavoritesMessage:
+                // The title's ★ and the captions' (2026-11-29); a set shown is listed again, the selection kept when it stays.
+                if (_state.IsSet)
+                {
+                    RelistSet();
+                }
+
+                Refresh();
+                return IntPtr.Zero;
             case EditedMessage:
                 TakeEdited();
                 return IntPtr.Zero;
@@ -788,11 +917,26 @@ internal sealed unsafe class ThumbsWindowThread
             case ThumbsAction.Delete:
                 DeleteSelected();
                 break;
+            case ThumbsAction.ToggleFavorite:
+                if (_state.SelectedPath is { } marked && PictureMenu.ToggleFavorite(marked))
+                {
+                    Refresh();
+                }
+
+                break;
             case ThumbsAction.Refresh:
             {
                 string? selected = _state.SelectedPath;
-                Show(_state.Folder);
-                Select(selected);
+                if (_state.IsSet)
+                {
+                    ShowSet(_setCategory, selected);   // F5 on a set (2026-11-29): the set read again, never its label as a folder
+                }
+                else
+                {
+                    Show(_state.Folder);
+                    Select(selected);
+                }
+
                 break;
             }
 
@@ -833,7 +977,7 @@ internal sealed unsafe class ThumbsWindowThread
         }
 
         _menuPath = path;
-        _menu.Open(PictureMenu.BuildNow(thumbs: true, path), x, y, PictureMenu.StyleNow(_chrome), keyboard);
+        _menu.Open(PictureMenu.BuildNow(thumbs: true, path, out _menuCategories), x, y, PictureMenu.StyleNow(_chrome), keyboard);
     }
 
     // A menu row chosen (posted by the menu after it closed): an edit off the thread, a file action, Delete or Open.
@@ -875,7 +1019,8 @@ internal sealed unsafe class ThumbsWindowThread
 
                 break;
             default:
-                PictureMenu.RunFileAction(path, command);
+                PictureMenu.RunFileAction(path, command, _menuCategories);
+                Refresh();   // a ★ row's change shows at once
                 break;
         }
     }
@@ -1039,6 +1184,7 @@ internal sealed unsafe class ThumbsWindowThread
         }
 
         _state.Reset(folder, pictures);
+        _showsSet = false;
         Layout();
         try
         {
@@ -1061,6 +1207,47 @@ internal sealed unsafe class ThumbsWindowThread
         }
 
         Refresh();
+    }
+
+    // A favorites set listed (2026-11-29, phase 4b): no watcher (the old one's events and reads dropped by generation), the set's order.
+    private void ShowSet(string? category, string? select)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        _decodes?.Cancel();
+        _decodes = new CancellationTokenSource();
+        ++_generation;
+        _cache.Clear();
+        _inFlight.Clear();
+        _versions.Clear();
+        _touched.Clear();
+        _stale.Clear();
+        var found = PictureMenu.SetNow(category);
+        string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
+        var paths = found?.Paths ?? [];
+        _state.ResetOrdered(label, paths.Select(p => new ThumbEntry(p, default)), select, Favorites.PictureFavorites.Key);
+        _setCategory = category;
+        _showsSet = true;
+        Layout();
+        Refresh();
+    }
+
+    // The set read again after a change: listed again only when its pictures moved, the selection kept when it stays.
+    private void RelistSet()
+    {
+        var paths = PictureMenu.SetNow(_setCategory)?.Paths ?? [];
+        if (paths.SequenceEqual(_state.Entries.Select(e => e.Path), StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        ShowSet(_setCategory, _state.SelectedPath);
+    }
+
+    private bool InSet(string path)
+    {
+        string key = Favorites.PictureFavorites.Key(path);
+        return _state.Entries.Any(e => Favorites.PictureFavorites.Key(e.Path) == key);
     }
 
     // A picture selected on request (a retarget, a follow, F5 keeping it): scrolled into view; nothing without one.
@@ -1451,9 +1638,10 @@ internal sealed unsafe class ThumbsWindowThread
             else
             {
                 var (first, last) = _state.Visible();
+                var favorites = PictureMenu.SnapshotNow();   // one read a paint, not one a tile
                 for (int i = first; i <= last; i++)
                 {
-                    DrawTile(dc, i);
+                    DrawTile(dc, i, favorites);
                 }
             }
 
@@ -1476,7 +1664,7 @@ internal sealed unsafe class ThumbsWindowThread
     }
 
     // One tile: the placeholder square, the picture fitted in it (or the unreadable mark), the selection's frame, the name under it.
-    private void DrawTile(IntPtr dc, int index)
+    private void DrawTile(IntPtr dc, int index, Favorites.FavoritesSnapshot favorites)
     {
         var entry = _state.Entries[index];
         var (x, y, side) = _state.TileRect(index);
@@ -1511,6 +1699,6 @@ internal sealed unsafe class ThumbsWindowThread
 
         SetTextColor(dc, selected ? _style.SelectedText : _style.Caption);
         var caption = new Rect { Left = x + ThumbsState.Scale(2, _dpi), Top = y + side, Right = x + side - ThumbsState.Scale(2, _dpi), Bottom = y + side + _captionHeight };
-        DrawTextW(dc, Path.GetFileName(entry.Path), -1, &caption, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix | DtEndEllipsis);
+        DrawTextW(dc, ThumbsText.Caption(Path.GetFileName(entry.Path), favorites.IsFavorite(entry.Path)), -1, &caption, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix | DtEndEllipsis);
     }
 }

@@ -18,10 +18,13 @@ internal static class MacPictureMenu
     /// The menu for the picture at <paramref name="path"/> over <paramref name="view"/>: at the mouse event <paramref name="mouse"/> (a
     /// right-click), or, with none, at <paramref name="at"/> in the view (the keyboard's Shift+F10). The command chosen, or null.
     /// </summary>
-    public static PictureCommand? Show(nint view, nint mouse, CGPoint at, bool thumbs, string path)
+    public static PictureCommand? Show(nint view, nint mouse, CGPoint at, bool thumbs, string path) => Show(view, mouse, at, thumbs, path, out _);
+
+    /// <summary><see cref="Show(nint, nint, CGPoint, bool, string)"/>, with the category names the category rows stood for (2026-11-29).</summary>
+    public static PictureCommand? Show(nint view, nint mouse, CGPoint at, bool thumbs, string path, out IReadOnlyList<string> categories)
     {
         nint target = Send(Send(AppKitClasses.MenuTargetClass, Sel("alloc")), Sel("init"));
-        nint menu = Build(PictureMenu.BuildNow(thumbs, path), target);
+        nint menu = Build(PictureMenu.BuildNow(thumbs, path, out categories), target);
         try
         {
             IsOpen = true;
@@ -176,6 +179,10 @@ internal static class MacPictureMenu
             nint item = Send(Send(Class("NSMenuItem"), Sel("alloc")), Sel("initWithTitle:action:keyEquivalent:"), NSString(row.Label), action, NSString(""));
             SendVoidLong(item, Sel("setTag:"), row.Command + 1L);   // 0 is no command: the tag is one past it
             SendVoidBool(item, Sel("setEnabled:"), (byte)(row.Enabled ? 1 : 0));
+            if (row.Checked == true)
+            {
+                SendVoidLong(item, Sel("setState:"), 1L);   // NSControlStateValueOn (2026-11-29, the picture favorites): AppKit's own check mark
+            }
             if (action != 0)
             {
                 SendVoid(item, Sel("setTarget:"), target);

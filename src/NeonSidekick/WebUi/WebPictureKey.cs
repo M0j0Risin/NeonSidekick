@@ -23,4 +23,8 @@ public static class WebPictureKey
         SHA256.HashData(Encoding.UTF8.GetBytes(path), hash);
         return Convert.ToHexStringLower(hash[..8]);
     }
+
+    /// <summary>Whether <paramref name="text"/> has a key's shape (16 lower-case hex characters), as a page sends one back (2026-11-29).</summary>
+    public static bool IsKey(string? text) =>
+        text is { Length: 16 } && text.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 }

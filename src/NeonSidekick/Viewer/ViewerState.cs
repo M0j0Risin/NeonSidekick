@@ -50,6 +50,9 @@ public enum ViewerAction
 
     /// <summary>The Apps key or Shift+F10 (2026-10-04): the picture menu on the shown picture, as a right-click opens it.</summary>
     Menu,
+
+    /// <summary>F (2026-11-29, the picture favorites): the shown picture marked a favorite, or unmarked. Never with Ctrl (Ctrl+F is the chat's).</summary>
+    ToggleFavorite,
 }
 
 /// <summary>
@@ -111,6 +114,20 @@ public sealed class ViewerState
     /// <summary>Whether a Del armed the shown picture (the title shows the hint). Moving off the picture drops it.</summary>
     public bool DeleteArmed => _armedPath is not null && string.Equals(_armedPath, Current, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether a picture is a favorite (2026-11-29, the picture favorites): asked for the title's ★ and by <see cref="PressDelete"/>, which
+    /// refuses a favorite. The window sets it (<see cref="PictureMenu.IsFavorite"/>); null, nothing is.
+    /// </summary>
+    public Func<string, bool>? IsFavorite { get; set; }
+
+    /// <summary>Whether a Del on the shown picture was refused for being a favorite (the title shows <see cref="Favorites.FavoritesText.DeleteRefused"/>).</summary>
+    public bool DeleteRefused => _refusedPath is not null && string.Equals(_refusedPath, Current, StringComparison.OrdinalIgnoreCase);
+
+    // The favorite a Del was refused on; null = none.
+    private string? _refusedPath;
+
+    private bool Favorite(string? path) => path is not null && IsFavorite?.Invoke(path) == true;
+
     /// <summary>The folder the pictures are in, as shown in the title.</summary>
     public string Folder { get; private set; } = "";
 
@@ -150,6 +167,30 @@ public sealed class ViewerState
         _armedPath = null;
         SlideShow = false;
         _bag.Clear();
+        IsSet = false;
+    }
+
+    /// <summary>Whether the list is a favorites set (<see cref="ResetOrdered"/>), not a folder: no watcher, its own order.</summary>
+    public bool IsSet { get; private set; }
+
+    /// <summary>
+    /// A favorites set (2026-11-29, gap review #2 R1, #18 J3, J4), replacing whatever was there, in the set's own order: no sort, repeats
+    /// dropped by <paramref name="key"/> (the store's match key, case-blind only where the folder is), and stored reversed so the set's
+    /// first is the "newest" (Home goes to it, → and the show walk the set in order, the wrap returns to it). Held on
+    /// <paramref name="select"/> when the set holds it, else on the set's first. <see cref="Folder"/> is <paramref name="label"/>.
+    /// </summary>
+    public void ResetOrdered(string label, IEnumerable<ViewerEntry> pictures, string? select, Func<string, string> key)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(pictures);
+        ArgumentNullException.ThrowIfNull(key);
+        bool show = SlideShow;
+        Reset(label, []);
+        _pictures.AddRange(pictures.DistinctBy(p => key(p.Path), StringComparer.Ordinal).Reverse());
+        IsSet = true;
+        int at = select is null ? -1 : _pictures.FindIndex(p => key(p.Path) == key(select));
+        _held = at < 0 || at == _pictures.Count - 1 ? null : at;
+        SlideShow = show && _pictures.Count > 0;
     }
 
     /// <summary>
@@ -233,6 +274,13 @@ public sealed class ViewerState
             return null;
         }
 
+        if (Favorite(current))
+        {
+            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first
+            _refusedPath = current;
+            return null;
+        }
+
         if (DeleteArmed && nowMilliseconds - _armedAt <= DeleteArmMilliseconds)
         {
             _armedPath = null;
@@ -247,8 +295,9 @@ public sealed class ViewerState
     /// <summary>Any arming dropped; true when the shown picture was armed (the title changes).</summary>
     public bool Disarm()
     {
-        bool was = DeleteArmed;
+        bool was = DeleteArmed || DeleteRefused;
         _armedPath = null;
+        _refusedPath = null;
         return was;
     }
 
@@ -365,7 +414,7 @@ public sealed class ViewerState
     /// <summary>The window's title as things stand (<see cref="ViewerText.Title"/>): the newest is 1, the strip's count (2026-10-03).</summary>
     public string Title() =>
         Index is int index
-            ? ViewerText.Title(System.IO.Path.GetFileName(_pictures[index].Path), _pictures.Count - index, _pictures.Count, Live, Folder, DeleteArmed, SlideShow ? SlideSeconds : null, Shuffle)
+            ? ViewerText.Title(System.IO.Path.GetFileName(_pictures[index].Path), _pictures.Count - index, _pictures.Count, Live, Folder, DeleteArmed, SlideShow ? SlideSeconds : null, Shuffle, Favorite(_pictures[index].Path), DeleteRefused, IsSet)
             : ViewerText.Title(null, 0, 0, true, Folder);
 
     // Virtual-key codes (winuser.h), the only keys the window answers.
@@ -381,10 +430,12 @@ public sealed class ViewerState
     public const int VkF9 = 0x78;
     public const int VkF10 = 0x79;
     public const int VkF11 = 0x7A;
+    public const int VkF = 0x46;
 
-    /// <summary>What a key does: ← newer / → older, Home newest / End oldest (the strip's way since 2026-10-03), F9–F11, ↑/↓, Del, the Apps key or Shift+F10 the picture menu (2026-10-04), and Esc — the slide show stopped first, then out of full screen, then the window closed. Pure.</summary>
-    public static ViewerAction ActionFor(int virtualKey, bool fullScreen, bool slideShow = false, bool shift = false) => virtualKey switch
+    /// <summary>What a key does: ← newer / → older, Home newest / End oldest (the strip's way since 2026-10-03), F9–F11, ↑/↓, Del, the Apps key or Shift+F10 the picture menu (2026-10-04), F a favorite (2026-11-29; not with <paramref name="control"/>: Ctrl+F is the chat's), and Esc — the slide show stopped first, then out of full screen, then the window closed. Pure.</summary>
+    public static ViewerAction ActionFor(int virtualKey, bool fullScreen, bool slideShow = false, bool shift = false, bool control = false) => virtualKey switch
     {
+        VkF when !control && !shift => ViewerAction.ToggleFavorite,
         VkEscape when slideShow => ViewerAction.StopSlideShow,
         VkF10 when shift => ViewerAction.Menu,
         VkApps => ViewerAction.Menu,

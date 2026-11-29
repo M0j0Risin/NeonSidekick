@@ -169,7 +169,7 @@ public static partial class SessionExport
     /// The facts line as the pane's footer says it: <c>#12 · started … · last … · 14 turns · qwen3</c>, the model left out when none; without the id
     /// when <paramref name="withId"/> is false, which is the footer's own line (2026-10-30, review F68: the two lists were kept in step by hand).
     /// </summary>
-    public static string Facts(SessionSummary summary, TimeZoneInfo zone, bool withId = true)
+    public static string Facts(SessionSummary summary, TimeZoneInfo zone, bool withId = true, string? pinned = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         var facts = new List<string>(5);
@@ -184,6 +184,11 @@ public static partial class SessionExport
         if (!string.IsNullOrWhiteSpace(summary.Model))
         {
             facts.Add(summary.Model);
+        }
+
+        if (pinned is not null)
+        {
+            facts.Add(Favorites.FavoritesText.ExportPinned(pinned.Length == 0 ? null : pinned));   // 2026-11-29, T4
         }
 
         return string.Join(" · ", facts);
@@ -282,9 +287,16 @@ public static partial class SessionExport
             md.Write("model: " + Scalar(summary.Model) + "\n");
         }
 
+        // The pinned favorites set (2026-11-29, T4): its name only; the replies may speak of pictures the export never shows.
+        string? pinned = SessionHistory.PinnedSetOf(record.HistoryJson);
+        if (pinned is not null)
+        {
+            md.Write("pinned: " + Scalar(pinned.Length == 0 ? Favorites.FavoritesText.AllFavorites : pinned) + "\n");
+        }
+
         md.Write("tags: [" + Tag + "]\n---\n\n");
         md.Write("# " + MarkdownText(title.ReplaceLineEndings(" ")) + "\n\n");
-        md.Write(MarkdownText(Facts(summary, zone)) + "\n");
+        md.Write(MarkdownText(Facts(summary, zone, pinned: pinned)) + "\n");
         for (int i = 0; i < record.Turns.Count; i++)
         {
             var turn = record.Turns[i];
@@ -442,7 +454,7 @@ public static partial class SessionExport
         html.Write("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         html.Write("<title>" + WebUtility.HtmlEncode(title) + "</title>\n");
         html.Write("<style>\n" + ThemeSheet(palette) + Stylesheet + "\n</style>\n</head>\n<body>\n");
-        html.Write("<header>\n<h1>" + WebUtility.HtmlEncode(title) + "</h1>\n<p class=\"facts\">" + WebUtility.HtmlEncode(Facts(summary, zone)) + "</p>\n</header>\n");
+        html.Write("<header>\n<h1>" + WebUtility.HtmlEncode(title) + "</h1>\n<p class=\"facts\">" + WebUtility.HtmlEncode(Facts(summary, zone, pinned: SessionHistory.PinnedSetOf(record.HistoryJson))) + "</p>\n</header>\n");
         for (int i = 0; i < record.Turns.Count; i++)
         {
             var turn = record.Turns[i];

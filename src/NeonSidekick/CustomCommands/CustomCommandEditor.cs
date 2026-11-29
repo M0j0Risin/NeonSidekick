@@ -51,6 +51,11 @@ public enum CustomCommandEditOutcome
     /// asks before deleting for good.
     /// </summary>
     NoBin,
+
+    /// <summary>
+    /// The scope is global while this profile has <c>Global commands</c> off (2026-11-29): nothing is written there (<see cref="CustomCommandRoots.Hides"/>).
+    /// </summary>
+    GlobalOff,
 }
 
 /// <summary>
@@ -92,6 +97,11 @@ public static class CustomCommandEditor
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(name);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, name.Trim(), scope);
+        }
+
         return Write(roots.Of(scope), scope, name.Trim(), CustomCommandText.Template(name.Trim()), CustomCommandEditOutcome.Created, mayReadDifferently: false);
     }
 
@@ -108,6 +118,11 @@ public static class CustomCommandEditor
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(text);
         name = name.Trim();
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, name, scope);
+        }
+
         string body = CustomCommandFile.CleanBody(text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'));
         if (body.Trim().Length == 0)
         {
@@ -159,6 +174,11 @@ public static class CustomCommandEditor
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(newName);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, NameOf(roots.Of(scope), file), scope);
+        }
+
         return Relocate(roots.Of(scope), scope, file, roots.Of(scope), scope, newName.Trim(), copy: false, CustomCommandEditOutcome.Renamed);
     }
 
@@ -170,6 +190,11 @@ public static class CustomCommandEditor
         if (to == scope)
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.NothingToChange, NameOf(roots.Of(scope), file), scope);
+        }
+
+        if (roots.Hides(scope) || roots.Hides(to))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, NameOf(roots.Of(scope), file), scope);
         }
 
         if (roots.Same)
@@ -186,6 +211,11 @@ public static class CustomCommandEditor
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileRoot);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, NameOf(roots.Of(scope), file), scope);
+        }
+
         if (CustomCommandRoots.SameFolder(roots.Of(scope), profileRoot))
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.SharedFolder, NameOf(roots.Of(scope), file), scope);
@@ -200,6 +230,11 @@ public static class CustomCommandEditor
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentException.ThrowIfNullOrWhiteSpace(profileRoot);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, NameOf(roots.Of(scope), file), scope);
+        }
+
         if (CustomCommandRoots.SameFolder(roots.Of(scope), profileRoot))
         {
             return new CustomCommandEditResult(CustomCommandEditOutcome.SharedFolder, NameOf(roots.Of(scope), file), scope);
@@ -320,6 +355,11 @@ public static class CustomCommandEditor
         ArgumentNullException.ThrowIfNull(file);
         string root = roots.Of(scope);
         string name = NameOf(root, file);
+        if (roots.Hides(scope))
+        {
+            return new CustomCommandEditResult(CustomCommandEditOutcome.GlobalOff, name, scope);
+        }
+
         if (Refusal(root, scope, file, name) is { } refused)
         {
             return refused;

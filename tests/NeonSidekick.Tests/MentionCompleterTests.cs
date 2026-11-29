@@ -292,6 +292,6 @@ public class MentionCompleterTests
     public void TriggerAt_IsNullForAnythingElse(string text, int cursor)
     {
         Assert.Null(MentionCompleter.TriggerAt(text, cursor));
-        Assert.Equal("@#$%^*", MentionCompleter.Triggers);
+        Assert.Equal("@#$%^*~", MentionCompleter.Triggers);   // ~ the picture favorites 2026-11-29
     }
 }

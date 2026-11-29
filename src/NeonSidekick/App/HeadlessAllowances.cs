@@ -18,6 +18,9 @@ public enum AllowKind
 
     /// <summary><c>execute_code</c> scripts under <i>Shell command policy</i> <c>ask</c> (2026-11-24, the user's choice): a script is never saved, so a run allows its own.</summary>
     Code,
+
+    /// <summary><c>favorite_copy</c> (2026-11-29, the picture favorites plan's G9).</summary>
+    Favorites,
 }
 
 /// <summary>
@@ -42,6 +45,7 @@ public sealed class HeadlessAllowances
         new(AllowKind.Advisor, "advisor", Advisors.AdvisorText.Category, "advisor call", "advisor calls"),
         new(AllowKind.Mcp, "mcp", McpConfigFile.Category, "MCP call", "MCP calls"),
         new(AllowKind.Code, "code", Shell.ShellKinds.Category, "script", "scripts"),
+        new(AllowKind.Favorites, "favorites", Favorites.FavoritesText.Category, "favorite copy", "favorite copies"),   // 2026-11-29 (G9)
     ];
 
     /// <summary>The words an entry may be, besides <c>mcp:&lt;server&gt;</c>, in the order the help names them.</summary>

@@ -30,7 +30,7 @@ public static class HelpCommands
 
     /// <summary>The <c>/commands</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string CommandsForm(bool mac) =>
-        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. Works while a reply runs.";
+        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. Tabs all, profile and global; **new command…** starts one, and Enter on a command offers use, move, copy, rename, edit, convert to skill, clone as skill and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
 
     /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string SkillsForm(bool mac) =>
@@ -150,8 +150,8 @@ public static class HelpCommands
         new("/commands",
         [
             new("/commands", CommandsForm(mac: false)),
-            new("/commands new <name> [--global]", "Write a new command from the template into the profile's `commands` folder (`--global`: the home's, every profile's) and open it in your editor. A built-in's name, or one the folder has, is refused."),
-            new("/commands save <name> [--global]", "Save the last message you typed in this conversation as a command, its pictures left out; `/<name>` then sends it again. A custom command's or the app's own message is refused: copy that command on `/commands` instead. During a reply, it saves the message that reply answers, at once."),
+            new("/commands new <name> [--global]", "Write a new command from the template into the profile's `commands` folder (`--global`: the home's, every profile's, only while *Global commands* is on) and open it in your editor. A built-in's name, or one the folder has, is refused."),
+            new("/commands save <name> [--global]", "Save the last message you typed in this conversation as a command (`--global` only while *Global commands* is on), its pictures left out; `/<name>` then sends it again. A custom command's or the app's own message is refused: copy that command on `/commands` instead. During a reply, it saves the message that reply answers, at once."),
         ]),
         new("/compact",
         [
@@ -205,6 +205,22 @@ public static class HelpCommands
         new("/explore",
         [
             new("/explore [<folder>]", "Open the working directory, or a folder in it, in your file browser. Ctrl+E runs it too."),
+        ]),
+        new("/favorites",
+        [
+            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the lettered buttons act on the tab's set. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
+            new("/favorites list [<category>]", "Print the favorites, numbered, with their categories and notes. Headless, the one form that works."),
+            new("/favorites categories", "Make, rename, merge, sort and delete categories, and give each a note."),
+            new("/favorites add [<path>|last] [<category>]", "Mark a picture: a path, `last` (the conversation's newest picture with a file), or the strip's highlighted one. Quote a name with spaces."),
+            new("/favorites attach [<category>]", "Put a set's pictures on the input line, with the notes as text beside them. No category means every favorite."),
+            new("/favorites random [<category>]", "Put one favorite of a set on the input line, picked at random."),
+            new("/favorites view|thumbs [<category>]", "Open a set in the picture viewer or the thumbnails, in its order."),
+            new("/favorites show [<category>]", "Open a set in the picture viewer with its slide show running."),
+            new("/favorites collage [<category>]", "Draw a set as one captioned picture (needs a browser) and put it on the input line."),
+            new("/favorites pin <category>|unpin", "Send a set with every message of this conversation, frozen as pinned (📌 on the lower rule); a new pin replaces the old. `/new` and a profile switch drop it."),
+            new("/favorites copy [<category>] [<folder>]", "Copy a set into the working folder (its root by default); a taken name gets -2, nothing is overwritten."),
+            new("/favorites album pdf|docx [<category>]", "Make a PDF or Word album of a set, each picture with its note as caption, in the working folder."),
+            new("/favorites splash [<category>]", "Copy a set into the profile's welcome splash pictures."),
         ]),
         new("/find",
         [

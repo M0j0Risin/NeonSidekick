@@ -58,6 +58,9 @@ public enum ThumbsAction
 
     /// <summary>Del: the first arms the selected picture (<see cref="ThumbsState.PressDelete"/>), a second within <see cref="ViewerState.DeleteArmMilliseconds"/> on the same picture deletes it.</summary>
     Delete,
+
+    /// <summary>F (2026-11-29, the picture favorites): the selected picture marked a favorite, or unmarked.</summary>
+    ToggleFavorite,
 }
 
 /// <summary>What a folder change did to the grid (<see cref="ThumbsState.Add"/>, <see cref="ThumbsState.Rename"/>).</summary>
@@ -127,6 +130,17 @@ public sealed class ThumbsState
 
     /// <summary>Whether a Del armed the selected picture (the title shows the hint). The selection moving off it, or the picture leaving, drops it for good.</summary>
     public bool DeleteArmed => _armedPath is not null && string.Equals(_armedPath, SelectedPath, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a picture is a favorite (2026-11-29): the title's ★, the captions', and <see cref="PressDelete"/>'s refusal. Null, nothing is.</summary>
+    public Func<string, bool>? IsFavorite { get; set; }
+
+    /// <summary>Whether a Del on the selected picture was refused for being a favorite.</summary>
+    public bool DeleteRefused => _refusedPath is not null && string.Equals(_refusedPath, SelectedPath, StringComparison.OrdinalIgnoreCase);
+
+    private string? _refusedPath;
+
+    /// <summary>Whether <paramref name="path"/> is a favorite, by <see cref="IsFavorite"/>.</summary>
+    public bool Favorite(string? path) => path is not null && IsFavorite?.Invoke(path) == true;
 
     /// <summary>The folder the pictures are in.</summary>
     public string Folder { get; private set; } = "";
@@ -204,7 +218,32 @@ public sealed class ThumbsState
         ScrollTop = 0;
         Zoomed = false;
         _armedPath = null;
+        IsSet = false;
         Fit();
+    }
+
+    /// <summary>Whether the grid is a favorites set (<see cref="ResetOrdered"/>), not a folder: no watcher, its own order.</summary>
+    public bool IsSet { get; private set; }
+
+    /// <summary>
+    /// A favorites set (2026-11-29, gap review #2 R1, #18 J3, J7), replacing whatever was there, in the set's own order (the grid's first at
+    /// the top left, Home on it), repeats dropped by <paramref name="key"/>; <paramref name="select"/> selected when the set holds it.
+    /// <see cref="Folder"/> is <paramref name="label"/>.
+    /// </summary>
+    public void ResetOrdered(string label, IEnumerable<ThumbEntry> pictures, string? select, Func<string, string> key)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(pictures);
+        ArgumentNullException.ThrowIfNull(key);
+        Reset(label, []);
+        _entries.AddRange(pictures.DistinctBy(p => key(p.Path), StringComparer.Ordinal));
+        IsSet = true;
+        Fit();
+        int at = select is null ? -1 : _entries.FindIndex(p => key(p.Path) == key(select));
+        if (at >= 0)
+        {
+            SelectIndex(at);
+        }
     }
 
     /// <summary>
@@ -218,6 +257,13 @@ public sealed class ThumbsState
         if (selected is null)
         {
             _armedPath = null;
+            return null;
+        }
+
+        if (Favorite(selected))
+        {
+            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first
+            _refusedPath = selected;
             return null;
         }
 
@@ -235,8 +281,9 @@ public sealed class ThumbsState
     /// <summary>Any arming dropped; true when the selected picture was armed (the title changes).</summary>
     public bool Disarm()
     {
-        bool was = DeleteArmed;
+        bool was = DeleteArmed || DeleteRefused;
         _armedPath = null;
+        _refusedPath = null;
         return was;
     }
 
@@ -591,7 +638,7 @@ public sealed class ThumbsState
 
     /// <summary>The window's title as things stand (<see cref="ThumbsText.Title"/>).</summary>
     public string Title() =>
-        ThumbsText.Title(Folder, _entries.Count, Selected is int index ? System.IO.Path.GetFileName(_entries[index].Path) : null, (Selected ?? -1) + 1, DeleteArmed);
+        ThumbsText.Title(Folder, _entries.Count, Selected is int index ? System.IO.Path.GetFileName(_entries[index].Path) : null, (Selected ?? -1) + 1, DeleteArmed, Favorite(SelectedPath), DeleteRefused);
 
     // Virtual-key codes (winuser.h), the keys the window answers.
     public const int VkReturn = 0x0D;
@@ -613,6 +660,7 @@ public sealed class ThumbsState
     public const int VkF11 = 0x7A;
     public const int VkOemPlus = 0xBB;
     public const int VkOemMinus = 0xBD;
+    public const int VkF = 0x46;
 
     /// <summary>
     /// What a key does: the arrows, PgUp/PgDn, Home/End move the selection, Enter opens it in the viewer, F5 lists and fits again,
@@ -644,6 +692,7 @@ public sealed class ThumbsState
             VkSubtract or VkOemMinus => ThumbsAction.ZoomOut,
             VkF11 => ThumbsAction.ToggleFullScreen,
             VkDelete => ThumbsAction.Delete,
+            VkF when !shift => ThumbsAction.ToggleFavorite,
             VkEscape => fullScreen ? ThumbsAction.LeaveFullScreen : ThumbsAction.Close,
             _ => ThumbsAction.None,
         };

@@ -25,6 +25,8 @@ public static class PlanTools
         "neon_help",
         // files
         "get_working_directory", "search_files", "file_info", "read_file", "view_image",
+        // the picture favorites (2026-11-29, G10): list and view the user's favorites
+        "favorite_pictures",
         // PDFs (2026-10-14, the PDF plan): read_pdf reads a PDF's text and draws its pages; nothing changes
         "read_pdf",
         // Office files (2026-10-28, the Office plan): read_office reads a document, a workbook or slides; nothing changes
@@ -100,6 +102,7 @@ public static class PlanTools
         "gitlib_stage", "gitlib_commit", "gitlib_revert", "gitlib_discard", "gitlib_delete",
         "run_command", "process", "execute_code",
         "download_file", "open_url",
+        "favorite_edit", "favorite_copy",   // 2026-11-29 (G25): the favorites list changed; favorites copied into the working folder
         // the saved links (later still on 2026-10-13): a link saved, removed or renamed
         "web_save_link",
         "vault_write", "vault_properties", "vault_move", "vault_delete", "vault_daily",
@@ -152,6 +155,7 @@ public static class PlanTools
     {
         Llm.Tools.ServiceControlTool.ToolName, Llm.Tools.ServiceStartTypeTool.ToolName, Llm.Tools.TaskControlTool.ToolName,
         Llm.Tools.MonitorInputTool.ToolName, Llm.Tools.MonitorLayoutTool.ToolName,   // the monitors' changes ask too (2026-10-23)
+        Llm.Tools.FavoriteCopyTool.ToolName,   // the favorites' copy asks every call (2026-11-29, G11)
         // The database changes ask on their pane too (2026-10-24, the database review's H2: an unattended pass kept them, so a session allow
         // committed with nobody watching, or the pane stalled the loop).
         Llm.Tools.SqlExecuteTool.ToolName, Llm.Tools.OracleExecuteTool.ToolName, Llm.Tools.MySqlExecuteTool.ToolName,

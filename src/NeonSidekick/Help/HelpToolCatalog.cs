@@ -112,6 +112,10 @@ internal static class HelpToolCatalog
         T(RenderPictureTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG in the profile's images folder (*Render output folder*).", setup: BrowserSetup),
         T(RenderChartTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a bar, line or pie chart of a table, given as text or a CSV, TSV or JSON file, to a PNG in the profile's images folder.", setup: BrowserSetup),
         T(RenderCollageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lays pictures out in a grid with captions and a title, saved as one JPEG or PNG in the profile's images folder.", setup: BrowserSetup),
+        // The picture favorites (2026-11-29): the user's marked pictures, by number, never by a path the model picks.
+        T(FavoritePicturesTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lists the user's favorite pictures by category and shows the model those in the working directory or the images folder."),
+        T(FavoriteEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Marks a picture a favorite, or tags favorites with one of the user's categories; it never makes a category."),
+        T(FavoriteCopyTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Copies favorites into the working directory after asking every time; never overwrites. Headless only with `--allow favorites`."),
         // Video (2026-11-12): no setup line; a file with no player opens in its default app.
         T(PlayVideoTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Plays a video file from the working directory where *Video files play in* says.", headless: false),
         T(VideoControlTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Controls the video file playing: play, pause, seek, volume, mute, its status, or close the player.", headless: false),

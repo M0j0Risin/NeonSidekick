@@ -45,6 +45,9 @@ public enum PictureCommand
     /// <summary>The picture copied into the profile's splash images (2026-11-23, the user's ask): a file action, past the edits' range.</summary>
     AddToSplash,
     Delete,
+
+    /// <summary>★ Favorite (2026-11-29, the picture favorites): marked or unmarked. A category row's command is <c>PictureMenu.CategoryCommandBase</c> plus its index.</summary>
+    ToggleFavorite,
 }
 
 /// <summary>The settings a menu edit reads (2026-10-04): <c>Image edit quality</c>, <c>Image edit metadata</c> and <c>Image edit mode</c>.</summary>

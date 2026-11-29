@@ -33,6 +33,11 @@ internal sealed partial class ChatScreen
         var disabled = TurnDisabled(effective);
         var promptFacts = SystemPromptFacts(effective, disabled);
         var prompt = PromptParts(promptFacts);
+        // The pinned favorites set (2026-11-29, S3): its own row, so its tokens aren't spread over the others when they're scaled.
+        if (_pinned is { } pinnedSet && PinnedParts() is { } pinnedParts)
+        {
+            prompt.Add((Favorites.FavoritesText.UsagePinned(pinnedSet.Category, pinnedSet.Paths.Count), Assistant.PinnedTokens(pinnedParts)));
+        }
         var tools = UsageToolLists(effective);
         var groups = ToolGroups(effective, disabled).Select(g => UsageGroup(g, tools)).ToList();
         string? noTools = groups.Count == 0 ? SystemPromptSummary.NoToolsLine(effective.LlmOfferTools) : null;

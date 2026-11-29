@@ -2,12 +2,16 @@ namespace NeonSidekick.Viewer;
 
 /// <summary>
 /// One row of a picture menu (2026-10-04, <see cref="ContextMenuState"/>): its words, the command it runs, the rows of the
-/// submenu it opens instead (one level only), whether it can be chosen, or a separator line.
+/// submenu it opens instead (one level only), whether it can be chosen, or a separator line. <see cref="Checked"/> (2026-11-29, the picture
+/// favorites): null for a plain row, true or false for one with a check mark (★ Favorite, a category); a list with any such row draws a ✓ column.
 /// </summary>
-public sealed record ContextMenuItem(string Label, int Command = 0, IReadOnlyList<ContextMenuItem>? Children = null, bool Enabled = true, bool IsSeparator = false)
+public sealed record ContextMenuItem(string Label, int Command = 0, IReadOnlyList<ContextMenuItem>? Children = null, bool Enabled = true, bool IsSeparator = false, bool? Checked = null)
 {
     /// <summary>A separator line between groups.</summary>
     public static ContextMenuItem Separator { get; } = new("", Enabled: false, IsSeparator: true);
+
+    /// <summary>Whether the row carries a check mark, on or off.</summary>
+    public bool Checkable => Checked is not null;
 
     /// <summary>Whether it opens a submenu.</summary>
     public bool HasChildren => Children is { Count: > 0 };

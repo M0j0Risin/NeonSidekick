@@ -11,7 +11,7 @@ public enum CompletionKind
 }
 
 /// <summary>The completion lists switched on: the command and argument lists, and each mention's.</summary>
-public readonly record struct CompletionLists(bool Commands, bool Arguments, bool At, bool Hash, bool Dollar, bool Percent, bool Caret, bool Star);
+public readonly record struct CompletionLists(bool Commands, bool Arguments, bool At, bool Hash, bool Dollar, bool Percent, bool Caret, bool Star, bool Tilde = false);
 
 /// <summary>
 /// Where a completion stands in the text (later on 2026-10-14): what it completes, the span its pick replaces (<see cref="Start"/> to
@@ -32,7 +32,8 @@ public sealed record CompletionSources(
     Func<IReadOnlyList<CompletionItem>> Connections,
     Func<IReadOnlyList<CompletionItem>> Workflows,
     Func<IReadOnlyList<CompletionItem>> Shares,
-    Func<string, MentionResult> Mentions);
+    Func<string, MentionResult> Mentions,
+    Func<IReadOnlyList<CompletionItem>>? Favorites = null);
 
 /// <summary>
 /// A completion's matches: the words with their notes (a word list) or the paths (a path list, <see cref="Notes"/> null, maybe cut short), and
@@ -71,7 +72,7 @@ public static class CompletionQuery
             return new CompletionRoute(CompletionKind.Argument, start, end, query, command);
         }
 
-        foreach (var (on, trigger) in new[] { (lists.Hash, '#'), (lists.Dollar, '$'), (lists.Percent, '%'), (lists.Caret, '^'), (lists.Star, '*') })
+        foreach (var (on, trigger) in new[] { (lists.Hash, '#'), (lists.Dollar, '$'), (lists.Percent, '%'), (lists.Caret, '^'), (lists.Star, '*'), (lists.Tilde, '~') })
         {
             if (on && MentionCompleter.TryFind(text, cursor, trigger, out start, out end, out query))
             {
@@ -117,6 +118,7 @@ public static class CompletionQuery
                     '$' => sources.Tools(),
                     '%' => sources.Connections(),
                     '^' => sources.Workflows(),
+                    '~' => sources.Favorites?.Invoke() ?? [],   // the picture favorites (2026-11-29, G19)
                     _ => sources.Shares(),
                 };
                 words = MentionCompleter.Matches(list, route.Query);
@@ -141,6 +143,7 @@ public static class CompletionQuery
             '%' => lists.Percent,
             '^' => lists.Caret,
             '*' => lists.Star,
+            '~' => lists.Tilde,
             _ => false,
         }
         && pathArgument?.Invoke(command) != true;

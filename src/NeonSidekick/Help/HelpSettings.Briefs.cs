@@ -479,6 +479,7 @@ public static partial class HelpSettings
         // /skills › Options
         SettingsField.AgentSkills => "Lists the skills in the prompt and gives the model load_skill and skill_editor. Off also turns off Project file.",
         SettingsField.GlobalSkills => "Also reads the global skills every profile shares. Off, this profile sees only its own. Needs Agent skills.",
+        SettingsField.GlobalCommands => "Also reads the global custom commands every profile shares. Off, this profile sees and writes only its own.",
         SettingsField.ExternalSkills => "Also reads, read-only, the skills in the .agents folder in your user folder.",
         SettingsField.ProjectSkills => "Reads a repo's own skills once you trust its folder.",
         SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes. Needs Agent skills.",

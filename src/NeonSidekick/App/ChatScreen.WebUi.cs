@@ -138,7 +138,7 @@ internal sealed partial class ChatScreen
             Home = new HomeSide(this),
             // The Video tab's player (2026-10-16), and its chores on the same tick: a hold's expiry, a video stopped once the tab is off.
             Video = _webVideo,
-            Tick = () => { HomeWebTick(); WebVideoTick(); WebVoiceTick(); },
+            Tick = () => { HomeWebTick(); WebVideoTick(); WebVoiceTick(); WebFavoritesTick(); },
             // The Chat tab's voice (2026-11-13, the webui-voice plan): ChatScreen.WebVoice.cs.
             Voice = this,
             VoiceSnapshot = WebVoiceSnapshot,
@@ -155,6 +155,13 @@ internal sealed partial class ChatScreen
             PointNow = PcPointNow,
             // The overlay's 🗑️ (later on 2026-10-15): the screen's own path for the id, File deletes to Recycle bin read now.
             PictureDelete = WebDeletePicture,
+            // The page's picture favorites (2026-11-29, phase 7): ChatScreen.WebFavorites.cs.
+            FavoriteToggle = WebToggleFavorite,
+            FavoriteCategorySet = WebSetFavoriteCategory,
+            FavoritesNow = WebFavoritesView,
+            FavoritePictureOf = WebFavoritePicture,
+            FavoritesAttachNow = WebAttachFavorites,
+            FavoriteMarksNow = WebFavoriteMarksNow,
             // The page's saved prompts sheet (later on 2026-10-15): the loaded profile's, read at each opening; with their ids since 2026-10-16.
             PromptsNow = () => SavedPromptsNow().List(),
             // The sheet's ⇪ and 🗑️, its 💾 and 🕘 tabs, and ↑/↓ on the page (2026-10-16): ChatScreen.WebLists.cs.
@@ -266,7 +273,7 @@ internal sealed partial class ChatScreen
         bool tooLarge = source.Bytes is null && source.FullPath is { } path && FileLength(path) > PictureServer.MaxDecodeBytes;
         // Its file's key and whether the page may delete it (later on 2026-10-15): a picture with bytes only has neither.
         string? key = source.FullPath is { } full ? WebPictureKey.Of(full) : null;
-        return _webUi.Describe(id, source.Name, source.Width, source.Height, tooLarge, key, deletable: source.FullPath is not null && !source.WebOnly);
+        return _webUi.Describe(id, source.Name, source.Width, source.Height, tooLarge, key, deletable: source.FullPath is not null && !source.WebOnly, markable: Markable(source.FullPath, source.WebOnly));
     }
 
     private static long FileLength(string path)
@@ -458,6 +465,11 @@ internal sealed partial class ChatScreen
         if (!File.Exists(path))
         {
             return new WebReply(WebOutcome.NotFound, WebUiText.PictureNotHere);
+        }
+
+        if (FavoritesSnapshotNow().IsFavorite(path))
+        {
+            return new WebReply(WebOutcome.Refused, WebUiText.PictureIsFavorite);   // 2026-11-29: a favorite is unmarked first
         }
 
         var bin = _effective().FileDeletesToRecycleBin ? _recycleBin : null;

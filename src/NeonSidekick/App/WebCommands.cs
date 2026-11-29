@@ -37,6 +37,9 @@ public sealed record WebCommandVerdict(WebCommandKind Kind, string? Reason = nul
     /// <summary>Bare <c>/prompts</c> from the page (later on 2026-10-15): the page's own saved prompts sheet; refused with its reason if it ever reached the PC.</summary>
     public static readonly WebCommandVerdict PromptsSheet = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenPrompts };
 
+    /// <summary>Bare <c>/favorites</c> and <c>attach</c> from the page (2026-11-29, G13): the page's own Favorites sheet.</summary>
+    public static readonly WebCommandVerdict FavoritesSheet = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenFavorites };
+
     /// <summary>Bare <c>/sessions</c> from the page (2026-11-16, #40): the 🗂️ sheet's Sessions tab.</summary>
     public static readonly WebCommandVerdict SessionsTab = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenSessions };
 
@@ -91,7 +94,7 @@ public static class WebCommands
     {
         SlashCommand.Help, SlashCommand.Clear, SlashCommand.New, SlashCommand.Splash, SlashCommand.Rewind, SlashCommand.Undo, SlashCommand.Compact,
         SlashCommand.Model, SlashCommand.Reasoning, SlashCommand.Tts, SlashCommand.Voice, SlashCommand.Memory,
-        SlashCommand.Timer, SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Browser, SlashCommand.Prompts,
+        SlashCommand.Timer, SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Browser, SlashCommand.Prompts, SlashCommand.Favorites,
         SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
         SlashCommand.Rename, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
@@ -247,6 +250,13 @@ public static class WebCommands
                 PromptsVerb.Pane => WebCommandVerdict.PromptsSheet,   // later on 2026-10-15: the page's own sheet
                 PromptsVerb.ClearList => Pane(word, "/prompts list|<n>|save <text>|remove <n>"),
                 _ => WebCommandVerdict.Run,
+            },
+            // /favorites (2026-11-29, the picture favorites plan): the list as a card; every other form is the PC's (a window, a pane, the line).
+            SlashCommand.Favorites => Favorites.FavoritesCommand.Parse(args).Verb switch
+            {
+                Favorites.FavoritesVerb.List => WebCommandVerdict.List,
+                Favorites.FavoritesVerb.Pane or Favorites.FavoritesVerb.Attach or Favorites.FavoritesVerb.Random => WebCommandVerdict.FavoritesSheet,
+                _ => Pane(word, Favorites.FavoritesCommand.Word + " " + Favorites.FavoritesCommand.ListWord),
             },
             SlashCommand.Browser => BrowserCommand.Parse(args).Verb is BrowserVerb.Save or BrowserVerb.Unsave ? WebCommandVerdict.Run : Pane(word, "/browser save [<url> [<name>]]|unsave <n>"),
             SlashCommand.Camera => Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List ? WebCommandVerdict.List : Pane(word, "/camera list"),

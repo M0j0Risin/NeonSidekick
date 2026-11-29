@@ -739,6 +739,38 @@ public sealed class PurgeListing
 
     /// <summary>The entries from <paramref name="skip"/> on, for a second run after the first stopped there.</summary>
     public PurgeListing Rest(int skip) => skip <= 0 ? this : new(Outcome, FullPath, Entries.Skip(skip).ToList(), Detail);
+
+    /// <summary>
+    /// The listing without what holds a favorite (2026-11-29, the picture favorites): a favorite file, and a folder with one anywhere under
+    /// it, are left out, so a purge never takes one; the counts follow. <paramref name="spared"/> is how many favorites that keeps. Pure.
+    /// </summary>
+    public PurgeListing Sparing(IReadOnlyCollection<string> favorites, out int spared)
+    {
+        ArgumentNullException.ThrowIfNull(favorites);
+        spared = 0;
+        if (favorites.Count == 0 || Entries.Count == 0)
+        {
+            return this;
+        }
+
+        var comparison = CaseRule.Comparison(FullPath);
+        var kept = new List<PurgeEntry>(Entries.Count);
+        int count = 0;
+        foreach (var entry in Entries)
+        {
+            string folder = Path.TrimEndingDirectorySeparator(entry.FullPath) + Path.DirectorySeparatorChar;
+            int held = favorites.Count(f => string.Equals(f, entry.FullPath, comparison) || (entry.IsDirectory && !entry.IsLink && f.StartsWith(folder, comparison)));
+            if (held == 0)
+            {
+                kept.Add(entry);
+            }
+
+            count += held;
+        }
+
+        spared = count;
+        return count == 0 ? this : new(Outcome, FullPath, kept, Detail);
+    }
 }
 
 public sealed record ZipResult(FileOutcome Outcome, string Relative, string Archive, int Entries, long Bytes, string Detail = "")

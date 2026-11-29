@@ -37,6 +37,8 @@ internal sealed record CommandsRow(string Markup, CommandsRowKind Kind, CustomCo
 /// <para>Enter on a command: use (the word on the draft line, the pane closed), move (the other scope first, then the other profiles), copy (to
 /// another profile), rename, edit, delete. A Shadowed row: rename, edit, delete, and move to another profile for a global one the profile's
 /// hides; a Skipped row: edit, delete. Acts run under a reply too: no turn reads the files. No pane: <see cref="CustomCommandText.Lines"/>.</para>
+/// <para>Since 2026-11-29 (the user's ask, <c>/skills</c>' shape) an Options tab follows, <see cref="SettingsMenu.CommandsTabFields"/> through the
+/// settings menu's seams: <c>Global commands</c>. Off, the global sub-tab, the move to global and the scope question go.</para>
 /// </summary>
 internal sealed partial class CustomCommandsMenu
 {
@@ -52,6 +54,15 @@ internal sealed partial class CustomCommandsMenu
     /// <summary>The sub-tabs' titles: all, profile, global.</summary>
     public static readonly IReadOnlyList<string> SubTitles = [SkillsText.AllSubTitle, CustomCommandText.ScopeName(CustomCommandScope.Profile), CustomCommandText.ScopeName(CustomCommandScope.Global)];
 
+    /// <summary>
+    /// The sub-tabs shown (2026-11-29): all three, or all and profile while <c>Global commands</c> is off. Global is the last, so
+    /// <see cref="ScopeOf"/> holds for both.
+    /// </summary>
+    public static IReadOnlyList<string> SubTitlesFor(bool globalOn) => globalOn ? SubTitles : [SubTitles[0], SubTitles[1]];
+
+    /// <summary>The Options tab's index (2026-11-29), after Commands.</summary>
+    public const int OptionsTab = 1;
+
     /// <summary>How many of the body's lines the band shows under the path.</summary>
     public const int FooterBodyLines = 3;
 
@@ -63,6 +74,7 @@ internal sealed partial class CustomCommandsMenu
     private readonly InputLine _input;
     private readonly Action<string> _openFile;
     private readonly Func<IRecycleBin?> _bin;
+    private readonly SettingsMenu _menu;
 
     /// <param name="scan">A fresh scan, asked when the pane opens and after every act.</param>
     /// <param name="roots">The two folders as they stand.</param>
@@ -72,12 +84,13 @@ internal sealed partial class CustomCommandsMenu
     /// <param name="input">The line a name is typed on, under the page.</param>
     /// <param name="openFile">Opens a file in the user's editor (the screen's seam).</param>
     /// <param name="bin">The bin a delete goes to, or null to delete for good (<c>File deletes to Recycle bin</c>).</param>
+    /// <param name="menu">The settings menu, whose seams the Options tab's rows go through (2026-11-29).</param>
     /// <param name="skillRoots">The skills' roots (2026-11-28, Item #14 of the /usage cleanup): a command's page offers convert and clone as a skill. Null = neither word.</param>
     /// <param name="records">The skill records: a skill made here records its creation, by the user.</param>
     /// <param name="skillsOn">Whether <c>Agent skills</c> is on: off, the line says the model isn't offered the new skill yet.</param>
     /// <param name="externalSkills">Whether the external root counts for a name (<c>External skills</c> alone, so a skill written while skills are off can't clash later).</param>
     public CustomCommandsMenu(Func<CustomCommandScan> scan, Func<CustomCommandRoots> roots, AppSettings settings, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<IRecycleBin?> bin,
-        Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null)
+        SettingsMenu menu, Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null)
     {
         _skillRoots = skillRoots;
         _records = records;
@@ -91,6 +104,7 @@ internal sealed partial class CustomCommandsMenu
         _input = input ?? throw new ArgumentNullException(nameof(input));
         _openFile = openFile ?? throw new ArgumentNullException(nameof(openFile));
         _bin = bin ?? throw new ArgumentNullException(nameof(bin));
+        _menu = menu ?? throw new ArgumentNullException(nameof(menu));
     }
 
     private INoticeSink Sink => _pane.IsOpen ? _pane : _transcript;
@@ -196,19 +210,22 @@ internal sealed partial class CustomCommandsMenu
     }
 
     /// <summary>
-    /// The page over the three sub-tabs, <paramref name="sub"/> on show, and each sub-tab's rows (2026-10-31, review P5-8: the pick built them
-    /// again), indexed by sub-tab. Pure. <paramref name="skills"/> (2026-11-29, #10): convert and clone are offered, so the hint names them.
+    /// The page over the sub-tabs (<see cref="SubTitlesFor"/>, from <c>scan.Roots</c>), <paramref name="sub"/> on show, and each sub-tab's rows
+    /// (2026-10-31, review P5-8: the pick built them again), indexed by sub-tab. Pure. <paramref name="skills"/> (2026-11-29, #10): convert and
+    /// clone are offered, so the hint names them. With <paramref name="menu"/> and <paramref name="saved"/> (2026-11-29) the Options tab follows,
+    /// <paramref name="tab"/> the one on show.
     /// </summary>
-    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true)
+    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true, SettingsMenu? menu = null, AppSettingsData? saved = null, int tab = 0)
     {
         ArgumentNullException.ThrowIfNull(scan);
-        var built = Enumerable.Range(0, SubTitles.Count).Select(i => Rows(scan, filter, ScopeOf(i))).ToList();
-        var subTabs = Enumerable.Range(0, SubTitles.Count).Select(i =>
+        var titles = SubTitlesFor(scan.Roots.GlobalOn);
+        var built = Enumerable.Range(0, titles.Count).Select(i => Rows(scan, filter, ScopeOf(i))).ToList();
+        var subTabs = Enumerable.Range(0, titles.Count).Select(i =>
         {
             var scope = ScopeOf(i);
             var rows = built[i];
             int total = scan.Commands.Count(c => scope is null || c.Scope == scope);
-            return new MenuTab(SubTitles[i], rows.Select(r => r.Markup).ToList())
+            return new MenuTab(titles[i], rows.Select(r => r.Markup).ToList())
             {
                 Headings = Enumerable.Range(0, rows.Count).Where(r => rows[r].Heading).ToHashSet(),
                 Hint = MenuFilter.Hint(KeysFor(skills), filter),
@@ -217,11 +234,23 @@ internal sealed partial class CustomCommandsMenu
                 Footer = r => r >= 0 && r < rows.Count ? Footer(rows[r], scan.Note) : null,
             };
         }).ToList();
-        var tab = new MenuTab(CustomCommandText.Label, []) { SubTabs = subTabs, Sub = Math.Clamp(sub, 0, subTabs.Count - 1) };
-        var page = MenuPage.Tabbed(CustomCommandText.Title, [tab], 0, KeysFor(skills)) with
+        var commands = new MenuTab(CustomCommandText.Label, []) { SubTabs = subTabs, Sub = Math.Clamp(sub, 0, subTabs.Count - 1) };
+        if (menu is null || saved is null)
         {
-            // The sub-tabs' own bands; the page's turns the band on.
-            Footer = (_, _) => null,
+            var plain = MenuPage.Tabbed(CustomCommandText.Title, [commands], 0, KeysFor(skills)) with
+            {
+                // The sub-tabs' own bands; the page's turns the band on.
+                Footer = (_, _) => null,
+            };
+            return (plain, built);
+        }
+
+        var options = menu.FieldsTab(CustomCommandText.OptionsTabTitle, SettingsMenu.CommandsTabFields[0], saved, sections: SettingsMenu.CommandsMenuSections[0]) with { Hint = SettingsMenu.TabKeys };
+        var page = MenuPage.Tabbed(CustomCommandText.Title, [commands, options], Math.Clamp(tab, 0, OptionsTab), KeysFor(skills)) with
+        {
+            TabCursors = [0, 0],
+            // The sub-tabs' own bands on Commands; the Options rows' band from the settings menu. The page's turns the band on.
+            Footer = (t, row) => t == OptionsTab && OptionsField(row) is { } field ? menu.FieldFooter(field, saved) : null,
         };
         return (page, built);
     }
@@ -235,7 +264,7 @@ internal sealed partial class CustomCommandsMenu
         var scan = _scan();
         if (!_pane.Enabled)
         {
-            foreach (string line in CustomCommandText.Lines(scan))
+            foreach (string line in Lines(scan, _settings.Current, _menu))
             {
                 _transcript.Notice(line);
             }
@@ -243,21 +272,40 @@ internal sealed partial class CustomCommandsMenu
             return null;
         }
 
+        int tab = 0;
         int cursor = 0;
         int sub = 0;
         string filter = "";
+        _menu.Root = CustomCommandText.Label;
         try
         {
             while (true)
             {
-                var (page, built) = Page(scan, filter, sub, _skillRoots is not null);
+                var saved = _settings.Current;
+                var (page, built) = Page(scan, filter, sub, _skillRoots is not null, _menu, saved, tab);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;
                 }
 
+                tab = pick.Tab;
                 cursor = pick.Row;
                 sub = _pane.ShownSubs is { Count: > 0 } shown ? shown[0] : 0;
+                if (tab == OptionsTab)
+                {
+                    await OptionAsync(page, pick, saved, reply, cancellationToken).ConfigureAwait(false);
+                    int before = SubTitlesFor(scan.Roots.GlobalOn).Count;
+                    scan = _scan();
+                    if (SubTitlesFor(scan.Roots.GlobalOn).Count != before)
+                    {
+                        // The strip changed (Global commands flipped, the global sub-tab gone or back): the remembered sub-tab is a
+                        // position, so back to all, as /skills does.
+                        sub = 0;
+                    }
+
+                    continue;
+                }
+
                 if (pick.Filter is { } typed)
                 {
                     filter = typed;
@@ -308,8 +356,57 @@ internal sealed partial class CustomCommandsMenu
         }
         finally
         {
+            _menu.Root = SettingsMenu.Title;
             _pane.Close();
         }
+    }
+
+    /// <summary>
+    /// The plain list without the pane (2026-11-29): <see cref="CustomCommandText.Lines"/>, then the Options rows as <c>/mcp</c>'s plain list
+    /// prints them.
+    /// </summary>
+    public static IEnumerable<string> Lines(CustomCommandScan scan, AppSettingsData saved, SettingsMenu menu)
+    {
+        ArgumentNullException.ThrowIfNull(scan);
+        ArgumentNullException.ThrowIfNull(saved);
+        ArgumentNullException.ThrowIfNull(menu);
+        foreach (string line in CustomCommandText.Lines(scan))
+        {
+            yield return line;
+        }
+
+        yield return CustomCommandText.OptionsTabTitle;
+        foreach (var field in SettingsMenu.CommandsTabFields[0])
+        {
+            yield return "  " + menu.PlainRow(field, saved);
+        }
+    }
+
+    /// <summary>The field on row <paramref name="row"/> of the Options tab, its heading counted; null for the heading or past the rows.</summary>
+    private static SettingsField? OptionsField(int row) => SettingsMenu.SectionedField(SettingsMenu.CommandsTabFields[0], SettingsMenu.CommandsMenuSections[0], row);
+
+    // An Options row picked (2026-11-29, /skills' shape): Space flips a switch, Enter edits; works under a reply unless the row is refused there.
+    private async Task OptionAsync(MenuPage page, MenuPick pick, AppSettingsData saved, ReplyRun reply, CancellationToken cancellationToken)
+    {
+        if (OptionsField(pick.Row) is not { } field)
+        {
+            return;   // the heading or past the rows
+        }
+
+        if (reply.Running && SettingsMenu.RefusedMidTurn(field))
+        {
+            Sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
+            return;
+        }
+
+        if (pick.Toggle)
+        {
+            await _menu.FlipAsync(field, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var shown = pick.Tab == page.Tab ? page : MenuPage.Tabbed(CustomCommandText.Title, page.Tabs!, pick.Tab, SettingsMenu.TabKeys) with { Footer = page.Footer, TabCursors = page.TabCursors };
+        await _menu.EditAsync(field, saved, shown, pick.Row, cancellationToken).ConfigureAwait(false);
     }
 
     // A command's page: use; move, copy, rename, edit; convert to skill, clone as skill (2026-11-28, with the skill seams); delete. The word to
@@ -422,7 +519,8 @@ internal sealed partial class CustomCommandsMenu
     private async Task<bool> MoveAsync(CustomCommand command, CustomCommandScope scope, bool otherScope, CancellationToken cancellationToken)
     {
         var roots = _roots();
-        var targets = MoveTargets(scope, roots.Same, otherScope, OtherProfiles());
+        // No move to global while Global commands is off (2026-11-29); a global file isn't listed then, so no move from it either.
+        var targets = MoveTargets(scope, roots.Same, otherScope && roots.GlobalOn, OtherProfiles());
         if (targets.Count == 0)
         {
             Sink.Notice(CustomCommandText.NoOtherProfile);
@@ -564,15 +662,20 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>
     /// The scope page (2026-10-31, review P2-9, shared with <c>/prompts</c>' m): profile or global, each with its folder dim; the pick, or
-    /// null on Esc.
+    /// null on Esc. With only the profile writable (2026-11-29, <c>Global commands</c> off) no page: the profile.
     /// </summary>
     public static async Task<CustomCommandScope?> AskScopeAsync(MenuPane pane, CustomCommandRoots roots, string title, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(roots);
-        CustomCommandScope[] scopes = [CustomCommandScope.Profile, CustomCommandScope.Global];
+        var scopes = roots.WritableScopes;
+        if (scopes.Count == 1)
+        {
+            return scopes[0];
+        }
+
         var where = new MenuPage(title, scopes.Select(s => Markup.Escape(CustomCommandText.ScopeName(s).PadRight(9)) + Theme.DimMarkup(roots.Of(s))).ToList(), SettingsMenu.PickKeys);
-        return await pane.PickAsync(where, 0, cancellationToken).ConfigureAwait(false) is { Row: var picked } && picked >= 0 && picked < scopes.Length ? scopes[picked] : null;
+        return await pane.PickAsync(where, 0, cancellationToken).ConfigureAwait(false) is { Row: var picked } && picked >= 0 && picked < scopes.Count ? scopes[picked] : null;
     }
 
     /// <summary>
@@ -644,8 +747,9 @@ internal sealed partial class CustomCommandsMenu
     public static string OverrideNote(CustomCommandRoots roots, CustomCommandScope scope, string name)
     {
         ArgumentNullException.ThrowIfNull(roots);
-        if (roots.Same)
+        if (roots.Same || !roots.GlobalOn)
         {
+            // While Global commands is off (2026-11-29) there is no global one to run instead of or to be shadowed by.
             return "";
         }
 
@@ -673,6 +777,7 @@ internal sealed partial class CustomCommandsMenu
             CustomCommandEditOutcome.TooLarge => CustomCommandText.TooLargeError,
             CustomCommandEditOutcome.NothingToChange => CustomCommandText.UnchangedNotice,
             CustomCommandEditOutcome.SharedFolder => CustomCommandText.SharedFolderNotice(null),
+            CustomCommandEditOutcome.GlobalOff => CustomCommandText.GlobalCommandsOff,
             _ => CustomCommandText.FailedError(result.Detail),
         };
     }

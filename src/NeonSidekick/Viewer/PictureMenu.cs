@@ -1,4 +1,5 @@
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Favorites;
 using NeonSidekick.Images;
 using static NeonSidekick.Viewer.ViewerNative;
 
@@ -44,13 +45,22 @@ public static class PictureMenu
     public static Func<bool>? RobotSplash { get; set; }
 
     /// <summary>
+    /// The loaded profile's folder, whose favorites the windows mark (2026-11-29, the picture favorites; gap review #10 U1), read at each
+    /// use from any window thread, so a profile switch is followed; null (or no hook) leaves the favorite rows out and F doing nothing.
+    /// </summary>
+    public static Func<string?>? FavoritesProfile { get; set; }
+
+    /// <summary>The first category row's command (2026-11-29): a category row is this plus its index in the list the menu was built with.</summary>
+    public const int CategoryCommandBase = 1000;
+
+    /// <summary>
     /// The rows for the picture at <paramref name="path"/>: Open in the viewer first in the thumbnail browser; Rotate and flip, Colour,
     /// Resize, Convert to (the picture's own format greyed) and Shrink the file as submenus; Strip metadata (lossless; greyed but for
     /// a JPEG, PNG, WebP or GIF, 2026-10-05); the file's actions; Delete apart; and the
     /// edit mode as a last row that cannot be chosen. Add to the splash images (2026-11-23) is greyed with no <paramref name="splashFolder"/>
     /// or for a picture already in it. Pure.
     /// </summary>
-    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null)
+    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null, FavoriteMark? favorite = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(mode);
@@ -104,6 +114,11 @@ public static class PictureMenu
         rows.Add(Row(PictureMenuText.Attach, PictureCommand.Attach));
         rows.Add(Row(PictureMenuText.Print, PictureCommand.Print));   // a Mac's too since 2026-10-08 (CUPS; left out from 2026-10-07 until then)
         rows.Add(new ContextMenuItem(PictureMenuText.AddToSplash, (int)PictureCommand.AddToSplash, Enabled: splashFolder is not null && !InFolder(path, splashFolder)));
+        if (favorite is not null)
+        {
+            rows.Add(ContextMenuItem.Separator);
+            rows.AddRange(FavoriteRows(favorite));
+        }
 
         rows.Add(ContextMenuItem.Separator);
         rows.Add(Row(PictureMenuText.Delete, PictureCommand.Delete));
@@ -112,9 +127,256 @@ public static class PictureMenu
         return rows;
     }
 
+    /// <summary>
+    /// ★ Favorite (checked on a favorite; greyed on a temporary copy, gap review G23) and the Categories submenu (2026-11-29): one checked row
+    /// per category in the user's order, the first <see cref="FavoritesText.MenuMaxCategories"/>, a greyed row naming the rest; with none, a
+    /// greyed row saying where they're made. A click tags one category (the menu closes on it, gap review G3). Pure.
+    /// </summary>
+    public static IReadOnlyList<ContextMenuItem> FavoriteRows(FavoriteMark favorite)
+    {
+        ArgumentNullException.ThrowIfNull(favorite);
+        var children = new List<ContextMenuItem>();
+        if (favorite.Categories.Count == 0)
+        {
+            children.Add(new ContextMenuItem(FavoritesText.MenuNoCategories, Enabled: false));
+        }
+        else
+        {
+            for (int i = 0; i < Math.Min(favorite.Categories.Count, FavoritesText.MenuMaxCategories); i++)
+            {
+                var (name, on) = favorite.Categories[i];
+                children.Add(new ContextMenuItem(name, CategoryCommandBase + i, Enabled: favorite.Markable, Checked: on));
+            }
+
+            if (favorite.Categories.Count > FavoritesText.MenuMaxCategories)
+            {
+                children.Add(new ContextMenuItem(FavoritesText.MenuMoreCategories(favorite.Categories.Count - FavoritesText.MenuMaxCategories), Enabled: false));
+            }
+        }
+
+        return
+        [
+            favorite.Markable
+                ? new ContextMenuItem(FavoritesText.MenuFavorite, (int)PictureCommand.ToggleFavorite, Checked: favorite.IsFavorite)
+                : new ContextMenuItem(FavoritesText.MenuTemporary, Enabled: false, Checked: false),
+            new ContextMenuItem(FavoritesText.MenuCategories, Children: children),
+        ];
+    }
+
+    /// <summary>The category a row's command names in <paramref name="categories"/> (the list the menu was built with), or null. Pure.</summary>
+    public static string? CategoryOf(int command, IReadOnlyList<string>? categories) =>
+        categories is not null && command >= CategoryCommandBase && command - CategoryCommandBase < categories.Count ? categories[command - CategoryCommandBase] : null;
+
     /// <summary>The rows for the picture at <paramref name="path"/> with the edit mode in force now.</summary>
-    internal static IReadOnlyList<ContextMenuItem> BuildNow(bool thumbs, string path) =>
-        Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow());
+    internal static IReadOnlyList<ContextMenuItem> BuildNow(bool thumbs, string path) => BuildNow(thumbs, path, out _);
+
+    /// <summary>The rows now, and the category names the category rows stand for (kept by the window beside the path, for the click).</summary>
+    internal static IReadOnlyList<ContextMenuItem> BuildNow(bool thumbs, string path, out IReadOnlyList<string> categories)
+    {
+        var mark = MarkNow(path);
+        categories = mark?.Categories.Select(c => c.Name).ToList() ?? [];
+        return Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow(), mark);
+    }
+
+    // ── Favorites (2026-11-29) ───────────────────────────────────────────
+
+    /// <summary>The store of the profile loaded now, or null with none (no hook, or it failed: logged).</summary>
+    internal static PictureFavorites? FavoritesNow()
+    {
+        try
+        {
+            return FavoritesProfile?.Invoke() is { Length: > 0 } directory ? new PictureFavorites(directory) : null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The favorites could not be reached: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The favorites as they stand, empty with no store (a paint's one read). Any thread; never throws.</summary>
+    public static FavoritesSnapshot SnapshotNow()
+    {
+        try
+        {
+            return FavoritesNow()?.Snapshot() ?? FavoritesSnapshot.Empty;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The favorites could not be read: {ex.Message}");
+            return FavoritesSnapshot.Empty;
+        }
+    }
+
+    /// <summary>Whether the picture at <paramref name="path"/> is a favorite now (the titles' ★, the captions', the refused Del). Any thread; never throws.</summary>
+    public static bool IsFavorite(string path)
+    {
+        try
+        {
+            return FavoritesNow()?.Snapshot().IsFavorite(path) == true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The favorites could not be read: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a picture can be a favorite (gap review G23): a lasting file, not a temporary copy under the app's temp pictures folder. Pure but
+    /// for the temp folder's path.
+    /// </summary>
+    public static bool Markable(string path) =>
+        !string.IsNullOrEmpty(path) && !InTree(path, NeonSidekick.App.ChatScreen.PictureTempFolder);
+
+    /// <summary>The favorite rows' facts for the picture now; null with no store.</summary>
+    /// <summary>
+    /// A favorites set as a window lists it (2026-11-29, phase 4b): its label (★ and the category's name, or All favorites) and the paths
+    /// that are there, in the set's order; null when the category is gone. Read on a window's thread at each open and change; a missing
+    /// file is left out (gap review #8 W2: an offline file is kept, read when shown).
+    /// </summary>
+    public static (string Label, IReadOnlyList<string> Paths)? SetNow(string? category)
+    {
+        var snapshot = SnapshotNow();
+        if (snapshot.Set(category) is not { } set)
+        {
+            return null;
+        }
+
+        string label = FavoritesText.SetLabel(category is null ? null : snapshot.Category(category)?.Name ?? category);
+        var paths = new List<string>(set.Count);
+        foreach (var item in set)
+        {
+            try
+            {
+                if (File.Exists(item.FullPath) && NeonSidekick.Files.ImageFile.IsImagePath(item.FullPath))
+                {
+                    paths.Add(item.FullPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                DiagnosticLog.Trace("Favorites", $"Left {item.Name} out of the set: {ex.Message}");
+            }
+        }
+
+        return (label, paths);
+    }
+
+    internal static FavoriteMark? MarkNow(string path)
+    {
+        if (FavoritesNow() is not { } store)
+        {
+            return null;
+        }
+
+        try
+        {
+            var snapshot = store.Snapshot();
+            var on = snapshot.CategoriesOf(path);
+            return new FavoriteMark(snapshot.IsFavorite(path), Markable(path) && snapshot.Writable, snapshot.Categories.Select(c => (c.Name, on.Contains(c.Name, StringComparer.OrdinalIgnoreCase))).ToList());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The favorites could not be read: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// F or ★ Favorite on the picture at <paramref name="path"/> (any window's thread): marked or unmarked, the chat told. A temporary copy is
+    /// refused (G23). A mark's size and fingerprint are filled on a pool thread after (G21). False when nothing changed.
+    /// </summary>
+    public static bool ToggleFavorite(string path)
+    {
+        string name = Path.GetFileName(path);
+        if (FavoritesNow() is not { } store)
+        {
+            return false;
+        }
+
+        if (!Markable(path))
+        {
+            Report(FavoritesText.TemporaryCopy(name), true);
+            return false;
+        }
+
+        var outcome = store.Toggle(path, out bool favorite);
+        if (outcome != FavoriteOutcome.Done)
+        {
+            Report(FavoritesText.Refusal(outcome, name) ?? outcome.ToString(), true);
+            return false;
+        }
+
+        Report(favorite ? FavoritesText.Marked(name) : FavoritesText.Unmarked(name), false);
+        DiagnosticLog.Info("Viewer", $"{(favorite ? "Marked" : "Unmarked")} {path} a favorite.");
+        if (favorite)
+        {
+            FillLater(store);
+        }
+
+        return true;
+    }
+
+    /// <summary>A category row on the picture: tagged when it wasn't (marking it a favorite), untagged when it was. A category gone since the menu opened is said, never made (G34).</summary>
+    public static bool ToggleCategory(string path, string category)
+    {
+        string name = Path.GetFileName(path);
+        if (FavoritesNow() is not { } store)
+        {
+            return false;
+        }
+
+        if (!Markable(path))
+        {
+            Report(FavoritesText.TemporaryCopy(name), true);
+            return false;
+        }
+
+        bool on = !store.Snapshot().CategoriesOf(path).Contains(category, StringComparer.OrdinalIgnoreCase);
+        var outcome = store.SetCategory(path, category, on);
+        if (outcome == FavoriteOutcome.Unchanged)
+        {
+            return false;
+        }
+
+        if (outcome != FavoriteOutcome.Done)
+        {
+            Report(FavoritesText.Refusal(outcome, outcome == FavoriteOutcome.CategoryNotFound ? category : name) ?? outcome.ToString(), true);
+            return false;
+        }
+
+        Report(on ? FavoritesText.Tagged(name, category) : FavoritesText.Untagged(name, category), false);
+        FillLater(store);
+        return true;
+    }
+
+    // A pool task adds the sizes and fingerprints the window's mark left out.
+    private static void FillLater(PictureFavorites store) => _ = Task.Run(() =>
+    {
+        try
+        {
+            store.FillFingerprints(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The favorites' fingerprints could not be filled: {ex.Message}");
+        }
+    });
+
+    // Whether path lies under folder (any depth), by the folder's case rule.
+    private static bool InTree(string path, string folder)
+    {
+        try
+        {
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(path).StartsWith(root, Files.CaseRule.Comparison(folder));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The hook's splash folder, null when none is wired or it throws.</summary>
     private static string? SplashFolderNow()
@@ -153,6 +415,19 @@ public static class PictureMenu
                 outcome = PictureEditOutcome.Failure(ImageText.Failed(ex.Message));
             }
 
+            if (!outcome.Failed && outcome.Removed is { Length: > 0 } removed && outcome.Written is { Length: > 0 } converted)
+            {
+                // overwrite-original's conversion took the source: its favorite follows the new file (2026-11-29).
+                try
+                {
+                    FavoritesNow()?.Repoint(removed, converted);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    DiagnosticLog.Warn("Viewer", $"The favorite could not follow {Path.GetFileName(converted)}: {ex.Message}");
+                }
+            }
+
             if (!outcome.Failed && !outcome.Replaced && outcome.Written is { Length: > 0 } written)
             {
                 try
@@ -175,10 +450,19 @@ public static class PictureMenu
     /// A file action the window has nothing to change for — the path copied, Explorer, attach, print — run now, on the window's
     /// thread (an STA with OLE, which Explorer's call wants). False for any other command.
     /// </summary>
-    internal static bool RunFileAction(string path, PictureCommand command)
+    internal static bool RunFileAction(string path, PictureCommand command, IReadOnlyList<string>? categories = null)
     {
+        if (CategoryOf((int)command, categories) is { } category)
+        {
+            ToggleCategory(path, category);
+            return true;
+        }
+
         switch (command)
         {
+            case PictureCommand.ToggleFavorite:
+                ToggleFavorite(path);
+                return true;
             case PictureCommand.CopyPath:
                 if (OperatingSystem.IsMacOS() ? NeonSidekick.UI.MacClipboard.TrySetText(path) : NeonSidekick.UI.WindowsClipboard.TrySetText(path))
                 {
@@ -221,6 +505,12 @@ public static class PictureMenu
     /// </summary>
     internal static bool Delete(string path)
     {
+        if (IsFavorite(path))
+        {
+            Report(FavoritesText.DeleteRefusedLine(Path.GetFileName(path)), true);   // 2026-11-29: a favorite is unmarked first
+            return false;
+        }
+
         try
         {
             var way = PictureDeletes.Delete(path);

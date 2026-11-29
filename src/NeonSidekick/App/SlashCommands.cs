@@ -168,6 +168,13 @@ public enum SlashCommand
     Prompts,
 
     /// <summary>
+    /// <c>/favorites</c> (2026-11-29, the picture favorites plan): the favorite pictures' pane, and <c>list</c>, <c>categories</c>, <c>add</c>,
+    /// <c>attach</c>, <c>view</c>, <c>thumbs</c>, <c>show</c>, <c>collage</c>, <c>pin</c>, <c>unpin</c>, <c>copy</c>, <c>album</c>, <c>splash</c> and
+    /// <c>random</c> (<see cref="Favorites.FavoritesCommand"/>). Headless, only the list.
+    /// </summary>
+    Favorites,
+
+    /// <summary>
     /// <c>/private [new|off]</c> (2026-11-25, the private-conversations plan): the conversation on screen goes private (nothing of it saved; a saved row and
     /// its input lines deleted after a yes), <c>new</c> ends it as <c>/clear</c> does and starts a private one, <c>off</c> ends the private one. Headless,
     /// an error naming <c>--private</c>.
@@ -574,6 +581,7 @@ public static class SlashCommands
             new("/profile", "switch or manage profiles"),
             new(ProjectInit.ProjectInitText.Word, ProjectInit.ProjectInitText.HelpSummary),
             new("/prompts", "saved prompts to send"),
+            new(Favorites.FavoritesCommand.Word, "favorite pictures: sort, attach, view"),   // 2026-11-29
             new("/queue", "manage the queued messages"),
             new("/reasoning", "pick or set the reasoning effort"),
             new("/rename", "rename the current session"),
@@ -700,7 +708,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/profile", "/prompts", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -777,6 +785,7 @@ public static class SlashCommands
             "/header" => SlashCommand.Header,
             "/profile" => SlashCommand.Profile,
             "/prompts" => SlashCommand.Prompts,
+            Favorites.FavoritesCommand.Word => SlashCommand.Favorites,
             "/private" => SlashCommand.Private,
             "/commands" => SlashCommand.Commands,
             "/timer" => SlashCommand.Timer,
@@ -900,7 +909,7 @@ public static class SlashCommands
         or SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Read or SlashCommand.View or SlashCommand.Imagine or SlashCommand.Comfy or SlashCommand.Echo
         or SlashCommand.Learn
         or SlashCommand.Sys
-        or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
+        or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Favorites or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
         or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Browse or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
         or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Rewind or SlashCommand.Undo

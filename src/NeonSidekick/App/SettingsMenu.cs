@@ -1361,9 +1361,16 @@ public enum SettingsField
     /// <summary>
     /// Typed: the folder under the profile's images folder the render tools save into (<see cref="Settings.AppSettingsData.RenderOutputFolder"/>,
     /// 2026-11-27, the user's ask). <c>/tools</c> › Image, under Folders after <see cref="PastedImagesFolder"/>; the Camera output folder's rule;
-    /// read at each save, no reconnect. Last in the enum, as every newcomer.
+    /// read at each save, no reconnect.
     /// </summary>
     RenderOutputFolder,
+
+    /// <summary>
+    /// A toggle: whether this profile reads the global custom commands, <c>&lt;home&gt;\commands</c> (<see cref="Settings.AppSettingsData.GlobalCommands"/>,
+    /// 2026-11-29, the user's ask, <see cref="GlobalSkills"/>' shape); off, it sees and writes only its own. The Options tab of <c>/commands</c>;
+    /// no reconnect (read at each scan). Last in the enum, as every newcomer.
+    /// </summary>
+    GlobalCommands,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2024,6 +2031,15 @@ internal sealed partial class SettingsMenu
         [SettingsField.McpServers, SettingsField.McpConnectTimeoutSeconds, SettingsField.McpKeepInSessions],
     ];
 
+    /// <summary>
+    /// The rows of <c>/commands</c>' Options tab (2026-11-29, the user's ask), the <see cref="McpTabFields"/> shape with one list: <c>Global
+    /// commands</c>. With the other tab lists they are every <see cref="SettingsField"/> once (pinned).
+    /// </summary>
+    public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> CommandsTabFields =
+    [
+        [SettingsField.GlobalCommands],
+    ];
+
     private readonly IAnsiConsole _console;
     private readonly AppSettings _settings;
     private readonly Func<SettingsField, string?> _overriddenBy;
@@ -2448,7 +2464,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.CopyUserPrompt or SettingsField.ShowImageThumbnails
             or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
-            or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
+            or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn
             or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
@@ -2818,6 +2834,7 @@ internal sealed partial class SettingsMenu
         SettingsField.FileBrowserMode => "File browser/tree mode",   // "File browser mode" until 2026-09-23, when /tree came to follow it (the user's call)
         SettingsField.AgentSkills => "Agent skills",
         SettingsField.GlobalSkills => "Global skills",
+        SettingsField.GlobalCommands => "Global commands",
         SettingsField.ExternalSkills => ExternalSkillsName,
         SettingsField.ProjectSkills => "Project skills",
         SettingsField.ProjectFile => "Project file",
@@ -3216,6 +3233,7 @@ internal sealed partial class SettingsMenu
             SettingsField.FileBrowserMode => data.FileBrowserMode,
             SettingsField.AgentSkills => OnOff(data.AgentSkills),
             SettingsField.GlobalSkills => OnOff(data.GlobalSkills),
+            SettingsField.GlobalCommands => OnOff(data.GlobalCommands),
             SettingsField.WebUi => OnOff(data.WebUi),
             SettingsField.WebUiCommands => OnOff(data.WebUiCommands),
             SettingsField.WebUiConnectionDetails => OnOff(data.WebUiConnectionDetails),
@@ -8860,6 +8878,7 @@ internal sealed partial class SettingsMenu
             SettingsField.AskRepeatGuard => data.AskRepeatGuard,
             SettingsField.AgentSkills => data.AgentSkills,
             SettingsField.GlobalSkills => data.GlobalSkills,
+            SettingsField.GlobalCommands => data.GlobalCommands,
             SettingsField.WebUi => data.WebUi,
             SettingsField.WebUiCommands => data.WebUiCommands,
             SettingsField.WebUiConnectionDetails => data.WebUiConnectionDetails,
@@ -9014,6 +9033,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.AskRepeatGuard: data.AskRepeatGuard = on; break;
             case SettingsField.AgentSkills: data.AgentSkills = on; break;
             case SettingsField.GlobalSkills: data.GlobalSkills = on; break;
+            case SettingsField.GlobalCommands: data.GlobalCommands = on; break;
             case SettingsField.WebUi: data.WebUi = on; break;
             case SettingsField.WebUiCommands: data.WebUiCommands = on; break;
             case SettingsField.WebUiConnectionDetails: data.WebUiConnectionDetails = on; break;
@@ -9173,6 +9193,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmCompactShowSummary => on ? "the summary or the pruned results, then how many messages were kept" : "just the one compact notice",
         SettingsField.AgentSkills => on ? "the skills catalog, load_skill and skill_editor are offered" : "no skills, no project notes",
         SettingsField.GlobalSkills => on ? "every profile's global skills are read too" : "only this profile's skills; the global ones are hidden and left alone",
+        SettingsField.GlobalCommands => on ? "every profile's global commands are read too" : "only this profile's commands; the global ones are hidden and left alone",
         SettingsField.WebUi => on ? "web server enabled" : "web server disabled",   // the user's wording, 2026-10-14
         SettingsField.WebUiCommands => on ? "the page runs the commands it may, and completes them" : "the page sends messages; its dropdown offers the mentions alone",
         SettingsField.WebUiConnectionDetails => on ? "the page's dropdown shows the % and * connections' notes" : "the page's dropdown names the connections alone",

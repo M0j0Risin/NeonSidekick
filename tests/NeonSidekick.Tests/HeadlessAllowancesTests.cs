@@ -114,7 +114,7 @@ public class HeadlessAllowancesTests
         Assert.Equal(SidekickOptions.AllowBlankServer, error);
         Assert.False(HeadlessAllowances.TryParse("shell", entries, out error));
         Assert.Equal(SidekickOptions.AllowUnknown("shell"), error);
-        Assert.Contains("docker, print, ha, advisor, mcp, code, mcp:<server> or code:<language>", error);
+        Assert.Contains("docker, print, ha, advisor, mcp, code, favorites, mcp:<server> or code:<language>", error);
     }
 
     /// <summary><c>--allow code</c> and <c>code:&lt;language&gt;</c> (2026-11-24, the user's choice): every language or one, as the tool's own prefix.</summary>

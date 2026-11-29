@@ -31,6 +31,9 @@ internal sealed unsafe class ContextMenuWindow(IntPtr owner, uint chosenMessage)
     private const int Padding = 4;
     private const int TextIndent = 14;
     private const int MarkRoom = 28;
+
+    // The ✓ column (2026-11-29, the picture favorites): a list with a checkable row indents its labels by this much more.
+    private const int CheckRoom = 16;
     private const int MinWidth = 180;
 
     private static readonly Lock s_classGate = new();
@@ -532,7 +535,14 @@ internal sealed unsafe class ContextMenuWindow(IntPtr owner, uint chosenMessage)
                 }
 
                 SetTextColor(mem, !item.Enabled ? _style.Dim : lit ? _style.HotText : _style.Text);
-                var text = row with { Left = Scale(TextIndent), Right = width - Scale(MarkRoom) };
+                int indent = Indent(items);
+                if (item.Checked == true)
+                {
+                    var check = row with { Left = Scale(TextIndent) - Scale(4), Right = indent };
+                    DrawTextW(mem, "✓", -1, &check, DtLeft | DtVCenter | DtSingleLine | DtNoPrefix);
+                }
+
+                var text = row with { Left = indent, Right = width - Scale(MarkRoom) };
                 DrawTextW(mem, item.Label, -1, &text, DtLeft | DtVCenter | DtSingleLine | DtNoPrefix | DtEndEllipsis);
                 if (item.HasChildren)
                 {
@@ -585,8 +595,11 @@ internal sealed unsafe class ContextMenuWindow(IntPtr owner, uint chosenMessage)
             ReleaseDC(owner, dc);
         }
 
-        return Math.Max(Scale(MinWidth), widest + Scale(TextIndent) + Scale(MarkRoom));
+        return Math.Max(Scale(MinWidth), widest + Indent(items) + Scale(MarkRoom));
     }
+
+    // Where a list's labels start: the indent, and the ✓ column's room when a row of it is checkable.
+    private int Indent(IReadOnlyList<ContextMenuItem> items) => Scale(TextIndent) + (items.Any(i => i.Checkable) ? Scale(CheckRoom) : 0);
 
     private int TextHeight()
     {

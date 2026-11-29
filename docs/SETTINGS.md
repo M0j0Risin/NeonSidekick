@@ -15,12 +15,13 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
+- [Custom commands (`/commands`)](#custom-commands-commands)
 - [System prompt (`/usage`)](#system-prompt-usage)
 
 ## Panes
 
 * `/settings`: the app (Client), the LLM and its servers (Servers), advisors, the gap review, Ralph loop and code audit (Automation), and voice.
-* `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers.
+* `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers. `/commands`: your custom commands.
 * `/usage`: LLM usage statistics (tok/s, time to first token…), what fills the context, and a read-only view of what the model is sent; no settings.
 
 ## App settings (`/settings`)
@@ -992,6 +993,16 @@ Every connected server's tools, as `<server>__<tool>`, with their descriptions; 
 | MCP servers enabled | The master switch: every enabled server starts at launch and its tools are offered. | off |
 | MCP connect timeout (s) | How long a server gets to connect and list its tools (5–300). | 30 |
 | MCP keep in sessions | Keeps the pictures MCP tools return in stored sessions. Off, a line naming each picture is kept instead. | off |
+
+## Custom commands (`/commands`)
+
+Your own `/name` prompts ([Custom commands](COMMANDS.md#custom-commands)) on the Commands tab; the setting on Options.
+
+### Options
+
+| Setting | What it does | Default |
+|---|---|---|
+| Global commands | Reads the home folder's `commands` folder, shared by every profile. Off, this profile sees and writes only its own; `--global` is refused. | on |
 
 ## System prompt (`/usage`)
 
