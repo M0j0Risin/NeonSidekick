@@ -122,7 +122,8 @@ public sealed record SidekickOptions(
 
     /// <summary>
     /// <c>--session &lt;id&gt;|last</c> (2026-11-21, feature idea #44): the headless run carries on that stored session (<see cref="SessionLast"/>
-    /// for <c>last</c>, the row most recently updated). Headless only; a malformed value is a bad argument before any profile loads.
+    /// for <c>last</c>, the row most recently updated). A malformed value is a bad argument before any profile loads. Headless only until
+    /// 2026-11-30 (the user's ask): the full screen restores it too, as a typed <c>/sessions &lt;id&gt;</c> would; only a check mode refuses it.
     /// </summary>
     public long? SessionId { get; init; }
 
@@ -140,7 +141,7 @@ public sealed record SidekickOptions(
 
     public const string QuietNeedsHeadless = "--quiet is for --headless or --prompt runs";
 
-    public const string SessionNeedsHeadless = "--session is for --headless or --prompt runs; at the screen, /sessions restores one";
+    public const string SessionNeedsHeadless = "--session is for the screen, --headless or --prompt runs";
 
     public static string SessionBad(string value) => "--session takes a session id (12 or #12) or last, not \"" + value + "\"";
 
@@ -301,7 +302,7 @@ public sealed record SidekickOptions(
         "  --prompt <text>  one input line, then exit; implies --headless; stdout carries the reply alone; piped stdin joins it as context\n" +
         "  --prompt-file <file>  as --prompt, the whole file one message (never a command)\n" +
         "  --quiet        --headless only: stdout carries only the replies; everything else goes to stderr\n" +
-        "  --session <id>|last  --headless or --prompt only: carry on that stored session (last: the one updated most recently)\n" +
+        "  --session <id>|last  carry on a stored session (last: the one updated most recently); at the screen, as /sessions <id>\n" +
         "  --log <path>   append every diagnostic line (Trace and up) to a file; {ts} in the path becomes the start time (yyyyMMdd-HHmmss)\n" +
         "  --version      print the version and exit\n" +
         "  -h, --help     this text\n" +
@@ -661,7 +662,7 @@ public sealed record SidekickOptions(
         return result.Prompt is not null && result.PromptFile is not null ? result with { Error = PromptConflict }
             : result.AllowList.Count > 0 && !result.Headless ? result with { Error = AllowNeedsHeadless }
             : result.Quiet && !result.Headless ? result with { Error = QuietNeedsHeadless }
-            : result.ResumesSession && !result.Headless ? result with { Error = SessionNeedsHeadless }
+            : result.ResumesSession && result.IsCheck && !result.Headless ? result with { Error = SessionNeedsHeadless }
             : result;
     }
 

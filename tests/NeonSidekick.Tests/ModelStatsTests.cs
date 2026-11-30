@@ -73,20 +73,21 @@ public sealed class ModelStatsTests : IDisposable
         {
             var rows = UsageText.ModelsRows(stats, logging: true, width);
             Assert.All(rows, r => Assert.True(TextCells.Width(r.Text) <= width, r.Text));   // every line fits (#65)
-            int heading = rows.ToList().FindIndex(r => r.Text.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
+            int heading = rows.ToList().FindIndex(r => r.Text.Contains(UsageText.ModelsHeadings[0], StringComparison.Ordinal));
             Assert.Equal(0, heading);   // the caption is the Bench tab's, above its In use rule (2026-11-27)
-            Assert.True(rows[heading + 1].Rule);           // a rule under the heading (2026-11-23)
-            var (longRow, longDim, _) = rows[heading + 2];   // the heading, the rule, then a row a model
+            Assert.StartsWith(" ", rows[heading].Text);   // no Model column word (2026-11-30, the user's ask)
+            Assert.DoesNotContain(rows, r => r.Text.Length > 0 && r.Text.All(c => c == ScreenPane.RuleGlyph));   // no rules (2026-11-30)
+            var (longRow, longDim, _) = rows[heading + 1];   // the heading, then a row a model
             Assert.False(longDim);
             Assert.Contains("50.0", longRow);   // 2000 tokens over 40 s
             Assert.Contains("10%", longRow);    // 5 of 50 calls
             Assert.EndsWith("50.0", longRow);
-            var (gemma, gemmaDim, _) = rows[heading + 3];
+            var (gemma, gemmaDim, _) = rows[heading + 2];
             Assert.StartsWith("gemma ", gemma);
             Assert.True(gemmaDim);
             Assert.EndsWith("—", gemma);        // no speed
-            Assert.True(rows[heading + 4].Rule);           // and one before the notes
-            string notes = string.Join(" ", rows.Skip(heading + 5).Select(r => r.Text));
+            Assert.Equal("", rows[heading + 3].Text);   // one blank line before the notes
+            string notes = string.Join(" ", rows.Skip(heading + 4).Select(r => r.Text));
             Assert.Contains(UsageText.ModelsUntaggedNote, notes);
             Assert.Contains(UsageText.ModelsFewNote, notes);
             int modelWidth = Math.Max(UsageText.ModelsModelMin, width - UsageText.FiguresWidth(stats));
@@ -102,7 +103,7 @@ public sealed class ModelStatsTests : IDisposable
     {
         Assert.Equal([UsageText.ModelsEmpty], UsageText.ModelsRows([], logging: true, 120).Select(r => r.Text));
         Assert.Equal([UsageText.ModelsEmpty, UsageText.ModelsLoggingOff], UsageText.ModelsRows([], logging: false, 120).Select(r => r.Text));
-        Assert.Equal(UsageText.ContextTabIndex, ChatScreen.UsageTab("Models"));   // the Bench tab from 2026-11-27, Context at Models since 2026-11-29
+        Assert.Null(ChatScreen.UsageTab("Models"));   // the Bench tab from 2026-11-27, Context at Models from 2026-11-29, gone since 2026-11-30
         Assert.Equal(UsageText.BenchTabIndex, ChatScreen.UsageTab("bench"));
         Assert.Equal("Qwen…K_XL", UsageText.CutMiddle("Qwen3-Coder-Q4_K_XL", 9));
         Assert.Equal("short", UsageText.CutMiddle("short", 9));
@@ -122,17 +123,17 @@ public sealed class ModelStatsTests : IDisposable
         };
 
         var wide = UsageText.ModelsRows(stats, logging: true, 160);
-        int heading = wide.ToList().FindIndex(r => r.Text.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
-        Assert.Contains("100,000", wide[heading + 2].Text);
-        Assert.Equal(TextCells.Width(wide[heading].Text), TextCells.Width(wide[heading + 2].Text));   // the heading as wide as the row: columns in line
-        Assert.Equal(TextCells.Width(wide[heading].Text), TextCells.Width(wide[heading + 3].Text));
-        Assert.Equal(TextCells.Width(wide[heading].Text), TextCells.Width(wide[heading + 1].Text));   // the rule as wide as the table
+        int heading = wide.ToList().FindIndex(r => r.Text.Contains(UsageText.ModelsHeadings[0], StringComparison.Ordinal));
+        Assert.Contains("100,000", wide[heading + 1].Text);
+        Assert.Equal(TextCells.Width(wide[heading].Text), TextCells.Width(wide[heading + 1].Text));   // the heading as wide as the row: columns in line
+        Assert.Equal(TextCells.Width(wide[heading].Text), TextCells.Width(wide[heading + 2].Text));
+        Assert.Equal(wide.Count, heading + 3);   // no notes, so no blank line at the end (2026-11-30)
         Assert.True(UsageText.FigureWidths(stats)[0] >= "100,000".Length);
 
         var narrow = UsageText.ModelsRows(stats, logging: false, 60);
         Assert.All(narrow, r => Assert.True(TextCells.Width(r.Text) <= 60, r.Text));
-        int narrowHeading = narrow.ToList().FindIndex(r => r.Text.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
-        Assert.StartsWith("qwen3", narrow[narrowHeading + 2].Text);
+        int narrowHeading = narrow.ToList().FindIndex(r => r.Text.Contains(UsageText.ModelsHeadings[0], StringComparison.Ordinal));
+        Assert.StartsWith("qwen3", narrow[narrowHeading + 1].Text);
         Assert.DoesNotContain("tok/s", narrow[narrowHeading].Text);   // dropped from the right
         Assert.Contains("Turns", narrow[narrowHeading].Text);
         Assert.Contains(UsageText.ModelsLoggingOff, string.Join(" ", narrow.Select(r => r.Text)));
@@ -160,8 +161,8 @@ public sealed class ModelStatsTests : IDisposable
         var texts = rows.Select(r => r.Text).ToList();
 
         Assert.DoesNotContain(texts, t => t.StartsWith("/cmd", StringComparison.Ordinal) || t.StartsWith("/advisor", StringComparison.Ordinal));
-        int heading = texts.FindIndex(t => t.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
-        Assert.Equal(["big", "tie-new", "small"], texts.Skip(heading + 2).Take(3).Select(t => t.Split(' ')[0]));
+        int heading = texts.FindIndex(t => t.Contains(UsageText.ModelsHeadings[0], StringComparison.Ordinal));
+        Assert.Equal(["big", "tie-new", "small"], texts.Skip(heading + 1).Take(3).Select(t => t.Split(' ')[0]));
         // No note for them since 2026-11-28 (Item #7 of the /usage cleanup, the user's ask): the docs and help say they're left out.
         Assert.DoesNotContain(texts, t => t.Contains("answered by a command", StringComparison.Ordinal));
     }
@@ -190,6 +191,25 @@ public sealed class ModelStatsTests : IDisposable
 
         Assert.Equal([UsageText.ModelsNoModelTurns], UsageText.ModelsRows(stats, logging: true, 120).Select(r => r.Text));
         Assert.Equal([UsageText.ModelsEmpty], UsageText.ModelsRows([], logging: true, 120).Select(r => r.Text));
+    }
+
+    /// <summary>The model in use marks its row's shown name, by any case, and only that row (2026-11-30, the user's ask); null or an unlisted model marks none.</summary>
+    [Fact]
+    public void TheModelInUse_MarksItsRow_ByAnyCase_AndOnlyIt()
+    {
+        var stats = new List<ModelStat>
+        {
+            new("Qwen3", 300, 9, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+            new("gemma", 30, 2, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+        };
+
+        var rows = UsageText.ModelsRows(stats, logging: true, 120, current: "qwen3");
+        var marked = Assert.Single(rows, r => r.Marked is not null);
+        Assert.Equal("Qwen3", marked.Marked);
+        Assert.StartsWith("Qwen3 ", marked.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120), r => r.Marked is not null);
+        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120, current: "llama"), r => r.Marked is not null);
+        Assert.Single(UsageText.ModelsRows([stats[0]], logging: true, 120, current: "QWEN3"), r => r.Marked is not null);   // marked even alone
     }
 
     /// <summary>The side-turn test (2026-11-23): only what SideTurnModel writes, never a model served under its path.</summary>
@@ -252,6 +272,31 @@ public sealed class ModelStatsTests : IDisposable
         Assert.Equal(["qwen", "qwen"], points.Select(p => p.Model));   // no false model change for the turn before the column
         Assert.Equal((300L, 20.0), (points[1].Context!.Value, points[1].TokensPerSecond!.Value));
         Assert.Equal(TimeSpan.FromMilliseconds(500), points[1].FirstToken);
+    }
+
+    /// <summary>
+    /// A restored session's earlier launches as one usage (2026-11-30, Item #10): its turns summed, one request a turn, the side turn left out,
+    /// a turn with no wait an unknown one, no reasoning reported a null.
+    /// </summary>
+    [Fact]
+    public void EarlierUsageOf_SumsTheTurns_LeavesOutTheSideTurn()
+    {
+        long a = _store.Begin("a", "qwen")!.Value;
+        Best(a, "qwen", output: 100, seconds: 2, firstMs: 500);
+        Best(a, "/advisor ops", output: 50, seconds: 1, firstMs: 300);
+        Best(a, "qwen", output: 300, seconds: 2);   // no wait known
+        Best(a, "qwen", output: 200, seconds: 4, firstMs: 1_500);
+
+        var earlier = ChatScreen.EarlierUsageOf(_store.Load(a)!);
+
+        Assert.Equal(3, earlier.Requests);
+        Assert.Equal(600, earlier.Output);
+        Assert.Equal(3, earlier.Input);
+        Assert.Equal(603, earlier.Total);
+        Assert.Equal(1, earlier.UnknownWaits);
+        Assert.Equal(TimeSpan.FromSeconds(1), earlier.AverageToFirstToken);
+        Assert.Equal(75, earlier.TokensPerSecond!.Value, 3);   // 600 over 8 s
+        Assert.Null(earlier.Reasoning);
     }
 
     /// <summary>A restored speed past the plausible cap reads as none (2026-11-27, the last-3 review's #19), as the store's records leave it out.</summary>

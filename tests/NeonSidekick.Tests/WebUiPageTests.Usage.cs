@@ -16,8 +16,9 @@ public sealed partial class WebUiPageTests
         new WebUsageContext("Context", inUse, percent is null ? null : "4.1k", percent, percent is null ? "unknown" : "configured"),
         [
             new WebUsageSection("Last reply", "", [new WebUsageRow("Total", "1,240"), new WebUsageRow("Speed", "46.0 tok/s")]),
-            new WebUsageSection("This conversation", "", [new WebUsageRow("Total", "12,480")]),
-            new WebUsageSection("Since launch", "", [new WebUsageRow("Total", "29,312"), new WebUsageRow("Botchat", "3 requests · 12,506 in · 250 out")]),
+            new WebUsageSection("This run", "", [new WebUsageRow("Total", "12,480")]),
+            new WebUsageSection("This session", "", [new WebUsageRow("Total", "29,312")]),
+            new WebUsageSection("Side runs", "", [new WebUsageRow("Botchat", "3 requests · 12,506 in · 250 out")]),   // its own section since 2026-11-30
         ],
         null);
 
@@ -47,7 +48,7 @@ public sealed partial class WebUiPageTests
         Assert.Equal("1.2k / 4.1k", await page.TextAsync("document.querySelector('.usage-figures').textContent"));
         Assert.Equal("30%", await page.TextAsync("document.querySelector('.usage-meter-fill').style.width"));
         Assert.False((await page.EvalAsync("document.querySelector('.usage-meter').classList.contains('warn')")).GetBoolean());
-        Assert.Equal(3, (await page.EvalAsync("document.querySelectorAll('.usage-tile').length")).GetInt32());
+        Assert.Equal(4, (await page.EvalAsync("document.querySelectorAll('.usage-tile').length")).GetInt32());
         Assert.Equal("Last reply", await page.TextAsync("document.querySelector('.usage-tile h3').textContent"));
         Assert.True((await page.EvalAsync("(() => { const t = document.querySelectorAll('.usage-tile'); return t[0].getBoundingClientRect().top === t[1].getBoundingClientRect().top; })()")).GetBoolean());   // side by side when wide
     }

@@ -121,10 +121,10 @@ public class UsageContextTests
         Assert.Contains(UsageText.MeterEmpty, meter);
         Assert.Contains(UsageText.LegendFree, lines[1], StringComparison.Ordinal);
         Assert.Equal(UsageText.ContextReference(facts), lines[2].Trim());
-        Assert.Equal("", lines[3].Trim());   // a blank line, then the column headings and their rule (2026-11-29, Item #18), then the rows
-        Assert.StartsWith("  " + UsageText.ContextLabelHeading, lines[4], StringComparison.Ordinal);
-        Assert.StartsWith("  " + ScreenPane.RuleGlyph, lines[5], StringComparison.Ordinal);
-        Assert.StartsWith("  " + UsageText.PromptLabel, lines[6], StringComparison.Ordinal);
+        Assert.Equal("", lines[3].Trim());   // a blank line, then the column headings (no rule, no label heading since 2026-11-30), then the rows
+        Assert.StartsWith(UsageText.ContextTokensHeading, lines[4].TrimStart(), StringComparison.Ordinal);
+        Assert.StartsWith("  " + UsageText.PromptLabel, lines[5], StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Trim().Length > 0 && l.Trim().All(c => c == ScreenPane.RuleGlyph));
         Assert.Contains("Databases", output, StringComparison.Ordinal);
         Assert.Contains(UsageText.GroupShare(4), output, StringComparison.Ordinal);
     }
@@ -432,9 +432,56 @@ public class UsageContextTests
         console.Write(UsageText.ContextTab(wide, 70));
         var lines = console.Output.TrimEnd('\n').Split('\n');
 
-        Assert.Equal(6 + UsageText.ContextRows(wide).Count, lines.Length);   // the headings' two lines since 2026-11-29 (Item #18)
-        Assert.Contains('…', lines[6]);
+        Assert.Equal(5 + UsageText.ContextRows(wide).Count, lines.Length);   // the headings' one line (two 2026-11-29 to 11-30, the rule gone with Item #8)
+        Assert.Contains('…', lines[5]);
         Assert.All(lines, l => Assert.True(NeonSidekick.UI.TextCells.Width(l.TrimEnd()) <= 70, l));
+    }
+
+    private static List<string> ModelCopy(UsageText.ModelsFacts models)
+    {
+        var layout = UsageText.StatisticsLayout(new TokenTally(), Facts(Window), [], Sessions.ModelBests.None, null, 120, models);
+        using var console = new TestConsole();
+        console.Profile.Width = 120;
+        console.Write(layout.Content);
+        var lines = console.Output.Split('\n').Select(l => l.TrimEnd()).ToList();
+        int at = lines.FindIndex(l => l.StartsWith(SectionRule.Lead + " " + UsageText.ModelHeading + " ", StringComparison.Ordinal));
+        return at < 0 ? [] : [.. lines.Skip(at).TakeWhile(l => l.Length > 0)];
+    }
+
+    private static readonly IReadOnlyList<Sessions.ModelStat> TwoModels =
+    [
+        new("qwen", 300, 9, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+        new("gemma", 30, 2, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+        new("/cmd", 3, 1, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
+    ];
+
+    /// <summary>
+    /// Context's one-model copy (2026-11-30, the user's ask and picks): headed Model, the model in use's row alone (by any case), never
+    /// marked; with no saved turns for it the no-turns line; with no model connected no section.
+    /// </summary>
+    [Fact]
+    public void TheModelCopy_ShowsTheModelInUseAlone_OrSaysItHasNoTurns()
+    {
+        var copy = ModelCopy(new(TwoModels, Logging: true, IsPrivate: false, Current: "GEMMA"));
+        Assert.Equal(3, copy.Count);   // the rule, the heading row, the one model
+        Assert.Contains(UsageText.ModelsHeadings[0], copy[1], StringComparison.Ordinal);
+        Assert.StartsWith(new string(' ', SystemPromptSummary.BodyIndent) + "gemma ", copy[2], StringComparison.Ordinal);
+        Assert.DoesNotContain(copy, l => l.Contains("qwen", StringComparison.Ordinal));
+
+        Assert.Contains(ModelCopy(new(TwoModels, true, false, "llama")), l => l.Contains(UsageText.ModelNoTurns("llama"), StringComparison.Ordinal));
+        Assert.Contains(ModelCopy(new(TwoModels, false, false, "llama")), l => l.Contains(UsageText.ModelsLoggingOff, StringComparison.Ordinal));
+        Assert.Contains(ModelCopy(new(TwoModels, true, false, "/cmd")), l => l.Contains(UsageText.ModelNoTurns("/cmd"), StringComparison.Ordinal));
+        Assert.Empty(ModelCopy(new(TwoModels, true, false, null)));
+        Assert.Equal("No saved turns for qwen3 yet.", UsageText.ModelNoTurns("qwen3"));
+    }
+
+    /// <summary>The copy's row carries no accent (2026-11-30, the user's call: with one model there's nothing to pick out).</summary>
+    [Fact]
+    public void TheModelCopy_IsNotMarked()
+    {
+        var layout = UsageText.StatisticsLayout(new TokenTally(), Facts(Window), [], Sessions.ModelBests.None, null, 120, new(TwoModels, true, false, "gemma"));
+        var row = RenderedLines(layout.Content, 120).Single(l => string.Concat(l.Select(s => s.Text)).TrimStart().StartsWith("gemma ", StringComparison.Ordinal));
+        Assert.DoesNotContain(row, s => s.Style.Foreground == Theme.Accent.Foreground && s.Text.Trim().Length > 0);
     }
 
     /// <summary>

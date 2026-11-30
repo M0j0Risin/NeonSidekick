@@ -673,7 +673,10 @@ public sealed class OpenAICompatibleChatClient : IChatClient
     /// <summary>
     /// <paramref name="message"/> as the SDK's assistant message plus <c>reasoning_content</c>: its text as one string
     /// (none when it has only calls), its calls as <c>tool_calls</c> with the arguments' JSON
-    /// (<see cref="Assistant.SerializeArguments"/>), the adapter's own shape for both.
+    /// (<see cref="Assistant.SerializeArguments"/>), the adapter's own shape for both. A message with neither text nor calls (a reply that was
+    /// only thinking) goes out with <c>"content": ""</c> (2026-11-30, the log of a <c>/loop</c> on the embedded model: such a reply went back as
+    /// role and <c>reasoning_content</c> alone, and llama.cpp refused every later request with "Assistant message must contain either
+    /// 'content' or 'tool_calls'!"; it checks the keys, so an empty content counts).
     /// </summary>
     internal static OpenAI.Chat.ChatMessage AssistantWithThinking(ChatMessage message, string thinking)
     {
@@ -683,12 +686,12 @@ public sealed class OpenAICompatibleChatClient : IChatClient
             writer.WriteStartObject();
             writer.WriteString("role"u8, "assistant"u8);
             string text = string.Concat(message.Contents.OfType<TextContent>().Select(t => t.Text));
-            if (text.Length > 0)
+            var calls = message.Contents.OfType<FunctionCallContent>().ToList();
+            if (text.Length > 0 || calls.Count == 0)
             {
                 writer.WriteString("content"u8, text);
             }
 
-            var calls = message.Contents.OfType<FunctionCallContent>().ToList();
             if (calls.Count > 0)
             {
                 writer.WriteStartArray("tool_calls"u8);

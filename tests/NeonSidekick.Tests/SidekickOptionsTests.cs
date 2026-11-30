@@ -160,7 +160,15 @@ public class SidekickOptionsTests
         Assert.Equal("--prompt --quiet", o.Describe()!.Split("--allow mcp ")[^1]);   // the prompt's text never logged
         Assert.Equal(SidekickOptions.PromptConflict, SidekickOptions.Parse(["--prompt", "a", "--prompt-file", "b.md"]).Error);
         Assert.Equal(SidekickOptions.QuietNeedsHeadless, SidekickOptions.Parse(["--quiet"]).Error);
-        Assert.Equal(SidekickOptions.SessionNeedsHeadless, SidekickOptions.Parse(["--session", "3"]).Error);
+        // --session at the screen since 2026-11-30 (the user's ask); a check mode still refuses it.
+        var atScreen = SidekickOptions.Parse(["--session", "3"]);
+        Assert.Null(atScreen.Error);
+        Assert.Equal(3, atScreen.SessionId);
+        Assert.False(atScreen.Headless);
+        Assert.True(SidekickOptions.Parse(["--session", "last"]) is { Error: null, SessionLast: true });
+        Assert.Equal(SidekickOptions.SessionNeedsHeadless, SidekickOptions.Parse(["--smoke", "--session", "3"]).Error);
+        Assert.Equal(SidekickOptions.SessionNeedsHeadless, SidekickOptions.Parse(["--audio-check", "--session", "last"]).Error);
+        Assert.Null(SidekickOptions.Parse(["--headless", "--smoke", "--session", "3"]).Error);
         Assert.Equal("--prompt needs a value", SidekickOptions.Parse(["--prompt"]).Error);
         Assert.False(SidekickOptions.Parse(["--headless", "--quiet"]).Prompt is not null);
     }

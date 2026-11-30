@@ -141,11 +141,6 @@ public static partial class UsageText
     public const string KeyCompact = "Enter = compact";
     public const string KeyChoose = "Enter = choose";
 
-    /// <summary>A prune row's keys (2026-11-29, Item #31): Enter and Space, Space's words left out where a reply refuses it.</summary>
-    private static string PruneKeys(ContextRow row, bool replyRunning) => SpaceFor(row, replyRunning) == ContextSpace.Prune ? KeyPrune : KeyPruneEnter;
-
-    public const string KeyPruneEnter = "Enter = prune";
-
     /// <summary>The collapse-all key's hint part (2026-11-28), shown while something is open and the whole hint still fits.</summary>
     public static readonly string KeyCollapseAll = FolderText.CollapseAllKey + " = collapse all";
 
@@ -163,9 +158,15 @@ public static partial class UsageText
     {
         ArgumentNullException.ThrowIfNull(row);
         var parts = new List<string>(3);
-        if (SpaceSwitches(SpaceFor(row, replyRunning)))
+        var space = SpaceFor(row, replyRunning);
+        if (SpaceSwitches(space))
         {
             parts.Add(KeySwitch);
+        }
+        else if (space == ContextSpace.Prune)
+        {
+            // Space alone prunes since 2026-11-30 (the user's ask), Enter opening by tool; its words go where a reply refuses it.
+            parts.Add(KeyPrune);
         }
 
         // A group, the System prompt and the Off row by whether they open (2026-11-29, the review's #5): what Enter checks.
@@ -180,8 +181,8 @@ public static partial class UsageText
             ContextRowKind.History => row.Expandable ? row.Expanded ? KeyCollapse : KeyExpand : KeyCompact,
             ContextRowKind.HistoryAction => KeyCompact,
             ContextRowKind.HistoryPart when row.Part is HistoryPartKind.Turns => row.Expanded ? KeyCollapse : KeyExpand,
-            ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults => PruneKeys(row, replyRunning),
-            ContextRowKind.HistoryTool => PruneKeys(row, replyRunning),
+            ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
+            ContextRowKind.HistoryTool => KeyCollapse,
             ContextRowKind.HistoryTurn => row.RewindBack is null ? null : KeyRewind,
             ContextRowKind.Thinking => KeyChoose,
             _ => null,

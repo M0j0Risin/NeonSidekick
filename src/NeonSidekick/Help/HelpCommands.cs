@@ -200,7 +200,7 @@ public static class HelpCommands
         ]),
         new("/exit",
         [
-            new("/exit", "Exit the app."),
+            new("/exit", "Exit the app. When the conversation is saved, it prints the command that carries it on."),
         ]),
         new("/expand",
         [
@@ -280,7 +280,7 @@ public static class HelpCommands
         ]),
         new("/learn",
         [
-            new("/learn [<note>]", "Write or improve a skill in the background from the last turn, a note steering what to keep; under *Reflection writes* `update-only` it only improves an existing skill. Needs *Agent skills* and *LLM offer tools* on."),
+            new("/learn [<note>]", "Write or improve a skill in the background from the last turn (Ctrl+Alt+L), a note steering what to keep; under *Reflection writes* `update-only` it only improves an existing skill. Needs *Agent skills* and *LLM offer tools* on."),
             new("/learn sessions [<n>|<search>]", "Do the same from stored sessions: the newest 5, the newest n (1–20), or those a search finds."),
         ]),
         new("/log",
@@ -636,10 +636,9 @@ public static class HelpCommands
         ]),
         new("/usage",
         [
-            new("/usage", "Open the Context tab: what fills the window, with Space and Enter on its rows, then each model across the saved sessions, the replies' trend, the token table, records and the side runs (skill learning, compaction, the reviewer, suggestions, skill drafts, `/claude`, and the bots and advisors by name, model and reasoning); a `~` marks an estimate (*LLM reasoning estimate*). Its Bench tab shows each model's results, and its Automata tab holds the prompt, the tools, the skills, the memory and the project notes; `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
-            new("/usage context", "Open the same tab as `/usage`: what fills the context window (the system prompt, each tool group, the history, pictures and thinking), each row's share of it. Enter on a group lists its tools under it, Space switches one; the groups switched off sit under one Off row. Space on Thinking switches *LLM preserve thinking*, Enter opens its page. Enter on the system prompt lists its sections, on Skills each skill's share (Space turns one off or on), and on a skill with files what loading it and reading each file would cost. Enter on History opens its parts: compact, the messages, tool calls and results (by tool; Enter or Space prunes), and each turn (Enter rewinds to it)."),
-            new("/usage models", "Open the Context tab at Models: each model's turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed, from the saved sessions. Turns a command answered (`/cmd`, `/advisor`, `/claude`) are left out."),
-            new("/usage bench", "Open it on the Bench tab: each model's latest `/bench` verdict per test at each reasoning level, your setup in the accent color, the recent runs, and the session database: its size, how much is measured, turns a week and the biggest sessions (Enter restores one)."),
+            new("/usage", "Open the Context tab: what fills the window, with Space and Enter on its rows, then the model in use across the saved sessions, the replies' trend, the token table, records and the side runs (skill learning, compaction, the reviewer, suggestions, skill drafts, `/claude`, and the bots and advisors by name, model and reasoning); a `~` marks an estimate (*LLM reasoning estimate*). Its Bench tab shows each model's results, and its Automata tab holds the prompt, the tools, the skills, the memory and the project notes; `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
+            new("/usage context", "Open the same tab as `/usage`: what fills the context window (the system prompt, each tool group, the history, pictures and thinking), each row's share of it. Enter on a group lists its tools under it, Space switches one; the groups switched off sit under one Off row. Space on Thinking switches *LLM preserve thinking*, Enter opens its page. Enter on the system prompt lists its sections, on Skills each skill's share (Space turns one off or on), and on a skill with files what loading it and reading each file would cost. Enter on History opens its parts: compact, the messages, tool calls and results (each opens by tool; Space prunes what the row counts: a tool's results or its long arguments, or every tool's, in the older turns), and each turn (Enter rewinds to it)."),
+            new("/usage bench", "Open it on the Bench tab: each model across the saved sessions (turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed; turns a command answered are left out), each model's latest `/bench` verdict per test at each reasoning level, your setup in the accent color, the recent runs, and the session database: its size, how much is measured, turns a week and the biggest sessions (Enter restores one)."),
             new("/usage sysprompt [conversation] [to=<path>]", "Write the system message and every tool offered to `neon-sysprompt-<timestamp>.md` in the working folder, or at `to=` (a file or a folder in it), never over a file. With `conversation`, this conversation's messages too (pictures as placeholders): mind it before a commit."),
             new("/usage automata|prompt|tools|skills|memory|project", "Open it on the Automata tab, on that sub-tab (Prompt for `automata`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/project-init` drafts one). Prompt and Project are rendered as Markdown; `s` shows the exact text sent."),
         ]),

@@ -1798,6 +1798,28 @@ public class ConversationCompactorTests
         Assert.Equal(ConversationCompactor.Estimate(messages, messages.Count).ToolResultChars, byTool.Sum(t => t.Chars));
     }
 
+    /// <summary>Tool calls by tool (2026-11-30): each call's name and arguments as the estimate counts them, largest first, ties by name.</summary>
+    [Fact]
+    public void CallsByTool_SumsPerName_AsTheEstimateCounts_LargestFirst_TiesByName()
+    {
+        static ChatMessage CallWith(string id, string name, string arg) =>
+            new(ChatRole.Assistant, [new FunctionCallContent(id, name, new Dictionary<string, object?> { ["path"] = arg })]);
+        List<ChatMessage> messages =
+        [
+            User("one"),
+            CallWith("a", "read_file", Long(10)), Result("a", "ok"),
+            CallWith("b", "web_fetch", Long(200)), Result("b", "ok"),
+            CallWith("c", "read_file", Long(20)), Result("c", "ok"),
+            Call("d", "zz_tie"), Call("e", "aa_tie"),
+        ];
+
+        var byTool = ConversationCompactor.CallsByTool(messages);
+
+        Assert.Equal(["web_fetch", "read_file", "aa_tie", "zz_tie"], byTool.Select(t => t.Tool));
+        Assert.Equal(2, byTool[1].Calls);
+        Assert.Equal(ConversationCompactor.Estimate(messages, messages.Count).ToolCallChars, byTool.Sum(t => t.Chars));
+    }
+
     /// <summary>The dry run and the real prune over the same history (one test over both, so they can't drift).</summary>
     [Fact]
     public async Task PruneFrees_IsWhatAPruneTakesOff_AndZeroExactlyWhenItWouldChangeNothing()
@@ -1814,5 +1836,150 @@ public class ConversationCompactorTests
         Assert.Equal(0, ConversationCompactor.PruneFrees(ThreeTurns(), keepRecent: 2, protectSkills: true));   // the older turn holds no long result
         var (_, unchanged, tally2) = Build(ThreeTurns());
         Assert.Null(await ConversationCompactor.RunAsync(unchanged, tally2, CompactMode.Prune, keepRecent: 2, focus: null, CancellationToken.None));
+    }
+
+    // ── Scoped prunes (2026-11-30, Item #9: each /usage row's Space prunes what it counts) ──
+
+    /// <summary>
+    /// Two older turns and a recent one: a <c>run_command</c> and a <c>web_fetch</c> with long results and long arguments, thinking, a
+    /// superseded plan copy, a protected skill and a result with no call; the last turn <c>run_command</c> again.
+    /// </summary>
+    private static List<ChatMessage> ScopedTurns() =>
+    [
+        User("one"),
+        CallWith("r1", "run_command", ("command", Long(2_500))), Result("r1", Long(600)),
+        CallWith("w1", "web_fetch", ("url", Long(2_600))), Result("w1", Long(700)),
+        Present("p1", Long(3_000)), Result("p1", "saved"),
+        Call("s1", "load_skill"), SkillResult("s1", Long(800)),
+        Result("orphan", Long(900)),
+        new(ChatRole.Assistant, [new TextReasoningContent("thinking it over"), new TextContent("reply one")]),
+        User("two"),
+        Present("p2", Long(3_100)), Result("p2", "saved"),
+        Assistant("reply two"),
+        User("three"),
+        CallWith("r2", "run_command", ("command", Long(2_500))), Result("r2", Long(600)),
+        Assistant("reply three"),
+    ];
+
+    private static FunctionCallContent CallOf(IEnumerable<ChatMessage> messages, string callId) =>
+        messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Single(c => c.CallId == callId);
+
+    private static string ResultIn(IEnumerable<ChatMessage> messages, string callId) =>
+        (string)messages.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Single(r => r.CallId == callId).Result!;
+
+    private static List<ChatMessage> Scoped(PruneScope scope, bool protectSkills = true)
+    {
+        var plan = ConversationCompactor.Split(ScopedTurns(), keepRecent: 1);
+        return ConversationCompactor.PruneScoped(plan, scope, protectSkills).Messages;
+    }
+
+    [Fact]
+    public void PruneScoped_OneToolsResults_StubsThoseAlone()
+    {
+        var after = Scoped(new PruneScope(PruneTarget.Results, "run_command"));
+
+        Assert.Equal(ConversationCompactor.PrunedStub(600), ResultIn(after, "r1"));
+        Assert.Equal(Long(700), ResultIn(after, "w1"));                                       // another tool's result
+        Assert.Equal(Long(900), ResultIn(after, "orphan"));
+        Assert.Equal(Long(2_500), CallOf(after, "r1").Arguments!["command"]);                // its arguments
+        Assert.Equal(Long(600), ResultIn(after, "r2"));                                       // the recent turn
+        Assert.Contains(after, m => m.Contents.OfType<TextReasoningContent>().Any());         // thinking kept
+        Assert.Equal(Long(3_000), CallOf(after, "p1").Arguments!["markdown"]);               // no plan step
+    }
+
+    [Fact]
+    public void PruneScoped_OneToolsArguments_StubsThoseAlone()
+    {
+        var after = Scoped(new PruneScope(PruneTarget.Arguments, "web_fetch"));
+
+        Assert.Equal(ConversationCompactor.PrunedArgumentStub(2_600), CallOf(after, "w1").Arguments!["url"]);
+        Assert.Equal(Long(2_500), CallOf(after, "r1").Arguments!["command"]);
+        Assert.Equal(Long(700), ResultIn(after, "w1"));                                       // its results
+        Assert.Equal(Long(2_500), CallOf(after, "r2").Arguments!["command"]);                // the recent turn
+        Assert.Contains(after, m => m.Contents.OfType<TextReasoningContent>().Any());
+    }
+
+    [Fact]
+    public void PruneScoped_EveryTool_TakesItsTargetOfEach_AndNothingElse()
+    {
+        var results = Scoped(new PruneScope(PruneTarget.Results, null));
+        Assert.Equal(ConversationCompactor.PrunedStub(600), ResultIn(results, "r1"));
+        Assert.Equal(ConversationCompactor.PrunedStub(700), ResultIn(results, "w1"));
+        Assert.Equal(ConversationCompactor.PrunedStub(900), ResultIn(results, "orphan"));
+        Assert.Equal(Long(800), ResultIn(results, "s1"));                                     // a protected skill
+        Assert.Equal(Long(2_500), CallOf(results, "r1").Arguments!["command"]);
+        Assert.Contains(results, m => m.Contents.OfType<TextReasoningContent>().Any());
+
+        var arguments = Scoped(new PruneScope(PruneTarget.Arguments, null));
+        Assert.Equal(ConversationCompactor.PrunedArgumentStub(2_500), CallOf(arguments, "r1").Arguments!["command"]);
+        Assert.Equal(ConversationCompactor.PrunedArgumentStub(2_600), CallOf(arguments, "w1").Arguments!["url"]);
+        Assert.Equal(Long(600), ResultIn(arguments, "r1"));
+        Assert.Equal(Long(3_000), CallOf(arguments, "p1").Arguments!["markdown"]);           // KeepsArguments: the plan step's, not this one's
+    }
+
+    [Fact]
+    public void PruneScoped_NoCall_TakesTheResultsWithNoCall()
+    {
+        var after = Scoped(new PruneScope(PruneTarget.Results, ""));
+
+        Assert.Equal(ConversationCompactor.PrunedStub(900), ResultIn(after, "orphan"));
+        Assert.Equal(Long(600), ResultIn(after, "r1"));
+        Assert.Equal(Long(800), ResultIn(after, "s1"));
+    }
+
+    [Fact]
+    public void PruneScoped_AnUnprotectedSkill_IsTaken()
+    {
+        var after = Scoped(new PruneScope(PruneTarget.Results, "load_skill"), protectSkills: false);
+
+        Assert.Equal(ConversationCompactor.PrunedStub(800), ResultIn(after, "s1"));
+        Assert.Equal(Long(600), ResultIn(after, "r1"));
+    }
+
+    [Fact]
+    public void TakesSupersededPlans_OnlyForEveryToolsArguments_OrPresentPlans()
+    {
+        Assert.True(ConversationCompactor.TakesSupersededPlans(new PruneScope(PruneTarget.Arguments, null)));
+        Assert.True(ConversationCompactor.TakesSupersededPlans(new PruneScope(PruneTarget.Arguments, NeonSidekick.Llm.Tools.PresentPlanTool.ToolName)));
+        Assert.False(ConversationCompactor.TakesSupersededPlans(new PruneScope(PruneTarget.Arguments, "web_fetch")));
+        Assert.False(ConversationCompactor.TakesSupersededPlans(new PruneScope(PruneTarget.Results, null)));
+        Assert.False(ConversationCompactor.TakesSupersededPlans(new PruneScope(PruneTarget.Results, NeonSidekick.Llm.Tools.PresentPlanTool.ToolName)));
+    }
+
+    [Fact]
+    public void PruneKeptSkills_IsTrue_WhenAProtectedSkillIsInTheScope()
+    {
+        var messages = ScopedTurns();
+        Assert.True(ConversationCompactor.PruneKeptSkills(messages, 1, new PruneScope(PruneTarget.Results, "load_skill")));
+        Assert.True(ConversationCompactor.PruneKeptSkills(messages, 1, new PruneScope(PruneTarget.Results, null)));
+        Assert.False(ConversationCompactor.PruneKeptSkills(messages, 1, new PruneScope(PruneTarget.Results, "run_command")));
+        Assert.False(ConversationCompactor.PruneKeptSkills(messages, 1, new PruneScope(PruneTarget.Arguments, null)));
+        Assert.False(ConversationCompactor.PruneKeptSkills(messages, 3, new PruneScope(PruneTarget.Results, "load_skill")));   // no older turn
+    }
+
+    /// <summary>The dry run and the real scoped prune agree, the plan copies taken only by the arguments scope; a scope with nothing frees 0 and runs nothing.</summary>
+    [Fact]
+    public async Task PruneFrees_WithAScope_IsWhatTheScopedRunTakesOff()
+    {
+        foreach (var scope in new PruneScope[] { new(PruneTarget.Results, "run_command"), new(PruneTarget.Arguments, null), new(PruneTarget.Arguments, "web_fetch") })
+        {
+            var messages = ScopedTurns();
+            long freed = ConversationCompactor.PruneFrees(messages, keepRecent: 1, protectSkills: true, scope);
+            long before = ConversationCompactor.Estimate(messages, int.MaxValue).Total;
+            var (_, assistant, tally) = Build(messages);
+
+            Assert.NotNull(await ConversationCompactor.RunAsync(assistant, tally, CompactMode.Summary, keepRecent: 1, focus: null, CancellationToken.None, scope: scope));
+
+            Assert.True(freed > 0, scope.ToString());
+            Assert.Equal(before - ConversationCompactor.Estimate(assistant.History.Messages, int.MaxValue).Total, freed);
+            bool plans = scope.Tool is null;
+            Assert.Equal(plans, CallOf(assistant.History.Messages, "p1").Arguments!["markdown"] as string != Long(3_000));
+            Assert.Contains(assistant.History.Messages, m => m.Contents.OfType<TextReasoningContent>().Any());   // a scope never drops thinking
+        }
+
+        var none = new PruneScope(PruneTarget.Results, "read_file");
+        Assert.Equal(0, ConversationCompactor.PruneFrees(ScopedTurns(), keepRecent: 1, protectSkills: true, none));
+        var (_, unchanged, tally2) = Build(ScopedTurns());
+        Assert.Null(await ConversationCompactor.RunAsync(unchanged, tally2, CompactMode.Prune, keepRecent: 1, focus: null, CancellationToken.None, scope: none));
     }
 }

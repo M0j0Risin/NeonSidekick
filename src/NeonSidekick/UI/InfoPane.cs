@@ -845,12 +845,9 @@ public sealed class InfoPane
     /// A host's reopen of the same pane (2026-11-29, the review of 48472034's #57: /usage after a jump): each group keeps the sub-tab it
     /// last showed, when the groups' sub-tab counts are the last show's; else, and on every fresh show, each starts on its first.
     /// </param>
-    /// <param name="scrollTo">
-    /// The line the first draw scrolls to, as a <see cref="InfoStopResult.ShowTab"/>'s (2026-11-29: <c>/usage models</c> opens Context at its
-    /// Models rule); the cursor isn't pulled back to its seeded stop then. Null opens at the top.
-    /// </param>
-    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false,
-        string? scrollTo = null)
+    /// <remarks>A <c>scrollTo</c> parameter (2026-11-29, <c>/usage models</c> opening Context at its Models rule) went with the word on
+    /// 2026-11-30; a <see cref="InfoStopResult.ShowTab"/>'s scroll still goes through <see cref="_scrollTo"/>.</remarks>
+    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -882,7 +879,7 @@ public sealed class InfoPane
         // A status kept since the last visit shows at this one's open (2026-11-28: a failed bench delete's error, written with the pane closed
         // for its question); every visit clears its own at its end, so nothing older carries over.
         _jumpTab = -1;
-        _scrollTo = scrollTo;
+        _scrollTo = null;
         _visitLabel = label;
         _visitTabs = tabs;
         _visitActive = active;

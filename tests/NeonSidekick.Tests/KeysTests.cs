@@ -260,7 +260,7 @@ public class KeysTests
         Assert.Equal("/sessions", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.E)));   // from later on 2026-10-03 until 2026-10-18, again since 2026-11-29
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions here from 2026-10-18 until 2026-11-08 (plain Ctrl+Y until 2026-11-29)
         Assert.Equal("/tools shell allowed", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.T)));   // /tools until 2026-10-18
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.L)));   // /tools shell allowed until 2026-10-18
+        Assert.Equal("/learn", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.L)));   // /tools shell allowed until 2026-10-18, free then, /learn since 2026-11-30
     }
 
     [Theory]
@@ -354,13 +354,16 @@ public class KeysTests
     [Fact]
     public void IsLearnCancel_IsPlainCtrlL_AndNeverAShortcutLine()
     {
-        // 2026-10-04 (the user's ask): the test factory's '\0' and the console's FF count; Ctrl+Alt+L (the allowed-commands list until 2026-10-18, free since), Shift, and a
-        // typed L (Spectre's test input marks a capital with Control) do not. A chord with no command: never a ShortcutLine.
+        // 2026-10-04 (the user's ask): the test factory's '\0' and the console's FF count; Ctrl+Alt+L (the allowed-commands list until 2026-10-18,
+        // /learn since 2026-11-30), Shift, and a typed L (Spectre's test input marks a capital with Control) do not. A chord with no command: never a ShortcutLine.
         Assert.True(Keys.IsLearnCancel(Keys.CtrlL));
         Assert.True(Keys.IsLearnCancel(Keys.Ctrl(ConsoleKey.L)));
         Assert.Null(Keys.ShortcutLine(Keys.CtrlL));
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.L)));
+        Assert.Equal("/learn", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.L)));
         Assert.False(Keys.IsLearnCancel(Keys.CtrlAlt(ConsoleKey.L)));
+        // The console's FF form starts it too; an AltGr ł (Control and Alt with a character) stays the character (2026-11-30).
+        Assert.Equal("/learn", Keys.ShortcutLine(new ConsoleKeyInfo('\x0c', ConsoleKey.L, shift: false, alt: true, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('ł', ConsoleKey.L, shift: false, alt: true, control: true)));
         Assert.False(Keys.IsLearnCancel(new ConsoleKeyInfo('\x0c', ConsoleKey.L, shift: true, alt: false, control: true)));
         Assert.False(Keys.IsLearnCancel(new ConsoleKeyInfo('L', ConsoleKey.L, shift: true, alt: false, control: true)));
         Assert.False(Keys.IsLearnCancel(new ConsoleKeyInfo('l', ConsoleKey.L, shift: false, alt: false, control: false)));

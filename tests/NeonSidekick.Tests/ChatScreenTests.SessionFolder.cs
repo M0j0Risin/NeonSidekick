@@ -161,11 +161,14 @@ public partial class ChatScreenTests
     }
 }
 
-/// <summary><c>/usage models</c> with no pane (2026-11-21, feature idea #7): the model rows, never the Statistics figures.</summary>
+/// <summary>
+/// <c>/usage bench</c> with no pane prints the Models table first (2026-11-30, the user's ask; <c>/usage models</c> printed it alone from
+/// 2026-11-21 until the word went).
+/// </summary>
 public partial class ChatScreenTests
 {
     [Fact]
-    public async Task UsageModels_WithoutThePane_PrintsTheModelRows()
+    public async Task UsageBench_WithoutThePane_PrintsTheModelRowsFirst()
     {
         _settings.Update(d => d.TtsOutput = false);
         using (var store = OpenSessions())
@@ -174,16 +177,17 @@ public partial class ChatScreenTests
             store.AppendTurn(id, "q", "r", 2, [], [], 0, 3, 40, false, model: "qwen3-scorecard");
         }
 
-        PushLine("/usage models");
+        PushLine("/usage bench");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains(SectionRule.Lead + " " + UsageText.ModelsHeading, output);   // the Models section alone (2026-11-29)
-        Assert.Contains(UsageText.ModelsModelHeading, output);
+        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, StringComparison.Ordinal);
+        Assert.True(models >= 0, "the Models section");
+        Assert.Contains("Turns", output);
         Assert.Contains("qwen3-scorecard", output);
         Assert.DoesNotContain(UsageText.NothingCounted, output);
-        Assert.DoesNotContain(UsageText.BenchTestsHeading, output);   // not the Bench tab any more
+        Assert.True(output.IndexOf(UsageText.BenchTestsHeading, StringComparison.Ordinal) > models, "Models above Tests");
     }
 }
 

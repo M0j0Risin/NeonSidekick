@@ -327,20 +327,43 @@ public static partial class ConversationCompactor
     }
 
     /// <summary>
+    /// The tool calls by tool (2026-11-30, the user's pick: Tool calls opens by tool, as Tool results does): each call's name plus its
+    /// serialized arguments, as <see cref="Estimate"/> counts them, summed per name, largest first (ties by name). Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Tool, int Calls, long Chars)> CallsByTool(IReadOnlyList<ChatMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var sums = new Dictionary<string, (int Calls, long Chars)>(StringComparer.Ordinal);
+        foreach (var message in messages)
+        {
+            foreach (var call in message.Contents.OfType<FunctionCallContent>())
+            {
+                long chars = call.Name.Length + Assistant.SerializeArguments(call.Arguments).Length;
+                var (count, sum) = sums.TryGetValue(call.Name, out var seen) ? seen : (0, 0L);
+                sums[call.Name] = (count + 1, sum + chars);
+            }
+        }
+
+        return [.. sums.Select(s => (s.Key, s.Value.Calls, s.Value.Chars)).OrderByDescending(s => s.Item3).ThenBy(s => s.Key, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
     /// What a <c>/compact</c> as <see cref="CompactMode.Prune"/> would free now (2026-11-29, <c>/usage</c>' prune rows): the estimate, thinking
     /// left out, less the estimate after the prune's own shaping (the superseded plan copies stubbed, then the older turns' bulky results,
     /// arguments, pictures and thinking), as <see cref="RunAsync"/> does it by hand (no recent prune); 0 exactly when it would change nothing.
-    /// Pure: the history isn't touched.
+    /// Pure: the history isn't touched. With a <paramref name="scope"/> (2026-11-30, the user's ask: each <c>/usage</c> row's Space prunes
+    /// what the row counts) the older turns go through <see cref="PruneScoped"/> instead, and the superseded plans only where
+    /// <see cref="TakesSupersededPlans"/> says.
     /// </summary>
-    public static long PruneFrees(IReadOnlyList<ChatMessage> messages, int keepRecent, bool protectSkills)
+    public static long PruneFrees(IReadOnlyList<ChatMessage> messages, int keepRecent, bool protectSkills, PruneScope? scope = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        var (current, count, arguments) = StubSupersededPlans(messages, []);
+        var (current, count, arguments) = scope is null || TakesSupersededPlans(scope) ? StubSupersededPlans(messages, []) : ([.. messages], 0, 0);
         var plan = Split(current, keepRecent);
         List<ChatMessage> after;
         if (plan.HasOlderTurns)
         {
-            var (older, olderCount, olderArguments, _) = PruneOlderTurns(plan, protectSkills);
+            var (older, olderCount, olderArguments, _) = scope is null ? PruneOlderTurns(plan, protectSkills) : PruneScoped(plan, scope, protectSkills);
             after = older;
             count += olderCount;
             arguments += olderArguments;
@@ -614,6 +637,72 @@ public static partial class ConversationCompactor
     }
 
     /// <summary>
+    /// <see cref="PruneOlderTurns"/> held to one <paramref name="scope"/> (2026-11-30, the user's ask: Space on a <c>/usage</c> › Context row
+    /// under History prunes what that row counts): only the older turns' tool results (<see cref="PruneTarget.Results"/>) or long call
+    /// arguments (<see cref="PruneTarget.Arguments"/>), of one tool or of every tool, by the same rules (the thresholds, the opening calls,
+    /// a protected skill, <see cref="KeepsArguments"/>). Pictures, thinking and the other target are copied as they are. The recent turns
+    /// stay whole.
+    /// </summary>
+    public static (List<ChatMessage> Messages, int Pruned, int Arguments, List<PrunedEntry> Entries) PruneScoped(Plan plan, PruneScope scope, bool protectSkills)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(scope);
+        var entries = new List<PrunedEntry>();
+        var messages = new List<ChatMessage>(plan.Older.Count + plan.Recent.Count);
+        var (pruned, arguments) = Stub(plan.Older, 0, plan.Older.Count, messages, protectSkills, entries, CallNames(plan.Older), scope: scope);
+        messages.AddRange(plan.Recent);
+        return (messages, pruned, arguments, entries);
+    }
+
+    /// <summary>
+    /// Whether a scoped prune takes the superseded plan copies first (2026-11-30): the arguments of every tool, or of <c>present_plan</c>,
+    /// since those copies are long arguments; no other scope touches them.
+    /// </summary>
+    public static bool TakesSupersededPlans(PruneScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        return scope.Target == PruneTarget.Arguments && (scope.Tool is null || KeepsArguments.Contains(scope.Tool, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Whether the older turns hold a result in <paramref name="scope"/> over <see cref="PruneThreshold"/> that is a loaded skill's
+    /// (2026-11-30): what <c>/usage</c>' prune says instead of "nothing to prune" when <c>Skill compact mode</c> protects them and the scope
+    /// frees nothing. Pure.
+    /// </summary>
+    public static bool PruneKeptSkills(IReadOnlyList<ChatMessage> messages, int keepRecent, PruneScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(scope);
+        if (scope.Target != PruneTarget.Results)
+        {
+            return false;
+        }
+
+        var plan = Split(messages, keepRecent);
+        if (!plan.HasOlderTurns)
+        {
+            return false;
+        }
+
+        var names = CallNames(plan.Older);
+        return plan.Older.Where(m => m.Role == ChatRole.Tool).SelectMany(m => m.Contents).OfType<FunctionResultContent>().Any(result =>
+            result.Result is string { Length: > PruneThreshold } && !Assistant.IsOpeningCallId(result.CallId)
+            && ConversationHistory.IsSkillResult(result) && InScope(scope, names, result.CallId));
+    }
+
+    /// <summary>Whether the result of <paramref name="callId"/> is <paramref name="scope"/>'s tool's: any with no tool named, <c>""</c> a result with no call.</summary>
+    private static bool InScope(PruneScope scope, IReadOnlyDictionary<string, string>? names, string? callId)
+    {
+        if (scope.Tool is null)
+        {
+            return true;
+        }
+
+        string tool = callId is not null && names is not null && names.TryGetValue(callId, out string? name) ? name : "";
+        return string.Equals(tool, scope.Tool, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The list with the last turn's older tool results stubbed the way <see cref="PruneOlderTurns"/> stubs
     /// the older turns': every tool result and carrier from the last user message up to — not
     /// including — the last <see cref="ChatRole.Tool"/> message and what follows it, which are the
@@ -699,14 +788,22 @@ public static partial class ConversationCompactor
     /// With <paramref name="dropThinking"/> an assistant message goes without its <see cref="TextReasoningContent"/>, not counted.
     /// With <paramref name="userPictures"/> (the older turns' prune, 2026-10-03) a user message's own pictures go too, each
     /// <see cref="PictureBudget.LeftOut"/>, counted; never in the turn in flight, whose pictures the user just gave.
+    /// With a <paramref name="scope"/> (<see cref="PruneScoped"/>, 2026-11-30) only its target is stubbed, of its tool alone when it names
+    /// one; carriers and the rest are copied as they are.
     /// </summary>
-    private static (int Results, int Arguments) Stub(IReadOnlyList<ChatMessage> messages, int from, int to, List<ChatMessage> into, bool protectSkills, List<PrunedEntry>? entries, IReadOnlyDictionary<string, string>? names, bool dropThinking = false, bool userPictures = false, int keepCallsFrom = int.MaxValue)
+    private static (int Results, int Arguments) Stub(IReadOnlyList<ChatMessage> messages, int from, int to, List<ChatMessage> into, bool protectSkills, List<PrunedEntry>? entries, IReadOnlyDictionary<string, string>? names, bool dropThinking = false, bool userPictures = false, int keepCallsFrom = int.MaxValue, PruneScope? scope = null)
     {
         int pruned = 0;
         int arguments = 0;
         for (int index = from; index < to; index++)
         {
             var message = messages[index];
+            if (scope is not null && message.Role != ChatRole.Tool && (message.Role != ChatRole.Assistant || scope.Target != PruneTarget.Arguments))
+            {
+                into.Add(message);
+                continue;
+            }
+
             if (ConversationHistory.IsImageCarrier(message))
             {
                 int pictures = message.Contents.Count(c => c is DataContent);
@@ -746,7 +843,7 @@ public static partial class ConversationCompactor
                     contents = contents.Where(c => c is not TextReasoningContent).ToList();
                 }
 
-                var stubbed = index < keepCallsFrom ? StubArguments(contents, entries, ref arguments) : null;
+                var stubbed = index < keepCallsFrom ? StubArguments(contents, entries, ref arguments, only: scope?.Tool) : null;
                 if (thinking || stubbed is not null)
                 {
                     var kept = message.Clone();
@@ -762,7 +859,7 @@ public static partial class ConversationCompactor
                 }
             }
 
-            if (message.Role != ChatRole.Tool)
+            if (message.Role != ChatRole.Tool || scope is { Target: not PruneTarget.Results })
             {
                 into.Add(message);
                 continue;
@@ -773,7 +870,8 @@ public static partial class ConversationCompactor
             {
                 if (message.Contents[i] is FunctionResultContent { Result: string text } result
                     && text.Length > PruneThreshold && !Assistant.IsOpeningCallId(result.CallId)
-                    && !(protectSkills && ConversationHistory.IsSkillResult(result)))
+                    && !(protectSkills && ConversationHistory.IsSkillResult(result))
+                    && (scope is null || InScope(scope, names, result.CallId)))
                 {
                     rebuilt ??= new List<AIContent>(message.Contents);
                     rebuilt[i] = new FunctionResultContent(result.CallId, PrunedStub(text.Length));
@@ -813,14 +911,16 @@ public static partial class ConversationCompactor
     /// so the call still names its path, its action, its skill. The opening calls, a call that failed to parse (no arguments) and
     /// <see cref="KeepsArguments"/>' are left; with <paramref name="plansOnly"/> (<see cref="StubSupersededPlans"/>, 2026-10-18) it is the other
     /// way round, only <see cref="KeepsArguments"/>' stubbed. Null when nothing changed. Each stub is counted and, with <paramref name="entries"/>, logged.
+    /// With <paramref name="only"/> (a scoped prune's tool, 2026-11-30) only that tool's calls.
     /// </summary>
-    private static List<AIContent>? StubArguments(IList<AIContent> contents, List<PrunedEntry>? entries, ref int count, bool plansOnly = false)
+    private static List<AIContent>? StubArguments(IList<AIContent> contents, List<PrunedEntry>? entries, ref int count, bool plansOnly = false, string? only = null)
     {
         List<AIContent>? rebuilt = null;
         for (int i = 0; i < contents.Count; i++)
         {
             if (contents[i] is not FunctionCallContent { Arguments: { } arguments } call || Assistant.IsOpeningCallId(call.CallId)
-                || KeepsArguments.Contains(call.Name, StringComparer.Ordinal) != plansOnly)
+                || KeepsArguments.Contains(call.Name, StringComparer.Ordinal) != plansOnly
+                || (only is not null && !string.Equals(call.Name, only, StringComparison.Ordinal)))
             {
                 continue;
             }
@@ -1693,17 +1793,27 @@ public static partial class ConversationCompactor
     /// rule — the last turn's last iteration stays — so a turn that walked the context to the share
     /// by itself shrinks even though it is kept; with nothing older that alone is the compact, no
     /// summariser request (one over that history is what just failed), and the count is the result's.</para>
+    ///
+    /// <para>With a <paramref name="scope"/> (a <see cref="CompactMode.Prune"/> from a <c>/usage</c> row, 2026-11-30) the older turns go
+    /// through <see cref="PruneScoped"/>, the superseded plans only where <see cref="TakesSupersededPlans"/> says, and no recent prune.</para>
     /// </summary>
-    public static async Task<Result?> RunAsync(Assistant assistant, TokenTally tally, CompactMode mode, int keepRecent, string? focus, CancellationToken cancellationToken, bool pruneRecent = false, bool protectSkills = true)
+    public static async Task<Result?> RunAsync(Assistant assistant, TokenTally tally, CompactMode mode, int keepRecent, string? focus, CancellationToken cancellationToken, bool pruneRecent = false, bool protectSkills = true, PruneScope? scope = null)
     {
         ArgumentNullException.ThrowIfNull(assistant);
         ArgumentNullException.ThrowIfNull(tally);
         var history = assistant.History;
         int before = history.Messages.Count;
+        if (scope is not null)
+        {
+            mode = CompactMode.Prune;
+            pruneRecent = false;
+        }
 
         // The earlier copies of a plan first (2026-10-18): no model call, so the cheap first step; a summary then reads the stubbed older part.
         var supersededEntries = new List<PrunedEntry>();
-        var (current, supersededPruned, supersededArguments) = StubSupersededPlans(history.Messages, supersededEntries);
+        var (current, supersededPruned, supersededArguments) = scope is null || TakesSupersededPlans(scope)
+            ? StubSupersededPlans(history.Messages, supersededEntries)
+            : ([.. history.Messages], 0, 0);
         var plan = Split(current, keepRecent);
         int recentPruned = 0;
         int recentArguments = 0;
@@ -1738,7 +1848,7 @@ public static partial class ConversationCompactor
 
         if (mode == CompactMode.Prune)
         {
-            var (older, count, arguments, olderEntries) = PruneOlderTurns(plan, protectSkills);
+            var (older, count, arguments, olderEntries) = scope is null ? PruneOlderTurns(plan, protectSkills) : PruneScoped(plan, scope, protectSkills);
             count += recentPruned;
             arguments += recentArguments;
             if (count + arguments == 0)

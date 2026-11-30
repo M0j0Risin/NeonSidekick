@@ -148,8 +148,9 @@ internal sealed partial class ChatScreen
     /// <summary>The Context tab's content, its stops kept for the keys (the pane reads <see cref="InfoTab.Stops"/> after this build).</summary>
     private Spectre.Console.Rendering.IRenderable UsageContextTab(Sessions.ModelBests bests, string? model)
     {
-        // The Models section (2026-11-29, the Bench tab's In use until then): the store read once a visit, not at each Space or Enter rebuild.
-        var models = new UsageText.ContextModels(_usageModelStats ??= _sessions.ModelStats(), _effective().SessionLogging, _private.IsPrivate);
+        // The Models section (2026-11-29, the Bench tab's In use until then; the one-model copy since 2026-11-30): the store read once a visit,
+        // not at each Space or Enter rebuild.
+        var models = UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats());
         var layout = UsageText.StatisticsLayout(_session.Usage, UsageFactsNow(), _session.Usage.Replies, bests, model, UsageLineWidth(), models);
         _usageLayout = layout;
         _usageStopRows = layout.StopRows;
@@ -159,7 +160,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The stop the cursor starts on: the row a jump left from, else the layout's (the first tool group). By kind, label and parent since
     /// 2026-11-29 (Item #31): History's compact and prune rows close and reopen the pane too, and a tool's row under Tool results may share a
-    /// fixed row's label. A tool's row gone after the prune falls back to Tool results, then History.
+    /// fixed row's label. A tool's row gone after the prune falls back to the part it sat under (Tool calls or Tool results), then History.
     /// </summary>
     private int UsageInitialStop()
     {
@@ -169,7 +170,9 @@ internal sealed partial class ChatScreen
             int at = rows.FindIndex(r => r.Kind == back.Kind && r.Label == back.Label && r.Parent == back.Parent && !r.UnderOff);
             if (at < 0 && back.Kind == ContextRowKind.HistoryTool)
             {
-                at = rows.FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == HistoryPartKind.ToolResults);
+                // Back to the part the tool sat under (2026-11-30: Tool calls opens by tool too).
+                var part = back.Parent == UsageText.ToolCallsLabel ? HistoryPartKind.ToolCalls : HistoryPartKind.ToolResults;
+                at = rows.FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == part);
             }
 
             if (at < 0 && back.Kind is ContextRowKind.HistoryTool or ContextRowKind.HistoryPart or ContextRowKind.HistoryAction)
@@ -222,8 +225,8 @@ internal sealed partial class ChatScreen
     /// <c>finally</c>, so a jump that threw still applies the flips made before it; at the idle line a failure there is logged, never thrown
     /// over the first.
     /// </summary>
-    /// <param name="scrollTo">The line the first open scrolls to (2026-11-29: <c>/usage models</c>' <see cref="UsageText.ModelsScrollTo"/>).</param>
-    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken, string? scrollTo = null)
+    /// <remarks>A <c>scrollTo</c> parameter (2026-11-29, <c>/usage models</c>' line) went with the word on 2026-11-30.</remarks>
+    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken)
     {
         _usageSwitchedOff.Clear();
         _usageSkillsOff.Clear();
@@ -247,8 +250,7 @@ internal sealed partial class ChatScreen
                 _usageFacts = null;
                 _benchLayout = null;
                 // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first.
-                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened,
-                    scrollTo: reopened ? null : scrollTo).ConfigureAwait(false);
+                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened).ConfigureAwait(false);
                 reopened = true;
                 // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
                 if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex, Key: InfoStopKey.Enter } restore && UsageBenchSession(restore.Stop) is { } sessionId)
@@ -641,7 +643,21 @@ internal sealed partial class ChatScreen
                 UsageToggle(UsageText.HistoryTurnsKey);
                 return InfoStopResult.Stay;
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
-            case ContextRowKind.HistoryAction or ContextRowKind.HistoryTool:
+                // Each opens by tool on Enter (2026-11-30, the user's ask: Enter expands, Space alone prunes); with nothing under it, nothing.
+                if (row.Expandable)
+                {
+                    UsageToggle(row.Part is HistoryPartKind.ToolCalls ? UsageText.HistoryCallsKey : UsageText.HistoryResultsKey);
+                }
+
+                return InfoStopResult.Stay;
+            case ContextRowKind.HistoryTool:
+                // A tool row closes its part, the cursor on it, as a tool row closes its group (2026-11-30).
+                var part = row.Parent == UsageText.ToolCallsLabel ? HistoryPartKind.ToolCalls : HistoryPartKind.ToolResults;
+                _usageExpanded.Remove(part is HistoryPartKind.ToolCalls ? UsageText.HistoryCallsKey : UsageText.HistoryResultsKey);
+                _usageFacts = null;
+                int partAt = UsageStopsOf(UsageFactsNow()).FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == part);
+                return partAt >= 0 ? InfoStopResult.StayAt(partAt) : InfoStopResult.Stay;
+            case ContextRowKind.HistoryAction:
             case ContextRowKind.HistoryTurn when row.RewindBack is not null:
                 return InfoStopResult.Close;
             case ContextRowKind.Tools or ContextRowKind.History or ContextRowKind.Thinking:
@@ -794,7 +810,7 @@ internal sealed partial class ChatScreen
                 return await UsageCompactJumpAsync(cancellationToken).ConfigureAwait(false);
             case ContextRowKind.HistoryTool:
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
-                await UsagePruneAsync(reply, cancellationToken).ConfigureAwait(false);
+                await UsagePruneAsync(reply, UsagePruneScope(row), cancellationToken).ConfigureAwait(false);
                 return UsageText.ContextTabIndex;
             case ContextRowKind.HistoryTurn when row.RewindBack is { } back:
                 UsageRewindTo(back);
@@ -846,11 +862,23 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// What a row's Space prunes (2026-11-30, the user's picks): Tool results every tool's results, Tool calls every tool's long arguments,
+    /// a tool's row its parent's target of that tool alone (<c>""</c> for <c>other</c>).
+    /// </summary>
+    internal static PruneScope UsagePruneScope(ContextRow row)
+    {
+        bool calls = row.Kind == ContextRowKind.HistoryTool ? row.Parent == UsageText.ToolCallsLabel : row.Part == HistoryPartKind.ToolCalls;
+        var target = calls ? PruneTarget.Arguments : PruneTarget.Results;
+        return new PruneScope(target, row.Kind == ContextRowKind.HistoryTool ? row.HistoryToolName ?? "" : null);
+    }
+
+    /// <summary>
     /// The prune from History's Tool calls, Tool results or a tool's row (2026-11-29, Item #31, the user's picks): refused while a turn holds
     /// the pane (not deferred: the list may change), a notice when nothing would be stubbed, else the yes/no with its figure and a
-    /// <c>/compact</c> as prune whatever *LLM compact mode* says.
+    /// <c>/compact</c> as prune whatever *LLM compact mode* says. Since 2026-11-30 (the user's ask) held to the row's <paramref name="scope"/>,
+    /// and a scope whose only candidates are protected skills says so.
     /// </summary>
-    private async Task UsagePruneAsync(ReplyRun reply, CancellationToken cancellationToken)
+    private async Task UsagePruneAsync(ReplyRun reply, PruneScope scope, CancellationToken cancellationToken)
     {
         var lines = UsageSink(reply);
         if (_turnRunning)
@@ -861,16 +889,19 @@ internal sealed partial class ChatScreen
 
         var effective = _effective();
         int keep = effective.LlmCompactKeepRecent;
-        long freed = ConversationCompactor.PruneFrees(_session.History.Messages, keep, Skills.SkillCompactMode.Resolve(effective));
+        bool protectSkills = Skills.SkillCompactMode.Resolve(effective);
+        long freed = ConversationCompactor.PruneFrees(_session.History.Messages, keep, protectSkills, scope);
         if (freed <= 0)
         {
-            lines.Notice(UsageText.NothingToPruneNotice(keep));
+            lines.Notice(protectSkills && ConversationCompactor.PruneKeptSkills(_session.History.Messages, keep, scope)
+                ? UsageText.PruneSkillsKeptNotice
+                : UsageText.NothingToPruneNotice(scope, keep));
             return;
         }
 
-        if (await ConfirmAsync(UsageText.PruneQuestion(freed, keep) + "\n" + UsageText.PruneCaption, cancellationToken).ConfigureAwait(false))
+        if (await ConfirmAsync(UsageText.PruneQuestion(scope, freed, keep) + "\n" + UsageText.PruneCaption, cancellationToken).ConfigureAwait(false))
         {
-            await CompactAsync(null, null, cancellationToken, mode: CompactMode.Prune).ConfigureAwait(false);
+            await CompactAsync(null, null, cancellationToken, mode: CompactMode.Prune, scope: scope).ConfigureAwait(false);
         }
     }
 

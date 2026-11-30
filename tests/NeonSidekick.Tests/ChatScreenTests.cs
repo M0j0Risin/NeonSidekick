@@ -338,6 +338,8 @@ public partial class ChatScreenTests : IDisposable
         screen.SessionLoadForTests = _sessionLoad;
         screen.DownloadsFolder = DownloadsForTests;   // never the real Downloads (2026-11-13, settings transfer)
         screen.StartNotices = _startNotices;
+        screen.StartSession = _startSession;   // --session at the screen (2026-11-30)
+        screen.BareLaunchProfile = _bareProfile;
         screen.ImportEnvironmentForTests = _importEnvironment;
         screen.PassRetryWaitForTests = TimeSpan.Zero;   // the tests' clock is manual (2026-11-17)
         screen.FolderExistsForTests = _folderExists;
@@ -13120,9 +13122,9 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, false, 58)]   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
-    [InlineData(true, false, 59)]
-    [InlineData(true, true, 60)]   // the word moves and deletes joined (2026-10-04)
+    [InlineData(false, false, 59)]   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
+    [InlineData(true, false, 60)]
+    [InlineData(true, true, 61)]   // the word moves and deletes joined (2026-10-04)
     public void KeyRows_ListWhatApplies(bool voiceOn, bool wakeReady, int count)
     {
         var rows = ChatScreen.KeyRows(voiceOn, ConsoleKey.F8, wakeReady, "hey neon", mac: false);   // Windows' list on any machine (2026-10-07)
@@ -13191,7 +13193,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+T", "open the tools pane", "/tools"),   // 2026-10-18, the user's pick (Ctrl+Alt+T until then; /toolbar before)
             new("Ctrl+U", "open the usage pane", "/usage"),   // from Ctrl+Alt+G
             new("Ctrl+W", "open the Web UI in a browser, signed in", "/webui browser"),   // 2026-10-18, the user's pick (/homebar until then)
-        ], rows[^39..^18]);   // ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
+        ], rows[^40..^19]);   // ^39..^18 until Ctrl+Alt+L joined (2026-11-30); ^40 until Ctrl+Y's row went (2026-11-07); ^17 until /sessions came to Ctrl+Y (2026-11-08); ^16 until Ctrl+Y and Z left for Editing (2026-11-29)
 
         // The command chords after them (2026-09-30), one block A to Z by the letter since the pane chords joined later that day.
         Assert.Equal(
@@ -13202,6 +13204,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+E", "open the sessions pane", "/sessions"),   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
             new("Ctrl+Alt+H", "open the theme picker", "/theme"),   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", "/botchat --kill"),   // 2026-10-11, the user's ask
+            new("Ctrl+Alt+L", "start a background learning turn", "/learn"),   // 2026-11-30, the user's ask
             new("Ctrl+Alt+M", "open the memory pane", "/memory"),
             new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"),
             new("Ctrl+Alt+O", "open the shell police setting", "/tools shell police"),   // /police until 2026-10-09
@@ -13214,7 +13217,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+W", "open the Web UI pane", "/webui"),   // 2026-10-18, the user's pick
             new("Ctrl+Alt+X", "unload the embedded model at once (press twice)"),   // 2026-10-01, the user's place
             new("Ctrl+Alt+Z", "start a new conversation with the splash", "/splash"),   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
-        ], rows[^18..]);   // Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
+        ], rows[^19..]);   // Ctrl+Alt+L joined 2026-11-30; Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
 
         // Every chord's command is the one it runs, and a row with none runs none: Ctrl+L (the learning's cancel, 2026-10-04) and
         // the kill switch (2026-10-01). The ESC ESC and wake rows name a command they do not type for you.
@@ -13716,14 +13719,14 @@ public partial class ChatScreenTests : IDisposable
         // After the reply the estimate is scaled to the fake's count (2026-11-28), far off it, so the last count follows it.
         Assert.EndsWith("; " + UsageText.NextRequest(25), headlines[1], StringComparison.Ordinal);
         // One reply: the three scopes agree, one line (2026-11-28).
-        const string AllThree = "  · Tokens — last reply · this conversation · since launch: 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s";
+        const string AllThree = "  · Tokens — last reply · this run · this session: 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s";
         Assert.Contains(AllThree, output);
         Assert.True(output.IndexOf(headlines[1], StringComparison.Ordinal) < output.IndexOf(AllThree, StringComparison.Ordinal));
-        // After /clear or /new: the conversation and the context in use start over, the launch total and the last reply stay.
+        // After /clear or /new: this run, this session and the context in use start over (2026-11-30, Item #10: since launch gone), so
+        // nothing counted again.
         Assert.DoesNotContain("  · Context: window unknown\n", output);   // the old empty form is gone: the prompt and tools still count
-        Assert.Contains("  · Tokens — this conversation (every request summed): 0 (0 in, 0 out, 0 requests)\n", output);
-        Assert.Equal(1, output.Split("  · Tokens — since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s").Length - 1);
-        Assert.Equal(1, output.Split("  · Tokens — last reply: 25").Length - 1);
+        Assert.Equal(2, output.Split("  · " + UsageText.NothingCounted).Length - 1);
+        Assert.Equal(1, output.Split("  · Tokens — ").Length - 1);
         Assert.DoesNotContain("reported no usage", output);
     }
 
@@ -13787,7 +13790,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains("  · " + ChatScreen.CancelledNotice, output);
         Assert.Contains("  · " + UsageText.LastReplyUnreported, output);
-        Assert.Contains("  · Tokens — this conversation · since launch (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
+        Assert.Contains("  · Tokens — this run · this session (every request summed): 25 (10 in, 15 out, 1 request) · 0.5 s to first token · 3.0 tok/s", output);
         Assert.Contains("  · (1 reply reported no usage)", output);   // the quiet one; the cut one never had the chance
     }
 
@@ -13816,10 +13819,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(strip + "  ~", output);
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         string[] rows = output[table..].Split('\n');
-        // One reply: the three scopes agree, one column under the joined heading (2026-11-28, Item #2 of the /usage cleanup).
-        Assert.EndsWith(UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn, UsageText.SinceLaunchColumn]), rows[2].TrimEnd(), StringComparison.Ordinal);
-        Assert.Matches("^  Total +25$", rows[3]);
-        Assert.Matches("^  Speed +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
+        // One reply: the three columns under their own headings, dots where a column repeats the next (2026-11-30, Item #3).
+        Assert.EndsWith(UsageText.ThisSessionColumn, rows[2].TrimEnd(), StringComparison.Ordinal);
+        Assert.Matches("^  Total +· +· +25$", rows[3]);
+        Assert.Matches("^  Speed +· +· +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
         Assert.Contains(rule + "\n" + FilesHint + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys while a row shows (2026-11-27)
         // Nothing went to the transcript: the pane held it all.
         Assert.DoesNotContain("  · Tokens —", output);
@@ -13929,9 +13932,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n  " + UsageText.NothingCounted + "\n", output);
         // The hint row after the reply: the share between the size and the speed.
         Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine("25 / 100 · 25% · 3 tok/s")), output);
-        // After /clear: the meter still, the last reply's 25 kept in the table; the hint row's share went with the history.
+        // After /clear: the meter still; This run and This session start over (2026-11-30, Item #10: Since launch gone), so nothing counted;
+        // the hint row's share went with the history.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
-        Assert.Matches("^  Total +25 +25$", output[table..].Split('\n')[3]);   // the cleared conversation's cell blank
+        Assert.Equal("  " + UsageText.NothingCounted, output[table..].Split('\n')[2]);
         Assert.Contains(rule + "\n" + FilesHint + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys (2026-11-27)
     }
 
@@ -14609,8 +14613,8 @@ public partial class ChatScreenTests : IDisposable
         // The scopes as one table since the merge (2026-11-27): the last reply, the conversation, the launch.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         Assert.True(table > 0);
-        // The conversation and the launch are the same here, so they are one column since 2026-11-28 (Item #2 of the /usage cleanup).
-        Assert.Matches("^  Total +24 +98$", output[table..].Split('\n')[3]);
+        // This run repeats This session here, so its cells are dots (2026-11-30, Item #3; one merged column 2026-11-28 to 2026-11-30).
+        Assert.Matches("^  Total +24 +· +98$", output[table..].Split('\n')[3]);
     }
 
     // ── Commands during a reply ─────────────────────────────────────────────
@@ -20542,13 +20546,12 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ConsoleKey.L)]
     [InlineData(ConsoleKey.R)]
     public async Task AFreedCtrlAltChord_DoesNothing_TheDraftSentIntact(ConsoleKey key)
     {
         // Ctrl+Alt+H was /help, then /header from later still on 2026-10-01; E /sessions, L the allowed commands, R /rename. All four went
         // on 2026-10-18 (the user's picks): a freed chord does nothing and says nothing, types nothing, and the draft is sent as it was.
-        // On 2026-11-29 (the user's pick) E and H were taken again, by /sessions and /theme: L and R stay free.
+        // On 2026-11-29 (the user's pick) E and H were taken again, by /sessions and /theme, and on 2026-11-30 L by /learn: R stays free.
         _settings.Update(d => d.TtsOutput = false);
         _chat.EnqueueText("one");
         StepsWhenIdle(
@@ -23552,6 +23555,54 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("(" + ChatScreen.LearnGlyph, output);
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Null(_session.Learning);
+    }
+
+    /// <summary>
+    /// Ctrl+Alt+L runs <c>/learn</c> (2026-11-30, the user's ask): before any turn its refusal, after one the reflection, the draft typed
+    /// before it kept on the line.
+    /// </summary>
+    [Fact]
+    public async Task CtrlAltL_StartsALearningTurn_AsTypedLearn_TheDraftKept()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        _chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, CreateSkillArgs("greeting")));
+        _chat.EnqueueText("Sent.");
+        var input = Scripted();
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0: step++; input.Push(Keys.CtrlAlt(ConsoleKey.L)); break;                  // nothing to learn from yet
+                case 1: step++; PushLine(input, "hi"); break;
+                case 2: step++; input.Push("draft".Select(Keys.Char).ToArray()); input.Push(Keys.CtrlAlt(ConsoleKey.L)); break;
+                case 3:
+                    if (_session.Learning is { IsCompleted: true } && Output.Contains("(🧠 learned: created skill 'greeting'", StringComparison.Ordinal))
+                    {
+                        step++;
+                        input.Push(Keys.Enter);   // the draft, kept on the line, sent
+                    }
+
+                    break;
+                case 4:
+                    if (_chat.Requests.Count == 3)
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Contains("  ✗ " + ChatScreen.LearnNoTurnError, output);
+        Assert.Contains("  · (🧠 learned: created skill 'greeting' (profile, ", output);
+        Assert.Equal(3, _chat.Requests.Count);
+        Assert.Equal(SkillLearner.Request(null), _chat.Requests[1][^1].Text);
+        Assert.Equal("draft", _chat.Requests[2].Last(m => m.Role == ChatRole.User).Text);
     }
 
     [Fact]

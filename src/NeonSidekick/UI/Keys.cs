@@ -196,6 +196,9 @@ public static class Keys
     /// chord any more: <c>/sessions</c> moved back to Ctrl+Alt+E and <c>/theme</c> to Ctrl+Alt+H, both free since 2026-10-18. Their ENQ
     /// and BS count as no character, and an AltGr+E that types € is still €. On a Mac, ESC ENQ and ESC BS reach them with Option as
     /// Meta; Ctrl+Option+Delete sends ESC BS too, so it opens <c>/theme</c> there. Ctrl+Alt+Y stays free.
+    /// On 2026-11-30 (the user's ask) Ctrl+Alt+L, free since 2026-10-18 (a RegisterHotKey probe found it free globally that day), is
+    /// <c>/learn</c>: a background learning turn on the last turn, as typed. Its FF counts as no character, so an AltGr+L that types ł is
+    /// still ł; Ctrl+L alone stays the reflection's cancel (<see cref="IsLearnCancel"/>). On a Mac, ESC FF reaches it with Option as Meta.
     /// </summary>
     public static string? ShortcutLine(ConsoleKeyInfo key)
     {
@@ -247,6 +250,7 @@ public static class Keys
             (ConsoleKey.B, '\0' or '\x02') => App.BotChat.ResumeLine,
             (ConsoleKey.C, '\0' or '\x03') => "/clear",
             (ConsoleKey.K, '\0' or '\x0b') => App.BotChat.KillLine,
+            (ConsoleKey.L, '\0' or '\x0c') => "/learn",   // 2026-11-30, the user's ask (free since 2026-10-18)
             (ConsoleKey.N, '\0' or '\x0e') => "/new",
             (ConsoleKey.P, '\0' or '\x10') => "/prompts",   // 2026-10-18, the user's pick (Ctrl+Alt+W until then; /splash before)
             (ConsoleKey.Q, '\0' or '\x11') => "/queue clear",
@@ -286,7 +290,8 @@ public static class Keys
     /// Ctrl+L, the background learning's cancel (2026-10-04, the user's ask: "cancels a running background learning turn") — what a
     /// double-click on the lower rule's 🧠 does, from the keyboard. A chord with no command, so never a <see cref="ShortcutLine"/>:
     /// <see cref="KeySource.LearnCancel"/> spends it wherever the key is read, <see cref="IsKillSwitch"/>'s way, so it never waits
-    /// for a reply or a pane and a pane stays open. Control held, Alt and Shift not (Ctrl+Alt+L was the allowed-commands list until 2026-10-18, free since), and no
+    /// for a reply or a pane and a pane stays open. Control held, Alt and Shift not (Ctrl+Alt+L was the allowed-commands list until 2026-10-18, free then, and
+    /// <c>/learn</c> since 2026-11-30, which starts one), and no
     /// character but the console's own FF (<c>'\x0c'</c>; a test <see cref="Ctrl"/> builds <c>'\0'</c>), so a typed "L" stays an "L".
     /// One press: a cancelled reflection costs nothing to start again (<c>/learn</c>).
     /// </summary>

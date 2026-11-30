@@ -13,51 +13,100 @@ namespace NeonSidekick.App;
 // Since 2026-11-27 the table is the Bench tab's In use section (UsageText.Bench.cs), the tab named for /bench's results beside it.
 // Since 2026-11-29 (the user's ask and picks) it is the Context tab's Models section, under the tree and above Trend (ModelsSection), and
 // /usage models opens Context at it.
+// Since 2026-11-30 (the user's ask and picks) the full table is Bench's again, at its top as Models (no Model column word, no rules, the
+// model in use marked), and Context keeps a one-row copy headed Model (ModelSection: the model in use, unmarked); /usage models is gone.
 
 public static partial class UsageText
 {
     /// <summary>
-    /// The word <c>/usage models</c> takes. Pinned. It opened the Bench tab from 2026-11-27; since 2026-11-29 (the user's pick) the Context tab
-    /// at the Models section (<see cref="ModelsHeading"/>), with a completion of its own (<see cref="ModelsWordNote"/>).
+    /// The Models table's heading (2026-11-29, the user's pick of a name for In use): Context's section until 2026-11-30, Bench's top since
+    /// (the user's ask). Pinned.
     /// </summary>
-    public const string ModelsWord = "models";
-
-    /// <summary>The argument list's note beside <see cref="ModelsWord"/> (2026-11-29). Pinned.</summary>
-    public const string ModelsWordNote = "each model across the saved sessions";
-
-    /// <summary>The Context tab's Models section heading (2026-11-29, the user's pick of a name for In use). Pinned.</summary>
     public const string ModelsHeading = "Models";
 
-    /// <summary>Whether <c>/usage</c>'s argument is <see cref="ModelsWord"/> (2026-11-29). Pure.</summary>
-    public static bool IsModelsWord(string args) => args.Trim().Equals(ModelsWord, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The Context tab's one-model copy's heading (2026-11-30, the user's pick). Pinned.</summary>
+    public const string ModelHeading = "Model";
 
-    /// <summary>The line the pane scrolls to for <c>/usage models</c>: the Models rule's start (2026-11-29).</summary>
-    public static string ModelsScrollTo => SectionRule.Lead + " " + ModelsHeading;
+    /// <summary>The copy's line when the model in use has no saved turns (2026-11-30, the user's pick). Pinned.</summary>
+    public static string ModelNoTurns(string model) => "No saved turns for " + model + " yet.";
 
     /// <summary>
-    /// The Models section (2026-11-29): its rule, then <see cref="ModelsRows"/>' lines as renderables (a rule row the pane's bare rule, dim or
-    /// body text), each indented <see cref="SystemPromptSummary.BodyIndent"/>; <paramref name="width"/> the body's. Pure.
+    /// What the Models table and its Context copy draw (2026-11-30; <c>ContextModels</c> until then): the saved sessions' models, Session
+    /// logging, the privacy note, and the model in use (<c>ShownModelId</c>; null with none connected).
     /// </summary>
-    public static IReadOnlyList<IRenderable> ModelsSection(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate)
+    public sealed record ModelsFacts(IReadOnlyList<ModelStat> Stats, bool Logging, bool IsPrivate, string? Current);
+
+    /// <summary>
+    /// One <see cref="ModelsRows"/> row drawn (2026-11-30): a marked row's name bold in the accent (<see cref="Theme.MarkedMarkup"/>) and its
+    /// figures in their own style; a blank row one empty line.
+    /// </summary>
+    internal static IRenderable ModelsRowShown((string Text, bool Dim, string? Marked) row)
     {
-        var section = new List<IRenderable> { new SectionRule(SectionRule.Markup(ModelsHeading)) };
-        foreach (var (text, dim, rule) in ModelsRows(stats, logging, Math.Max(1, width), isPrivate))
+        var style = row.Dim ? Theme.DimText : Theme.Body;
+        if (row.Text.Length == 0)
         {
-            section.Add(new Indented(rule ? new SectionRule(SectionRule.Bare) : new Text(text, dim ? Theme.DimText : Theme.Body), SystemPromptSummary.BodyIndent));
+            return new Text(" ");
         }
 
-        return section;
+        return row.Marked is { } marked
+            ? new FittedMarkup(Theme.MarkedMarkup(marked) + "[" + style.ToMarkup() + "]" + Markup.Escape(row.Text[marked.Length..]) + "[/]")
+            : new Text(row.Text, style);
     }
 
-    /// <summary>The Models section's plain lines (2026-11-29): the heading's line, then the table's rows indented. Pure.</summary>
-    public static IEnumerable<string> ModelsLines(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate)
+    /// <summary>
+    /// The Context tab's copy (2026-11-30, the user's ask and picks): its rule over the one row of the model in use (unmarked: the user's call,
+    /// with one model there's nothing to pick out), else <see cref="ModelNoTurns"/> dim with the private or logging-off note; empty with no
+    /// model connected. <paramref name="width"/> is the body's. Pure.
+    /// </summary>
+    public static IReadOnlyList<IRenderable> ModelSection(ModelsFacts facts, int width) =>
+        [.. ModelCopy(facts, width) is { } rows
+            ? rows.Select(r => (IRenderable)new Indented(ModelsRowShown(r), SystemPromptSummary.BodyIndent)).Prepend(new SectionRule(SectionRule.Markup(ModelHeading)))
+            : []];
+
+    /// <summary>The copy's plain lines (2026-11-30): its heading's line, then its rows indented; none with no model connected. Pure.</summary>
+    public static IEnumerable<string> ModelLines(ModelsFacts facts, int width)
     {
-        yield return SectionRule.Lead + " " + ModelsHeading;
-        string indent = new(' ', SystemPromptSummary.BodyIndent);
-        foreach (var (text, _, _) in ModelsRows(stats, logging, Math.Max(1, width - SystemPromptSummary.BodyIndent), isPrivate))
+        if (ModelCopy(facts, Math.Max(1, width - SystemPromptSummary.BodyIndent)) is not { } rows)
         {
-            yield return indent + text;
+            yield break;
         }
+
+        yield return SectionRule.Lead + " " + ModelHeading;
+        string indent = new(' ', SystemPromptSummary.BodyIndent);
+        foreach (var (text, _, _) in rows)
+        {
+            yield return text.Length == 0 ? "" : indent + text;
+        }
+    }
+
+    /// <summary>The copy's rows, or null with no model connected: the model in use's stats (by any case, side turns out) through <see cref="ModelsRows"/>.</summary>
+    private static IReadOnlyList<(string Text, bool Dim, string? Marked)>? ModelCopy(ModelsFacts facts, int width)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (facts.Current is not { } current)
+        {
+            return null;
+        }
+
+        var mine = facts.Stats.Where(s => !SessionText.IsSideTurnModel(s.Model) && s.Model.Equals(current, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (mine.Count > 0)
+        {
+            return ModelsRows(mine, facts.Logging, Math.Max(1, width), facts.IsPrivate);
+        }
+
+        var rows = new List<(string, bool, string?)>();
+        void Wrapped(string text) => rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width)).Select(line => (line, true, (string?)null)));
+        Wrapped(ModelNoTurns(current));
+        if (facts.IsPrivate)
+        {
+            Wrapped(PrivateText.UsageNote);
+        }
+        else if (!facts.Logging)
+        {
+            Wrapped(ModelsLoggingOff);
+        }
+
+        return rows;
     }
 
     /// <summary>The tab with nothing saved. Pinned.</summary>
@@ -90,9 +139,7 @@ public static partial class UsageText
     /// <summary>The figure columns' headings, each column right-aligned, two cells apart, as wide as its widest figure (#94).</summary>
     internal static readonly string[] ModelsHeadings = ["Turns", "Sessions", "Calls/turn", "Errors", "Canceled", "Out/turn", "tok/s"];
 
-    /// <summary>The model column's heading, and its narrowest.</summary>
-    public const string ModelsModelHeading = "Model";
-
+    /// <summary>The model column's narrowest (its heading <c>Model</c> went on 2026-11-30, the user's ask: the section's heading says it).</summary>
     public const int ModelsModelMin = 12;
 
     private const int ModelsGap = 2;
@@ -105,21 +152,24 @@ public static partial class UsageText
     internal static int FiguresWidth(IReadOnlyList<ModelStat> stats) => FigureWidths(stats).Sum(w => w + ModelsGap);
 
     /// <summary>
-    /// The In use section's lines (the Bench tab's since 2026-11-27, its caption above them there), which show dim and which are rules
-    /// (a rule row is the pane's bare rule; a redirected console's the run of ─ the row carries): the heading, a rule, a row a model (dim under <see cref="ModelsFewTurns"/>),
-    /// a rule, then the notes and each cut id in full under <see cref="ModelsFullNamesLabel"/>. Every line fits <paramref name="width"/> cells
+    /// The In use section's lines (the Bench tab's since 2026-11-27, its caption above them there), which show dim and which name is marked:
+    /// the heading, a row a model (dim under <see cref="ModelsFewTurns"/>), then the notes and each cut id in full under <see cref="ModelsFullNamesLabel"/>.
+    /// Since 2026-11-30 (the user's ask) the heading's model column is blank, as the Bench grid's is, and the two rules of 2026-11-23 are gone:
+    /// one blank row sits before the notes, only when a note follows. <paramref name="current"/> (the model in use, by any case) marks its row's
+    /// shown name (<c>Marked</c>), even when it's the only row; null marks none. Every line fits <paramref name="width"/> cells
     /// (2026-11-22, the review's #65): the caption, notes and ids word-wrapped, the table's right-most columns dropped when the model column couldn't
     /// keep <see cref="ModelsModelMin"/>. Since 2026-11-23 (the user's asks) the turns a command answered (<see cref="SessionText.IsSideTurnModel"/>)
     /// leave the table, and the models go by turns, most first, then by last use. The note that counted those turns went on 2026-11-28 (Item #7
     /// of the /usage cleanup, the user's ask: it wrapped and grew with every advisor); COMMANDS' and the help's <c>/usage bench</c> rows say
     /// they're left out. Pure.
     /// </summary>
-    public static IReadOnlyList<(string Text, bool Dim, bool Rule)> ModelsRows(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate = false)
+    public static IReadOnlyList<(string Text, bool Dim, string? Marked)> ModelsRows(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate = false,
+        string? current = null)
     {
         ArgumentNullException.ThrowIfNull(stats);
-        var rows = new List<(string, bool, bool)>();
+        var rows = new List<(string, bool, string?)>();
         void Wrapped(string text, int indent = 0) =>
-            rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width - indent)).Select(line => (new string(' ', indent) + line, true, false)));
+            rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width - indent)).Select(line => (new string(' ', indent) + line, true, (string?)null)));
         var models = stats.Where(s => !SessionText.IsSideTurnModel(s.Model))
             .OrderByDescending(s => s.Turns).ThenByDescending(s => s.LastUsed).ThenBy(s => s.Model, StringComparer.Ordinal).ToList();
         if (models.Count == 0)
@@ -148,11 +198,7 @@ public static partial class UsageText
 
         widths = widths[..columns];
         int modelWidth = Math.Max(ModelsModelMin, width - widths.Sum(w => w + ModelsGap));
-        string heading = Row(ModelsModelHeading, ModelsHeadings, widths, modelWidth);
-        rows.Add((heading, true, false));
-        // A rule under the heading and another before the notes (2026-11-23, the user's ask), as wide as the table.
-        var rule = (new string(ScreenPane.RuleGlyph, TextCells.Width(heading)), true, true);
-        rows.Add(rule);
+        rows.Add((Row("", ModelsHeadings, widths, modelWidth), true, null));
         var cut = new List<string>();
         foreach (var stat in stats)
         {
@@ -163,10 +209,11 @@ public static partial class UsageText
                 cut.Add(name);
             }
 
-            rows.Add((Row(shown, Figures(stat), widths, modelWidth), stat.Turns < ModelsFewTurns, false));
+            bool marked = current is not null && stat.Model.Equals(current, StringComparison.OrdinalIgnoreCase);
+            rows.Add((Row(shown, Figures(stat), widths, modelWidth), stat.Turns < ModelsFewTurns, marked ? shown : null));
         }
 
-        rows.Add(rule);
+        int notes = rows.Count;
         if (stats.Any(s => s.Turns < ModelsFewTurns))
         {
             Wrapped(ModelsFewNote);
@@ -193,6 +240,11 @@ public static partial class UsageText
             {
                 Wrapped(name, indent: 2);
             }
+        }
+
+        if (rows.Count > notes)
+        {
+            rows.Insert(notes, ("", false, null));   // one blank line, so a dim few-turns row doesn't run into the dim note under it
         }
 
         return rows;

@@ -119,9 +119,9 @@ public class UsageTextTests
         Assert.Equal(
         [
             "Tokens — last reply: 1,240 (1,102 in, 138 out, 120 thinking, 2 requests) · 0.8 s to first token · 46.0 tok/s",
-            // The aggregates' wait is per request (4.8 s over 9, 9.8 s over 21), their speed over every request's streaming.
-            "Tokens — this conversation (every request summed): 12,480 (11,900 in, 580 out, 120 thinking, 9 requests) · 0.5 s to first token · 40.0 tok/s",
-            "Tokens — since launch (every request summed): 30,112 (28,700 in, 1,412 out, 120 thinking, 21 requests) · 0.5 s to first token · 40.0 tok/s",
+            // The aggregates' wait is per request (4.8 s over 9), their speed over every request's streaming. This run and this session
+            // (2026-11-30, Item #10: since launch gone) agree, so one line.
+            "Tokens — this run · this session (every request summed): 12,480 (11,900 in, 580 out, 120 thinking, 9 requests) · 0.5 s to first token · 40.0 tok/s",
         ], UsageText.Lines(Filled()));
     }
 
@@ -138,7 +138,7 @@ public class UsageTextTests
         Assert.Equal(
         [
             "(last reply: no usage reported)",
-            "Tokens — this conversation · since launch (every request summed): 120 (100 in, 20 out, 1 request) · 0.5 s to first token · 20.0 tok/s",
+            "Tokens — this run · this session (every request summed): 120 (100 in, 20 out, 1 request) · 0.5 s to first token · 20.0 tok/s",
             "(1 reply reported no usage)",
         ], UsageText.Lines(tally));
 
@@ -162,7 +162,7 @@ public class UsageTextTests
 
         Assert.Equal("2 requests · 3,120 tokens (in the totals)", UsageText.LearningValue(tally));
         Assert.Equal("skill learning: 2 requests · 3,120 tokens (in the totals)", UsageText.Lines(tally)[^1]);
-        Assert.Contains(UsageText.Lines(tally), l => l.StartsWith("Tokens — this conversation · since launch (every request summed): 3,240 (3,100 in, 140 out, 3 requests)", StringComparison.Ordinal));
+        Assert.Contains(UsageText.Lines(tally), l => l.StartsWith("Tokens — this run · this session (every request summed): 3,240 (3,100 in, 140 out, 3 requests)", StringComparison.Ordinal));
 
         string[] lines = Tab(tally);
         // The Side runs section's row (2026-11-29; Other runs from 2026-11-27, the launch section's until then), the tab's last.
@@ -275,23 +275,24 @@ public class UsageTextTests
 
         string heads = lines[rule + 1];
         int last = heads.IndexOf(UsageText.LastReplyColumn, StringComparison.Ordinal);
-        int conversation = heads.IndexOf(UsageText.ConversationColumn, StringComparison.Ordinal);
-        int launch = heads.IndexOf(UsageText.SinceLaunchColumn, StringComparison.Ordinal);
-        Assert.True(last > 0 && conversation > last && launch > conversation, heads);
+        int run = heads.IndexOf(UsageText.ThisRunColumn, StringComparison.Ordinal);
+        int session = heads.IndexOf(UsageText.ThisSessionColumn, StringComparison.Ordinal);
+        Assert.True(last > 0 && run > last && session > run, heads);
 
-        var labels = UsageText.Rows(tally.Session, averaged: true).Select(r => r.Label).ToList();
+        var labels = UsageText.Rows(tally.WholeSession, averaged: true).Select(r => r.Label).ToList();
         for (int i = 0; i < labels.Count; i++)
         {
             string row = lines[rule + 2 + i];
             Assert.StartsWith("  " + labels[i], row, StringComparison.Ordinal);
-            string session = UsageText.Rows(tally.Session, averaged: true)[i].Value;
-            Assert.EndsWith(session, row, StringComparison.Ordinal);
-            Assert.Equal(launch + UsageText.SinceLaunchColumn.Length, row.Length);   // right-aligned under its head
+            string value = UsageText.Rows(tally.WholeSession, averaged: true)[i].Value;
+            Assert.EndsWith(value, row, StringComparison.Ordinal);
+            Assert.Equal(session + UsageText.ThisSessionColumn.Length, row.Length);   // right-aligned under its head
+            Assert.Equal('·', row[run + UsageText.ThisRunColumn.Length - 1]);   // This run repeats This session (nothing restored): a dot
         }
 
         string total = lines[rule + 2];
         Assert.True(total.IndexOf("1,240", StringComparison.Ordinal) < total.IndexOf("12,480", StringComparison.Ordinal));
-        Assert.True(total.IndexOf("12,480", StringComparison.Ordinal) < total.IndexOf("30,112", StringComparison.Ordinal));
+        Assert.DoesNotContain("30,112", total, StringComparison.Ordinal);   // Since launch went on 2026-11-30 (Item #10)
     }
 
     /// <summary>
@@ -318,12 +319,13 @@ public class UsageTextTests
 
         string[] lines = Tab(tally);
         Assert.Contains("  " + UsageText.ScopeNote(UsageText.LastReplyColumn, UsageText.NoReportNote), lines);
-        Assert.Contains("  " + UsageText.ScopeNote(UsageText.ConversationColumn, "1 reply reported no usage"), lines);
+        Assert.Contains("  " + UsageText.ScopeNote(UsageText.ThisRunColumn, "1 reply reported no usage"), lines);
         int tokens = Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100));
         string heads = lines[tokens + 1];
         string total = lines[tokens + 2];
         int lastEnd = heads.IndexOf(UsageText.LastReplyColumn, StringComparison.Ordinal) + UsageText.LastReplyColumn.Length;
-        Assert.True(string.IsNullOrWhiteSpace(total[(lastEnd - UsageText.LastReplyColumn.Length)..lastEnd]), total);   // the last reply's cell blank
+        Assert.Equal(UsageText.NoFigureCell, total[(lastEnd - UsageText.LastReplyColumn.Length)..lastEnd].Trim());   // the last reply's cell a dash (2026-11-30)
+        Assert.Equal('—', total[lastEnd - 1]);   // right-aligned under its heading
         Assert.Contains("  " + UsageText.ThinkingRowLabel, lines.Skip(tokens).First(l => l.StartsWith("  " + UsageText.ThinkingRowLabel, StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.EndsWith("—", lines.Skip(tokens).First(l => l.StartsWith("  " + UsageText.ThinkingRowLabel, StringComparison.Ordinal)), StringComparison.Ordinal);   // no request counted its thinking
     }
@@ -357,9 +359,9 @@ public class UsageTextTests
         Assert.Equal(UsageText.TrendSpeedLabel.ToLowerInvariant() + ": 100, 120 ┆ 90 │ 80 │ —", lines[1]);
         Assert.Equal("first token (s): 0.5, 0.5 ┆ 0.5 │ 0.5 │ 0.5", lines[2]);
         Assert.Equal("output: 200, 200 ┆ 200 │ 200 │ 200", lines[4]);
-        Assert.Equal(UsageText.CompactedBefore([3]) + " · " + UsageText.ModelSwitchBefore([4, 5]), lines[5]);
-        Assert.Equal("┆ compacted before reply 3", UsageText.CompactedBefore([3]));
-        Assert.Equal("│ model switch before replies 4, 5", UsageText.ModelSwitchBefore([4, 5]));
+        Assert.Equal(UsageText.CompactedNote + " · " + UsageText.ModelSwitchNote, lines[5]);
+        Assert.Equal("┆ compacted", UsageText.CompactedNote);   // the marks only (2026-11-30, Item #11)
+        Assert.Equal("│ model switch", UsageText.ModelSwitchNote);
 
         // At a narrow width the pane keeps the newest and says how many of how many.
         var many = Enumerable.Range(1, 100).Select(i => Point(i, speed: i)).ToList();
@@ -398,7 +400,7 @@ public class UsageTextTests
         int at = Array.FindIndex(tab, l => l.StartsWith("── " + UsageText.TrendHeading, StringComparison.Ordinal));
         var rows = tab.Skip(at + 1).Take(5).ToArray();
         Assert.StartsWith("  " + UsageText.TrendSpeedLabel, rows[1], StringComparison.Ordinal);
-        Assert.Equal(UsageText.CompactedBefore([2]), tab[at + 6].Trim());
+        Assert.Equal(UsageText.CompactedNote, tab[at + 6].Trim());
 
         // Each column's right edge: the cell after its last character, the same on every row.
         static int[] Edges(string row)
@@ -541,7 +543,7 @@ public class UsageTextTests
         // Narrow: fewer columns, the conversation's kept.
         string[] narrow = Tab(tally, replies, bests, "qwen", 70);
         string narrowHeads = narrow[Array.FindIndex(narrow, l => l.StartsWith("── " + UsageText.RecordsHeading, StringComparison.Ordinal)) + 1];
-        Assert.Contains(UsageText.ThisConversationColumn, narrowHeads, StringComparison.Ordinal);
+        Assert.Contains(UsageText.ThisSessionColumn, narrowHeads, StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.AnyModelColumn, narrowHeads, StringComparison.Ordinal);
 
         // The plain lines: the all-time parts only with saved figures.
@@ -564,7 +566,7 @@ public class UsageTextTests
         // One reply: the three scopes agree, so one line (2026-11-28), with no "summed" note since a reply's own figures aren't summed.
         Assert.Equal(
         [
-            "Tokens — last reply · this conversation · since launch: 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
+            "Tokens — last reply · this run · this session: 100 (100 in, 0 out, 1 request) · 0.5 s to first token",
         ], UsageText.Lines(tally));
     }
 
@@ -691,7 +693,7 @@ public class UsageTextTests
     // ── The sections, shared with the Web UI's card (2026-10-16) ──
 
     [Fact]
-    public void Sections_AreThePanesInItsOrder_TheExtrasUnderTheLaunch()
+    public void Sections_AreThePanesInItsOrder_TheExtrasInSideRuns()
     {
         var tally = Filled();
         tally.AddBots(Usage(500, 50, 1, 0.5, 1), requests: 3);
@@ -701,12 +703,14 @@ public class UsageTextTests
         Assert.False(shown.Nothing || shown.NothingYet);
         Assert.Empty(shown.Apart);
         Assert.Equal(
-            [UsageText.ContextHeading, UsageText.LastReplyHeading, UsageText.ConversationHeading, UsageText.SessionHeading],
+            [UsageText.ContextHeading, UsageText.LastReplyHeading, UsageText.ConversationHeading, UsageText.SessionHeading, UsageText.SideRunsHeading],
             shown.Sections.Select(s => s.Heading));
+        Assert.Equal(("This run", "This session"), (UsageText.ConversationHeading, UsageText.SessionHeading));
         Assert.Equal(ContextLengthProbe.MaxModelLenSource, shown.Sections[0].Note);
         Assert.Equal(UsageText.ContextRows(tally, Window), shown.Sections[0].Rows);
         Assert.Equal(UsageText.Rows(tally.LastReply, averaged: false), shown.Sections[1].Rows);
-        Assert.Equal((UsageText.BotsLabel, UsageText.ApartValue(3, Usage(500, 50, 1, 0.5, 1))), shown.Sections[3].Rows[^1]);
+        Assert.Equal(UsageText.Rows(tally.WholeSession, averaged: true), shown.Sections[3].Rows);
+        Assert.Equal((UsageText.BotsLabel, UsageText.ApartValue(3, Usage(500, 50, 1, 0.5, 1))), shown.Sections[4].Rows[^1]);
     }
 
     [Fact]
@@ -746,14 +750,20 @@ public class UsageTextTests
         var apart = NeonSidekick.WebUi.WebUsageView.Of(bots, null);
         Assert.Equal((UsageText.WindowUnknown, null, null), (apart.Context!.Source, apart.Context.Window, apart.Context.Percent));
         Assert.Equal(UsageText.NothingCounted, apart.Empty);
-        Assert.Equal([UsageText.SessionHeading], apart.Sections.Select(s => s.Heading));   // the extras in a tile of their own
+        Assert.Equal([UsageText.SideRunsHeading], apart.Sections.Select(s => s.Heading));   // the extras in a tile of their own (Side runs since 2026-11-30)
     }
 
     // ── Item #2 of the /usage cleanup (2026-11-28): merged columns, the cache row, when Records show ──────────────────────────────────
 
-    /// <summary>After one reply the three scopes are one column under the joined heading, in the pane and the plain lines alike.</summary>
+    private static string TokensRow(string[] lines, string label) =>
+        lines.Skip(Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100))).First(l => l.StartsWith("  " + label + " ", StringComparison.Ordinal));
+
+    /// <summary>
+    /// After one reply the three columns stand under their own headings (2026-11-30, Item #3, the user's pick: a dim dot where a column
+    /// repeats the next), the figures once in This session; the plain lines still join the scopes in one sentence.
+    /// </summary>
     [Fact]
-    public void TheTokens_OneReply_MergeIntoOneColumn_AndOneLine()
+    public void TheTokens_OneReply_DotsUnderLastReplyAndThisRun_AndOneLine()
     {
         var tally = new TokenTally();
         tally.BeginTurn();
@@ -762,19 +772,20 @@ public class UsageTextTests
 
         string[] lines = Tab(tally);
         int tokens = Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100));
-        string joined = UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn, UsageText.SinceLaunchColumn]);
-        Assert.Equal("Last reply · conversation · since launch", joined);
-        Assert.EndsWith(joined, lines[tokens + 1], StringComparison.Ordinal);
-        Assert.Equal(1, lines[tokens + 2].Split("120", StringSplitOptions.None).Length - 1);   // one Total figure, not three
+        Assert.Matches("^ +" + UsageText.LastReplyColumn + " +" + UsageText.ThisRunColumn + " +" + UsageText.ThisSessionColumn + "$", lines[tokens + 1]);
+        Assert.Matches("^  Total +· +· +120$", TokensRow(lines, "Total"));
+        string heads = lines[tokens + 1];
+        string total = TokensRow(lines, "Total");
+        Assert.Equal('·', total[heads.IndexOf(UsageText.LastReplyColumn, StringComparison.Ordinal) + UsageText.LastReplyColumn.Length - 1]);   // right-aligned
 
         var plain = UsageText.Lines(tally);
-        Assert.StartsWith("Tokens — last reply · this conversation · since launch: 120 (", plain[0], StringComparison.Ordinal);
-        Assert.DoesNotContain(plain, l => l.StartsWith("Tokens — since launch", StringComparison.Ordinal));
+        Assert.StartsWith("Tokens — last reply · this run · this session: 120 (", plain[0], StringComparison.Ordinal);
+        Assert.Single(plain, l => l.StartsWith("Tokens — ", StringComparison.Ordinal));
     }
 
-    /// <summary>Two replies in one conversation: the last reply stands alone, the conversation and the launch merge; a /clear keeps all three.</summary>
+    /// <summary>Two replies in one conversation: Last reply its own figures, This run a dot (it repeats This session), This session the totals.</summary>
     [Fact]
-    public void TheTokens_MergeOnlyNeighboursThatAgree()
+    public void TheTokens_TwoReplies_ThisRunDots()
     {
         var tally = new TokenTally();
         for (int i = 0; i < 2; i++)
@@ -784,22 +795,16 @@ public class UsageTextTests
             tally.EndTurn();
         }
 
-        string[] lines = Tab(tally);
-        string heads = lines[Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100)) + 1];
-        Assert.Contains(UsageText.LastReplyColumn, heads, StringComparison.Ordinal);
-        Assert.EndsWith(UsageText.JoinedHeading([UsageText.ConversationColumn, UsageText.SinceLaunchColumn]), heads, StringComparison.Ordinal);
+        Assert.Matches("^  Total +121 +· +241$", TokensRow(Tab(tally), "Total"));
         Assert.Equal(2, UsageText.Lines(tally).Count(l => l.StartsWith("Tokens — ", StringComparison.Ordinal)));
-
-        var cleared = Filled();   // a reply before a /clear: three different scopes
-        Assert.Equal(3, UsageText.Lines(cleared).Count(l => l.StartsWith("Tokens — ", StringComparison.Ordinal)));
     }
 
     /// <summary>
-    /// Right after /clear, a new turn before its first report (2026-11-29, the review of 48472034's #26): the last reply and the conversation
-    /// are both empty, yet each keeps its own column and heading, never one joined heading.
+    /// Right after /clear, a new turn before its first report (2026-11-29, the review of 48472034's #26; since 2026-11-30, with Since launch
+    /// gone, This run and This session both empty): nothing counted, the Tokens rule over it.
     /// </summary>
     [Fact]
-    public void TheTokens_TwoEmptyScopes_NeverMerge()
+    public void TheTokens_AfterClear_BeforeAReport_SayNothingCounted()
     {
         var tally = new TokenTally();
         tally.BeginTurn();
@@ -809,22 +814,102 @@ public class UsageTextTests
         tally.BeginTurn();
 
         string[] lines = Tab(tally);
-        string heads = lines[Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100)) + 1];
-        Assert.DoesNotContain(UsageText.JoinedHeading([UsageText.LastReplyColumn, UsageText.ConversationColumn]), heads, StringComparison.Ordinal);
-        Assert.Contains(UsageText.LastReplyColumn, heads, StringComparison.Ordinal);
-        Assert.Contains(UsageText.ConversationColumn, heads, StringComparison.Ordinal);
+        Assert.Equal("  " + UsageText.NothingCounted, lines[Array.IndexOf(lines, Head(UsageText.TokensHeading, width: 100)) + 1]);
     }
 
-    /// <summary>The Cache row: gone when both figures are 0 (llama-server reports 0, not nothing), shown at any figure.</summary>
+    /// <summary>
+    /// A restored session's earlier launches (2026-11-30, Item #10): just restored, the table shows This session's figures with Last reply
+    /// and This run a dash and no Last reply note; after a reply This session is its own sum, its unstored rows (Requests) a dash.
+    /// </summary>
     [Fact]
-    public void TheCacheRow_IsHiddenAtZeros_AndShownAtAnyFigure()
+    public void TheTokens_ARestoredSession_ShowsThisSession()
+    {
+        var tally = new TokenTally();
+        tally.ResetConversation();
+        tally.SeedEarlier(Usage(5_000, 400, 3, 1.5, 4));
+
+        string[] restored = Tab(tally);
+        Assert.DoesNotContain("  " + UsageText.NothingCounted, restored);
+        Assert.Matches("^  Total +— +— +5,400$", TokensRow(restored, "Total"));
+        Assert.Matches("^  Requests +— +— +—$", TokensRow(restored, "Requests"));
+        Assert.DoesNotContain(restored, l => l.Contains(UsageText.NoReportNote, StringComparison.Ordinal));
+        Assert.DoesNotContain(UsageText.Lines(tally), l => l.Contains("this run", StringComparison.Ordinal));
+
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+        string[] after = Tab(tally);
+        Assert.Matches("^  Total +· +120 +5,520$", TokensRow(after, "Total"));
+        Assert.Matches("^  Requests +· +1 +—$", TokensRow(after, "Requests"));
+        Assert.True(tally.HasEarlier);
+        Assert.Equal(5_520, tally.WholeSession.Total);
+        Assert.Equal(120, tally.Conversation.Total);
+    }
+
+    /// <summary>The cache's figures (2026-11-30, Item #12): a reported 0 is <c>0</c>, no report null; the rows gone at zeros by their own figures.</summary>
+    [Fact]
+    public void TheCacheValues_AndTheirRows()
     {
         var zeros = Usage(100, 20, 1, 0.5, 1) with { CacheRead = 0, CacheWrite = 0 };
-        Assert.Null(UsageText.CacheValue(zeros));
-        Assert.DoesNotContain(UsageText.Rows(zeros, averaged: false), r => r.Label == UsageText.CacheLabel);
-        Assert.Equal("12 read · 0 written", UsageText.CacheValue(zeros with { CacheRead = 12 }));
-        Assert.Equal("0 read · 5 written", UsageText.CacheValue(zeros with { CacheWrite = 5 }));
-        Assert.Null(UsageText.CacheValue(Usage(100, 20, 1, 0.5, 1)));
+        Assert.Equal("0", UsageText.CacheReadValue(zeros));
+        Assert.DoesNotContain(UsageText.Rows(zeros, averaged: false), r => r.Label is UsageText.CacheReadLabel or UsageText.CacheWriteLabel);
+        Assert.Equal("12", UsageText.CacheReadValue(zeros with { CacheRead = 12 }));
+        Assert.Equal("5", UsageText.CacheWriteValue(zeros with { CacheWrite = 5 }));
+        Assert.Null(UsageText.CacheReadValue(Usage(100, 20, 1, 0.5, 1)));
+        Assert.Null(UsageText.CacheWriteValue(Usage(100, 20, 1, 0.5, 1)));
+        Assert.Equal(("Cache read", "Cache write"), (UsageText.CacheReadLabel, UsageText.CacheWriteLabel));
+    }
+
+    /// <summary>
+    /// The table's cache rows (2026-11-30, Item #12): reads in one column show Cache read in every column (0 elsewhere), no Cache write; a
+    /// write adds Cache write; neither with none anywhere.
+    /// </summary>
+    [Fact]
+    public void TheTokensTable_CacheRows_ByAnyColumn()
+    {
+        TokenTally With(TokenUsage first, TokenUsage second)
+        {
+            var tally = new TokenTally();
+            tally.BeginTurn();
+            tally.Add(first);
+            tally.EndTurn();
+            tally.BeginTurn();
+            tally.Add(second);
+            tally.EndTurn();
+            return tally;
+        }
+
+        var plain = Usage(100, 20, 1, 0.5, 1) with { CacheRead = 0, CacheWrite = 0 };
+        string[] reads = Tab(With(plain with { CacheRead = 80 }, plain));
+        Assert.Matches("^  Cache read +0 +· +80$", TokensRow(reads, UsageText.CacheReadLabel));
+        Assert.DoesNotContain(reads, l => l.StartsWith("  " + UsageText.CacheWriteLabel, StringComparison.Ordinal));
+
+        string[] writes = Tab(With(plain, plain with { CacheWrite = 7 }));
+        Assert.Matches("^  Cache write +7 +· +7$", TokensRow(writes, UsageText.CacheWriteLabel));
+        Assert.DoesNotContain(writes, l => l.StartsWith("  " + UsageText.CacheReadLabel, StringComparison.Ordinal));
+
+        Assert.DoesNotContain(Tab(With(plain, plain)), l => l.StartsWith("  Cache", StringComparison.Ordinal));
+    }
+
+    /// <summary>The dots and dashes are dim, Last reply's figures bold (2026-11-30, Item #3).</summary>
+    [Fact]
+    public void TheTokensTable_DotsAndDashesDim_LastReplyBold()
+    {
+        var tally = new TokenTally();
+        for (int i = 0; i < 2; i++)
+        {
+            tally.BeginTurn();
+            tally.Add(Usage(100 + i, 20, 1, 0.5, 1));
+            tally.EndTurn();
+        }
+
+        var content = UsageText.StatisticsTab(tally, UsageContextTests.Facts(UsageContextTests.Window), tally.Replies, ModelBests.None, null, 100);
+        using var console = new TestConsole();
+        console.Profile.Width = 100;
+        var total = ScreenPane.RenderLines(content, console, 100).First(l => string.Concat(l.Select(s => s.Text)).StartsWith("  Total ", StringComparison.Ordinal));
+        Assert.Equal(Theme.DimText.Foreground, total.First(s => s.Text.Trim() == UsageText.RepeatsCell).Style.Foreground);
+        Assert.True(total.First(s => s.Text.Trim() == "121").Style.Decoration.HasFlag(Spectre.Console.Decoration.Bold));
+        Assert.False(total.First(s => s.Text.Trim() == "241").Style.Decoration.HasFlag(Spectre.Console.Decoration.Bold));
     }
 
     /// <summary>

@@ -30,7 +30,7 @@ public static class WebUsageView
         var tiles = shown.Sections.Skip(1).Select(Tile).ToList();
         if (shown.NothingYet && shown.Apart.Count > 0)
         {
-            tiles.Add(Tile(new UsageSection(UsageText.SessionHeading, "", shown.Apart)));
+            tiles.Add(Tile(new UsageSection(UsageText.SideRunsHeading, "", shown.Apart)));   // SessionHeading ("Since launch") until 2026-11-30
         }
 
         return new WebUsageCard(UsageText.Label, context, tiles, shown.NothingYet ? UsageText.NothingCounted : null);

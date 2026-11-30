@@ -1,0 +1,17 @@
+namespace NeonSidekick.Llm;
+
+/// <summary>What a scoped prune stubs (2026-11-30, the user's ask: each <c>/usage</c> › Context row's Space prunes what the row counts).</summary>
+public enum PruneTarget
+{
+    /// <summary>Tool results over <see cref="ConversationCompactor.PruneThreshold"/>.</summary>
+    Results,
+
+    /// <summary>Call arguments over <see cref="ConversationCompactor.ArgumentPruneThreshold"/>.</summary>
+    Arguments,
+}
+
+/// <summary>
+/// One row's prune (2026-11-30): its <see cref="Target"/>, of one <see cref="Tool"/> or, null, of every tool; <c>""</c> for results whose
+/// call isn't in the history (the <c>other</c> row). The older turns only, as every prune (<see cref="ConversationCompactor.PruneScoped"/>).
+/// </summary>
+public sealed record PruneScope(PruneTarget Target, string? Tool);

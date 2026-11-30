@@ -29,7 +29,8 @@ internal sealed partial class ChatScreen
     private IRenderable UsageBenchTab()
     {
         int width = Math.Max(1, _pane.Profile.Width);
-        var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count, UsageDatabaseStats());
+        var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count, UsageDatabaseStats(),
+            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()));   // Models at the top again (2026-11-30, the user's ask)
         _benchLayout = layout;
         return layout.Content;
     }

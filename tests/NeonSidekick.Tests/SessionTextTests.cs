@@ -249,4 +249,19 @@ public class SessionTextTests
         Assert.Equal("half-done notes", SessionText.DisplayTitle(Summary(title: "half-done notes")));
         Assert.Equal("my-notes", SessionText.DisplayTitle(Summary(title: "my-notes") with { TitleSource = TitleSource.User }));
     }
+
+    /// <summary>The carry-on command and the app's name in it (2026-11-30, Item #6).</summary>
+    [Fact]
+    public void CarryOn_TheCommand_AndTheAppsFileName()
+    {
+        string app = OperatingSystem.IsWindows() ? "NeonSidekick.exe" : "NeonSidekick";
+        Assert.Equal("To carry on:", SessionText.CarryOnLabel);
+        Assert.Equal("NeonSidekick.exe --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", null, 233));
+        Assert.Equal("NeonSidekick.exe --profile architect --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", "architect", 233));
+        Assert.Equal("Neon2.exe", SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "tools", "Neon2.exe")));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet")));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet.exe")));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "testhost.exe")));
+        Assert.Equal(app, SessionText.CarryOnExe(null));
+    }
 }

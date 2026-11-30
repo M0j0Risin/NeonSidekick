@@ -73,6 +73,7 @@ internal sealed partial class ChatScreen
         {
             SkillParts = UsageSkillParts(promptFacts),
             HistoryTools = parts?.Tools,
+            HistoryCallTools = parts?.CallTools,
             HistoryTurns = parts?.Turns,
             HistoryOpening = parts?.Opening ?? false,
             HistoryCalls = parts?.Calls ?? 0,
@@ -251,7 +252,11 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <summary>History's parts read at idle (2026-11-29, Item #31): by tool, by turn, the calls and results counted and a prune's dry run.</summary>
     private sealed record UsageHistoryParts(
-        IReadOnlyList<ContextHistoryTool> Tools, IReadOnlyList<ContextTurn> Turns, bool Opening, int Calls, int Results, long PruneFrees);
+        IReadOnlyList<ContextHistoryTool> Tools, IReadOnlyList<ContextTurn> Turns, bool Opening, int Calls, int Results, long PruneFrees)
+    {
+        /// <summary>The tool calls by tool (2026-11-30, the user's pick: Tool calls opens by tool too).</summary>
+        public IReadOnlyList<ContextHistoryTool> CallTools { get; init; } = [];
+    }
 
     /// <summary>
     /// History's parts (2026-11-29, Item #31, the user's picks): the tool results by tool, each turn <c>/rewind</c> offers with its own estimate
@@ -274,7 +279,10 @@ internal sealed partial class ChatScreen
         int calls = list.Sum(m => m.Contents.Count(c => c is FunctionCallContent));
         int results = list.Sum(m => m.Contents.Count(c => c is FunctionResultContent));
         long frees = ConversationCompactor.PruneFrees(list, effective.LlmCompactKeepRecent, Skills.SkillCompactMode.Resolve(effective));
-        return new UsageHistoryParts(tools, turns, spans.Count > 0 && spans[0].Start > 0, calls, results, frees);
+        var callTools = ConversationCompactor.CallsByTool(list)
+            .Select(t => new ContextHistoryTool(t.Tool, t.Calls, t.Chars / ConversationCompactor.CharsPerToken))
+            .ToList();
+        return new UsageHistoryParts(tools, turns, spans.Count > 0 && spans[0].Start > 0, calls, results, frees) { CallTools = callTools };
     }
 
     private static List<ContextSkill> UsageSkillParts(SystemPromptFacts facts)
@@ -342,7 +350,6 @@ internal sealed partial class ChatScreen
             : string.Equals(word, UsageText.MemoryWord, StringComparison.OrdinalIgnoreCase) ? UsageText.MemoryTabIndex   // 2026-11-28, Item #9
             : string.Equals(word, UsageText.ProjectWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ProjectTabIndex   // 2026-11-28, Item #18
             : string.Equals(word, UsageText.BenchWord, StringComparison.OrdinalIgnoreCase) ? UsageText.BenchTabIndex   // 2026-11-27
-            : string.Equals(word, UsageText.ModelsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ContextTabIndex   // 2026-11-21; Bench from 2026-11-27, Context's Models since 2026-11-29
             : null;
     }
 }

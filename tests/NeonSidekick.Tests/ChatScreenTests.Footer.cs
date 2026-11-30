@@ -1,5 +1,8 @@
 using System.Net;
+using Microsoft.Extensions.AI;
 using NeonSidekick.App;
+using NeonSidekick.Llm;
+using NeonSidekick.Sessions;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
@@ -98,6 +101,27 @@ public partial class ChatScreenTests
         Assert.Equal(on, Web.Feed.Snapshot(m => m).Any(e => e.Kind == "sources"));
     }
 
+    /// <summary>
+    /// A restored session's saved turns count in This session (2026-11-30, Item #10): the seeded turn's 7 tokens plus the new reply's 25,
+    /// while this run holds the reply alone.
+    /// </summary>
+    [Fact]
+    public async Task Usage_ARestoredSession_ThisSessionAddsItsSavedTurns()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        long id = SeedSession();
+        ReplyWithUsage();
+        PushLine("/sessions " + id);
+        PushLine("again");
+        PushLine("/usage");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · Tokens — last reply · this run: 25 (", output, StringComparison.Ordinal);
+        Assert.Contains("  · Tokens — this session (every request summed): 32 (", output, StringComparison.Ordinal);
+    }
+
     /// <summary>A pane inside a tool (the bot check's ask) answered 30 s later: neither the tool's time nor the footer's counts that wait.</summary>
     [Fact]
     public async Task ReplyFooter_ATimeWaitingOnAPaneInsideATool_IsLeftOut()
@@ -173,5 +197,31 @@ public partial class ChatScreenTests
         Assert.Contains("● " + ChatScreen.WithdrawnNotice, output);
         Assert.DoesNotContain("7.0s", output);
         Assert.Matches(@"● Two\.\n0\.0s[^\n]*\n\n", output);   // the re-sent message's reply has its own
+    }
+
+    /// <summary>
+    /// A reply that was only thinking at the screen (2026-11-30, the log of a <c>/loop</c> on the embedded model): the notice, not an error;
+    /// the saved history holds the stub without the thinking, the turn row's reply text stays empty, and the next request carries the stub.
+    /// </summary>
+    [Fact]
+    public async Task AReplyThatIsOnlyThinking_ShowsTheNotice_SavesTheStub_AndTheNextRequestCarriesIt()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.Enqueue(new ChatResponseUpdate(ChatRole.Assistant, [new TextReasoningContent("round and round")]));
+        _chat.EnqueueText("An answer.");
+        LinesWhenIdle("tell me something", "again", "/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("● " + TurnText.ThinkingOnlyNotice, output);   // in the reply's place, a plain notice
+        Assert.DoesNotContain("  ✗ " + TurnText.ThinkingOnlyNotice, output);
+        Assert.Contains(_chat.Requests[1], m => m.Role == ChatRole.Assistant && m.Text == TurnText.ThinkingOnlyStub);
+        using var store = OpenSessions();
+        var record = store.List(1).Single();
+        var loaded = store.Load(record.Id)!;
+        Assert.Equal("", loaded.Turns[0].ReplyText);
+        var saved = SessionHistory.FromJson(loaded.HistoryJson);
+        Assert.Contains(saved, m => m.Role == ChatRole.Assistant && m.Text == TurnText.ThinkingOnlyStub);
+        Assert.DoesNotContain(saved.SelectMany(m => m.Contents), c => c is TextReasoningContent);
     }
 }

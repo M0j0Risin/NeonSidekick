@@ -266,10 +266,47 @@ public class TokenTallyTests
 
         // A reflection the server reported nothing for still counts its request; /clear keeps the session's figure.
         tally.AddLearning(TokenUsage.Zero, requests: 1);
+        Assert.Equal(3, tally.ConversationLearningRequests);
         tally.ResetConversation();
         Assert.True(tally.Conversation.IsEmpty);
         Assert.Equal(3, tally.LearningRequests);
         Assert.Equal(4450, tally.Learning.Total);
+        Assert.Equal(0, tally.ConversationLearningRequests);   // this run's copy starts over (2026-11-30, Item #10)
+        Assert.True(tally.ConversationLearning.IsEmpty);
+    }
+
+    /// <summary>
+    /// A restored session's earlier launches (2026-11-30, Item #10): in This session only, never in the conversation or the launch; a reset
+    /// clears it and this run's side counters, and keeps the since-launch ones and the apart ones.
+    /// </summary>
+    [Fact]
+    public void SeedEarlier_AddsToWholeSessionOnly_AndResetClearsIt()
+    {
+        var tally = new TokenTally();
+        tally.SeedEarlier(One(5000, 400));
+        Assert.True(tally.HasEarlier);
+        Assert.Equal(One(5000, 400), tally.WholeSession);
+        Assert.True(tally.Conversation.IsEmpty);
+        Assert.True(tally.Session.IsEmpty);
+
+        tally.BeginTurn();
+        tally.Add(One(100, 20));
+        tally.EndTurn();
+        tally.AddCompaction(One(30, 4));
+        tally.AddReview(One(10, 2), SideRequest.RalphReviewer);
+        tally.AddBots(One(500, 50), requests: 3);
+        Assert.Equal(One(5000, 400) + tally.Conversation, tally.WholeSession);
+        Assert.Equal(1, tally.ConversationCompactionRequests);
+        Assert.Equal(1, tally.ConversationReviewRequests(SideRequest.RalphReviewer));
+
+        tally.ResetConversation();
+        Assert.False(tally.HasEarlier);
+        Assert.True(tally.WholeSession.IsEmpty);
+        Assert.Equal(0, tally.ConversationCompactionRequests);
+        Assert.Equal(0, tally.ConversationReviewRequests(SideRequest.RalphReviewer));
+        Assert.Equal(1, tally.CompactionRequests);
+        Assert.Equal(1, tally.ReviewRequests(SideRequest.RalphReviewer));
+        Assert.Equal(3, tally.BotRequests);
     }
 
     [Fact]

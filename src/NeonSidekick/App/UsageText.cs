@@ -25,8 +25,10 @@ public static partial class UsageText
     /// <summary>The four section headings, in pane order.</summary>
     public const string ContextHeading = "Context";
     public const string LastReplyHeading = "Last reply";
-    public const string ConversationHeading = "This conversation";
-    public const string SessionHeading = "Since launch";
+
+    /// <summary>The card's summed sections (2026-11-30, Item #10: <c>This conversation</c> and <c>Since launch</c> until then), as the pane's columns.</summary>
+    public const string ConversationHeading = "This run";
+    public const string SessionHeading = "This session";
 
     /// <summary>The Context section's rows.</summary>
     public const string WindowLabel = "Window";
@@ -93,7 +95,12 @@ public static partial class UsageText
     /// requests; an aggregate (<paramref name="averaged"/>) shows the wait per request, the way its
     /// speed is over every request's streaming (2026-09-17). Pinned.
     /// </summary>
-    public static IReadOnlyList<(string Label, string Value)> Rows(TokenUsage usage, bool averaged)
+    /// <remarks>
+    /// Since 2026-11-30 (Item #12, the user's ask) the cache is two rows, <see cref="CacheReadLabel"/> and <see cref="CacheWriteLabel"/>: with
+    /// a null flag a row shows when its own figure is above 0; with a value the caller decides for every column (a reported 0 shows <c>0</c>,
+    /// no report <see cref="NoFigureCell"/>).
+    /// </remarks>
+    public static IReadOnlyList<(string Label, string Value)> Rows(TokenUsage usage, bool averaged, bool? cacheRead = null, bool? cacheWrite = null)
     {
         var rows = new List<(string, string)>(7)
         {
@@ -103,9 +110,14 @@ public static partial class UsageText
             (ThinkingRowLabel, ReasoningValue(usage) ?? NoReasoningReport),
             ("Requests", N0(usage.Requests)),
         };
-        if (CacheValue(usage) is { } cache)
+        if (cacheRead ?? (usage.CacheRead ?? 0) > 0)
         {
-            rows.Add((CacheLabel, cache));
+            rows.Add((CacheReadLabel, CacheReadValue(usage) ?? NoFigureCell));
+        }
+
+        if (cacheWrite ?? (usage.CacheWrite ?? 0) > 0)
+        {
+            rows.Add((CacheWriteLabel, CacheWriteValue(usage) ?? NoFigureCell));
         }
 
         if (usage.CostUsd is { } cost)
@@ -140,18 +152,32 @@ public static partial class UsageText
         extra.AddRange(apart);
         // The Context section first: the window is known before anything was counted, and its note is the source — where the figure came from.
         var sections = new List<UsageSection> { new(ContextHeading, window?.Source ?? WindowUnknown, ContextRows(tally, window)) };
-        if (!tally.Session.IsEmpty)
+        // Since 2026-11-30 (Items #10 and #12): This run and This session as the pane's columns, the cache's two rows by flags over the three,
+        // and the extras in a Side runs section of their own, as the pane has them (they're not this session's).
+        var whole = tally.WholeSession;
+        bool cacheRead = new[] { tally.LastReply, tally.Conversation, whole }.Any(u => (u.CacheRead ?? 0) > 0);
+        bool cacheWrite = new[] { tally.LastReply, tally.Conversation, whole }.Any(u => (u.CacheWrite ?? 0) > 0);
+        IReadOnlyList<(string, string)> RowsOf(TokenUsage usage, bool averaged) => usage.IsEmpty ? [] : Rows(usage, averaged, cacheRead, cacheWrite);
+        if (!whole.IsEmpty)
         {
-            sections.Add(new(LastReplyHeading, tally.LastReply.IsEmpty ? NoReportNote : "", RowsOf(tally.LastReply, averaged: false)));
+            sections.Add(new(LastReplyHeading, tally.LastReply.IsEmpty && !tally.Conversation.IsEmpty ? NoReportNote : "", RowsOf(tally.LastReply, averaged: false)));
             // No SummedNote on the pane's two summed headings since 2026-10-12 (the user's call); the plain lines keep it.
             sections.Add(new(ConversationHeading, tally.UnreportedReplies > 0 ? Unreported(tally.UnreportedReplies) : "", RowsOf(tally.Conversation, averaged: true)));
-            sections.Add(new(SessionHeading, "", [.. RowsOf(tally.Session, averaged: true), .. extra]));
+            var wholeRows = RowsOf(whole, averaged: true);
+            if (tally.HasEarlier)
+            {
+                wholeRows = [.. wholeRows.Select(r => NotStoredRows.Contains(r.Item1) ? (r.Item1, NoFigureCell) : r)];
+            }
+
+            sections.Add(new(SessionHeading, "", wholeRows));
+            if (extra.Count > 0)
+            {
+                sections.Add(new(SideRunsHeading, "", extra));
+            }
         }
 
-        bool nothingYet = tally.Session.IsEmpty;
+        bool nothingYet = whole.IsEmpty;
         return new UsageSections(sections, nothingYet ? extra : [], nothingYet, nothingYet && window is null && apart.Count == 0);
-
-        static IReadOnlyList<(string, string)> RowsOf(TokenUsage usage, bool averaged) => usage.IsEmpty ? [] : Rows(usage, averaged);
     }
 
     /// <summary>The label column's width on the token sections: the widest label any section shows (2026-10-10). Pure.</summary>
@@ -171,18 +197,22 @@ public static partial class UsageText
         return new Indented(grid, SystemPromptSummary.BodyIndent);
     }
 
-    /// <summary>The row of the prompt tokens the cache served and took (2026-09-27, the Anthropic API), shown once a request reported either. Pinned.</summary>
-    public const string CacheLabel = "Cache";
+    /// <summary>
+    /// The rows of the prompt tokens the cache served and took (2026-09-27, the Anthropic API; one <c>Cache</c> row reading
+    /// <c>12,000 read · 1,500 written</c> until 2026-11-30, the user's ask: a local server never writes, so <c>· 0 written</c> was noise). Pinned.
+    /// </summary>
+    public const string CacheReadLabel = "Cache read";
+
+    public const string CacheWriteLabel = "Cache write";
 
     /// <summary>The row of what the scope cost (2026-09-27, the Anthropic API at its list price), shown once a request was priced. Pinned.</summary>
     public const string CostLabel = "Cost";
 
-    /// <summary>
-    /// <c>12,000 read · 1,500 written</c>: the prompt tokens the cache served and took; null while no request reported either, and since
-    /// 2026-11-28 (Item #2 of the /usage cleanup) while both are 0 (llama-server reports 0, not nothing, and a row of zeros said nothing). Pinned.
-    /// </summary>
-    public static string? CacheValue(TokenUsage usage) =>
-        (usage.CacheRead ?? 0) == 0 && (usage.CacheWrite ?? 0) == 0 ? null : N0(usage.CacheRead ?? 0) + " read" + Sep + N0(usage.CacheWrite ?? 0) + " written";
+    /// <summary>The cache's read figure (2026-11-30, Item #12): <c>12,000</c>, a reported 0 too; null with no report. Pinned.</summary>
+    public static string? CacheReadValue(TokenUsage usage) => usage.CacheRead is { } read ? N0(read) : null;
+
+    /// <summary>The cache's write figure (2026-11-30, Item #12): as <see cref="CacheReadValue"/>.</summary>
+    public static string? CacheWriteValue(TokenUsage usage) => usage.CacheWrite is { } written ? N0(written) : null;
 
     /// <summary>The row that says what the <c>/claude</c> runs used since launch. Pinned.</summary>
     public const string ClaudeLabel = "Claude";
@@ -275,32 +305,33 @@ public static partial class UsageText
 
     /// <summary>
     /// The side requests counted in the totals, each once it counted something (2026-11-29, the user's picks): skill learning, compaction,
-    /// the Ralph reviewer, the category suggestions and the skill drafts, in that order. Pure.
+    /// the Ralph reviewer, the category suggestions and the skill drafts, in that order. Since 2026-11-30 (Item #10) this run's requests:
+    /// with Since launch gone the totals left are This run and This session, so the rows start over with the conversation. Pure.
     /// </summary>
     private static List<(string Label, string Value)> InTotalsRows(TokenTally tally)
     {
         var rows = new List<(string, string)>(5);
-        if (tally.Session.IsEmpty)
+        if (tally.Conversation.IsEmpty)
         {
             return rows;
         }
 
-        if (tally.LearningRequests > 0)
+        if (tally.ConversationLearningRequests > 0)
         {
             rows.Add((LearningLabel, LearningValue(tally)));
         }
 
-        if (tally.CompactionRequests > 0)
+        if (tally.ConversationCompactionRequests > 0)
         {
-            rows.Add((CompactionLabel, InTotalsValue(tally.CompactionRequests, tally.Compaction)));
+            rows.Add((CompactionLabel, InTotalsValue(tally.ConversationCompactionRequests, tally.ConversationCompaction)));
         }
 
         foreach (var (kind, label) in new[] { (SideRequest.RalphReviewer, RalphReviewerLabel), (SideRequest.CategorySuggestions, CategorySuggestionsLabel), (SideRequest.SkillDraft, SkillDraftsLabel) })
         {
-            int requests = tally.ReviewRequests(kind);
+            int requests = tally.ConversationReviewRequests(kind);
             if (requests > 0)
             {
-                rows.Add((label, InTotalsValue(requests, tally.Reviews(kind))));
+                rows.Add((label, InTotalsValue(requests, tally.ConversationReviews(kind))));
             }
         }
 
@@ -317,14 +348,17 @@ public static partial class UsageText
     public static string ApartValue(int requests, TokenUsage usage) =>
         Plural(requests, "request", "requests") + Sep + N0(usage.Input) + " in" + Sep + N0(usage.Output) + " out";
 
-    /// <summary>The row under the launch section that says what the skill-learning reflections cost, shown only once one ran. Pinned.</summary>
+    /// <summary>The Side runs row that says what the skill-learning reflections cost, shown only once one ran. Pinned.</summary>
     public const string LearningLabel = "Skill learning";
 
-    /// <summary><c>2 requests · 4,120 tokens</c>: the reflections' requests and their total, part of the launch section's figures above. Pinned.</summary>
+    /// <summary>
+    /// <c>2 requests · 4,120 tokens</c>: the reflections' requests and their total, part of the totals (since 2026-11-30, Item #10, this run's:
+    /// part of This run and This session; the launch section's until then). Pinned.
+    /// </summary>
     public static string LearningValue(TokenTally tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        return InTotalsValue(tally.LearningRequests, tally.Learning);   // the note since 2026-11-29 (Side runs)
+        return InTotalsValue(tally.ConversationLearningRequests, tally.ConversationLearning);   // the note since 2026-11-29 (Side runs)
     }
 
     /// <summary>Beside the last reply's heading when the server said nothing about it.</summary>
@@ -885,30 +919,46 @@ public static partial class UsageText
             long documents = S(history.DocumentChars / ConversationCompactor.CharsPerToken);
             long messages = Math.Max(0, total - calls - results - documents);
             rows.Add(Part(MessagesLabel, messages, "", HistoryPartKind.Messages));
-            rows.Add(Part(ToolCallsLabel, calls, facts.HistoryCalls > 0 ? Plural(facts.HistoryCalls, "call", "calls") : "", HistoryPartKind.ToolCalls));
-            string resultsNote = facts.HistoryTools is null ? ByToolAfterReplyNote : facts.HistoryResults > 0 ? Plural(facts.HistoryResults, "result", "results") : "";
-            rows.Add(Part(ToolResultsLabel, results, resultsNote, HistoryPartKind.ToolResults));
-            if (facts.HistoryTools is { Count: > 0 } byTool)
+            // Tool calls and Tool results each open by tool on Enter (2026-11-30, the user's ask: Enter expands as every other row does, Space
+            // alone prunes; their pick: Tool calls gets per-tool rows too). Both start closed; the per-tool rows are built only while open.
+            string callsNote = facts.HistoryCallTools is null ? ByToolAfterReplyNote : facts.HistoryCalls > 0 ? Plural(facts.HistoryCalls, "call", "calls") : "";
+            bool callsOpen = facts.HistoryCallTools is { Count: > 0 } && facts.Expanded.Contains(HistoryCallsKey);
+            rows.Add(Part(ToolCallsLabel, calls, callsNote, HistoryPartKind.ToolCalls) with { Expandable = facts.HistoryCallTools is { Count: > 0 }, Expanded = callsOpen });
+            if (callsOpen)
             {
-                var listed = Ordered(byTool, t => t.Tool, t => t.Tokens, order?.HistoryTools).ToList();
-                var scaled = listed.Select(t => S(t.Tokens)).ToList();
-                // The last row takes what rounding leaves, so the tools add up to Tool results.
-                scaled[^1] = Math.Max(0, results - scaled.Take(scaled.Count - 1).Sum());
-                for (int i = 0; i < listed.Count; i++)
-                {
-                    string name = listed[i].Tool.Length == 0 ? OtherToolLabel : listed[i].Tool;
-                    rows.Add(new(name, Approx(scaled[i]), Note(scaled[i], Plural(listed[i].Results, "result", "results")), ContextPiece.History, Sub: true, Tokens: scaled[i])
-                    {
-                        Kind = ContextRowKind.HistoryTool,
-                        Depth = 2,
-                        Parent = ToolResultsLabel,
-                    });
-                }
+                ToolRows(facts.HistoryCallTools!, order?.HistoryCallTools, calls, ToolCallsLabel, "call", "calls");
+            }
+
+            string resultsNote = facts.HistoryTools is null ? ByToolAfterReplyNote : facts.HistoryResults > 0 ? Plural(facts.HistoryResults, "result", "results") : "";
+            bool resultsOpen = facts.HistoryTools is { Count: > 0 } && facts.Expanded.Contains(HistoryResultsKey);
+            rows.Add(Part(ToolResultsLabel, results, resultsNote, HistoryPartKind.ToolResults) with { Expandable = facts.HistoryTools is { Count: > 0 }, Expanded = resultsOpen });
+            if (resultsOpen)
+            {
+                ToolRows(facts.HistoryTools!, order?.HistoryTools, results, ToolResultsLabel, "result", "results");
             }
 
             if (documents > 0)
             {
                 rows.Add(Part(DocumentsLabel, documents, "", HistoryPartKind.Documents));
+            }
+
+            void ToolRows(IReadOnlyList<ContextHistoryTool> byTool, IReadOnlyList<string>? first, long part, string parent, string one, string many)
+            {
+                var listed = Ordered(byTool, t => t.Tool, t => t.Tokens, first).ToList();
+                var scaled = listed.Select(t => S(t.Tokens)).ToList();
+                // The last row takes what rounding leaves, so the tools add up to their part.
+                scaled[^1] = Math.Max(0, part - scaled.Take(scaled.Count - 1).Sum());
+                for (int i = 0; i < listed.Count; i++)
+                {
+                    string name = listed[i].Tool.Length == 0 ? OtherToolLabel : listed[i].Tool;
+                    rows.Add(new(name, Approx(scaled[i]), Note(scaled[i], Plural(listed[i].Count, one, many)), ContextPiece.History, Sub: true, Tokens: scaled[i])
+                    {
+                        Kind = ContextRowKind.HistoryTool,
+                        Depth = 2,
+                        Parent = parent,
+                        HistoryToolName = listed[i].Tool,
+                    });
+                }
             }
 
             if (facts.HistoryTurns is not { Count: > 0 } turns)
@@ -1012,7 +1062,8 @@ public static partial class UsageText
     /// <summary>The hint's word on a turn row (2026-11-29). Pinned.</summary>
     public const string KeyRewind = "Enter = rewind";
 
-    public const string KeyPrune = "Enter or Space = prune";
+    /// <summary>The hint's word on Tool calls, Tool results and their tool rows (2026-11-29; Space alone since 2026-11-30, the user's ask). Pinned.</summary>
+    public const string KeyPrune = "Space = prune";
 
     /// <summary>A skill row's expansion key (2026-11-29, Item #17): under the section's, so a skill named like a group or section can't clash.</summary>
     internal static string SkillKey(string name) => SkillsSectionKey + "/" + name;
@@ -1021,6 +1072,11 @@ public static partial class UsageText
     internal const string HistoryKey = "\u0001history";
 
     internal const string HistoryTurnsKey = "\u0001history/turns";
+
+    /// <summary>Tool calls' and Tool results' expansion keys (2026-11-30, the user's ask: each opens by tool on Enter).</summary>
+    internal const string HistoryCallsKey = "\u0001history/calls";
+
+    internal const string HistoryResultsKey = "\u0001history/results";
 
     /// <summary>History's rows (2026-11-29, the user's ask and picks). Pinned.</summary>
     public const string CompactRow = "compact";
@@ -1050,15 +1106,45 @@ public static partial class UsageText
     /// <summary>The compact row's note: what <c>/compact</c> does now, by *LLM compact mode*. Pinned.</summary>
     public static string CompactModeNote(CompactMode mode) => CompactType.Name(mode) + ", as LLM compact mode says";
 
-    /// <summary>The prune's question (2026-11-29, the user's pick: Enter or Space on Tool calls, Tool results or a tool's row). Pinned.</summary>
-    public static string PruneQuestion(long freed, int keep) =>
-        "Prune the older turns? About " + EstimateMark + CompactNumber(freed) + " freed; the last " + Plural(keep, "turn stays", "turns stay") + " as " + (keep == 1 ? "it is." : "they are.");
+    /// <summary>
+    /// The prune's question (2026-11-29, the user's pick: Enter or Space on Tool calls, Tool results or a tool's row; one whole prune until
+    /// 2026-11-30, when the user asked that each row prune what it counts, <see cref="PruneScopeWords"/>). Pinned.
+    /// </summary>
+    public static string PruneQuestion(PruneScope scope, long freed, int keep) =>
+        "Prune " + PruneScopeWords(scope) + " in the older turns? About " + EstimateMark + CompactNumber(freed) + " freed; the last "
+        + Plural(keep, "turn stays", "turns stay") + " as " + (keep == 1 ? "it is." : "they are.");
 
-    public const string PruneCaption = "Bulky tool results, long arguments and older pictures become one-line stubs, every tool's, whichever row you pressed; nothing is summarized.";
+    public const string PruneCaption = "Only these become one-line stubs; nothing else is pruned or summarized.";
 
-    /// <summary>Nothing the prune would stub (2026-11-29). Pinned.</summary>
-    public static string NothingToPruneNotice(int keep) =>
-        "(nothing to prune: no older turn holds a bulky result, argument or picture; the last " + Plural(keep, "turn stays", "turns stay") + " whole)";
+    /// <summary>A scoped prune's words (2026-11-30): <c>run_command's results</c>, <c>every tool's long arguments</c>…. Pinned.</summary>
+    public static string PruneScopeWords(PruneScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        string what = scope.Target == PruneTarget.Results ? "results" : "long arguments";
+        return scope.Tool switch
+        {
+            null => "every tool's " + what,
+            "" => what + " with no call",
+            { } tool => tool + "'s " + what,
+        };
+    }
+
+    /// <summary>Nothing the scoped prune would stub (2026-11-29; scoped 2026-11-30). Pinned.</summary>
+    public static string NothingToPruneNotice(PruneScope scope, int keep)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        string what = scope.Target == PruneTarget.Results ? "a bulky result" : "a long argument";
+        string whose = scope.Tool switch
+        {
+            null => "",
+            "" => " with no call",
+            { } tool => " from " + tool,
+        };
+        return "(nothing to prune: no older turn holds " + what + whose + "; the last " + Plural(keep, "turn stays", "turns stay") + " whole)";
+    }
+
+    /// <summary>A scope whose only candidates are loaded skills kept by *Skill compact mode* (2026-11-30). Pinned.</summary>
+    public const string PruneSkillsKeptNotice = "(nothing to prune: loaded skills are kept while Skill compact mode is protected)";
 
     /// <summary>The Skills section's first row (2026-11-29): the block's directive, the section less its skills. Pinned.</summary>
     public const string SkillDirectiveLabel = "directive";
@@ -1089,9 +1175,10 @@ public static partial class UsageText
         _ => "can't be read",
     };
 
-    /// <summary>The tree's column headings (2026-11-29, the user's ask and pick; In use's look). Pinned.</summary>
-    public const string ContextLabelHeading = "Context window";
-
+    /// <summary>
+    /// The tree's column headings (2026-11-29, the user's ask and pick; In use's look). Pinned. The label column has no heading since
+    /// 2026-11-30 (the user's pick: <c>Context window</c> went with the rule under the headings).
+    /// </summary>
     public const string ContextTokensHeading = "Tokens";
 
     public const string ContextShareHeading = "Share";
@@ -1142,6 +1229,7 @@ public static partial class UsageText
         {
             Skills = [.. Ordered(facts.SkillParts, s => s.Name, s => s.Tokens, null).Select(s => s.Name)],
             HistoryTools = [.. Ordered(facts.HistoryTools ?? [], t => t.Tool, t => t.Tokens, null).Select(t => t.Tool)],
+            HistoryCallTools = [.. Ordered(facts.HistoryCallTools ?? [], t => t.Tool, t => t.Tokens, null).Select(t => t.Tool)],
         };
     }
 
@@ -1503,10 +1591,12 @@ public static partial class UsageText
     /// The <c>/usage</c> scope lines: the last reply, this conversation, since launch, then the side lines; with nothing counted
     /// <see cref="NothingCounted"/> and the side lines. The context line left them on 2026-11-27: <see cref="ContextLines"/>' headline covers it.
     /// </summary>
+    /// <remarks>Since 2026-11-30 (Item #10) the scopes are the last reply, this run and this session; an empty this run is left out, as an
+    /// empty last reply is, and the last reply's note only once this run counted something.</remarks>
     public static IReadOnlyList<string> Lines(TokenTally tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        if (tally.Session.IsEmpty)
+        if (tally.WholeSession.IsEmpty)
         {
             var nothing = new List<string> { NothingCounted };
             nothing.AddRange(ApartLines(tally));
@@ -1521,10 +1611,14 @@ public static partial class UsageText
             scopes.Add(("last reply", false, Figures(tally.LastReply, averaged: false)));
         }
 
-        scopes.Add(("this conversation", true, Figures(tally.Conversation, averaged: true)));
-        scopes.Add(("since launch", true, Figures(tally.Session, averaged: true)));
+        if (!tally.Conversation.IsEmpty)
+        {
+            scopes.Add(("this run", true, Figures(tally.Conversation, averaged: true)));
+        }
+
+        scopes.Add(("this session", true, Figures(tally.WholeSession, averaged: true)));
         var lines = new List<string>(5);
-        if (tally.LastReply.IsEmpty)
+        if (tally.LastReply.IsEmpty && !tally.Conversation.IsEmpty)
         {
             lines.Add(LastReplyUnreported);
         }
@@ -1705,7 +1799,7 @@ public enum ContextRowKind
     /// <summary>One of History's parts (<see cref="ContextRow.Part"/>).</summary>
     HistoryPart,
 
-    /// <summary>A tool's row under Tool results.</summary>
+    /// <summary>A tool's row under Tool results, or under Tool calls since 2026-11-30 (told apart by <see cref="ContextRow.Parent"/>).</summary>
     HistoryTool,
 
     /// <summary>A turn under Turns (<see cref="ContextRow.RewindBack"/> null on the summary and opening rows).</summary>
@@ -1722,8 +1816,11 @@ public enum HistoryPartKind
     Turns,
 }
 
-/// <summary>A tool's results in the history (2026-11-29): the tool (empty when its call is gone), how many and their tokens.</summary>
-public sealed record ContextHistoryTool(string Tool, int Results, long Tokens);
+/// <summary>
+/// A tool's results in the history (2026-11-29): the tool (empty when its call is gone), how many and their tokens; since 2026-11-30 also a
+/// tool's calls (<see cref="Count"/> was <c>Results</c>, shared by both lists).
+/// </summary>
+public sealed record ContextHistoryTool(string Tool, int Count, long Tokens);
 
 /// <summary>A turn of the history (2026-11-29): the turn <c>/rewind</c> offers (null for a compact's summary) and its tokens.</summary>
 public sealed record ContextTurn(RewindTurn? Turn, long Tokens);
@@ -1739,6 +1836,9 @@ public sealed record ContextOrder(IReadOnlyList<string> Groups, IReadOnlyDiction
 
     /// <summary>Tool results' tools (2026-11-29), so a prune that shrinks one never moves the cursor's row.</summary>
     public IReadOnlyList<string> HistoryTools { get; init; } = [];
+
+    /// <summary>Tool calls' tools (2026-11-30), likewise.</summary>
+    public IReadOnlyList<string> HistoryCallTools { get; init; } = [];
 }
 
 /// <summary>
@@ -1811,6 +1911,12 @@ public sealed record ContextRow(string Label, string Value, string Note, Context
     public int? RewindBack { get; init; }
 
     /// <summary>
+    /// A History tool row's raw tool name (2026-11-30, Item #9: Space prunes that tool only): <c>""</c> on the <c>other</c> row (results whose
+    /// call is gone), so a tool really named <c>other</c> isn't confused with it.
+    /// </summary>
+    public string? HistoryToolName { get; init; }
+
+    /// <summary>
     /// The row's share of the window (<c>21%</c>, <c>&lt;1%</c>), the start of <see cref="Note"/>, drawn in a column of its own since
     /// 2026-11-29 (the user's ask and pick: column headers on the tree); null without a window, at 0 tokens or on an off row.
     /// </summary>
@@ -1864,6 +1970,9 @@ public sealed record ContextFacts(
 
     /// <summary>History's tool results by tool (2026-11-29, Item #31); null mid-reply, when the list isn't read.</summary>
     public IReadOnlyList<ContextHistoryTool>? HistoryTools { get; init; }
+
+    /// <summary>History's tool calls by tool (2026-11-30, the user's pick); null mid-reply, as <see cref="HistoryTools"/> is.</summary>
+    public IReadOnlyList<ContextHistoryTool>? HistoryCallTools { get; init; }
 
     /// <summary>History's turns, oldest first (2026-11-29); null mid-reply.</summary>
     public IReadOnlyList<ContextTurn>? HistoryTurns { get; init; }

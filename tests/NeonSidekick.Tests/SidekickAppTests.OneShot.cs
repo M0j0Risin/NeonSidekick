@@ -100,6 +100,23 @@ public partial class SidekickAppTests
         Assert.Contains(" failed: a message (", stderr);
     }
 
+    /// <summary>
+    /// A reply that was only thinking (2026-11-30, the user's pick): an <c>[error]</c> line naming it, the run exits 4 and the failed-run
+    /// summary prints.
+    /// </summary>
+    [Fact]
+    public async Task Prompt_AReplyThatIsOnlyThinking_IsAnErrorLine_AndExits4()
+    {
+        ServerOn1234("llama");
+        _chat.Enqueue(new ChatResponseUpdate(ChatRole.Assistant, [new TextReasoningContent("round and round")]));
+
+        var (stdout, stderr) = await OneShot(Prompt("tell me something"), exitCode: SidekickApp.HeadlessFailedExitCode);
+
+        Assert.Equal("", stdout.Trim());
+        Assert.Contains("[error] " + NeonSidekick.Llm.TurnText.ThinkingOnlyNotice, stderr);
+        Assert.Contains(" failed: a message (", stderr);
+    }
+
     [Fact]
     public async Task Prompt_PipedStdin_JoinsTheMessage_InAFenceLongerThanItsBackticks()
     {

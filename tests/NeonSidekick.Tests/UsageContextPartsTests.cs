@@ -109,12 +109,14 @@ public class UsageContextPartsTests
     {
         var facts = UsageContextTests.Facts(Window);
         var lines = Drawn(UsageText.ContextTab(facts, 120), 120);
-        int header = lines.FindIndex(l => l.Contains(UsageText.ContextLabelHeading, StringComparison.Ordinal));
+        int header = lines.FindIndex(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
         Assert.True(header >= 0);
         string head = lines[header];
+        Assert.Equal("", head[..head.IndexOf(UsageText.ContextTokensHeading, StringComparison.Ordinal)].Trim());   // no label heading (2026-11-30, Item #8)
         Assert.True(head.IndexOf(UsageText.ContextTokensHeading, StringComparison.Ordinal) < head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal));
         Assert.True(head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal) < head.IndexOf(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
-        Assert.Contains(ScreenPane.RuleGlyph.ToString(), lines[header + 1], StringComparison.Ordinal);
+        Assert.DoesNotContain(ScreenPane.RuleGlyph.ToString(), lines[header + 1], StringComparison.Ordinal);   // the first row, no rule
+        Assert.Contains(UsageText.PromptLabel, lines[header + 1], StringComparison.Ordinal);
 
         // Every share ends in the Share heading's last cell.
         int shareEnd = head.IndexOf(UsageText.ContextShareHeading, StringComparison.Ordinal) + UsageText.ContextShareHeading.Length;
@@ -131,7 +133,7 @@ public class UsageContextPartsTests
     public void WithoutAWindow_ThereIsNoShareColumn()
     {
         var lines = Drawn(UsageText.ContextTab(UsageContextTests.Facts(null), 120), 120);
-        string head = lines.First(l => l.Contains(UsageText.ContextLabelHeading, StringComparison.Ordinal));
+        string head = lines.First(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
         Assert.DoesNotContain(UsageText.ContextShareHeading, head, StringComparison.Ordinal);
         Assert.Contains(UsageText.ContextDetailsHeading, head, StringComparison.Ordinal);
     }
@@ -142,8 +144,9 @@ public class UsageContextPartsTests
         var facts = UsageContextTests.Facts(Window);
         var layout = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, 120);
         var lines = Drawn(layout.Content, 120);
-        int header = lines.FindIndex(l => l.Contains(UsageText.ContextLabelHeading, StringComparison.Ordinal));
-        Assert.True(layout.Stops[0] > header + 1);
+        int header = lines.FindIndex(l => l.Contains(UsageText.ContextTokensHeading, StringComparison.Ordinal) && l.Contains(UsageText.ContextDetailsHeading, StringComparison.Ordinal));
+        Assert.True(header >= 0);
+        Assert.Equal(header + 1, layout.Stops[0]);   // right under the headings, no rule (2026-11-30, Item #8)
         Assert.Contains(layout.StopRows[0].Label, lines[layout.Stops[0]], StringComparison.Ordinal);
     }
 
@@ -154,12 +157,23 @@ public class UsageContextPartsTests
 
     /// <summary>A history of 400 call, 4,000 result and 8,000 text characters (3,100 tokens), its tools and turns as given.</summary>
     private static ContextFacts HistoryFacts(bool open = true, bool turnsOpen = false, IReadOnlyList<ContextHistoryTool>? tools = null,
-        IReadOnlyList<ContextTurn>? turns = null, bool opening = false, long documents = 0)
+        IReadOnlyList<ContextTurn>? turns = null, bool opening = false, long documents = 0, bool callsOpen = false, bool resultsOpen = false,
+        IReadOnlyList<ContextHistoryTool>? callTools = null)
     {
         var expanded = new HashSet<string>();
         if (open)
         {
             expanded.Add(UsageText.HistoryKey);
+        }
+
+        if (callsOpen)
+        {
+            expanded.Add(UsageText.HistoryCallsKey);
+        }
+
+        if (resultsOpen)
+        {
+            expanded.Add(UsageText.HistoryResultsKey);
         }
 
         if (turnsOpen)
@@ -171,6 +185,7 @@ public class UsageContextPartsTests
         {
             Expanded = expanded,
             HistoryTools = tools ?? [new ContextHistoryTool("read_file", 4, 333), new ContextHistoryTool("web_fetch", 3, 667)],
+            HistoryCallTools = callTools ?? [new ContextHistoryTool("web_fetch", 3, 70), new ContextHistoryTool("read_file", 4, 30)],
             HistoryTurns = turns ?? [new ContextTurn(First, 1_800), new ContextTurn(Second, 1_300)],
             HistoryOpening = opening,
             HistoryCalls = 7,
@@ -196,9 +211,38 @@ public class UsageContextPartsTests
     }
 
     [Fact]
+    public void History_Open_ToolCallsAndResultsClosedAndExpandable_NoToolRows()
+    {
+        var under = UnderHistory(HistoryFacts());
+        Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, UsageText.TurnsLabel],
+            under.Select(r => r.Label));
+        foreach (var part in under.Where(r => r.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults))
+        {
+            Assert.True(part.Expandable);
+            Assert.False(part.Expanded);
+        }
+    }
+
+    [Fact]
+    public void ToolCalls_Open_ListsTheCallTools_SummingToToolCalls()
+    {
+        var facts = HistoryFacts(callsOpen: true);
+        var under = UnderHistory(facts);
+        Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, "web_fetch", "read_file", UsageText.ToolResultsLabel, UsageText.TurnsLabel],
+            under.Select(r => r.Label));
+        var calls = under.Single(r => r.Part == HistoryPartKind.ToolCalls);
+        Assert.True(calls.Expanded);
+        var tools = under.Where(r => r.Kind == ContextRowKind.HistoryTool).ToList();
+        Assert.All(tools, r => Assert.Equal(UsageText.ToolCallsLabel, r.Parent));
+        Assert.Equal(calls.Tokens, tools.Sum(r => r.Tokens));
+        Assert.Contains("3 calls", tools[0].Note, StringComparison.Ordinal);
+        Assert.Equal("web_fetch", tools[0].HistoryToolName);
+    }
+
+    [Fact]
     public void History_Open_ListsCompactThenTheParts_TheToolsLargestFirst_SummingExactly()
     {
-        var facts = HistoryFacts();
+        var facts = HistoryFacts(resultsOpen: true);
         var history = UsageText.ContextRows(facts).Single(r => r.Kind == ContextRowKind.History);
         var under = UnderHistory(facts);
         Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, "web_fetch", "read_file", UsageText.TurnsLabel],
@@ -258,10 +302,24 @@ public class UsageContextPartsTests
     [Fact]
     public void MidReply_NoToolsOrTurns_AndResultsSayByToolAfterTheReply()
     {
-        var facts = HistoryFacts() with { HistoryTools = null, HistoryTurns = null };
+        var facts = HistoryFacts(callsOpen: true, resultsOpen: true) with { HistoryTools = null, HistoryCallTools = null, HistoryTurns = null };
         var under = UnderHistory(facts);
         Assert.DoesNotContain(under, r => r.Kind == ContextRowKind.HistoryTool || r.Part == HistoryPartKind.Turns);
-        Assert.Contains(UsageText.ByToolAfterReplyNote, under.Single(r => r.Part == HistoryPartKind.ToolResults).Note, StringComparison.Ordinal);
+        foreach (var part in under.Where(r => r.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults))
+        {
+            Assert.Contains(UsageText.ByToolAfterReplyNote, part.Note, StringComparison.Ordinal);
+            Assert.False(part.Expandable);
+            Assert.Equal("", UsageText.StopKeysFor(part, true, anyOpen: false));
+            Assert.Equal(UsageText.KeyPrune, UsageText.StopKeysFor(part, false, anyOpen: false));
+        }
+    }
+
+    [Fact]
+    public void EmptyToolLists_AreNotExpandable()
+    {
+        var under = UnderHistory(HistoryFacts(callsOpen: true, resultsOpen: true, tools: [], callTools: []));
+        Assert.DoesNotContain(under, r => r.Kind == ContextRowKind.HistoryTool);
+        Assert.All(under.Where(r => r.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults), r => Assert.False(r.Expandable));
     }
 
     [Fact]
@@ -275,14 +333,23 @@ public class UsageContextPartsTests
     [Fact]
     public void ThePruneRows_SpaceAndTheirHints()
     {
-        var under = UnderHistory(HistoryFacts());
+        var under = UnderHistory(HistoryFacts(callsOpen: true));
         foreach (var row in under.Where(r => r.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults || r.Kind == ContextRowKind.HistoryTool))
         {
             Assert.Equal(UsageText.ContextSpace.Prune, UsageText.SpaceFor(row, replyRunning: false));
             Assert.Equal(UsageText.ContextSpace.NotNow, UsageText.SpaceFor(row, replyRunning: true));
-            Assert.Equal(UsageText.KeyPrune, UsageText.StopKeysFor(row, false, anyOpen: false));
-            Assert.Equal(UsageText.KeyPruneEnter, UsageText.StopKeysFor(row, true, anyOpen: false));
         }
+
+        string Keys(ContextRow row, bool running) => UsageText.StopKeysFor(row, running, anyOpen: false);
+        var calls = under.Single(r => r.Part == HistoryPartKind.ToolCalls);
+        var results = under.Single(r => r.Part == HistoryPartKind.ToolResults);
+        var tool = under.First(r => r.Kind == ContextRowKind.HistoryTool);
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyCollapse, Keys(calls, false));
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyExpand, Keys(results, false));
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyCollapse, Keys(tool, false));
+        Assert.Equal(UsageText.KeyCollapse, Keys(calls, true));
+        Assert.Equal(UsageText.KeyExpand, Keys(results, true));
+        Assert.Equal(UsageText.KeyCollapse, Keys(tool, true));
 
         var messages = under.Single(r => r.Part == HistoryPartKind.Messages);
         Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(messages, replyRunning: false));
@@ -293,9 +360,24 @@ public class UsageContextPartsTests
     [Fact]
     public void ThePrunesWords_ArePinned()
     {
-        Assert.Equal("Prune the older turns? About ~1.9k freed; the last 2 turns stay as they are.", UsageText.PruneQuestion(1_900, 2));
-        Assert.Equal("Prune the older turns? About ~500 freed; the last 1 turn stays as it is.", UsageText.PruneQuestion(500, 1));
-        Assert.Equal("(nothing to prune: no older turn holds a bulky result, argument or picture; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(2));
+        // Each row's scope (2026-11-30, Item #9).
+        var runResults = new PruneScope(PruneTarget.Results, "run_command");
+        var allResults = new PruneScope(PruneTarget.Results, null);
+        var fetchArguments = new PruneScope(PruneTarget.Arguments, "web_fetch");
+        var allArguments = new PruneScope(PruneTarget.Arguments, null);
+        var noCall = new PruneScope(PruneTarget.Results, "");
+        Assert.Equal("Prune run_command's results in the older turns? About ~1.2k freed; the last 2 turns stay as they are.", UsageText.PruneQuestion(runResults, 1_200, 2));
+        Assert.Equal("Prune every tool's results in the older turns? About ~500 freed; the last 1 turn stays as it is.", UsageText.PruneQuestion(allResults, 500, 1));
+        Assert.Equal("Prune web_fetch's long arguments in the older turns? About ~1.9k freed; the last 2 turns stay as they are.", UsageText.PruneQuestion(fetchArguments, 1_900, 2));
+        Assert.Equal("Prune every tool's long arguments in the older turns? About ~1.9k freed; the last 2 turns stay as they are.", UsageText.PruneQuestion(allArguments, 1_900, 2));
+        Assert.Equal("results with no call", UsageText.PruneScopeWords(noCall));
+        Assert.Equal("Only these become one-line stubs; nothing else is pruned or summarized.", UsageText.PruneCaption);
+        Assert.Equal("(nothing to prune: no older turn holds a bulky result from run_command; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(runResults, 2));
+        Assert.Equal("(nothing to prune: no older turn holds a bulky result; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(allResults, 2));
+        Assert.Equal("(nothing to prune: no older turn holds a long argument from web_fetch; the last 1 turn stays whole)", UsageText.NothingToPruneNotice(fetchArguments, 1));
+        Assert.Equal("(nothing to prune: no older turn holds a long argument; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(allArguments, 2));
+        Assert.Equal("(nothing to prune: no older turn holds a bulky result with no call; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(noCall, 2));
+        Assert.Equal("(nothing to prune: loaded skills are kept while Skill compact mode is protected)", UsageText.PruneSkillsKeptNotice);
         Assert.Equal("summary, as LLM compact mode says", UsageText.CompactModeNote(CompactMode.Summary));
     }
 

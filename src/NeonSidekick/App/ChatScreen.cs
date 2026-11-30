@@ -3367,6 +3367,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+E", "open the sessions pane", SlashCommands.SessionsWord));   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
         rows.Add(new("Ctrl+Alt+H", "open the theme picker", "/theme"));   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
         rows.Add(new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", BotChat.KillLine));
+        rows.Add(new("Ctrl+Alt+L", "start a background learning turn", "/learn"));   // 2026-11-30, the user's ask
         rows.Add(new("Ctrl+Alt+M", mac ? "open the memory pane (in the app's windows; Ctrl+Alt+A in the terminal)" : "open the memory pane", "/memory"));
         rows.Add(new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"));
         rows.Add(new("Ctrl+Alt+O", "open the shell police setting", ToolsText.ShellSubLine(ToolsText.ShellPoliceWord)));
@@ -3588,13 +3589,13 @@ internal sealed partial class ChatScreen
     /// <para>Since 2026-11-27 the Context tab is the first and <c>/usage</c> and <c>/usage context</c> both open it: <paramref name="contextOnly"/>
     /// (the typed <c>context</c>) prints the breakdown alone without the pane, where a bare <c>/usage</c> prints the breakdown, the trend, the
     /// scopes and the records. The pane ignores it.</para>
-    /// <para>Since 2026-11-29 <paramref name="models"/> (the typed <c>models</c>) opens the pane at the Models rule, and without it prints the
-    /// Models lines alone.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false, bool models = false)
+    /// <para>From 2026-11-29 a <c>models</c> parameter (the typed <c>/usage models</c>) opened the pane at the Models rule, and without it printed
+    /// the Models lines alone; since 2026-11-30 (the user's ask) the word is gone, Models being Bench's again.</para>
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false)
     {
         if (_pane.Enabled)
         {
-            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken, models ? UsageText.ModelsScrollTo : null).ConfigureAwait(false);
+            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -3607,8 +3608,7 @@ internal sealed partial class ChatScreen
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
             UsageText.MemoryTabIndex => SystemPromptSummary.MemoryLines(MemoryTabFacts()),
             UsageText.ProjectTabIndex => SystemPromptSummary.ProjectLines(ProjectTabFacts()),
-            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageDatabaseStats()),
-            _ when models => UsageModelsLines(),
+            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageDatabaseStats(), UsageModelsFacts(_sessions.ModelStats())),
             _ when contextOnly => UsageText.ContextLines(ContextFacts()),
             _ => UsageLinesInOrder(),
         };
@@ -6100,7 +6100,6 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(
                 [
                     new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
-                    new CompletionItem(UsageText.ModelsWord, UsageText.ModelsWordNote),   // 2026-11-29: Context at its Models section
                     new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
                     new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
@@ -9631,6 +9630,7 @@ internal sealed partial class ChatScreen
             _learnTrace = null;
             _session.Usage.ResetConversation();
             _session.Usage.SeedReplies(ReplyPointsOf(record));   // /usage's trend from the saved figures (2026-11-27)
+            _session.Usage.SeedEarlier(EarlierUsageOf(record));   // This session's earlier launches (2026-11-30, Item #10)
             _pictureStrip.Clear();
             _log.Clear();
             ForgetReading();
@@ -10894,15 +10894,18 @@ internal sealed partial class ChatScreen
         var replies = _session.Usage.Replies;
         string? model = TurnModel();
         return UsageText.ContextLines(ContextFacts())
-            .Concat(UsageModelsLines())   // the Models section after the breakdown (2026-11-29, the pane's order)
+            .Concat(UsageText.ModelLines(UsageModelsFacts(_sessions.ModelStats()), UsageLineWidth()))   // after the breakdown (2026-11-29, the pane's order); the one-model copy since 2026-11-30
             .Concat(UsageText.TrendLines(replies))
             .Concat(UsageText.Lines(_session.Usage))
             .Concat(UsageText.RecordLines(replies, _sessions.ModelBests(model), model));
     }
 
-    /// <summary>The Models section's plain lines (2026-11-29), at the transcript's width.</summary>
-    private IEnumerable<string> UsageModelsLines() =>
-        UsageText.ModelsLines(_sessions.ModelStats(), _effective().SessionLogging, UsageLineWidth(), _private.IsPrivate);
+    /// <summary>
+    /// What the Models table (Bench) and its one-model copy (Context) draw (2026-11-30): <paramref name="stats"/>, Session logging, the privacy
+    /// note and the model the status bar names, as <see cref="BenchCurrent"/> gives the grid.
+    /// </summary>
+    private UsageText.ModelsFacts UsageModelsFacts(IReadOnlyList<Sessions.ModelStat> stats) =>
+        new(stats, _effective().SessionLogging, _private.IsPrivate, _session.ShownModelId);
 
     /// <summary>The Context tab's line width (2026-11-27): the pane's inside, its lines carrying their own indent.</summary>
     private int UsageLineWidth() => Math.Max(1, _pane.Profile.Width - 2);
@@ -10938,6 +10941,40 @@ internal sealed partial class ChatScreen
             TimeSpan? first = turn.FirstTokenMs is { } ms ? TimeSpan.FromMilliseconds(ms) : null;
             yield return new ReplyPoint(model, speed, first, turn.ContextTokens, turn.OutputTokens, turn.ReasoningTokens, false);
         }
+    }
+
+    /// <summary>
+    /// A restored session's earlier launches as one usage (2026-11-30, Item #10, the user's pick: This session counts them): its saved turns'
+    /// input, output and reasoning, one request and one wait each (<see cref="TokenUsage.UnknownWaits"/> the turns without one), the output
+    /// time and the output with no timed share, the turns a command answered left out as <see cref="ReplyPointsOf"/> leaves them, and the
+    /// turns that saved no tokens. The store keeps no requests, cache or cost, so This session shows those as a dash while this is in. Pure.
+    /// </summary>
+    internal static TokenUsage EarlierUsageOf(SessionRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var sum = TokenUsage.Zero;
+        foreach (var turn in record.Turns)
+        {
+            if (SessionText.IsSideTurnModel(turn.Model) || (turn.InputTokens == 0 && turn.OutputTokens == 0))
+            {
+                continue;
+            }
+
+            bool timed = turn is { OutputMs: > 0, TimedOutput: > 0 };
+            long timedOutput = timed ? Math.Min(turn.OutputTokens, turn.TimedOutput!.Value) : 0;
+            sum += new TokenUsage(
+                turn.InputTokens,
+                turn.OutputTokens,
+                turn.InputTokens + turn.OutputTokens,
+                1,
+                turn.FirstTokenMs is { } wait ? TimeSpan.FromMilliseconds(wait) : TimeSpan.Zero,
+                timed ? TimeSpan.FromMilliseconds(turn.OutputMs!.Value) : TimeSpan.Zero,
+                turn.ReasoningTokens,
+                UntimedOutput: turn.OutputTokens - timedOutput,
+                UnknownWaits: turn.FirstTokenMs is null ? 1 : 0);
+        }
+
+        return sum;
     }
 
     /// <summary>A saved turn's model: the endpoint's, else the configured one (2026-11-22, the review's #140), so the Models tab names it.</summary>
@@ -13092,6 +13129,9 @@ internal sealed partial class ChatScreen
             // Another writer's changes to the profile's file (2026-10-26, the review's R24), shown at the loop top (TakeOutsideChangesAsync).
             _outsideTimer = _time.CreateTimer(static state => ((ChatScreen)state!).PollOutsideChanges(), this, OutsideChangesPoll, OutsideChangesPoll);
 
+            // --session's profile (2026-11-30): noted before the offers and connects below, which can switch the profile.
+            NoteStartSessionProfile();
+
             // The profile's desktop shortcut offer (2026-10-09; per profile since 2026-10-16): first of all, before the LLM's connect (the user's call the
             // same day), so it never waits behind a scan, a server picker or the Connect page.
             await OfferShortcutAsync(cancellationToken).ConfigureAwait(false);
@@ -13112,6 +13152,9 @@ internal sealed partial class ChatScreen
                 // inside it connected them twice).
                 await ConnectPageAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            // --session at the full screen (2026-11-30, the user's ask): pended as a typed /sessions <id>, the idle loop's first line.
+            PendStartSession();
 
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -13604,6 +13647,9 @@ internal sealed partial class ChatScreen
             StopLive();
             _cameraWatch.Dispose();
             _camera.Dispose();
+            // The To carry on: lines (2026-11-30): read before a private end leaves its state, printed by Program after the screen.
+            ExitLines = CarryOnLines();
+
             // A private conversation's deletes (2026-11-25): its writers are gone by now, and its tidy before the store closes.
             string? privateLeftLine = EndPrivateAtExit(privateChoice);
             _monitors?.Dispose();   // never waits on a running monitor call (2026-10-23)
@@ -13991,7 +14037,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <param name="mode">The way to compact (2026-11-29, Item #31: <c>/usage</c>' prune rows pass <see cref="CompactMode.Prune"/>); null
     /// reads *LLM compact mode*.</param>
-    private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null)
+    private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null, PruneScope? scope = null)
     {
         if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || _session.Assistant is not { } assistant)
         {
@@ -14012,7 +14058,7 @@ internal sealed partial class ChatScreen
         try
         {
             result = await _transcript.WithSpinnerAsync(CompactionText.CompactingLabel,
-                () => ConversationCompactor.RunAsync(assistant, _session.Usage, compactMode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective))).ConfigureAwait(false);
+                () => ConversationCompactor.RunAsync(assistant, _session.Usage, compactMode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective), scope: scope)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (compactCts.IsCancellationRequested)
         {
@@ -16375,8 +16421,7 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
-                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args),
-                    models: UsageText.IsModelsWord(args)).ConfigureAwait(false);
+                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args)).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Usage:

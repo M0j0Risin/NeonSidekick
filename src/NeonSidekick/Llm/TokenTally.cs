@@ -56,6 +56,18 @@ public sealed class TokenTally
     private TokenUsage _compaction;
     private int _compactionRequests;
     private readonly Dictionary<SideRequest, (TokenUsage Usage, int Requests)> _reviews = [];
+
+    // This run's copies of the in-the-totals counters (2026-11-30, Item #10: with Since launch gone, the totals left are This run and This
+    // session, so Side runs' in-the-totals rows count this run's requests and start over with the conversation). The since-launch ones stay:
+    // the plan pass meter subtracts Learning from Session across a pass.
+    private TokenUsage _conversationLearning;
+    private int _conversationLearningRequests;
+    private TokenUsage _conversationCompaction;
+    private int _conversationCompactionRequests;
+    private readonly Dictionary<SideRequest, (TokenUsage Usage, int Requests)> _conversationReviews = [];
+
+    /// <summary>A restored session's saved turns from earlier launches (2026-11-30, Item #10), zero with none; <see cref="ResetConversation"/> clears it.</summary>
+    private TokenUsage _earlier;
     private int _unreportedReplies;
     private bool _hintHidden;
 
@@ -95,6 +107,26 @@ public sealed class TokenTally
             Push(ReplyPoint.Of(model, usage, context, unsaved: unsaved));
         }
     }
+
+    /// <summary>
+    /// A restored session's earlier launches (2026-11-30, Item #10, the user's pick: Last reply · This run · This session), after its
+    /// <see cref="ResetConversation"/>: summed into <see cref="WholeSession"/> only, never into <see cref="Conversation"/> or <see cref="Session"/>.
+    /// Kept until the next reset (<c>/clear</c>, <c>/new</c>, another restore, a profile switch); a <c>/rewind</c> doesn't take it back, those
+    /// tokens were spent.
+    /// </summary>
+    public void SeedEarlier(TokenUsage earlier)
+    {
+        lock (_gate)
+        {
+            _earlier = earlier;
+        }
+    }
+
+    /// <summary>This session (2026-11-30): this run's <see cref="Conversation"/> plus the restored session's earlier launches.</summary>
+    public TokenUsage WholeSession { get { lock (_gate) { return _earlier + _conversation; } } }
+
+    /// <summary>Whether a restored session's earlier launches are in <see cref="WholeSession"/> (2026-11-30).</summary>
+    public bool HasEarlier { get { lock (_gate) { return !_earlier.IsEmpty; } } }
 
     /// <summary>
     /// A restored conversation's replies (2026-11-27), after its <see cref="ResetConversation"/>: unmarked, numbered in order, and
@@ -237,6 +269,8 @@ public sealed class TokenTally
                 _session += reported;
                 _compaction += reported;   // Side runs' Compaction row (2026-11-29): a reported summary only, a prune makes no request
                 _compactionRequests++;
+                _conversationCompaction += reported;
+                _conversationCompactionRequests++;
             }
 
             _lastRequest = TokenUsage.Zero;
@@ -286,6 +320,8 @@ public sealed class TokenTally
             _session += usage;
             _learning += usage;
             _learningRequests += requests;
+            _conversationLearning += usage;
+            _conversationLearningRequests += requests;
         }
     }
 
@@ -303,6 +339,8 @@ public sealed class TokenTally
             _session += usage;
             var (sum, requests) = _reviews.TryGetValue(kind, out var seen) ? seen : (TokenUsage.Zero, 0);
             _reviews[kind] = (sum + usage, requests + 1);
+            var (here, hereRequests) = _conversationReviews.TryGetValue(kind, out var ours) ? ours : (TokenUsage.Zero, 0);
+            _conversationReviews[kind] = (here + usage, hereRequests + 1);
         }
     }
 
@@ -317,6 +355,21 @@ public sealed class TokenTally
 
     /// <summary>One kind of side request's count since launch (2026-11-29).</summary>
     public int ReviewRequests(SideRequest kind) { lock (_gate) { return _reviews.TryGetValue(kind, out var seen) ? seen.Requests : 0; } }
+
+    /// <summary>This run's compaction summaries (2026-11-30, Item #10): as <see cref="Compaction"/>, zeroed by <see cref="ResetConversation"/>.</summary>
+    public TokenUsage ConversationCompaction { get { lock (_gate) { return _conversationCompaction; } } }
+
+    public int ConversationCompactionRequests { get { lock (_gate) { return _conversationCompactionRequests; } } }
+
+    /// <summary>This run's side requests of one kind (2026-11-30).</summary>
+    public TokenUsage ConversationReviews(SideRequest kind) { lock (_gate) { return _conversationReviews.TryGetValue(kind, out var seen) ? seen.Usage : TokenUsage.Zero; } }
+
+    public int ConversationReviewRequests(SideRequest kind) { lock (_gate) { return _conversationReviews.TryGetValue(kind, out var seen) ? seen.Requests : 0; } }
+
+    /// <summary>This run's skill-learning reflections (2026-11-30).</summary>
+    public TokenUsage ConversationLearning { get { lock (_gate) { return _conversationLearning; } } }
+
+    public int ConversationLearningRequests { get { lock (_gate) { return _conversationLearningRequests; } } }
 
     /// <summary>What the skill-learning reflections cost since launch; zero until one ran.</summary>
     public TokenUsage Learning { get { lock (_gate) { return _learning; } } }
@@ -418,12 +471,21 @@ public sealed class TokenTally
     /// <summary>The advisors' requests since launch that reported usage.</summary>
     public int AdvisorRequests { get { lock (_gate) { return _advisorRequests; } } }
 
-    /// <summary>The conversation was cleared: its scope and the context in use start over; the session's and the last reply's stay.</summary>
+    /// <summary>
+    /// The conversation was cleared: its scope and the context in use start over; the session's and the last reply's stay. Since 2026-11-30
+    /// (Item #10) a restored session's earlier part and this run's side counters go too; the since-launch ones and the apart ones stay.
+    /// </summary>
     public void ResetConversation()
     {
         lock (_gate)
         {
             _conversation = TokenUsage.Zero;
+            _earlier = TokenUsage.Zero;
+            _conversationLearning = TokenUsage.Zero;
+            _conversationLearningRequests = 0;
+            _conversationCompaction = TokenUsage.Zero;
+            _conversationCompactionRequests = 0;
+            _conversationReviews.Clear();
             _lastRequest = TokenUsage.Zero;
             _unreportedReplies = 0;
             _hintHidden = false;

@@ -4166,7 +4166,7 @@ public class AssistantTests
         Assert.Equal("Turn 3 ended after 12.4 s: 2 requests, 3 tool calls, 512 chars, completed", Assistant.TurnEndedLogLine(3, TimeSpan.FromSeconds(12.41), 2, 3, 512, Assistant.TurnCompleted));
         Assert.Equal("Turn 1 ended after 0.0 s: 1 request, 1 tool call, 0 chars, stopped", Assistant.TurnEndedLogLine(1, TimeSpan.Zero, 1, 1, 0, Assistant.TurnStopped));
         Assert.Equal("Turn 1 ended after 0.0 s: 1 request, 0 tool calls, 0 chars, 212,400 argument chars, stopped", Assistant.TurnEndedLogLine(1, TimeSpan.Zero, 1, 0, 0, Assistant.TurnStopped, 212_400));
-        Assert.Equal(["completed", "stopped", "failed", "canceled"], new[] { Assistant.TurnCompleted, Assistant.TurnStopped, Assistant.TurnFailed, Assistant.TurnCancelled });
+        Assert.Equal(["completed", "stopped", "failed", "canceled", "no answer"], new[] { Assistant.TurnCompleted, Assistant.TurnStopped, Assistant.TurnFailed, Assistant.TurnCancelled, Assistant.TurnNoAnswer });
         Assert.Equal("Request 2: 14 messages, 19 tools, reasoning medium", Assistant.RequestLogLine(2, 14, 19, ReasoningEffort.Medium));
         Assert.Equal("Request 1: 1 message, no tools, reasoning default", Assistant.RequestLogLine(1, 1, 0, null));
         Assert.Equal("Request 2 canceled after 3.2 s: 140 chars received", Assistant.RequestCancelledLogLine(2, TimeSpan.FromSeconds(3.24), 140));
@@ -4579,5 +4579,72 @@ public class AssistantTests
 
         var answer = Assert.Single(client.Requests[1][3].Contents.OfType<FunctionResultContent>());
         Assert.Equal(UntrustedText.Fenced("shot") + "\n" + Assistant.PicturesUnseenNote + "\n" + UntrustedText.QuoteNote, answer.Result);
+    }
+
+    // ── A reply that is all thinking (2026-11-30, the log of a /loop on the embedded model) ──
+
+    private static ChatResponseUpdate Thought(string text, ChatFinishReason? finish = null) =>
+        new(ChatRole.Assistant, [new TextReasoningContent(text)]) { FinishReason = finish };
+
+    [Fact]
+    public async Task AReplyThatIsOnlyThinking_EndsOnTheNotice_TheStubInTheHistory_AndTheNextRequestCarriesIt()
+    {
+        var (client, history, assistant) = Build();
+        client.Enqueue(Thought("round and round"), FakeChatClient.Usage(100, 50));
+        client.EnqueueText("Now an answer.");
+
+        var events = await Run(assistant, "tell me something");
+
+        var notice = Assert.IsType<TurnEvent.Notice>(events[^1]);
+        Assert.Equal(TurnText.ThinkingOnlyNotice, notice.Text);
+        Assert.False(notice.IsError);
+        Assert.True(notice.NoAnswer);
+        Assert.Contains(events, e => e is TurnEvent.Usage);   // the thinking was generated: still counted
+        var last = history.Messages[^1];
+        Assert.Equal(ChatRole.Assistant, last.Role);
+        Assert.Equal(TurnText.ThinkingOnlyStub, last.Text);
+        Assert.DoesNotContain(last.Contents, c => c is TextReasoningContent);
+
+        await Run(assistant, "again");
+
+        var sent = client.Requests[1];
+        Assert.Contains(sent, m => m.Role == ChatRole.Assistant && m.Text == TurnText.ThinkingOnlyStub);
+        Assert.DoesNotContain(sent.SelectMany(m => m.Contents), c => c is TextReasoningContent);
+    }
+
+    [Fact]
+    public async Task AReplyThatIsOnlyThinking_AtItsLengthLimit_SaysSo()
+    {
+        var (client, _, assistant) = Build();
+        client.Enqueue(Thought("still going", ChatFinishReason.Length));
+
+        var events = await Run(assistant, "tell me something");
+
+        var notice = Assert.IsType<TurnEvent.Notice>(events[^1]);
+        Assert.Equal(TurnText.ThinkingOnlyCutNotice, notice.Text);
+        Assert.True(notice.NoAnswer);
+    }
+
+    [Fact]
+    public async Task AReplyWithThinkingAndText_IsUnchanged_NoNotice()
+    {
+        var (client, history, assistant) = Build();
+        client.Enqueue(Thought("hmm"), FakeChatClient.Text("Here it is."));
+
+        var events = await Run(assistant, "tell me something");
+
+        Assert.DoesNotContain(events, e => e is TurnEvent.Notice);
+        Assert.Equal("Here it is.", history.Messages[^1].Text);
+        Assert.Contains(history.Messages[^1].Contents, c => c is TextReasoningContent);
+    }
+
+    [Fact]
+    public void IsThinkingOnly_NeedsThinking_AndNoTextOrCall()
+    {
+        Assert.True(Assistant.IsThinkingOnly([new ChatMessage(ChatRole.Assistant, [new TextReasoningContent("t"), new TextContent("  \n")])]));
+        Assert.False(Assistant.IsThinkingOnly([new ChatMessage(ChatRole.Assistant, [new TextReasoningContent("t"), new TextContent("a")])]));
+        Assert.False(Assistant.IsThinkingOnly([new ChatMessage(ChatRole.Assistant, [new TextReasoningContent("t"), new FunctionCallContent("c", "f")])]));
+        Assert.False(Assistant.IsThinkingOnly([new ChatMessage(ChatRole.Assistant, [new TextContent("")])]));   // nothing at all: not this case
+        Assert.Equal("The reply was only thinking (12,750 characters, finish reason stop); its thinking was dropped.", Assistant.ThinkingOnlyLogLine(12_750, "stop"));
     }
 }

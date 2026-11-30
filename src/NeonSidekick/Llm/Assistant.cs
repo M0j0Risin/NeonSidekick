@@ -2604,6 +2604,18 @@ public sealed class Assistant
                 DiagnosticLog.Info(Category, LastRoundNativeCallsNote);
             }
 
+            // A reply that was only thinking (2026-11-30, the log: a /loop's fifth turn on the embedded model thought for 12,751 tokens, wrote
+            // nothing, and every later request was refused): its thinking is dropped and the stub stands in, so the history never holds an
+            // empty assistant message. Not when the model wrote calls out as text that weren't run: it did write something.
+            bool noAnswer = written is not ({ Calls.Count: > 0 } or { SawBroken: true }) && IsThinkingOnly(response.Messages);
+            if (noAnswer)
+            {
+                long thought = response.Messages.SelectMany(m => m.Contents).OfType<TextReasoningContent>().Sum(r => (long)(r.Text?.Length ?? 0));
+                DiagnosticLog.Info(Category, ThinkingOnlyLogLine(thought, response.FinishReason?.Value));
+                response.Messages.Clear();
+                response.Messages.Add(new ChatMessage(ChatRole.Assistant, TurnText.ThinkingOnlyStub));
+            }
+
             foreach (var message in response.Messages)
             {
                 _history.AddMessage(message);
@@ -2653,6 +2665,13 @@ public sealed class Assistant
 
             if (calls.Count == 0)
             {
+                if (noAnswer)
+                {
+                    log.Ending = TurnNoAnswer;
+                    yield return new TurnEvent.Notice(cutOff ? TurnText.ThinkingOnlyCutNotice : TurnText.ThinkingOnlyNotice, IsError: false, NoAnswer: true);
+                    yield break;
+                }
+
                 log.Ending = TurnCompleted;
                 yield break;
             }
@@ -3105,8 +3124,12 @@ public sealed class Assistant
     /// <summary>The log category of the turn's opening and closing lines (the screen's reason line too), so a run reads off <c>Turn:</c>.</summary>
     public const string TurnCategory = "Turn";
 
-    /// <summary>The endings <see cref="TurnEndedLogLine"/> names: the reply ran to its end; a guard, the budget or the iteration cap stopped it; the model's error or a throw failed it; the token cut it.</summary>
+    /// <summary>
+    /// The endings <see cref="TurnEndedLogLine"/> names: the reply ran to its end; a guard, the budget or the iteration cap stopped it; the
+    /// model's error or a throw failed it; the token cut it; the reply was only thinking (<see cref="TurnNoAnswer"/>, 2026-11-30).
+    /// </summary>
     public const string TurnCompleted = "completed";
+    public const string TurnNoAnswer = "no answer";
     public const string TurnStopped = "stopped";
     public const string TurnFailed = "failed";
     public const string TurnCancelled = "canceled";
@@ -3889,6 +3912,17 @@ public sealed class Assistant
     /// <summary>The <c>--log</c> line for a tool call as the model sent it: <c>Tool call ask_user: {"questions": …}</c>, the arguments cut to <see cref="ToolCallLogChars"/> with an ellipsis. Pinned.</summary>
     internal static string ToolCallLogLine(string name, string argumentsJson) =>
         "Tool call " + name + ": " + (argumentsJson.Length <= ToolCallLogChars ? argumentsJson : argumentsJson[..(ToolCallLogChars - 1)] + "…");
+
+    /// <summary>
+    /// Whether a reply was only thinking (2026-11-30): no call (an informational one aside), no text but white space, and some thinking.
+    /// </summary>
+    internal static bool IsThinkingOnly(IList<ChatMessage> messages) =>
+        messages.SelectMany(m => m.Contents).Any(c => c is TextReasoningContent)
+        && !messages.SelectMany(m => m.Contents).Any(c => c is FunctionCallContent { InformationalOnly: false } || (c is TextContent t && !string.IsNullOrWhiteSpace(t.Text)));
+
+    /// <summary>The <c>--log</c> line for a reply that was only thinking (2026-11-30): its thinking's length and why the stream ended. Pinned.</summary>
+    internal static string ThinkingOnlyLogLine(long thinkingChars, string? finishReason) =>
+        string.Create(CultureInfo.InvariantCulture, $"The reply was only thinking ({thinkingChars:N0} characters, finish reason {finishReason ?? "none"}); its thinking was dropped.");
 
     /// <summary>
     /// The <c>--log</c> line for one request's report: <c>Usage: 22 in, 139 out (135 reasoning), 161 total; first token after 0.80s, streamed 2.10s.</c>

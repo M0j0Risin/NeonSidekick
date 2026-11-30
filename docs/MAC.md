@@ -189,7 +189,7 @@ Not yet tried on a Mac:
 * **The menus marking the row under the pointer.** The same setting in Terminal.app.
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
-* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E and H.
+* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L.
 
 Known limits:
 * **YouTube may ask for consent each run:** WebKit blocks the player's third-party cookies, so a consent isn't kept.

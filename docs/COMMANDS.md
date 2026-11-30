@@ -37,7 +37,7 @@ Elsewhere:
 | `/update notes` | Prints the release notes of the version running. Works offline. |
 | `/update rollback` | Goes back to the earlier version when you quit, after checking its files. Warns what that can turn off and asks nothing; `/update cancel` takes it back. |
 | `/update cancel` | Stops a download and deletes its partial file, or drops a ready update, a download that failed its test start, or a pending rollback. |
-| `/exit` | Exits the app. |
+| `/exit` | Exits the app. When the conversation is saved, it prints the command that carries it on. |
 
 ### Conversation
 
@@ -81,10 +81,9 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), each model across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage models` | The Context tab at Models: each model's turns, sessions, tool calls, error and cancel rates, output and tok/s from saved sessions; turns a command answered left out. |
-| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test, the recent runs, and the session database's size, coverage and biggest sessions. |
+| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and the session database's size, coverage and biggest sessions. |
 | `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 

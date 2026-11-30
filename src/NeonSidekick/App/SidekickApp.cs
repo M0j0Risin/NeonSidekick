@@ -70,10 +70,17 @@ public sealed partial class SidekickApp
     /// The exit code of a headless run in which a message or a command failed (2026-11-21, feature idea #41): a turn that failed after its
     /// retries, a message with no server to send it to, a command's <c>[error]</c> line, a Ralph loop that ended short of done (its limit and
     /// stalls too, never a stop the user made) or crashed, a gap review or code audit whose pass failed (never a canceled pass, its limit or a
-    /// stall), a call to a server that needs a sign-in, a session that wasn't saved (2026-11-22, the review's one rule). It beats
+    /// stall), a call to a server that needs a sign-in, a session that wasn't saved (2026-11-22, the review's one rule), a reply with no answer
+    /// (the model only thought, 2026-11-30, <see cref="TurnText.ThinkingOnlyNotice"/>). It beats
     /// <see cref="HeadlessRefusedExitCode"/>; a run of commands alone with no server still exits 0.
     /// </summary>
     public const int HeadlessFailedExitCode = 4;
+
+    /// <summary>
+    /// What the interactive screen left to print after it closed (2026-11-30, the user's ask): <c>To carry on:</c> and the command that
+    /// carries the saved conversation on (<see cref="ChatScreen.ExitLines"/>); empty after a headless or check run. <c>Program</c> prints them.
+    /// </summary>
+    public IReadOnlyList<string> ExitLines { get; private set; } = [];
 
     private readonly IAnsiConsole _console;
     private readonly AppSettings _settings;
@@ -3570,7 +3577,9 @@ public sealed partial class SidekickApp
                             failure = notice.Failure;
                         }
 
-                        await HeadlessNoticeLineAsync((notice.IsError ? "[error] " : "[notice] ") + TurnText.Shown(notice, loopPass)).ConfigureAwait(false);
+                        // A reply with no answer (only thinking, 2026-11-30, the user's pick) is an [error] line, so the run exits 4 and a script
+                        // sees there was none; not a failed turn, so a loop's pass is judged as on the screen.
+                        await HeadlessNoticeLineAsync((notice.IsError || notice.NoAnswer ? "[error] " : "[notice] ") + TurnText.Shown(notice, loopPass)).ConfigureAwait(false);
                         break;
                     case TurnEvent.Usage usage:
                         // Tallied for the automatic compact's share; nothing is printed.
@@ -4276,6 +4285,8 @@ public sealed partial class SidekickApp
 
         screen.DownloadsFolder = DownloadsFolder;
         screen.StartNotices = StartNotices;   // --import-settings' report, shown after the first draw (2026-11-13)
+        screen.StartSession = _options.ResumesSession ? new SessionAtStart(_options.SessionId, _options.SessionLast) : null;   // 2026-11-30, the user's ask
+        screen.BareLaunchProfile = _environment.Profile ?? Profiles.DefaultName;
         _screen = screen;
         _liveSession = session;
         try
@@ -4284,6 +4295,7 @@ public sealed partial class SidekickApp
         }
         finally
         {
+            ExitLines = screen.ExitLines;   // the To carry on: lines (2026-11-30), printed by Program after the update's
             _liveSession = null;
             _screen = null;
             if (mouse is not null)

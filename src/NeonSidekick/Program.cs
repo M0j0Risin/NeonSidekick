@@ -868,6 +868,16 @@ if (!OperatingSystem.IsWindows() && Microsoft.ML.OnnxRuntime.OrtEnv.IsCreated)
 if (updateInteractive)
 {
     updateExit?.Run(console.WriteLine, terminalGone: () => frames.Gone);   // a closed Terminal's exit can get here first, and a line to it reaches nobody (review P19-2)
+
+    // The To carry on: lines (2026-11-30, the user's ask), last of all: the raw writer, not Spectre's WriteLine, so a narrow window wraps the
+    // command as the terminal wraps it and a triple-click still copies it whole.
+    if (!frames.Gone)
+    {
+        foreach (string line in app.ExitLines)
+        {
+            console.Profile.Out.Writer.WriteLine(line);
+        }
+    }
 }
 
 // Windows ends here by ProcessEnd (2026-10-24, the leftover process; see OnClosing and ProcessEnd): what the using declarations

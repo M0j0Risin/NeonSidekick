@@ -11,11 +11,12 @@ namespace NeonSidekick.App;
 // One tab answers how each model does in use and on the tests: In use (the Models table as it was), Tests (a grid, one row per model and
 // reasoning level, each test's latest verdict) and Recent runs. The caption over In use went on 2026-11-27 (the user's ask), with
 // /bench history (/usage bench opens the same tab). Since 2026-11-29 (the user's ask and picks) In use is the Context tab's Models section
-// (UsageText.Models.cs), so the tab is Tests, Recent runs and the Session database.
+// (UsageText.Models.cs), so the tab is Tests, Recent runs and the Session database. Since 2026-11-30 (the user's ask and pick) In use is
+// back at the tab's top as Models, the model in use marked; Context keeps a one-model copy. /usage models (2026-11-21 to 2026-11-30) is gone.
 
 public static partial class UsageText
 {
-    /// <summary>The tab's title and index; <c>/usage bench</c> opens the pane on it (<c>/usage models</c> too until 2026-11-29).</summary>
+    /// <summary>The tab's title and index; <c>/usage bench</c> opens the pane on it (<c>/usage models</c> too until 2026-11-29, gone since 2026-11-30).</summary>
     public const string BenchTabTitle = "Bench";
 
     /// <summary>
@@ -28,9 +29,9 @@ public static partial class UsageText
     public const string BenchWord = "bench";
 
     /// <summary>The argument list's note beside <see cref="BenchWord"/>.</summary>
-    public const string BenchWordNote = "each model on /bench";   // "in use and" until 2026-11-29: In use moved to Context's Models
+    public const string BenchWordNote = "each model in use and on /bench";   // without "in use and" 2026-11-29 to 2026-11-30, while Models sat on Context
 
-    /// <summary>The tab's section headings (In use's went to Context as Models on 2026-11-29).</summary>
+    /// <summary>The tab's section headings (In use's went to Context as Models on 2026-11-29, and came back as <see cref="ModelsHeading"/> on 2026-11-30).</summary>
     public const string BenchTestsHeading = "Tests";
 
     public const string BenchRecentHeading = "Recent runs";
@@ -96,9 +97,13 @@ public static partial class UsageText
     /// </summary>
     public const string BenchDeleteAllButton = "🗑️ delete all";
 
-    /// <summary>The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none.</summary>
-    public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database = null) =>
-        new Rows(BenchRows(runs, current, width, database).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+    /// <summary>
+    /// The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none. <paramref name="models"/> puts the
+    /// Models table at the top (2026-11-30); null leaves it out.
+    /// </summary>
+    public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database = null,
+        ModelsFacts? models = null) =>
+        new Rows(BenchRows(runs, current, width, database, models).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
 
     /// <summary>
     /// The tab with its row cursor's stops (2026-11-28, Item #8 of the /usage cleanup): every grid row and every Recent runs line, nothing
@@ -106,10 +111,10 @@ public static partial class UsageText
     /// the rows before it draw (review 5, pass 5): a blank row draws none and a dim note may wrap, so rows are not lines.
     /// </summary>
     public static BenchLayoutResult BenchLayout(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        Func<IRenderable, int> lines, SessionDbStats? database = null)
+        Func<IRenderable, int> lines, SessionDbStats? database = null, ModelsFacts? models = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var rows = BenchRows(runs, current, width, database);
+        var rows = BenchRows(runs, current, width, database, models);
         var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
@@ -132,13 +137,14 @@ public static partial class UsageText
 
     /// <summary>The tab's lines with no pane (a redirected console), at the transcript's width.</summary>
     public static IEnumerable<string> BenchLines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        SessionDbStats? database = null) =>
-        BenchRows(runs, current, width, database).Select(r => r.Plain);
+        SessionDbStats? database = null, ModelsFacts? models = null) =>
+        BenchRows(runs, current, width, database, models).Select(r => r.Plain);
 
     /// <remarks>The Session database section (2026-11-29) follows on every path, after a blank row, when <paramref name="database"/> is given.</remarks>
-    private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database)
+    private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database,
+        ModelsFacts? models)
     {
-        var rows = BenchRowsAbove(runs, current, width);
+        var rows = BenchRowsAbove(runs, current, width, models);
         if (database is not null)
         {
             rows.Add(new BenchRow("", new Text("")));
@@ -148,9 +154,10 @@ public static partial class UsageText
         return rows;
     }
 
-    /// <remarks>Since 2026-11-29 (the user's ask) without In use, which is the Context tab's Models: the Tests rule first, over
-    /// <see cref="BenchText.NoRuns"/> while no run is saved.</remarks>
-    private static List<BenchRow> BenchRowsAbove(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width)
+    /// <remarks>From 2026-11-29 (the user's ask) without In use, which was the Context tab's Models: the Tests rule first, over
+    /// <see cref="BenchText.NoRuns"/> while no run is saved. Since 2026-11-30 (the user's ask and pick) <paramref name="models"/> puts Models
+    /// first again (every model, the one in use marked), rows with no stop, then a blank row.</remarks>
+    private static List<BenchRow> BenchRowsAbove(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, ModelsFacts? models)
     {
         ArgumentNullException.ThrowIfNull(runs);
         width = Math.Max(1, width);
@@ -159,6 +166,17 @@ public static partial class UsageText
         void Blank() => rows.Add(new BenchRow("", new Text("")));
         void Heading(string heading) =>
             rows.Add(new BenchRow(SectionRule.Lead + " " + heading, new SectionRule(SectionRule.Markup(heading))));
+
+        if (models is not null)
+        {
+            Heading(ModelsHeading);
+            foreach (var row in ModelsRows(models.Stats, models.Logging, width, models.IsPrivate, models.Current))
+            {
+                rows.Add(new BenchRow(row.Text, ModelsRowShown(row)));
+            }
+
+            Blank();
+        }
 
         Heading(BenchTestsHeading);
         if (runs.Count == 0)

@@ -152,7 +152,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
-| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a skill with files, History or Off (on a tool, its group) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · on History's parts: compact, prune (Enter or Space), a turn rewinds · `-` collapses all |
+| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a skill with files, History, Tool calls, Tool results or Off (on a tool, its group) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · on History's parts: Enter on compact compacts, Space on Tool calls, Tool results or a tool under them prunes what the row counts in the older turns, a turn rewinds · `-` collapses all |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
 | `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
@@ -317,6 +317,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+E | `/sessions` | over it |
 | Ctrl+Alt+H | `/theme` | waits |
 | Ctrl+Alt+K | `/botchat --kill` (the extra embedded servers a botchat left) | waits |
+| Ctrl+Alt+L | `/learn` | waits |
 | Ctrl+Alt+M | `/memory` | over it |
 | Ctrl+Alt+N | `/new` | stops it first |
 | Ctrl+Alt+O | `/tools shell police` | over it |

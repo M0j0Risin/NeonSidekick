@@ -127,14 +127,13 @@ public static partial class UsageText
     /// <summary>A reply with no figure for a measure (an untimed reply), dim in the pane.</summary>
     public const string TrendNoFigure = "—";
 
-    /// <summary>The marks' line's part for the compactions: <c>┆ compacted before reply 4</c>, or <c>replies 4, 7</c>.</summary>
-    public static string CompactedBefore(IReadOnlyList<int> replies) => CompactedMark + " compacted before " + ReplyNumbers(replies);
+    /// <summary>
+    /// The marks' line's parts (2026-11-30, the user's ask: the mark already sits where it happened, so the line names the marks only;
+    /// <c>┆ compacted before reply 4</c> and <c>│ model switch before reply 6</c> until then). Pinned.
+    /// </summary>
+    public const string CompactedNote = "┆ compacted";
 
-    /// <summary>The marks' line's part for the model switches: <c>│ model switch before reply 6</c>.</summary>
-    public static string ModelSwitchBefore(IReadOnlyList<int> replies) => ModelChangeMark + " model switch before " + ReplyNumbers(replies);
-
-    private static string ReplyNumbers(IReadOnlyList<int> replies) =>
-        (replies.Count == 1 ? "reply " : "replies ") + string.Join(", ", replies.Select(n => n.ToString(CultureInfo.InvariantCulture)));
+    public const string ModelSwitchNote = "│ model switch";
 
     /// <summary>
     /// The conversation's reply count for the rule (2026-11-27, the last-3 review's #6): the newest point's number, which counts the replies
@@ -230,29 +229,32 @@ public static partial class UsageText
         return 0;
     }
 
-    /// <summary>The marks' line (2026-11-28): one part a kind, naming the replies after a shown mark; null with none shown.</summary>
+    /// <summary>
+    /// The marks' line (2026-11-28): one part a kind shown, compacted first; null with none shown. It named the replies after each mark until
+    /// 2026-11-30 (the user's ask: <c>┆ compacted</c> is enough, the mark sits where it happened).
+    /// </summary>
     private static string? MarksLine(IReadOnlyList<ReplyPoint> replies, int first)
     {
-        var compacted = new List<int>();
-        var switched = new List<int>();
+        bool compacted = false;
+        bool switched = false;
         for (int i = first + 1; i < replies.Count; i++)
         {
             switch (MarkBefore(replies, i))
             {
-                case CompactedMark: compacted.Add(ReplyNumber(replies, i)); break;
-                case ModelChangeMark: switched.Add(ReplyNumber(replies, i)); break;
+                case CompactedMark: compacted = true; break;
+                case ModelChangeMark: switched = true; break;
             }
         }
 
         var parts = new List<string>(2);
-        if (compacted.Count > 0)
+        if (compacted)
         {
-            parts.Add(CompactedBefore(compacted));
+            parts.Add(CompactedNote);
         }
 
-        if (switched.Count > 0)
+        if (switched)
         {
-            parts.Add(ModelSwitchBefore(switched));
+            parts.Add(ModelSwitchNote);
         }
 
         return parts.Count > 0 ? string.Join(Sep, parts) : null;
@@ -359,55 +361,104 @@ public static partial class UsageText
 
     public const string TokensHeading = "Tokens";
     public const string LastReplyColumn = "Last reply";
-    public const string ConversationColumn = "Conversation";
-    public const string SinceLaunchColumn = "Since launch";
 
-    /// <summary>Merged columns' heading (2026-11-28): the first as it is, the rest lower case after a <c>·</c>: <c>Conversation · since launch</c>.</summary>
-    public static string JoinedHeading(IEnumerable<string> heads) =>
-        string.Join(Sep, heads.Select((h, i) => i == 0 ? h : h.ToLowerInvariant()));
+    /// <summary>
+    /// The Tokens table's two summed columns (2026-11-30, Item #10, the user's pick: <c>Last reply · This run · This session</c>;
+    /// <c>Conversation</c> and <c>Since launch</c> until then). This run is since launch, the last <c>/clear</c>, <c>/new</c> or a restore; This
+    /// session adds a restored session's earlier launches. Records' first column is <see cref="ThisSessionColumn"/> too. Pinned.
+    /// </summary>
+    public const string ThisRunColumn = "This run";
 
-    /// <summary>A scope's note under the table: <c>Conversation: 1 reply reported no usage</c>.</summary>
+    public const string ThisSessionColumn = "This session";
+
+    /// <summary>
+    /// A cell whose column repeats the one to its right (2026-11-30, Item #3, the user's pick of four: a dim middle dot), and a cell with no
+    /// figure (a dim dash), so no cell is ever blank. Pinned.
+    /// </summary>
+    public const string RepeatsCell = "·";
+
+    public const string NoFigureCell = "—";
+
+    /// <summary>A scope's note under the table: <c>This run: 1 reply reported no usage</c>.</summary>
     public static string ScopeNote(string column, string note) => column + ": " + note;
 
-    /// <summary>The Tokens section's lines (2026-11-27): one table of the three scopes, the notes under it.</summary>
+    /// <summary>The rows This session can't show while a restored session's earlier part is in (2026-11-30): the store keeps none of them.</summary>
+    private static readonly HashSet<string> NotStoredRows = ["Requests", CacheReadLabel, CacheWriteLabel, CostLabel];
+
+    /// <summary>
+    /// The Tokens section's lines (2026-11-27): one table of the three scopes, the notes under it.
+    /// </summary>
+    /// <remarks>
+    /// From 2026-11-28 (Item #2 of the /usage cleanup) a column whose every figure equalled the next one's joined it under one heading; since
+    /// 2026-11-30 (Item #3, the user's pick: the space where the joined columns stood read as blank) the three columns always stand, each
+    /// under its own heading, and a column that repeats the next one (<see cref="MergedScopes"/>' rule, per column) shows a dim
+    /// <see cref="RepeatsCell"/> in each cell, the figures once in the run's right-most column; a cell with no figure a dim
+    /// <see cref="NoFigureCell"/>. The columns are Last reply, This run and This session (Item #10), the cache's two rows by flags over the
+    /// three (Item #12), and This session's unstored rows a dash while an earlier part is in.
+    /// </remarks>
     private static List<IRenderable> TokensSection(TokenTally tally)
     {
         var lines = new List<IRenderable> { new SectionRule(SectionRule.Markup(TokensHeading)) };
-        var all = new (string Head, IReadOnlyList<(string Label, string Value)> Rows)[]
+        var usages = new[] { tally.LastReply, tally.Conversation, tally.WholeSession };
+        bool cacheRead = usages.Any(u => (u.CacheRead ?? 0) > 0);
+        bool cacheWrite = usages.Any(u => (u.CacheWrite ?? 0) > 0);
+        IReadOnlyList<(string Label, string Value)> Of(TokenUsage usage, bool averaged) =>
+            usage.IsEmpty ? [] : Rows(usage, averaged, cacheRead, cacheWrite);
+        var whole = Of(tally.WholeSession, averaged: true);
+        if (tally.HasEarlier)
         {
-            (LastReplyColumn, tally.LastReply.IsEmpty ? [] : Rows(tally.LastReply, averaged: false)),
-            (ConversationColumn, tally.Conversation.IsEmpty ? [] : Rows(tally.Conversation, averaged: true)),
-            (SinceLaunchColumn, Rows(tally.Session, averaged: true)),
-        };
-        // A column whose every figure equals the next one's joins it under one heading (2026-11-28, Item #2 of the /usage cleanup, the user's
-        // call): Last reply · conversation · since launch after one reply.
-        var scopes = MergedScopes(all, s => string.Join('\n', s.Rows.Select(r => r.Label + '\t' + r.Value)))
-            .Select(run => (Head: JoinedHeading(run.Select(s => s.Head)), run[0].Rows))
-            .ToArray();
-        var labels = new List<string>();
-        foreach (var scope in scopes.Reverse())
-        {
-            foreach (var (label, _) in scope.Rows)
-            {
-                if (!labels.Contains(label))
-                {
-                    labels.Add(label);
-                }
-            }
+            whole = [.. whole.Select(r => NotStoredRows.Contains(r.Label) ? (r.Label, NoFigureCell) : r)];
         }
 
-        // The rows' order is Rows' own; a label only one scope has keeps its place among them.
-        var order = Rows(tally.Session, averaged: true).Select(r => r.Label).ToList();
-        labels = [.. labels.OrderBy(l => order.IndexOf(l) is int i and >= 0 ? i : int.MaxValue)];
+        var all = new (string Head, IReadOnlyList<(string Label, string Value)> Rows)[]
+        {
+            (LastReplyColumn, Of(tally.LastReply, averaged: false)),
+            (ThisRunColumn, Of(tally.Conversation, averaged: true)),
+            (ThisSessionColumn, whole),
+        };
+        // Which columns repeat the next: every column of a run but its last (an empty column never joins one).
+        var repeats = new bool[all.Length];
+        int at = 0;
+        foreach (var run in MergedScopes(all, s => string.Join('\n', s.Rows.Select(r => r.Label + '\t' + r.Value))))
+        {
+            for (int k = 0; k < run.Count - 1; k++)
+            {
+                repeats[at + k] = true;
+            }
+
+            at += run.Count;
+        }
+
+        // The rows' order is Rows' own over This session; a label only another column has keeps its place among them.
+        var order = Rows(tally.WholeSession, averaged: true, cacheRead, cacheWrite).Select(r => r.Label).ToList();
+        var labels = all.SelectMany(s => s.Rows.Select(r => r.Label)).Distinct().OrderBy(l => order.IndexOf(l) is int i and >= 0 ? i : int.MaxValue).ToList();
         int labelWidth = labels.Select(TextCells.Width).DefaultIfEmpty(0).Max();
-        var widths = scopes.Select(s => Math.Max(TextCells.Width(s.Head), s.Rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max())).ToList();
+
+        // Each row's cell per column: the figure, else the dot where the column repeats the next and the next has the row, else the dash.
+        (string Text, bool Figure) Cell(int column, string label)
+        {
+            if (repeats[column])
+            {
+                int next = column + 1;
+                while (next < all.Length && repeats[next])
+                {
+                    next++;
+                }
+
+                return all[next].Rows.Any(r => r.Label == label) ? (RepeatsCell, false) : (NoFigureCell, false);
+            }
+
+            return all[column].Rows.FirstOrDefault(r => r.Label == label).Value is { } value && value != NoFigureCell ? (value, true) : (NoFigureCell, false);
+        }
+
+        var widths = all.Select((s, i) => Math.Max(TextCells.Width(s.Head), labels.Select(l => TextCells.Width(Cell(i, l).Text)).DefaultIfEmpty(0).Max())).ToList();
         string indent = new(' ', SystemPromptSummary.BodyIndent);
         string gap = new(' ', SlashCommands.HelpColumnGap * 2);
         static string Right(string text, int cells) => new string(' ', Math.Max(0, cells - TextCells.Width(text))) + text;
         var head = new StringBuilder(indent + new string(' ', labelWidth));
-        for (int i = 0; i < scopes.Length; i++)
+        for (int i = 0; i < all.Length; i++)
         {
-            head.Append(gap).Append(Right(scopes[i].Head, widths[i]));
+            head.Append(gap).Append(Right(all[i].Head, widths[i]));
         }
 
         lines.Add(new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(head.ToString()) + "[/]"));
@@ -416,10 +467,11 @@ public static partial class UsageText
         {
             var line = new StringBuilder(indent).Append('[').Append(Theme.AccentSecondary.ToMarkup()).Append(']')
                 .Append(Markup.Escape(label + new string(' ', labelWidth - TextCells.Width(label)))).Append("[/]");
-            for (int i = 0; i < scopes.Length; i++)
+            for (int i = 0; i < all.Length; i++)
             {
-                string value = scopes[i].Rows.FirstOrDefault(r => r.Label == label).Value ?? "";
-                line.Append(gap).Append('[').Append(i == 0 ? bold : Theme.Body.ToMarkup()).Append(']').Append(Markup.Escape(Right(value, widths[i]))).Append("[/]");
+                var (text, figure) = Cell(i, label);
+                string style = !figure ? Theme.DimText.ToMarkup() : i == 0 ? bold : Theme.Body.ToMarkup();
+                line.Append(gap).Append('[').Append(style).Append(']').Append(Markup.Escape(Right(text, widths[i]))).Append("[/]");
             }
 
             lines.Add(new FittedMarkup(line.ToString()));
@@ -434,16 +486,17 @@ public static partial class UsageText
     }
 
     /// <summary>The scopes' notes under the table, in the columns' order.</summary>
+    /// <remarks>Since 2026-11-30 (Item #10) the Last reply note only once This run counted something: just after a restore no reply was asked for yet.</remarks>
     private static IEnumerable<string> TokenNotes(TokenTally tally)
     {
-        if (tally.LastReply.IsEmpty)
+        if (tally.LastReply.IsEmpty && !tally.Conversation.IsEmpty)
         {
             yield return ScopeNote(LastReplyColumn, NoReportNote);
         }
 
         if (tally.UnreportedReplies > 0)
         {
-            yield return ScopeNote(ConversationColumn, Unreported(tally.UnreportedReplies));
+            yield return ScopeNote(ThisRunColumn, Unreported(tally.UnreportedReplies));
         }
     }
 
@@ -452,7 +505,6 @@ public static partial class UsageText
     // The rule reads Records alone since 2026-11-28 (Item #2 of the /usage cleanup, the user's ask): its "this conversation · all time" note
     // went, the column headings saying which is which.
     public const string RecordsHeading = "Records";
-    public const string ThisConversationColumn = "This conversation";
 
     /// <summary>
     /// The model column (2026-11-28, the user's call, after weighing "&lt;model&gt; all"): the model in use now, across every conversation the
@@ -713,7 +765,9 @@ public static partial class UsageText
             return lines;
         }
 
-        var heads = new List<string> { ThisConversationColumn };
+        // ThisConversationColumn ("This conversation") until 2026-11-30 (Item #10, the user's pick: one name for one span, the seeded replies
+        // spanning the whole session).
+        var heads = new List<string> { ThisSessionColumn };
         bool withModel = model is not null && merged.ThisModel is not null;
         if (withModel)
         {
@@ -822,11 +876,8 @@ public static partial class UsageText
 
     /// <summary>The merged Context tab's renderable (<see cref="StatisticsLayout"/>'s).</summary>
     public static IRenderable StatisticsTab(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
-        ContextModels? models = null) =>
+        ModelsFacts? models = null) =>
         StatisticsLayout(tally, facts, replies, bests, model, width, models).Content;
-
-    /// <summary>What the Context tab's Models section draws (2026-11-29): the saved sessions' models, Session logging and the privacy note.</summary>
-    public sealed record ContextModels(IReadOnlyList<ModelStat> Stats, bool Logging, bool IsPrivate);
 
     /// <summary>
     /// The merged tab (2026-11-27, G7): the top and the breakdown (<see cref="ContextParts"/>) with no rule, then, once anything was counted
@@ -834,9 +885,11 @@ public static partial class UsageText
     /// (alone with no replies either); Side runs last when any ran.
     /// <paramref name="width"/> is the body's cells, its indent included. Since 2026-11-29 (the user's ask and picks) <paramref name="models"/>
     /// adds the Models section (the Bench tab's In use until then) right under the tree, above Trend, on every path; null leaves it out.
+    /// Since 2026-11-30 (the user's ask) that place holds the one-model copy (<see cref="ModelSection"/>, headed Model), left out with no model
+    /// connected; the full table is Bench's again.
     /// </summary>
     public static StatisticsLayoutResult StatisticsLayout(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
-        ContextModels? models = null)
+        ModelsFacts? models = null)
     {
         ArgumentNullException.ThrowIfNull(tally);
         ArgumentNullException.ThrowIfNull(facts);
@@ -854,20 +907,21 @@ public static partial class UsageText
 
         if (models is not null)
         {
-            Section([.. ModelsSection(models.Stats, models.Logging, width - SystemPromptSummary.BodyIndent, models.IsPrivate)]);
+            Section([.. ModelSection(models, width - SystemPromptSummary.BodyIndent)]);
         }
 
         // A restored conversation brings its replies with nothing counted since launch (2026-11-27, the last-3 review's #27): its trend and
         // records still show, the Tokens rule over "nothing counted" between them.
         var nothing = new List<IRenderable> { new SectionRule(SectionRule.Markup(TokensHeading)), new FittedMarkup(new string(' ', SystemPromptSummary.BodyIndent) + Theme.DimMarkup(NothingCounted)) };
-        if (tally.Session.IsEmpty && replies.Count == 0)
+        // "Nothing counted" by This session since 2026-11-30 (Item #10): just after a restore the earlier launches' figures show.
+        if (tally.WholeSession.IsEmpty && replies.Count == 0)
         {
             Section(nothing);
         }
         else
         {
             Section(TrendSection(replies, width));
-            Section(tally.Session.IsEmpty ? nothing : TokensSection(tally));
+            Section(tally.WholeSession.IsEmpty ? nothing : TokensSection(tally));
             Section(RecordsSection(replies, bests, model, width));
         }
 
@@ -916,8 +970,10 @@ public static partial class UsageText
         lines.Add(new Text(" "));
         var rows = ContextRows(facts);
         // Column headings and a rule under them (2026-11-29, the user's ask and pick), the share in a column of its own (left out with no
-        // window), Details after it; neither line is a stop. Each column as wide as its widest cell or heading.
-        int labels = Math.Min(LabelCap, Math.Max(TextCells.Width(ContextLabelHeading), rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max()));
+        // window), Details after it; neither line is a stop. Each column as wide as its widest cell or heading. Since 2026-11-30 (the user's
+        // pick, option B of three) no rule and no label heading ("Context window"): the meter above says what the rows are, so the label
+        // column is as wide as its widest label and the row starts blank.
+        int labels = Math.Max(1, Math.Min(LabelCap, rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max()));
         int values = Math.Max(TextCells.Width(ContextTokensHeading), rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max());
         bool shareColumn = facts.Window is not null;
         int shares = shareColumn ? Math.Max(TextCells.Width(ContextShareHeading), rows.Select(r => TextCells.Width(r.Share ?? "")).DefaultIfEmpty(0).Max()) : 0;
@@ -926,12 +982,11 @@ public static partial class UsageText
         string gap = new(' ', SlashCommands.HelpColumnGap);
         int noteRoom = Math.Max(1, width - SystemPromptSummary.BodyIndent - labels - values - 2 * gap.Length - (bars ? RowBarCells + gap.Length : 0)
             - (shareColumn ? shares + gap.Length : 0));
-        string header = CutToCells(ContextLabelHeading, labels).PadRight(labels) + gap + ContextTokensHeading.PadLeft(values)
+        string header = new string(' ', labels) + gap + ContextTokensHeading.PadLeft(values)
             + (bars ? gap + new string(' ', RowBarCells) : "")
             + (shareColumn ? gap + ContextShareHeading.PadLeft(shares) : "")
             + gap + ContextDetailsHeading;
         lines.Add(new FittedMarkup(indent + Theme.DimMarkup(header)));
-        lines.Add(new FittedMarkup(indent + Theme.DimMarkup(new string(ScreenPane.RuleGlyph, Math.Min(TextCells.Width(header), Math.Max(1, width - SystemPromptSummary.BodyIndent))))));
         var stops = new List<int>();
         var stopRows = new List<ContextRow>();
         foreach (var row in rows)

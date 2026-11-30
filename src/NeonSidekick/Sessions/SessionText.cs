@@ -11,6 +11,36 @@ namespace NeonSidekick.Sessions;
 /// </summary>
 public static class SessionText
 {
+    /// <summary>The label over the command that carries a saved conversation on, printed after the app closes (2026-11-30, the user's pick). Pinned.</summary>
+    public const string CarryOnLabel = "To carry on:";
+
+    /// <summary>
+    /// The command that carries session <paramref name="id"/> on (2026-11-30): <c>NeonSidekick.exe --profile architect --session 233</c>,
+    /// <c>--profile</c> only with a <paramref name="profile"/> (a profile name needs no quoting: letters, digits, <c>-</c> and <c>_</c>). Pinned.
+    /// </summary>
+    public static string CarryOnCommand(string exe, string? profile, long id) =>
+        exe + (profile is null ? "" : " --profile " + profile) + " --session " + id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The app's file name for <see cref="CarryOnCommand"/> (2026-11-30): <paramref name="processPath"/>'s file name, never the full path;
+    /// the app's name when the process is a .NET host (<c>dotnet</c>, <c>testhost</c>) or the path is unknown.
+    /// </summary>
+    public static string CarryOnExe(string? processPath)
+    {
+        string app = OperatingSystem.IsWindows() ? "NeonSidekick.exe" : "NeonSidekick";
+        if (string.IsNullOrEmpty(processPath))
+        {
+            return app;
+        }
+
+        string name = Path.GetFileName(processPath);
+        string stem = Path.GetFileNameWithoutExtension(name);
+        return name.Length == 0 || stem.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || stem.Equals("testhost", StringComparison.OrdinalIgnoreCase) ? app : name;
+    }
+
+    /// <summary><c>--session</c> at the screen when the profile changed at the start before the restore was due (2026-11-30). Pinned.</summary>
+    public const string StartSessionProfileChanged = "--session: the profile changed before the session was restored";
+
     /// <summary>The most characters a title keeps, from either source.</summary>
     public const int MaxTitleChars = 60;
 

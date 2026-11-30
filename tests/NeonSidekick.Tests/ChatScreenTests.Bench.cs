@@ -233,8 +233,35 @@ public partial class ChatScreenTests
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Bench opens with Models at its top (2026-11-30, the user's ask), drawn above the grid, and the row cursor on the first grid row: Models
+    /// has no stops.
+    /// </summary>
     [Fact]
-    public async Task UsageBench_WithoutThePane_PrintsTheGrid_AndTheRecentRuns_NotTheModels()
+    public async Task BenchTab_DrawsModelsFirst_TheCursorOnTheFirstGridRow()
+    {
+        BenchPane();
+        SaveOneBenchRun();
+        using (var store = OpenSessions())
+        {
+            long id = store.Begin("t", "llama")!.Value;
+            store.AppendTurn(id, "q", "r", 2, [], [], 0, 3, 40, false, model: "qwen3-scorecard");
+        }
+
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        int opened = output.IndexOf("/usage bench", StringComparison.Ordinal);
+        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, opened, StringComparison.Ordinal);
+        int pointer = output.IndexOf(InfoPane.StopPointer, opened, StringComparison.Ordinal);
+        Assert.True(models > opened && pointer > models, "Models drawn above the cursor's row");
+        Assert.Contains("llama", output[pointer..].Split('\n')[0], StringComparison.Ordinal);   // the grid's row, not a Models row
+        Assert.Contains("qwen3-scorecard", output[models..pointer], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UsageBench_WithoutThePane_PrintsTheModels_TheGrid_AndTheRecentRuns()
     {
         _settings.Update(d => d.TtsOutput = false);
         SaveOneBenchRun();
@@ -245,7 +272,9 @@ public partial class ChatScreenTests
 
         Assert.Contains(UsageText.BenchTestsHeading, output, StringComparison.Ordinal);
         Assert.Matches(@"llama\s+none ", output);   // the grid's model and level columns (2026-11-28, Item #7 of the /usage cleanup)
-        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, output);   // In use went to Context as Models (2026-11-29)
+        // In use went to Context as Models on 2026-11-29 and came back first on 2026-11-30 (the user's ask).
+        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, StringComparison.Ordinal);
+        Assert.True(models >= 0 && models < output.IndexOf(UsageText.BenchTestsHeading, StringComparison.Ordinal), "Models first");
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
     }
 

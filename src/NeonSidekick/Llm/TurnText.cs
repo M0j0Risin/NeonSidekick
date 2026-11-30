@@ -8,6 +8,22 @@ namespace NeonSidekick.Llm;
 /// </summary>
 public static class TurnText
 {
+    /// <summary>
+    /// The notice a reply that was only thinking ends on (2026-11-30, the log of a <c>/loop</c> on the embedded model: 12,751 tokens of thinking
+    /// and no answer, then every later request refused). Its thinking is dropped from the history (<see cref="ThinkingOnlyStub"/> stands in).
+    /// Pinned.
+    /// </summary>
+    public const string ThinkingOnlyNotice = "(the model only thought and wrote no answer; its thinking was dropped)";
+
+    /// <summary>The same when the reply hit its length limit while still thinking (2026-11-30). Pinned.</summary>
+    public const string ThinkingOnlyCutNotice = "(the reply hit its length limit while the model was still thinking, so there's no answer; its thinking was dropped)";
+
+    /// <summary>
+    /// The history's assistant text for a reply that was only thinking (2026-11-30): an empty message would be dropped (two user messages in
+    /// a row) and the Anthropic API refuses an empty text block, so a short stub is safe on every wire. Never the turn row's reply text. Pinned.
+    /// </summary>
+    public const string ThinkingOnlyStub = "(no answer: this reply was only thinking)";
+
     /// <summary>The name a call goes by on the busy row while no chunk has named it. Pinned.</summary>
     public const string UnnamedCall = "(unnamed)";
 

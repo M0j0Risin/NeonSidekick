@@ -66,9 +66,11 @@ public abstract record TurnEvent
     /// host adds <see cref="TurnText.AskAgain"/> unless a loop's pass runs (2026-10-30, review F96: a stopped call in an audit pass said
     /// "ask again" over the audit's own resume line). <paramref name="Failure"/> (2026-11-17, the gap-audit-reliability plan) is what kind of
     /// failure an error notice reports, for a gap review's or an audit's pass to retry a server blip once or follow up a pass the tool cap
-    /// ended; <see cref="TurnFailure.None"/> for every other notice.
+    /// ended; <see cref="TurnFailure.None"/> for every other notice. <paramref name="NoAnswer"/> (2026-11-30, the log of a <c>/loop</c> on the
+    /// embedded model, the user's pick) marks <see cref="TurnText.ThinkingOnlyNotice"/>: a plain notice on the screen and the page, an
+    /// <c>[error]</c> line headless so the run exits 4, but not a failure the loops' retry rules read.
     /// </summary>
-    public sealed record Notice(string Text, bool IsError, bool AskAgain = false, TurnFailure Failure = TurnFailure.None) : TurnEvent;
+    public sealed record Notice(string Text, bool IsError, bool AskAgain = false, TurnFailure Failure = TurnFailure.None, bool NoAnswer = false) : TurnEvent;
 
     /// <summary>
     /// What one model request cost, raised after its stream completed and before its tool calls

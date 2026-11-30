@@ -133,7 +133,7 @@ public sealed class UsageBenchTests
         Assert.Equal(level, TextCells.Width(cut[..cut.IndexOf("medium", StringComparison.Ordinal)]));
         // Column 0 for all three sections' first column, as the pane indents them alike.
         Assert.False(char.IsWhiteSpace(shortRow[0]));
-        Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));   // Models moved to Context (2026-11-29)
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);   // no Models without its facts (2026-11-30)
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 1]);
     }
@@ -215,7 +215,61 @@ public sealed class UsageBenchTests
         var lines = Lines([]);
         Assert.Equal([SectionRule.Lead + " " + UsageText.BenchTestsHeading, BenchText.NoRuns], lines);
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.BenchRecentHeading, lines);
-        Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);
+    }
+
+    private static readonly UsageText.ModelsFacts TwoModels = new(
+    [
+        new ModelStat("qwen", 300, 9, 0, 0, 0, 0, 0, 0, T0, 0),
+        new ModelStat("gemma", 30, 2, 0, 0, 0, 0, 0, 0, T0, 0),
+    ], Logging: true, IsPrivate: false, Current: "gemma");
+
+    /// <summary>Models back at the top (2026-11-30, the user's ask): its rule and table, a blank line, then the Tests rule.</summary>
+    [Fact]
+    public void Models_First_WhenGiven_ThenABlankLine_AndTheTests()
+    {
+        var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
+        var lines = UsageText.BenchLines(runs, null, 140, models: TwoModels).ToList();
+        Assert.Equal(SectionRule.Lead + " " + UsageText.ModelsHeading, lines[0]);
+        Assert.Contains(UsageText.ModelsHeadings[0], lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("qwen ", lines[2], StringComparison.Ordinal);
+        Assert.StartsWith("gemma ", lines[3], StringComparison.Ordinal);
+        Assert.Equal("", lines[4]);
+        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchTestsHeading, lines[5]);
+
+        var none = UsageText.BenchLines([], null, 140, models: TwoModels).ToList();
+        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchTestsHeading, none[5]);
+        Assert.Equal(BenchText.NoRuns, none[6]);
+    }
+
+    /// <summary>The Models rows add no stop (2026-11-30): the same stops and targets, each moved down by the lines Models draws.</summary>
+    [Fact]
+    public void Models_AddNoStops_OnlyShiftThem()
+    {
+        var runs = new List<BenchRun> { Run("qwen", "low", T0, ("grid", BenchVerdict.Pass)), Run("gemma", null, T0.AddHours(1), ("mind", BenchVerdict.Fail)) };
+        var without = UsageText.BenchLayout(runs, null, 140, r => Count(r, 140));
+        var with = UsageText.BenchLayout(runs, null, 140, r => Count(r, 140), models: TwoModels);
+        Assert.Equal(without.Targets, with.Targets);
+        int shift = with.Stops[0] - without.Stops[0];
+        Assert.True(shift > 0);
+        Assert.Equal(without.Stops.Select(s => s + shift), with.Stops);
+    }
+
+    /// <summary>The model in use's name drawn bold in the accent, its figures not (2026-11-30, the user's ask).</summary>
+    [Fact]
+    public void Models_TheModelInUse_IsMarked()
+    {
+        var content = UsageText.BenchTab([], null, 100, models: TwoModels);
+        using var console = new TestConsole();
+        console.Profile.Width = 104;
+        var lines = ScreenPane.RenderLines(content, console, 104);
+        var gemma = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("gemma", StringComparison.Ordinal));
+        var name = gemma.Single(s => s.Text.Contains("gemma", StringComparison.Ordinal));
+        Assert.Equal(Theme.Accent.Foreground, name.Style.Foreground);
+        Assert.True(name.Style.Decoration.HasFlag(Decoration.Bold));
+        Assert.DoesNotContain(gemma, s => s.Text.Contains("30", StringComparison.Ordinal) && s.Style.Foreground == Theme.Accent.Foreground);
+        var qwen = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("qwen", StringComparison.Ordinal));
+        Assert.DoesNotContain(qwen, s => s.Style.Foreground == Theme.Accent.Foreground);
     }
 
     [Fact]

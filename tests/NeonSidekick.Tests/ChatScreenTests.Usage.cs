@@ -186,7 +186,6 @@ public partial class ChatScreenTests
         Assert.Equal(
         [
             new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
-            new CompletionItem(UsageText.ModelsWord, UsageText.ModelsWordNote),   // Context at its Models section (2026-11-29), after the tab's word
             new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27; second since 2026-11-28
             new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // the root over the prompt's tabs (2026-11-28)
             new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),   // the three from /sys in tab order (2026-11-07)

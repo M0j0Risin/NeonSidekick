@@ -297,7 +297,7 @@ Shell police refusals count too, under `--yolo` as well.
 - **0:** nothing failed, and nothing `--allow` covers was refused.
 - **2:** nothing ran: a bad argument, an unknown profile, an `--allow mcp:<server>` that names no server or several, an `--allow code:<language>` naming no language it knows, a missing or blank `--prompt-file`, piped stdin that can't be read, a `--session` naming no stored session or whose sessions store can't be opened, a settings zip `--import-settings` refused, or an old copy started during or just after an [update](COMMANDS.md#updating).
 - **3:** at least one command or call `--allow` covers was refused.
-- **4:** a message or a command failed: a turn that failed after its retries, a message with no server, a command's `[error]` line, a Ralph loop that ended short of done (its pass limit and stalls too, not a stop you made) or crashed, a gap review or code audit whose pass failed (not a canceled pass, its limit or a stall), a call to an MCP server that needs a sign-in, or a session that wasn't saved. 4 beats 3.
+- **4:** a message or a command failed: a turn that failed after its retries, a message with no server, a command's `[error]` line, a reply with no answer (the model only thought), a Ralph loop that ended short of done (its pass limit and stalls too, not a stop you made) or crashed, a gap review or code audit whose pass failed (not a canceled pass, its limit or a stall), a call to an MCP server that needs a sign-in, or a session that wasn't saved. 4 beats 3.
 
 A run of commands alone with no server still exits 0. Before it exits, a failed run prints one line naming what failed:
 

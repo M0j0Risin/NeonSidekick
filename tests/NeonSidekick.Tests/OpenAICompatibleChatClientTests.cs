@@ -508,6 +508,35 @@ public class OpenAICompatibleChatClientTests
         Assert.Same(messages, OpenAICompatibleChatClient.WithReasoningBack(messages, preserveAll: true));
     }
 
+    /// <summary>
+    /// A reply that was only thinking goes out with an empty content beside its thinking (2026-11-30, the log: llama.cpp refuses an assistant
+    /// message holding neither <c>content</c> nor <c>tool_calls</c>); calls alone still carry no content.
+    /// </summary>
+    [Fact]
+    public void AssistantWithThinking_ThinkingOnly_HasAnEmptyContent_CallsOnlyNone()
+    {
+        static string Json(OpenAI.Chat.ChatMessage raw)
+        {
+            var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+            using (var writer = new System.Text.Json.Utf8JsonWriter(buffer))
+            {
+                ((System.ClientModel.Primitives.IJsonModel<OpenAI.Chat.ChatMessage>)raw).Write(writer, System.ClientModel.Primitives.ModelReaderWriterOptions.Json);
+            }
+
+            return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+        }
+
+        string thinkingOnly = Json(OpenAICompatibleChatClient.AssistantWithThinking(new ChatMessage(ChatRole.Assistant, [new TextReasoningContent("t")]), "t"));
+        Assert.Contains("\"content\":\"\"", thinkingOnly);
+        Assert.Contains("\"reasoning_content\":\"t\"", thinkingOnly);
+        Assert.DoesNotContain("tool_calls", thinkingOnly);
+
+        string callsOnly = Json(OpenAICompatibleChatClient.AssistantWithThinking(
+            new ChatMessage(ChatRole.Assistant, [new TextReasoningContent("t"), new FunctionCallContent("c1", "read_file", new Dictionary<string, object?>())]), "t"));
+        Assert.Contains("tool_calls", callsOnly);
+        Assert.DoesNotContain("\"content\":\"\"", callsOnly);
+    }
+
     [Fact]
     public void AssistantWithThinking_TextOnly_HasNoToolCalls()
     {

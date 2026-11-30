@@ -677,11 +677,12 @@ public class ClaudeApiTests
     public void Usage_ShowsTheCacheAndTheCost_OnlyWhenReported()
     {
         var local = new TokenUsage(100, 10, 110, 1, TimeSpan.Zero, TimeSpan.Zero);
-        Assert.DoesNotContain(UsageText.Rows(local, averaged: false), r => r.Label is UsageText.CacheLabel or UsageText.CostLabel);
+        Assert.DoesNotContain(UsageText.Rows(local, averaged: false), r => r.Label is UsageText.CacheReadLabel or UsageText.CacheWriteLabel or UsageText.CostLabel);
 
         var claude = new TokenUsage(12_100, 50, 12_150, 1, TimeSpan.Zero, TimeSpan.Zero, CacheRead: 10_000, CacheWrite: 2000, CostUsd: 0.0077m);
         var rows = UsageText.Rows(claude + claude, averaged: true);
-        Assert.Contains((UsageText.CacheLabel, "20,000 read · 4,000 written"), rows);
+        Assert.Contains((UsageText.CacheReadLabel, "20,000"), rows);   // two rows since 2026-11-30 (Item #12)
+        Assert.Contains((UsageText.CacheWriteLabel, "4,000"), rows);
         Assert.Contains((UsageText.CostLabel, "$0.0154"), rows);
         Assert.Equal(0.0077m, (claude + local).CostUsd);
     }
