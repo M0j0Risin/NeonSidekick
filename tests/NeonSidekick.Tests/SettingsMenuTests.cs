@@ -1159,6 +1159,8 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.AskRepeatGuard,   // 2026-11-24, the ask_user plan's repeat guard
                 SettingsField.RenderOutputFolder,   // 2026-11-27, the render tools' pictures in the images folder
                 SettingsField.GlobalCommands,   // 2026-11-29, /commands' Options tab
+                SettingsField.TimerCommandPriority,   // 2026-11-29, a timer's prompt and the queue
+                SettingsField.TimerLoopPriority,   // 2026-11-29, a timer's prompt during a run
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -1253,7 +1255,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("32768", SettingsMenu.EditableValue(SettingsField.LlmContextLength, new AppSettingsData { LlmContextLength = 32_768 }));
         Assert.Equal(SettingsField.LlmContextLength, SettingsMenu.TabFields[(int)SettingsTab.Common][SettingsMenu.TabFields[(int)SettingsTab.Common].ToList().IndexOf(SettingsField.LlmTurnTimeoutSeconds) + 1]);   // the context run's first row, under the turn timeout again since 2026-10-21 (the plan, Ralph and audit rows on Automation); under the code audit's last row before (its stop tone since 2026-10-21; its pass tool calls from 2026-10-18; the plan gap ask user before, earlier that day), the plan gap clean passes before it (2026-10-17), the plan gap passes before it (the tools run's last since 2026-10-14, the user's ask), the turn timeout before it since 2026-10-01 (the user's call); [^16] before: the reasoning estimate since 2026-09-29; the mid-turn usage picker, the four compact rows, the turn cap, the tools, the tool-compact picker, the cap, the fun verbs, show thinking, preserve thinking, sampling and sampling from Hugging Face follow it
         // The pane's tabs (five since 2026-09-19: Ask, Files and Web are /tools' tabs, Skills is /skills' Options tab): General, Sessions, LLM in their own order, TTS / STT the enum order of their session's fields; every field on exactly one tab of the three panes.
-        Assert.Equal(["Chat", "Sessions", "Botchat", "Web UI", "Toolbars", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT"], SettingsMenu.TabTitles);   // Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // Sessions right after General (2026-09-18); Web last until 2026-09-19, Skills third until later that day
+        Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT", "Toolbars"], SettingsMenu.TabTitles);   // Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // Sessions right after General (2026-09-18); Web last until 2026-09-19, Skills third until later that day
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
         Assert.Equal([SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
         Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
@@ -1326,13 +1328,13 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("Reflection reasoning", SettingsMenu.FieldName(SettingsField.ReflectionReasoning));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ReflectionAutoLearn, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ReflectionAutoLearn, new AppSettingsData { ReflectionAutoLearn = false }, _settings.ProfileDirectory));
-        Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, data, _settings.ProfileDirectory));
+        Assert.Equal("profile", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, data, _settings.ProfileDirectory));   // the default since 2026-11-30
         Assert.Equal("high", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, new AppSettingsData { ReflectionReasoning = "high" }, _settings.ProfileDirectory));
         Assert.Equal("profile [#9A8BB8]the profile's LLM reasoning level[/]", SettingsMenu.ReflectionReasoningLabel("profile"));
         Assert.Equal("xhigh   [#9A8BB8]maximum thinking, slowest[/]", SettingsMenu.ReflectionReasoningLabel("xhigh"));
         Assert.Equal("automatic reflection enabled", SettingsMenu.ToggleDescribe(SettingsField.ReflectionAutoLearn, true));
         Assert.Equal("automatic reflection disabled", SettingsMenu.ToggleDescribe(SettingsField.ReflectionAutoLearn, false));
-        Assert.Equal(5, (int)SettingsTab.Common);   // after the Client group's five since 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
+        Assert.Equal(4, (int)SettingsTab.Common);   // after the Client group's four again since 2026-11-29 (Toolbars a root tab, last); its five from 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
         Assert.True(SettingsMenu.IsToggle(SettingsField.AgentSkills) && SettingsMenu.IsToggle(SettingsField.ExternalSkills));
         Assert.True(SettingsMenu.IsToggle(SettingsField.SkillHashMention));
         Assert.Equal("#-mention enabled", SettingsMenu.FieldName(SettingsField.SkillHashMention));
@@ -1820,7 +1822,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("chat", SettingsMenu.FieldValue(SettingsField.SttDestination, data, _settings.ProfileDirectory));
         Assert.Equal("draft", SettingsMenu.FieldValue(SettingsField.SttDestination, new AppSettingsData { SttDestination = "draft" }, _settings.ProfileDirectory));
         // The Ask tab (2026-09-15; /tools' first settings tab since 2026-09-19): the question tool's switch and its two caps, none a reconnect.
-        Assert.Equal(["Chat", "Sessions", "Botchat", "Web UI", "Toolbars", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT"], SettingsMenu.TabTitles);   // Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // five since 2026-09-19
+        Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT", "Toolbars"], SettingsMenu.TabTitles);   // Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // five since 2026-09-19
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
         Assert.Equal([SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
         Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
@@ -1854,13 +1856,13 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("Reflection reasoning", SettingsMenu.FieldName(SettingsField.ReflectionReasoning));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ReflectionAutoLearn, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ReflectionAutoLearn, new AppSettingsData { ReflectionAutoLearn = false }, _settings.ProfileDirectory));
-        Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, data, _settings.ProfileDirectory));
+        Assert.Equal("profile", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, data, _settings.ProfileDirectory));   // the default since 2026-11-30
         Assert.Equal("high", SettingsMenu.FieldValue(SettingsField.ReflectionReasoning, new AppSettingsData { ReflectionReasoning = "high" }, _settings.ProfileDirectory));
         Assert.Equal("profile [#9A8BB8]the profile's LLM reasoning level[/]", SettingsMenu.ReflectionReasoningLabel("profile"));
         Assert.Equal("xhigh   [#9A8BB8]maximum thinking, slowest[/]", SettingsMenu.ReflectionReasoningLabel("xhigh"));
         Assert.Equal("automatic reflection enabled", SettingsMenu.ToggleDescribe(SettingsField.ReflectionAutoLearn, true));
         Assert.Equal("automatic reflection disabled", SettingsMenu.ToggleDescribe(SettingsField.ReflectionAutoLearn, false));
-        Assert.Equal(5, (int)SettingsTab.Common);   // after the Client group's five since 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
+        Assert.Equal(4, (int)SettingsTab.Common);   // after the Client group's four again since 2026-11-29 (Toolbars a root tab, last); its five from 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
         Assert.True(SettingsMenu.IsToggle(SettingsField.AgentSkills) && SettingsMenu.IsToggle(SettingsField.ExternalSkills));
         Assert.True(SettingsMenu.IsToggle(SettingsField.SkillHashMention));
         Assert.Equal("#-mention enabled", SettingsMenu.FieldName(SettingsField.SkillHashMention));
@@ -3243,6 +3245,23 @@ public partial class SettingsMenuTests : IDisposable
             SettingsMenu.ServerNotAnsweringWarning(new Uri("http://127.0.0.1:9/v1"), "refused"));
     }
 
+    /// <summary>The server in use draws its name and URL in the Bench grid's accent mark (2026-11-30, Item #33): nothing added, no column moved.</summary>
+    [Fact]
+    public void ServerLabel_InUse_IsTheMarkedStyle_TheDetailAsBefore()
+    {
+        var server = Server(1234, "LM Studio", "lm");
+        string marked = SettingsMenu.ServerLabel(server, 0, 0, inUse: true);
+        Assert.StartsWith(Theme.MarkedMarkup("LM Studio".PadRight(SettingsMenu.ServerNameWidth)) + Theme.MarkedMarkup("http://127.0.0.1:1234/v1"), marked);
+        Assert.EndsWith("[#9A8BB8]  1 chat model[/]", marked);
+        Assert.Equal(Markup.Remove(SettingsMenu.ServerLabel(server)), Markup.Remove(marked));
+
+        var servers = new[] { server, Server(11434, "Ollama", "phi", "llama") };
+        var labels = SettingsMenu.ServerLabels(servers, null, inUse: 1);
+        Assert.Contains(Theme.MarkedMarkup("Ollama".PadRight(SettingsMenu.ServerNameWidth)), labels[1]);
+        Assert.DoesNotContain(Theme.MarkedMarkup("LM Studio".PadRight(SettingsMenu.ServerNameWidth)), labels[0]);
+        Assert.Equal(SettingsMenu.ServerLabels(servers), SettingsMenu.ServerLabels(servers, null, inUse: -1));
+    }
+
     [Fact]
     public void ProfileStrings_ArePinned()
     {
@@ -3722,7 +3741,7 @@ public partial class SettingsMenuTests : IDisposable
     private string Titled(string row) => row + new string(' ', _console.Profile.Width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
     /// <summary>The strip as the pane prints it: the label, then every tab title with a space either side, two spaces between. Pinned.</summary>
-    private const string Strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ";   // the Servers and Voice groups since 2026-10-10, Client later that day
+    private const string Strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ";   // the Servers and Voice groups since 2026-10-10, Client later that day
 
     /// <summary>The strip over settings tab <paramref name="tab"/> as the pane prints it (2026-10-10): a group's second strip under it, its tabs' titles (the badges cut by <see cref="Output"/>).</summary>
     private string Head(SettingsTab tab)
@@ -4984,11 +5003,12 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("\n▸ Session show name         none\n", Output);
         Assert.False(SettingsMenu.IsToggle(SettingsField.SessionShowName));
         Assert.Equal(SettingsTab.Sessions, (SettingsTab)1);   // under Client after Chat since later on 2026-10-10 (the user's order); ninth from the LLM tab's split, 2026-10-10; eighth until then; seventh until Claude and OpenAI, 2026-10-03; fifth until Docker, 2026-10-02
-        Assert.Equal(SettingsTab.WebUi, (SettingsTab)3);         // after Botchat (2026-10-14, the user's ask); the Client group's last until Toolbars
-        Assert.Equal(SettingsTab.Toolbars, (SettingsTab)4);      // the Client group's last, after Web UI (2026-11-21, the user's ask)
-        Assert.Equal(SettingsTab.Common, (SettingsTab)5);        // after the Client group since later on 2026-10-10 (fifth since Toolbars, 2026-11-21); second from 2026-10-04, the user's order (LLM until 2026-10-10)
-        Assert.Equal(SettingsTab.Http, (SettingsTab)6);        // right after Common, 2026-10-10
-        Assert.Equal(SettingsTab.Embedded, (SettingsTab)7);   // after Http since 2026-10-10; third from 2026-10-04 until Http, 2026-10-10; second from 2026-09-29 (the user's order) until LLM, 2026-10-04
+        Assert.Equal(SettingsTab.WebUi, (SettingsTab)2);         // before Botchat since 2026-11-29 (the user's ask); after it from 2026-10-14
+        Assert.Equal(SettingsTab.BotChat, (SettingsTab)3);
+        Assert.Equal(SettingsTab.Toolbars, (SettingsTab)14);     // a root tab, last, since 2026-11-29 (the user's ask and pick); Client's last from 2026-11-21
+        Assert.Equal(SettingsTab.Common, (SettingsTab)4);        // after the Client group since later on 2026-10-10 (fifth with Toolbars under Client, 2026-11-21..29); second from 2026-10-04, the user's order (LLM until 2026-10-10)
+        Assert.Equal(SettingsTab.Http, (SettingsTab)5);        // right after Common, 2026-10-10
+        Assert.Equal(SettingsTab.Embedded, (SettingsTab)6);   // after Http since 2026-10-10; third from 2026-10-04 until Http, 2026-10-10; second from 2026-09-29 (the user's order) until LLM, 2026-10-04
         Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateLogText, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
         // Save thinking (2026-09-28): a toggle off by default; the Sessions tab's last row until 2026-10-10, under the logging switch since.
         Assert.True(SettingsMenu.IsToggle(SettingsField.SessionSaveThinking));

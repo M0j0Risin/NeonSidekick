@@ -188,7 +188,7 @@ public class TokenTallyTests
         tally.Add(One(100, 10));
         tally.EndTurn();
 
-        tally.AddReview(One(5_000, 3));
+        tally.AddReview(One(5_000, 3), SideRequest.RalphReviewer);
 
         Assert.Equal(One(100, 10), tally.LastRequest);
         Assert.Equal(One(100, 10), tally.LastReply);

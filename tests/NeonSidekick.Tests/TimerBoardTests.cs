@@ -267,4 +267,48 @@ public class TimerBoardTests : IDisposable
         Assert.Equal("Timer \"tea\" stopped (ringing)", TimerBoard.StoppedLogLine("tea", true));
         Assert.Equal("Timers", TimerBoard.Category);
     }
+
+    [Fact]
+    public void APromptTimer_QueuesOneAlertWithItsPrompt_IsRemoved_AndNeverRepeats()
+    {
+        var prompt = new TimerPrompt("drain it", "neon", "");
+        var started = _board.Start("pasta", TenMinutes, prompt);
+        _board.Start("tea", TenMinutes);
+
+        Assert.Equal("drain it", started.Timer.Prompt);
+        _time.Advance(TenMinutes);
+        Assert.True(_board.TryTakeAlert(out var first));
+        Assert.True(_board.TryTakeAlert(out var second));
+        var sent = new[] { first, second }.Single(a => a.Name == "pasta");
+        Assert.Same(prompt, sent.Prompt);
+        Assert.Null(new[] { first, second }.Single(a => a.Name == "tea").Prompt);
+        Assert.Equal(["tea"], _board.Snapshot().Select(t => t.Name));   // the plain one rings on
+
+        _time.Advance(TimerBoard.RepeatInterval);
+        Assert.True(_board.TryTakeAlert(out var repeat));
+        Assert.Equal("tea", repeat.Name);
+        Assert.False(_board.TryTakeAlert(out _));
+    }
+
+    [Fact]
+    public void DropPrompts_LeavesThatStretchsTimersPlain()
+    {
+        _board.Start("a", TenMinutes, new TimerPrompt("x", "neon", "s1"));
+        _board.Start("b", TenMinutes, new TimerPrompt("y", "neon", "s2"));
+
+        Assert.Equal(0, _board.DropPrompts(""));
+        Assert.Equal(1, _board.DropPrompts("s1"));
+        Assert.Null(_board.Snapshot().Single(t => t.Name == "a").Prompt);
+        Assert.Equal("y", _board.Snapshot().Single(t => t.Name == "b").Prompt);
+        _time.Advance(TenMinutes);
+        Assert.True(_board.TryTakeAlert(out var alert));
+        Assert.True(_board.TryTakeAlert(out var other));
+        Assert.Null(new[] { alert, other }.Single(t => t.Name == "a").Prompt);
+    }
+
+    [Fact]
+    public void APromptTimer_LogsThatItHasOne_NeverItsText()
+    {
+        Assert.Equal(", with a prompt", TimerBoard.WithPromptLog);
+    }
 }

@@ -24,6 +24,13 @@ internal sealed partial class ChatScreen
 
     private readonly ConcurrentQueue<LearnAsk> _learnAsks = new();
 
+    // The asks queued or on the pane and not yet answered (2026-11-30): the lower rule's 🧠 stands still while one waits. A counter, not
+    // _learnAsks.IsEmpty: the loop top dequeues an ask while its pane is up.
+    private int _learnAsksOpen;
+
+    /// <summary>Whether a reflection waits for your Keep / View / Discard (2026-11-30): the lower rule's 🧠 without its spinner then.</summary>
+    private bool LearnWaitsForAnswer => Volatile.Read(ref _learnAsksOpen) > 0;
+
     /// <summary>The ask's three rows, Keep first. Pinned.</summary>
     public static readonly IReadOnlyList<string> LearnAskRows = ["Keep", "View", "Discard"];
 
@@ -141,9 +148,17 @@ internal sealed partial class ChatScreen
             // Answered either way, or withdrawn: the page's ask goes.
             _ = ask.Answer.Task.ContinueWith(_ => _webUi.Asks.Close(web), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             using var withdraw = cancellationToken.Register(() => ask.Answer.TrySetCanceled(cancellationToken));
-            _learnAsks.Enqueue(ask);
-            SignalAlert();
-            return await ask.Answer.Task.ConfigureAwait(false);
+            Interlocked.Increment(ref _learnAsksOpen);
+            try
+            {
+                _learnAsks.Enqueue(ask);
+                SignalAlert();
+                return await ask.Answer.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _learnAsksOpen);
+            }
         };
 
     /// <summary>The ask's pane closed under the user because the reflection was cancelled meanwhile (2026-10-13, the code review). Pinned.</summary>

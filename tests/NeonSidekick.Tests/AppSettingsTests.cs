@@ -1913,7 +1913,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(300, AppSettingsData.MaxMcpConnectTimeout);
         // Reflection auto-run (2026-09-17): on out of the box, the reflection at the profile's own level.
         Assert.True(s.ReflectionAutoLearn);
-        Assert.Equal("none", s.ReflectionReasoning);   // the profile's level (profile-default) until later on 2026-09-19
+        Assert.Equal("profile", s.ReflectionReasoning);   // the profile's level (profile-default) until later on 2026-09-19, none until 2026-11-30, profile again since
         Assert.Equal(NeonSidekick.Skills.ReflectionReasoning.Default, s.ReflectionReasoning);
         Assert.Equal(3, s.ReflectionWindow);
         Assert.Equal(1, AppSettingsData.MinReflectionWindow);

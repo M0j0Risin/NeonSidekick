@@ -136,7 +136,7 @@ internal sealed partial class ChatScreen
             var response = await asker.RequestAsync(messages, [new SuggestCategoriesTool()], asker.Reasoning, cancellationToken).ConfigureAwait(false);
             if (response.Usage is { } usage)
             {
-                session.Usage.AddReview(usage);
+                session.Usage.AddReview(usage, SideRequest.CategorySuggestions);
             }
 
             var call = response.Calls.FirstOrDefault(c => string.Equals(c.Name, SuggestCategoriesTool.AnswerName, StringComparison.Ordinal));

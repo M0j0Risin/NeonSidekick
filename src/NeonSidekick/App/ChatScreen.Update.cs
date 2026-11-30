@@ -54,7 +54,7 @@ internal sealed partial class ChatScreen
     private string UpdateMarkerNow()
     {
         var state = Volatile.Read(ref _updateState);
-        return UpdateText.Marker(state, state is UpdateScreenState.Offered && _effective().CheckForUpdatesAtStart);
+        return UpdateText.Marker(state, state is UpdateScreenState.Offered && _effective().CheckForUpdatesAtStart, BackgroundJobs.SpinnerNow(_time));
     }
 
     /// <summary>The start: the step's line, what's on disk, and the check in the background when the profile loaded now asks for it. It never delays startup, and a failure stays silent.</summary>

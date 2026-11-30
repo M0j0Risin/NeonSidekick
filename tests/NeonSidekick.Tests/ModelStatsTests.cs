@@ -102,7 +102,7 @@ public sealed class ModelStatsTests : IDisposable
     {
         Assert.Equal([UsageText.ModelsEmpty], UsageText.ModelsRows([], logging: true, 120).Select(r => r.Text));
         Assert.Equal([UsageText.ModelsEmpty, UsageText.ModelsLoggingOff], UsageText.ModelsRows([], logging: false, 120).Select(r => r.Text));
-        Assert.Equal(UsageText.BenchTabIndex, ChatScreen.UsageTab("Models"));   // the Bench tab since 2026-11-27
+        Assert.Equal(UsageText.ContextTabIndex, ChatScreen.UsageTab("Models"));   // the Bench tab from 2026-11-27, Context at Models since 2026-11-29
         Assert.Equal(UsageText.BenchTabIndex, ChatScreen.UsageTab("bench"));
         Assert.Equal("Qwen…K_XL", UsageText.CutMiddle("Qwen3-Coder-Q4_K_XL", 9));
         Assert.Equal("short", UsageText.CutMiddle("short", 9));

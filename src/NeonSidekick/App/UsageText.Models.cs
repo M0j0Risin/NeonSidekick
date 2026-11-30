@@ -11,11 +11,54 @@ namespace NeonSidekick.App;
 // (2026-11-22, the review's #94), the right-most dropped when even the narrowest model column wouldn't fit; the model column takes what is left, a long id cut in the middle so its size and quant suffix stay, and written whole on a
 // dim line under the table (the pane scrolls text; it has no row to select). The PC's alone: the page's usage card stays the Statistics.
 // Since 2026-11-27 the table is the Bench tab's In use section (UsageText.Bench.cs), the tab named for /bench's results beside it.
+// Since 2026-11-29 (the user's ask and picks) it is the Context tab's Models section, under the tree and above Trend (ModelsSection), and
+// /usage models opens Context at it.
 
 public static partial class UsageText
 {
-    /// <summary>The word <c>/usage models</c> takes. Pinned. It opens the Bench tab (<see cref="BenchWord"/>) since 2026-11-27, with no completion of its own.</summary>
+    /// <summary>
+    /// The word <c>/usage models</c> takes. Pinned. It opened the Bench tab from 2026-11-27; since 2026-11-29 (the user's pick) the Context tab
+    /// at the Models section (<see cref="ModelsHeading"/>), with a completion of its own (<see cref="ModelsWordNote"/>).
+    /// </summary>
     public const string ModelsWord = "models";
+
+    /// <summary>The argument list's note beside <see cref="ModelsWord"/> (2026-11-29). Pinned.</summary>
+    public const string ModelsWordNote = "each model across the saved sessions";
+
+    /// <summary>The Context tab's Models section heading (2026-11-29, the user's pick of a name for In use). Pinned.</summary>
+    public const string ModelsHeading = "Models";
+
+    /// <summary>Whether <c>/usage</c>'s argument is <see cref="ModelsWord"/> (2026-11-29). Pure.</summary>
+    public static bool IsModelsWord(string args) => args.Trim().Equals(ModelsWord, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The line the pane scrolls to for <c>/usage models</c>: the Models rule's start (2026-11-29).</summary>
+    public static string ModelsScrollTo => SectionRule.Lead + " " + ModelsHeading;
+
+    /// <summary>
+    /// The Models section (2026-11-29): its rule, then <see cref="ModelsRows"/>' lines as renderables (a rule row the pane's bare rule, dim or
+    /// body text), each indented <see cref="SystemPromptSummary.BodyIndent"/>; <paramref name="width"/> the body's. Pure.
+    /// </summary>
+    public static IReadOnlyList<IRenderable> ModelsSection(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate)
+    {
+        var section = new List<IRenderable> { new SectionRule(SectionRule.Markup(ModelsHeading)) };
+        foreach (var (text, dim, rule) in ModelsRows(stats, logging, Math.Max(1, width), isPrivate))
+        {
+            section.Add(new Indented(rule ? new SectionRule(SectionRule.Bare) : new Text(text, dim ? Theme.DimText : Theme.Body), SystemPromptSummary.BodyIndent));
+        }
+
+        return section;
+    }
+
+    /// <summary>The Models section's plain lines (2026-11-29): the heading's line, then the table's rows indented. Pure.</summary>
+    public static IEnumerable<string> ModelsLines(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate)
+    {
+        yield return SectionRule.Lead + " " + ModelsHeading;
+        string indent = new(' ', SystemPromptSummary.BodyIndent);
+        foreach (var (text, _, _) in ModelsRows(stats, logging, Math.Max(1, width - SystemPromptSummary.BodyIndent), isPrivate))
+        {
+            yield return indent + text;
+        }
+    }
 
     /// <summary>The tab with nothing saved. Pinned.</summary>
     public const string ModelsEmpty = "No saved turns yet. These figures come from saved sessions.";

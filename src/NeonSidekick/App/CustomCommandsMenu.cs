@@ -90,9 +90,11 @@ internal sealed partial class CustomCommandsMenu
     /// <param name="skillsOn">Whether <c>Agent skills</c> is on: off, the line says the model isn't offered the new skill yet.</param>
     /// <param name="externalSkills">Whether the external root counts for a name (<c>External skills</c> alone, so a skill written while skills are off can't clash later).</param>
     public CustomCommandsMenu(Func<CustomCommandScan> scan, Func<CustomCommandRoots> roots, AppSettings settings, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<IRecycleBin?> bin,
-        SettingsMenu menu, Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null)
+        SettingsMenu menu, Func<Skills.SkillRoots>? skillRoots = null, Skills.SkillRecords? records = null, Func<bool>? skillsOn = null, Func<bool>? externalSkills = null,
+        Func<Prompts.SavedPrompts>? prompts = null)
     {
         _skillRoots = skillRoots;
+        _prompts = prompts;
         _records = records;
         _skillsOn = skillsOn;
         _externalSkills = externalSkills;
@@ -409,15 +411,26 @@ internal sealed partial class CustomCommandsMenu
         await _menu.EditAsync(field, saved, shown, pick.Row, cancellationToken).ConfigureAwait(false);
     }
 
-    // A command's page: use; move, copy, rename, edit; convert to skill, clone as skill (2026-11-28, with the skill seams); delete. The word to
-    // use, or whether the files changed.
+    // A command's page: use; move, copy, rename, edit; convert to skill, clone as skill (2026-11-28, with the skill seams), clone as prompt
+    // (2026-11-30, the user's ask, with the prompts seam); delete. The word to use, or whether the files changed.
     private async Task<(string? Use, bool Changed)> CommandPageAsync(CustomCommand command, ReplyRun reply, CancellationToken cancellationToken)
     {
         // Rules between use, the file's changes, the conversions and delete (2026-11-24, the user's ask); the pick maps back to the word.
         List<IReadOnlyList<string>> groups = [[CustomCommandText.UseWord], [CustomCommandText.MoveWord, CustomCommandText.CopyWord, CustomCommandText.RenameWord, CustomCommandText.EditWord]];
+        var conversions = new List<string>();
         if (_skillRoots is not null)
         {
-            groups.Add([ConvertText.ConvertToSkillWord, ConvertText.CloneAsSkillWord]);
+            conversions.AddRange([ConvertText.ConvertToSkillWord, ConvertText.CloneAsSkillWord]);
+        }
+
+        if (_prompts is not null)
+        {
+            conversions.Add(ConvertText.CloneAsPromptWord);
+        }
+
+        if (conversions.Count > 0)
+        {
+            groups.Add(conversions);
         }
 
         groups.Add([CustomCommandText.DeleteWord]);
@@ -438,6 +451,7 @@ internal sealed partial class CustomCommandsMenu
             CustomCommandText.EditWord => (null, Edit(command.FilePath)),
             ConvertText.ConvertToSkillWord => (null, await ToSkillAsync(command, convert: true, page, row, reply, cancellationToken).ConfigureAwait(false)),
             ConvertText.CloneAsSkillWord => (null, await ToSkillAsync(command, convert: false, page, row, reply, cancellationToken).ConfigureAwait(false)),
+            ConvertText.CloneAsPromptWord => (null, await ToPromptAsync(command, cancellationToken).ConfigureAwait(false)),
             _ => (null, await DeleteAsync(command.FilePath, command.Scope, command.Word, cancellationToken).ConfigureAwait(false)),
         };
     }
@@ -662,9 +676,11 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>
     /// The scope page (2026-10-31, review P2-9, shared with <c>/prompts</c>' m): profile or global, each with its folder dim; the pick, or
-    /// null on Esc. With only the profile writable (2026-11-29, <c>Global commands</c> off) no page: the profile.
+    /// null on Esc. With only the profile writable (2026-11-29, <c>Global commands</c> off) no page: the profile. The cursor starts on
+    /// <paramref name="start"/> (2026-11-30, a skill converted or cloned as a command: its own scope), else the first row.
     /// </summary>
-    public static async Task<CustomCommandScope?> AskScopeAsync(MenuPane pane, CustomCommandRoots roots, string title, CancellationToken cancellationToken)
+    public static async Task<CustomCommandScope?> AskScopeAsync(MenuPane pane, CustomCommandRoots roots, string title, CancellationToken cancellationToken,
+        CustomCommandScope? start = null)
     {
         ArgumentNullException.ThrowIfNull(pane);
         ArgumentNullException.ThrowIfNull(roots);
@@ -675,7 +691,8 @@ internal sealed partial class CustomCommandsMenu
         }
 
         var where = new MenuPage(title, scopes.Select(s => Markup.Escape(CustomCommandText.ScopeName(s).PadRight(9)) + Theme.DimMarkup(roots.Of(s))).ToList(), SettingsMenu.PickKeys);
-        return await pane.PickAsync(where, 0, cancellationToken).ConfigureAwait(false) is { Row: var picked } && picked >= 0 && picked < scopes.Count ? scopes[picked] : null;
+        int cursor = start is { } first ? Math.Max(0, scopes.ToList().IndexOf(first)) : 0;
+        return await pane.PickAsync(where, cursor, cancellationToken).ConfigureAwait(false) is { Row: var picked } && picked >= 0 && picked < scopes.Count ? scopes[picked] : null;
     }
 
     /// <summary>

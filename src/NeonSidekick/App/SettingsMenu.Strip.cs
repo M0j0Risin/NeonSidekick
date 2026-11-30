@@ -10,7 +10,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The group tab holding the Chat, Sessions and Botchat tabs (2026-10-10, the user's pick after a naming round: "General" said
     /// nothing; this side of the connection, as <see cref="ServersTabTitle"/> is the other; Chat the old General, Sessions and Botchat
-    /// off the root strip beside it, in that order; Web UI after Botchat since 2026-10-14, the user's ask; Toolbars last since 2026-11-21, the user's ask). Pinned.
+    /// off the root strip beside it, in that order; Web UI after Botchat since 2026-10-14, the user's ask, and before it since 2026-11-29, the
+    /// user's ask; Toolbars last from 2026-11-21 until 2026-11-29, when it became a root tab). Pinned.
     /// </summary>
     public const string ClientTabTitle = "Client";
 
@@ -25,21 +26,23 @@ internal sealed partial class SettingsMenu
     /// General, Servers, Voice, Sessions, Botchat, and Advisors after it (later that day, the profile advisors); Client, Servers, Voice, Advisors
     /// since later still (the user's call: General renamed Chat and grouped with Sessions and Botchat under <see cref="ClientTabTitle"/>);
     /// Client, Servers, Advisors, Voice later still (the user's order: Advisors before Voice); Client, Servers, Advisors, Automation, Voice since
-    /// 2026-10-21 (the user's ask: plan mode's gap review, the Ralph loop and code audits off Servers › Common, a plain tab of their own).
+    /// 2026-10-21 (the user's ask: plan mode's gap review, the Ralph loop and code audits off Servers › Common, a plain tab of their own);
+    /// Toolbars last since 2026-11-29 (the user's ask and pick: off Client, a plain root tab after Voice).
     /// <see cref="TabTitles"/> and <see cref="TabFields"/> stay the leaf tabs (twelve since the LLM tab's split, later that day), in the order the
     /// arrows walk them (<see cref="StripTabs"/>), each a sub-tab of its group on the second strip. Pinned.
     /// </summary>
     /// <remarks>Spelled out, never read off <see cref="TabTitles"/>: a static of another part of the class may not be set yet.</remarks>
-    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, ServersTabTitle, AdvisorsTabTitle, AutomationTabTitle, VoiceTabTitle];
+    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, ServersTabTitle, AdvisorsTabTitle, AutomationTabTitle, VoiceTabTitle, ToolbarsTabTitle];
 
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
-        [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.BotChat, SettingsTab.WebUi, SettingsTab.Toolbars],
+        [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI before Botchat since 2026-11-29 (the user's ask)
         [SettingsTab.Common, SettingsTab.Http, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],
         [SettingsTab.Advisors],
         [SettingsTab.Automation],
         [SettingsTab.Tts, SettingsTab.Stt],
+        [SettingsTab.Toolbars],   // a root tab, last, since 2026-11-29 (the user's ask and pick)
     ];
 
     /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: Client, Servers and Voice. Pure.</summary>
@@ -72,8 +75,8 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The picker's root under a group's tab (2026-10-10, <c>/tools</c>' <c>GroupCrumb</c>): <c>⚙️ Settings › Client</c> for a row of Chat,
-    /// Sessions, Botchat, Web UI (2026-10-14) or Toolbars (2026-11-21), <c>⚙️ Settings › Servers</c> for a row of Common, Http, Embedded, Docker, Anthropic or OpenAI,
-    /// <c>⚙️ Settings › Voice</c> for TTS and STT; the title alone elsewhere (Advisors, Automation). Pinned.
+    /// Sessions, Web UI (2026-10-14) or Botchat, <c>⚙️ Settings › Servers</c> for a row of Common, Http, Embedded, Docker, Anthropic or OpenAI,
+    /// <c>⚙️ Settings › Voice</c> for TTS and STT; the title alone elsewhere (Advisors, Automation, and Toolbars since 2026-11-29). Pinned.
     /// </summary>
     public static string GroupCrumb(SettingsTab tab) => PlaceOf(tab) is var (strip, _) && IsGroup(strip) ? Title + " › " + StripTitles[strip] : Title;
 

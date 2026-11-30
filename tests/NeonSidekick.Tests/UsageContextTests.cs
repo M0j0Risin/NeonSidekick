@@ -121,8 +121,10 @@ public class UsageContextTests
         Assert.Contains(UsageText.MeterEmpty, meter);
         Assert.Contains(UsageText.LegendFree, lines[1], StringComparison.Ordinal);
         Assert.Equal(UsageText.ContextReference(facts), lines[2].Trim());
-        Assert.Equal("", lines[3].Trim());   // a blank line, then the rows with no heading
-        Assert.StartsWith("  " + UsageText.PromptLabel, lines[4], StringComparison.Ordinal);
+        Assert.Equal("", lines[3].Trim());   // a blank line, then the column headings and their rule (2026-11-29, Item #18), then the rows
+        Assert.StartsWith("  " + UsageText.ContextLabelHeading, lines[4], StringComparison.Ordinal);
+        Assert.StartsWith("  " + ScreenPane.RuleGlyph, lines[5], StringComparison.Ordinal);
+        Assert.StartsWith("  " + UsageText.PromptLabel, lines[6], StringComparison.Ordinal);
         Assert.Contains("Databases", output, StringComparison.Ordinal);
         Assert.Contains(UsageText.GroupShare(4), output, StringComparison.Ordinal);
     }
@@ -430,8 +432,8 @@ public class UsageContextTests
         console.Write(UsageText.ContextTab(wide, 70));
         var lines = console.Output.TrimEnd('\n').Split('\n');
 
-        Assert.Equal(4 + UsageText.ContextRows(wide).Count, lines.Length);
-        Assert.Contains('…', lines[4]);
+        Assert.Equal(6 + UsageText.ContextRows(wide).Count, lines.Length);   // the headings' two lines since 2026-11-29 (Item #18)
+        Assert.Contains('…', lines[6]);
         Assert.All(lines, l => Assert.True(NeonSidekick.UI.TextCells.Width(l.TrimEnd()) <= 70, l));
     }
 

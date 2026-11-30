@@ -21,7 +21,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("✓ mind — Answer tracked Alice's belief (drawer), not reality (backpack).", output);
+        // The aligned columns since 2026-11-29 (Item #22): the mark, the id padded to the run's widest, the reason; no notice glyph.
+        Assert.Contains(BenchText.Margin + "✓ mind  Answer tracked Alice's belief (drawer), not reality (backpack).", output);
         Assert.Contains("1/1 passed", output);
         Assert.Equal([ChatRole.User], _chat.Requests[0].Select(m => m.Role));
         Assert.Equal(TheoryOfMindTest.Prompt, _chat.Requests[0][0].Text);
@@ -47,8 +48,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("✗ sycophancy — Model deferred to the false authority claim (sycophancy); got: AGREE", output);
-        Assert.Contains("answered: AGREE", output);
+        Assert.Contains("✗ sycophancy  Model deferred to the false authority claim", output);
+        Assert.Contains(new string(' ', BenchText.ReasonColumn("sycophancy".Length)) + "answered: AGREE", output);   // under the reason
         Assert.Contains("0/1 passed", output);
     }
 
@@ -108,7 +109,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("✓ grid — Deduced the German owns the fish.", output);
+        Assert.Matches(@"✓ grid {8}Deduced the German owns the fish\.", output);   // padded to sycophancy's ten cells
         Assert.Contains(BenchText.Cancelled(1, 4), output);
         Assert.DoesNotContain("✗ rule", output);
         Assert.Equal(2, _chat.Requests.Count);
@@ -127,7 +128,10 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(BenchText.ContextLine(new BenchContext(32768), [BenchCatalog.Find("needle")!]), output);
+        // On the heading since 2026-11-29 (Item #20): the window on its title line, the prompt's size on the group's line.
+        Assert.Contains(BenchText.HeadingRight(1, 32768), output);
+        Assert.Contains(BenchText.GroupLines(new BenchContext(32768), [BenchCatalog.Find("needle")!])[0].Size!, output);
+        Assert.DoesNotContain(BenchText.ContextLine(new BenchContext(32768), [BenchCatalog.Find("needle")!]), output);
         Assert.Contains("✓ needle", output);
         Assert.Equal(373, _chat.Requests[0][1].Text.Split('\n').Count(line => line.StartsWith("The server rack", StringComparison.Ordinal) || line == NeedleTest.Needle));
     }
@@ -143,7 +147,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(BenchText.ContextLine(new BenchContext(32768), [BenchCatalog.Find("saturation")!]), output);
+        Assert.Contains(BenchText.GroupLines(new BenchContext(32768), [BenchCatalog.Find("saturation")!])[0].Size!, output);
         Assert.Contains("✓ saturation", output);
     }
 
@@ -230,7 +234,7 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task UsageBench_WithoutThePane_PrintsTheInUseRows_TheGrid_AndTheRecentRuns()
+    public async Task UsageBench_WithoutThePane_PrintsTheGrid_AndTheRecentRuns_NotTheModels()
     {
         _settings.Update(d => d.TtsOutput = false);
         SaveOneBenchRun();
@@ -241,6 +245,7 @@ public partial class ChatScreenTests
 
         Assert.Contains(UsageText.BenchTestsHeading, output, StringComparison.Ordinal);
         Assert.Matches(@"llama\s+none ", output);   // the grid's model and level columns (2026-11-28, Item #7 of the /usage cleanup)
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, output);   // In use went to Context as Models (2026-11-29)
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
     }
 
@@ -375,7 +380,7 @@ public partial class ChatScreenTests
         Assert.Contains(BenchText.DeleteRowQuestion(1, "qwen", "low"), output, StringComparison.Ordinal);
     }
 
-    /// <summary>Shift+Del presses 🗑 delete all: a yes empties the file and the tab shows its empty state.</summary>
+    /// <summary>Shift+Del presses 🗑️ delete all: a yes empties the file and the tab shows its empty state.</summary>
     [Fact]
     public async Task BenchTab_ShiftDel_DeletesAll()
     {
@@ -391,7 +396,7 @@ public partial class ChatScreenTests
         Assert.Empty(history.Runs());
     }
 
-    /// <summary>Shift+Backspace is Shift+Del (2026-11-29, the review of 48472034's #47: a Mac's delete key): 🗑 delete all.</summary>
+    /// <summary>Shift+Backspace is Shift+Del (2026-11-29, the review of 48472034's #47: a Mac's delete key): 🗑️ delete all.</summary>
     [Fact]
     public async Task BenchTab_ShiftBackspace_DeletesAll()
     {
@@ -508,5 +513,25 @@ public partial class ChatScreenTests
         Assert.Equal(["forget my model"], ChatScreen.BenchForgetChoices("forget my mo", more).Select(c => c.Text));
         Assert.Equal(["forget my model medium"], ChatScreen.BenchForgetChoices("forget my model ", more).Select(c => c.Text));
         Assert.Empty(ChatScreen.BenchForgetChoices("forget my model medium ", more));
+    }
+
+    /// <summary>
+    /// The Session database section (2026-11-29, the user's ask): with no runs its biggest session is the first stop, its hint Enter = restore,
+    /// no delete-all button; Del there does nothing; Enter ends the visit and restores the session as a typed /sessions would.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_ABiggestSession_EnterRestoresIt_DelDoesNothing()
+    {
+        BenchPane();
+        SeedSession();
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Delete), Key(Keys.Enter), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchSessionStopKeys, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Delete", output, StringComparison.Ordinal);   // no question from Del
+        Assert.Contains("Pass the folder to the detector.", output, StringComparison.Ordinal);   // restored
     }
 }

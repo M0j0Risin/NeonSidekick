@@ -16,14 +16,15 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheStrip_AndItsGroups_ArePinned()
     {
-        Assert.Equal(["Client", "Servers", "Advisors", "Automation", "Voice"], SettingsMenu.StripTitles);   // Client since later on 2026-10-10 (the user's pick); Advisors before Voice later still (the user's order); Automation between them since 2026-10-21 (the user's ask)
+        Assert.Equal(["Client", "Servers", "Advisors", "Automation", "Voice", "Toolbars"], SettingsMenu.StripTitles);   // Toolbars a root tab, last, since 2026-11-29 (the user's ask and pick); Client since later on 2026-10-10 (the user's pick); Advisors before Voice later still (the user's order); Automation between them since 2026-10-21 (the user's ask)
         Assert.Equal(
             [
-                [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.BotChat, SettingsTab.WebUi, SettingsTab.Toolbars],   // Web UI since 2026-10-14; Toolbars since 2026-11-21
+                [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI since 2026-10-14, before Botchat since 2026-11-29; Toolbars here 2026-11-21..29
                 [SettingsTab.Common, SettingsTab.Http, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],
                 [SettingsTab.Advisors],
                 [SettingsTab.Automation],   // 2026-10-21: plan mode's gap review, the Ralph loop and code audits, off Common
                 [SettingsTab.Tts, SettingsTab.Stt],
+                [SettingsTab.Toolbars],   // a root tab, last (2026-11-29)
             ],
             SettingsMenu.StripTabs);
         Assert.Equal(Enum.GetValues<SettingsTab>(), SettingsMenu.StripTabs.SelectMany(t => t));   // every tab once, in the arrows' order
@@ -34,10 +35,12 @@ public partial class SettingsMenuTests
         Assert.Equal((3, 0), SettingsMenu.PlaceOf(SettingsTab.Automation));
         Assert.False(SettingsMenu.IsGroup(3));   // a plain tab, as Advisors
         Assert.Equal(SettingsMenu.Title, SettingsMenu.GroupCrumb(SettingsTab.Automation));
-        Assert.Equal((0, 1), SettingsMenu.PlaceOf(SettingsTab.Sessions));   // Chat, Sessions, Botchat: the user's order
-        Assert.Equal((0, 2), SettingsMenu.PlaceOf(SettingsTab.BotChat));
-        Assert.Equal((0, 4), SettingsMenu.PlaceOf(SettingsTab.Toolbars));   // Client's last, after Web UI (2026-11-21, the user's ask)
-        Assert.Equal(SettingsMenu.Title + " › Client", SettingsMenu.GroupCrumb(SettingsTab.Toolbars));
+        Assert.Equal((0, 1), SettingsMenu.PlaceOf(SettingsTab.Sessions));   // Chat, Sessions, Web UI, Botchat: the user's order (Web UI before Botchat since 2026-11-29)
+        Assert.Equal((0, 2), SettingsMenu.PlaceOf(SettingsTab.WebUi));
+        Assert.Equal((0, 3), SettingsMenu.PlaceOf(SettingsTab.BotChat));
+        Assert.Equal((5, 0), SettingsMenu.PlaceOf(SettingsTab.Toolbars));   // a root tab, last (2026-11-29, the user's ask and pick); Client's last from 2026-11-21
+        Assert.False(SettingsMenu.IsGroup(5));
+        Assert.Equal(SettingsMenu.Title, SettingsMenu.GroupCrumb(SettingsTab.Toolbars));
         Assert.Equal(SettingsMenu.ToolbarsTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Toolbars]);
         Assert.Equal("Toolbars", SettingsMenu.ToolbarsTabTitle);
         Assert.Equal((2, 0), SettingsMenu.PlaceOf(SettingsTab.Advisors));

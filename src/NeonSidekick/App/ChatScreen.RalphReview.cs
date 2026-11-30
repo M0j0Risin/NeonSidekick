@@ -130,7 +130,7 @@ internal static class RalphReviewers
             long tokens = response.Usage?.Total ?? 0;
             if (response.Usage is { } usage)
             {
-                session.Usage.AddReview(usage);
+                session.Usage.AddReview(usage, SideRequest.RalphReviewer);
             }
 
             var call = response.Calls.FirstOrDefault(c => string.Equals(c.Name, RalphReview.ToolName, StringComparison.Ordinal));

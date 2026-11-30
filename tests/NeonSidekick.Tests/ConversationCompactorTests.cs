@@ -1777,4 +1777,42 @@ public class ConversationCompactorTests
         Assert.Null(lightened[1].RawRepresentation);
         Assert.Equal(Long(27_610), ((FunctionCallContent)messages[1].Contents[0]).Arguments!["content"]);   // the held list untouched
     }
+
+    // ── /usage' History parts (2026-11-29, Item #31) ─────────────────────────
+
+    [Fact]
+    public void ResultsByTool_SumsPerTool_LargestFirst_AnUnmatchedResultUnderAnEmptyName()
+    {
+        List<ChatMessage> messages =
+        [
+            User("one"),
+            Call("a", "read_file"), Result("a", Long(100)),
+            Call("b", "web_fetch"), Result("b", Long(300)),
+            Call("c", "read_file"), Result("c", Long(250)),
+            Result("lost", Long(40)),
+        ];
+
+        var byTool = ConversationCompactor.ResultsByTool(messages);
+
+        Assert.Equal([("read_file", 2, 350L), ("web_fetch", 1, 300L), ("", 1, 40L)], byTool);
+        Assert.Equal(ConversationCompactor.Estimate(messages, messages.Count).ToolResultChars, byTool.Sum(t => t.Chars));
+    }
+
+    /// <summary>The dry run and the real prune over the same history (one test over both, so they can't drift).</summary>
+    [Fact]
+    public async Task PruneFrees_IsWhatAPruneTakesOff_AndZeroExactlyWhenItWouldChangeNothing()
+    {
+        var messages = ThreeTurns();
+        long freed = ConversationCompactor.PruneFrees(messages, keepRecent: 1, protectSkills: true);
+        long before = ConversationCompactor.Estimate(messages, int.MaxValue).Total;
+        var (_, assistant, tally) = Build(messages);
+
+        Assert.NotNull(await ConversationCompactor.RunAsync(assistant, tally, CompactMode.Prune, keepRecent: 1, focus: null, CancellationToken.None));
+
+        Assert.True(freed > 0);
+        Assert.Equal(before - ConversationCompactor.Estimate(assistant.History.Messages, int.MaxValue).Total, freed);
+        Assert.Equal(0, ConversationCompactor.PruneFrees(ThreeTurns(), keepRecent: 2, protectSkills: true));   // the older turn holds no long result
+        var (_, unchanged, tally2) = Build(ThreeTurns());
+        Assert.Null(await ConversationCompactor.RunAsync(unchanged, tally2, CompactMode.Prune, keepRecent: 2, focus: null, CancellationToken.None));
+    }
 }

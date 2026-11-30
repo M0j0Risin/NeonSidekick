@@ -26,7 +26,7 @@ internal sealed class BrowserLinksMenu
         new(BrowserLinkText.NameButton, BrowserLinkText.NameKey),
         new(BrowserLinkText.AddressButton, BrowserLinkText.AddressKey),
         new(BrowserLinkText.RemoveButton, BrowserLinkText.RemoveKey),
-        new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey),
+        new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },   // Shift+Del too (2026-11-29, the user's pick)
     ];
 
     private const int Add = 0;

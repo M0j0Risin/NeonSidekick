@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 // ── The Context tab, merged (2026-11-27, the user's calls) ─────────────────────────────────────────────────────────────────────────────
 // One tab, titled Context, opens on the meter (the window's pieces in their colors, the headline at its right), the legend and the reference
 // line with no rule, then the breakdown's rows (a bar each, the cursor's stops), then Trend (a table of the newest replies' figures, 2026-11-28; four sparklines until then),
-// Tokens (the three scopes as one table), Records (this conversation's bests beside the model's and any model's) and Other runs. Every line is
+// Tokens (the three scopes as one table), Records (this conversation's bests beside the model's and any model's) and Side runs (Other runs until 2026-11-29). Every line is
 // one line (cut, never wrapped), so a row's index is its line and the info pane's cursor can stop on it.
 
 public static partial class UsageText
@@ -798,19 +798,16 @@ public static partial class UsageText
         return lines;
     }
 
-    // ── Other runs ─────────────────────────────────────────────────────────
+    // ── Side runs ──────────────────────────────────────────────────────────
 
     /// <summary>The section of what ran apart from this chat's figures (skill learning, <c>/claude</c>, the bots, the advisors).</summary>
-    public const string OtherRunsHeading = "Other runs";
+    /// <remarks>"Side runs" since 2026-11-29 (the user's pick; "Other runs" until then): the ones in the totals first (skill learning,
+    /// compaction, the Ralph reviewer, the category suggestions, the skill drafts), then the ones apart (<c>/claude</c>, the bots, the advisors).</remarks>
+    public const string SideRunsHeading = "Side runs";
 
-    private static List<(string Label, string Value)> OtherRows(TokenTally tally)
+    private static List<(string Label, string Value)> SideRows(TokenTally tally)
     {
-        var rows = new List<(string, string)>(4);
-        if (tally.LearningRequests > 0 && !tally.Session.IsEmpty)
-        {
-            rows.Add((LearningLabel, LearningValue(tally)));
-        }
-
+        var rows = InTotalsRows(tally);
         rows.AddRange(ApartRows(tally));
         return rows;
     }
@@ -824,16 +821,22 @@ public static partial class UsageText
     public sealed record StatisticsLayoutResult(IRenderable Content, IReadOnlyList<int> Stops, IReadOnlyList<ContextRow> StopRows, int InitialStop);
 
     /// <summary>The merged Context tab's renderable (<see cref="StatisticsLayout"/>'s).</summary>
-    public static IRenderable StatisticsTab(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width) =>
-        StatisticsLayout(tally, facts, replies, bests, model, width).Content;
+    public static IRenderable StatisticsTab(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
+        ContextModels? models = null) =>
+        StatisticsLayout(tally, facts, replies, bests, model, width, models).Content;
+
+    /// <summary>What the Context tab's Models section draws (2026-11-29): the saved sessions' models, Session logging and the privacy note.</summary>
+    public sealed record ContextModels(IReadOnlyList<ModelStat> Stats, bool Logging, bool IsPrivate);
 
     /// <summary>
     /// The merged tab (2026-11-27, G7): the top and the breakdown (<see cref="ContextParts"/>) with no rule, then, once anything was counted
     /// or a restored conversation brought replies, Trend, Tokens and Records; with nothing counted the Tokens rule over <see cref="NothingCounted"/>
-    /// (alone with no replies either); Other runs last when any ran.
-    /// <paramref name="width"/> is the body's cells, its indent included.
+    /// (alone with no replies either); Side runs last when any ran.
+    /// <paramref name="width"/> is the body's cells, its indent included. Since 2026-11-29 (the user's ask and picks) <paramref name="models"/>
+    /// adds the Models section (the Bench tab's In use until then) right under the tree, above Trend, on every path; null leaves it out.
     /// </summary>
-    public static StatisticsLayoutResult StatisticsLayout(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width)
+    public static StatisticsLayoutResult StatisticsLayout(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
+        ContextModels? models = null)
     {
         ArgumentNullException.ThrowIfNull(tally);
         ArgumentNullException.ThrowIfNull(facts);
@@ -847,6 +850,11 @@ public static partial class UsageText
                 lines.Add(new Text(" "));
                 lines.AddRange(section);
             }
+        }
+
+        if (models is not null)
+        {
+            Section([.. ModelsSection(models.Stats, models.Logging, width - SystemPromptSummary.BodyIndent, models.IsPrivate)]);
         }
 
         // A restored conversation brings its replies with nothing counted since launch (2026-11-27, the last-3 review's #27): its trend and
@@ -863,11 +871,11 @@ public static partial class UsageText
             Section(RecordsSection(replies, bests, model, width));
         }
 
-        var other = OtherRows(tally);
+        var other = SideRows(tally);
         if (other.Count > 0)
         {
             int labels = other.Max(r => TextCells.Width(r.Label));
-            var section = new List<IRenderable> { new SectionRule(SectionRule.Markup(OtherRunsHeading)) };
+            var section = new List<IRenderable> { new SectionRule(SectionRule.Markup(SideRunsHeading)) };
             foreach (var (label, value) in other)
             {
                 section.Add(new FittedMarkup(new string(' ', SystemPromptSummary.BodyIndent) + "[" + Theme.AccentSecondary.ToMarkup() + "]"
@@ -907,12 +915,23 @@ public static partial class UsageText
 
         lines.Add(new Text(" "));
         var rows = ContextRows(facts);
-        int labels = Math.Min(LabelCap, rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max());
-        int values = rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max();
+        // Column headings and a rule under them (2026-11-29, the user's ask and pick), the share in a column of its own (left out with no
+        // window), Details after it; neither line is a stop. Each column as wide as its widest cell or heading.
+        int labels = Math.Min(LabelCap, Math.Max(TextCells.Width(ContextLabelHeading), rows.Select(r => TextCells.Width(RowLabel(r))).DefaultIfEmpty(0).Max()));
+        int values = Math.Max(TextCells.Width(ContextTokensHeading), rows.Select(r => TextCells.Width(r.Value)).DefaultIfEmpty(0).Max());
+        bool shareColumn = facts.Window is not null;
+        int shares = shareColumn ? Math.Max(TextCells.Width(ContextShareHeading), rows.Select(r => TextCells.Width(r.Share ?? "")).DefaultIfEmpty(0).Max()) : 0;
         bool bars = width >= RowBarMinWidth;
         long largest = rows.Where(r => r.Piece is not (ContextPiece.Free or ContextPiece.Over) && !r.Off).Select(r => r.Tokens).DefaultIfEmpty(0).Max();
         string gap = new(' ', SlashCommands.HelpColumnGap);
-        int noteRoom = Math.Max(1, width - SystemPromptSummary.BodyIndent - labels - values - 2 * gap.Length - (bars ? RowBarCells + gap.Length : 0));
+        int noteRoom = Math.Max(1, width - SystemPromptSummary.BodyIndent - labels - values - 2 * gap.Length - (bars ? RowBarCells + gap.Length : 0)
+            - (shareColumn ? shares + gap.Length : 0));
+        string header = CutToCells(ContextLabelHeading, labels).PadRight(labels) + gap + ContextTokensHeading.PadLeft(values)
+            + (bars ? gap + new string(' ', RowBarCells) : "")
+            + (shareColumn ? gap + ContextShareHeading.PadLeft(shares) : "")
+            + gap + ContextDetailsHeading;
+        lines.Add(new FittedMarkup(indent + Theme.DimMarkup(header)));
+        lines.Add(new FittedMarkup(indent + Theme.DimMarkup(new string(ScreenPane.RuleGlyph, Math.Min(TextCells.Width(header), Math.Max(1, width - SystemPromptSummary.BodyIndent))))));
         var stops = new List<int>();
         var stopRows = new List<ContextRow>();
         foreach (var row in rows)
@@ -936,9 +955,17 @@ public static partial class UsageText
                 line.Append(new string(' ', RowBarCells - TextCells.Width(bar)));
             }
 
-            if (row.Note.Length > 0)
+            if (shareColumn)
             {
-                line.Append(gap).Append(Theme.DimMarkup(TextCells.Cut(row.Note, noteRoom)));
+                string share = row.Share ?? "";
+                line.Append(gap).Append('[').Append((row.Off ? Theme.DimText : Theme.Body).ToMarkup()).Append(']')
+                    .Append(Markup.Escape(new string(' ', shares - TextCells.Width(share)) + share)).Append("[/]");
+            }
+
+            string detail = shareColumn ? row.Detail : row.Note;
+            if (detail.Length > 0)
+            {
+                line.Append(gap).Append(Theme.DimMarkup(TextCells.Cut(detail, noteRoom)));
             }
 
             if (row.Piece is not (ContextPiece.Free or ContextPiece.Over))

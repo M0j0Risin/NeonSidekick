@@ -19,16 +19,103 @@ internal sealed partial class CustomCommandsMenu
     private readonly SkillRecords? _records;
     private readonly Func<bool>? _skillsOn;
     private readonly Func<bool>? _externalSkills;
+    private readonly Func<Prompts.SavedPrompts>? _prompts;
 
     /// <summary>
-    /// The convert or clone (2026-11-28): the checks (a running reply, the file, blank or too long, global skills off, the name), a yes with its notes
+    /// A command cloned as a prompt (2026-11-30, the user's ask: <c>/prompts</c>' <c>» as command</c> the other way). Its body alone, read
+    /// afresh as the command sends it (an escaped <c>\$ARGUMENTS</c> plain); the description and every frontmatter key dropped; a live
+    /// placeholder kept as written, said on the caption. Asked first, as the skill clone asks; the checks the store would give made before
+    /// the question where they can be. Works under a reply: the model never reads the prompts. Never changes the commands: false.
+    /// </summary>
+    private async Task<bool> ToPromptAsync(CustomCommand command, CancellationToken cancellationToken)
+    {
+        string word = command.Word;
+        if (SkillCommandConversion.FromCommand(command.FilePath, out var refused, out string detail) is not { } source)
+        {
+            Sink.Error(Refusal(new CustomCommandEditResult(refused, command.Name, command.Scope, command.FilePath, detail)));
+            return refused == CustomCommandEditOutcome.Missing;
+        }
+
+        string clean = Prompts.SavedPrompts.Clean(source.Instructions);
+        if (clean.Length == 0)
+        {
+            Sink.Error(ConvertText.BlankPromptError(word));
+            return false;
+        }
+
+        var prompts = _prompts!();
+        if (Prompts.SavedPrompts.Refused(clean) is { } outcome && Prompts.SavedPromptText.Refusal(outcome) is { } tooLong)
+        {
+            Sink.Error(Unprefixed(tooLong));
+            return false;
+        }
+
+        var list = prompts.List();
+        int known = list.ToList().FindIndex(p => p.Text == clean);
+        if (known >= 0)
+        {
+            Sink.Notice(ConvertText.AlreadyAPromptNotice(word, known + 1));
+            return false;
+        }
+
+        if (!prompts.Writable() && Prompts.SavedPromptText.Refusal(Prompts.SavedPromptOutcome.Newer) is { } blocked)
+        {
+            Sink.Error(Unprefixed(blocked));
+            return false;
+        }
+
+        var notes = new List<string>();
+        if (source.LivePlaceholders.Count > 0)
+        {
+            notes.Add(ConvertText.PromptPlaceholdersNote(source.LivePlaceholders));
+        }
+
+        if (source.FrontmatterWarning is { } warning)
+        {
+            notes.Add(ConvertText.FrontmatterWarningNote(warning));
+        }
+
+        if (!await ConfirmAsync(ConvertText.CloneAsPromptQuestion(word), cancellationToken, notes.Count > 0 ? string.Join(" ", notes) : null).ConfigureAwait(false))
+        {
+            Sink.Notice(ChatScreen.KeptNotice);
+            return false;
+        }
+
+        var added = prompts.Add(clean, out var saved);
+        if (added == Prompts.SavedPromptOutcome.AlreadySaved && saved is not null)
+        {
+            Sink.Notice(ConvertText.AlreadyAPromptNotice(word, NumberOf(prompts, saved)));
+            return false;
+        }
+
+        if (added != Prompts.SavedPromptOutcome.Done || saved is null)
+        {
+            Sink.Error(Unprefixed(Prompts.SavedPromptText.Refusal(added) ?? Prompts.SavedPromptText.ErrorPrefix + Prompts.SavedPromptText.SaveFailed));
+            return false;
+        }
+
+        Sink.Notice(ConvertText.CommandClonedAsPromptNotice(word, NumberOf(prompts, saved)));
+        return false;
+
+        // The store's words lead with ErrorPrefix for the prompts pane; Sink.Error marks the line itself (2026-11-30, as ProfileFailed cuts it).
+        static string Unprefixed(string refusal) =>
+            refusal.StartsWith(Prompts.SavedPromptText.ErrorPrefix, StringComparison.Ordinal) ? refusal[Prompts.SavedPromptText.ErrorPrefix.Length..] : refusal;
+
+        static int NumberOf(Prompts.SavedPrompts store, Prompts.SavedPrompt prompt) =>
+            store.List().ToList().FindIndex(p => p.Id == prompt.Id) + 1;
+    }
+
+    /// <summary>
+    /// The convert or clone (2026-11-28): the checks (a running reply, the file, blank or too long, where it goes, the name), a yes with its notes
     /// on the caption, the skill written and recorded, and on a convert the command's file through the bin. A delete refused after a good write says
     /// so and keeps both. True when the commands may have changed.
     /// </summary>
     /// <remarks>
     /// Since 2026-11-29 (the review of 48472034's #36, #39, #51): a file whose frontmatter didn't read is only cloned, its warning on the caption;
     /// the bin is probed (the file's folder) off the pane's task with its reason on the caption, the delete runs off it too, and a late no-bin is
-    /// asked again before the file goes for good.
+    /// asked again before the file goes for good. Since 2026-11-30 (the user's ask): where the skill goes is asked (profile or global, the
+    /// command's own scope first), never refused for a global command under <c>Global skills</c> off (then a profile skill, no page); a convert
+    /// that narrows a global command to a profile skill says so on the caption.
     /// </remarks>
     private async Task<bool> ToSkillAsync(CustomCommand command, bool convert, MenuPage page, int row, ReplyRun reply, CancellationToken cancellationToken)
     {
@@ -70,11 +157,10 @@ internal sealed partial class CustomCommandsMenu
         }
 
         var roots = _skillRoots!();
-        var scope = SkillCommandConversion.SkillScopeOf(command.Scope);
-        if (roots.Hides(scope))
+        if (await SkillsMenu.AskScopeAsync(_pane, roots, ConvertText.SkillWhereTitle(word), SkillCommandConversion.SkillScopeOf(command.Scope), cancellationToken)
+                .ConfigureAwait(false) is not { } scope)
         {
-            Sink.Error(ConvertText.GlobalOffError(word));
-            return false;
+            return false;   // Esc on the where page: nothing written, no notice
         }
 
         bool external = _externalSkills?.Invoke() ?? false;
@@ -97,6 +183,11 @@ internal sealed partial class CustomCommandsMenu
         if (source.FrontmatterWarning is { } warning)
         {
             notes.Add(ConvertText.FrontmatterWarningNote(warning));
+        }
+
+        if (convert && command.Scope == CustomCommandScope.Global && scope == SkillScope.Profile)
+        {
+            notes.Add(ConvertText.NarrowerNote("skill"));
         }
 
         // The way, decided once: the yes below is to this question. The bin judges a folder, so the file's own is probed.
@@ -186,11 +277,7 @@ internal sealed partial class CustomCommandsMenu
         bool typedOnce = false;
         while (true)
         {
-            string? refusal = name.Length == 0 ? (typedOnce ? ConvertText.SkillBadNameError : null)
-                : !SkillFrontmatter.IsValidName(name) ? ConvertText.SkillBadNameError
-                : Directory.Exists(Path.Combine(roots.Of(scope), name)) || File.Exists(Path.Combine(roots.Of(scope), name)) ? ConvertText.SkillNameTakenError(name, scope)
-                : SkillEditor.Find(roots, name, external) is { } at ? ConvertText.SkillNameTakenError(name, at)
-                : null;
+            string? refusal = name.Length == 0 ? (typedOnce ? ConvertText.SkillBadNameError : null) : SkillsMenu.NameRefusal(name, roots, scope, external);
             if (name.Length > 0 && refusal is null)
             {
                 return name;
@@ -221,7 +308,7 @@ internal sealed partial class CustomCommandsMenu
             SkillEditOutcome.EmptyInstructions => ConvertText.BlankCommandError(word),
             SkillEditOutcome.InstructionsTooLong => ConvertText.TooLongCommandError(word),
             SkillEditOutcome.EmptyDescription or SkillEditOutcome.DescriptionTooLong => ConvertText.NoDescriptionError(word),
-            SkillEditOutcome.GlobalOff => ConvertText.GlobalOffError(word),
+            SkillEditOutcome.GlobalOff => ConvertText.GlobalSkillsOffNowError,
             SkillEditOutcome.BadName => ConvertText.SkillBadNameError,
             SkillEditOutcome.Exists or SkillEditOutcome.ExistsElsewhere or SkillEditOutcome.Disabled or SkillEditOutcome.ExternalReadOnly => ConvertText.SkillNameTakenError(result.Name, result.Scope),
             _ => ConvertText.SkillWriteFailedError(result.Detail),

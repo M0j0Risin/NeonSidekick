@@ -418,6 +418,47 @@ public sealed class TranscriptRenderer : INoticeSink
         _state = LineState.AtLineStart;
     }
 
+    /// <summary>
+    /// A heading over a run (2026-11-29, <c>/bench</c>'s, the banner's twin): <paramref name="title"/> laid out per width, then the banner's
+    /// sunset rule, on lines of their own. The page gets a separator and <paramref name="plain"/> as a notice.
+    /// </summary>
+    public void Heading(Func<int, string> title, string plain)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        Feed?.Add(WebUi.FeedKind.Separator, "");
+        Feed?.Add(WebUi.FeedKind.Notice, plain);
+        EndRun();
+        BreakIfMidText();
+        var stops = Theme.GradientStops.ToArray();
+        _console.Write(new WidthMarkup(title));
+        _console.Write(new WidthMarkup(width => Theme.Rule(width, stops)));
+        _state = LineState.AtLineStart;
+    }
+
+    /// <summary>
+    /// A line of its own laid out per width with no notice glyph (2026-11-29, <c>/bench</c>'s group and result lines): the steps a notice's
+    /// line takes (the tool run ended, streamed text broken), a resize laying it out again. The page gets <paramref name="plain"/> as
+    /// <paramref name="kind"/>, so a fail still reads as a warning there.
+    /// </summary>
+    public void MarkupLine(Func<int, string> markup, WebUi.FeedKind kind, string plain)
+    {
+        ArgumentNullException.ThrowIfNull(markup);
+        Feed?.Add(kind, plain);
+        EndRun();
+        BreakIfMidText();
+        _console.Write(new WidthMarkup(markup));
+        _state = LineState.AtLineStart;
+    }
+
+    /// <summary>An empty line (2026-11-29, between <c>/bench</c>'s blocks); nothing to the page, whose feed has no blank lines.</summary>
+    public void Blank()
+    {
+        EndRun();
+        BreakIfMidText();
+        _console.WriteLine();
+        _state = LineState.AtLineStart;
+    }
+
     public void Warning(string text)
     {
         Feed?.Add(WebUi.FeedKind.Warning, text);
@@ -788,6 +829,9 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>The resolver the reply's blocks get: <see cref="ResolvePath"/> through the cache, null without one.</summary>
     private Func<string, string?>? ReplyResolver => ResolvePath is null ? null : ResolveCached;
 
+    // The open reply's table-cell glyph style (2026-11-29, BeginAssistant's cellMark), null for every other reply.
+    private Func<string, Style?>? _cellMark;
+
     /// <summary>The cache's answer for <paramref name="text"/>, never the disk: null while it's unknown (then asked in the background) or missing.</summary>
     private string? ResolveCached(string text)
     {
@@ -1026,14 +1070,17 @@ public sealed class TranscriptRenderer : INoticeSink
     /// Opens a reply: the glyph, then nothing until the first token. <paramref name="markdown"/>
     /// styles the reply through the pane's live slot (see the class summary); without the pane it
     /// is the plain path whatever the flag says. <paramref name="glyph"/> (2026-10-10) is the reply's glyph, <see cref="GlyphFor"/>'s;
-    /// null for <see cref="AssistantGlyph"/>.
+    /// null for <see cref="AssistantGlyph"/>. <paramref name="cellMark"/> (2026-11-29, <c>/bench</c>'s Verdict column in the Bench grid's
+    /// colors) styles a table cell's first glyph for this reply only (<see cref="MarkdownView"/>'s); cleared at <see cref="EndAssistant"/>.
     /// </summary>
-    public void BeginAssistant(bool markdown = false, string? glyph = null)
+    public void BeginAssistant(bool markdown = false, string? glyph = null, Func<string, Style?>? cellMark = null)
     {
         if (_assistantOpen)
         {
             return;
         }
+
+        _cellMark = cellMark;
 
         // The opening calls' lines come before the glyph: a run of their own, the reply's calls another.
         EndRun();
@@ -1055,7 +1102,7 @@ public sealed class TranscriptRenderer : INoticeSink
             ClearReply();
             _glyph = true;
             _codeKeep = CodeCollapseCount();
-            SetReplyLive(new ReplyBlock("", glyph: true, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver));
+            SetReplyLive(new ReplyBlock("", glyph: true, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver, cellMark: _cellMark));
         }
         else if (_pane is not null && !_speakerMarked)
         {
@@ -1128,7 +1175,7 @@ public sealed class TranscriptRenderer : INoticeSink
             }
 
             _reply.Append(text);
-            SetReplyLive(new ReplyBlock(_reply.ToString(), _glyph, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver));
+            SetReplyLive(new ReplyBlock(_reply.ToString(), _glyph, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver, cellMark: _cellMark));
             _state = LineState.MidText;
             return;
         }
@@ -1160,6 +1207,7 @@ public sealed class TranscriptRenderer : INoticeSink
     /// </summary>
     public void EndAssistant(string? footer = null, IReadOnlyList<Web.WebSource>? sources = null)
     {
+        _cellMark = null;
         Feed?.End();
         EndThinking();
         EndRun();
@@ -1383,7 +1431,7 @@ public sealed class TranscriptRenderer : INoticeSink
             {
                 ClearReply();
                 _glyph = true;
-                SetReplyLive(new ReplyBlock("", glyph: true, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver));
+                SetReplyLive(new ReplyBlock("", glyph: true, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver, cellMark: _cellMark));
                 _state = LineState.GlyphOnly;
             }
             else

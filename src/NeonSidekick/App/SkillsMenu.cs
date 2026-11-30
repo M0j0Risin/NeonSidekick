@@ -86,6 +86,26 @@ internal sealed partial class SkillsMenu
         return roots.WritableScopes;
     }
 
+    /// <summary>
+    /// A skill's where page (2026-11-30, the user's ask: a command converted or cloned as a skill chooses profile or global): the writable scopes
+    /// as <see cref="ScopeRow"/>s, the cursor on <paramref name="start"/>; the pick, or null on Esc. One writable scope (<c>Global skills</c>
+    /// off): it, no page.
+    /// </summary>
+    public static async Task<SkillScope?> AskScopeAsync(MenuPane pane, SkillRoots roots, string title, SkillScope start, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pane);
+        ArgumentNullException.ThrowIfNull(roots);
+        var scopes = ScopeRowsFor(roots);
+        if (scopes.Count == 1)
+        {
+            return scopes[0];
+        }
+
+        var where = new MenuPage(title, scopes.Select(s => ScopeRow(s, roots)).ToList(), SettingsMenu.PickKeys);
+        int cursor = Math.Max(0, scopes.ToList().IndexOf(start));
+        return await pane.PickAsync(where, cursor, cancellationToken).ConfigureAwait(false) is { Row: var picked } && picked >= 0 && picked < scopes.Count ? scopes[picked] : null;
+    }
+
     private readonly Func<SkillsFacts> _facts;
     private readonly AppSettings _settings;
     private readonly SettingsMenu _menu;
@@ -105,13 +125,17 @@ internal sealed partial class SkillsMenu
     private readonly Func<CustomCommands.CustomCommandRoots>? _commandRoots;
     private readonly Action? _commandsChanged;
     private readonly Func<IRecycleBin?>? _bin;
+    private readonly Func<SkillRoots>? _editorRoots;
+    private readonly Func<bool>? _draftReady;
+    private readonly Func<string, string, CancellationToken, Task<SkillDraft>>? _draft;
+    private readonly Func<bool>? _externalSkills;
 
     /// <summary>
     /// The revert list's buttons (2026-10-07, the user's pick): the highlighted version removed, or every one, each after a yes. The remove
     /// is the saved list's <c>✖  remove</c>, two spaces (later that day, the user's report: Windows Terminal draws ✖ two cells wide over
     /// one space, so it read "✖remove", as <c>/process</c>' kill did).
     /// </summary>
-    public static readonly IReadOnlyList<MenuButton> VersionButtons = [new(YouTube.YouTubeText.RemoveButton, 'd'), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey)];
+    public static readonly IReadOnlyList<MenuButton> VersionButtons = [new(YouTube.YouTubeText.RemoveButton, 'd'), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too (2026-11-29, the user's pick)
 
     /// <summary>The revert list's hint with its buttons (2026-10-07). Pinned.</summary>
     public const string VersionsKeys = "Enter = put back · d = remove · c = clear all · Esc = back";
@@ -137,11 +161,22 @@ internal sealed partial class SkillsMenu
     /// <param name="commandRoots">The custom commands' two folders (2026-11-28, Item #14 of the /usage cleanup): a skill's page offers convert and clone
     /// as a command. Null = neither row.</param>
     /// <param name="commandsChanged">The command catalog read again after one is written (the screen's <c>CommandsChanged</c>).</param>
+    /// <param name="editorRoots">The roots a new skill is checked and written against (2026-11-30, Item #27): the screen's with the trusted project
+    /// skills' names (<c>WithProjectNames</c>), so a new skill can't take one's name. Null: the facts' roots, no project names.</param>
+    /// <param name="draftReady">Whether a server is connected for <c>draft with the model</c> (the turn's own test, an idle-unloaded model
+    /// counted), read when the choice page is built. Null: never, the row dim.</param>
+    /// <param name="draft">The draft's one-off request (the screen's <c>DraftSkillAsync</c>), run with the pane closed. Null: none, the row dim.</param>
+    /// <param name="externalSkills">Whether the external root is read (<c>Use external skills</c>), for a new skill's name check. Null: false.</param>
     public SkillsMenu(Func<SkillsFacts> facts, AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<string, string?>? usage = null, SkillRecords? records = null,
         Func<Skill, IReadOnlyList<SkillRevision>>? versions = null, Func<Skill, SkillRevision, SkillRevert>? restore = null, Func<Skill, SkillRevision?, int>? forget = null, Llm.ConversationHistory? session = null,
         SkillCatalog? catalog = null, ProjectSkillTrust? trust = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null, Func<IRecycleBin?>? bin = null,
-        Func<CustomCommands.CustomCommandRoots>? commandRoots = null, Action? commandsChanged = null)
+        Func<CustomCommands.CustomCommandRoots>? commandRoots = null, Action? commandsChanged = null, Func<SkillRoots>? editorRoots = null,
+        Func<bool>? draftReady = null, Func<string, string, CancellationToken, Task<SkillDraft>>? draft = null, Func<bool>? externalSkills = null)
     {
+        _editorRoots = editorRoots;
+        _draftReady = draftReady;
+        _draft = draft;
+        _externalSkills = externalSkills;
         _commandRoots = commandRoots;
         _commandsChanged = commandsChanged;
         _bin = bin;
@@ -467,15 +502,23 @@ internal sealed partial class SkillsMenu
         // The Offered rows (or one scope's): the hint and the filter, the caption counting the skills kept of those the scope holds, and
         // the band saying the cursor's skill whole, its warning on a last line (2026-10-05, the user's ask: it stood blank there while every
         // row cuts its description at the pane's edge); the off, none and problem rows name none.
-        MenuTab Offered(string title, IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> rows, SkillScope? scope) => new(title, rows.Select(r => r.Markup).ToList())
+        // The new skill… row (2026-11-30, Item #27) answers the band with what its Enter does, and a scope sub-tab entered by ←/→ lands on its first
+        // skill, past that row, as the open does (StartRow); the tab's one hint stays (the user's approved trade-off).
+        MenuTab Offered(string title, IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> rows, SkillScope? scope)
         {
-            Headings = SkillsText.HeadingRows(rows),   // the catalog's, the shadowed and the skipped blocks' rules (2026-10-10), never a stop
-            Hint = MenuFilter.Hint(scope == SkillScope.Project ? SkillsText.ProjectKeys : LoadedKeys, filter),   // the project sub-tab's own acts (2026-11-23)
-            Filter = filter,
-            Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Skill is not null), SkillsText.ScopeCount(facts, scope)),
-            Footer = row => row >= 0 && row < rows.Count && rows[row].Skill is { } skill ? new MenuFooter(skill.Description, LockedLast(skill)) : null,
-            Placeholder = SkillsText.IsPlaceholder(rows),
-        };
+            bool hasNew = NewRowFor(facts, scope);
+            return new(title, rows.Select(r => r.Markup).ToList())
+            {
+                Headings = SkillsText.HeadingRows(rows),   // the catalog's, the shadowed and the skipped blocks' rules (2026-10-10), never a stop
+                Hint = MenuFilter.Hint(scope == SkillScope.Project ? SkillsText.ProjectKeys : LoadedKeys, filter),   // the project sub-tab's own acts (2026-11-23)
+                Filter = filter,
+                Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Skill is not null), SkillsText.ScopeCount(facts, scope)),
+                Footer = row => hasNew && row == 0 ? new MenuFooter(SkillsText.NewSkillFooter, null)
+                    : row >= 0 && row < rows.Count && rows[row].Skill is { } skill ? new MenuFooter(skill.Description, LockedLast(skill)) : null,
+                Placeholder = SkillsText.IsPlaceholder(rows),
+                StartRow = hasNew ? FirstSkillRow(rows) : null,
+            };
+        }
     }
 
     /// <summary>
@@ -488,16 +531,82 @@ internal sealed partial class SkillsMenu
         var scopes = SkillsText.ScopeTabs(facts);
         if (scopes.Count == 0)
         {
-            return [SkillsText.LoadedRows(facts, filter)];
+            var only = SkillsText.LoadedRows(facts, filter);
+            return [NewRowFor(facts, null) ? WithNewRow(only) : only];
         }
 
-        var lists = scopes.Select(scope => SkillsText.LoadedRows(facts, filter, scope)).ToList();
+        var lists = scopes.Select(scope => NewRowFor(facts, scope) ? WithNewRow(SkillsText.LoadedRows(facts, filter, scope)) : SkillsText.LoadedRows(facts, filter, scope)).ToList();
         if (session is not null)
         {
             lists.Add(SkillsText.LoadedSkillRows(facts, session, filter));
         }
 
         return lists;
+    }
+
+    /// <summary>
+    /// Whether the list for <paramref name="scope"/> starts with <see cref="SkillsText.NewSkillRow"/> (2026-11-30, Item #27, the user's ask): the
+    /// all, profile and global sub-tabs and the plain tab (null), never while the skills are off, nor on external or project (nothing is made
+    /// there) or the loaded sub-tab. Pure.
+    /// </summary>
+    public static bool NewRowFor(SkillsFacts facts, SkillScope? scope)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts.Enabled && scope is null or SkillScope.Profile or SkillScope.Global;
+    }
+
+    /// <summary>Whether row 0 of the Offered tab's sub-tab <paramref name="sub"/> is the new skill… row (the plain tab's when there are no sub-tabs). Pure.</summary>
+    public static bool NewRowOn(SkillsFacts facts, int sub)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var scopes = SkillsText.ScopeTabs(facts);
+        return scopes.Count == 0 ? NewRowFor(facts, null) : sub >= 0 && sub < scopes.Count && NewRowFor(facts, scopes[sub]);
+    }
+
+    /// <summary>The row the list opens on: the first naming a skill, else 0 (the new skill… row, or the one line). Pure.</summary>
+    public static int FirstSkillRow(IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Skill is not null)
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>The row naming the skill <paramref name="name"/> (ordinal), null when the list doesn't show it (a filter hides it). Pure.</summary>
+    public static int? RowOf(IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> rows, string name)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Skill is { } skill && string.Equals(skill.Name, name, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    // The new row first: before a gap and the list's heading when skills are listed; over the one line (none, no match, none in the scope) with no
+    // gap, the none line in the pane's own words (NoneNewLine; NoneLine stays the no-pane output's).
+    private static IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> WithNewRow(IReadOnlyList<(string Markup, Skill? Skill, bool Heading)> rows)
+    {
+        var made = new List<(string Markup, Skill? Skill, bool Heading)>(rows.Count + 2) { (Markup.Escape(SkillsText.NewSkillRow), null, false) };
+        if (SkillsText.IsPlaceholder(rows))
+        {
+            made.Add(rows[0].Markup == Theme.DimMarkup(SkillsText.NoneLine) ? (Theme.DimMarkup(SkillsText.NoneNewLine), null, false) : rows[0]);
+            return made;
+        }
+
+        made.Add(("", null, false));
+        made.AddRange(rows);
+        return made;
     }
 
     /// <summary>The three tabs as plain lines, for a console without the pane, in the strip's order: <see cref="SkillsText.Lines"/>, then the Reflection rows and the Options rows (<see cref="SettingsMenu.PlainRow"/>), each headed and indented.</summary>
@@ -526,7 +635,9 @@ internal sealed partial class SkillsMenu
     public Task ShowAsync(CancellationToken cancellationToken, bool midTurn = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn));
 
     /// <summary>The pane under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): its picks open when the reply ends, the pane saying so.</summary>
-    public async Task ShowAsync(CancellationToken cancellationToken, ReplyRun reply)
+    /// <param name="start"><c>/skills new &lt;name&gt; [--global]</c> (2026-11-30, Item #27): the pane opens at the new skill's description step; Esc
+    /// there closes it with nothing written, a create goes on to the Offered tab on the scope's sub-tab, the cursor on the new skill.</param>
+    public async Task ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SkillsNewStart? start = null)
     {
         var facts = _facts();
         if (!_pane.Enabled)
@@ -540,13 +651,26 @@ internal sealed partial class SkillsMenu
         }
 
         int tab = 0;
-        int cursor = 0;
+        int cursor = -1;   // -1: the list's first skill (2026-11-30, Item #27: past the new skill… row), found when the rows are built
         int sub = 0;   // the Offered tab's scope on show (2026-10-10): all on every visit
         bool endedSaid = false;   // the reply's end said once (2026-10-12)
         string filter = "";
         _menu.Root = SkillsText.Label;
         try
         {
+            if (start is { } asked)
+            {
+                if (await NewSkillAsync(asked.Scope, asked.Name, cancellationToken).ConfigureAwait(false) is not { } made)
+                {
+                    return;   // Esc at the description: the pane closes, nothing written
+                }
+
+                facts = _facts();
+                int at = SkillsText.ScopeTabs(facts).ToList().IndexOf(made.Scope);
+                sub = at < 0 ? 0 : at;
+                cursor = RowOf(OfferedRows(facts, filter)[Math.Clamp(sub, 0, OfferedRows(facts, filter).Count - 1)], made.Name) ?? -1;
+            }
+
             while (true)
             {
                 // The facts are the scan's until an act changes them, so typing into the filter rescans nothing (2026-10-03).
@@ -554,6 +678,11 @@ internal sealed partial class SkillsMenu
                 // rewind under the open pane ends it with Refresh, and the page is built again where it stood — no rescan.
                 var session = _session?.LoadedSkills;
                 var lists = OfferedRows(facts, filter, session);
+                if (cursor < 0)
+                {
+                    cursor = FirstSkillRow(lists[Math.Clamp(sub, 0, lists.Count - 1)]);
+                }
+
                 var saved = _settings.Current;
                 var page = Page(facts, lists, saved, _menu, tab, filter, sub, session);
                 MenuPick? picked;
@@ -611,9 +740,9 @@ internal sealed partial class SkillsMenu
                 var loaded = lists[Math.Clamp(sub, 0, lists.Count - 1)];
                 if (pick.Filter is { } typed)
                 {
-                    // The Offered tab's filter (2026-10-03): the rows again under it, the cursor on the first.
+                    // The Offered tab's filter (2026-10-03): the rows again under it, the cursor on the first skill (2026-11-30: past new skill…).
                     filter = typed;
-                    cursor = 0;
+                    cursor = -1;
                     continue;
                 }
 
@@ -680,6 +809,30 @@ internal sealed partial class SkillsMenu
                     continue;
                 }
 
+                if (cursor == 0 && NewRowOn(facts, sub))
+                {
+                    // new skill… (2026-11-30, Item #27, the user's ask): refused under a reply as the other acts are.
+                    if (reply.Running)
+                    {
+                        Sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
+                        continue;
+                    }
+
+                    var scopesNow = SkillsText.ScopeTabs(facts);
+                    SkillScope? into = sub >= 0 && sub < scopesNow.Count ? scopesNow[sub] : null;
+                    if (await NewSkillAsync(into, null, cancellationToken).ConfigureAwait(false) is { } made)
+                    {
+                        facts = Refreshed(facts, ref sub, ref cursor, filter);
+                        var rows = OfferedRows(facts, filter);
+                        if (RowOf(rows[Math.Clamp(sub, 0, rows.Count - 1)], made.Name) is int row)
+                        {
+                            cursor = row;
+                        }
+                    }
+
+                    continue;
+                }
+
                 if (loaded[cursor].Skill is not { } skill)
                 {
                     continue;
@@ -740,7 +893,14 @@ internal sealed partial class SkillsMenu
         var facts = _facts();
         sub = RemapSub(SkillsText.ScopeTabs(before), SkillsText.ScopeTabs(facts), sub);
         var rows = OfferedRows(facts, filter);
-        cursor = Math.Max(0, Math.Min(cursor, rows[Math.Clamp(sub, 0, rows.Count - 1)].Count - 1));
+        var shown = rows[Math.Clamp(sub, 0, rows.Count - 1)];
+        cursor = Math.Max(0, Math.Min(cursor, shown.Count - 1));
+        if (shown[cursor].Skill is null && NewRowOn(facts, sub))
+        {
+            // The clamp landed off a skill (2026-11-30, Item #27: the last one deleted leaves new skill… over the none line): the first skill, else the new row.
+            cursor = FirstSkillRow(shown);
+        }
+
         return facts;
     }
 

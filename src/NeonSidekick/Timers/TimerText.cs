@@ -239,8 +239,11 @@ public static class TimerText
     // ---- tool sentences ----
 
     /// <summary><c>started the cooking timer: 10 minutes, done at 14:15</c>.</summary>
+    /// <remarks>A prompt timer (2026-11-29) adds <c>; then sends "…"</c>, the prompt shortened (<see cref="ShortPrompt"/>); only <c>/timer</c> sets one,
+    /// so the model's <c>start_timer</c> sentence is unchanged.</remarks>
     public static string Started(TimerSnapshot timer) =>
-        $"started the {timer.Name} timer: {Describe(timer.Duration)}, done at {Clock(timer.DueLocal)}";
+        $"started the {timer.Name} timer: {Describe(timer.Duration)}, done at {Clock(timer.DueLocal)}"
+        + (timer.Prompt is { } prompt ? $"; then sends \"{ShortPrompt(prompt)}\"" : "");
 
     /// <summary>The name is taken: <c>… is already running (7 minutes 12 seconds left) …</c>, <c>… is done and ringing …</c>, or a stopwatch's <c>… is running (3 minutes 12 seconds elapsed) …</c> (2026-10-18).</summary>
     public static string Duplicate(TimerSnapshot existing) =>
@@ -251,12 +254,16 @@ public static class TimerText
             : $"Error: a timer called '{existing.Name}' is already running ({Describe(existing.Remaining)} left); stop it first or use another name";
 
     /// <summary><c>stopped the cooking timer with 7 minutes 12 seconds left</c>, <c>silenced the cooking timer</c> when it was ringing, or a stopwatch's <c>stopped the stopwatch at 3 minutes 12 seconds</c> (2026-10-18).</summary>
+    /// <remarks>A prompt timer (2026-11-29) adds <see cref="PromptNotSentTail"/>.</remarks>
     public static string Stopped(TimerSnapshot timer) =>
         timer.Stopwatch
             ? $"stopped {StopwatchLabel(timer.Name)} at {Describe(timer.Elapsed)}"
         : timer.Ringing
             ? $"silenced the {timer.Name} timer"
-            : $"stopped the {timer.Name} timer with {Describe(timer.Remaining)} left";
+            : $"stopped the {timer.Name} timer with {Describe(timer.Remaining)} left" + (timer.Prompt is null ? "" : PromptNotSentTail);
+
+    /// <summary>A stopped prompt timer's tail (2026-11-29). Pinned.</summary>
+    public const string PromptNotSentTail = "; its prompt won't be sent";
 
     /// <summary><c>Error: no timer called 'cooking'; running: tea, eggs</c>, or <c>…; no timers are running</c>.</summary>
     public static string NoSuchTimer(string name, IReadOnlyList<TimerSnapshot> timers)
@@ -273,7 +280,56 @@ public static class TimerText
             ? $"{timer.Name}: {Describe(timer.Elapsed)} elapsed (started at {Clock(timer.DueLocal)})"
         : timer.Ringing
             ? $"{timer.Name}: done, ringing"
-            : $"{timer.Name}: {Describe(timer.Remaining)} left of {Describe(timer.Duration)} (done at {Clock(timer.DueLocal)})";
+            : $"{timer.Name}: {Describe(timer.Remaining)} left of {Describe(timer.Duration)} (done at {Clock(timer.DueLocal)})"
+                + (timer.Prompt is { } prompt ? PromptArrow + ShortPrompt(prompt) : "");
+
+    /// <summary>Between a prompt timer's line and its prompt (2026-11-29): <c>pasta: … (done at 14:15) → tell me how to drain it</c>. Pinned.</summary>
+    public const string PromptArrow = " → ";
+
+    /// <summary>The most characters of a prompt a timer's lines show (2026-11-29); a longer one ends in an ellipsis.</summary>
+    public const int ShortPromptChars = 60;
+
+    /// <summary>A prompt as a timer's lines show it: one line, at most <see cref="ShortPromptChars"/> characters, else cut with an ellipsis.</summary>
+    public static string ShortPrompt(string prompt)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        string flat = string.Join(' ', prompt.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return flat.Length <= ShortPromptChars ? flat : flat[..(ShortPromptChars - 1)].TrimEnd() + "…";
+    }
+
+    // ---- prompt timers (2026-11-29, the user's ask: /timer <duration> [name] -- <prompt>) ----
+
+    /// <summary>The token that starts a timer's prompt. Pinned.</summary>
+    public const string PromptSeparator = "--";
+
+    /// <summary>Pinned.</summary>
+    public const string PromptEmpty = "Error: give the prompt after --, as /timer 20m pasta -- tell me how to drain it";
+
+    /// <summary>Pinned.</summary>
+    public const string StopwatchNoPrompt = "Error: a stopwatch never ends, so it can't send a prompt";
+
+    /// <summary><c>Error: the timer's prompt /fo isn't a command: …</c>, the dispatch's own words after it. Pinned.</summary>
+    public static string PromptUnknownCommand(string error) => "Error: the timer's prompt isn't one the app can run: " + error;
+
+    /// <summary><c>Error: the timer's prompt can't run from the page: …</c>, the page's reason after it. Pinned.</summary>
+    public static string PromptRefusedOnPage(string reason) => "Error: the timer's prompt can't run from the page: " + reason;
+
+    /// <summary><c>pasta timer done — sending: tell me how to drain it</c>, the prompt shortened. Pinned.</summary>
+    public static string Sending(TimerAlert alert) =>
+        $"{alert.Name} timer done — sending: {ShortPrompt(alert.Prompt?.Text ?? "")}";
+
+    /// <summary><c>(⏰ pasta's prompt not sent: it was set under profile "A")</c>. Pinned.</summary>
+    public static string PromptSkipped(string name, string profile) => $"({StatusGlyph} {name}'s prompt not sent: it was set under profile \"{profile}\")";
+
+    /// <summary><c>(⏰ pasta's prompt not sent: it was set in a private conversation that has ended)</c>. Pinned.</summary>
+    public static string PromptSkippedPrivate(string name) => $"({StatusGlyph} {name}'s prompt not sent: it was set in a private conversation that has ended)";
+
+    /// <summary><c>2 timers' prompts dropped with the private conversation</c>, one of the private end's lines. Pinned.</summary>
+    public static string PromptsDroppedLine(int count) =>
+        count == 1 ? "1 timer's prompt dropped with the private conversation" : $"{count.ToString(CultureInfo.InvariantCulture)} timers' prompts dropped with the private conversation";
+
+    /// <summary><c>(⟳ the loop ends after this pass for the pasta timer's prompt)</c>, under <c>Timer loop priority</c> <c>loop-pause</c>. Pinned.</summary>
+    public static string LoopEndedForTimer(string name) => $"({StatusGlyph} the loop ends after this pass, for the {name} timer's prompt)";
 
     /// <summary>Every <see cref="Line"/> joined with <c>; </c>, or <see cref="NoTimers"/>.</summary>
     public static string List(IReadOnlyList<TimerSnapshot> timers)
@@ -301,7 +357,9 @@ public static class TimerText
 
     /// <summary><c>cooking timer done (10 minutes) — press Enter to silence</c>; a repeat: <c>cooking timer still ringing (2 minutes) — press Enter to silence</c>.</summary>
     public static string AlertLine(TimerAlert alert) =>
-        alert.Repeat == 0
+        alert.Prompt is not null
+            ? Sending(alert)
+        : alert.Repeat == 0
             ? $"{alert.Name} timer done ({Describe(alert.Duration)}) — {SilenceHint}"
             : $"{alert.Name} timer still ringing ({Describe(alert.Overdue)}) — {SilenceHint}";
 
@@ -339,9 +397,12 @@ public static class TimerText
 
         string parts = string.Join(" · ", timers.Select(t => t.Stopwatch
             ? StopwatchGlyph + " " + StatusName(t.Name) + " " + Countdown(t.Elapsed)
-            : StatusName(t.Name) + (t.Ringing ? " ringing" : " " + Countdown(t.Remaining))));
+            : (t.Prompt is null ? "" : PromptMark) + StatusName(t.Name) + (t.Ringing ? " ringing" : " " + Countdown(t.Remaining))));
         return timers.All(t => t.Stopwatch) ? parts : StatusGlyph + " " + parts;
     }
+
+    /// <summary>Before a prompt timer's name on the lower rule (2026-11-29): <c>⏰ ➤pasta 07:12</c>. ➤ is one cell, as the queue draws it. Pinned.</summary>
+    public const string PromptMark = "➤";
 
     /// <summary>The name as the hint row shows it: whole up to <see cref="StatusNameCells"/> cells, else cut with an ellipsis inside them.</summary>
     public static string StatusName(string name)

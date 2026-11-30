@@ -466,7 +466,58 @@ internal sealed partial class ChatScreen
         }
 
         bool once = Claude.ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl);
-        return FavoritesText.PinRule(pinned.Category, pinned.Paths.Count, Volatile.Read(ref _pinSkipSaid) != (int)PinSkip.None, once);
+        return FavoritesText.PinRule(pinned.Category, pinned.Paths.Count, Volatile.Read(ref _pinSkipSaid) != (int)PinSkip.None, once)
+            + (UnpinWaiting() ? FavoritesText.UnpinningTail : "");
+    }
+
+    /// <summary>
+    /// 📌's double-click under a reply (2026-11-30, the user's ask): set until the idle loop's top takes it and unpins; <see cref="ForgetPin"/>
+    /// clears it, so a pin dropped meanwhile leaves no stray "nothing is pinned" line.
+    /// </summary>
+    private int _unpinOnIdle;
+
+    /// <summary>
+    /// Whether an unpin waits for the reply's end (2026-11-30, the user's pick: the rule's <c>· unpinning</c>): the click's flag, or a
+    /// <c>/favorites unpin</c> line waiting in the queue or the pending lines, read as the dispatch reads it (a line sent as text isn't one),
+    /// so a line dropped before it runs takes the mark with it. Any thread.
+    /// </summary>
+    private bool UnpinWaiting()
+    {
+        if (Volatile.Read(ref _unpinOnIdle) != 0)
+        {
+            return true;
+        }
+
+        foreach (var queued in _queue.Snapshot())
+        {
+            if (IsUnpinLine(queued.Line))
+            {
+                return true;
+            }
+        }
+
+        foreach (var pended in _pendingLines)
+        {
+            if (IsUnpinLine(pended))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        static bool IsUnpinLine(SubmittedLine line) =>
+            !line.AsText && line.CommandText is { } text && ParseLine(text) is (SlashCommand.Favorites, var args)
+            && FavoritesCommand.Parse(args).Verb == FavoritesVerb.Unpin;
+    }
+
+    /// <summary>The idle loop's top (2026-11-30): a 📌 double-click under the reply unpins now, no transcript row, as at idle.</summary>
+    private void TakeUnpinOnIdle()
+    {
+        if (Interlocked.Exchange(ref _unpinOnIdle, 0) != 0)
+        {
+            UnpinFavorites(_transcript);
+        }
     }
 
     /// <summary>
@@ -672,6 +723,7 @@ internal sealed partial class ChatScreen
     internal void ForgetPin(INoticeSink? sink = null)
     {
         _pinUnrestored = null;
+        Volatile.Write(ref _unpinOnIdle, 0);
         if (_pinned is not { } pinned)
         {
             return;

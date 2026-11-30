@@ -45,6 +45,34 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
+    /// The timed prompts' two pickers (2026-11-29, the user's ask, shaped like <c>PickQueueCancelModeAsync</c>): <c>Timer command priority</c>
+    /// (<see cref="TimerCommandPriority.Names"/>) and <c>Timer loop priority</c> (<see cref="TimerLoopPriority.Names"/>), a hint each, the
+    /// cursor on the saved word. True when a pick changed it.
+    /// </summary>
+    private async Task<bool> PickTimerPriorityAsync(SettingsField field, AppSettingsData saved, CancellationToken cancellationToken)
+    {
+        bool command = field == SettingsField.TimerCommandPriority;
+        string[] names = command ? TimerCommandPriority.Names : TimerLoopPriority.Names;
+        Func<string, string> describe = command ? TimerCommandPriority.Describe : TimerLoopPriority.Describe;
+        string current = command ? TimerCommandPriority.Normalize(saved.TimerCommandPriority) : TimerLoopPriority.Normalize(saved.TimerLoopPriority);
+        var rows = names.Select(n => TimerPriorityLabel(n, describe(n))).ToList();
+        var page = new MenuPage(Crumb(FieldName(field)), rows, PickKeys);
+        int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
+        if (picked is not { } index || index >= names.Length)
+        {
+            return Unchanged();
+        }
+
+        string value = names[index];
+        Apply(field, command ? d => d.TimerCommandPriority = value : d => d.TimerLoopPriority = value);
+        return true;
+    }
+
+    /// <summary>A timed-prompt picker's row: the word padded to the longest, then its hint dim (2026-11-29). Pinned.</summary>
+    public static string TimerPriorityLabel(string name, string hint) =>
+        Spectre.Console.Markup.Escape(name.PadRight(14)) + Theme.DimMarkup(hint);
+
+    /// <summary>
     /// A tone setting's reading and its writing, one entry each (2026-10-22, a review: two parallel switches, and a fifth tone added to one alone would
     /// have read or written <c>Timer tone</c> through the other's default); <c>Timer tone</c> for any other field.
     /// </summary>

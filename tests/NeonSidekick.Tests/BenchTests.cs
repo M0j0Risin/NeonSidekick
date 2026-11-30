@@ -428,8 +428,9 @@ public sealed class BenchTests : IDisposable
 
         var run = new BenchRun { Model = "qwen", Results = [pass, fail, skip] };
         string table = BenchText.Summary(run, null);
-        Assert.Contains("| **Reasoning** | | | | | |\n| Theory of Mind | ✓ pass | 1.2 s |  | 14 | 11.6 |\n| Complex Grid | ✗ fail |", table);
-        Assert.Contains("| **Structured Output** | | | | | |\n| Nested JSON Extraction | – skipped |  |  |  |  |", table);
+        // The tests hang under their group with tree glyphs since 2026-11-29 (Item #21, the user's pick).
+        Assert.Contains("| **Reasoning** | | | | | |\n| ├ Theory of Mind | ✓ pass | 1.2 s |  | 14 | 11.6 |\n| └ Complex Grid | ✗ fail |", table);
+        Assert.Contains("| **Structured Output** | | | | | |\n| └ Nested JSON Extraction | – skipped |  |  |  |  |", table);
         Assert.Single(table.Split('\n'), l => l.Contains("**Reasoning**", StringComparison.Ordinal));   // one heading per group
         Assert.EndsWith(BenchText.ResultSummary(run) + "\n\n" + BenchText.RunFacts(run, null), table);
         Assert.StartsWith("**1/2 passed** in 14 s", BenchText.ResultSummary(run));
@@ -445,7 +446,7 @@ public sealed class BenchTests : IDisposable
         var run = new BenchRun { Model = "qwen", Results = [new BenchResult { Test = "grid", Verdict = BenchVerdict.Pass, Reason = "ok", Seconds = 12 }] };
         string table = BenchText.Summary(run, null);
         Assert.Contains("| **Reasoning** |", table);
-        Assert.Contains("| Complex Grid | ✓ pass |", table);
+        Assert.Contains("| └ Complex Grid | ✓ pass |", table);
     }
 
     /// <summary>
@@ -462,7 +463,7 @@ public sealed class BenchTests : IDisposable
             .Select(line => string.Concat(line.Select(s => s.Text))).ToList();
         int heading = lines.FindIndex(l => l.Contains(BenchText.GroupName(BenchCategory.Reasoning), StringComparison.Ordinal));
         Assert.True(heading > 0);
-        Assert.Contains("Complex Grid", lines[heading + 1]);
+        Assert.Contains(BenchText.TreeLast + "Complex Grid", lines[heading + 1]);
         Assert.DoesNotContain(lines, l => l.Contains("(Reasoning)", StringComparison.Ordinal));
     }
 

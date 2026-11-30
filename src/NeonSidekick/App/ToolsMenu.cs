@@ -73,14 +73,15 @@ internal sealed class ToolsMenu
     /// The tabbed page: the Offered rows under <see cref="ToolsText.OfferedKeys"/>, then the four
     /// settings tabs (<see cref="SettingsMenu.TabKeys"/>), Space a flip (<see cref="MenuPage.SpaceToggles"/> —
     /// page-wide, so the host ignores it on the settings tabs), the Offered cursor opening on the first
-    /// tool row past its heading; the headings are rules the cursor never rests on (<see cref="MenuTab.Headings"/>, 2026-10-03).
+    /// tool row past its heading; the headings are rules (<see cref="MenuTab.Headings"/>, 2026-10-03), stops since 2026-11-29 (<see cref="MenuTab.HeadingStops"/>: Space switches the group, Enter opens its settings).
     /// The Offered tab filters (later on 2026-10-03, <see cref="MenuFilter"/>): <paramref name="offered"/> are the rows under
     /// <paramref name="filter"/>, <paramref name="total"/> the tools there are, for the caption while a filter is typed.
     /// <paramref name="toolFooter"/> (2026-10-05, the user's ask) says under the list what the cursor's tool does, whole
     /// (<see cref="ToolsText.ToolFooter"/>); null leaves the band blank on the Offered tab, as it stood until then.
     /// <paramref name="subs"/> (2026-10-10) is the menu on show on each group tab, by tab index (<see cref="MenuPane.ShownSubs"/>); null for each one's first.
     /// </summary>
-    public static MenuPage Page(IReadOnlyList<(string Markup, string? Tool, bool Heading)> offered, AppSettingsData saved, SettingsMenu menu, int tab, string filter = "", int total = 0, Func<string, MenuFooter?>? toolFooter = null, IReadOnlyList<int>? subs = null)
+    /// <remarks><paramref name="headingFooter"/> (2026-11-29): the band on a heading row, its switch's own footer; null leaves it blank.</remarks>
+    public static MenuPage Page(IReadOnlyList<(string Markup, string? Tool, bool Heading)> offered, AppSettingsData saved, SettingsMenu menu, int tab, string filter = "", int total = 0, Func<string, MenuFooter?>? toolFooter = null, IReadOnlyList<int>? subs = null, Func<int, MenuFooter?>? headingFooter = null)
     {
         ArgumentNullException.ThrowIfNull(offered);
         ArgumentNullException.ThrowIfNull(saved);
@@ -89,8 +90,10 @@ internal sealed class ToolsMenu
         var tabs = new MenuTab[ToolsText.TabTitles.Count];
         tabs[0] = new MenuTab(ToolsText.OfferedTabTitle, offered.Select(r => r.Markup).ToList())
         {
-            Hint = MenuFilter.Hint(ToolsText.OfferedKeys, filter),
+            // The headings are stops since 2026-11-29 (the user's ask): Space switches the group, Enter opens its settings.
+            Hint = MenuFilter.Hint(ToolsText.OfferedToolsKeys, filter),
             Headings = ToolsText.HeadingRows(offered),
+            HeadingStops = true,
             Filter = filter,
             Caption = MenuFilter.CaptionOrNull(filter, ToolsText.ToolCount(offered), total),
         };
@@ -110,7 +113,8 @@ internal sealed class ToolsMenu
             // The Offered tab's band says the cursor's tool (2026-10-05): a heading, a gap, the off line and the no-match row name none.
             // A group's menus say their own rows (2026-10-10, each sub-tab's Footer).
             Footer = (t, row) => t == 0
-                ? row < offered.Count && offered[row].Tool is { } name ? toolFooter?.Invoke(name) : null
+                ? row < offered.Count && offered[row].Tool is { } name ? toolFooter?.Invoke(name)
+                    : row < offered.Count && offered[row].Heading ? headingFooter?.Invoke(row) : null
                 : RowField(t, 0, row) is { } field ? menu.FieldFooter(field, saved) : null,
         };
     }
@@ -230,7 +234,9 @@ internal sealed class ToolsMenu
                 var facts = _facts();
                 var saved = _settings.Current;
                 var offered = ToolsText.OfferedRows(facts, filter);
-                var page = Page(offered, saved, _menu, tab, filter, facts.Groups.Sum(g => g.Tools.Count), name => ToolsText.ToolFooter(facts, name), subs);
+                var headings = ToolsText.HeadingGroups(facts, filter);
+                var page = Page(offered, saved, _menu, tab, filter, facts.Groups.Sum(g => g.Tools.Count), name => ToolsText.ToolFooter(facts, name), subs,
+                    row => headings.TryGetValue(row, out var g) && g.Switch is { } sw ? _menu.FieldFooter(sw, saved) : null);
                 if (cursor < 0)
                 {
                     cursor = ToolsText.FirstToolRow(offered);
@@ -258,11 +264,36 @@ internal sealed class ToolsMenu
                     continue;
                 }
 
+                if (tab == 0 && headings.TryGetValue(cursor, out var headed))
+                {
+                    // A group's heading (2026-11-29, the user's ask and picks): Space switches the group, Enter opens its settings.
+                    if (await HeadingAsync(headed, pick.Toggle, saved, page, cursor, reply.Running, cancellationToken).ConfigureAwait(false) is { } moved)
+                    {
+                        tab = moved.Tab;
+                        cursor = moved.Row;
+                        var list = (subs ?? []).ToList();
+                        while (list.Count <= tab)
+                        {
+                            list.Add(0);
+                        }
+
+                        list[tab] = moved.Sub;
+                        subs = list;
+                    }
+
+                    if (_menu.TakeProfileSwitched())
+                    {
+                        return changes | SettingsChanges.Profile;
+                    }
+
+                    continue;
+                }
+
                 if (tab == 0)
                 {
                     if (cursor >= offered.Count || offered[cursor].Tool is not { } tool)
                     {
-                        continue;   // the off line (a heading or a gap is no stop since 2026-10-03)
+                        continue;   // the off line (a gap is no stop since 2026-10-03; a heading is answered above since 2026-11-29)
                     }
 
                     // Withheld while private (2026-11-26, the review's #59): the row's own switch is the user's list, which a flip wouldn't reach.
@@ -308,6 +339,52 @@ internal sealed class ToolsMenu
             _menu.Root = SettingsMenu.Title;
             _pane.Close();
         }
+    }
+
+    /// <summary>
+    /// A group's heading on Offered picked (2026-11-29, the user's ask and picks). Space (<paramref name="toggle"/>) switches the group as
+    /// <c>/usage</c>'s Context does: an overridden switch warned of, one refused under a reply refused, a switch with more than on and off
+    /// (<c>Memory mode</c>, Shell's policy) or none at all said, else flipped and saved, each tool's own on/off kept. Enter opens the menu
+    /// holding the switch, its sub-tab chosen and the cursor on the row: the place returned for the next pick; a switch no shown menu
+    /// holds (Advisors, Agent skills, Memory mode) gets its own page over Offered, then null, as a group with no switch.
+    /// </summary>
+    private async Task<(int Tab, int Sub, int Row)?> HeadingAsync(ToolGroup group, bool toggle, AppSettingsData saved, MenuPage shown, int cursor, bool midTurn, CancellationToken cancellationToken)
+    {
+        if (group.Switch is not { } field)
+        {
+            if (toggle)
+            {
+                Sink.Notice(ToolsText.HeadingNoSwitchNotice(group.Label));
+            }
+
+            return null;
+        }
+
+        if (toggle)
+        {
+            if (!SettingsMenu.IsToggle(field))
+            {
+                Sink.Notice(ToolsText.HeadingNotASwitchNotice(group.Label));
+                return null;
+            }
+
+            if (_menu.OverriddenNow(field) is { } by)
+            {
+                Sink.Warning(SettingsMenu.OverrideNotice(by));
+                return null;
+            }
+
+            await RowAsync(field, toggle: true, saved, shown, cursor, midTurn, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        if (ToolsText.TabAndSubOf(field) is { } place)
+        {
+            return place;
+        }
+
+        await RowAsync(field, toggle: false, saved, shown, cursor, midTurn, cancellationToken).ConfigureAwait(false);
+        return null;
     }
 
     /// <summary>

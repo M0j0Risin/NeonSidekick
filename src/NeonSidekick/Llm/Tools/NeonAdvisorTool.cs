@@ -72,7 +72,7 @@ public sealed class NeonAdvisorTool : AIFunction
     private readonly Func<IReadOnlyList<ChatMessage>> _history;
     private readonly Func<AdvisorEntry, string, CancellationToken, Task<bool?>>? _confirm;
     private readonly IAdvisorView? _view;
-    private readonly Action<TokenUsage, int>? _spent;
+    private readonly Action<TokenUsage, int, string, string, string?>? _spent;   // name, model and reasoning since 2026-11-29 (Side runs)
     private readonly Func<bool>? _inPass;
     private int _calls;
 
@@ -102,7 +102,7 @@ public sealed class NeonAdvisorTool : AIFunction
     /// advisor's thread and without the recent messages, as the Ralph loop's reviewer asks, so an advisor never reviews a plan or code
     /// with its own earlier advice before it. Null is never.
     /// </param>
-    public NeonAdvisorTool(IAdvisorHost host, Func<AppSettingsData> effective, Func<string> master, AdvisorThreads threads, Func<(IReadOnlyList<AIFunction> Tools, string Rules)> offered, Func<IReadOnlyList<ChatMessage>> history, Func<AdvisorEntry, string, CancellationToken, Task<bool?>>? confirm = null, IAdvisorView? view = null, Action<TokenUsage, int>? spent = null, Func<bool>? inPass = null)
+    public NeonAdvisorTool(IAdvisorHost host, Func<AppSettingsData> effective, Func<string> master, AdvisorThreads threads, Func<(IReadOnlyList<AIFunction> Tools, string Rules)> offered, Func<IReadOnlyList<ChatMessage>> history, Func<AdvisorEntry, string, CancellationToken, Task<bool?>>? confirm = null, IAdvisorView? view = null, Action<TokenUsage, int, string, string, string?>? spent = null, Func<bool>? inPass = null)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
@@ -296,7 +296,8 @@ public sealed class NeonAdvisorTool : AIFunction
         {
             if (requests > 0)
             {
-                _spent?.Invoke(usage, requests);
+                var (level, known) = AdvisorServer.Reasoning(profile.Settings);
+                _spent?.Invoke(usage, requests, advisor.Profile, link.Model, known ? level : null);
             }
         }
 

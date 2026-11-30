@@ -75,6 +75,116 @@ public static class SkillsText
     public const string OffLine = "Agent skills is off (the Options tab of /skills): no skill is listed, no skill tool offered, and the project notes are not read.";
 
     public const string NoneLine = "(no skills installed: add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
+
+    // ── A new skill (2026-11-30, Item #27, the user's ask: a way to add one from the pane, and /skills new) ─────────────────────────────
+
+    /// <summary>
+    /// The Offered tab's first row on the all, profile and global sub-tabs and on the plain none list (<see cref="SkillsMenu.OfferedRows"/>),
+    /// never while the skills are off. Pinned.
+    /// </summary>
+    public const string NewSkillRow = "new skill…";
+
+    /// <summary>
+    /// The pane's none line under <see cref="NewSkillRow"/>: <see cref="NoneLine"/> stays the no-pane output's (it can't say "pick"), this one names
+    /// the row. Pinned.
+    /// </summary>
+    public const string NoneNewLine = "(no skills yet: pick new skill…, add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
+
+    /// <summary>The band under the list on <see cref="NewSkillRow"/>: what its Enter does (the tab's one hint can't say it). Pinned.</summary>
+    public const string NewSkillFooter = "Make a skill: type its name and description, then save an empty draft or let the model write the instructions.";
+
+    /// <summary>The form's page title, and the head of the where and choice pages'. Pinned.</summary>
+    public const string NewFormTitle = Label + " › new skill";
+
+    /// <summary>The form's caption: what a skill is. Pinned.</summary>
+    public const string NewFormCaption = "A skill is a SKILL.md the model loads when its description fits the task.";
+
+    public const string NameLabel = "name";
+    public const string DescriptionLabel = "description";
+
+    /// <summary>The name row's note while it is the step: where to type and what goes. Pinned.</summary>
+    public const string NameTypeNote = "↓ type it below: letters, digits and hyphens";
+
+    /// <summary>The description row's note while it is the step. Pinned.</summary>
+    public const string DescriptionTypeNote = "↓ type it below: what it does and when to use it";
+
+    /// <summary>The form's width for its labels (the longest, <see cref="DescriptionLabel"/>, and two).</summary>
+    private const int FormLabelCells = 14;
+
+    /// <summary>
+    /// The form's two rows (2026-11-30): <paramref name="step"/> 0 marks the name's (its note dim), 1 the description's with the name done
+    /// beside its label; a row not reached yet bare. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> NewFormRows(int step, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        string nameRow = Markup.Escape(NameLabel.PadRight(FormLabelCells)) + (step == 0 ? Theme.DimMarkup(NameTypeNote) : Markup.Escape(name));
+        string descriptionRow = step == 0 ? Markup.Escape(DescriptionLabel) : Markup.Escape(DescriptionLabel.PadRight(FormLabelCells)) + Theme.DimMarkup(DescriptionTypeNote);
+        return [nameRow, descriptionRow];
+    }
+
+    /// <summary>The form's hint (nothing is saved before the choice page). Pinned.</summary>
+    public const string NewFormKeys = "Enter = next · Esc = back";
+
+    /// <summary>The description step's hint under <c>/skills new</c>, whose name was typed in the command: Esc closes. Pinned.</summary>
+    public const string NewFormCloseKeys = "Enter = next · Esc = close";
+
+    /// <summary>The where page's title on the all sub-tab: <c>🎓 Skills › new skill › api-docs › where</c>. Pinned.</summary>
+    public static string NewWhereTitle(string name) => NewChoiceTitle(name) + " › where";
+
+    /// <summary>The choice page's title: <c>🎓 Skills › new skill › api-docs</c>. Pinned.</summary>
+    public static string NewChoiceTitle(string name) => NewFormTitle + " › " + name;
+
+    /// <summary>
+    /// The choice page's caption: the file first, then the description, so the pane's ellipsis (three rows at most) cuts the description,
+    /// never the path. Plain text: the pane escapes it. Pinned.
+    /// </summary>
+    public static string NewChoiceCaption(string description, string file) => "→ " + file + " · " + description;
+
+    /// <summary>A description over <see cref="SkillFrontmatter.MaxDescriptionLength"/>; the slot comes back with the text. Pinned.</summary>
+    public static string DescriptionTooLongError(int length) =>
+        $"The description is {length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} characters; a skill's is at most {SkillFrontmatter.MaxDescriptionLength.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /// <summary><c>/skills new</c>'s name taken as typed, not a skill name: the rule said. Pinned.</summary>
+    public static string NewBadNameError(string name) => $"'{name}' isn't a skill name: {SkillFrontmatter.NameRule}";
+
+    public const string SaveEmptyDraftRow = "save empty draft";   // the user's wording, 2026-11-29 ("save blank" first)
+    public const string SaveEmptyDraftNote = "the name and description now, the instructions in your editor";
+    public const string DraftRow = "draft with the model";
+    public const string DraftNote = "it writes first instructions from the description";
+
+    /// <summary>The draft row's tail while no server is connected (the row dim). Pinned.</summary>
+    public const string NotConnectedNote = "(no server connected)";
+
+    /// <summary>The draft row picked with no server connected: the choice stays. Pinned.</summary>
+    public const string DraftNotConnectedError = "No server is connected for a draft: connect one with /server, or save an empty draft";
+
+    /// <summary>The choice page's rows: the empty draft, then the model's (dim, noted, with no server). Pinned.</summary>
+    public static IReadOnlyList<string> NewChoiceRows(bool connected) =>
+    [
+        Markup.Escape(SaveEmptyDraftRow.PadRight(22)) + Theme.DimMarkup(SaveEmptyDraftNote),
+        connected
+            ? Markup.Escape(DraftRow.PadRight(22)) + Theme.DimMarkup(DraftNote)
+            : Theme.DimMarkup(DraftRow.PadRight(22) + NotConnectedNote),
+    ];
+
+    /// <summary>The skill written: its name, where and its file (then the editor opens it with no second line). Pinned.</summary>
+    public static string CreatedNotice(string name, SkillScope scope, string path) =>
+        $"({NoticeGlyphs.Skill}created skill {name} in the {SkillScopes.Name(scope)} skills: {path})";
+
+    /// <summary><c>/skills new … --global</c> (or a create whose root went off meanwhile) while the profile reads no global skills. Pinned.</summary>
+    public const string NewGlobalOffError = "Global skills are off for this profile: turn Global skills on in /skills › Options, or leave out --global";
+
+    /// <summary><c>/skills new</c> where no pane opens (a redirected console). Pinned.</summary>
+    public const string NewNeedsPane = "/skills new needs the interactive screen";
+
+    /// <summary><c>/skills new</c>'s word and its completion note. Pinned.</summary>
+    public const string NewWord = "new";
+    public const string NewWordNote = "make a skill: name, description, then an empty draft or the model's";
+
+    /// <summary><c>/skills new &lt;name&gt; --global</c>'s switch and its completion note. Pinned.</summary>
+    public const string GlobalSwitch = "--global";
+    public const string GlobalSwitchNote = "in the home's skills folder, every profile's";
     public const string ShadowedHeading = "Shadowed (a higher root holds the name):";
     public const string ProblemsHeading = "Skipped:";
 
@@ -804,12 +914,14 @@ public static class SkillsText
 
     /// <summary>
     /// The warning over a rendered file that holds link reference definitions (2026-11-24, the last-7 review's #7): the rendering drops them, and
-    /// they can carry text the model reads. On a View it points at the Source tab; on the Web UI's notes card, which has none, it ends there. Pinned.
+    /// they can carry text the model reads. On a View it points at the Source tab; on the Web UI's notes card, which has none, it ends there;
+    /// with <paramref name="toggleKey"/> (2026-11-29, <c>/usage</c>'s Prompt and Project tabs, whose source is a toggle) it names the key. Pinned.
     /// </summary>
-    public static string HiddenLinesWarning(int count, bool source = true) =>
+    public static string HiddenLinesWarning(int count, bool source = true, char? toggleKey = null) =>
         "⚠ " + count.ToString(System.Globalization.CultureInfo.InvariantCulture)
         + (count == 1 ? " link-definition line doesn't" : " link-definition lines don't")
-        + " show in the rendering and can hold hidden text" + (source ? "; read " + SourceTab + "." : ".");
+        + " show in the rendering and can hold hidden text"
+        + (toggleKey is { } key ? "; press " + key + " for source." : source ? "; read " + SourceTab + "." : ".");
 
     /// <summary>A skill the question can't show: no readable <c>SKILL.md</c> within the bound. Pinned.</summary>
     public const string NothingToViewText = "(this skill's SKILL.md couldn't be read; it is listed under Skipped)";

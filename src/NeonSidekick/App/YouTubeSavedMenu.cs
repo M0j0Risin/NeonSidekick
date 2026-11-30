@@ -26,7 +26,7 @@ internal sealed class YouTubeSavedMenu
 {
     /// <summary>The page's buttons: remove selected, then clear all, the queue pane's (2026-10-08; the skills' version list's pair).</summary>
     public static readonly IReadOnlyList<MenuButton> Buttons =
-        [new(YouTubeText.RemoveSelectedButton, YouTubeText.RemoveKey), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey)];
+        [new(YouTubeText.RemoveSelectedButton, YouTubeText.RemoveKey), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too (2026-11-29, the user's pick)
 
     private const int RemoveSelected = 0;
     private const int ClearAll = 1;

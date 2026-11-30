@@ -157,7 +157,7 @@ internal sealed partial class SettingsMenu
         [(SettingsField.ToolsDollarMention, "Mentions"), (SettingsField.ToolCollapseCount, "Folding"), (SettingsField.ShowFileDiffs, "Diffs")],
         [(SettingsField.ShoppingTools, "The list")],
         [(SettingsField.EventLogTools, "Access"), (SettingsField.EventLogComputersOffered, "Computers"), (SettingsField.EventLogMaxEvents, "Searches")],
-        [(SettingsField.TimerTools, "Timers")],
+        [(SettingsField.TimerTools, "Timers"), (SettingsField.TimerCommandPriority, "Timed prompts")],
         [(SettingsField.NetworkTools, "Access"), (SettingsField.NetworkMaxHostsPerTurn, "Budget"), (SettingsField.NetworkAllowedHosts, "Hosts"), (SettingsField.NetworkCertificateStores, "Certificates")],
         [(SettingsField.ServiceTools, "Access"), (SettingsField.ServiceComputersOffered, "Computers")],
         [(SettingsField.TaskTools, "Access"), (SettingsField.TaskComputersOffered, "Computers")],

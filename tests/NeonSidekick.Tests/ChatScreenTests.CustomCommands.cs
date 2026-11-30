@@ -372,7 +372,7 @@ public sealed partial class ChatScreenTests
         Assert.Contains(SavedPromptText.AsCommandScopeTitle("sum"), output);
         Assert.True(File.Exists(path));
         Assert.Equal("Summarize the diff.", UserText(Assert.Single(_chat.Requests)));
-        Assert.Equal(SavedPromptText.AsCommandButton, SavedPromptsMenu.Buttons[4].Title);   // after edit, before remove
+        Assert.Equal(SavedPromptText.AsCommandButton, SavedPromptsMenu.Buttons[6].Title);   // last, after to draft (2026-11-29, the user's order)
     }
 
     [Fact]
@@ -474,6 +474,7 @@ public sealed partial class ChatScreenTests
         string path = WriteCustomCommand("frontend:component", "---\ndescription: make a component\nargument-hint: <name>\nmodel: opus\n---\nBuild $ARGUMENTS as a component; keep \\$1 literal.");
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // clone as skill
+            Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter),   // Yes
             Key(Keys.Escape), Line("/exit"));
 
@@ -503,6 +504,7 @@ public sealed partial class ChatScreenTests
         string path = WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
@@ -527,6 +529,7 @@ public sealed partial class ChatScreenTests
         string path = WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),   // convert to skill
+            Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
@@ -568,6 +571,7 @@ public sealed partial class ChatScreenTests
         WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
@@ -611,6 +615,7 @@ public sealed partial class ChatScreenTests
         WriteCustomCommand("review", ReviewFile);
         StepsWhenIdle(Line("/commands"), Key(Keys.Down), Key(Keys.Enter),
             Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter),
+            Key(Keys.Enter),   // where: the source's own scope (2026-11-30)
             Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();

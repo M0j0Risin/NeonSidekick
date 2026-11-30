@@ -2,7 +2,9 @@ using NeonSidekick.App;
 using NeonSidekick.Bench;
 using NeonSidekick.Sessions;
 using NeonSidekick.UI;
+using Spectre.Console;
 using Spectre.Console.Testing;
+using Spectre.Console.Rendering;
 
 namespace NeonSidekick.Tests;
 
@@ -22,10 +24,8 @@ public sealed class UsageBenchTests
         Results = results.Select(r => new BenchResult { Test = r.Test, Verdict = r.Verdict, Reason = "why", Seconds = 6 }).ToList(),
     };
 
-    private static ModelStat Stat(string model) => new(model, 25, 3, 50, 5, 1, 2500, 2000, 40_000, DateTimeOffset.UnixEpoch, 0);
-
-    private static List<string> Lines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current = null, int width = 140, IReadOnlyList<ModelStat>? stats = null) =>
-        UsageText.BenchLines(stats ?? [Stat("qwen")], runs, current, logging: true, width).ToList();
+    private static List<string> Lines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current = null, int width = 140) =>
+        UsageText.BenchLines(runs, current, width).ToList();
 
     /// <summary>
     /// The grid row of <paramref name="model"/> at <paramref name="level"/> (2026-11-28, Item #7 of the /usage cleanup: two columns, no
@@ -72,17 +72,39 @@ public sealed class UsageBenchTests
         Assert.Contains(lines, l => l.Contains(UsageText.BenchGridHeading("sycophancy"), StringComparison.Ordinal) && l.Contains(UsageText.BenchScoreHeading, StringComparison.Ordinal));
     }
 
-    /// <summary>Your setup's row (2026-11-28, Item #7): <see cref="UsageText.BenchYoursNote"/> after its level, no pointer slot on any row.</summary>
+    /// <summary>
+    /// Your setup's row (2026-11-28, Item #7; by color alone since 2026-11-29, the user's pick): its model and level bold in the accent, no
+    /// word added, so the level column is as wide whether a row is marked or not; no pointer slot on any row.
+    /// </summary>
     [Fact]
     public void YourSetup_IsMarked_AndNothingWithNoModel()
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)), Run("qwen", "none", T0, ("grid", BenchVerdict.Pass)) };
         var lines = Lines(runs, ("QWEN", "XHigh"));
-        Assert.Matches(@"^qwen\s+xhigh " + System.Text.RegularExpressions.Regex.Escape(UsageText.BenchYoursNote), Row(lines, "qwen", "xhigh"));
-        Assert.DoesNotContain(UsageText.BenchYoursNote, Row(lines, "qwen", "none"), StringComparison.Ordinal);
+        Assert.Matches(@"^qwen\s+xhigh\s+", Row(lines, "qwen", "xhigh"));
+        Assert.DoesNotContain("(yours)", string.Join("\n", lines), StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.StartsWith("▸", StringComparison.Ordinal));
-        Assert.DoesNotContain(Lines(runs, null), l => l.Contains(UsageText.BenchYoursNote, StringComparison.Ordinal));
-        Assert.DoesNotContain(Lines(runs, (null, "xhigh")), l => l.Contains(UsageText.BenchYoursNote, StringComparison.Ordinal));
+        Assert.Equal(Lines(runs, null), lines);   // the same plain text marked or not: the color is the mark
+
+        var marked = new Style(Theme.Accent.Foreground, decoration: Decoration.Bold);
+        bool Accented(string text, (string? Model, string Reasoning)? current, string level) =>
+            DrawnRow(UsageText.BenchTab(runs, current, 120), "qwen", level)
+                .Any(s => s.Text.Trim() == text && s.Style.Foreground == marked.Foreground && s.Style.Decoration.HasFlag(Decoration.Bold));
+        Assert.True(Accented("qwen", ("QWEN", "XHigh"), "xhigh"));
+        Assert.True(Accented("xhigh", ("QWEN", "XHigh"), "xhigh"));
+        Assert.False(Accented("qwen", ("QWEN", "XHigh"), "none"));
+        Assert.False(Accented("qwen", null, "xhigh"));
+        Assert.False(Accented("qwen", (null, "xhigh"), "xhigh"));
+    }
+
+    /// <summary>The drawn grid row of <paramref name="model"/> at <paramref name="level"/>: its segments, as the pane draws them.</summary>
+    private static List<Segment> DrawnRow(Spectre.Console.Rendering.IRenderable content, string model, string level)
+    {
+        using var console = new TestConsole();
+        console.Profile.Width = 124;
+        return ScreenPane.RenderLines(content, console, 124)
+            .Select(l => l.ToList())
+            .Single(l => System.Text.RegularExpressions.Regex.IsMatch(string.Concat(l.Select(s => s.Text)).TrimStart(), "^" + model + @"\s+" + level + @"\s"));
     }
 
     /// <summary>
@@ -111,7 +133,7 @@ public sealed class UsageBenchTests
         Assert.Equal(level, TextCells.Width(cut[..cut.IndexOf("medium", StringComparison.Ordinal)]));
         // Column 0 for all three sections' first column, as the pane indents them alike.
         Assert.False(char.IsWhiteSpace(shortRow[0]));
-        Assert.Contains(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));   // Models moved to Context (2026-11-29)
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 1]);
     }
@@ -186,30 +208,26 @@ public sealed class UsageBenchTests
         Assert.Equal(UsageText.BenchRunsSaved(12), lines[^1]);
     }
 
+    /// <summary>Tests first since 2026-11-29 (In use went to the Context tab as Models, the user's ask); with no run its rule over NoRuns.</summary>
     [Fact]
-    public void InUse_First_ThenTests_AndWithoutRunsNoRuns()
+    public void Tests_First_AndWithoutRunsNoRuns()
     {
-        // No caption over In use since 2026-11-27 (the user's ask).
         var lines = Lines([]);
-        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchInUseHeading, lines[0]);
-        Assert.StartsWith(UsageText.ModelsModelHeading, lines[1]);
-        Assert.Equal(BenchText.NoRuns, lines[^1]);
+        Assert.Equal([SectionRule.Lead + " " + UsageText.BenchTestsHeading, BenchText.NoRuns], lines);
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.BenchRecentHeading, lines);
-
-        var empty = UsageText.BenchLines([], [], null, logging: true, 120).ToList();
-        Assert.Equal([UsageText.ModelsEmpty, BenchText.NoRuns], empty);
+        Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.ModelsModelHeading, StringComparison.Ordinal));
     }
 
     [Fact]
-    public void TheTab_DrawsTheLinesAsListed_TheInUseRuleFirst()
+    public void TheTab_DrawsTheLinesAsListed_TheTestsRuleFirst()
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
-        var content = UsageText.BenchTab([Stat("qwen")], runs, null, true, 100);
+        var content = UsageText.BenchTab(runs, null, 100);
         using var console = new TestConsole();
         console.Profile.Width = 104;
         var drawn = ScreenPane.RenderLines(content, console, 104).Select(l => string.Concat(l.Select(s => s.Text))).ToList();
-        Assert.Contains(UsageText.BenchInUseHeading, drawn[0]);
-        int recent = UsageText.BenchLines([Stat("qwen")], runs, null, logging: true, 100).ToList().IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
+        Assert.Contains(UsageText.BenchTestsHeading, drawn[0]);
+        int recent = UsageText.BenchLines(runs, null, 100).ToList().IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
         Assert.True(recent > 0);
         Assert.Contains(UsageText.BenchRecentHeading, drawn[recent]);
     }
@@ -241,7 +259,7 @@ public sealed class UsageBenchTests
             Run("gemma", null, T0.AddHours(1), ("mind", BenchVerdict.Fail)),
             Run("qwen", "high", T0.AddHours(2), ("json", BenchVerdict.Pass)),
         };
-        var layout = UsageText.BenchLayout([Stat("qwen")], runs, null, logging: true, width, r => Count(r, width));
+        var layout = UsageText.BenchLayout(runs, null, width, r => Count(r, width));
         var drawn = Drawn(layout.Content, width);
 
         Assert.Equal(6, layout.Stops.Count);   // three grid rows, three runs
@@ -280,7 +298,7 @@ public sealed class UsageBenchTests
         using var console = new TestConsole();
         console.Profile.Width = width;
         int Lines(Spectre.Console.Rendering.IRenderable r) => ScreenPane.RenderLines(r, console, width).Count;
-        var layout = UsageText.BenchLayout([Stat("qwen")], runs, null, logging: false, width, Lines);
+        var layout = UsageText.BenchLayout(runs, null, width, Lines);
         var drawn = ScreenPane.RenderLines(layout.Content, console, width).Select(l => string.Concat(l.Select(s => s.Text))).ToList();
 
         Assert.Equal(4, layout.Stops.Count);
@@ -293,7 +311,7 @@ public sealed class UsageBenchTests
     [Fact]
     public void NoSavedRuns_NoStops()
     {
-        var layout = UsageText.BenchLayout([Stat("qwen")], [], null, logging: true, 100, r => Count(r, 100));
+        var layout = UsageText.BenchLayout([], null, 100, r => Count(r, 100));
         Assert.Empty(layout.Stops);
         Assert.Empty(layout.Targets);
     }
@@ -310,5 +328,16 @@ public sealed class UsageBenchTests
         Assert.True(row.Matches(old) && row.Matches(newer) && !row.Matches(other));
         var one = new UsageText.BenchStop("qwen", "low", T0);
         Assert.True(one.Matches(old) && !one.Matches(newer));
+    }
+
+    /// <summary>
+    /// The delete-all button's can is the emoji form (2026-11-29, the user's ask): two cells by the app's count, as Windows Terminal draws it,
+    /// so the space after it shows and the click span is the drawn one.
+    /// </summary>
+    [Fact]
+    public void TheDeleteAllButton_IsTheEmojiCan_ItsCellsAsDrawn()
+    {
+        Assert.Equal("🗑️ delete all", UsageText.BenchDeleteAllButton);
+        Assert.Equal(2 + " delete all".Length, TextCells.Width(UsageText.BenchDeleteAllButton));
     }
 }

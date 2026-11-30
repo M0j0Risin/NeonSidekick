@@ -290,6 +290,75 @@ public static partial class ConversationCompactor
     }
 
     /// <summary>
+    /// The tool results by the tool that answered them (2026-11-29, <c>/usage</c>' History parts, the user's pick): each result's characters
+    /// as <see cref="Estimate"/> counts them, summed per tool, largest first (ties by name); a result whose call isn't in
+    /// <paramref name="messages"/> under an empty name. Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Tool, int Results, long Chars)> ResultsByTool(IReadOnlyList<ChatMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var message in messages)
+        {
+            foreach (var call in message.Contents.OfType<FunctionCallContent>())
+            {
+                names.TryAdd(call.CallId, call.Name);
+            }
+        }
+
+        var sums = new Dictionary<string, (int Results, long Chars)>(StringComparer.Ordinal);
+        foreach (var message in messages)
+        {
+            foreach (var result in message.Contents.OfType<FunctionResultContent>())
+            {
+                long chars = result.Result switch
+                {
+                    string text => text.Length,
+                    { } other => other.ToString()?.Length ?? 0,
+                    null => 0,
+                };
+                string tool = result.CallId is { } id && names.TryGetValue(id, out var name) ? name : "";
+                var (count, sum) = sums.TryGetValue(tool, out var seen) ? seen : (0, 0L);
+                sums[tool] = (count + 1, sum + chars);
+            }
+        }
+
+        return [.. sums.Select(s => (s.Key, s.Value.Results, s.Value.Chars)).OrderByDescending(s => s.Item3).ThenBy(s => s.Key, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// What a <c>/compact</c> as <see cref="CompactMode.Prune"/> would free now (2026-11-29, <c>/usage</c>' prune rows): the estimate, thinking
+    /// left out, less the estimate after the prune's own shaping (the superseded plan copies stubbed, then the older turns' bulky results,
+    /// arguments, pictures and thinking), as <see cref="RunAsync"/> does it by hand (no recent prune); 0 exactly when it would change nothing.
+    /// Pure: the history isn't touched.
+    /// </summary>
+    public static long PruneFrees(IReadOnlyList<ChatMessage> messages, int keepRecent, bool protectSkills)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var (current, count, arguments) = StubSupersededPlans(messages, []);
+        var plan = Split(current, keepRecent);
+        List<ChatMessage> after;
+        if (plan.HasOlderTurns)
+        {
+            var (older, olderCount, olderArguments, _) = PruneOlderTurns(plan, protectSkills);
+            after = older;
+            count += olderCount;
+            arguments += olderArguments;
+        }
+        else
+        {
+            after = [.. plan.Older, .. plan.Recent];
+        }
+
+        if (count + arguments == 0)
+        {
+            return 0;
+        }
+
+        return Math.Max(0, Estimate(messages, int.MaxValue).Total - Estimate(after, int.MaxValue).Total);
+    }
+
+    /// <summary>
     /// The first message whose thinking the wire sends back (2026-11-01): every one with <paramref name="preserveAll"/>
     /// (<c>LLM preserve thinking</c>), else the turn in flight's, from <see cref="ConversationHistory.InFlightStart"/> — the
     /// rule <see cref="OpenAICompatibleChatClient.WithReasoningBack"/> applies.

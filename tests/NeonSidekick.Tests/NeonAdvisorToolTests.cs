@@ -202,16 +202,18 @@ public partial class NeonAdvisorToolTests
     [Fact]
     public async Task AnAnswersRequests_AreToldToTheTally()
     {
-        var spent = new List<(TokenUsage Usage, int Requests)>();
+        var spent = new List<(TokenUsage Usage, int Requests, string Name, string Model, string? Reasoning)>();
         var client = _host.Add("dba");
         client.Enqueue(FakeChatClient.Call("c1", "read_file"), FakeChatClient.Usage(100, 10));
         client.Enqueue(FakeChatClient.Text("Add the index."), FakeChatClient.Usage(150, 5));
-        var tool = new NeonAdvisorTool(_host, () => _settings, () => "neon", _threads, () => (_offered, "RULES"), () => _history, null, _view, (usage, requests) => spent.Add((usage, requests)));
+        var tool = new NeonAdvisorTool(_host, () => _settings, () => "neon", _threads, () => (_offered, "RULES"), () => _history, null, _view, (usage, requests, name, model, reasoning) => spent.Add((usage, requests, name, model, reasoning)));
 
         await Ask(tool, "dba", "q");
 
-        var (usage, requests) = Assert.Single(spent);
+        var (usage, requests, name, model, _) = Assert.Single(spent);
         Assert.Equal(2, requests);
+        Assert.Equal("dba", name);   // the advisor's profile, and the model its link sent (2026-11-29, Side runs' rows)
+        Assert.NotNull(model);
         Assert.Equal(250, usage.Input);
         Assert.Equal(15, usage.Output);
     }

@@ -377,6 +377,14 @@ public static class Theme
     public static string AccentMarkup(string text) =>
         string.Concat("[", ToHex(Primary), " bold]", Markup.Escape(text), "[/]");
 
+    /// <summary>
+    /// The row in use, bold in the <see cref="Accent"/> slot (2026-11-29, the user's picks): your setup's row on <c>/usage</c> › Bench and the
+    /// server in use in the <c>/server</c> picker, one style so the two can't drift. Not <see cref="AccentMarkup"/>, which is the primary.
+    /// The text is escaped.
+    /// </summary>
+    public static string MarkedMarkup(string text) =>
+        StyleMarkup(new Style(Accent.Foreground, decoration: Decoration.Bold), text);
+
     /// <summary>Dim secondary text. The text is escaped.</summary>
     public static string DimMarkup(string text) =>
         string.Concat("[", ToHex(Dim), "]", Markup.Escape(text), "[/]");

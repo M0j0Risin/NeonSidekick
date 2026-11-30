@@ -603,6 +603,9 @@ public static class FavoritesText
     public static string PinRule(string? category, int count, bool unseen, bool once) =>
         $"📌 {(category ?? "all")} {Count(count)}" + (unseen ? " not sent" : once ? " sent once" : "");
 
+    /// <summary>📌's tail while an unpin waits for the reply's end (2026-11-30, the user's pick, as the loop's <c>· ending</c>). Pinned.</summary>
+    public const string UnpinningTail = " · unpinning";
+
     public static string PinGone(string category) => $"📌 {category} is no longer a category; nothing pinned";
 
     /// <summary>A resumed pin while favorites.json can't be read (review #11, 2026-11-29): its name kept with the session, nothing sent.</summary>

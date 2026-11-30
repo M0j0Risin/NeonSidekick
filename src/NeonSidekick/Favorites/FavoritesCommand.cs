@@ -90,6 +90,9 @@ public static class FavoritesCommand
     public const string CollageWord = "collage";
     public const string PinWord = "pin";
     public const string UnpinWord = "unpin";
+
+    /// <summary>The whole line 📌's double-click runs (2026-11-30, the user's ask). Pinned.</summary>
+    public const string UnpinLine = Word + " " + UnpinWord;
     public const string CopyWord = "copy";
     public const string AlbumWord = "album";
     public const string SplashWord = "splash";

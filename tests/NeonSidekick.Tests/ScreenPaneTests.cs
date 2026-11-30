@@ -306,7 +306,7 @@ public partial class ScreenPaneTests : IDisposable
     {
         LowerRuleItem update = new(LowerRuleKind.Update, "📦 0.5.9 at quit");
         LowerRuleItem loop = new(LowerRuleKind.Loop, "🔁 step 2/5 · pass 3");
-        LowerRuleItem download = new(LowerRuleKind.Download, "📥 ⠋ 42%");
+        LowerRuleItem download = new(LowerRuleKind.Download, "⠋ 📥 42%");
         LowerRuleItem processes = new(LowerRuleKind.Processes, "▶ 1");
         LowerRuleItem[] all = [update, loop, download, processes];
         static int Room(params LowerRuleItem[] kept) =>
@@ -335,7 +335,7 @@ public partial class ScreenPaneTests : IDisposable
     {
         LowerRuleItem update = new(LowerRuleKind.Update, "📦 0.5.9 at quit");
         LowerRuleItem loop = new(LowerRuleKind.Loop, "🔁 step 2/5 · pass 3");
-        LowerRuleItem download = new(LowerRuleKind.Download, "📥 ⠋ 42%");
+        LowerRuleItem download = new(LowerRuleKind.Download, "⠋ 📥 42%");
         LowerRuleItem mcp = new(LowerRuleKind.Mcp, "🔌 1/3");
         LowerRuleItem voice = new(LowerRuleKind.Voice, "🎙️ 42%");
         LowerRuleItem speech = new(LowerRuleKind.Speech, "🔈");
@@ -395,8 +395,8 @@ public partial class ScreenPaneTests : IDisposable
         _time.Advance(ScreenPane.Tick);
         Assert.Contains(" ⟳ 3/10 · ending ── ▶ 1 ─", Output[mark..]);
         Assert.Equal(
-            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012 },
-            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued }.Select(InputLine.LowerRulePairKey));
+            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012, -600_013, -600_014 },
+            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued, LowerRuleKind.Pinned, LowerRuleKind.Timers }.Select(InputLine.LowerRulePairKey));
     }
 
     /// <summary>
@@ -413,7 +413,7 @@ public partial class ScreenPaneTests : IDisposable
             ("toolbar model", ScreenPane.ToolbarModelKey),
             ("toolbar mark", ScreenPane.ToolbarMarkKey),
             ("hint path", ScreenPane.HintPathKey),
-            ("hint timers", ScreenPane.HintTimersKey),
+            ("hint timers", ScreenPane.HintTimersKey),   // retired on 2026-11-29 (the timers went to the lower rule), still taken
             ("toolbar path", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Path, "", 0))),
             ("toolbar row", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Row, "", 0))),
         };
@@ -424,7 +424,7 @@ public partial class ScreenPaneTests : IDisposable
             keys.Add(("off-pane strip glyph " + column, ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, "", column), null))));
         }
 
-        foreach (var zone in Enum.GetValues<ScreenPane.HintZone>().Where(z => z is not (ScreenPane.HintZone.Strip or ScreenPane.HintZone.Path or ScreenPane.HintZone.Timers)))
+        foreach (var zone in Enum.GetValues<ScreenPane.HintZone>().Where(z => z is not (ScreenPane.HintZone.Strip or ScreenPane.HintZone.Path)))
         {
             keys.Add(("hint " + zone, InputLine.HintPairKey(new ScreenPane.HintHit(zone, "", 0))));
             keys.Add(("off-pane hint " + zone, ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(new ScreenPane.HintHit(zone, "", 0), null))));
@@ -436,7 +436,6 @@ public partial class ScreenPaneTests : IDisposable
 
         Assert.Empty(keys.GroupBy(k => k.Key).Where(g => g.Count() > 1).Select(g => string.Join(" = ", g.Select(k => k.Part))));
         Assert.Equal(ScreenPane.HintPathKey, InputLine.HintPairKey(new ScreenPane.HintHit(ScreenPane.HintZone.Path, "", 0)));
-        Assert.Equal(ScreenPane.HintTimersKey, InputLine.HintPairKey(new ScreenPane.HintHit(ScreenPane.HintZone.Timers, "", 0)));
     }
 
     /// <summary>The lower rule's title in ⤡'s colour, the rule around it in the rule's own (later on 2026-10-12, the user's ask).</summary>

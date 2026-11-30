@@ -512,6 +512,8 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains(NeonSidekick.Bench.BenchText.ModelLabel + "\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0llama", output);
         Assert.Contains("[error] No test named 'nope'.", output);
         Assert.Equal(2, new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory).Runs().Count);
+        Assert.DoesNotContain(NeonSidekick.Bench.BenchText.SeeResults, output);   // the screen's pointer and recent runs only (2026-11-29)
+        Assert.DoesNotContain(NeonSidekick.Bench.BenchText.HeadingTitle, output);
     }
 
     [Fact]

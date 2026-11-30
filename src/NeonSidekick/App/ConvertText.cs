@@ -24,6 +24,27 @@ public static class ConvertText
 
     public const string CloneAsSkillWord = "clone as skill";
 
+    /// <summary>The command page's clone-as-prompt row (2026-11-30, the user's ask): its text alone becomes a prompt. Pinned.</summary>
+    public const string CloneAsPromptWord = "clone as prompt";
+
+    /// <summary>The clone-as-prompt question (2026-11-30, the user's pick: asked first, as the skill clone asks). Pinned.</summary>
+    public static string CloneAsPromptQuestion(string word) => $"📣 Clone {word} as a prompt?";
+
+    /// <summary>The clone-as-prompt done line, the prompt's number in <c>/prompts</c>. Pinned.</summary>
+    public static string CommandClonedAsPromptNotice(string word, int number) => $"📣 {word} cloned as prompt {number.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>A command whose text is a prompt already: no error, nothing added. Pinned.</summary>
+    public static string AlreadyAPromptNotice(string word, int number) => $"📣 {word}'s text is prompt {number.ToString(CultureInfo.InvariantCulture)} already";
+
+    /// <summary>The clone-as-prompt caption's placeholder note (2026-11-30, the user confirmed: a prompt is sent as typed, so nothing fills them). Pinned.</summary>
+    public static string PromptPlaceholdersNote(IReadOnlyList<string> placeholders) =>
+        placeholders.Count == 1
+            ? $"Its {placeholders[0]} placeholder stays as written in the prompt."
+            : $"Its {string.Join(", ", placeholders)} placeholders stay as written in the prompt.";
+
+    /// <summary>A command with no text to clone as a prompt. Pinned.</summary>
+    public static string BlankPromptError(string word) => $"{word} has no text to make a prompt of";
+
     /// <summary>The skill page's convert row: the word padded to nine, what it does dim; <paramref name="bin"/> false while deletes go for good.</summary>
     public static string SkillConvertRow(bool bin) => Markup.Escape(ConvertWord.PadRight(9))
         + Theme.DimMarkup(bin ? "make it a /command; the skill goes to the " + FileText.RecycleBinName : "make it a /command; the skill is deleted");
@@ -163,13 +184,24 @@ public static class ConvertText
 
     public static string NoDescriptionError(string word) => $"{word} has no description or first line to describe the skill";
 
-    /// <summary>A global command while the profile has global skills off: nowhere to write its skill.</summary>
-    public static string GlobalOffError(string word) =>
-        $"{word} is global, and global skills are off for this profile: turn {SettingsMenu.FieldName(SettingsField.GlobalSkills)} on, or move it to this profile first";
+    /// <summary>
+    /// Command → skill's where page (2026-11-30, the user's ask: choose profile or global instead of a refusal): the command page's title, then
+    /// <c>› where</c>. Pinned.
+    /// </summary>
+    public static string SkillWhereTitle(string word) => CustomCommandText.PageTitle(word) + " › where";
 
-    /// <summary>A global skill while the profile has global commands off (2026-11-29): nowhere to write its command.</summary>
-    public static string GlobalCommandsOffError(string skill) =>
-        $"{skill} is global, and global commands are off for this profile: turn {SettingsMenu.FieldName(SettingsField.GlobalCommands)} on, or move the skill to this profile first";
+    /// <summary>Skill → command's where page (2026-11-30, the same rule the other way): the skill page's title, then <c>› where</c>. Pinned.</summary>
+    public static string CommandWhereTitle(string skill) => SkillsMenu.ScopeTitle(skill) + " › where";
+
+    /// <summary>Global skills switched off between the where page and the write (2026-11-30): nothing written. Pinned.</summary>
+    public const string GlobalSkillsOffNowError = "Global skills went off for this profile; pick the profile instead";
+
+    /// <summary>
+    /// A convert that narrows (2026-11-30): a global source made a profile one goes from every profile, while what's made reaches this profile
+    /// alone; on the question's caption. <paramref name="made"/> is <c>skill</c> or <c>command</c>. Pinned.
+    /// </summary>
+    public static string NarrowerNote(string made) =>
+        $"The global {(made == "skill" ? "command" : "skill")} goes for every profile; the {made} is this profile's only.";
 
     /// <summary>The proposed skill name is taken: the in-row prompt asks for another.</summary>
     public static string SkillNameTakenError(string skill, SkillScope scope) => $"A skill named '{skill}' is already in the {SkillScopes.Name(scope)} skills; type another name";

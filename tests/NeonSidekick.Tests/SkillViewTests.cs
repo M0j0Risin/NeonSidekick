@@ -82,6 +82,7 @@ public sealed class SkillViewTests
 
         Assert.Equal("⚠ 1 link-definition line doesn't show in the rendering and can hold hidden text; read Source.", App.SkillsText.HiddenLinesWarning(1));
         Assert.Equal("⚠ 3 link-definition lines don't show in the rendering and can hold hidden text.", App.SkillsText.HiddenLinesWarning(3, source: false));
+        Assert.Equal("⚠ 2 link-definition lines don't show in the rendering and can hold hidden text; press s for source.", App.SkillsText.HiddenLinesWarning(2, toggleKey: 's'));   // /usage's Prompt and Project tabs (2026-11-29)
         Assert.Equal(0, UI.Markdown.MarkdigParser.LinkDefinitionCount("See [the docs](https://example.com).\n"));
     }
 }

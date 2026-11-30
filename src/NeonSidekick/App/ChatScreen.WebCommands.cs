@@ -517,7 +517,8 @@ internal sealed partial class ChatScreen
             Stopwatches: stopwatches,
             Prompts: argText => PromptsCommand.Complete(argText, () => promptList),
             BrowserLinks: argText => BrowserCommand.Complete(argText, () => linkList, unsaveOnly: true),
-            Favorites: argText => Favorites.FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(), Favorites.FavoritesCommand.PageWords));   // review #81
+            Favorites: argText => Favorites.FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(), Favorites.FavoritesCommand.PageWords),   // review #81
+            Commands: () => commands);   // /timer … -- /<command> (2026-11-29): only the page's own words
         var sources = new CompletionSources(
             () => commands,
             (command, argText) => ArgumentPaths(command, argText, arguments) is { } paths

@@ -1368,12 +1368,26 @@ public enum SettingsField
     /// <summary>
     /// A toggle: whether this profile reads the global custom commands, <c>&lt;home&gt;\commands</c> (<see cref="Settings.AppSettingsData.GlobalCommands"/>,
     /// 2026-11-29, the user's ask, <see cref="GlobalSkills"/>' shape); off, it sees and writes only its own. The Options tab of <c>/commands</c>;
-    /// no reconnect (read at each scan). Last in the enum, as every newcomer.
+    /// no reconnect (read at each scan).
     /// </summary>
     GlobalCommands,
+
+    /// <summary>
+    /// A picker over <see cref="Timers.TimerCommandPriority.Names"/>: how a timer's prompt is sent when it ends
+    /// (<see cref="Settings.AppSettingsData.TimerCommandPriority"/>, 2026-11-29, the user's ask). The Timers menu on <c>/tools</c> › Core, under
+    /// Timed prompts; no reconnect (read when a prompt fires).
+    /// </summary>
+    TimerCommandPriority,
+
+    /// <summary>
+    /// A picker over <see cref="Timers.TimerLoopPriority.Names"/>: whether a timer's prompt waits for a run or pauses it
+    /// (<see cref="Settings.AppSettingsData.TimerLoopPriority"/>, 2026-11-29, the user's pick). After <see cref="TimerCommandPriority"/>; no
+    /// reconnect. Last in the enum, as every newcomer.
+    /// </summary>
+    TimerLoopPriority,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1386,18 +1400,11 @@ public enum SettingsTab
     /// <summary>The session store's rows (2026-09-18): second, under Client after Chat, since 2026-10-10 (the user's order); after STT from 2026-09-29 (the user's order; second from later on 2026-09-18, last that morning).</summary>
     Sessions,
 
-    /// <summary>The <c>/botchat</c> rows (2026-09-25, the user's ask: a Botchat tab on <c>/settings</c>): third, under Client after Sessions, since 2026-10-10 (the user's order); after Sessions on the root strip until then (a Claude tab followed it on 2026-09-27 until later that day, when its rows moved to <c>/tools</c>' ClaudeCode tab, the user's call; <c>/claude</c>'s four came back to the Anthropic tab on 2026-10-10).</summary>
-    BotChat,
-
-    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection details) and Tabs (the theme and each tab's switch).</summary>
+    /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection details) and Tabs (the theme and each tab's switch).</summary>
     WebUi,
 
-    /// <summary>
-    /// The bars under the input line (2026-11-21, the user's ask: off the Chat tab, which had grown long, onto a tab of its own last
-    /// under Client, after Web UI): Hints bar, Status bar, Tool bar, Performance bar and Home bar under Bars, then Toolbar order under
-    /// Order (the user's headings), the Chat tab's Tool bars run as it was.
-    /// </summary>
-    Toolbars,
+    /// <summary>The <c>/botchat</c> rows (2026-09-25, the user's ask: a Botchat tab on <c>/settings</c>): fourth, under Client after Web UI, since 2026-11-29 (the user's ask; third after Sessions from 2026-10-10, the user's order); after Sessions on the root strip until then (a Claude tab followed it on 2026-09-27 until later that day, when its rows moved to <c>/tools</c>' ClaudeCode tab, the user's call; <c>/claude</c>'s four came back to the Anthropic tab on 2026-10-10).</summary>
+    BotChat,
 
     /// <summary>
     /// The LLM rows every server reads, whatever its kind: the URL and model, the reasoning, the tools and limits, the context, the
@@ -1454,8 +1461,16 @@ public enum SettingsTab
 
     Tts,
 
-    /// <summary>The voice rows, last since 2026-09-19 (Ask, Files and Web after it until then) until the Sessions and Botchat tabs came after them; before Advisors since Sessions and Botchat moved under Client (2026-10-10); last again since later that day (Advisors before Voice, the user's order).</summary>
+    /// <summary>The voice rows, last since 2026-09-19 (Ask, Files and Web after it until then) until the Sessions and Botchat tabs came after them; before Advisors since Sessions and Botchat moved under Client (2026-10-10); last again since later that day (Advisors before Voice, the user's order), until Toolbars came after it (2026-11-29).</summary>
     Stt,
+
+    /// <summary>
+    /// The bars under the input line (2026-11-21, the user's ask: off the Chat tab, which had grown long, onto a tab of its own last
+    /// under Client, after Web UI): Hints bar, Status bar, Tool bar, Performance bar and Home bar under Bars, then Toolbar order under
+    /// Order (the user's headings), the Chat tab's Tool bars run as it was. A root tab of its own since 2026-11-29 (the user's ask and pick:
+    /// last, after Voice), so the arrows reach it after STT.
+    /// </summary>
+    Toolbars,
 }
 
 /// <summary>What <see cref="SettingsMenu.ShowAsync"/> changed, so the screen rebuilds only what depends on it.</summary>
@@ -1823,7 +1838,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>();
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", "Botchat", WebUiTabTitle, ToolbarsTabTitle, CommonTabTitle, HttpTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT"];
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, HttpTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1900,10 +1915,8 @@ internal sealed partial class SettingsMenu
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName,
          SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
-        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
-        // Toolbars (2026-11-21, the user's ask): Chat's Tool bars run as it was, Bars then Order.
-        [SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
+        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
         [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmOneLocalModel,
          SettingsField.LlmReasoning, SettingsField.LlmShowThinking,
          SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds,
@@ -1928,6 +1941,8 @@ internal sealed partial class SettingsMenu
         [SettingsField.SttInput, SettingsField.SttDestination, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
          SettingsField.SttWake, SettingsField.SttWakePhrase, SettingsField.SttVoskModel,
          SettingsField.SttInterrupt, SettingsField.SttInterruptEchoGuard, SettingsField.SttInterruptConfirmMs],
+        // Toolbars (2026-11-21, the user's ask): Chat's Tool bars run as it was, Bars then Order; a root tab last since 2026-11-29.
+        [SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
     ];
 
     /// <summary>
@@ -2001,7 +2016,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.ToolsDollarMention, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount],
         [SettingsField.ShoppingTools, SettingsField.ShoppingList, SettingsField.ShoppingStores],
         [SettingsField.EventLogTools, SettingsField.EventLogComputersOffered, SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit],
-        [SettingsField.TimerTools, SettingsField.TimerTone],   // the tone under the switch since 2026-10-18
+        [SettingsField.TimerTools, SettingsField.TimerTone, SettingsField.TimerCommandPriority, SettingsField.TimerLoopPriority],   // the tone under the switch since 2026-10-18, the timed prompts' two since 2026-11-29
         // The admin families (2026-10-15, the admin-tools plan): Services, Tasks and Directory on Admin after EventLog; Network on Core after Web, on Admin first since 2026-10-16 (the user's order).
         [SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts, SettingsField.NetworkCertificateStores],
         [SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered],
@@ -2343,15 +2358,18 @@ internal sealed partial class SettingsMenu
     /// embedded rows' names and the servers' URLs made the details ragged), and whose detail is padded to
     /// <paramref name="detailWidth"/> ahead of the capability columns an embedded model carries
     /// (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns"/>: the drafter, vision and tools marks, later that day, the user's asks),
-    /// led by <paramref name="fit"/>'s mark when given (2026-11-16, plan lucid-roaming-lantern #43). Pinned.
+    /// led by <paramref name="fit"/>'s mark when given (2026-11-16, plan lucid-roaming-lantern #43). <paramref name="inUse"/> (2026-11-30, the
+    /// user's pick of three mocks) draws the name and the URL or model in <see cref="Theme.MarkedMarkup"/>, the Bench grid's mark for your
+    /// setup: nothing added, so no column moves. Pinned.
     /// </summary>
-    public static string ServerLabel(LlmServer server, int whereWidth, int detailWidth, NeonSidekick.EmbeddedLlm.FitMark? fit = null)
+    public static string ServerLabel(LlmServer server, int whereWidth, int detailWidth, NeonSidekick.EmbeddedLlm.FitMark? fit = null, bool inUse = false)
     {
         ArgumentNullException.ThrowIfNull(server);
         var (where, quant) = ServerWhereParts(server);
         string pad = new(' ', Math.Max(0, whereWidth - TextCells.Width(where + quant)));
         var model = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) ? EmbeddedRowModel(server) : null;
-        return Markup.Escape(server.Name.PadRight(ServerNameWidth)) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(where))
+        string name = server.Name.PadRight(ServerNameWidth);
+        return (inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(where)))
             + Theme.DimMarkup(Markup.Escape(quant) + pad + "  " + Markup.Escape(server.Result.Detail))
             + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, server.Result.Detail, detailWidth, model is null ? null : fit));
     }
@@ -2393,22 +2411,24 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The picker's rows: <see cref="ServerLabels"/> over the servers, with <paramref name="lead"/>'s label first when <paramref name="servers"/>
     /// starts with <see cref="LeadServerRow"/> (2026-11-22). The servers' columns are sized over the servers alone, never the lead's text.
+    /// <paramref name="inUse"/> (2026-11-30) is the index into <paramref name="servers"/> of the row in use, marked; -1 for none.
     /// </summary>
-    private static IReadOnlyList<string> ServerRows(IReadOnlyList<LlmServer> servers, (string Row, string Band)? lead, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit) =>
+    private static IReadOnlyList<string> ServerRows(IReadOnlyList<LlmServer> servers, (string Row, string Band)? lead, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit,
+        int inUse = -1) =>
         lead is { } first && servers.Count > 0 && ReferenceEquals(servers[0], LeadServerRow)
-            ? [Markup.Escape(first.Row), .. ServerLabels(servers.Skip(1).ToList(), fit)]
-            : ServerLabels(servers, fit);
+            ? [inUse == 0 ? Theme.MarkedMarkup(first.Row) : Markup.Escape(first.Row), .. ServerLabels(servers.Skip(1).ToList(), fit, inUse - 1)]
+            : ServerLabels(servers, fit, inUse);
 
     /// <summary>
     /// The picker's rows with the URL-or-model column as wide as its widest entry, and the details as wide as the widest one; an embedded
     /// row led by <paramref name="fit"/>'s mark for it when given (2026-11-16, #43).
     /// </summary>
-    public static IReadOnlyList<string> ServerLabels(IReadOnlyList<LlmServer> servers, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null)
+    public static IReadOnlyList<string> ServerLabels(IReadOnlyList<LlmServer> servers, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null, int inUse = -1)
     {
         ArgumentNullException.ThrowIfNull(servers);
         int width = servers.Count == 0 ? 0 : servers.Max(s => ServerWhereParts(s) is var (where, quant) ? TextCells.Width(where + quant) : 0);
         int detailWidth = servers.Count == 0 ? 0 : servers.Max(s => TextCells.Width(s.Result.Detail));
-        return servers.Select(s => ServerLabel(s, width, detailWidth, fit?.Invoke(s))).ToList();
+        return servers.Select((s, i) => ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse)).ToList();
     }
 
     /// <summary>
@@ -2782,6 +2802,8 @@ internal sealed partial class SettingsMenu
         SettingsField.ClockTools => "Clock tools",
         SettingsField.HelpTools => "Help tools",
         SettingsField.TimerTone => "Timer tone",
+        SettingsField.TimerCommandPriority => "Timer command priority",
+        SettingsField.TimerLoopPriority => "Timer loop priority",
         SettingsField.FileDeletesToRecycleBin => "File deletes to " + Files.FileText.RecycleBinName,
         SettingsField.FileCheckpoints => "File checkpoints",
         SettingsField.FileCheckpointKeepDays => "File checkpoints keep (days)",
@@ -3216,6 +3238,8 @@ internal sealed partial class SettingsMenu
             SettingsField.ClockTools => OnOff(data.ClockTools),
             SettingsField.HelpTools => OnOff(data.HelpTools),
             SettingsField.TimerTone => Timers.TimerTones.Normalize(data.TimerTone),
+            SettingsField.TimerCommandPriority => Timers.TimerCommandPriority.Normalize(data.TimerCommandPriority),
+            SettingsField.TimerLoopPriority => Timers.TimerLoopPriority.Normalize(data.TimerLoopPriority),
             SettingsField.FileDeletesToRecycleBin => OnOff(data.FileDeletesToRecycleBin),
             SettingsField.FileCheckpoints => OnOff(data.FileCheckpoints),
             SettingsField.FileCheckpointKeepDays => Days(data.FileCheckpointKeepDays),
@@ -5386,23 +5410,28 @@ internal sealed partial class SettingsMenu
             cursor = docker;
         }
 
+        // The row in use, marked in the accent wherever the cursor goes (2026-11-30, the user's pick): the one the cursor opens on, found
+        // above, so the two never disagree; none when no row stands for the address (and the startup picker, with no current).
+        int inUse = cursor;
         if (lead is not null)
         {
             // The caller's row first (2026-11-22): the sentinel at index 0, so both branches and the cursor see it as a row. A saved address no
             // row stands for lands on the first server row (2026-11-23, hand check 4), never the lead: a reflex Enter there clears the advisor's server.
             servers = [LeadServerRow, .. servers];
             cursor = cursor >= 0 ? cursor + 1 : current is null || servers.Count == 1 ? 0 : 1;
+            // An advisor with no server of its own borrows the screen's: the borrow row is in use then.
+            inUse = inUse >= 0 ? inUse + 1 : current is null ? 0 : -1;
         }
 
         string keys = title == StartupServerTitle ? StartupServerKeys : KeepKeys;
         LlmServer? chosen;
         if (_pane.Enabled)
         {
-            chosen = await PickFilteredServerAsync(servers, title, keys, cursor, cancellationToken, lead, close).ConfigureAwait(false);
+            chosen = await PickFilteredServerAsync(servers, title, keys, cursor, cancellationToken, lead, close, inUse).ConfigureAwait(false);
         }
         else
         {
-            var page = new MenuPage(title, ServerRows(servers, lead, null).ToList(), keys);
+            var page = new MenuPage(title, ServerRows(servers, lead, null, inUse).ToList(), keys);
             int? index = close
                 ? await PickOnceAsync(page, cursor, cancellationToken).ConfigureAwait(false)
                 : await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
@@ -5448,7 +5477,7 @@ internal sealed partial class SettingsMenu
     /// Sort size (2026-09-30, the user's ask) orders the embedded rows by size among themselves, the others in their places.
     /// </summary>
     private async Task<LlmServer?> PickFilteredServerAsync(IReadOnlyList<LlmServer> servers, string title, string keys, int cursor, CancellationToken cancellationToken,
-        (string Row, string Band)? lead, bool close)
+        (string Row, string Band)? lead, bool close, int inUse = -1)
     {
         // Uncensored lit when the row the pane opens on is an uncensored build (later on 2026-09-30, the user's pick), so it shows.
         var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(
@@ -5465,7 +5494,7 @@ internal sealed partial class SettingsMenu
         bool marked = servers.Any(s => MarkOf(s) is not null);
         string? legend = marked ? marks.Caption : embedded ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend : null;
         string? legendNote = marked ? marks.Note : null;
-        var labels = ServerRows(servers, lead, MarkOf);
+        var labels = ServerRows(servers, lead, MarkOf, inUse);
         string baseHint = embedded ? keys.Replace(" · Esc", " · " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.Keys + " · Esc", StringComparison.Ordinal) : keys;
         string text = "";
         try
@@ -6161,6 +6190,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.QueueCancelMode)
         {
             return await PickQueueCancelModeAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field is SettingsField.TimerCommandPriority or SettingsField.TimerLoopPriority)
+        {
+            return await PickTimerPriorityAsync(field, saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.YouTubeVoice)

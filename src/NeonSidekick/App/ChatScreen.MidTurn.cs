@@ -576,7 +576,7 @@ internal sealed partial class ChatScreen
                 await HandleSysFileAsync(args, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
-                await ShowUsagePaneAsync(usageTab, Reply, cancellationToken).ConfigureAwait(false);
+                await ShowUsagePaneAsync(usageTab, Reply, cancellationToken, UsageText.IsModelsWord(args) ? UsageText.ModelsScrollTo : null).ConfigureAwait(false);
                 break;
             case SlashCommand.Usage:
                 _flow.Error(UsageText.UsageError);

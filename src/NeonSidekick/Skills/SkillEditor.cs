@@ -160,7 +160,9 @@ public static class SkillEditor
 
     /// <summary>A new skill; refused when the folder is already there, or the name is a skill in any other root the catalog reads.</summary>
     /// <param name="external">Whether the external root is read (the setting <c>Use external skills</c>): a skill there blocks the name too.</param>
-    public static SkillEditResult Create(SkillRoots roots, SkillScope scope, string name, string description, string instructions, bool external)
+    /// <param name="blankBody">The frontmatter alone, no instructions (2026-11-30, Item #27, the user's ask: <c>/skills</c>' <c>new skill…</c> ›
+    /// <c>save empty draft</c>, the body written later in the editor): the empty-instructions refusal skipped, every other check kept.</param>
+    public static SkillEditResult Create(SkillRoots roots, SkillScope scope, string name, string description, string instructions, bool external, bool blankBody = false)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(name);
@@ -179,9 +181,14 @@ public static class SkillEditor
         }
 
         string flat = SkillFrontmatter.Flatten(description);
-        if (Check(flat, instructions, name, scope) is { } refused)
+        if (Check(flat, blankBody ? "x" : instructions, name, scope) is { } refused)
         {
             return refused;
+        }
+
+        if (blankBody)
+        {
+            instructions = "";
         }
 
         string directory = Path.Combine(roots.Of(scope), name);

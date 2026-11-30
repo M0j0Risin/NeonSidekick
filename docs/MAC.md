@@ -71,7 +71,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 
 ### Keys & mouse
 
-* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes and Shift+⌫ deletes all.
+* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too.
 * **Word keys.** Option+←/→ moves by word; Option+Delete deletes one.
 * **Message jumps.** Option+↑/↓ jumps between messages; so does Ctrl+↑/↓ unless Mission Control holds it (System Settings › Keyboard › Keyboard Shortcuts; `/keycheck` says when).
 * **No key for these.** Shift+F3 goes back in a find. Click the ☺ for the emoji picker (Ctrl+J arrives as a line break).

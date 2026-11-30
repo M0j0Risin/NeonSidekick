@@ -21,6 +21,10 @@ internal sealed partial class ChatScreen
     /// and a glyph's word was dropped): a line goes through the mid-turn policy (<see cref="OnMidTurnLineAsync"/>). A pane
     /// (<c>/settings</c>, <c>/usage</c>, a toolbar glyph) opens over the run, a quick act runs at its end
     /// (<see cref="EndTurnAsync"/>), <c>/clear</c>, <c>/new</c> or <c>/exit</c> stops it as ESC does, and a message is queued.</para>
+    /// <para>Since 2026-11-29 (the user's asks and picks) the screen reads as three blocks: a heading under the banner (the banner's twin: the
+    /// model, level, test count and window, a line per group with the sized groups' prompt sizes), the results in aligned columns with their
+    /// marks in the Bench grid's colors, then the table (tests hanging under their group, the Verdict marks colored), the run facts with the
+    /// whole-run figures, and, once saved, the newest runs with this one in the accent and <see cref="BenchText.SeeResults"/>.</para>
     /// </summary>
     private async Task HandleBenchAsync(string args, CancellationToken cancellationToken)
     {
@@ -71,13 +75,23 @@ internal sealed partial class ChatScreen
         await EndPrivateForResetAsync(cancellationToken, ClearAndRefresh).ConfigureAwait(false);
         var context = new BenchContext(_session.ContextLength?.Tokens);
         bool claudeApi = ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
-        if (tests.Any(t => t.SizedToWindow))
+        var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
+        WriteBenchHeading(run, tests, context);   // the window line's facts are on it since 2026-11-29 (headless keeps the line)
+        int idCells = BenchText.IdCells(tests);
+        bool live = _pane.Enabled;
+        // One blank line between the heading's group lines and the first result (2026-11-29, the user's ask); none when no result lands.
+        bool gapped = false;
+        void Result(BenchResult result)
         {
-            _transcript.Notice(BenchText.ContextLine(context, tests));
+            if (!gapped)
+            {
+                gapped = true;
+                _transcript.Blank();
+            }
+
+            WriteTestResult(result, idCells);
         }
 
-        var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
-        bool live = _pane.Enabled;
         // The Bench tab's deletes wait until the run is saved (2026-11-28; 2026-11-29, the review of 48472034's #4 and #48: through the
         // turn's end, whose hand-over may run a pane, and the append, not only the tests): a count, so nothing nested clears the guard.
         Interlocked.Increment(ref _benchRuns);
@@ -98,7 +112,7 @@ internal sealed partial class ChatScreen
                         run.Results.Add(result);
                         if (live)
                         {
-                            WriteTestResult(result);
+                            Result(result);
                         }
                     },
                     testCts.Token)).ConfigureAwait(false);
@@ -118,7 +132,7 @@ internal sealed partial class ChatScreen
             {
                 foreach (var result in run.Results)
                 {
-                    WriteTestResult(result);
+                    Result(result);
                 }
             }
 
@@ -129,10 +143,15 @@ internal sealed partial class ChatScreen
 
             if (run.Results.Count > 0)
             {
-                WriteMarkdownReply(BenchText.Summary(run, history.Previous(run)));   // read before the append, so never this run
+                _transcript.Blank();   // the results, then the table (2026-11-29)
+                WriteMarkdownReply(BenchText.Summary(run, history.Previous(run)), BenchText.CellMark);   // read before the append, so never this run
                 if (!history.Append(run))
                 {
                     _transcript.Warning(BenchText.NotSaved);
+                }
+                else
+                {
+                    WriteRecentRuns(history.Runs(), run.At);
                 }
             }
         }
@@ -160,34 +179,75 @@ internal sealed partial class ChatScreen
             .Append(new UI.CompletionItem(BenchText.ForgetWord, BenchText.ForgetNote))   // 2026-11-28, Item #8
             .ToList();
 
-    /// <summary>One finished test: its line (a notice for a pass or a skip, a warning for a fail, an error for an error) and, under a fail, what the model answered.</summary>
-    private void WriteTestResult(BenchResult result)
+    /// <summary>
+    /// One finished test (2026-11-29, the user's pick: aligned columns): the mark in the grid's colors, the id padded to <paramref name="idCells"/>,
+    /// the reason in one column and, under a fail, what the model answered under it; no notice glyph. The page keeps its kinds (a notice for a
+    /// pass or a skip, a warning for a fail, an error for an error) and <see cref="BenchText.ResultLine"/>'s text.
+    /// </summary>
+    private void WriteTestResult(BenchResult result, int idCells)
     {
-        string line = BenchText.ResultLine(result);
-        switch (result.Verdict)
+        var kind = result.Verdict switch
         {
-            case BenchVerdict.Fail:
-                _transcript.Warning(line);
-                break;
-            case BenchVerdict.Error:
-                _transcript.Error(line);
-                break;
-            default:
-                _transcript.Notice(line);
-                break;
-        }
-
-        if (BenchText.AnswerLine(result) is { } answer)
+            BenchVerdict.Fail => WebUi.FeedKind.Warning,
+            BenchVerdict.Error => WebUi.FeedKind.Error,
+            _ => WebUi.FeedKind.Notice,
+        };
+        _transcript.MarkupLine(BenchText.ResultMarkupAt(result, idCells), kind, BenchText.ResultLine(result));
+        if (BenchText.AnswerMarkupAt(result, idCells) is { } answer)
         {
-            _transcript.Notice(answer);
+            _transcript.MarkupLine(answer, WebUi.FeedKind.Notice, BenchText.AnswerLine(result)!);
         }
     }
 
-    /// <summary>Markdown written as a reply is, styled per <c>Transcript markdown</c> (the <c>/echo</c> path): <c>/bench</c>'s tables. Never spoken, never in the history.</summary>
-    private void WriteMarkdownReply(string markdown)
+    /// <summary>
+    /// The run's heading (2026-11-29, the user's pick of three mocks: the banner's twin): the title line and the rule, then a line per group
+    /// in the run. The model and level are the run's, as its facts and saved record show them.
+    /// </summary>
+    private void WriteBenchHeading(BenchRun run, IReadOnlyList<BenchTest> tests, BenchContext context)
+    {
+        using (_pane.Batch())
+        {
+            _transcript.Heading(BenchText.HeadingAt(run.Model, run.Reasoning, tests.Count, run.ContextWindow),
+                BenchText.HeadingPlain(run.Model, run.Reasoning, tests.Count, run.ContextWindow));
+            var groups = BenchText.GroupLines(context, tests);
+            for (int i = 0; i < groups.Count; i++)
+            {
+                _transcript.MarkupLine(BenchText.GroupLineAt(groups, i), WebUi.FeedKind.Notice, BenchText.GroupLinePlain(groups[i]));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Under a saved run's facts (2026-11-29, the user's ask and compromise): <see cref="BenchText.RecentRunsHeading"/>, the newest runs in the
+    /// Bench tab's columns with this one in the accent, a blank line, then <see cref="BenchText.SeeResults"/>. The reply's own blank line sets it off.
+    /// </summary>
+    private void WriteRecentRuns(IReadOnlyList<BenchRun> runs, DateTimeOffset at)
+    {
+        string margin = BenchText.Margin;
+        int marginCells = UI.TextCells.Width(margin);
+        var bold = new Spectre.Console.Style(UI.Theme.Body.Foreground, decoration: Spectre.Console.Decoration.Bold);
+        _transcript.MarkupLine(_ => margin + UI.Theme.StyleMarkup(bold, BenchText.RecentRunsHeading), WebUi.FeedKind.Notice, BenchText.RecentRunsHeading);
+        var plain = UsageText.RecentLines(runs, int.MaxValue / 2, at);
+        for (int i = 0; i < plain.Count; i++)
+        {
+            int row = i;
+            _transcript.MarkupLine(width => margin + UsageText.RecentLines(runs, Math.Max(1, width - marginCells), at)[row].Markup,
+                WebUi.FeedKind.Notice, plain[row].Plain);
+        }
+
+        _transcript.Blank();
+        var dim = UI.Theme.DimText;
+        _transcript.MarkupLine(_ => margin + UI.Theme.StyleMarkup(dim, BenchText.SeeResults), WebUi.FeedKind.Notice, BenchText.SeeResults);
+    }
+
+    /// <summary>
+    /// Markdown written as a reply is, styled per <c>Transcript markdown</c> (the <c>/echo</c> path): <c>/bench</c>'s tables. Never spoken, never
+    /// in the history. <paramref name="cellMark"/> (2026-11-29) colors a table cell's first glyph, the run table's Verdict marks.
+    /// </summary>
+    private void WriteMarkdownReply(string markdown, Func<string, Spectre.Console.Style?>? cellMark = null)
     {
         var effective = _effective();
-        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), UI.TranscriptRenderer.GlyphFor(effective.ModelAvatar));
+        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), UI.TranscriptRenderer.GlyphFor(effective.ModelAvatar), cellMark);
         _transcript.AppendDelta(markdown);
         _transcript.EndAssistant();
     }

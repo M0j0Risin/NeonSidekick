@@ -15,7 +15,7 @@ public static class SkillRecordText
     public const string CommitWord = "commit";
 
     /// <summary>The screen's <c>/skills</c> usage error: the installer's, and the purge's two forms (<c>/skills revert</c> went on 2026-10-04 for the pane's revert). Pinned.</summary>
-    public const string SkillsUsageError = SkillInstallText.UsageError + ", or /skills purge list|commit <age>";
+    public const string SkillsUsageError = SkillInstallText.UsageError + ", /skills new <name> [--global], or /skills purge list|commit <age>";   // new since 2026-11-30 (Item #27)
 
     /// <summary>The completion notes on <c>purge list</c> and <c>purge commit</c>. Pinned.</summary>
     public const string ListNote = "show the skills not used for that long: an age, 30 (days), 12h, 90m";

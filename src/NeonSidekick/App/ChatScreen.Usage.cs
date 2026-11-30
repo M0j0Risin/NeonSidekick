@@ -44,6 +44,7 @@ internal sealed partial class ChatScreen
         ConversationCompactor.TokenEstimate? history = null;
         bool asSent = false;
         long thinkingGap = 0;
+        UsageHistoryParts? parts = null;
         // By the reply, not the turn (2026-11-02, review P11-1): a turn waiting on a watch alone has no request in flight, so the whole history
         // is what the next one sends, not "as last sent".
         if (!_replyRunning)
@@ -51,6 +52,7 @@ internal sealed partial class ChatScreen
             var list = _session.History.Messages;
             int thinkingFrom = effective.LlmPreserveThinking && !inFlightOnly ? 0 : list.Count;
             history = ConversationCompactor.Estimate(list, thinkingFrom);
+            parts = UsageHistoryPartsOf(list, thinkingFrom, effective);
 
             // The last turn's thinking, which its counted request carried (within the turn, and its reply's reasoning as output) but the
             // next request drops (2026-11-29, the review's #3): allowed for when the estimate is held against the count.
@@ -69,6 +71,15 @@ internal sealed partial class ChatScreen
         long counted = usage.LastRequest.Total;
         var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, effective.LlmPreserveThinking)
         {
+            SkillParts = UsageSkillParts(promptFacts),
+            HistoryTools = parts?.Tools,
+            HistoryTurns = parts?.Turns,
+            HistoryOpening = parts?.Opening ?? false,
+            HistoryCalls = parts?.Calls ?? 0,
+            HistoryResults = parts?.Results ?? 0,
+            PruneFrees = parts?.PruneFrees ?? 0,
+            KeepRecent = effective.LlmCompactKeepRecent,
+            CompactMode = CompactType.Resolve(effective),
             InFlightOnly = inFlightOnly,
             AsLastSent = asSent,
             ReplyRunning = _replyRunning,
@@ -234,6 +245,79 @@ internal sealed partial class ChatScreen
 
         return emptied;
     }
+    /// <summary>
+    /// The Skills section's skills (2026-11-29, the user's ask): each skill in the catalog the turn sends, its tokens its own catalog entry's
+    /// (the catalog with it less the empty one); none while the block isn't sent. Files aren't read here (<see cref="UsageSkillFiles"/>).
+    /// </summary>
+    /// <summary>History's parts read at idle (2026-11-29, Item #31): by tool, by turn, the calls and results counted and a prune's dry run.</summary>
+    private sealed record UsageHistoryParts(
+        IReadOnlyList<ContextHistoryTool> Tools, IReadOnlyList<ContextTurn> Turns, bool Opening, int Calls, int Results, long PruneFrees);
+
+    /// <summary>
+    /// History's parts (2026-11-29, Item #31, the user's picks): the tool results by tool, each turn <c>/rewind</c> offers with its own estimate
+    /// (a compact's summary turn with no <see cref="RewindTurn"/>), whether messages sit before the first turn, the calls and results, and what
+    /// a prune would free now. Read at idle only, as the history is the turn's own list.
+    /// </summary>
+    private static UsageHistoryParts UsageHistoryPartsOf(IReadOnlyList<ChatMessage> list, int thinkingFrom, Settings.AppSettingsData effective)
+    {
+        var tools = ConversationCompactor.ResultsByTool(list)
+            .Select(t => new ContextHistoryTool(t.Tool, t.Results, t.Chars / ConversationCompactor.CharsPerToken))
+            .ToList();
+        var spans = ConversationRewind.Spans(list);
+        var turns = new List<ContextTurn>(spans.Count);
+        foreach (var (start, end, turn) in spans)
+        {
+            var slice = list.Skip(start).Take(end - start).ToList();
+            turns.Add(new ContextTurn(turn, ConversationCompactor.Estimate(slice, Math.Max(0, thinkingFrom - start)).HistoryTokens));
+        }
+
+        int calls = list.Sum(m => m.Contents.Count(c => c is FunctionCallContent));
+        int results = list.Sum(m => m.Contents.Count(c => c is FunctionResultContent));
+        long frees = ConversationCompactor.PruneFrees(list, effective.LlmCompactKeepRecent, Skills.SkillCompactMode.Resolve(effective));
+        return new UsageHistoryParts(tools, turns, spans.Count > 0 && spans[0].Start > 0, calls, results, frees);
+    }
+
+    private static List<ContextSkill> UsageSkillParts(SystemPromptFacts facts)
+    {
+        if (!SystemPromptSummary.SkillsSent(facts))
+        {
+            return [];
+        }
+
+        int empty = Skills.SkillsPrompt.Catalog([]).Length;
+        return [.. SystemPromptSummary.SkillsShown(facts).Select(s => new ContextSkill(s, (long)((Skills.SkillsPrompt.Catalog([s]).Length - empty) / ConversationCompactor.CharsPerToken)))];
+    }
+
+    /// <summary>
+    /// A skill's rows under it (2026-11-29, Item #17, the user's pick): its SKILL.md at what <c>load_skill</c> returns (with its own arguments,
+    /// the project form included), then each file it lists at what reading it returns, or the read's refusal; past the cap a last row.
+    /// Read only for an open skill, when the facts are built.
+    /// </summary>
+    private static List<ContextSkillFile> UsageSkillFiles(Skills.Skill skill)
+    {
+        var rows = new List<ContextSkillFile>();
+        var resources = Skills.SkillCatalog.Resources(skill, out bool more);
+        var body = Skills.SkillCatalog.ReadBody(skill);
+        rows.Add(body.Outcome == Skills.SkillCatalog.ReadOutcome.Ok
+            ? new ContextSkillFile(null, Skills.SkillText.Content(skill.Name, body.Text, skill.Directory, resources, more, body.Truncated,
+                project: skill.Scope == Skills.SkillScope.Project).Length / ConversationCompactor.CharsPerToken)
+            : new ContextSkillFile(null, 0, UsageText.SkillFileRefused(body.Outcome)));
+        foreach (string relative in resources)
+        {
+            var read = Skills.SkillCatalog.ReadResource(skill, relative);
+            rows.Add(read.Outcome == Skills.SkillCatalog.ReadOutcome.Ok
+                ? new ContextSkillFile(relative, Skills.SkillText.File(skill.Name, relative, read.Text, read.Truncated).Length / ConversationCompactor.CharsPerToken)
+                : new ContextSkillFile(relative, 0, UsageText.SkillFileRefused(read.Outcome)));
+        }
+
+        if (more)
+        {
+            rows.Add(new ContextSkillFile(null, 0, More: true));
+        }
+
+        return rows;
+    }
+
     /// <summary>The system prompt's sections in it, as estimated tokens.</summary>
     private static List<(string Label, long Tokens)> PromptParts(SystemPromptFacts facts) =>
         SystemPromptSummary.PromptSections(facts)
@@ -258,7 +342,7 @@ internal sealed partial class ChatScreen
             : string.Equals(word, UsageText.MemoryWord, StringComparison.OrdinalIgnoreCase) ? UsageText.MemoryTabIndex   // 2026-11-28, Item #9
             : string.Equals(word, UsageText.ProjectWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ProjectTabIndex   // 2026-11-28, Item #18
             : string.Equals(word, UsageText.BenchWord, StringComparison.OrdinalIgnoreCase) ? UsageText.BenchTabIndex   // 2026-11-27
-            : string.Equals(word, UsageText.ModelsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.BenchTabIndex   // 2026-11-21, the Bench tab since 2026-11-27
+            : string.Equals(word, UsageText.ModelsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ContextTabIndex   // 2026-11-21; Bench from 2026-11-27, Context's Models since 2026-11-29
             : null;
     }
 }

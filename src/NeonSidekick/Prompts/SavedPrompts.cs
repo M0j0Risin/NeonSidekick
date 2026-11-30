@@ -351,13 +351,13 @@ public sealed class SavedPrompts
             var file = JsonSerializer.Deserialize(File.ReadAllText(_filePath), PromptsJsonContext.Default.SavedPromptsFile);
             if (file is null)
             {
-                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; starting with no saved prompts (it is moved aside at the next save).");
+                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; starting with no prompts (it is moved aside at the next save).");
                 return new Loaded([], FileState.Broken);
             }
 
             if (file.Version > Version)
             {
-                DiagnosticLog.Warn(Category, $"{FileName} is version {file.Version.ToString(CultureInfo.InvariantCulture)}, from a newer NeonSidekick; it is left alone and the saved prompts cannot be changed here.");
+                DiagnosticLog.Warn(Category, $"{FileName} is version {file.Version.ToString(CultureInfo.InvariantCulture)}, from a newer NeonSidekick; it is left alone and the prompts cannot be changed here.");
                 return new Loaded([], FileState.Newer);
             }
 
@@ -381,7 +381,7 @@ public sealed class SavedPrompts
         }
         catch (JsonException ex)
         {
-            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no saved prompts (it is moved aside at the next save): {ex.Message}", ex);
+            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no prompts (it is moved aside at the next save): {ex.Message}", ex);
             return new Loaded([], FileState.Broken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

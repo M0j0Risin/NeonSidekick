@@ -247,4 +247,27 @@ public class ConversationRewindTests : IDisposable
         Assert.Equal("Session 4: rewound to turn 1 (2 turns removed)", SessionStore.TruncatedLogLine(4, 1, 2));
         Assert.Equal(UI.Theme.DimMarkup("#3") + "  fix the build …  " + UI.Theme.DimMarkup("🛠️ 2"), RewindText.RowMarkup(turn));
     }
+    /// <summary>Every turn as a span (2026-11-29, /usage' History › Turns): its start and end, the summary turn with no RewindTurn.</summary>
+    [Fact]
+    public void Spans_CoverEachTurn_TheSummaryTurnWithNone_TheOthersAsTurnsNumbersThem()
+    {
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.User, ConversationCompactor.SummaryPreamble + "earlier"),
+            new(ChatRole.Assistant, "ok"),
+            new(ChatRole.User, "one"),
+            new(ChatRole.Assistant, "reply one"),
+            new(ChatRole.User, "two"),
+            new(ChatRole.Assistant, "reply two"),
+        ];
+
+        var spans = ConversationRewind.Spans(messages);
+        var turns = ConversationRewind.Turns(messages);
+
+        Assert.Equal([0, 2, 4], spans.Select(s => s.Start));
+        Assert.Equal([2, 4, 6], spans.Select(s => s.End));
+        Assert.Null(spans[0].Turn);
+        Assert.Equal(turns, spans.Skip(1).Select(s => s.Turn!));
+        Assert.Empty(ConversationRewind.Spans([]));
+    }
 }

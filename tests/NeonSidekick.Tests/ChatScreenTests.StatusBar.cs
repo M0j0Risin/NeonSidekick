@@ -38,22 +38,22 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// A double-click on the timers (2026-10-13, the user's ask) asks "Cancel all timers?": a no keeps them, a yes stops every one with
-    /// /timer stop all's notice; the tally beside them, no longer in their place.
+    /// A double-click on the timers (2026-10-13, the user's ask; on the lower rule since 2026-11-29) asks "Cancel all timers?": a no keeps
+    /// them, a yes stops every one with /timer stop all's notice.
     /// </summary>
     [Fact]
-    public async Task HintBar_ADoubleClickOnTheTimers_AsksAndCancelsThemAll()
+    public async Task LowerRule_ADoubleClickOnTheTimers_AsksAndCancelsThemAll()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.StatusBarItems = ["timers", "usage"]; d.ToolbarItems = []; });
+        _settings.Update(d => { d.TtsOutput = false; d.ToolbarItems = []; });
         _console.Profile.Height = 40;
         _console.Profile.Width = 120;
-        _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the hint row 102
+        _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the lower rule 101
         StepsWhenIdle(
             Line("/timer 10m tea"),
             Line("/timer 5m eggs"),
-            input => { input.PushClick(4, 102); input.PushClick(4, 102); },   // the timers: the question, No under the cursor
+            input => { input.PushClick(6, 101); input.PushClick(6, 101); },   // the timers at the rule's left: the question, No under the cursor
             Key(Keys.Enter),                                                   // no: kept
-            input => { input.PushClick(4, 102); input.PushClick(4, 102); },
+            input => { input.PushClick(6, 101); input.PushClick(6, 101); },
             input => input.Push(Keys.Char('y'), Keys.Enter),                   // yes: all stopped
             Line("/exit"));
 
@@ -63,6 +63,35 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + ChatScreen.KeptNotice + "\n", output);
         Assert.Contains(Timers.TimerText.StoppedAll(2), output);
         Assert.True(output.IndexOf(ChatScreen.KeptNotice, StringComparison.Ordinal) < output.IndexOf(Timers.TimerText.StoppedAll(2), StringComparison.Ordinal), output);
+    }
+
+    /// <summary>
+    /// The timers on the lower rule (2026-11-29, the user's ask: off the Status bar): pinned left (after the queued count), ticking with the rule,
+    /// gone with the last timer; a saved <c>timers</c> section draws nothing on the Status bar.
+    /// </summary>
+    [Fact]
+    public async Task LowerRule_ShowsTheTimers_Ticking()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.StatusBarItems = ["timers", "usage"]; d.ToolbarItems = []; });
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 120;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        int before = 0;
+        StepsWhenIdle(
+            Line("/timer 10m cooking"),
+            input =>
+            {
+                before = Output.Length;
+                _time.Advance(TimeSpan.FromSeconds(1));
+                _time.Advance(ScreenPane.Tick);
+                PushLine(input, "/timer stop all");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("\n" + ScreenPane.RuleGlyph + " ⏰ cooking 10:00 ", output);
+        Assert.Contains("⏰ cooking 09:59 ", output[before..]);   // the rule's own redraw ticks it
     }
 
     /// <summary>The model unchecked: neither at the right edge nor anywhere on the row.</summary>
@@ -257,7 +286,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("\n" + ChatScreen.ExitHint + "\n" + Row(""), output);
-        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", output);
+        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", output);
         Assert.DoesNotContain("› /settings", output);
     }
 

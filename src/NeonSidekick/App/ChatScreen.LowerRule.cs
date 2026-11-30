@@ -1,5 +1,7 @@
 using NeonSidekick.Audits;
 using NeonSidekick.Camera;
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Timers;
 using NeonSidekick.UI;
 using NeonSidekick.Viewer;
 
@@ -16,31 +18,99 @@ internal sealed partial class ChatScreen
 {
     /// <summary>
     /// A loop's "end after this pass" (2026-11-23, #17/#18): asked by a double-click on its item on the lower rule, read after each pass; its
-    /// token ends a wait between passes at once (<see cref="DelayOrEndedAsync"/>). One per run of the loop, let go at its end.
+    /// token ends a wait between passes at once (<see cref="DelayOrEndedAsync"/>). One per run of the loop, let go at its end. Since
+    /// 2026-11-29 (the user's ask) a second double-click takes the ask back (<see cref="Toggle"/>): the state at the pass's end decides. A
+    /// cancelled source can't be uncancelled, so a take-back swaps in a fresh one; the cancelled ones are kept until <see cref="Dispose"/>, as
+    /// a wait may still hold an old token.
     /// </summary>
-    private sealed class PassEnd : IDisposable
+    internal sealed class PassEnd : IDisposable
     {
-        private readonly CancellationTokenSource _cts = new();
+        private readonly object _gate = new();
+        private readonly List<CancellationTokenSource> _spent = [];
+        private CancellationTokenSource _cts = new();
+        private bool _asked;
+        private bool _disposed;
 
-        /// <summary>Whether the double-click came.</summary>
-        public bool Asked => _cts.IsCancellationRequested;
-
-        /// <summary>Cancelled by the double-click.</summary>
-        public CancellationToken Token => _cts.Token;
-
-        /// <summary>The double-click: any thread, harmless twice or after the loop let it go.</summary>
-        public void Ask()
+        /// <summary>Whether the end is asked now.</summary>
+        public bool Asked
         {
-            try
+            get
             {
-                _cts.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
+                lock (_gate)
+                {
+                    return _asked;
+                }
             }
         }
 
-        public void Dispose() => _cts.Dispose();
+        /// <summary>The current source's token: cancelled while asked.</summary>
+        public CancellationToken Token
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _disposed ? new CancellationToken(true) : _cts.Token;
+                }
+            }
+        }
+
+        /// <summary>Asks the end (a timer's <c>loop-pause</c>, 2026-11-29): only ever sets. Any thread, harmless twice or after the loop let it go.</summary>
+        public void Ask()
+        {
+            lock (_gate)
+            {
+                if (_disposed || _asked)
+                {
+                    return;
+                }
+
+                _asked = true;
+                _cts.Cancel();
+            }
+        }
+
+        /// <summary>The double-click (2026-11-29): asks the end, or takes it back. Returns the new state. Any thread, harmless after <see cref="Dispose"/>.</summary>
+        public bool Toggle()
+        {
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return _asked;
+                }
+
+                if (!_asked)
+                {
+                    _asked = true;
+                    _cts.Cancel();
+                    return true;
+                }
+
+                _asked = false;
+                _spent.Add(_cts);
+                _cts = new CancellationTokenSource();
+                return false;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                _cts.Dispose();
+                foreach (var spent in _spent)
+                {
+                    spent.Dispose();
+                }
+            }
+        }
     }
 
     // A /loop's item (⟳ 3/10, LoopText.RuleTitle) while it runs, and its end after this pass; set by LoopPassesAsync and RunLoopedCommandAsync.
@@ -89,6 +159,12 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Queued, QueuedRulePart(queued)));
         }
 
+        // The timers after the queued count (2026-11-29, the user's ask: off the Status bar, pinned left), ticking with the rule's redraw.
+        if (TimerText.StatusLine(_timers.Snapshot()) is { Length: > 0 } timers)
+        {
+            items.Add(new(LowerRuleKind.Timers, timers));
+        }
+
         if (UpdateMarkerNow() is { Length: > 0 } update)
         {
             items.Add(new(LowerRuleKind.Update, update));
@@ -114,7 +190,9 @@ internal sealed partial class ChatScreen
 
         if (_session.IsLearning)
         {
-            items.Add(new(LowerRuleKind.Learning, LearnStripGlyph));
+            // A spinner left of the brain while the reflection works (2026-11-30, the user's ask: plain that something runs under the hood); the
+            // brain alone while its Keep / View / Discard waits for you, so a still brain reads "waiting on you".
+            items.Add(new(LowerRuleKind.Learning, (LearnWaitsForAnswer ? "" : BackgroundJobs.SpinnerNow(_time) + " ") + LearnStripGlyph));
         }
 
         if (BotExtrasIdle)
@@ -154,7 +232,9 @@ internal sealed partial class ChatScreen
     /// progress, the download, a setup or the reflection is canceled (their ends said by the drains), the pictures are canceled while the
     /// reply goes on, the camera is let go at once (2026-11-25), its notice queued as the reflection's is so it waits for a running reply.
     /// The extras' 🧟 is <c>/botchat --kill</c>: the word at idle; on the watcher (<paramref name="watched"/>) the line held for the idle line
-    /// here, as Ctrl+Alt+K's is, since a clicked word has no row behind it and a deferred one would be declined.
+    /// here, as Ctrl+Alt+K's is, since a clicked word has no row behind it and a deferred one would be declined. The 📌 is <c>/favorites
+    /// unpin</c> (2026-11-30, the user's ask; it opened the pane until then, G20): the line at idle; on the watcher a flag the idle loop's top
+    /// takes (<see cref="HoldUnpin"/>), never a held line, since a click isn't the user speaking to a run.
     /// </summary>
     private string? LowerRuleClick(LowerRuleKind kind, bool watched = false)
     {
@@ -166,10 +246,13 @@ internal sealed partial class ChatScreen
                 return ProcessWindowText.Word;
             case LowerRuleKind.Queued:
                 return SlashCommands.QueueWord;
+            case LowerRuleKind.Pinned when watched:
+                HoldUnpin();   // 2026-11-30, the user's ask: the unpin, held for the idle line (the pane until then, G20)
+                return null;
             case LowerRuleKind.Pinned:
-                return Favorites.FavoritesCommand.Word;   // the pane, never an unpin (G20)
+                return Favorites.FavoritesCommand.UnpinLine;
             case LowerRuleKind.Loop:
-                AskLoopEnd();
+                ToggleLoopEnd();
                 return null;
             case LowerRuleKind.Download:
                 _jobs.Cancel(BackgroundJobKind.EmbeddedDownload);
@@ -200,6 +283,8 @@ internal sealed partial class ChatScreen
                 return null;
             case LowerRuleKind.Extras:
                 return BotChat.KillLine;
+            case LowerRuleKind.Timers:
+                return null;   // the idle arm asks to cancel them all (2026-11-29); the watcher's click is inert
             default:
                 return null;
         }
@@ -227,20 +312,38 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The loop under way asked to end after its pass: the Ralph loop's, else the audit's, else the <c>/loop</c>'s (<see cref="LoopItemText"/>'s order).</summary>
-    private void AskLoopEnd()
+    /// <summary>
+    /// 📌 double-clicked on the watcher (2026-11-30, the user's ask): <c>/favorites unpin</c> for the idle loop's top, as a flag
+    /// (<see cref="_unpinOnIdle"/>), not a line: a queued line would wait for <c>/queue send</c> under <i>Queue mode</i> <c>manual</c>, and a
+    /// pended one counts as the user speaking, which would stop a <c>/plan gaps</c> review. The deferred notice names the whole line while a
+    /// turn runs; a second click while one waits does nothing. The rule's <c>· unpinning</c> says it waits (<see cref="UnpinWaiting"/>).
+    /// </summary>
+    private void HoldUnpin()
     {
-        if (_ralphStrip is not null && _ralphEnd is { } ralph)
+        if (Interlocked.CompareExchange(ref _unpinOnIdle, 1, 0) != 0)
         {
-            ralph.Ask();
+            return;
         }
-        else if (_audit.StripPass is not null && _auditEnd is { } audit)
+
+        if (_turnRunning)
         {
-            audit.Ask();
+            Post(() => _transcript.Notice(MidTurnDeferredNotice(Favorites.FavoritesCommand.UnpinLine)));
         }
-        else if (_loopRule is not null && _loopEnd is { } loop)
+    }
+
+    /// <summary>
+    /// The loop under way asked to end after its pass, or (2026-11-29, the user's ask) that ask taken back by a second double-click: the Ralph
+    /// loop's, else the audit's, else the <c>/loop</c>'s (<see cref="LoopItemText"/>'s order). No notice either way; a Debug line per flip.
+    /// </summary>
+    private void ToggleLoopEnd()
+    {
+        PassEnd? end = _ralphStrip is not null && _ralphEnd is { } ralph ? ralph
+            : _audit.StripPass is not null && _auditEnd is { } audit ? audit
+            : _loopRule is not null && _loopEnd is { } loop ? loop
+            : null;
+        if (end is not null)
         {
-            loop.Ask();
+            DiagnosticLog.Debug(LoopText.Category, LoopText.EndToggledLogLine(end.Toggle()));
         }
 
         _webUi.StatusNudge();

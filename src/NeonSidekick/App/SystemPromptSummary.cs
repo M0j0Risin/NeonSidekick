@@ -759,9 +759,10 @@ public static partial class SystemPromptSummary
     /// <summary>
     /// The Prompt tab: every section's heading as a rule (<see cref="SectionRule"/>, 2026-10-03, the user's ask: the
     /// Tools tab's look) — its label, then its status dim between two runs of the rule — and, when it has one, its text
-    /// <see cref="BodyIndent"/> cells in under it.
+    /// <see cref="BodyIndent"/> cells in under it. Since 2026-11-29 (the user's pick) the text is rendered as Markdown, safe for any file
+    /// (<see cref="Body"/>), and <paramref name="source"/> (the tab's <c>s</c> toggle) shows it exactly as the model is sent it.
     /// </summary>
-    public static IRenderable PromptTab(SystemPromptFacts facts)
+    public static IRenderable PromptTab(SystemPromptFacts facts, bool source = false)
     {
         var rows = new List<IRenderable>();
         foreach (var section in PromptTabSections(facts))
@@ -769,7 +770,7 @@ public static partial class SystemPromptSummary
             rows.Add(new SectionRule(SectionRule.Markup(section.Label, note: section.Status)));
             if (section.Body.Length > 0)
             {
-                rows.Add(new Indented(new Text(section.Body, Theme.Body), BodyIndent));
+                rows.Add(new Indented(Body(section.Body, source), BodyIndent));
             }
 
             // A space, not an empty Text: Rows adds a line break only after a child that rendered something.
@@ -778,6 +779,14 @@ public static partial class SystemPromptSummary
 
         return new Rows(rows);
     }
+
+    /// <summary>
+    /// A section's text on the Prompt or Project tab (2026-11-29, the user's pick: rendered by default, the exact source a toggle away): as
+    /// Markdown the way the trust View draws a <c>SKILL.md</c> (a link as <c>text (url)</c>, HTML off, no path links), under the hidden-lines
+    /// warning that names <see cref="UsageText.SourceToggleKey"/>; with <paramref name="source"/> the plain text, as today.
+    /// </summary>
+    internal static IRenderable Body(string text, bool source) =>
+        source ? new Text(text, Theme.Body) : Skills.SkillView.Warned(UI.Markdown.MarkdownView.Of(text), text, UsageText.SourceToggleKey);
 
     /// <summary>The Prompt tab as plain lines, for a console without the pane (the skills catalog under <see cref="SkillsLines"/> since 2026-11-07).</summary>
     public static IEnumerable<string> PromptLines(SystemPromptFacts facts)
@@ -826,10 +835,10 @@ public static partial class SystemPromptSummary
     }
 
     /// <summary>Whether the next turn sends the skills block (2026-11-08, the review: one rule, not four copies): <c>Agent skills</c> on, with tools to load one.</summary>
-    private static bool SkillsSent(SystemPromptFacts facts) => facts.SkillsEnabled && facts.ToolsEnabled;
+    internal static bool SkillsSent(SystemPromptFacts facts) => facts.SkillsEnabled && facts.ToolsEnabled;
 
     /// <summary>The skills the tab lists: the turn's own catalog (<see cref="SystemPromptFacts.Skills"/>), and none while the block is not sent.</summary>
-    private static IReadOnlyList<Skill> SkillsShown(SystemPromptFacts facts) =>
+    internal static IReadOnlyList<Skill> SkillsShown(SystemPromptFacts facts) =>
         SkillsSent(facts) ? facts.Skills ?? [] : [];
 
     /// <summary>The block's directive as the next turn sends it (2026-11-08, the review), when it sends the block; without <c>skill_editor</c> the load-only one, or none with no skills (2026-11-26, the review's #38).</summary>

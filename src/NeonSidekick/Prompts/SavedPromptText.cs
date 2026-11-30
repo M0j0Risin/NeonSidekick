@@ -15,20 +15,26 @@ public static class SavedPromptText
 
     // ── The pane ─────────────────────────────────────────────────────────────
 
-    /// <summary>The pane's title: the toolbar item's 📣, as <c>⭐ Saved links</c> is the saved links'.</summary>
-    public const string PaneTitle = "📣 Saved prompts";
+    /// <summary>
+    /// The pane's title: the toolbar item's 📣, as <c>⭐ Saved links</c> is the saved links'. <c>📣 Prompts</c> since 2026-11-29 (the user's
+    /// ask: the feature is "Prompts" wherever it is named; <c>Saved prompts</c> until then).
+    /// </summary>
+    public const string PaneTitle = "📣 Prompts";
 
     /// <summary>
-    /// The first button (2026-10-16, the user's ask and pick, when Enter came to send a prompt): the old pick, the prompt on the draft line to
-    /// edit first. This pane's alone, the queue pane has none.
+    /// The button (2026-10-16, the user's ask and pick, when Enter came to send a prompt): the old pick, the prompt on the draft line to edit
+    /// first. This pane's alone, the queue pane has none. Its key is <c>t</c> since 2026-11-29 (the user's ask; <c>d</c> until then), after
+    /// from draft on the strip.
     /// </summary>
     public const string ToDraftButton = "↧ to draft";
-    public const char ToDraftKey = 'd';
+    public const char ToDraftKey = 't';
 
     public const string AddButton = "⊕ add";
     public const char AddKey = 'a';
-    public const string SaveDraftButton = "⇪ save draft";
-    public const char SaveDraftKey = 's';
+
+    /// <summary>The draft up into the list (2026-11-29, the user's ask: "save draft" with <c>s</c> until then, "from draft" with <c>f</c>).</summary>
+    public const string FromDraftButton = "⇪ from draft";
+    public const char FromDraftKey = 'f';
     public const string EditButton = "✎ edit";
     public const char EditKey = 'e';
 
@@ -50,23 +56,25 @@ public static class SavedPromptText
 
     /// <summary>
     /// The remove button: the lists' <c>✖  remove</c> (two spaces: Windows Terminal draws ✖ two cells wide). Its key is <c>r</c> since
-    /// 2026-10-16 (<c>d</c> until then, the other lists' letter; <c>d</c> went to <see cref="ToDraftKey"/>); Delete still removes.
+    /// 2026-10-16 (<c>d</c> until then, the other lists' letter; <c>d</c> went to <see cref="ToDraftKey"/>, which is <c>t</c> since
+    /// 2026-11-29); Delete still removes.
     /// </summary>
     public const string RemoveButton = YouTube.YouTubeText.RemoveButton;
     public const char RemoveKey = 'r';
 
     /// <summary>
     /// The pane's hint row while nothing is typed. Shift+↑↓ moves a prompt but has no room here (2026-10-16, the user's ask: every hint
-    /// fits a 120-column window; INTERFACE.md's pane keys name it). Enter sends since later on 2026-10-16, <c>d</c> puts a prompt on the
-    /// draft and <c>r</c> removes; add and clear left the hint for the room, their buttons on the strip saying them.
+    /// fits a 120-column window; INTERFACE.md's pane keys name it). Enter sends since later on 2026-10-16 and <c>r</c> removes; add and clear
+    /// left the hint for the room, their buttons on the strip saying them. In the strip's order since 2026-11-29 (the user's pick), with
+    /// from draft's <c>f</c> and to draft's <c>t</c>.
     /// </summary>
-    public const string PaneKeys = "Enter = send · d = to draft · s = save draft · e = edit · r = remove · " + MenuFilter.TypeOrShiftAndCloseKeys;
+    public const string PaneKeys = "Enter = send · e = edit · r = remove · f = from draft · t = to draft · " + MenuFilter.TypeOrShiftAndCloseKeys;
 
-    /// <summary>The one dim row of an empty list, under the same buttons, so add and save draft work on it.</summary>
-    public const string EmptyRow = "No saved prompts yet: a adds one, and s saves the draft.";
+    /// <summary>The one dim row of an empty list, under the same buttons, so add and from draft work on it.</summary>
+    public const string EmptyRow = "No prompts yet: a adds one, and f adds the draft.";
 
-    /// <summary>No saved prompts, on the transcript (a printed list, a clear of none).</summary>
-    public const string NoneSaved = "No saved prompts yet: /prompts save <text> adds one, and the /prompts pane saves the draft.";
+    /// <summary>No prompts, on the transcript (a printed list, a clear of none).</summary>
+    public const string NoneSaved = "No prompts yet: /prompts save <text> adds one, and the /prompts pane saves the draft.";
 
     /// <summary>The count over the printed list (<c>/prompts list</c>, the pane off, headless): the count alone (2026-10-16; it named Enter too, a key nobody there can press).</summary>
     public static string Caption(int count) => Prompts(count);
@@ -142,17 +150,17 @@ public static class SavedPromptText
     public static string AlreadySaved(SavedPrompt prompt, int number) =>
         $"That prompt is saved already, as number {number.ToString(CultureInfo.InvariantCulture)}.";
 
-    public static string Removed(SavedPrompt prompt) => $"Removed {Name(prompt)} from the saved prompts.";
+    public static string Removed(SavedPrompt prompt) => $"Removed {Name(prompt)} from your prompts.";
 
     public static string Edited(SavedPrompt prompt) => $"Changed {Name(prompt)}.";
 
     public const string Unchanged = "The prompt is unchanged.";
 
     /// <summary>The question before the pane's remove.</summary>
-    public static string RemovePrompt(SavedPrompt prompt) => $"📣 Remove {Name(prompt)} from the saved prompts?";
+    public static string RemovePrompt(SavedPrompt prompt) => $"📣 Remove {Name(prompt)} from your prompts?";
 
     /// <summary>The question before the pane's clear all and <c>/prompts list --clear</c>.</summary>
-    public static string ClearPrompt(int count) => count == 1 ? "📣 Remove the one saved prompt?" : $"📣 Remove all {Prompts(count)}?";
+    public static string ClearPrompt(int count) => count == 1 ? "📣 Remove the one prompt?" : $"📣 Remove all {Prompts(count)}?";
 
     /// <summary>Every saved prompt taken off.</summary>
     public static string Cleared(int count) => $"Removed {Prompts(count)}.";
@@ -160,8 +168,8 @@ public static class SavedPromptText
     /// <summary>What names no saved prompt: the list's size with the number given.</summary>
     public static string NotSaved(string? text, int count) =>
         int.TryParse((text ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _)
-            ? ErrorPrefix + $"There is no saved prompt {text!.Trim()}: " + (count == 0 ? "none is saved yet." : $"the list runs 1 to {count.ToString(CultureInfo.InvariantCulture)}.")
-            : ErrorPrefix + $"\"{text}\" is no saved prompt: give its number in /prompts list.";
+            ? ErrorPrefix + $"There is no prompt {text!.Trim()}: " + (count == 0 ? "none is saved yet." : $"the list runs 1 to {count.ToString(CultureInfo.InvariantCulture)}.")
+            : ErrorPrefix + $"\"{text}\" is no prompt number: give its number in /prompts list.";
 
     /// <summary>Save draft on a blank draft (or one of pictures alone), or on the row a typed <c>/prompts</c> holds under a reply.</summary>
     public const string DraftEmpty = "The draft is empty. To save what you are typing, open this pane with Ctrl+Alt+P or the toolbar's 📣, which keep the draft.";
@@ -183,7 +191,7 @@ public static class SavedPromptText
     public const string EditorCancelled = "Stopped waiting for the editor; the prompt is unchanged.";
 
     /// <summary>The list could not be read or written (the log has why).</summary>
-    public const string SaveFailed = "Could not write the saved prompts (" + SavedPrompts.FileName + "); the log says why.";
+    public const string SaveFailed = "Could not write your prompts (" + SavedPrompts.FileName + "); the log says why.";
 
     /// <summary>The file is a newer NeonSidekick's: left alone, nothing changed.</summary>
     public const string NewerFile = SavedPrompts.FileName + " was saved by a newer NeonSidekick; update to change it.";
@@ -193,7 +201,7 @@ public static class SavedPromptText
     public static readonly string TooLong =
         $"The prompt is too long to save: at most {SavedPrompts.MaxLength.ToString("N0", CultureInfo.InvariantCulture)} characters.";
 
-    public const string Duplicate = "Another saved prompt has that text already.";
+    public const string Duplicate = "Another prompt has that text already.";
 
     /// <summary>A refusal's answer, led by <c>Error: </c>; null for an outcome that is no refusal.</summary>
     public static string? Refusal(SavedPromptOutcome outcome, string? text = null, int count = 0) => outcome switch
@@ -225,15 +233,15 @@ public static class SavedPromptText
 
     /// <summary><c>prompts</c> with nothing to copy: <c>(📣 nothing to copy: this profile has no saved prompts)</c>, or <c>"work"</c> on a pull.</summary>
     public static string ProfileNothing(string profile, bool pull) =>
-        $"({Glyph}nothing to copy: {(pull ? $"\"{profile}\"" : "this profile")} has no saved prompts)";
+        $"({Glyph}nothing to copy: {(pull ? $"\"{profile}\"" : "this profile")} has no prompts)";
 
     /// <summary>The question before a <c>prompts</c> copy: <c>📣 Copy 3 saved prompts into "work"?</c>, or a replace, or the pull's.</summary>
     public static string ProfilePrompt(int count, string profile, bool overwrite, bool pull) => Glyph + (pull, overwrite) switch
     {
         (false, false) => $"Copy {Prompts(count)} into \"{profile}\"?",
-        (false, true) => $"Replace \"{profile}\"'s saved prompts with these {Prompts(count)}?",
+        (false, true) => $"Replace \"{profile}\"'s prompts with these {Prompts(count)}?",
         (true, false) => $"Copy {Prompts(count)} from \"{profile}\" into this profile?",
-        (true, true) => $"Replace this profile's saved prompts with \"{profile}\"'s {Prompts(count)}?",
+        (true, true) => $"Replace this profile's prompts with \"{profile}\"'s {Prompts(count)}?",
     };
 
     /// <summary>A <c>prompts</c> copy done: <c>(📣 3 saved prompts copied into "work", 1 already there)</c>; an overwrite <c>(📣 replaced "work"'s saved prompts with 3 saved prompts)</c>.</summary>
@@ -243,9 +251,9 @@ public static class SavedPromptText
         string done = (pull, overwrite) switch
         {
             (false, false) => $"{Prompts(result.Added)} copied into \"{profile}\"",
-            (false, true) => $"replaced \"{profile}\"'s saved prompts with {Prompts(result.Added)}",
+            (false, true) => $"replaced \"{profile}\"'s prompts with {Prompts(result.Added)}",
             (true, false) => $"{Prompts(result.Added)} copied from \"{profile}\"",
-            (true, true) => $"replaced this profile's saved prompts with {Prompts(result.Added)} from \"{profile}\"",
+            (true, true) => $"replaced this profile's prompts with {Prompts(result.Added)} from \"{profile}\"",
         };
         string skipped = result.Skipped == 0 ? "" : $", {result.Skipped.ToString(CultureInfo.InvariantCulture)} already there";
         return "(" + Glyph + done + skipped + ")";
@@ -253,13 +261,13 @@ public static class SavedPromptText
 
     /// <summary>A copy that changed nothing: the target's file refused it (a newer version's, one that cannot be read or written).</summary>
     public static string ProfileFailed(SavedPromptOutcome outcome, string profile, bool pull) =>
-        $"Could not copy into {(pull ? "this profile" : $"\"{profile}\"")}'s saved prompts: " + (Refusal(outcome) is { } refusal ? refusal[ErrorPrefix.Length..] : SaveFailed);
+        $"Could not copy into {(pull ? "this profile" : $"\"{profile}\"")}'s prompts: " + (Refusal(outcome) is { } refusal ? refusal[ErrorPrefix.Length..] : SaveFailed);
 
     // The glyph that leads the copy's lines, the pane's.
     private const string Glyph = "📣 ";
 
     private static string Prompts(int count) =>
-        $"{count.ToString(CultureInfo.InvariantCulture)} saved prompt{(count == 1 ? "" : "s")}";
+        $"{count.ToString(CultureInfo.InvariantCulture)} prompt{(count == 1 ? "" : "s")}";
 
     private static string Lines(int count) =>
         $"{count.ToString(CultureInfo.InvariantCulture)} line{(count == 1 ? "" : "s")}";

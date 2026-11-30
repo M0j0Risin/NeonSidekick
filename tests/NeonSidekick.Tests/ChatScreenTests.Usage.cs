@@ -20,6 +20,9 @@ public partial class ChatScreenTests
     /// </summary>
     private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
 
+    /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
+    private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
+
     /// <summary>
     /// Automata's second strip (2026-11-28, Item #19 of the /usage cleanup), as drawn at the tests' 240 columns with <paramref name="active"/>
     /// (0 Prompt, 1 Tools, 2 Skills, 3 Memory since Item #9, 4 Project since Item #18) lit: the row right under <see cref="UsagePaneTitle"/>'s while a sub-tab shows.
@@ -183,7 +186,8 @@ public partial class ChatScreenTests
         Assert.Equal(
         [
             new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
-            new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (models from 2026-11-21, which still opens the tab); second since 2026-11-28
+            new CompletionItem(UsageText.ModelsWord, UsageText.ModelsWordNote),   // Context at its Models section (2026-11-29), after the tab's word
+            new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27; second since 2026-11-28
             new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // the root over the prompt's tabs (2026-11-28)
             new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),   // the three from /sys in tab order (2026-11-07)
             new CompletionItem(UsageText.ToolsWord, UsageText.ToolsWordNote),
@@ -216,11 +220,11 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int first = output.IndexOf(Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0), StringComparison.Ordinal);
+        int first = output.IndexOf(Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0), StringComparison.Ordinal);
         Assert.True(first >= 0);
         Assert.Contains(HeadingRow("── Persona ── default"), output[first..], StringComparison.Ordinal);
         int bench = output.IndexOf("/usage bench", first, StringComparison.Ordinal);
-        Assert.True(output.IndexOf(Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0), bench, StringComparison.Ordinal) > bench);   // → from Bench: Prompt
+        Assert.True(output.IndexOf(Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0), bench, StringComparison.Ordinal) > bench);   // → from Bench: Prompt
     }
 
     /// <summary><c>/usage automata</c> with no pane (review 11, pass 6): every sub-tab's lines, each under its title, in strip order.</summary>

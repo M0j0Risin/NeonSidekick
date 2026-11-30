@@ -38,6 +38,7 @@ public sealed class MarkdownView : IRenderable
 
     private readonly MarkdownDocument _document;
     private readonly Func<string, string?>? _resolvePath;
+    private readonly Func<string, Style?>? _cellMark;
     private IRenderable? _content;
 
     /// <param name="document">The reply's tree.</param>
@@ -45,10 +46,16 @@ public sealed class MarkdownView : IRenderable
     /// Turns an inline code span's text into the full path of a file or folder inside the working folder, or null (2026-11-01, clickable
     /// paths): the span then carries a <see cref="LinkText.PathScheme"/> link. Null (the default, smoke and most tests) makes no path links.
     /// </param>
-    public MarkdownView(MarkdownDocument document, Func<string, string?>? resolvePath = null)
+    /// <param name="cellMark">
+    /// A top-level table's body cells' first glyph styled apart (2026-11-29, the <c>/bench</c> table's Verdict column in the Bench grid's
+    /// colors, the user's ask): asked with a cell's first character, a style draws that character in it and the rest as before; null
+    /// (the default, every other reply) changes nothing. Never a header cell, a paragraph or a nested table.
+    /// </param>
+    public MarkdownView(MarkdownDocument document, Func<string, string?>? resolvePath = null, Func<string, Style?>? cellMark = null)
     {
         _document = document ?? throw new ArgumentNullException(nameof(document));
         _resolvePath = resolvePath;
+        _cellMark = cellMark;
     }
 
     /// <summary>The view of <paramref name="text"/> read by <see cref="DefaultParser"/>.</summary>
@@ -66,7 +73,7 @@ public sealed class MarkdownView : IRenderable
 
     private IRenderable ComposeTop()
     {
-        var composed = Compose(_document.Blocks, quote: null, tight: false, _resolvePath, out var last);
+        var composed = Compose(_document.Blocks, quote: null, tight: false, _resolvePath, out var last, _cellMark);
         _lastTable = _document.Blocks is [.., TableBlock] ? last as FittingTable : null;
         return composed;
     }
@@ -225,7 +232,8 @@ public sealed class MarkdownView : IRenderable
         Compose(blocks, quote, tight, resolve, out _);
 
     /// <summary><see cref="Compose(IReadOnlyList{MarkdownBlock}, Style?, bool, Func{string, string?}?)"/>, the last block's renderable in <paramref name="last"/>.</summary>
-    private static IRenderable Compose(IReadOnlyList<MarkdownBlock> blocks, Style? quote, bool tight, Func<string, string?>? resolve, out IRenderable? last)
+    private static IRenderable Compose(IReadOnlyList<MarkdownBlock> blocks, Style? quote, bool tight, Func<string, string?>? resolve, out IRenderable? last,
+        Func<string, Style?>? cellMark = null)
     {
         var children = new List<IRenderable>(blocks.Count * 2);
         last = null;
@@ -236,14 +244,14 @@ public sealed class MarkdownView : IRenderable
                 children.Add(Spacer);
             }
 
-            last = Block(block, quote, resolve);
+            last = Block(block, quote, resolve, cellMark);
             children.Add(last);
         }
 
         return new Rows(children);
     }
 
-    private static IRenderable Block(MarkdownBlock block, Style? quote, Func<string, string?>? resolve) => block switch
+    private static IRenderable Block(MarkdownBlock block, Style? quote, Func<string, string?>? resolve, Func<string, Style?>? cellMark = null) => block switch
     {
         ParagraphBlock paragraph => Paragraph(paragraph.Inlines, quote, resolve),
         HeadingBlock heading => Paragraph(heading.Inlines, heading.Level switch { 1 => Theme.MarkdownHeading1, 2 => Theme.MarkdownHeading, _ => Theme.MarkdownHeading3 }, resolve, flat: true),
@@ -251,7 +259,7 @@ public sealed class MarkdownView : IRenderable
         ListBlock list => List(list, quote, resolve),
         QuoteBlock inner => new HangingIndent(QuoteGlyph, QuoteGlyph, Theme.MarkdownQuoteBar, Compose(inner.Blocks, Theme.MarkdownQuote, tight: false, resolve)),
         RuleBlock => new Rule().RuleStyle(Theme.MarkdownRule),
-        TableBlock table => Table(table, quote, resolve),
+        TableBlock table => Table(table, quote, resolve, cellMark),
         _ => Spacer,
     };
 
@@ -321,7 +329,7 @@ public sealed class MarkdownView : IRenderable
     /// header and value are the grid's own (one renderable shared, 2026-11-02, the review), so a quote's color, links and inline code carry
     /// over; an empty cell is none on a card.
     /// </summary>
-    private static IRenderable Table(TableBlock table, Style? quote, Func<string, string?>? resolve)
+    private static IRenderable Table(TableBlock table, Style? quote, Func<string, string?>? resolve, Func<string, Style?>? cellMark = null)
     {
         var spectre = Theme.MarkdownTable();
         int columns = table.Header.Cells.Count;
@@ -352,7 +360,7 @@ public sealed class MarkdownView : IRenderable
             var card = new IRenderable?[columns];
             for (int c = 0; c < columns; c++)
             {
-                cells[c] = c < row.Cells.Count ? Paragraph(row.Cells[c].Inlines, quote, resolve) : new Text("");
+                cells[c] = c < row.Cells.Count ? Paragraph(row.Cells[c].Inlines, quote, resolve, cellMark: cellMark) : new Text("");
                 card[c] = c < row.Cells.Count && !IsBlank(row.Cells[c].Inlines) ? cells[c] : null;
             }
 
@@ -374,11 +382,31 @@ public sealed class MarkdownView : IRenderable
     /// code span that is one carry the address as their segments' <see cref="Segment.Link"/>; an inline code span <paramref name="resolve"/>
     /// finds as a path carries <see cref="LinkText.PathScheme"/> and a quiet underline. Code blocks never link.
     /// </summary>
-    private static Paragraph Paragraph(IReadOnlyList<MarkdownInline> inlines, Style? baseStyle, Func<string, string?>? resolve, bool flat = false)
+    private static Paragraph Paragraph(IReadOnlyList<MarkdownInline> inlines, Style? baseStyle, Func<string, string?>? resolve, bool flat = false,
+        Func<string, Style?>? cellMark = null)
     {
         var paragraph = new Paragraph();
+        bool first = true;
         foreach (var inline in inlines)
         {
+            // A table cell's first glyph in its own style (2026-11-29, cellMark): only the cell's first run, never inline code.
+            if (first && cellMark is not null && inline is TextRun { Code: false, Text.Length: > 0 } lead)
+            {
+                int cut = char.IsHighSurrogate(lead.Text[0]) && lead.Text.Length > 1 ? 2 : 1;
+                if (cellMark(lead.Text[..cut]) is { } marked)
+                {
+                    paragraph.Append(lead.Text[..cut], marked);
+                    if (lead.Text.Length > cut)
+                    {
+                        AppendRun(lead with { Text = lead.Text[cut..] }, flat ? baseStyle ?? Theme.Assistant : RunStyle(lead, baseStyle));
+                    }
+
+                    first = false;
+                    continue;
+                }
+            }
+
+            first = false;
             switch (inline)
             {
                 case TextRun run:

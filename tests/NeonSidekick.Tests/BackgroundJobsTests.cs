@@ -59,7 +59,7 @@ public sealed class BackgroundJobsTests
         Assert.True(await StartBehindAsync(jobs, BackgroundJobKind.EmbeddedDownload, held.Work, o => { seen = o; return Task.CompletedTask; }));
         Assert.True(jobs.Running(BackgroundJobKind.EmbeddedDownload));
         held.Phase!("downloading Gemma 4 E2B (4.2 GB)… 42%");
-        Assert.Matches("^📥 [⠋⠙⠸⠴⠧⠇⠏] 42%$", jobs.Strip());
+        Assert.Matches("^[⠋⠙⠸⠴⠧⠇⠏] 📥 42%$", jobs.Strip());   // the spinner left of the glyph since 2026-11-30
 
         held.Done.SetResult();
         Assert.True(SpinWait.SpinUntil(() => jobs.HasCompletions, TimeSpan.FromSeconds(5)));
@@ -136,8 +136,10 @@ public sealed class BackgroundJobsTests
     /// with no number too; the other jobs carry none.
     /// </summary>
     [Fact]
-    public async Task TheDownloadsStrip_SpinsBetweenItsGlyphAndItsNumber_TheOthersDoNot()
+    public async Task EveryJob_SpinsLeftOfItsGlyph_AllInStep()
     {
+        // Since 2026-11-30 (the user's picks): every job's spinner left of its glyph, one frame for the whole rule (the starts below are a
+        // varying number of steps apart, so frames taken from each start would differ).
         var jobs = Jobs();
         var download = new Held();
         var mcp = new Held();
@@ -147,15 +149,41 @@ public sealed class BackgroundJobsTests
 
         download.Phase!("verifying Gemma 4 E2B…");
         string before = jobs.Strip();
-        Assert.Matches("^📥 [⠋⠙⠸⠴⠧⠇⠏] 🔌 1/3$", before);
+        Assert.Matches("^([⠋⠙⠸⠴⠧⠇⠏]) 📥 \\1 🔌 1/3$", before);
+        Assert.StartsWith(BackgroundJobs.SpinnerNow(_time) + " ", before, StringComparison.Ordinal);
 
         download.Phase!("downloading Gemma 4 E2B (4.2 GB)… 42%");
-        string frame = before.Split(' ')[1];
-        Assert.Equal("📥 " + frame + " 42% 🔌 1/3", jobs.Strip());
+        string frame = before.Split(' ')[0];
+        Assert.Equal(frame + " 📥 42% " + frame + " 🔌 1/3", jobs.Strip());
         _time.Advance(UI.ScreenPane.Tick);
-        Assert.NotEqual("📥 " + frame + " 42% 🔌 1/3", jobs.Strip());
+        Assert.NotEqual(frame + " 📥 42% " + frame + " 🔌 1/3", jobs.Strip());
 
         await jobs.CancelAllAsync();
+    }
+
+    [Fact]
+    public async Task AVoiceJob_AndASpeechJob_SpinLeftOfTheirGlyphs()
+    {
+        var jobs = Jobs();
+        var voice = new Held();
+        await StartBehindAsync(jobs, BackgroundJobKind.Voice, voice.Work, _ => Task.CompletedTask);
+        voice.Phase!("downloading the Whisper model… 42%");
+        Assert.Matches("^[⠋⠙⠸⠴⠧⠇⠏] 🎙️ 42%$", jobs.Strip());
+        await jobs.CancelAllAsync();
+
+        var speech = new Held();
+        await StartBehindAsync(jobs, BackgroundJobKind.Speech, speech.Work, _ => Task.CompletedTask);
+        speech.Phase!("loading Kokoro…");
+        Assert.Matches("^[⠋⠙⠸⠴⠧⠇⠏] 🔈$", jobs.Strip());
+        await jobs.CancelAllAsync();
+    }
+
+    [Fact]
+    public void SpinnerNow_IsTheFrameFromTimestampZero()
+    {
+        Assert.Equal(BackgroundJobs.SpinnerFrame(_time.GetElapsedTime(0)), BackgroundJobs.SpinnerNow(_time));
+        _time.Advance(UI.ScreenPane.Tick);
+        Assert.Equal(BackgroundJobs.SpinnerFrame(_time.GetElapsedTime(0)), BackgroundJobs.SpinnerNow(_time));
     }
 
     [Fact]

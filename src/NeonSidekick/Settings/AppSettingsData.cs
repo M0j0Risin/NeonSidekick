@@ -1740,8 +1740,8 @@ public sealed class AppSettingsData
     /// <summary>
     /// The reasoning level of the skill-learning reflection (<c>Skills.ReflectionReasoning</c>):
     /// <c>profile</c> for <see cref="ReasoningEffort"/>'s level (<c>profile-default</c> until later on
-    /// 2026-09-19, no old spelling kept), or one of its five words outright; <c>none</c> by default
-    /// since then (the profile's level before — the user's call). Read at each reflection, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the first row of Effort since 2026-11-28 (the second row until then). No variable.
+    /// 2026-09-19, no old spelling kept), or one of its five words outright; <c>profile</c> by default since 2026-11-30 (the user's ask;
+    /// <c>none</c> from 2026-09-19, the profile's level before). Read at each reflection, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the first row of Effort since 2026-11-28 (the second row until then). No variable.
     /// </summary>
     public string ReflectionReasoning { get; set; } = Skills.ReflectionReasoning.Default;
 
@@ -3871,6 +3871,22 @@ public sealed class AppSettingsData
     /// An unknown value reads as <c>silent</c>. Read at each alert. The Timers menu on <c>/tools</c> › Core. No variable.
     /// </summary>
     public string TimerTone { get; set; } = Timers.TimerTones.Default;
+
+    /// <summary>
+    /// How a timer's prompt (<c>/timer 20m pasta -- …</c>, 2026-11-29, the user's ask) is sent when it ends: <c>queue-bypass</c> (the default,
+    /// the user's pick) leaves it for the idle line whatever <c>Queue mode</c> says; <c>queue-honor</c> sends it as a typed line, so
+    /// <c>manual</c> holds it for <c>/queue send</c> and <c>Queue cancel mode</c> applies (<see cref="Timers.TimerCommandPriority"/>). Read when
+    /// a prompt fires. The Timers menu on <c>/tools</c> › Core. No variable.
+    /// </summary>
+    public string TimerCommandPriority { get; set; } = Timers.TimerCommandPriority.Default;
+
+    /// <summary>
+    /// What a timer's prompt does when it ends during a run (a Ralph loop, a gap review, a code audit, a <c>/loop</c>; 2026-11-29, the user's
+    /// pick): <c>loop-wait</c> (the default) holds it until the run ends; <c>loop-pause</c> delivers it at once, pausing the run as a typed line
+    /// does and ending a <c>/loop</c> after its pass (<see cref="Timers.TimerLoopPriority"/>). Read when a prompt fires. The Timers menu on
+    /// <c>/tools</c> › Core. No variable.
+    /// </summary>
+    public string TimerLoopPriority { get; set; } = Timers.TimerLoopPriority.Default;
 
     /// <summary>
     /// Whether a turn offers the clock tools (2026-10-18, the user's ask: the Clock tab on <c>/tools</c> › Core, after Shell): on (the default,

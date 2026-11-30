@@ -612,7 +612,10 @@ public partial class ChatScreenTests
         Assert.Contains(UsageText.ThinkingNotSent, output, StringComparison.Ordinal);
     }
 
-    /// <summary>The hint names the cursor's row's keys (2026-11-28, Item #3): an open group's Enter collapses, History's compacts, Thinking's chooses.</summary>
+    /// <summary>
+    /// The hint names the cursor's row's keys (2026-11-28, Item #3): an open group's Enter collapses, History's expands (its compact is a row
+    /// under it since 2026-11-29, Item #31), Thinking's chooses.
+    /// </summary>
     [Fact]
     public async Task UsagePane_TheHint_FollowsTheCursorsRow()
     {
@@ -634,13 +637,13 @@ public partial class ChatScreenTests
         Assert.Contains(InfoPane.StopsHint(UsageText.KeySwitch + " · " + UsageText.KeyExpand), output, StringComparison.Ordinal);
         // An open group: its collapse, the collapse-all part left out since the whole would pass 119 cells (the strip's button offers it).
         Assert.Contains(InfoPane.StopsHint(UsageText.KeySwitch + " · " + UsageText.KeyCollapse), output, StringComparison.Ordinal);
-        Assert.Contains(InfoPane.StopsHint(UsageText.KeyCompact), output, StringComparison.Ordinal);
+        Assert.Contains(InfoPane.StopsHint(UsageText.KeyExpand), output, StringComparison.Ordinal);
         Assert.Contains(InfoPane.StopsHint(UsageText.KeySwitch + " · " + UsageText.KeyChoose), output, StringComparison.Ordinal);
         Assert.DoesNotContain(InfoPane.StopsHintText, output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task UsagePane_EnterOnHistory_AsksToCompact_AndAYesCompacts()
+    public async Task UsagePane_EnterOnHistory_OpensIt_AndEnterOnCompact_AsksToCompact_AndAYesCompacts()
     {
         UsagePane();
         _settings.Update(d => d.LlmCompactKeepRecent = 1);
@@ -649,12 +652,14 @@ public partial class ChatScreenTests
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // from Files past the groups and the Off row onto History
-        steps.AddRange([Key(Keys.Enter), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);   // y moves to Yes, Enter picks it
+        // History opens (2026-11-29, Item #31), the compact row first under it; y moves to Yes, Enter picks it.
+        steps.AddRange([Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
         StepsWhenIdle([.. steps]);
 
         string output = await RunAsync();
 
-        Assert.Contains(InfoPane.StopPointer + UsageText.HistoryLabel, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.HistoryLabel + " " + UsageText.ExpandedMark, output, StringComparison.Ordinal);   // opened in place
+        Assert.Contains(UsageText.CompactModeNote(CompactMode.Summary), output, StringComparison.Ordinal);   // the compact row under it
         Assert.Contains(UsageText.CompactQuestion, output, StringComparison.Ordinal);
         Assert.Contains("🗜️ compacted", output, StringComparison.Ordinal);
     }
@@ -904,15 +909,15 @@ public partial class ChatScreenTests
         Assert.Contains("three.", output, StringComparison.Ordinal);   // the reply went on
     }
 
-    /// <summary>Under a reply, Enter on History and a yes queue <c>/compact</c>, which runs once the reply ends.</summary>
+    /// <summary>Under a reply, Enter on History's compact row and a yes queue <c>/compact</c>, which runs once the reply ends.</summary>
     [Fact]
-    public async Task MidTurn_UsagePane_EnterOnHistory_AndAYes_CompactsOnceTheReplyEnds()
+    public async Task MidTurn_UsagePane_TheCompactRow_AndAYes_CompactsOnceTheReplyEnds()
     {
         _settings.Update(d => d.LlmCompactKeepRecent = 0);
         MidTurnHeldFixture(async ct =>
         {
             Scripted().Push(Keys.CtrlU);
-            Scripted().Push([.. Enumerable.Repeat(Keys.Down, HistoryDownsMidTurn), Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]);
+            Scripted().Push([.. Enumerable.Repeat(Keys.Down, HistoryDownsMidTurn), Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]);
             await UntilAsync(() => Scripted().Queued == 0, ct);
         });
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact, after the reply

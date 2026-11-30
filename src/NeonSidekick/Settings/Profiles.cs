@@ -365,7 +365,7 @@ public static class Profiles
         "operata.md" => "operating rules",
         "vocalia.md" => "voice directive",
         "mcp.json" => "MCP servers",
-        "prompts.json" => "saved prompts",
+        "prompts.json" => "prompts",
         _ => "",
     };
 

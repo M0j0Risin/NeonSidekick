@@ -23,10 +23,20 @@ public readonly record struct TimerStartResult(TimerStartOutcome Outcome, TimerS
 /// <see cref="Stopwatch"/> (2026-10-18, <c>/timer stopwatch</c>) counts up: <see cref="Elapsed"/> is whole seconds rounded down,
 /// <see cref="Duration"/> and <see cref="Remaining"/> are zero, and <see cref="DueLocal"/> is when it started.
 /// </summary>
-public readonly record struct TimerSnapshot(string Name, TimeSpan Duration, TimeSpan Remaining, DateTimeOffset DueLocal, bool Ringing, bool Stopwatch = false, TimeSpan Elapsed = default);
+/// <see cref="Prompt"/> (2026-11-29, the user's ask) is the text a timer sends when it ends, null for a plain one.
+public readonly record struct TimerSnapshot(string Name, TimeSpan Duration, TimeSpan Remaining, DateTimeOffset DueLocal, bool Ringing, bool Stopwatch = false, TimeSpan Elapsed = default, string? Prompt = null);
+
+/// <summary>
+/// What a timer sends when it ends (2026-11-29, the user's ask: <c>/timer 20m pasta -- tell me how to drain it</c>): the line's
+/// <see cref="Text"/>, the profile it was set under (<see cref="Profile"/>: another profile loaded when it ends ⇒ not sent), the private
+/// stretch it was set in (<see cref="PrivateStretch"/>, empty when not private: the stretch's end drops it), and the screen's own
+/// <see cref="Origin"/> (where the line came from: the PC or a page), opaque to the board.
+/// </summary>
+public sealed record TimerPrompt(string Text, string Profile, string PrivateStretch, object? Origin = null);
 
 /// <summary>One alert to print and speak. <see cref="Repeat"/> is 0 for the first, then 1, 2, … every <see cref="TimerBoard.RepeatInterval"/>; <see cref="Overdue"/> is the time since it expired, whole seconds.</summary>
-public readonly record struct TimerAlert(string Name, TimeSpan Duration, TimeSpan Overdue, int Repeat);
+/// <see cref="Prompt"/> (2026-11-29): a prompt timer's alert carries what it sends; such a timer is removed as it ends, never repeats.
+public readonly record struct TimerAlert(string Name, TimeSpan Duration, TimeSpan Overdue, int Repeat, TimerPrompt? Prompt = null);
 
 /// <summary>
 /// The named countdown timers, one board per screen. They live for the process (not the
@@ -97,7 +107,7 @@ public sealed class TimerBoard : IDisposable
     }
 
     /// <summary>The name is normalised (<see cref="TimerText.NormalizeName"/>) and must pass <see cref="TimerText.IsValidName"/>; the duration is whole seconds within <see cref="MinDuration"/>..<see cref="MaxDuration"/>.</summary>
-    public TimerStartResult Start(string name, TimeSpan duration)
+    public TimerStartResult Start(string name, TimeSpan duration, TimerPrompt? prompt = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         string normalized = TimerText.NormalizeName(name);
@@ -126,10 +136,10 @@ public sealed class TimerBoard : IDisposable
                 return new(TimerStartOutcome.Full, default);
             }
 
-            var entry = new Entry(normalized, duration, now);
+            var entry = new Entry(normalized, duration, now) { Prompt = prompt };
             _entries.Add(entry);
             Reschedule(now);
-            DiagnosticLog.Info(Category, StartedLogLine(normalized, duration));
+            DiagnosticLog.Info(Category, StartedLogLine(normalized, duration) + (prompt is null ? "" : WithPromptLog));
             return new(TimerStartOutcome.Started, Snapshot(entry, now));
         }
     }
@@ -173,6 +183,9 @@ public sealed class TimerBoard : IDisposable
 
     /// <summary><c>Timer "tea" started for 5 minutes</c>. Pinned.</summary>
     public static string StartedLogLine(string name, TimeSpan duration) => $"Timer \"{name}\" started for {TimerText.Describe(duration)}";
+
+    /// <summary>The start's log line's tail for a prompt timer (2026-11-29): never the prompt's text, which may be private. Pinned.</summary>
+    public const string WithPromptLog = ", with a prompt";
 
     /// <summary><c>Stopwatch "tea" started</c> (2026-10-18). Pinned.</summary>
     public static string StopwatchStartedLogLine(string name) => $"Stopwatch \"{name}\" started";
@@ -279,6 +292,33 @@ public sealed class TimerBoard : IDisposable
         }
     }
 
+    /// <summary>
+    /// A private stretch ended (2026-11-29): its timers' prompts are dropped, the timers left as plain ones that still ring, so a prompt
+    /// typed in a private conversation never fires into a later, saved one. Returns how many.
+    /// </summary>
+    public int DropPrompts(string stretch)
+    {
+        if (string.IsNullOrEmpty(stretch))
+        {
+            return 0;
+        }
+
+        lock (_lock)
+        {
+            int count = 0;
+            foreach (var entry in _entries)
+            {
+                if (entry.Prompt is { } prompt && prompt.PrivateStretch == stretch)
+                {
+                    entry.Prompt = null;
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
     /// <summary>The next queued alert, oldest first.</summary>
     public bool TryTakeAlert(out TimerAlert alert) => _alerts.TryDequeue(out alert);
 
@@ -314,7 +354,7 @@ public sealed class TimerBoard : IDisposable
             remaining = TimeSpan.Zero;
         }
 
-        return new(entry.Name, entry.Duration, remaining, ClockText.LocalNow(_time) + remaining, entry.Ringing);
+        return new(entry.Name, entry.Duration, remaining, ClockText.LocalNow(_time) + remaining, entry.Ringing, Prompt: entry.Prompt?.Text);
     }
 
     /// <summary>Points the one timer at the earliest due or repeat, or parks it when there is nothing to wait for.</summary>
@@ -361,6 +401,7 @@ public sealed class TimerBoard : IDisposable
             }
 
             long now = _time.GetTimestamp();
+            bool sent = false;
             foreach (var entry in _entries)
             {
                 if (entry.Stopwatch)
@@ -380,7 +421,9 @@ public sealed class TimerBoard : IDisposable
                     entry.Due = entry.Started + (long)(entry.Duration.TotalSeconds * _time.TimestampFrequency);
                     entry.LastAlert = now;
                     entry.Repeats = 0;
-                    _alerts.Enqueue(new(entry.Name, entry.Duration, RoundDown(_time.GetElapsedTime(entry.Due, now)), 0));
+                    _alerts.Enqueue(new(entry.Name, entry.Duration, RoundDown(_time.GetElapsedTime(entry.Due, now)), 0, entry.Prompt));
+                    // A prompt timer (2026-11-29) is removed as it ends, below: the send is its acknowledgement, so no repeats.
+                    sent |= entry.Prompt is not null;
                     DiagnosticLog.Info(Category, RangLogLine(entry.Name));
                     queued = true;
                 }
@@ -391,6 +434,12 @@ public sealed class TimerBoard : IDisposable
                     _alerts.Enqueue(new(entry.Name, entry.Duration, RoundDown(_time.GetElapsedTime(entry.Due, now)), entry.Repeats));
                     queued = true;
                 }
+            }
+
+            if (sent)
+            {
+                // After the foreach: removing inside it would throw on the clock's thread.
+                _entries.RemoveAll(e => e.Ringing && e.Prompt is not null);
             }
 
             Reschedule(now);
@@ -434,5 +483,8 @@ public sealed class TimerBoard : IDisposable
         public long LastAlert { get; set; }
 
         public int Repeats { get; set; }
+
+        /// <summary>What it sends when it ends (2026-11-29), null for a plain timer; cleared by <see cref="DropPrompts"/>.</summary>
+        public TimerPrompt? Prompt { get; set; }
     }
 }

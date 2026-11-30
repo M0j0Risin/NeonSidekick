@@ -674,7 +674,7 @@ public static class WebUiText
     public const string PromptsButton = "Queue, prompts, history and memory";
 
     /// <summary>The sheet's prompts tab with nothing saved (2026-10-16: the page saves them too).</summary>
-    public const string PromptsNone = "No saved prompts yet. ⇪ saves the draft as one.";
+    public const string PromptsNone = "No prompts yet. ⇪ saves the draft as one.";
 
     /// <summary>A history row's ➤, and a saved prompt's tap since 2026-10-16 (its label, before the prompt).</summary>
     public const string PromptsSend = "Send this prompt";
@@ -766,7 +766,7 @@ public static class WebUiText
     /// <summary>The PC's hint row after the page saved a prompt (its number at the PC) or deleted one.</summary>
     public static string PromptSavedFlash(int number) => "📱 saved prompt " + number.ToString(CultureInfo.InvariantCulture);
 
-    public const string PromptDeletedFlash = "📱 deleted a saved prompt";
+    public const string PromptDeletedFlash = "📱 deleted a prompt";
 
     /// <summary>The PC's hint row after the page saved a memory or deleted one.</summary>
     public const string MemorySavedFlash = "📱 saved a memory";
@@ -790,7 +790,7 @@ public static class WebUiText
     public static string PromptSavedLogLine(int number, IPAddress? remote) =>
         "Web UI saved prompt " + number.ToString(CultureInfo.InvariantCulture) + " from " + Where(remote) + ".";
 
-    public static string PromptDeletedLogLine(IPAddress? remote) => "Web UI deleted a saved prompt from " + Where(remote) + ".";
+    public static string PromptDeletedLogLine(IPAddress? remote) => "Web UI deleted a prompt from " + Where(remote) + ".";
 
     public static string MemorySavedLogLine(IPAddress? remote) => "Web UI saved a memory from " + Where(remote) + ".";
 

@@ -413,6 +413,13 @@ internal sealed partial class ChatScreen
         }
         Guard(() => { DiagnosticBuffer.Attached?.DropAll(new DiagnosticEvent(DateTime.UtcNow, DiagnosticLevel.Info, PrivateText.Category, PrivateText.LogDroppedLine, null)); return 0; }, 0);
         Guard(() => { _sessions.RetryPrivateTidy(); return 0; }, 0);
+        // A prompt typed here never fires into a later, saved conversation (2026-11-29): the stretch's timers ring without it.
+        int droppedPrompts = Guard(() => DropPrivateTimerPrompts(_private.StretchId), 0);
+        if (droppedPrompts > 0)
+        {
+            lines.Add(Timers.TimerText.PromptsDroppedLine(droppedPrompts));
+        }
+
         _private.Leave();
         Guard(() => _input.ForgetPrivate(), 0);
         // The log hides on until the ended conversation's jobs have stopped: a reflection still running keeps it on, released as it ends.

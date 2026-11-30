@@ -249,7 +249,7 @@ public sealed partial class ChatScreenTests
         Assert.Contains("  · " + SavedPromptText.Caption(2), output);
         Assert.Contains("  · 2. Review the diff", output);
         Assert.Contains(SavedPromptText.Removed(first), output);
-        Assert.Contains("There is no saved prompt 7", output);
+        Assert.Contains("There is no prompt 7", output);
         Assert.Contains(SavedPromptText.ClearPrompt(1), output);
         Assert.Contains(SavedPromptText.Cleared(1), output);
         Assert.Contains("  · " + SavedPromptText.NoneSaved, output);
@@ -298,7 +298,7 @@ public sealed partial class ChatScreenTests
         [
             .. Typed("Line one"),
             Key(CtrlAltP),
-            Key(Keys.Char('s')),
+            Key(Keys.Char(SavedPromptText.FromDraftKey)),
             Key(Keys.Escape),   // the pane closed
             Key(Keys.Escape),   // the draft cleared
             Line("/exit"),
@@ -320,7 +320,7 @@ public sealed partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         StepsWhenIdle(
             Line("/prompts"),
-            Key(Keys.Char('s')),
+            Key(Keys.Char(SavedPromptText.FromDraftKey)),
             Key(Keys.Escape),
             Line("/exit"));
 
@@ -541,7 +541,7 @@ public sealed partial class ChatScreenTests
             }
             else if (i == 2)
             {
-                Scripted().Push(Keys.Char('s'));
+                Scripted().Push(Keys.Char(SavedPromptText.FromDraftKey));
                 Scripted().Push(Keys.Escape);
             }
         });

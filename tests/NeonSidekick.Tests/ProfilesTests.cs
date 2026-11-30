@@ -209,7 +209,7 @@ public class ProfilesTests : IDisposable
         Assert.Equal("operating rules", Profiles.Describe("operata.md"));
         Assert.Equal("voice directive", Profiles.Describe("vocalia.md"));
         Assert.Equal("MCP servers", Profiles.Describe("mcp.json"));
-        Assert.Equal("saved prompts", Profiles.Describe("prompts.json"));
+        Assert.Equal("prompts", Profiles.Describe("prompts.json"));
         Assert.Equal("", Profiles.Describe(Profiles.FileName));
     }
 

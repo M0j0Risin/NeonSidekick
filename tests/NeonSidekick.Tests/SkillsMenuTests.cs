@@ -12,7 +12,7 @@ using Spectre.Console.Testing;
 
 namespace NeonSidekick.Tests;
 
-public class SkillsMenuTests : IDisposable
+public partial class SkillsMenuTests : IDisposable
 {
     private readonly TestConsole _console = new();
     /// <summary>The console's output with the strips' badges taken off (<see cref="TabStrips.Unbadged"/>, 2026-10-07): the fixture's own rows move them.</summary>
@@ -163,7 +163,8 @@ public class SkillsMenuTests : IDisposable
             versions: _versions, restore: _versions is null ? null : Restore, forget: _forget,
             catalog: _projectSource is null ? null : _catalog, trust: _projectTrust, view: (label, tabs, _) => { _viewed.Add(label); _viewedContent.Add(tabs[^1].Content()); _viewedTabs.Add(tabs); _onView?.Invoke(label); return Task.CompletedTask; },
             bin: _bin is null ? null : () => _bin, session: _session,
-            commandRoots: _commandRoots is null ? null : () => _commandRoots, commandsChanged: () => _commandsChanged++);
+            commandRoots: _commandRoots is null ? null : () => _commandRoots, commandsChanged: () => _commandsChanged++,
+            draftReady: _draftReady, draft: _draft);   // new skill… (2026-11-30, Item #27)
         pane.Show();
         return (menu, pane, settings);
     }
@@ -230,6 +231,9 @@ public class SkillsMenuTests : IDisposable
     /// <summary>The Offered tab's catalog heading over <paramref name="count"/> skills (2026-10-10).</summary>
     private static string SkillsHead(int count) => Head(SkillsText.CatalogTitle + " · " + count);
 
+    /// <summary>The Offered tab's new skill… row and its gap, drawn over the catalog's heading (2026-11-30, Item #27).</summary>
+    private const string NewRows = "  " + SkillsText.NewSkillRow + "\n  \n";
+
     /// <summary>The shadowed skills' heading (2026-10-10; <c>Shadowed (a higher root holds the name):</c> until then), after the gap row.</summary>
     private static string ShadowedHead(int count) => "  \n" + Head(SkillsText.ShadowedTitle + " · " + count + " ── " + SkillsText.ShadowedNote);
 
@@ -237,7 +241,7 @@ public class SkillsMenuTests : IDisposable
     private static readonly string OptionsRows = Head("Sources") + "\n▸ Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  Project file                      on\n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
 
     /// <summary>The Reflection tab's rows at their defaults (the confirm mode since 2026-10-12) (later on 2026-09-19), padded to its own column (33: the downloaded skills label since 2026-10-12). Pinned.</summary>
-    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection auto-run               on\n  Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n" + Head("Effort") + "\n  Reflection reasoning              none\n  Reflection max requests           4 requests\n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n  Reflection edit installed skills  allow-and-mark\n";   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
+    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection auto-run               on\n  Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n" + Head("Effort") + "\n  Reflection reasoning              profile\n  Reflection max requests           4 requests\n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n  Reflection edit installed skills  allow-and-mark\n";   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
 
     /// <summary>A row as the menu prints it at width 100: whole when it fits, else cut to 99 cells and an ellipsis (FittedMarkup; the temp roots are long).</summary>
     private static string Fitted(string row) => row.Length <= 100 ? row : row[..99] + "…";
@@ -1115,7 +1119,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + ScreenPane.Fit(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
+        AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + ScreenPane.Fit(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
         Assert.DoesNotContain("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);   // no page: Space saved at once
         Assert.Contains("\n" + Titled(Strip) + "\n  · Project file: off\n" + Head("Sources") + "\n  Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n▸ Project file                      off\n", Output);   // the flip on the status line, the row re-read, the cursor kept
         Assert.False(_settings.Current.ProjectFile);
@@ -1176,7 +1180,7 @@ public class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         using var reply = new CancellationTokenSource();
         var (menu, pane, input) = LiveMenu(new ConversationHistory("s"));
-        input.Push(Keys.Down, Keys.Enter);   // the haiku row (under its heading): refused while the reply runs
+        input.Push(Keys.Enter);   // the haiku row, where the pane opens (past new skill…, 2026-11-30): refused while the reply runs
         int waits = 0;
         input.OnWait = () =>
         {
@@ -1316,7 +1320,7 @@ public class SkillsMenuTests : IDisposable
 
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Fitted("  global   " + _roots.Global) + "\n" + Rule(100) + "\n  move     send it to another profile's skills\n  copy     copy it into another profile's skills\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);   // delete always offered since 2026-09-23
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.MovePrompt("haiku", SkillScope.Profile, SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.MovedNotice("haiku", SkillScope.Global) + "\n" + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.MovedNotice("haiku", SkillScope.Global) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         Assert.True(Exists(SkillScope.Global, "haiku"));
         Assert.Equal(flow, pane.FlowRow);
@@ -1493,7 +1497,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(2, Output.Split("\n  · " + SkillsMenu.KeptNotice + "\n" + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n").Length - 1);
+        Assert.Equal(2, Output.Split("\n  · " + SkillsMenu.KeptNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n").Length - 1);
         Assert.True(Exists(SkillScope.Global, "haiku"));
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         pane.Dispose();
@@ -1512,9 +1516,9 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Global) + "\n" + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Profile) + "\n" + SkillsHead(1) + "\n  haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n▸ haiku  global   shadowed by the profile skills\n", Output);
+        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Global) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Profile) + "\n" + NewRows + SkillsHead(1) + "\n  haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n▸ haiku  global   shadowed by the profile skills\n", Output);
         Assert.DoesNotContain("Move skill", Output);
         Assert.True(Exists(SkillScope.Profile, "haiku") && Exists(SkillScope.Global, "haiku"));
         pane.Dispose();
@@ -1529,7 +1533,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SkillsMenu.ExternalReadOnlyNotice + "\n" + SkillsHead(1) + "\n▸ pdf   external Extracts PDF text.\n", Output);
+        Assert.Contains("\n  · " + SkillsMenu.ExternalReadOnlyNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ pdf   external Extracts PDF text.\n", Output);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("pdf"), Output);
         Assert.True(Exists(SkillScope.External, "pdf"));
         pane.Dispose();
@@ -1554,8 +1558,8 @@ public class SkillsMenuTests : IDisposable
 
         Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("  profile  " + _roots.Profile) + "\n" + Fitted("▸ global   " + _roots.Global) + "\n" + Rule(100) + "\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.DeletePrompt("haiku", SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Output);
-        Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n" + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · " + SkillsMenu.DeletedNotice("haiku", SkillScope.Global) + "\n" + Fitted("▸ " + SkillsText.NoneLine) + "\n", Output);
+        Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n  · " + SkillsMenu.DeletedNotice("haiku", SkillScope.Global) + "\n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n", Output);   // new skill… over the pane's none line (2026-11-30)
         Assert.False(Directory.Exists(Path.Combine(_roots.Global, "haiku")));
         pane.Dispose();
     }
@@ -1670,7 +1674,7 @@ public class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(SkillDisable.IsDisabled(folder));
-        Assert.Contains("  · " + SkillRecordText.DisableSetNotice("haiku", true) + "\n" + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);   // still listed
+        Assert.Contains("  · " + SkillRecordText.DisableSetNotice("haiku", true) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);   // still listed
         Assert.Contains(SkillRecordText.DisabledFooter, Output);
         Assert.Contains("\n▸ enable   offer it to the model again\n", Output);
         Assert.Contains("  · " + SkillRecordText.DisableSetNotice("haiku", false) + "\n", Output);
@@ -1696,7 +1700,7 @@ public class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         HeldRows.AssertContains("\n▸ rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.RenamedNotice("haiku", "my-haiku") + "\n" + SkillsHead(1) + "\n▸ my-haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.RenamedNotice("haiku", "my-haiku") + "\n" + NewRows + SkillsHead(1) + "\n▸ my-haiku  profile  Writes haiku.\n", Output);
         Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
         Assert.True(Exists(SkillScope.Profile, "my-haiku"));
         Assert.Equal("---\nname: my-haiku\ndescription: Writes haiku.\nlicense: MIT\n---\n\nbody\n", File.ReadAllText(Path.Combine(_roots.Profile, "my-haiku", SkillCatalog.FileName)));
@@ -1728,9 +1732,9 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  ✗ " + SkillsMenu.RenameExistsError("haiku", "pdf", SkillScope.Global) + "\n" + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.RenameEmptyError + "\n" + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  ✗ " + SkillsMenu.RenameExistsError("haiku", "pdf", SkillScope.Global) + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  ✗ " + SkillsMenu.RenameEmptyError + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
         Assert.DoesNotContain("(renamed:", Output);
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         Assert.True(Exists(SkillScope.Global, "pdf"));
@@ -1751,7 +1755,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  ✗ " + SkillsMenu.MissingError("haiku") + "\n" + Fitted("▸ " + SkillsText.NoneLine) + "\n", Output);
+        Assert.Contains("\n  ✗ " + SkillsMenu.MissingError("haiku") + "\n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n", Output);
         pane.Dispose();
     }
 
@@ -1764,7 +1768,7 @@ public class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
 
-        Assert.Contains("\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        Assert.Contains("\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), Output);
         pane.Dispose();
     }
@@ -1775,8 +1779,8 @@ public class SkillsMenuTests : IDisposable
     {
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane, input) = ClickablePaneMenu(cursorTop: 100);
-        input.PushClick(4, 104);                     // haiku: strip 100, the scopes 101 (2026-10-10), spacer 102, the catalog's heading 103 (later that day)
-        input.PushClick(4, 104);
+        input.PushClick(4, 106);                     // haiku: strip 100, the scopes 101 (2026-10-10), spacer 102, new skill… 103 and its gap 104 (2026-11-30), the catalog's heading 105
+        input.PushClick(4, 106);
         input.PushClick(4, 50);                      // the transcript under the scope page
         input.PushClick(4, 50);
         input.Push(Keys.Escape);                     // never read
@@ -1818,7 +1822,7 @@ public class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // In the strip's order: Offered, Reflection, Options last (2026-09-22; Options second from 2026-09-19, Reflection later that day), every row as `label: value`; the Project file row among the Options since 2026-10-01 (a Project section of its own until then), no Roots section.
-        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection auto-run: on\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: none\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
+        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection auto-run: on\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
         Assert.DoesNotContain("Roots", Output);
     }
 
@@ -2212,6 +2216,7 @@ public class SkillsMenuTests : IDisposable
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                                   // the skill's page
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone (past global, move, copy, convert)
+        Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Down, Keys.Enter);                                        // Yes
         Push(Keys.Escape);
 
@@ -2241,6 +2246,7 @@ public class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert
+        Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Down, Keys.Enter);                                                // Yes
         Push(Keys.Escape);
 
@@ -2261,7 +2267,7 @@ public class SkillsMenuTests : IDisposable
         var roots = UseCommands();
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2273,23 +2279,82 @@ public class SkillsMenuTests : IDisposable
     }
 
     /// <summary>Supporting files (the user's pick): convert is refused before any question; clone says they stay. The app's markers don't count.</summary>
+    /// <summary>
+    /// A global skill under Global commands off (2026-11-30, the user's ask; refused from 2026-11-29): one writable scope, so no where page,
+    /// and the clone makes a profile command.
+    /// </summary>
     [Fact]
-    public async Task ConvertToCommand_AGlobalSkill_WithGlobalCommandsOff_IsRefused()
+    public async Task ConvertToCommand_AGlobalSkill_WithGlobalCommandsOff_MakesAProfileCommand()
     {
         var roots = UseCommands();
-        _commandRoots = roots with { GlobalOn = false };   // Global commands off (2026-11-29): a global skill would make a global command
+        _commandRoots = roots with { GlobalOn = false };
         Put(SkillScope.Global, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // clone (from the global row, past convert): refused before the name
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // clone (from the global row, past convert): no where page
+        Push(Keys.Down, Keys.Enter);                          // Yes
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(ConvertText.GlobalCommandsOffError("haiku"), Output.Replace("\n", " ", StringComparison.Ordinal).Replace("  ", " ", StringComparison.Ordinal));
-        Assert.DoesNotContain(ConvertText.CloneSkillQuestion("haiku", "/haiku"), Output);
+        Assert.DoesNotContain(ConvertText.CommandWhereTitle("haiku"), Output);
+        Assert.Contains(ConvertText.CloneSkillQuestion("haiku", "/haiku"), Output);
+        Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
         Assert.False(Directory.Exists(roots.Global) && Directory.EnumerateFiles(roots.Global).Any());
         Assert.True(Exists(SkillScope.Global, "haiku"));
         pane.Dispose();
+    }
+
+    /// <summary>
+    /// Global commands on (2026-11-30): the where page, the cursor on the skill's own scope (global); ↑ then Enter makes a profile command, and
+    /// a convert that narrows says so on the caption.
+    /// </summary>
+    [Fact]
+    public async Task ConvertToCommand_AGlobalSkill_AsksWhere_TheCursorOnGlobal_AndNarrowingSaysSo()
+    {
+        var roots = UseCommands();
+        _bin = new FakeRecycleBin();
+        Put(SkillScope.Global, "haiku", "Writes haiku.");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Enter);   // convert (from the global row)
+        Push(Keys.Up, Keys.Enter);                  // where: profile
+        Push(Keys.Down, Keys.Enter);                // Yes
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.CommandWhereTitle("haiku"), Output);
+        Assert.Contains(ConvertText.NarrowerNote("command"), Output.Replace("\n", " ", StringComparison.Ordinal).Replace("  ", " ", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        Assert.False(File.Exists(Path.Combine(roots.Global, "haiku.md")));
+        pane.Dispose();
+    }
+
+    /// <summary>Esc on the where page (2026-11-30): nothing written, no notice, the skill stays.</summary>
+    [Fact]
+    public async Task CloneAsCommand_EscOnTheWherePage_WritesNothing()
+    {
+        var roots = UseCommands();
+        Put(SkillScope.Profile, "haiku", "Writes haiku.");
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(ConvertText.CommandWhereTitle("haiku"), Output);
+        Assert.DoesNotContain(ConvertText.CloneSkillQuestion("haiku", "/haiku"), Output);
+        Assert.False(File.Exists(Path.Combine(roots.Profile, "haiku.md")));
+        pane.Dispose();
+    }
+
+    [Fact]
+    public void Where_Strings_ArePinned()
+    {
+        Assert.Equal(SkillsMenu.ScopeTitle("haiku") + " › where", ConvertText.CommandWhereTitle("haiku"));
+        Assert.Equal(NeonSidekick.CustomCommands.CustomCommandText.PageTitle("/review") + " › where", ConvertText.SkillWhereTitle("/review"));
+        Assert.Equal("The global command goes for every profile; the skill is this profile's only.", ConvertText.NarrowerNote("skill"));
+        Assert.Equal("The global skill goes for every profile; the command is this profile's only.", ConvertText.NarrowerNote("command"));
+        Assert.Equal("Global skills went off for this profile; pick the profile instead", ConvertText.GlobalSkillsOffNowError);
     }
 
     [Fact]
@@ -2300,7 +2365,7 @@ public class SkillsMenuTests : IDisposable
         File.WriteAllText(Path.Combine(_roots.Profile, "haiku", "data.csv"), "a,b\n");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: refused
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // clone, No
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Enter);   // clone, where (its own scope), No
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2351,7 +2416,7 @@ public class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin { ProbeAnswer = new RecycleResult(RecycleOutcome.NoBin) };
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2375,7 +2440,7 @@ public class SkillsMenuTests : IDisposable
         _bin = new FakeRecycleBin { Answer = new RecycleResult(RecycleOutcome.NoBin) };
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // convert, Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // convert, where, Yes
         Push(yes ? [Keys.Down, Keys.Enter] : [Keys.Enter]);                                                 // the second question
         Push(Keys.Escape);
 
@@ -2409,7 +2474,7 @@ public class SkillsMenuTests : IDisposable
         }
 
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // convert, where (its own scope), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -2431,7 +2496,7 @@ public class SkillsMenuTests : IDisposable
         SkillLock.Set(Path.Combine(_roots.Profile, "haiku"), true, DateTimeOffset.UnixEpoch);
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // convert: the lock's refusal
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // clone, Yes
+        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter);   // clone, where, Yes
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -2454,6 +2519,7 @@ public class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // clone: the name is taken, the row's slot holds "haiku"
+        Push(Keys.Enter);                                                   // where: the source's own scope (2026-11-30)
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("verse");
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);                                 // Yes
@@ -2493,7 +2559,7 @@ public class SkillsMenuTests : IDisposable
         var roots = UseCommands();
         Put(SkillScope.External, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // its page, clone, Yes
+        Push(Keys.Enter, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // its page, clone, where (profile first: an external skill's own), Yes
 
         await menu.ShowAsync(CancellationToken.None);
 

@@ -782,7 +782,7 @@ public class SkillRecordsTests : IDisposable
         Assert.Equal("Skills reconciled: 2 added, 1 removed, 0 modified (global + profile neon)", SkillRecordText.ReconciledLogLine(new SkillReconcile(2, 1, 0, 0), "neon"));
         Assert.Equal("Skills purge: 2 deleted, 0 failed, unused for 30 days", SkillRecordText.PurgeSummaryLogLine(2, 0, days));
         Assert.Equal("Skill purged: profile/haiku (last used never, modified 2026-08-01T14:05:00.0000000Z)", SkillRecordText.PurgedLogLine(never));
-        Assert.Equal(SkillInstallText.UsageError + ", or /skills purge list|commit <age>", SkillRecordText.SkillsUsageError);
+        Assert.Equal(SkillInstallText.UsageError + ", /skills new <name> [--global], or /skills purge list|commit <age>", SkillRecordText.SkillsUsageError);
         Assert.Equal(at, never.Reference);
         Assert.Equal(at, used.Reference);
     }

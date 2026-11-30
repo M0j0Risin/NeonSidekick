@@ -104,7 +104,7 @@ Under *Timer tools* (off by default); not offered headless. A timer going off ri
 |---|---|---|
 | `start_timer` | `name?, hours?, minutes?, seconds?` | Starts a named countdown that alerts you when it ends; several can run at once. |
 | `stop_timer` | `name` | Stops a running timer or stopwatch, or silences one that has gone off. |
-| `list_timers` | — | Every running timer and its time left, and every stopwatch and its time so far. |
+| `list_timers` | — | Every running timer and its time left (with the prompt it sends, if any), and every stopwatch and its time so far. |
 
 ### Sessions
 

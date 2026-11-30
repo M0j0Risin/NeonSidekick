@@ -51,6 +51,11 @@ public sealed class TokenTally
     private int _botRequests;
     private TokenUsage _advisors;
     private int _advisorRequests;
+    private readonly List<OtherRun> _advisorRuns = [];
+    private readonly List<OtherRun> _botRuns = [];
+    private TokenUsage _compaction;
+    private int _compactionRequests;
+    private readonly Dictionary<SideRequest, (TokenUsage Usage, int Requests)> _reviews = [];
     private int _unreportedReplies;
     private bool _hintHidden;
 
@@ -230,6 +235,8 @@ public sealed class TokenTally
             {
                 _conversation += reported;
                 _session += reported;
+                _compaction += reported;   // Side runs' Compaction row (2026-11-29): a reported summary only, a prune makes no request
+                _compactionRequests++;
             }
 
             _lastRequest = TokenUsage.Zero;
@@ -286,15 +293,30 @@ public sealed class TokenTally
     /// A side request beside the conversation (2026-11-29, the review of 48472034's #23: the Ralph loop's reviewer): billed to the
     /// conversation and the session like any other, but the last request and the last reply are <b>not</b> touched, so the status bar,
     /// the auto-compact, the Context tab's scale, the last reply's speed and the records keep reading the conversation's own request.
+    /// Since 2026-11-29 (the user's ask: every side request named on <c>/usage</c>' Side runs) summed per <paramref name="kind"/> too.
     /// </summary>
-    public void AddReview(TokenUsage usage)
+    public void AddReview(TokenUsage usage, SideRequest kind)
     {
         lock (_gate)
         {
             _conversation += usage;
             _session += usage;
+            var (sum, requests) = _reviews.TryGetValue(kind, out var seen) ? seen : (TokenUsage.Zero, 0);
+            _reviews[kind] = (sum + usage, requests + 1);
         }
     }
+
+    /// <summary>What the compaction summaries that reported cost since launch (2026-11-29).</summary>
+    public TokenUsage Compaction { get { lock (_gate) { return _compaction; } } }
+
+    /// <summary>The compaction summaries since launch that reported usage (2026-11-29).</summary>
+    public int CompactionRequests { get { lock (_gate) { return _compactionRequests; } } }
+
+    /// <summary>What one kind of side request cost since launch (2026-11-29).</summary>
+    public TokenUsage Reviews(SideRequest kind) { lock (_gate) { return _reviews.TryGetValue(kind, out var seen) ? seen.Usage : TokenUsage.Zero; } }
+
+    /// <summary>One kind of side request's count since launch (2026-11-29).</summary>
+    public int ReviewRequests(SideRequest kind) { lock (_gate) { return _reviews.TryGetValue(kind, out var seen) ? seen.Requests : 0; } }
 
     /// <summary>What the skill-learning reflections cost since launch; zero until one ran.</summary>
     public TokenUsage Learning { get { lock (_gate) { return _learning; } } }
@@ -332,12 +354,41 @@ public sealed class TokenTally
     /// profile's server and model, and its view is not this conversation, so summed in they would mislead the context figures and
     /// the auto-compact. Safe from any thread.
     /// </summary>
-    public void AddBots(TokenUsage usage, int requests)
+    /// <remarks>Since 2026-11-29 (the user's ask: Side runs names each bot) a <paramref name="name"/> also sums the bot's run, one per
+    /// (name, model, reasoning) in first-use order; without one the total alone.</remarks>
+    public void AddBots(TokenUsage usage, int requests, string? name = null, string? model = null, string? reasoning = null)
     {
         lock (_gate)
         {
             _bots += usage;
             _botRequests += requests;
+            AddRun(_botRuns, usage, requests, name, model, reasoning);
+        }
+    }
+
+    /// <summary>Each bot's runs since launch (2026-11-29), first-use order.</summary>
+    public IReadOnlyList<OtherRun> BotRuns { get { lock (_gate) { return [.. _botRuns]; } } }
+
+    /// <summary>Each advisor's runs since launch (2026-11-29), first-use order.</summary>
+    public IReadOnlyList<OtherRun> AdvisorRuns { get { lock (_gate) { return [.. _advisorRuns]; } } }
+
+    private static void AddRun(List<OtherRun> runs, TokenUsage usage, int requests, string? name, string? model, string? reasoning)
+    {
+        if (name is null)
+        {
+            return;
+        }
+
+        model ??= "";
+        int at = runs.FindIndex(r => string.Equals(r.Name, name, StringComparison.Ordinal) && string.Equals(r.Model, model, StringComparison.Ordinal)
+            && string.Equals(r.Reasoning, reasoning, StringComparison.Ordinal));
+        if (at < 0)
+        {
+            runs.Add(new OtherRun(name, model, reasoning, usage, requests));
+        }
+        else
+        {
+            runs[at] = runs[at] with { Usage = runs[at].Usage + usage, Requests = runs[at].Requests + requests };
         }
     }
 
@@ -351,12 +402,13 @@ public sealed class TokenTally
     /// An advisor answered (2026-10-10, <c>neon_advisor</c> and <c>/advisor</c>): <see cref="AddBots"/>'s shape, for the same reasons —
     /// each advisor talks through its own profile's server and model. Safe from any thread: an advisor runs under a turn's tool call.
     /// </summary>
-    public void AddAdvisors(TokenUsage usage, int requests)
+    public void AddAdvisors(TokenUsage usage, int requests, string? name = null, string? model = null, string? reasoning = null)
     {
         lock (_gate)
         {
             _advisors += usage;
             _advisorRequests += requests;
+            AddRun(_advisorRuns, usage, requests, name, model, reasoning);
         }
     }
 
@@ -380,4 +432,23 @@ public sealed class TokenTally
             _replyNumber = 0;
         }
     }
+}
+
+/// <summary>
+/// One advisor's or bot's run since launch (2026-11-29, the user's ask: <c>/usage</c>' Side runs names each advisor and bot): its name (the
+/// advisor's profile or the bot's), the model as the request went, the reasoning (null when not known) and what its requests used.
+/// </summary>
+public sealed record OtherRun(string Name, string Model, string? Reasoning, TokenUsage Usage, int Requests);
+
+/// <summary>The side requests counted in the totals with a row of their own on Side runs (2026-11-29).</summary>
+public enum SideRequest
+{
+    /// <summary>The Ralph loop's reviewer.</summary>
+    RalphReviewer,
+
+    /// <summary><c>/favorites suggest</c>'s category suggestions.</summary>
+    CategorySuggestions,
+
+    /// <summary>The Skills pane's draft with the model (Item #27).</summary>
+    SkillDraft,
 }

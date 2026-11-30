@@ -315,9 +315,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // window's top to its bottom, and ESC threw it back up): the tallest pane a titled overlay has drawn since it opened, and
     // the Menus max height word it was drawn under. Draw pads a shorter page with blank rows under its content up to it, so
     // the top rule stays where the pane that opened the picker had it. CloseOverlay, a height change and a new Menus max
-    // height reset it; RestoreOverlay puts back the one a nested pane's mark took (OverlayMark).
+    // height reset it; RestoreOverlay puts back the one a nested pane's mark took (OverlayMark). Under HoldVisit (2026-11-29, the
+    // user's ask: /usage's History and Thinking opened short) the hold outlives a close, so a pane asked from another keeps its height.
     private int _paneFloor;
     private string? _floorMenuHeight;
+    private int _visitHolds;
 
     // The overlay the last draw put on the screen (Draw is the only writer): the cursor's depth
     // is a fact about what is drawn, and a shape change lifts from the OLD shape before it draws
@@ -347,8 +349,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The working directory on the hint row (later on 2026-10-12, Hint bar's Working directory): its first column and cells, −1 / 0 for none drawn whole.
     private int _hintPathColumn = -1;
     private int _hintPathCells;
-    private int _hintTimersColumn = -1;   // 2026-10-13: the standing row's timers, the double-click's zone
-    private int _hintTimersCells;
 
     // The usage zone (HintZone.Usage, 2026-09-21) as last drawn, in either row: the token tally
     // (Usage) on the standing row, the spinner and its label on the busy row — its first column
@@ -519,12 +519,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         /// since its number would be the strip's first column's.
         /// </summary>
         Path,
-
-        /// <summary>
-        /// The timers on the standing row (2026-10-13, the user's ask: a double-click there asks to cancel them all). Last, for the same
-        /// reason; its pairing key is <see cref="HintTimersKey"/>, since its number would be a strip column's.
-        /// </summary>
-        Timers,
     }
 
     /// <summary>Where on the hint row a click landed: the zone, the strip glyph under it (<c>""</c> elsewhere) and the zone's first column (−1 for the row).</summary>
@@ -910,7 +904,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _ => -5 - tool.Column,
         },
         { Hint: { Zone: HintZone.Path } } => HintPathKey,
-        { Hint: { Zone: HintZone.Timers } } => HintTimersKey,
         { Hint: { } row } => row.Zone == HintZone.Strip ? -400_000 - row.Column : -300_000 - (int)row.Zone,
         _ => MenuPane.OutsideRow,
     };
@@ -940,7 +933,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,   // later on 2026-10-12: the working directory, its text the slot's
         Usage,  // 2026-10-13: the token tally, its text the slot's (empty while it stands aside); the busy row puts its own tally there
         Spinner,   // later on 2026-10-13: the busy row's spinner, label and stop hint stand here; nothing on the standing row
-        Timers,    // later still on 2026-10-13: the timers, its text the slot's; a double-click there asks to cancel them all
     }
 
     /// <summary>
@@ -955,7 +947,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         public static HintSlot Path(string text) => new(HintSlotKind.Path, text);
         public static HintSlot UsageOf(string text) => new(HintSlotKind.Usage, text);
         public static HintSlot Spinner { get; } = new(HintSlotKind.Spinner);
-        public static HintSlot TimersOf(string text) => new(HintSlotKind.Timers, text);
 
         /// <summary>This slot at the right edge (later on 2026-10-12: the model and the working directory while they ended the row; any slot pinned right since 2026-10-13).</summary>
         public HintSlot AtRight() => this with { Right = true };
@@ -966,7 +957,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The timers on the hint row in the pairing keys (2026-10-13): far from every column's key. −500 005 since 2026-11-24 (the last-7
-    /// review's #18): −500 004 was <see cref="ToolbarMarkKey"/>'s too. Pinned.
+    /// review's #18): −500 004 was <see cref="ToolbarMarkKey"/>'s too. Retired on 2026-11-29 (the timers went to the lower rule,
+    /// <see cref="LowerRuleKind.Timers"/>): kept declared so no later key takes it. Pinned.
     /// </summary>
     public const int HintTimersKey = -500_005;
 
@@ -1028,7 +1020,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The items at the right edge of the lower rule — the one under the input row — in every state, left to right (2026-11-23, the user's
-    /// ask: the jobs group, <c>── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── 📥 ⠋ 42% ── ⚡ 1 ─</c>; until then the running processes'
+    /// ask: the jobs group, <c>── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⚡ 1 ─</c>; until then the running processes'
     /// count, 2026-10-12, and the update's marker, 2026-11-04, each a provider of its own). Read on every draw and on the tick, which repaints
     /// the pane when any text changes; an empty list or empty texts = the bare rule. <see cref="LowerRuleFit"/> lays them out; a lone
     /// <c>⚡ n</c> draws exactly <see cref="RuleWithTitle"/>.
@@ -4517,9 +4509,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         lock (_gate)
         {
             // A pane opening is a natural redraw (2026-10-14): a Hints bar row held blank may go with it. A pane shown again (a
-            // menu's key, the completion list's next letter) is not.
-            _hintsCollapseDue |= _overlay is null;
-            if (_overlay is null)
+            // menu's key, the completion list's next letter) is not, nor one shown under a held visit (2026-11-29).
+            _hintsCollapseDue |= _overlay is null && _visitHolds == 0;
+            if (_overlay is null && _visitHolds == 0)
             {
                 // A visit starts from its own height (2026-10-14).
                 _paneFloor = 0;
@@ -4544,6 +4536,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         lock (_gate)
         {
             Dismissed = false;
+            if (_visitHolds > 0)
+            {
+                // A held visit (2026-11-29, the user's ask): the height, the Hints bar's row and the drawn rows stay for the pane
+                // the visit opens next; the hold's end is the natural redraw.
+                _overlay = null;
+                _hoverTarget = null;
+                return;
+            }
+
             _paneFloor = 0;   // the visit's held height goes with it (2026-10-14), a stray close with nothing open too
             _floorMenuHeight = null;
             if (_overlay is null)
@@ -4558,6 +4559,56 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintsCollapseDue = true;
             Redraw();
         }
+    }
+
+    /// <summary>
+    /// One visit across several panes (2026-11-29, the user's ask: <c>/usage</c>' History and Thinking asked their question at its own
+    /// height, the top rule dropping and rising again): until the hold is disposed, <see cref="CloseOverlay"/> keeps the held height
+    /// and the drawn rows (no frame of the bare input line) and <see cref="ShowOverlay"/> keeps the floor, so each pane opened from the
+    /// visit is padded to its tallest. A change of the window's height or of Menus max height still sets it afresh. Nested holds share
+    /// the outer one. Disposing ends it: the floor dropped, the Hints bar free to collapse, and the input line drawn when nothing is on
+    /// show. Disabled: a hold that does nothing.
+    /// </summary>
+    public IDisposable HoldVisit()
+    {
+        if (!Enabled)
+        {
+            return VisitHold.None;
+        }
+
+        lock (_gate)
+        {
+            _visitHolds++;
+        }
+
+        return new VisitHold(this);
+    }
+
+    private void EndVisitHold()
+    {
+        lock (_gate)
+        {
+            if (_visitHolds == 0 || --_visitHolds > 0)
+            {
+                return;
+            }
+
+            _paneFloor = 0;
+            _floorMenuHeight = null;
+            _hintsCollapseDue = true;
+            if (_overlay is null)
+            {
+                Redraw();
+            }
+        }
+    }
+
+    private sealed class VisitHold(ScreenPane? pane) : IDisposable
+    {
+        public static readonly VisitHold None = new(null);
+        private ScreenPane? _pane = pane;
+
+        public void Dispose() => Interlocked.Exchange(ref _pane, null)?.EndVisitHold();
     }
 
     /// <summary>
@@ -5763,11 +5814,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             if (hit.Zone == HintZone.Row && _tallyColumn >= 0 && x >= _tallyColumn && x < _tallyColumn + _tallyCells)
             {
                 hit = new HintHit(HintZone.Usage, "", _tallyColumn);   // the busy row's tally apart from the spinner (2026-10-13)
-            }
-
-            if (hit.Zone == HintZone.Row && _busyLabel is null && _hintTimersColumn >= 0 && x >= _hintTimersColumn && x < _hintTimersColumn + _hintTimersCells)
-            {
-                hit = new HintHit(HintZone.Timers, "", _hintTimersColumn);   // the standing row's timers (later still on 2026-10-13)
             }
 
             return true;
@@ -7662,7 +7708,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>The kinds pinned at the lower rule's left end, in their order (2026-11-27): the pictures' timer, then the queued count.</summary>
-    private static bool IsLowerRuleLeft(LowerRuleKind kind) => kind is LowerRuleKind.Pictures or LowerRuleKind.Queued;
+    private static bool IsLowerRuleLeft(LowerRuleKind kind) => kind is LowerRuleKind.Pictures or LowerRuleKind.Queued or LowerRuleKind.Timers;   // the timers after the queued count (2026-11-29)
 
     /// <summary><see cref="WriteLowerRule"/>'s row with no line break (2026-11-27), so <see cref="RedrawLowerRule"/> writes it in place.</summary>
     private void WriteLowerRuleRow(int width)
@@ -7799,6 +7845,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         LowerRuleKind.Extras => 8,
         LowerRuleKind.Queued => 9,
         LowerRuleKind.Processes => 10,
+        LowerRuleKind.Timers => 12,   // 2026-11-29: last of all, a ringing timer being the one item you must see
         _ => null,
     };
 
@@ -7826,7 +7873,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             int drop = -1;
             for (int i = 0; i < kept.Count; i++)
             {
-                if (LowerRuleDropRank(kept[i].Kind) is int rank && (kept.Count > 1 || kept[i].Kind is not (LowerRuleKind.Processes or LowerRuleKind.Queued or LowerRuleKind.Pictures)) && (drop < 0 || rank < LowerRuleDropRank(kept[drop].Kind)))
+                if (LowerRuleDropRank(kept[i].Kind) is int rank && (kept.Count > 1 || kept[i].Kind is not (LowerRuleKind.Processes or LowerRuleKind.Queued or LowerRuleKind.Pictures or LowerRuleKind.Timers)) && (drop < 0 || rank < LowerRuleDropRank(kept[drop].Kind)))
                 {
                     drop = i;
                 }
@@ -8172,8 +8219,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _markEnd = int.MaxValue;
             _hintPathColumn = -1;
             _hintPathCells = 0;
-            _hintTimersColumn = -1;
-            _hintTimersCells = 0;
             _usageColumn = -1;
             _usageCells = 0;
             _labelColumn = -1;
@@ -8229,8 +8274,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintStripColumn = 0;
             _hintPathColumn = -1;   // the working directory is the standing row's alone
             _hintPathCells = 0;
-            _hintTimersColumn = -1;
-            _hintTimersCells = 0;
             // The usage zone: the frame, the label and the tally after the prefix — when the fit kept them
             // whole. A tally the fit cut leaves the frame and whichever comes first — the label, or the tally
             // ahead of a trailing one.
@@ -8523,7 +8566,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,
         Text,
         Spinner,
-        Timers,   // 2026-10-13: laid out as text, its place kept for the double-click's zone
     }
 
     /// <summary>A part of the hint row before it is placed (2026-10-13): its text — the model's name, its <paramref name="Mark"/> apart until it is fitted.</summary>
@@ -8582,7 +8624,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 HintSlotKind.Model => model,
                 HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? ""),
                 HintSlotKind.Usage => new HintPart(HintPartKind.Usage, Spaced(slot.Text ?? "")),
-                HintSlotKind.Timers => new HintPart(HintPartKind.Timers, Spaced(slot.Text ?? "")),   // a text part with a zone of its own (2026-10-13)
                 _ => new HintPart(HintPartKind.Text, Spaced(slot.Text ?? "")),
             };
             (slot.Right ? right : left).Add(part);
@@ -8680,8 +8721,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         ApplyHintZones(laid, max);
         _hintPathColumn = -1;   // no button under a reply, as the tool bar's path
         _hintPathCells = 0;
-        _hintTimersColumn = -1;
-        _hintTimersCells = 0;
         _usageColumn = -1;
         _usageCells = 0;
         _labelColumn = -1;
@@ -8732,9 +8771,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         var path = laid.Find(HintPartKind.Path);
         _hintPathColumn = path is { Whole: true } pa ? pa.Column : -1;
         _hintPathCells = path is { Whole: true } ? (path.Value.Last ? Math.Max(path.Value.Cells, max - path.Value.Column) : path.Value.Cells) : 0;
-        var timers = laid.Find(HintPartKind.Timers);
-        _hintTimersColumn = timers is { Whole: true, Cells: > 0 } ti ? ti.Column : -1;
-        _hintTimersCells = timers is { Whole: true } ? timers.Value.Cells : 0;
     }
 
     /// <summary>

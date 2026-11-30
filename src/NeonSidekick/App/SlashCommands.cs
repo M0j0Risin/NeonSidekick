@@ -588,7 +588,7 @@ public static class SlashCommands
             new("/private", "a conversation that isn't saved"),
             new("/profile", "switch or manage profiles"),
             new(ProjectInit.ProjectInitText.Word, ProjectInit.ProjectInitText.HelpSummary),
-            new("/prompts", "saved prompts to send"),
+            new("/prompts", "prompts to send"),
             new(Favorites.FavoritesCommand.Word, "favorite pictures: sort, attach, view"),   // 2026-11-29
             new("/queue", "manage the queued messages"),
             new("/reasoning", "pick or set the reasoning effort"),
@@ -607,7 +607,7 @@ public static class SlashCommands
             new("/terminal", "open a terminal in a folder"),
             new("/theme", "switch, edit, export or delete themes"),   // delete since 2026-11-20; the summary kept short (DescriptionWidth)
             new(UI.MarkText.Word, UI.MarkText.HelpSummary),
-            new("/timer", "set, list and stop timers, stopwatches"),
+            new("/timer", "timers, stopwatches and timed prompts"),
             new("/toolbar", ToolbarItems.HelpSummary),
             new("/tools", "switch the model's tools on or off"),
             new("/tree", "show the working directory's tree"),

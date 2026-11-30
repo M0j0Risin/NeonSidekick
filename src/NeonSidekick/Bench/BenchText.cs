@@ -7,7 +7,7 @@ namespace NeonSidekick.Bench;
 /// The words for <c>/bench</c> (2026-09-28): the usage, the spinner, one line per finished test, the run's markdown table,
 /// the listing and the saved runs. Pure statics; the screen and the headless REPL say the same things.
 /// </summary>
-public static class BenchText
+public static partial class BenchText
 {
     /// <summary>The <c>--log</c> category of every <c>/bench</c> line, the runs' and the saved file's (2026-11-26, "Test" until then).</summary>
     public const string LogCategory = "Bench";
@@ -189,8 +189,9 @@ public static class BenchText
 
     /// <summary>
     /// The run's table, markdown: a bold heading row as the group changes (2026-11-27, the user's pick), then a row per test by its title
-    /// (verdict, time, prompt and output tokens, tok/s) — not indented: the pipe-table parser trims a cell's no-break spaces, so the
-    /// heading rows alone show the groups; then <see cref="ResultSummary"/>, a blank line and
+    /// (verdict, time, prompt and output tokens, tok/s) — not indented: the pipe-table parser trims a cell's no-break spaces; since
+    /// 2026-11-29 (the user's pick) each test hangs under its group with a tree glyph instead, <see cref="TreeMid"/> or the group's last
+    /// <see cref="TreeLast"/> (a test the catalog doesn't know has neither); then <see cref="ResultSummary"/>, a blank line and
     /// <see cref="RunFacts"/> against <paramref name="previous"/> (<see cref="BenchHistory.Previous(BenchRun)"/>) — the skips left out of the count.
     /// </summary>
     public static string Summary(BenchRun run, BenchRun? previous)
@@ -200,8 +201,9 @@ public static class BenchText
         md.Append("| Test | Verdict | Time | Prompt | Output | tok/s |\n");
         md.Append("|---|---|---:|---:|---:|---:|\n");
         BenchCategory? group = null;
-        foreach (var result in run.Results)
+        for (int i = 0; i < run.Results.Count; i++)
         {
+            var result = run.Results[i];
             var test = BenchCatalog.Find(result.Test);
             if (test is not null && test.Category != group)
             {
@@ -209,7 +211,8 @@ public static class BenchText
                 md.Append("| **").Append(GroupName(test.Category)).Append("** | | | | | |\n");
             }
 
-            string name = test?.Title ?? result.Test;
+            bool more = test is not null && i + 1 < run.Results.Count && BenchCatalog.Find(run.Results[i + 1].Test)?.Category == test.Category;
+            string name = test is null ? result.Test : (more ? TreeMid : TreeLast) + test.Title;
             bool skipped = result.Verdict == BenchVerdict.Skipped;
             md.Append("| ").Append(name)
                 .Append(" | ").Append(Mark(result.Verdict)).Append(' ').Append(Word(result.Verdict))
@@ -257,7 +260,8 @@ public static class BenchText
     public const string SamplingServerDefaults = "server defaults";
 
     /// <summary>
-    /// The run's facts under its result, a line each (2026-11-27): <c>Model</c> (the id as saved), <c>Reasoning</c>, <c>Sampling</c> and
+    /// The run's facts under its result, a line each (2026-11-27): <c>Model</c> (the id as saved), <c>Reasoning</c>, <c>Sampling</c>,
+    /// since 2026-11-29 (the user's picks) <c>Input</c> and <c>Output</c> (<see cref="InputValue"/>, <see cref="OutputValue"/>), and
     /// <c>Last run</c> (<see cref="ChangeLine"/> against <paramref name="previous"/>), the labels padded with no-break spaces so the
     /// values line up; a line whose value the run lacks is left out.
     /// </summary>
@@ -275,6 +279,16 @@ public static class BenchText
             lines.Add((SamplingLabel, sampling.Length > 0 ? sampling : SamplingServerDefaults));
         }
 
+        if (InputValue(run) is { } input)
+        {
+            lines.Add((InputLabel, input));
+        }
+
+        if (OutputValue(run) is { } output)
+        {
+            lines.Add((OutputLabel, output));
+        }
+
         if (previous is not null && ChangeLine(previous, run) is { } change)
         {
             lines.Add((LastRunLabel, change));
@@ -287,7 +301,7 @@ public static class BenchText
     /// <summary>
     /// What changed since <paramref name="previous"/> (2026-11-27): <c>2026-11-20: 8/9 · now passing: multihop · now failing: json</c>,
     /// or <c>· no change</c>. Only the tests both graded count (skips ignored), a fail or an error to a pass and back; null when they
-    /// share none.
+    /// share none. Since 2026-11-29 (the user's pick) <c> · speed +3%</c> follows when both runs timed a test (<see cref="SpeedChange"/>).
     /// </summary>
     public static string? ChangeLine(BenchRun previous, BenchRun run)
     {
@@ -336,6 +350,11 @@ public static class BenchText
         if (failing.Count > 0)
         {
             line.Append(" · now failing: ").Append(string.Join(", ", failing));
+        }
+
+        if (SpeedChange(previous, run) is { } speed)
+        {
+            line.Append(LevelSeparator).Append(SpeedWord).Append(' ').Append(speed);
         }
 
         return line.ToString();

@@ -45,31 +45,34 @@ From top to bottom:
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), and 🕶️ while the conversation is [private](#private-conversations).
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
-* **The lower rule** shows the pictures under way and the queued count at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── 📥 ⠋ 42% ── 🔌 1/3 ── 🎙️ 42% ── 🔈 ── 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
+* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
+  * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
-  * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`). A double-click ends it after the pass in progress (`· ending`).
+  * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click ends it after the pass in progress (`· ending`); another before then takes that back.
   * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up.
+  * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🔌, 🎙️, 🔈 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the background processes running.
-  * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits).
-  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥, the loop, 🧟, 📤, then ⚡ n; 🖼️ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
+  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|
 | 📦 | `/update` |
-| 🔁 | pauses the loop after the pass in progress (`/plan ralph` goes on); Esc stops it at once |
-| 🔎 | stops the audit after the pass in progress, the report kept for `/code-audit resume` |
-| ⟳ | ends the loop after the message or run in progress; Esc ends it at once |
+| 🔁 | pauses the loop after the pass in progress (`/plan ralph` goes on); again before then takes it back; Esc stops it at once |
+| 🔎 | stops the audit after the pass in progress, the report kept for `/code-audit resume`; again before then takes it back |
+| ⟳ | ends the loop after the message or run in progress; again before then takes it back; Esc ends it at once |
 | 📥 | pauses the download |
 | 🔌 / 🎙️ / 🔈 | cancels that setup |
 | 🖼️/🎨 | cancels the pictures; the reply goes on |
 | 🧠 | cancels the learning, like Ctrl+L |
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
 | 📷 | `/camera off` |
-| 📌 | `/favorites` |
+| 📌 | `/favorites unpin` (after a reply, if one is running) |
 | ⚡ n | `/process` |
 | 📤 n queued | `/queue` |
+| ⏰ | asks, then cancels them all (at the idle line) |
 * **A mark:** `/mark <color>` colors both rules for the conversation, kept with its session; `/mark default` takes it off.
 * **Five bars**, in *Toolbar order*: [hints](#the-hints-bar) (while there is a hint), [status](#the-status-bar), [toolbar](#the-toolbar), [performance](#the-performance-bar), [home](#the-home-bar).
 * **A short window** drops the home bar, then the performance bar, then the toolbar; the hints bar goes last.
@@ -149,8 +152,9 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
-| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt or Off (on a tool, its group) · Enter on a section, Tools, History or Thinking: its tab, the Tools tab, compact, its page · `-` collapses all |
-| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑 delete all deletes every saved run, asking |
+| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a skill with files, History or Off (on a tool, its group) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · on History's parts: compact, prune (Enter or Space), a turn rewinds · `-` collapses all |
+| `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
+| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -169,10 +173,11 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
-| `/prompts` | Enter sends (queued during a reply) · `d` to the draft line · `a` add · `s` save the draft · `e` edit (a long one in the draft editor) · `m` save as a [custom command](COMMANDS.md#custom-commands) · `r` or Del removes, `c` clears all (both ask) · Shift+↑/↓, Shift+Home/End move · type to filter |
+| `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser list` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
-| `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
+| `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | **Tools and safety** | |
+| `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
 | `/tools shell allowed` | Enter or Del removes (asks; a *This session* row is forgotten for the session) · `o` / `a` / `y` set *Shell command policy* off / ask / yolo (yolo asks; before typing a filter) · type to filter |
 | `/tools shell police` | `s` the forbidden strings |
 | *Shell police forbidden strings* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
@@ -198,12 +203,13 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `f` all, running, ended |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
-| `/skills` › a skill | Enter on a row: move (asks), copy (asks), convert to command (asks), clone as command (asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: clone as command (asks) |
-| `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` clear all (asks) |
+| `/skills` › new skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
+| `/skills` › a skill | Enter on a row: move (asks), copy (asks), convert or clone as a command (profile or global; asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: clone as command (asks) |
+| `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` or Shift+Del clears all (asks) |
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
 | `/commands` | ←/→ all, profile, global, then the Options tab · **new command…** asks a name and where, then opens the template · type to filter |
-| `/commands` › a command | Enter: use (to the draft line), move, copy, rename, edit, convert or clone as a skill, delete; changes ask · a Shadowed file: rename, edit, delete (a hidden global one: move) · a Skipped file: edit, delete |
+| `/commands` › a command | Enter: use (to the draft line), move, copy, rename, edit, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: rename, edit, delete (a hidden global one: move) · a Skipped file: edit, delete |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `r` rename · Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
 | Its add page (`i`) | Enter on the first row types new items · Enter on a past item adds it · `x` or Del forgets it · type to filter |
@@ -372,14 +378,14 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
-* **Left by default:** **Status** (🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Timers** (⏰ countdowns, ⏱️ stopwatches), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
+* **Left by default:** **Status** (🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
 * **Right by default:** **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.
 * **Narrow window:** the model's name and the path shrink, then go; then the right group gives way, then the left. The spinner goes last.
 * **Background setups** (MCP servers connecting, the voice models' first load) show 🔌, 🎙️ or 🔈 on [the lower rule](#the-screen); the input line stays yours.
-* **Leading the Status section:** 📝 in plan mode. Jobs (loops, downloads, setups, learning, the camera) and the queued count show on [the lower rule](#the-screen).
+* **Leading the Status section:** 📝 in plan mode. Jobs (loops, downloads, setups, learning, the camera), the queued count and the timers show on [the lower rule](#the-screen).
 * **An audit that ends on its own** prints its open findings as a table (most severe first, at most 40) and opens its done pane on **Keep report** ([Pane keys](#pane-keys), [Code audit](COMMANDS.md#code-audit)).
 
 | Double-click | Does |
@@ -388,7 +394,6 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 | the reasoning icon | `/reasoning` |
 | the working directory | `/cwd browse` |
 | the tokens or spinner | `/usage` |
-| the timers | asks, then cancels them all |
 | 👥 (after a botchat) | `/botchat --resume` |
 | blank space (a right-click too) | `/settings` |
 
@@ -745,7 +750,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 
 * **⏳ Queue:** the PC's waiting messages and the page's. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
 * A tap on the ⏳ lines over the message box opens the Queue tab.
-* **📣 Prompts:** a tap sends a saved prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
+* **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
 * **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/msgclear` does.
 * **💾 Memory:** ⇪ saves the message line as a memory, as `/memory remember` does. A tap on a memory edits it or turns it off or on. A memory for one folder is marked "this folder" or "another folder".
 * A 🗑️ and *Clear all* take two taps. The PC's hint row flashes what the page saved, edited or deleted.

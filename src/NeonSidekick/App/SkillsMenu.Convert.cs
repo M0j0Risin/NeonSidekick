@@ -97,12 +97,21 @@ internal sealed partial class SkillsMenu
             return false;
         }
 
-        var scope = SkillCommandConversion.CommandScopeOf(skill.Scope);
-        if (commandRoots.Hides(scope))
+        // Where the command goes (2026-11-30, the user's ask: no refusal for a global skill under Global commands off): the page with the skill's
+        // own scope first, none when only the profile is writable; a project skill's clone keeps the profile's commands with no page.
+        var start = SkillCommandConversion.CommandScopeOf(skill.Scope);
+        CustomCommandScope scope;
+        if (skill.Scope == SkillScope.Project)
         {
-            // A global skill makes a global command (2026-11-29): refused while Global commands is off, before the name is asked.
-            Sink.Error(ConvertText.GlobalCommandsOffError(skill.Name));
-            return false;
+            scope = start;
+        }
+        else if (await CustomCommandsMenu.AskScopeAsync(_pane, commandRoots, ConvertText.CommandWhereTitle(skill.Name), cancellationToken, start).ConfigureAwait(false) is { } picked)
+        {
+            scope = picked;
+        }
+        else
+        {
+            return false;   // Esc on the where page: nothing written, no notice
         }
 
         if (await CommandNameAsync(page, row, KebabName(skill.Name), commandRoots.Of(scope), scope, cancellationToken).ConfigureAwait(false) is not { } name)
@@ -130,6 +139,11 @@ internal sealed partial class SkillsMenu
         if (source.MayReadDifferently)
         {
             notes.Add(CustomCommandText.SavedMayReadDifferently);
+        }
+
+        if (convert && skill.Scope == SkillScope.Global && scope == CustomCommandScope.Profile)
+        {
+            notes.Add(ConvertText.NarrowerNote("command"));
         }
 
         // The way, decided once: the yes below is to this question. A link is never handed to the bin (only the link goes); a bin that can't take

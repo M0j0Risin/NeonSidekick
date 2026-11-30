@@ -315,7 +315,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            DiagnosticLog.Debug(Category, "Web UI: the saved prompts could not be read: " + e.Message);
+            DiagnosticLog.Debug(Category, "Web UI: the prompts could not be read: " + e.Message);
             prompts = [];
         }
 

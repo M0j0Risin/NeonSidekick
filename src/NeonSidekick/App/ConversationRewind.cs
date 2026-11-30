@@ -77,6 +77,26 @@ public static partial class ConversationRewind
     }
 
     /// <summary>
+    /// Every turn <paramref name="messages"/> holds as a span (2026-11-29, <c>/usage</c>' History › Turns): its start, its end (the next turn's
+    /// start or the end) and the <see cref="RewindTurn"/> <see cref="Turns"/> offers for it, null for a compact's summary turn. Pure.
+    /// </summary>
+    public static IReadOnlyList<(int Start, int End, RewindTurn? Turn)> Spans(IReadOnlyList<ChatMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var starts = Starts(messages);
+        var turns = Turns(messages);
+        var spans = new List<(int, int, RewindTurn?)>(starts.Count);
+        int next = 0;
+        for (int k = 0; k < starts.Count; k++)
+        {
+            int end = k + 1 < starts.Count ? starts[k + 1] : messages.Count;
+            spans.Add((starts[k], end, IsSummary(messages[starts[k]]) ? null : turns[next++]));
+        }
+
+        return spans;
+    }
+
+    /// <summary>
     /// The text of a turn's user message as the user typed it: its text parts in order. A mid-turn compact's progress note is
     /// left out, both the tagged part and the plain part a restored session has
     /// (<see cref="ConversationCompactor.TurnProgressPreamble"/>), and an <c>/undo</c> note ahead of the text (2026-10-28, <see cref="ConversationHistory.WithoutUndoNote"/>). A <c>/claude</c> exchange's <c>[to Claude] </c> tag becomes

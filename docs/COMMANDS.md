@@ -63,11 +63,11 @@ Elsewhere:
 | `/queue mode automatic\|manual\|off` | Sets *Queue mode*: queued messages go when the reply ends, wait for **➤ send**, or aren't kept. |
 | `/queue send` | Sends the next queued message now, as **➤ send** does: at the idle line while the queue is held or under *Queue mode* `manual`; under a reply only under `manual`, when it ends. |
 | `/queue cancel hold\|drain\|empty` | Sets *Queue cancel mode*: after a canceled reply, keep the queue, send the next, or drop them all. |
-| `/prompts` | Your saved prompts (per profile, never shown to the model): send one as if typed, put it on the draft line, or save it as a [custom command](#custom-commands). |
+| `/prompts` | Your prompts (per profile, never shown to the model): send one as if typed, put it on the draft line, or save it as a [custom command](#custom-commands). |
 | `/prompts <n>`, `/prompts save <text>`, `/prompts remove <n>` | Sends prompt *n* as if typed, saves the rest of the line (a pasted block too), or removes prompt *n*. |
 | `/prompts list [--clear]` | Prints the prompts, numbered; `--clear` removes them all after a yes. |
 | `/<name> [<words>]` | Sends one of your [custom commands](#custom-commands)' prompt, filled from the words. A built-in command's name always wins. |
-| `/commands` | Lists your custom commands, to use, move, copy, rename, edit, convert or clone as a skill, or delete; **new command…** starts one. |
+| `/commands` | Lists your custom commands, to use, move, copy, rename, edit, convert or clone as a skill, clone as a prompt, or delete; **new command…** starts one. |
 | `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
 | `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
 | `/sessions [<id>]` | Lists the stored sessions, or restores one with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. |
@@ -81,10 +81,11 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the replies' trend, the token table and records. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), each model across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage bench` | The Bench tab (`models` also works): each model in use (turns, sessions, tool calls, tool-call error and cancel rates, output, tok/s, from saved sessions), its latest `/bench` verdict per test, and the recent runs. Turns a command answered (`/cmd`, `/advisor`, `/claude`) are left out. |
-| `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only. |
+| `/usage models` | The Context tab at Models: each model's turns, sessions, tool calls, error and cancel rates, output and tok/s from saved sessions; turns a command answered left out. |
+| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test, the recent runs, and the session database's size, coverage and biggest sessions. |
+| `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
 ### Models and servers
@@ -111,7 +112,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | Command | What it does |
 |---|---|
 | `/profile [<name>]` | Switches profiles for this run: a picker (its top row adds one), or the one named. See [Profiles](#profiles). |
-| `/profile add\|delete <name>`, `/profile add <name> --fresh`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and saved prompts, or with `--fresh` from the default settings, copying nothing; deletes one, or renames one. |
+| `/profile add\|delete <name>`, `/profile add <name> --fresh`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts, or with `--fresh` from the default settings, copying nothing; deletes one, or renames one. |
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys and avatars (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory; a pull clears the conversation. |
 | `/profile push\|pull keys <name>` | Copies the six API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
@@ -119,7 +120,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
 | `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell allowed commands* or *Shell police forbidden strings*. |
-| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Keep message history* off), the memories or the saved prompts. |
+| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Keep message history* off), the memories or your prompts. |
 | `/profile push\|pull persona <name> [overwrite]`, `/profile push\|pull operata <name> [overwrite]`, `/profile push\|pull vocalia <name> [overwrite]` | Copies `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (the spoken-reply directive). |
 | `/profile push\|pull avatar user\|model <name>` | Copies the *User avatar* or the *Model avatar*. |
 | `/profile push\|pull mcp <name> [overwrite]` | Copies the profile's own MCP servers as written (env, headers, args, oauth), keeping the target's comments; `overwrite` replaces same-named ones. |
@@ -138,6 +139,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
+| `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. |
 | `/skills add <source> [--global\|--profile]` | Installs an [Agent Skill](https://agentskills.io) after a preview: search words, `owner/repo[/skill]`, a GitHub URL or a `.zip` URL. See [Installing skills](SETTINGS.md#installing-skills). |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
@@ -386,6 +388,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection writes* `update-only` only improves one. Needs *Agent skills* and *LLM offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
+| `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command). See *Timer command priority* and *Timer loop priority*. |
 
 ## Command details
 
@@ -550,7 +553,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 ### Loops
 
 * A delay waits after each reply (`/loop infinite 1m check the build`): one word (`30s`, `5m`, `1h30m`, never a bare number), up to 24 hours.
-* Esc or Ctrl+C stops the loop; a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen) ends it after the message or run in progress; a canceled or failed turn ends it.
+* Esc or Ctrl+C stops the loop; a double-click on ⟳ on the [lower rule](INTERFACE.md#the-screen) ends it after the message or run in progress (another takes that back); a canceled or failed turn ends it.
 * `/imagine …` and `/read …` run with no model in between (`/loop infinite 5s /imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
 * From the Web UI's page (with *Web UI commands* on), its Stop ends a loop; `/read` can't be looped there.
 
@@ -585,7 +588,8 @@ Style: $style
 ### Benchmark tests
 
 `/bench <id>` runs one of nine benchmark tests, each one request graded in code.
-A run ends with a table by group, the time it took, and what changed since the model's last run at the same reasoning level.
+A heading names the model, level, tests and window first.
+A run ends with a table by group, the time it took, the run's tokens and speed, what changed since the model's last run at the same level, and your recent runs.
 
 | Id | Test | Passes when |
 |---|---|---|
@@ -649,7 +653,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 ### Profiles
 
 * **Names:** 1 to 32 letters, digits, `-` or `_`, not starting with `-`, and not one of `/profile`'s words (`add`, `push`, `keys`…). One starting with `_` is temporary, off the picker. The default is `neon`.
-* **Files:** a folder per profile in the home's `profiles` folder: `profile.json`, `persona.md`, `operata.md` and `vocalia.md` at its top, the other settings files (memories, MCP servers, connections, saved prompts, videos, links) in `configs`.
+* **Files:** a folder per profile in the home's `profiles` folder: `profile.json`, `persona.md`, `operata.md` and `vocalia.md` at its top, the other settings files (memories, MCP servers, connections, prompts, videos, links) in `configs`.
 * **Starting:** every start opens `neon`; a switch lasts until the app closes. A desktop shortcut, `--profile <name>` or `NEONSIDEKICK_PROFILE` opens another for a launch; an unknown name exits with code 2.
 * **Reset** keeps the URLs, model, API keys, paths, *Web search method*, *Claude Code executable* and avatars unless `--all`; `neon` resets only while loaded. **Push and pull** ask first; the bare forms copy only `profile.json`.
 * **Changes made elsewhere** to the loaded `profile.json` (a push from another copy of the app, a hand edit) are taken within seconds, with a notice; a setting changed on both sides keeps this window's.

@@ -64,8 +64,10 @@ public class ConsistencyPassTests
             "Space = on/off · - = collapse all", "Enter = read · - = collapse all", "Enter = Tools tab · - = collapse all", "Enter = compact · - = collapse all",
             "Space = on/off · Enter = choose" }.Select(keys => InfoPane.StopsHint(keys)),
         InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › Automata › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
-        InfoPane.PlainHint(true, UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18)
+        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
+        InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
+        InfoPane.StopsHint(UsageText.BenchSessionStopKeysWithDeleteAll),   // a biggest session's stop (2026-11-29)
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
         NeonSidekick.ProjectInit.ProjectInitText.QuestionKeys, NeonSidekick.ProjectInit.ProjectInitText.NotesKeys, NeonSidekick.ProjectInit.ProjectInitText.FeedbackKeys,   // /project-init's questions, Write pane and Revise slot (2026-11-23)
         .. new[] { SettingsField.FileTools, SettingsField.ImageTools, SettingsField.PrintTools, SettingsField.ScreenTools, SettingsField.ObsidianTools, SettingsField.YouTubeTools }

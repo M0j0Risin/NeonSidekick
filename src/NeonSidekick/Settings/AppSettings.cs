@@ -1416,6 +1416,8 @@ public sealed class AppSettings : IDisposable
         WebUiToken = source.WebUiToken,
         TimerTools = source.TimerTools,
         TimerTone = source.TimerTone,
+        TimerCommandPriority = source.TimerCommandPriority,
+        TimerLoopPriority = source.TimerLoopPriority,
         ClockTools = source.ClockTools,
         HelpTools = source.HelpTools,
         FileDeletesToRecycleBin = source.FileDeletesToRecycleBin,

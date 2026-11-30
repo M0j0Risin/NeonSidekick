@@ -257,15 +257,21 @@ public static class UpdateText
     };
 
     /// <summary>The marker on the lower rule, or empty. An "is out" marker follows the current profile's setting; what's under way shows whatever the setting says.</summary>
-    public static string Marker(UpdateScreenState state, bool checkOn) => state switch
+    /// <remarks>
+    /// <paramref name="frame"/> (2026-11-30, the user's pick): the lower rule's spinner frame, put left of the glyph while the update works
+    /// (downloading, checking); the offer and the at-quit states wait, so they never take it.
+    /// </remarks>
+    public static string Marker(UpdateScreenState state, bool checkOn, string? frame = null) => state switch
     {
         UpdateScreenState.Offered o => checkOn ? $"{MarkerGlyph} {o.Version}" : "",
-        UpdateScreenState.Downloading d => string.Create(CultureInfo.InvariantCulture, $"{MarkerGlyph} {d.Version} {d.Percent}%"),
-        UpdateScreenState.Checking c => $"{MarkerGlyph} {c.Version} checking",
+        UpdateScreenState.Downloading d => string.Create(CultureInfo.InvariantCulture, $"{Framed(frame)}{MarkerGlyph} {d.Version} {d.Percent}%"),
+        UpdateScreenState.Checking c => $"{Framed(frame)}{MarkerGlyph} {c.Version} checking",
         UpdateScreenState.Ready r => $"{MarkerGlyph} {r.Version} at quit",
         UpdateScreenState.GoingBack b => $"{MarkerGlyph} back to {b.Target} at quit",
         _ => "",
     };
+
+    private static string Framed(string? frame) => string.IsNullOrEmpty(frame) ? "" : frame + " ";
 
     /// <summary>The check's User-Agent: names the app and its version, and nothing about the user.</summary>
     public static string UserAgent(string version) => App.SidekickApp.UserAgent(version);

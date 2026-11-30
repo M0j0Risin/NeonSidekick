@@ -160,18 +160,56 @@ public class UsageTextTests
 
         tally.AddLearning(Usage(3000, 120, 2, 0.5, 1), requests: 2);
 
-        Assert.Equal("2 requests · 3,120 tokens", UsageText.LearningValue(tally));
-        Assert.Equal("skill learning: 2 requests · 3,120 tokens", UsageText.Lines(tally)[^1]);
+        Assert.Equal("2 requests · 3,120 tokens (in the totals)", UsageText.LearningValue(tally));
+        Assert.Equal("skill learning: 2 requests · 3,120 tokens (in the totals)", UsageText.Lines(tally)[^1]);
         Assert.Contains(UsageText.Lines(tally), l => l.StartsWith("Tokens — this conversation · since launch (every request summed): 3,240 (3,100 in, 140 out, 3 requests)", StringComparison.Ordinal));
 
         string[] lines = Tab(tally);
-        // The Other runs section's row (2026-11-27; the launch section's until then), the tab's last.
-        Assert.Equal(Head(UsageText.OtherRunsHeading, width: 100), lines[^3]);
-        Assert.Equal("  " + UsageText.LearningLabel + new string(' ', SlashCommands.HelpColumnGap) + "2 requests · 3,120 tokens", lines.Last(l => l.Length > 0));
+        // The Side runs section's row (2026-11-29; Other runs from 2026-11-27, the launch section's until then), the tab's last.
+        Assert.Equal(Head(UsageText.SideRunsHeading, width: 100), lines[^3]);
+        Assert.Equal("  " + UsageText.LearningLabel + new string(' ', SlashCommands.HelpColumnGap) + "2 requests · 3,120 tokens (in the totals)", lines.Last(l => l.Length > 0));
 
         var one = new TokenTally();
         one.AddLearning(TokenUsage.Zero, requests: 1);
-        Assert.Equal("1 request · 0 tokens", UsageText.LearningValue(one));
+        Assert.Equal("1 request · 0 tokens (in the totals)", UsageText.LearningValue(one));
+    }
+
+    /// <summary>
+    /// Side runs names every side request (2026-11-29, the user's picks): the ones in the totals in order, each once counted, with the
+    /// note; then the apart rows, the advisors and the bots each with a row a run under their total.
+    /// </summary>
+    [Fact]
+    public void SideRuns_NameEverySideRequest_InOrder_AndEachAdvisorAndBot()
+    {
+        var tally = new TokenTally();
+        tally.BeginTurn();
+        tally.Add(Usage(100, 20, 1, 0.5, 1));
+        tally.EndTurn();
+        tally.AddReview(Usage(2000, 410, 1, 0.5, 1), SideRequest.CategorySuggestions);
+        tally.AddCompaction(Usage(9000, 860, 1, 0.5, 1));
+        tally.AddCompaction(null);   // a prune: no request
+        tally.AddReview(Usage(30000, 1200, 1, 0.5, 1), SideRequest.RalphReviewer);
+        tally.AddReview(Usage(1000, 200, 1, 0.5, 1), SideRequest.RalphReviewer);
+        tally.AddAdvisors(Usage(24000, 1300, 2, 0.5, 11), 2, "Coder", "qwen3.8-27b", "high");
+        tally.AddAdvisors(Usage(16000, 587, 1, 0.5, 1), 1, "critic", "gemma-4-31b", null);
+        tally.AddBots(Usage(500, 50, 1, 0.5, 1), 1, "neon", "qwen3.8-27b", "medium");
+        tally.AddBots(Usage(500, 50, 1, 0.5, 1), 1, "neon", "qwen3.8-27b", "medium");
+
+        var lines = UsageText.Lines(tally).ToList();
+        int at = lines.IndexOf("compaction: 1 request · 9,860 tokens (in the totals)");
+        Assert.True(at > 0, string.Join("\n", lines));
+        Assert.Equal("ralph reviewer: 2 requests · 32,400 tokens (in the totals)", lines[at + 1]);
+        Assert.Equal("category suggestions: 1 request · 2,410 tokens (in the totals)", lines[at + 2]);
+        Assert.StartsWith("botchat: 2 requests", lines[at + 3]);
+        Assert.Equal("  neon: qwen3.8-27b · medium · 2 requests · 1,000 in · 100 out · 50 tok/s", lines[at + 4]);
+        Assert.StartsWith("advisors: 3 requests", lines[at + 5]);
+        Assert.Equal("  Coder: qwen3.8-27b · high · 2 requests · 24,000 in · 1,300 out · 118 tok/s", lines[at + 6]);
+        Assert.Equal("  critic: gemma-4-31b · 1 request · 16,000 in · 587 out · 587 tok/s", lines[at + 7]);
+        Assert.DoesNotContain(lines, l => l.StartsWith("skill drafts", StringComparison.Ordinal));   // none counted
+
+        var sections = UsageText.Sections(tally, null).Sections;
+        Assert.Contains(sections.SelectMany(s => s.Rows), r => r.Label == UsageText.CompactionLabel);
+        Assert.Contains(sections.SelectMany(s => s.Rows), r => r.Label == UsageText.SubRowIndent + "Coder");
     }
 
     [Fact]

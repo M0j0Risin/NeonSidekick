@@ -83,6 +83,17 @@ public partial class ChatScreenTests
         Assert.Equal(expected, UpdateText.Marker(shown, checkOn));
     }
 
+    /// <summary>The spinner left of the marker while the update works (2026-11-30, the user's pick); the waiting states never take it.</summary>
+    [Fact]
+    public void TheMarker_TakesTheFrame_OnlyWhileDownloadingOrChecking()
+    {
+        Assert.Equal("⠋ 📦 0.6.0 42%", UpdateText.Marker(new UpdateScreenState.Downloading("0.6.0", 42), false, "⠋"));
+        Assert.Equal("⠋ 📦 0.6.0 checking", UpdateText.Marker(new UpdateScreenState.Checking("0.6.0"), false, "⠋"));
+        Assert.Equal("📦 0.6.0", UpdateText.Marker(new UpdateScreenState.Offered("0.6.0"), true, "⠋"));
+        Assert.Equal("📦 0.6.0 at quit", UpdateText.Marker(new UpdateScreenState.Ready("0.6.0"), false, "⠋"));
+        Assert.Equal("📦 back to 0.6.0 at quit", UpdateText.Marker(new UpdateScreenState.GoingBack("0.6.0"), false, "⠋"));
+    }
+
     // ---- at start
 
     [Fact]

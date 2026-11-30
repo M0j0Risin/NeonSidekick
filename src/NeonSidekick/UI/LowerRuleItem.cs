@@ -13,13 +13,13 @@ public enum LowerRuleKind
     /// </summary>
     Processes = 1,
 
-    /// <summary>The update's marker, <c>📦 0.5.9 at quit</c>: <c>/update</c>. Dropped first.</summary>
+    /// <summary>The update's marker, <c>📦 0.5.9 at quit</c> (<c>⠋ 📦 0.6.0 42%</c> while it downloads or checks, 2026-11-30): <c>/update</c>. Dropped first.</summary>
     Update = 2,
 
     /// <summary>The loop under way: 🔁 a Ralph loop, 🔎 a code audit, ⟳ a <c>/loop</c>; a double-click ends it after the pass in progress.</summary>
     Loop = 3,
 
-    /// <summary>An embedded model's download, <c>📥 ⠋ 42%</c>: a double-click cancels it.</summary>
+    /// <summary>An embedded model's download, <c>⠋ 📥 42%</c> (the spinner left of the glyph since 2026-11-30): a double-click cancels it.</summary>
     Download = 4,
 
     /// <summary>
@@ -28,16 +28,16 @@ public enum LowerRuleKind
     /// </summary>
     Pictures = 5,
 
-    /// <summary>The MCP servers connecting behind the line, <c>🔌 1/3</c> (the status bar's until 2026-11-25): a double-click cancels the wave.</summary>
+    /// <summary>The MCP servers connecting behind the line, <c>⠋ 🔌 1/3</c> (the status bar's until 2026-11-25; the spinner since 2026-11-30): a double-click cancels the wave.</summary>
     Mcp = 6,
 
-    /// <summary>Voice input setting up, <c>🎙️ 42%</c> (the status bar's until 2026-11-25): a double-click cancels it.</summary>
+    /// <summary>Voice input setting up, <c>⠋ 🎙️ 42%</c> (the status bar's until 2026-11-25; the spinner since 2026-11-30): a double-click cancels it.</summary>
     Voice = 7,
 
-    /// <summary>Speech output setting up, <c>🔈</c> (the status bar's until 2026-11-25): a double-click cancels it.</summary>
+    /// <summary>Speech output setting up, <c>⠋ 🔈</c> (the status bar's until 2026-11-25; the spinner since 2026-11-30): a double-click cancels it.</summary>
     Speech = 8,
 
-    /// <summary>A reflection running, <c>🧠</c> (the status bar's until 2026-11-25): a double-click cancels it, as Ctrl+L does.</summary>
+    /// <summary>A reflection running, <c>⠋ 🧠</c> (the status bar's until 2026-11-25; the spinner since 2026-11-30), the brain alone while its ask waits: a double-click cancels it, as Ctrl+L does.</summary>
     Learning = 9,
 
     /// <summary>A botchat's extra embedded servers idle, <c>🧟</c> (the status bar's until 2026-11-25): a double-click is <c>/botchat --kill</c>.</summary>
@@ -54,9 +54,16 @@ public enum LowerRuleKind
 
     /// <summary>
     /// The pinned favorites set (2026-11-29, the picture favorites plan, gap review G20), <c>📌 pets 12</c>: dropped before the camera (rank 1).
-    /// A double-click opens <c>/favorites</c>; it never unpins.
+    /// A double-click unpins it (<c>/favorites unpin</c>; 2026-11-30, the user's ask: it opened the pane until then), after a reply if one runs.
     /// </summary>
     Pinned = 13,
+
+    /// <summary>
+    /// The timers and stopwatches running, <c>⏰ pasta 07:12 · ⏱️ watch 27:50</c> (the Status bar's until 2026-11-29, the user's ask), ➤ before a
+    /// timer that sends a prompt: pinned left after the queued count, dropped last of all and only beside another item. A double-click at the
+    /// idle line asks, then cancels them all; under a reply it does nothing.
+    /// </summary>
+    Timers = 14,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

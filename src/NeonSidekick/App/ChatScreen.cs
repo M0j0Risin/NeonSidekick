@@ -270,8 +270,9 @@ public enum TimerActionKind
     Invalid,
 }
 
-/// <summary><see cref="Duration"/> is set for <see cref="TimerActionKind.Start"/>; <see cref="Name"/> for Start (may be empty: the default name), Stop and Stopwatch (2026-10-18; never empty: <see cref="Timers.TimerText.StopwatchName"/> without one).</summary>
-public readonly record struct TimerAction(TimerActionKind Kind, TimeSpan Duration, string Name);
+/// <summary><see cref="Duration"/> is set for <see cref="TimerActionKind.Start"/>; <see cref="Name"/> for Start (may be empty: the default name), Stop and Stopwatch (2026-10-18; never empty: <see cref="Timers.TimerText.StopwatchName"/> without one).
+/// <see cref="Prompt"/> (2026-11-29) is the text after a <c>--</c> token, trimmed (empty when nothing follows it), null without one.</summary>
+public readonly record struct TimerAction(TimerActionKind Kind, TimeSpan Duration, string Name, string? Prompt = null);
 
 /// <summary>What a <c>/cwd</c> argument asks for. Top-level like <see cref="TimerAction"/>, so the test project can pin the grammar.</summary>
 public enum CwdActionKind
@@ -598,7 +599,7 @@ internal sealed partial class ChatScreen
     public const string ForceWord = "force";
     public const string GitUsageError = "/gituser takes nothing or force.";
     public const string GitUserForceNote = "the same, replacing a [user] section already there";
-    public const string TimerUsageError = "/timer takes nothing (list), <duration> [name], stopwatch [name], stop <name> or stop all; a duration is 10m, 90s, 1h30m, or minutes as a number.";
+    public const string TimerUsageError = "/timer takes nothing (list), <duration> [name] [-- <prompt>], stopwatch [name], stop <name> or stop all; a duration is 10m, 90s, 1h30m, or minutes as a number.";
     public const string NoTimersNotice = "(" + NoticeGlyphs.Timer + "no timers)";
 
     /// <summary>The <c>/cwd</c> word that clears the setting back to the profile's own folder: the shell's home word, bare only (<c>~/x</c> is a path). <c>default</c> was a second word until 2026-09-16 (the user's call); it reads as a relative path now, which the save refuses.</summary>
@@ -1906,7 +1907,9 @@ internal sealed partial class ChatScreen
             // Convert and clone as a skill (2026-11-28, Item #14 of the /usage cleanup): the live roots, the records, and the two switches read at each act.
             // The trusted project skills' names ride the roots (2026-11-29, the review of 48472034's #50), read at each convert: a skill made of a
             // command can't take one's name and hide the repo's, as skill_editor refuses.
-            skillRoots: () => WithProjectNames(_skillRoots(), _catalog), records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills);
+            skillRoots: () => WithProjectNames(_skillRoots(), _catalog), records: _skillRecords, skillsOn: () => _effective().AgentSkills, externalSkills: () => _effective().ExternalSkills,
+            // Clone as prompt (2026-11-30, the user's ask): the profile's prompts, read at each act so a profile switch needs no rebuild.
+            prompts: SavedPromptsNow);
         _skillsMenu = new SkillsMenu(SkillsFacts, settings, _menu, _flow, _menuPane, _input, _openFile, name => SkillsMenu.UsageCaption(_skillRecords, _catalog.Find(name), _time.LocalTimeZone), _skillRecords, SkillVersions, RestoreSkill, ForgetSkillVersions,
             session: _session.History,   // the loaded sub-tab (2026-10-12): the one history the session keeps, watched while the pane is open
             // The repo's skills (2026-11-23): the trust question reads through the catalog, saves to the profile's store, and views in the info pane.
@@ -1914,7 +1917,11 @@ internal sealed partial class ChatScreen
             // A project skill's delete (2026-11-23, the user's ask): the screen's bin under File deletes to Recycle bin, read at each delete.
             bin: () => _effective().FileDeletesToRecycleBin ? _recycleBin : null,
             // Convert and clone as a command (2026-11-28, Item #14): the commands' folders, and the catalog read again after a write.
-            commandRoots: () => CustomCommandRoots.For(_settings), commandsChanged: CommandsChanged);
+            commandRoots: () => CustomCommandRoots.For(_settings), commandsChanged: CommandsChanged,
+            // new skill… (2026-11-30, Item #27): the roots with the trusted project names, the turn's own connected test (an idle-unloaded
+            // model counts: the draft reloads it), the draft's one-off request, and the external root's switch.
+            editorRoots: () => WithProjectNames(_skillRoots(), _catalog), draftReady: () => _session.Assistant is not null || _session.ShownUnloaded,
+            draft: DraftSkillAsync, externalSkills: () => _effective().ExternalSkills);
         // The /tools pane (2026-09-19): the tool list over the live facts, the Ask / Files / Web rows through the settings menu.
         _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane);
         // The /mcp pane (2026-09-20): the servers and their tools over the session's snapshot, the Options rows through the settings menu.
@@ -1983,17 +1990,18 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The standing hint under the input line: the timers while any run, then the <c>/read</c>
+    /// The standing hint under the input line: the <c>/read</c>
     /// reading's status (<see cref="SpeakReading.StatusLine"/>, 2026-09-17) while it is on the
     /// row, then the token tally (<see cref="UsageText.HintPart"/>) once something was counted —
     /// empty at a silent idle line — each after the one before with <see cref="HintJoin"/> between.
     /// The timers and the reading took the tally's place until 2026-10-13 (the user's ask: the tally
     /// shown whatever stands).
     /// The speech strip (<see cref="SpeechGlyphs"/>) is not part of it since 2026-09-15: it is the
-    /// pane's <see cref="ScreenPane.Strip"/>, drawn ahead of it in every state. Pinned.
+    /// pane's <see cref="ScreenPane.Strip"/>, drawn ahead of it in every state. The timers went to the lower rule on 2026-11-29
+    /// (the user's ask, <see cref="LowerRuleKind.Timers"/>), and their parameter with them. Pinned.
     /// </summary>
-    public static string HintLine(string? timers, string? usage = null, string? reading = null) =>
-        string.Join(HintJoin, new[] { timers, reading, usage }.Where(part => !string.IsNullOrEmpty(part)));
+    public static string HintLine(string? usage = null, string? reading = null) =>
+        string.Join(HintJoin, new[] { reading, usage }.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>Between the timers and the reading on the hint row. Pinned.</summary>
     public const string HintJoin = " · ";
@@ -3091,7 +3099,6 @@ internal sealed partial class ChatScreen
         string? keys = hintsBar || armed is not null ? null : KeysLead();
         // The address under the pointer (2026-11-01, clickable links and paths): after an armed prompt, ahead of the keys.
         string? link = hintsBar || armed is not null ? null : _pane.LinkHintNow;
-        string? timers = armed is null && on.Contains(StatusBarItems.Timers) ? TimerText.StatusLine(_timers.Snapshot()) : null;
         string? reading = armed is null && on.Contains(StatusBarItems.Reading) ? ReadingHintPart() : null;
         foreach (string id in sides.Left)
         {
@@ -3124,7 +3131,6 @@ internal sealed partial class ChatScreen
                 // An armed hint takes the text sections' place; the model and the working directory pinned right keep theirs (2026-10-13).
                 StatusBarItems.Model when armed is null || right => ScreenPane.HintSlot.Model,
                 StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it
-                StatusBarItems.Timers when !string.IsNullOrEmpty(timers) => ScreenPane.HintSlot.TimersOf(timers),   // its own zone since 2026-10-13: a double-click asks to cancel them all
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
                 StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : ""),
@@ -3364,7 +3370,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+M", mac ? "open the memory pane (in the app's windows; Ctrl+Alt+A in the terminal)" : "open the memory pane", "/memory"));
         rows.Add(new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"));
         rows.Add(new("Ctrl+Alt+O", "open the shell police setting", ToolsText.ShellSubLine(ToolsText.ShellPoliceWord)));
-        rows.Add(new("Ctrl+Alt+P", "open the saved prompts pane", PromptsCommand.Word));   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
+        rows.Add(new("Ctrl+Alt+P", "open the prompts pane", PromptsCommand.Word));   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
         rows.Add(new("Ctrl+Alt+Q", "clear the message queue", "/queue clear"));
         rows.Add(new("Ctrl+Alt+S", "open the skills pane", "/skills"));
         rows.Add(new("Ctrl+Alt+T", "open the allowed commands list", ToolsText.ShellSubLine(ToolsText.ShellAllowedWord)));   // 2026-10-18 (Ctrl+Alt+L until then)
@@ -3537,26 +3543,36 @@ internal sealed partial class ChatScreen
             },
             // The model scorecard (2026-11-21, feature idea #7): one grouped query when the tab is built, at the width of that build; the Bench tab
             // since 2026-11-27, with /bench's saved runs beside it; second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask).
-            // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑 delete all.
+            // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑️ delete all.
             new(UsageText.BenchTabTitle, UsageBenchTab)
             {
                 Stops = () => _benchLayout?.Stops ?? [],
                 StopKey = (stop, key) => UsageBenchStopKeyAsync(stop, key, reply),
                 InitialStop = UsageBenchInitialStop,
-                StopKeys = _ => UsageText.BenchStopKeys,
+                StopKeys = UsageBenchStopKeys,
                 Button = UsageBenchDeleteAllButton(reply),
             },
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
             // keep their indices (Prompt 2 …), so every caller's index stays.
             InfoTab.Group(UsageText.AutomataTabTitle,
             [
-                new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts())),
+                // Rendered as Markdown, the exact text on the s toggle (2026-11-29, the user's pick).
+                new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts()))
+                {
+                    Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
+                        () => SystemPromptSummary.PromptTab(SystemPromptFacts(), source: true)),
+                },
                 new(SystemPromptSummary.ToolsTabTitle, () => SystemPromptSummary.ToolsTab(ToolGroups(), _effective().LlmOfferTools)),
                 new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
                 // What memory sends and costs, read-only (2026-11-28, Item #9 of the /usage cleanup): /memory manages them.
                 new(SystemPromptSummary.MemoryTabTitle, () => SystemPromptSummary.MemoryTab(MemoryTabFacts(), UsageBodyWidth())) { HintPart = UsageText.MemoryManageHint },
                 // The working folder's notes file, read-only (2026-11-28, Item #18 of the /usage cleanup): /project-init drafts one.
-                new(SystemPromptSummary.ProjectTabTitle, () => SystemPromptSummary.ProjectTab(ProjectTabFacts())) { HintPart = UsageText.ProjectHint },
+                new(SystemPromptSummary.ProjectTabTitle, () => SystemPromptSummary.ProjectTab(ProjectTabFacts()))
+                {
+                    HintPart = UsageText.ProjectHint,
+                    Toggle = new UI.InfoToggle(UsageText.SourceToggleTitle, UsageText.SourceToggleKey, UsageText.SourceToggleWord,
+                        () => SystemPromptSummary.ProjectTab(ProjectTabFacts(), source: true)),
+                },
             ]),
         ];
     }
@@ -3572,11 +3588,13 @@ internal sealed partial class ChatScreen
     /// <para>Since 2026-11-27 the Context tab is the first and <c>/usage</c> and <c>/usage context</c> both open it: <paramref name="contextOnly"/>
     /// (the typed <c>context</c>) prints the breakdown alone without the pane, where a bare <c>/usage</c> prints the breakdown, the trend, the
     /// scopes and the records. The pane ignores it.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false)
+    /// <para>Since 2026-11-29 <paramref name="models"/> (the typed <c>models</c>) opens the pane at the Models rule, and without it prints the
+    /// Models lines alone.</para>
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false, bool models = false)
     {
         if (_pane.Enabled)
         {
-            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken).ConfigureAwait(false);
+            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken, models ? UsageText.ModelsScrollTo : null).ConfigureAwait(false);
             return;
         }
 
@@ -3589,7 +3607,8 @@ internal sealed partial class ChatScreen
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
             UsageText.MemoryTabIndex => SystemPromptSummary.MemoryLines(MemoryTabFacts()),
             UsageText.ProjectTabIndex => SystemPromptSummary.ProjectLines(ProjectTabFacts()),
-            UsageText.BenchTabIndex => UsageText.BenchLines(_sessions.ModelStats(), BenchRuns(), BenchCurrent(), _effective().SessionLogging, UsageBodyWidth(), _private.IsPrivate),
+            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageDatabaseStats()),
+            _ when models => UsageModelsLines(),
             _ when contextOnly => UsageText.ContextLines(ContextFacts()),
             _ => UsageLinesInOrder(),
         };
@@ -5680,7 +5699,8 @@ internal sealed partial class ChatScreen
         Func<string, MentionResult>? VideoFiles = null, Func<IReadOnlyList<string>>? SettingsZips = null,
         Func<IReadOnlyList<CompletionItem>>? CustomThemes = null, Func<IReadOnlyList<CompletionItem>>? AdvisorTemplates = null,
         bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null, Func<IReadOnlyList<Bench.BenchRun>>? BenchRuns = null,
-        bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null);
+        bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null,
+        Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false);
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -5804,7 +5824,7 @@ internal sealed partial class ChatScreen
         ProfileSection.Commands => "allowed commands",
         ProfileSection.History => "message history",
         ProfileSection.Memory => "memory",
-        ProfileSection.SavedPrompts => "saved prompts",
+        ProfileSection.SavedPrompts => "prompts",
         ProfileSection.PoliceStrings => "forbidden strings",
         ProfileSection.AvatarUser => "user avatar",
         ProfileSection.AvatarModel => "model avatar",
@@ -6080,6 +6100,7 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(
                 [
                     new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
+                    new CompletionItem(UsageText.ModelsWord, UsageText.ModelsWordNote),   // 2026-11-29: Context at its Models section
                     new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
                     new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
@@ -6216,6 +6237,20 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Timer:
             {
+                // A timer's prompt that is a command (2026-11-29): after ` -- /` the commands the bare / lists, the head kept.
+                if (TimerPromptSeparatorAt(argText) is var sep and >= 0
+                    && argText[(sep + TimerText.PromptSeparator.Length)..].TrimStart() is { } promptPart
+                    && promptPart.StartsWith('/') && !promptPart.Contains(' '))
+                {
+                    if (sources.Commands is not { } commands)
+                    {
+                        return [];
+                    }
+
+                    string head = argText[..^promptPart.Length];
+                    return MentionCompleter.Matches(commands().Select(item => new CompletionItem(head + item.Text, item.Note)).ToList(), argText);
+                }
+
                 if (argText.StartsWith("stop ", StringComparison.OrdinalIgnoreCase))
                 {
                     var stops = new List<CompletionItem> { new("stop all", TimerStopAllNote) };
@@ -6353,8 +6388,17 @@ internal sealed partial class ChatScreen
                     ], argText);
                 }
 
-                // revert went to the Skills pane on 2026-10-04 (the user's call): add and purge are left.
-                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(SkillInstallText.AddWord, SkillInstallText.AddNote), new(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], argText);
+                // new (2026-11-30, Item #27): its name is free, then --global while the profile reads the global root (/commands new's shape).
+                if (argText.StartsWith(SkillsText.NewWord + " ", StringComparison.OrdinalIgnoreCase))
+                {
+                    var words = argText.Split(' ');
+                    return !sources.GlobalSkillsOff && words.Length == 3 && words[1].Length > 0
+                        ? MentionCompleter.Matches([new CompletionItem(words[0] + " " + words[1] + " " + SkillsText.GlobalSwitch, SkillsText.GlobalSwitchNote)], argText)
+                        : [];
+                }
+
+                // revert went to the Skills pane on 2026-10-04 (the user's call): add, new and purge are left.
+                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(SkillInstallText.AddWord, SkillInstallText.AddNote), new(SkillsText.NewWord, SkillsText.NewWordNote), new(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], argText);
 
             case SlashCommand.HomeAssistant:
                 // The verbs, then the rooms, names, scenes and TV words of the last snapshot (2026-09-28).
@@ -7031,7 +7075,9 @@ internal sealed partial class ChatScreen
             VideoFiles: prefix => _files.Complete(prefix, VideoFile.IsVideoPath),   // /video's paths (2026-11-12), folders kept
             SettingsZips: SettingsZipChoices,   // /settings import's zips in Downloads (2026-11-13)
             GlobalCommandsOff: !CustomCommandRoots.For(_settings).GlobalOn,   // /commands new|save without --global while the switch is off (2026-11-29)
-            BenchRuns: BenchCompletionRuns);   // /bench forget's models and levels (2026-11-28), read once a change (2026-11-29, #65)
+            GlobalSkillsOff: !_skillRoots().GlobalOn,   // /skills new without --global while Global skills is off (2026-11-30, Item #27)
+            BenchRuns: BenchCompletionRuns,   // /bench forget's models and levels (2026-11-28), read once a change (2026-11-29, #65)
+            Commands: CommandChoices);   // /timer … -- /<command> (2026-11-29): the bare / list's commands
         return ArgumentPaths(command, argText, sources) is { } paths
             ? new ArgumentList([], paths.Paths, paths.Truncated)
             : new ArgumentList(ArgumentItems(command, argText, sources));
@@ -10477,11 +10523,54 @@ internal sealed partial class ChatScreen
     /// (<c>10m cooking</c>, <c>1h 30m tea</c>, <c>5 min</c>, <c>10 eggs</c> = ten minutes); anything
     /// else ⇒ invalid. The name is not validated here (the board says why it is refused). Since 2026-10-18 a first token
     /// <c>stopwatch</c> (any case) ⇒ a stopwatch, the rest its name (<see cref="TimerText.StopwatchName"/> for none); the duration
-    /// scan never takes it, so <c>5m stopwatch</c> is still a countdown named that.
+    /// scan never takes it, so <c>5m stopwatch</c> is still a countdown named that. Since 2026-11-29 (the user's ask) the first whole
+    /// <c>--</c> token ends the name: the raw rest of the line, trimmed, is the prompt (its inner spacing kept); <c>a--b</c> is a name, and the
+    /// <c>stop</c> forms ignore it. The parser stays permissive: <c>stopwatch -- x</c> and an empty prompt parse, <see cref="HandleTimer"/> refuses them.
     /// </summary>
     public static TimerAction ParseTimerArgs(string args)
     {
-        var tokens = (args ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        args ??= "";
+        string? prompt = null;
+        if (!FirstToken(args).Equals("stop", StringComparison.OrdinalIgnoreCase) && TimerPromptSeparatorAt(args) is var at and >= 0)
+        {
+            prompt = args[(at + TimerText.PromptSeparator.Length)..].Trim();
+            args = args[..at];
+        }
+
+        var action = ParseTimerHead(args);
+        return prompt is null ? action
+            : action.Kind is TimerActionKind.Start or TimerActionKind.Stopwatch ? action with { Prompt = prompt }
+            : new(TimerActionKind.Invalid, TimeSpan.Zero, "");   // a prompt with no duration (-- x)
+    }
+
+    /// <summary>The first white-space-separated token of <paramref name="text"/>, or empty.</summary>
+    private static string FirstToken(string text)
+    {
+        var tokens = text.Split(new[] { ' ', '\t' }, 2, StringSplitOptions.RemoveEmptyEntries);
+        return tokens.Length == 0 ? "" : tokens[0];
+    }
+
+    /// <summary>Where the first whole <c>--</c> token starts in <paramref name="text"/> (bounded by white space or the ends), or -1.</summary>
+    private static int TimerPromptSeparatorAt(string text)
+    {
+        string sep = TimerText.PromptSeparator;
+        for (int i = text.IndexOf(sep, StringComparison.Ordinal); i >= 0; i = text.IndexOf(sep, i + 1, StringComparison.Ordinal))
+        {
+            bool before = i == 0 || char.IsWhiteSpace(text[i - 1]);
+            bool after = i + sep.Length == text.Length || char.IsWhiteSpace(text[i + sep.Length]);
+            if (before && after)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The grammar before any prompt: list, stop, stop all, stopwatch, a start, or invalid.</summary>
+    private static TimerAction ParseTimerHead(string args)
+    {
+        var tokens = args.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Length == 0)
         {
             return new(TimerActionKind.List, TimeSpan.Zero, "");
@@ -10544,7 +10633,20 @@ internal sealed partial class ChatScreen
                 break;
 
             case TimerActionKind.Start:
-                var result = _timers.Start(action.Name.Length > 0 ? action.Name : TimerText.DefaultName(action.Duration), action.Duration);
+                TimerPrompt? prompt = null;
+                if (action.Prompt is { } promptText)
+                {
+                    // A timed prompt (2026-11-29): refused now, not when it ends, when it couldn't run.
+                    if (TimerPromptRefusal(promptText) is { } refused)
+                    {
+                        _transcript.Error(refused);
+                        break;
+                    }
+
+                    prompt = NewTimerPrompt(promptText);
+                }
+
+                var result = _timers.Start(action.Name.Length > 0 ? action.Name : TimerText.DefaultName(action.Duration), action.Duration, prompt);
                 string sentence = StartTimerTool.Describe(result);
                 if (result.Outcome == TimerStartOutcome.Started)
                 {
@@ -10574,6 +10676,12 @@ internal sealed partial class ChatScreen
                 break;
 
             case TimerActionKind.Stopwatch:
+                if (action.Prompt is not null)
+                {
+                    _transcript.Error(TimerText.StopwatchNoPrompt);   // it never ends (2026-11-29)
+                    break;
+                }
+
                 if (_timers.TryFind(action.Name, out var running))
                 {
                     if (running.Stopwatch)
@@ -10786,10 +10894,15 @@ internal sealed partial class ChatScreen
         var replies = _session.Usage.Replies;
         string? model = TurnModel();
         return UsageText.ContextLines(ContextFacts())
+            .Concat(UsageModelsLines())   // the Models section after the breakdown (2026-11-29, the pane's order)
             .Concat(UsageText.TrendLines(replies))
             .Concat(UsageText.Lines(_session.Usage))
             .Concat(UsageText.RecordLines(replies, _sessions.ModelBests(model), model));
     }
+
+    /// <summary>The Models section's plain lines (2026-11-29), at the transcript's width.</summary>
+    private IEnumerable<string> UsageModelsLines() =>
+        UsageText.ModelsLines(_sessions.ModelStats(), _effective().SessionLogging, UsageLineWidth(), _private.IsPrivate);
 
     /// <summary>The Context tab's line width (2026-11-27): the pane's inside, its lines carrying their own indent.</summary>
     private int UsageLineWidth() => Math.Max(1, _pane.Profile.Width - 2);
@@ -12610,7 +12723,7 @@ internal sealed partial class ChatScreen
         ("allowed", ProfileSection.Commands, "Shell allowed commands, added (or replaced with overwrite)"),
         ("history", ProfileSection.History, "the message history, added (or replaced with overwrite)"),
         ("memory", ProfileSection.Memory, "the memories, added (or replaced with overwrite)"),   // 2026-10-13, /memory copy's
-        ("prompts", ProfileSection.SavedPrompts, "the saved prompts, added (or replaced with overwrite)"),   // 2026-10-13, /prompts' list
+        ("prompts", ProfileSection.SavedPrompts, "your prompts (/prompts), added (or replaced with overwrite)"),   // 2026-10-13, /prompts' list
         // 2026-10-25 (the user's ask): the profile's other files and lists.
         ("mcp", ProfileSection.Mcp, "the profile's own MCP servers, added (same-named ones replaced with overwrite)"),
         ("links", ProfileSection.Links, "the Browser window's saved links, added (or replaced with overwrite)"),
@@ -13034,6 +13147,7 @@ internal sealed partial class ChatScreen
                     return 0;
                 }
 
+                TakeUnpinOnIdle();   // 📌 double-clicked under the reply (2026-11-30), before the pending lines
                 if (TakeOffPane() is { Line: { } offPane } offPaneHit)
                 {
                     // A pane opened outside the dispatch (the startup's server picker, a job's, the read's own) that a command
@@ -13274,10 +13388,6 @@ internal sealed partial class ChatScreen
                         {
                             await HandleSwitchAsync(glyphSwitch.Command, glyphSwitch.Off, midTurn: false, cancellationToken).ConfigureAwait(false);
                         }
-                        else if (hint.Hit.Zone == ScreenPane.HintZone.Timers)
-                        {
-                            await CancelAllTimersAsync(cancellationToken).ConfigureAwait(false);
-                        }
                         else
                         {
                             string hintLine = hint.Hit.Zone switch
@@ -13366,7 +13476,11 @@ internal sealed partial class ChatScreen
                         // in-place click leaves the reply still read out.
                         _timers.Acknowledge();
                         DisarmExit();
-                        if (LowerRuleClick(ruleItem.Kind) is { } ruleWord)
+                        if (ruleItem.Kind == LowerRuleKind.Timers)
+                        {
+                            await CancelAllTimersAsync(cancellationToken).ConfigureAwait(false);   // the Status bar's double-click until 2026-11-29
+                        }
+                        else if (LowerRuleClick(ruleItem.Kind) is { } ruleWord)
                         {
                             await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only (2026-11-13)
                             if (await HandleAsync(ruleWord, [], cancellationToken).ConfigureAwait(false))
@@ -13753,15 +13867,26 @@ internal sealed partial class ChatScreen
     private void PrintAlerts()
     {
         bool rang = false;
+        var prompts = new List<TimerAlert>();
         while (_timers.TryTakeAlert(out var alert))
         {
             _transcript.Alert(TimerText.AlertLine(alert));
             rang = true;
+            if (alert.Prompt is not null)
+            {
+                prompts.Add(alert);
+            }
         }
 
         if (rang && TimerTones.Normalize(_effective().TimerTone) is var tone && tone != TimerTones.Silent)
         {
             _ = _tones.PlayAsync(tone, CancellationToken.None);
+        }
+
+        // A timer's prompt (2026-11-29) fired under the reply: it waits for the reply's end (the idle line, or the queue).
+        foreach (var alert in prompts)
+        {
+            FireTimerPrompt(alert, midReply: true);
         }
 
         PrintProcessAlerts();
@@ -13808,16 +13933,34 @@ internal sealed partial class ChatScreen
         // The /cmd --bg runs that ended, here alone: their pairs join the history between turns (2026-10-11).
         ReportCmdRuns();
         var sentences = new List<string>();
+        var prompts = new List<TimerAlert>();
+        bool rang = false;
         while (_timers.TryTakeAlert(out var alert))
         {
             _transcript.Alert(TimerText.AlertLine(alert));
+            rang = true;
+            if (alert.Prompt is not null)
+            {
+                // Not spoken (2026-11-29): the prompt's line stops the spoken tail at once; the reply speaks instead.
+                prompts.Add(alert);
+                continue;
+            }
+
             sentences.Add(TimerText.AlertSpeech(alert));
         }
 
-        if (sentences.Count > 0 && TimerTones.Normalize(_effective().TimerTone) is var tone && tone != TimerTones.Silent)
+        if (rang && TimerTones.Normalize(_effective().TimerTone) is var tone && tone != TimerTones.Silent)
         {
             await _tones.PlayAsync(tone, cancellationToken).ConfigureAwait(false);
         }
+
+        // The timers' prompts (2026-11-29), after the tone and before speech can return early: fired, then the ones a run held released.
+        foreach (var alert in prompts)
+        {
+            FireTimerPrompt(alert, midReply: false);
+        }
+
+        ReleaseHeldTimerPrompts();
 
         if (sentences.Count == 0 || !(_effective().TtsOutput && _speech.IsReady))
         {
@@ -13846,7 +13989,9 @@ internal sealed partial class ChatScreen
     /// notice when asked and a log line when automatic (it would otherwise repeat on every
     /// message). A cancelled or failed compact leaves the history as it was.
     /// </summary>
-    private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken)
+    /// <param name="mode">The way to compact (2026-11-29, Item #31: <c>/usage</c>' prune rows pass <see cref="CompactMode.Prune"/>); null
+    /// reads *LLM compact mode*.</param>
+    private async Task CompactAsync(string? focus, int? autoPercent, CancellationToken cancellationToken, CompactMode? mode = null)
     {
         if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false) || _session.Assistant is not { } assistant)
         {
@@ -13854,7 +13999,7 @@ internal sealed partial class ChatScreen
         }
 
         var effective = _effective();
-        var mode = CompactType.Resolve(effective);
+        var compactMode = mode ?? CompactType.Resolve(effective);
         using var compactCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(compactCts);
@@ -13867,7 +14012,7 @@ internal sealed partial class ChatScreen
         try
         {
             result = await _transcript.WithSpinnerAsync(CompactionText.CompactingLabel,
-                () => ConversationCompactor.RunAsync(assistant, _session.Usage, mode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective))).ConfigureAwait(false);
+                () => ConversationCompactor.RunAsync(assistant, _session.Usage, compactMode, effective.LlmCompactKeepRecent, focus, compactCts.Token, pruneRecent: autoPercent is not null, protectSkills: SkillCompactMode.Resolve(effective))).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (compactCts.IsCancellationRequested)
         {
@@ -16230,7 +16375,8 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
-                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args)).ConfigureAwait(false);
+                await ShowUsageAsync(usageTab, cancellationToken, contextOnly: UsageText.IsContextWord(args), automata: UsageText.IsAutomataWord(args),
+                    models: UsageText.IsModelsWord(args)).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Usage:
@@ -17484,6 +17630,10 @@ internal sealed partial class ChatScreen
     /// <summary>The bot whose turn is running (2026-09-27): whose a <c>generate_image</c> picture is. Set and cleared with <see cref="_botTurnRunning"/>.</summary>
     private string? _botSpeaker;
 
+    // The bot's model and reasoning word for Side runs (2026-11-29), set before its picture and its turn, cleared with _botSpeaker.
+    private string? _botRunModel;
+    private string? _botRunLevel;
+
     /// <summary>A picture into <see cref="_botPictureLog"/>, numbered on (2026-09-27); nothing outside a chat.</summary>
     private void LogBotPicture(string owner, bool drawn, IReadOnlyList<ImageAttachment> images)
     {
@@ -17863,6 +18013,9 @@ internal sealed partial class ChatScreen
                 // camera_capture, screen_capture and image_edit pictures reach the transcript (and generate_image's the strip and the
                 // picture log) as ever, but not its model — a text-only server would fail the turn.
                 assistant.ToolPicturesUnseen = BotChat.UnseenToolPictures(sees);   // spared by the guard too (2026-11-21)
+                // Side runs names each bot's run (2026-11-29, the user's ask): its model and level, read once before its picture and its turn.
+                _botRunModel = (links.Count > 0 ? links[next]?.Endpoint.ModelId : null) ?? _session.Endpoint?.ModelId;
+                _botRunLevel = Bench.BenchText.ReasoningWord(assistant.Reasoning);
 
                 DiagnosticLog.Info(AppCategory, BotChat.TurnLogLine(replies + 1, bot.Name));
                 int turnId = ladder.BeginBot();
@@ -18411,7 +18564,7 @@ internal sealed partial class ChatScreen
         {
             try
             {
-                return await WriteBotPicturePromptAsync(assistant, request, skillTool, loaded, BotWriterSpent, token).ConfigureAwait(false);
+                return await WriteBotPicturePromptAsync(assistant, request, skillTool, loaded, usage => BotWriterSpent(usage, bot.Name), token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -18521,12 +18674,15 @@ internal sealed partial class ChatScreen
         return CalledPrompt(last) ?? last.AfterWritten ?? last.Text;
     }
 
-    /// <summary>A picture writer's request (2026-10-10): the bots' bucket on <c>/usage</c>, as their replies' are; a request with no report counts nothing.</summary>
-    private void BotWriterSpent(TokenUsage? usage)
+    /// <summary>
+    /// A picture writer's request (2026-10-10): the bots' bucket on <c>/usage</c>, as their replies' are; a request with no report counts nothing.
+    /// Under the bot whose picture it wrote, at its turn's model and level (2026-11-29: one Side runs row a bot).
+    /// </summary>
+    private void BotWriterSpent(TokenUsage? usage, string bot)
     {
         if (usage is { } reported)
         {
-            _session.Usage.AddBots(reported, 1);
+            _session.Usage.AddBots(reported, 1, bot, _botRunModel, _botRunLevel);
         }
     }
 
@@ -19892,6 +20048,8 @@ internal sealed partial class ChatScreen
 
             _botTurnRunning = false;
             _botSpeaker = null;
+            _botRunModel = null;
+            _botRunLevel = null;
             if (!cancelled && !failed && !sawError && bot is null)
             {
                 _session.Usage.EndTurn();
@@ -20827,7 +20985,7 @@ internal sealed partial class ChatScreen
                 break;
             case TurnEvent.Usage usage:
                 // A bot's request (2026-10-10): its own bucket on /usage, apart from this chat's figures, and its session row's.
-                _session.Usage.AddBots(usage.Tokens, 1);
+                _session.Usage.AddBots(usage.Tokens, 1, _botSpeaker, _botRunModel, _botRunLevel);
                 _botTurnUsage += usage.Tokens;
                 break;
             case TurnEvent.Compacted compacted when !_botTurnRunning:

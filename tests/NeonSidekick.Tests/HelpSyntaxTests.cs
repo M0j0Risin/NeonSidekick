@@ -82,7 +82,7 @@ public class HelpSyntaxTests
     {
         Assert.Empty(HelpSyntax.Forms("/clear"));   // its one form is the bare word: the description says it all
         Assert.Empty(HelpSyntax.Forms("/nosuch"));
-        Assert.Equal(["/timer [<duration> [<name>]]", "/timer stopwatch [<name>]", "/timer stop <name>|all"], HelpSyntax.Forms("/timer"));
+        Assert.Equal(["/timer [<duration> [<name>]]", "/timer <duration> [<name>] -- <prompt>", "/timer stopwatch [<name>]", "/timer stop <name>|all"], HelpSyntax.Forms("/timer"));   // the timed prompt since 2026-11-29
         Assert.Equal(["/settings", "/settings <words>", "/settings changed", "/settings export [<path>]", "/settings import [<zip>]"], HelpSyntax.Forms("/settings"));   // a bare form among others stays
         Assert.Contains("/memory remember [--here] <text>", HelpSyntax.Forms("/memory"));   // /remember <text> until 2026-11-20; --here since 2026-11-21
         Assert.Empty(HelpSyntax.Forms("/remember"));

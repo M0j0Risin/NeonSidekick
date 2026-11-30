@@ -21,14 +21,18 @@ public sealed class ReplyBlock : IRenderable
 
     private readonly IMarkdownParser _parser;
     private readonly Func<string, string?>? _resolvePath;
+    private readonly Func<string, Style?>? _cellMark;
     private MarkdownDocument? _document;
     private MarkdownView? _view;
     private IRenderable? _content;
 
     /// <param name="resolvePath">An inline code span's path resolver (2026-11-01, clickable paths; <see cref="MarkdownView"/>'s), null for none.</param>
-    public ReplyBlock(string text, bool glyph, IMarkdownParser? parser = null, int codeKeep = 0, string? glyphText = null, Func<string, string?>? resolvePath = null)
+    /// <param name="cellMark">A table cell's first glyph's style (2026-11-29, <c>/bench</c>'s Verdict column; <see cref="MarkdownView"/>'s), null for none.</param>
+    public ReplyBlock(string text, bool glyph, IMarkdownParser? parser = null, int codeKeep = 0, string? glyphText = null, Func<string, string?>? resolvePath = null,
+        Func<string, Style?>? cellMark = null)
     {
         _resolvePath = resolvePath;
+        _cellMark = cellMark;
         Text = text ?? throw new ArgumentNullException(nameof(text));
         Glyph = glyph;
         GlyphText = string.IsNullOrEmpty(glyphText) ? TranscriptRenderer.AssistantGlyph : glyphText;
@@ -47,6 +51,7 @@ public sealed class ReplyBlock : IRenderable
         CodeKeep = whole.CodeKeep;
         _parser = whole._parser;
         _resolvePath = whole._resolvePath;
+        _cellMark = whole._cellMark;   // a split's settled part keeps the colors too (2026-11-29)
         _document = document;
     }
 
@@ -200,7 +205,7 @@ public sealed class ReplyBlock : IRenderable
 
     private IRenderable Build()
     {
-        _view = new MarkdownView(Document, _resolvePath);
+        _view = new MarkdownView(Document, _resolvePath, _cellMark);
         // A stretch after a tool line keeps the reply's left edge (2026-10-04, the UI review: it went flush-left, its bullets and code
         // labels at column 0): the indent the glyph's line has, under no glyph.
         return Glyph || Text.Length > 0 ? new HangingIndent(Glyph ? GlyphText : Indent, Indent, Theme.Accent, _view) : _view;

@@ -230,7 +230,7 @@ public static class ToolbarItems
         Favorites => "Favorites",
         YouTube => "YouTube",
         BrowserLinks => "Saved links",
-        Prompts => "Saved prompts",
+        Prompts => "Prompts",   // "Saved prompts" until 2026-11-29 (the user's ask)
         ShoppingList => "Shopping list",
         Path => "Working directory path",
         Model => "Model name",

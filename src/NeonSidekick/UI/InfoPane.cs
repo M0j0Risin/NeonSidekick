@@ -48,7 +48,7 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
     public Func<int, string>? StopKeys { get; init; }
 
     /// <summary>
-    /// The tab's button on the strip (2026-11-28: <c>/usage</c> › Context's <c>⊟ collapse all</c>, Bench's <c>🗑 delete all</c>), after the tabs'
+    /// The tab's button on the strip (2026-11-28: <c>/usage</c> › Context's <c>⊟ collapse all</c>, Bench's <c>🗑️ delete all</c>), after the tabs'
     /// titles and a toggle's, drawn idle and only while <see cref="InfoButton.Shown"/>; null for none.
     /// </summary>
     public InfoButton? Button { get; init; }
@@ -261,7 +261,8 @@ public sealed class InfoPane
     /// The hint row on a tab with a toggle (2026-10-12): <see cref="HintText"/> (or <see cref="SingleTabHintText"/> on a pane of one
     /// tab) with the toggle's key before the find, <c>k = key check</c>. Pinned.
     /// </summary>
-    public static string ToggleHint(char key, string word, bool tabs = true, int cells = int.MaxValue) => ButtonsHint([(key, word)], tabs, cells);
+    /// <remarks><paramref name="part"/> (2026-11-29): the tab's <see cref="InfoTab.HintPart"/>, kept before <c>Esc = close</c> as <see cref="PlainHint"/> keeps it.</remarks>
+    public static string ToggleHint(char key, string word, bool tabs = true, int cells = int.MaxValue, string? part = null) => ButtonsHint([(key, word)], tabs, cells, part: part);
 
     /// <summary>
     /// The hint row with the pane's buttons (2026-10-14, <see cref="InfoAction"/>, and a tab's toggle after them): each <c>key = word</c> before
@@ -269,7 +270,11 @@ public sealed class InfoPane
     /// <see cref="ScrollLead"/> (2026-10-16, the user's ask: every hint fits a 120-column window; ↑/↓ and PgUp/PgDn scroll every info
     /// pane, so they are the words a short row can spare). The pane passes its window's width less one, the Hints bar's room.
     /// </summary>
-    public static string ButtonsHint(IReadOnlyList<(char Key, string Word)> buttons, bool tabs = true, int cells = int.MaxValue, bool find = true)
+    /// <remarks>
+    /// <paramref name="part"/> (2026-11-29, the Project tab's <c>/project-init to draft</c> beside its new source toggle): the tab's
+    /// <see cref="InfoTab.HintPart"/> before <c>Esc = close</c>; this branch dropped it until then.
+    /// </remarks>
+    public static string ButtonsHint(IReadOnlyList<(char Key, string Word)> buttons, bool tabs = true, int cells = int.MaxValue, bool find = true, string? part = null)
     {
         ArgumentNullException.ThrowIfNull(buttons);
         var rest = new System.Text.StringBuilder(tabs ? "←/→ = tabs · " : "");
@@ -283,6 +288,11 @@ public sealed class InfoPane
         if (find)
         {
             rest.Append(buttons.Count > 0 ? ShiftFindKeys : "type = find").Append(" · ");
+        }
+
+        if (!string.IsNullOrEmpty(part))
+        {
+            rest.Append(part).Append(" · ");
         }
 
         string tail = rest.Append("Esc = close").ToString();
@@ -835,7 +845,12 @@ public sealed class InfoPane
     /// A host's reopen of the same pane (2026-11-29, the review of 48472034's #57: /usage after a jump): each group keeps the sub-tab it
     /// last showed, when the groups' sub-tab counts are the last show's; else, and on every fresh show, each starts on its first.
     /// </param>
-    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false)
+    /// <param name="scrollTo">
+    /// The line the first draw scrolls to, as a <see cref="InfoStopResult.ShowTab"/>'s (2026-11-29: <c>/usage models</c> opens Context at its
+    /// Models rule); the cursor isn't pulled back to its seeded stop then. Null opens at the top.
+    /// </param>
+    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false,
+        string? scrollTo = null)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -867,7 +882,7 @@ public sealed class InfoPane
         // A status kept since the last visit shows at this one's open (2026-11-28: a failed bench delete's error, written with the pane closed
         // for its question); every visit clears its own at its end, so nothing older carries over.
         _jumpTab = -1;
-        _scrollTo = null;
+        _scrollTo = scrollTo;
         _visitLabel = label;
         _visitTabs = tabs;
         _visitActive = active;
@@ -1618,6 +1633,7 @@ public sealed class InfoPane
             if (at >= 0)
             {
                 _first = at;
+                _stopSeeded = false;   // the scroll stands (2026-11-29): the cursor settles to a stop in view, never pulls the view back
             }
         }
 
@@ -1713,8 +1729,8 @@ public sealed class InfoPane
         bool many = tabs.Count > 1;
         string hint = _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
             : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
-            : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: many, cells: width - 1, find: !_noFind)
-            : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1)
+            : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: many, cells: width - 1, find: !_noFind, part: leaf.HintPart)
+            : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1, part: leaf.HintPart)
             : PlainHint(many, leaf.HintPart);
         // Only a tab whose lines do something on a click has targets (the same test as the click's), so a plain text page shows no slab (2026-11-07).
         OverlayAim? aim = null;

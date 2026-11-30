@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using NeonSidekick.Llm;
+using NeonSidekick.Skills;
 using NeonSidekick.UI;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -135,12 +136,7 @@ public static partial class UsageText
     {
         ArgumentNullException.ThrowIfNull(tally);
         var apart = ApartRows(tally);
-        var extra = new List<(string, string)>(4);
-        if (tally.LearningRequests > 0 && !tally.Session.IsEmpty)
-        {
-            extra.Add((LearningLabel, LearningValue(tally)));
-        }
-
+        var extra = InTotalsRows(tally);   // every side request named (2026-11-29): skill learning, compaction, the reviewer, suggestions, drafts
         extra.AddRange(apart);
         // The Context section first: the window is known before anything was counted, and its note is the source — where the figure came from.
         var sections = new List<UsageSection> { new(ContextHeading, window?.Source ?? WindowUnknown, ContextRows(tally, window)) };
@@ -203,6 +199,8 @@ public static partial class UsageText
     /// The rows of what ran apart from this chat's figures, each shown once it counted something: the <c>/claude</c> runs, the
     /// <c>/botchat</c> bots and the advisors (the last two 2026-10-10). Pure.
     /// </summary>
+    /// <remarks>Since 2026-11-29 (the user's ask and picks) the bots' and the advisors' totals each have a row a run under them, indented
+    /// (<see cref="SubRowIndent"/>): the name, model, reasoning, the requests, in, out and tok/s (<see cref="OtherRunValue"/>).</remarks>
     private static List<(string Label, string Value)> ApartRows(TokenTally tally)
     {
         var rows = new List<(string, string)>(3);
@@ -214,11 +212,96 @@ public static partial class UsageText
         if (tally.BotRequests > 0)
         {
             rows.Add((BotsLabel, ApartValue(tally.BotRequests, tally.Bots)));
+            rows.AddRange(tally.BotRuns.Select(run => (SubRowIndent + run.Name, OtherRunValue(run))));
         }
 
         if (tally.AdvisorRequests > 0)
         {
             rows.Add((AdvisorsLabel, ApartValue(tally.AdvisorRequests, tally.Advisors)));
+            rows.AddRange(tally.AdvisorRuns.Select(run => (SubRowIndent + run.Name, OtherRunValue(run))));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The indent of an advisor's or bot's row under its total (2026-11-29).</summary>
+    public const string SubRowIndent = "  ";
+
+    /// <summary>The widest model name an advisor's or bot's row keeps; longer ones are cut in the middle (2026-11-29).</summary>
+    private const int OtherRunModelCells = 32;
+
+    /// <summary>
+    /// An advisor's or bot's row (2026-11-29, the user's ask): <c>qwen3.8-27b · high · 2 requests · 24,846 in · 1,325 out · 118 tok/s</c>; the
+    /// reasoning left out when not known, the speed when no request reported one. Pinned.
+    /// </summary>
+    public static string OtherRunValue(OtherRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var parts = new List<string>(4);
+        if (run.Model.Length > 0)
+        {
+            parts.Add(CutMiddle(run.Model, OtherRunModelCells));
+        }
+
+        if (!string.IsNullOrEmpty(run.Reasoning))
+        {
+            parts.Add(run.Reasoning);
+        }
+
+        parts.Add(ApartValue(run.Requests, run.Usage));
+        if (run.Usage.TokensPerSecond is { } speed)
+        {
+            parts.Add(Speed(speed, 0));
+        }
+
+        return string.Join(Sep, parts);
+    }
+
+    /// <summary>The note after an in-the-totals row's tokens (2026-11-29): its requests are summed into the conversation's figures.</summary>
+    public const string InTotalsNote = "(in the totals)";
+
+    /// <summary>The in-the-totals rows' labels (2026-11-29, the user's picks: every side request named). Pinned.</summary>
+    public const string CompactionLabel = "Compaction";
+
+    public const string RalphReviewerLabel = "Ralph reviewer";
+
+    public const string CategorySuggestionsLabel = "Category suggestions";
+
+    public const string SkillDraftsLabel = "Skill drafts";
+
+    /// <summary><c>3 requests · 9,860 tokens (in the totals)</c> (2026-11-29). Pinned.</summary>
+    public static string InTotalsValue(int requests, TokenUsage usage) =>
+        Plural(requests, "request", "requests") + Sep + N0(usage.Total) + " tokens " + InTotalsNote;
+
+    /// <summary>
+    /// The side requests counted in the totals, each once it counted something (2026-11-29, the user's picks): skill learning, compaction,
+    /// the Ralph reviewer, the category suggestions and the skill drafts, in that order. Pure.
+    /// </summary>
+    private static List<(string Label, string Value)> InTotalsRows(TokenTally tally)
+    {
+        var rows = new List<(string, string)>(5);
+        if (tally.Session.IsEmpty)
+        {
+            return rows;
+        }
+
+        if (tally.LearningRequests > 0)
+        {
+            rows.Add((LearningLabel, LearningValue(tally)));
+        }
+
+        if (tally.CompactionRequests > 0)
+        {
+            rows.Add((CompactionLabel, InTotalsValue(tally.CompactionRequests, tally.Compaction)));
+        }
+
+        foreach (var (kind, label) in new[] { (SideRequest.RalphReviewer, RalphReviewerLabel), (SideRequest.CategorySuggestions, CategorySuggestionsLabel), (SideRequest.SkillDraft, SkillDraftsLabel) })
+        {
+            int requests = tally.ReviewRequests(kind);
+            if (requests > 0)
+            {
+                rows.Add((label, InTotalsValue(requests, tally.Reviews(kind))));
+            }
         }
 
         return rows;
@@ -241,7 +324,7 @@ public static partial class UsageText
     public static string LearningValue(TokenTally tally)
     {
         ArgumentNullException.ThrowIfNull(tally);
-        return Plural(tally.LearningRequests, "request", "requests") + Sep + N0(tally.Learning.Total) + " tokens";
+        return InTotalsValue(tally.LearningRequests, tally.Learning);   // the note since 2026-11-29 (Side runs)
     }
 
     /// <summary>Beside the last reply's heading when the server said nothing about it.</summary>
@@ -351,6 +434,13 @@ public static partial class UsageText
 
     /// <summary>The argument list's note beside <see cref="ProjectWord"/>.</summary>
     public const string ProjectWordNote = "the project notes the next turn sends";
+
+    /// <summary>The Prompt and Project tabs' toggle to the exact text (2026-11-29, the user's pick): its strip title, key and hint word. Pinned.</summary>
+    public const string SourceToggleTitle = "source";
+
+    public const char SourceToggleKey = 's';
+
+    public const string SourceToggleWord = "source";
 
     /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
     public const string ProjectHint = "/project-init to draft";
@@ -610,7 +700,69 @@ public static partial class UsageText
         {
             foreach (var (label, tokens) in parts)
             {
-                rows.Add(new(label, Approx(S(tokens)), Note(S(tokens), ""), ContextPiece.Prompt, Sub: true, Tokens: S(tokens)) { Kind = ContextRowKind.Section, Depth = 1, Parent = PromptLabel });
+                // Skills opens into its skills (2026-11-29, the user's ask), keyed apart from the Skills tool group's label.
+                bool skills = label == SystemPromptSummary.SkillsLabel && facts.SkillParts.Count > 0;
+                bool skillsOpen = skills && facts.Expanded.Contains(SkillsSectionKey);
+                rows.Add(new(label, Approx(S(tokens)), Note(S(tokens), ""), ContextPiece.Prompt, Sub: true, Tokens: S(tokens))
+                {
+                    Kind = ContextRowKind.Section,
+                    Depth = 1,
+                    Parent = PromptLabel,
+                    Expandable = skills,
+                    Expanded = skillsOpen,
+                });
+                if (skillsOpen)
+                {
+                    SkillRows(S(tokens));
+                }
+            }
+        }
+
+        // The Skills section's rows (2026-11-29, the user's ask and picks): the directive first, its figure the section less the skills on, so
+        // the rows add up to the section; then a row a skill in the visit's first order (largest first, ties by name), one turned off from
+        // here dimmed with no figure; a skill with files opens into SKILL.md and each file, dimmed, their cost on load or read (Item #17).
+        void SkillRows(long section)
+        {
+            var listed = Ordered(facts.SkillParts, s => s.Name, s => s.Tokens, order?.Skills).ToList();
+            long directive = Math.Max(0, section - listed.Where(s => !s.Off).Sum(s => S(s.Tokens)));
+            rows.Add(new(SkillDirectiveLabel, Approx(directive), Note(directive, ""), ContextPiece.Prompt, Sub: true, Tokens: directive)
+            {
+                Kind = ContextRowKind.Skill,
+                Depth = 2,
+                Parent = SystemPromptSummary.SkillsLabel,
+            });
+            foreach (var skill in listed)
+            {
+                bool canOpen = !skill.Off && skill.HasFiles;
+                bool open = canOpen && facts.Expanded.Contains(SkillKey(skill.Name));
+                long own = skill.Off ? 0 : S(skill.Tokens);
+                rows.Add(new(skill.Name, skill.Off ? "" : Approx(own), skill.Off ? SkillOffNote : Note(own, ""), ContextPiece.Prompt, Sub: true, Tokens: own, Off: skill.Off)
+                {
+                    Kind = ContextRowKind.Skill,
+                    Depth = 2,
+                    Parent = SystemPromptSummary.SkillsLabel,
+                    Skill = skill,
+                    Expandable = canOpen,
+                    Expanded = open,
+                });
+                if (!open)
+                {
+                    continue;
+                }
+
+                foreach (var file in skill.Files ?? [])
+                {
+                    string label = file.More ? MoreFilesRow : CutMiddle(file.Path ?? SkillCatalog.FileName, Math.Max(8, LabelCap - 3 * SubIndent));
+                    string note = file.More ? "" : file.Refused ?? (file.Path is null ? OnLoadNote : OnReadNote);
+                    rows.Add(new(label, file.Refused is null && !file.More ? Approx(file.Tokens) : "", note, ContextPiece.Prompt, Sub: true, Tokens: file.Tokens, Off: true)
+                    {
+                        Kind = ContextRowKind.SkillFile,
+                        Depth = 3,
+                        Parent = skill.Name,
+                        Skill = skill,
+                        File = file,
+                    });
+                }
             }
         }
 
@@ -692,7 +844,18 @@ public static partial class UsageText
             string note = Plural(facts.Turns, "turn", "turns") + (history.ToolResultTokens > 0 ? Sep + "tool results " + CompactNumber(S(history.ToolResultTokens)) : "")
                 + (facts.AsLastSent ? Sep + MidReply(HistoryAsSent, facts.ReplyRunning) : "");
             long historyTokens = S(history.HistoryTokens);
-            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, note), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
+            bool historyOpen = facts.Expanded.Contains(HistoryKey);
+            rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, note), ContextPiece.History, Tokens: historyTokens)
+            {
+                Kind = ContextRowKind.History,
+                Expandable = true,
+                Expanded = historyOpen,
+            });
+            if (historyOpen)
+            {
+                HistoryRows(history, historyTokens);
+            }
+
             if (history.Pictures > 0)
             {
                 long pictures = S(history.PictureTokenCount);
@@ -709,6 +872,122 @@ public static partial class UsageText
             rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, MidReply(HistoryFromCount, facts.ReplyRunning)), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
         }
 
+        // History's parts (2026-11-29, the user's ask and picks): compact, then messages, tool calls, tool results (by tool) and documents
+        // summing to History, then the turns, each its own figure, summing to it too. Each remainder row is taken after the scale.
+        void HistoryRows(ConversationCompactor.TokenEstimate history, long total)
+        {
+            ContextRow Part(string label, long tokens, string detail, HistoryPartKind part, int depth = 1, string parent = HistoryLabel) =>
+                new(label, Approx(tokens), Note(tokens, detail), ContextPiece.History, Sub: true, Tokens: tokens) { Kind = ContextRowKind.HistoryPart, Part = part, Depth = depth, Parent = parent };
+
+            rows.Add(new(CompactRow, "", CompactModeNote(facts.CompactMode), ContextPiece.History, Sub: true) { Kind = ContextRowKind.HistoryAction, Depth = 1, Parent = HistoryLabel });
+            long calls = S(history.ToolCallChars / ConversationCompactor.CharsPerToken);
+            long results = S(history.ToolResultChars / ConversationCompactor.CharsPerToken);
+            long documents = S(history.DocumentChars / ConversationCompactor.CharsPerToken);
+            long messages = Math.Max(0, total - calls - results - documents);
+            rows.Add(Part(MessagesLabel, messages, "", HistoryPartKind.Messages));
+            rows.Add(Part(ToolCallsLabel, calls, facts.HistoryCalls > 0 ? Plural(facts.HistoryCalls, "call", "calls") : "", HistoryPartKind.ToolCalls));
+            string resultsNote = facts.HistoryTools is null ? ByToolAfterReplyNote : facts.HistoryResults > 0 ? Plural(facts.HistoryResults, "result", "results") : "";
+            rows.Add(Part(ToolResultsLabel, results, resultsNote, HistoryPartKind.ToolResults));
+            if (facts.HistoryTools is { Count: > 0 } byTool)
+            {
+                var listed = Ordered(byTool, t => t.Tool, t => t.Tokens, order?.HistoryTools).ToList();
+                var scaled = listed.Select(t => S(t.Tokens)).ToList();
+                // The last row takes what rounding leaves, so the tools add up to Tool results.
+                scaled[^1] = Math.Max(0, results - scaled.Take(scaled.Count - 1).Sum());
+                for (int i = 0; i < listed.Count; i++)
+                {
+                    string name = listed[i].Tool.Length == 0 ? OtherToolLabel : listed[i].Tool;
+                    rows.Add(new(name, Approx(scaled[i]), Note(scaled[i], Plural(listed[i].Results, "result", "results")), ContextPiece.History, Sub: true, Tokens: scaled[i])
+                    {
+                        Kind = ContextRowKind.HistoryTool,
+                        Depth = 2,
+                        Parent = ToolResultsLabel,
+                    });
+                }
+            }
+
+            if (documents > 0)
+            {
+                rows.Add(Part(DocumentsLabel, documents, "", HistoryPartKind.Documents));
+            }
+
+            if (facts.HistoryTurns is not { Count: > 0 } turns)
+            {
+                return;
+            }
+
+            bool turnsOpen = facts.Expanded.Contains(HistoryTurnsKey);
+            rows.Add(new(TurnsLabel, "", TurnsNote, ContextPiece.History, Sub: true)
+            {
+                Kind = ContextRowKind.HistoryPart,
+                Part = HistoryPartKind.Turns,
+                Depth = 1,
+                Parent = HistoryLabel,
+                Expandable = true,
+                Expanded = turnsOpen,
+            });
+            if (!turnsOpen)
+            {
+                return;
+            }
+
+            var each = turns.Select(t => S(t.Tokens)).ToList();
+            long opening = total - each.Sum();
+            if (!facts.HistoryOpening && each.Count > 0)
+            {
+                each[^1] = Math.Max(0, each[^1] + opening);   // no messages before the first turn: the last turn takes the rounding
+                opening = 0;
+            }
+
+            int offered = turns.Count(t => t.Turn is not null);
+            long largest = 0;
+            for (int i = 0; i < turns.Count; i++)
+            {
+                if (turns[i].Turn is not null)
+                {
+                    largest = Math.Max(largest, each[i]);
+                }
+            }
+
+            if (facts.HistoryOpening)
+            {
+                long shown = Math.Max(0, opening);
+                rows.Add(new(OpeningTurnLabel, Approx(shown), "", ContextPiece.History, Sub: true, Tokens: shown, Off: true)
+                {
+                    Kind = ContextRowKind.HistoryTurn,
+                    Depth = 2,
+                    Parent = TurnsLabel,
+                });
+            }
+
+            bool marked = false;
+            for (int i = 0; i < turns.Count; i++)
+            {
+                if (turns[i].Turn is not { } turn)
+                {
+                    rows.Add(new(SummaryTurnLabel, Approx(each[i]), "", ContextPiece.History, Sub: true, Tokens: each[i], Off: true)
+                    {
+                        Kind = ContextRowKind.HistoryTurn,
+                        Depth = 2,
+                        Parent = TurnsLabel,
+                    });
+                    continue;
+                }
+
+                bool isLargest = !marked && offered > 1 && each[i] == largest;
+                marked |= isLargest;
+                string detail = Plural(turn.ToolCalls, "tool call", "tool calls") + (isLargest ? Sep + LargestNote : "");
+                string label = "#" + turn.Number.ToString(CultureInfo.InvariantCulture) + " " + CutMiddle(turn.Text.ReplaceLineEndings(" "), Math.Max(4, LabelCap - 2 * SubIndent - 4));
+                rows.Add(new(label, Approx(each[i]), Note(each[i], detail), ContextPiece.History, Sub: true, Tokens: each[i])
+                {
+                    Kind = ContextRowKind.HistoryTurn,
+                    Depth = 2,
+                    Parent = TurnsLabel,
+                    RewindBack = offered - turn.Number + 1,
+                });
+            }
+        }
+
         if (facts.Window is { } window)
         {
             long free = window.Tokens - facts.ShownEstimate;
@@ -718,8 +997,106 @@ public static partial class UsageText
                 : new(OverLabel, EstimateMark + CompactNumber(-free), Share(-free) ?? "", ContextPiece.Over, Tokens: -free) { Kind = ContextRowKind.Over });
         }
 
-        return rows;
+        // The share split out of the note for its own column (2026-11-29, the user's pick): every note that starts with its share.
+        return [.. rows.Select(r => !r.Off && Share(r.Tokens) is { } share && (r.Note == share || r.Note.StartsWith(share + Sep, StringComparison.Ordinal))
+            ? r with { Share = share }
+            : r)];
     }
+
+    /// <summary>
+    /// The expansion key of the prompt's Skills section (2026-11-29): not its label, since the Skills tool group is labeled "Skills" too and
+    /// the open set is keyed by label.
+    /// </summary>
+    internal const string SkillsSectionKey = "\u0001skills";
+
+    /// <summary>The hint's word on a turn row (2026-11-29). Pinned.</summary>
+    public const string KeyRewind = "Enter = rewind";
+
+    public const string KeyPrune = "Enter or Space = prune";
+
+    /// <summary>A skill row's expansion key (2026-11-29, Item #17): under the section's, so a skill named like a group or section can't clash.</summary>
+    internal static string SkillKey(string name) => SkillsSectionKey + "/" + name;
+
+    /// <summary>History's expansion key (2026-11-29, Item #31), and its Turns row's: not labels, as the open set is keyed by label.</summary>
+    internal const string HistoryKey = "\u0001history";
+
+    internal const string HistoryTurnsKey = "\u0001history/turns";
+
+    /// <summary>History's rows (2026-11-29, the user's ask and picks). Pinned.</summary>
+    public const string CompactRow = "compact";
+
+    public const string MessagesLabel = "Messages";
+
+    public const string ToolCallsLabel = "Tool calls";
+
+    public const string ToolResultsLabel = "Tool results";
+
+    public const string DocumentsLabel = "Documents";
+
+    public const string TurnsLabel = "Turns";
+
+    public const string TurnsNote = "by turn, oldest first";
+
+    public const string OtherToolLabel = "other";
+
+    public const string LargestNote = "largest";
+
+    public const string SummaryTurnLabel = "summary of earlier turns";
+
+    public const string OpeningTurnLabel = "before the first turn";
+
+    public const string ByToolAfterReplyNote = "by tool after the reply";
+
+    /// <summary>The compact row's note: what <c>/compact</c> does now, by *LLM compact mode*. Pinned.</summary>
+    public static string CompactModeNote(CompactMode mode) => CompactType.Name(mode) + ", as LLM compact mode says";
+
+    /// <summary>The prune's question (2026-11-29, the user's pick: Enter or Space on Tool calls, Tool results or a tool's row). Pinned.</summary>
+    public static string PruneQuestion(long freed, int keep) =>
+        "Prune the older turns? About " + EstimateMark + CompactNumber(freed) + " freed; the last " + Plural(keep, "turn stays", "turns stay") + " as " + (keep == 1 ? "it is." : "they are.");
+
+    public const string PruneCaption = "Bulky tool results, long arguments and older pictures become one-line stubs, every tool's, whichever row you pressed; nothing is summarized.";
+
+    /// <summary>Nothing the prune would stub (2026-11-29). Pinned.</summary>
+    public static string NothingToPruneNotice(int keep) =>
+        "(nothing to prune: no older turn holds a bulky result, argument or picture; the last " + Plural(keep, "turn stays", "turns stay") + " whole)";
+
+    /// <summary>The Skills section's first row (2026-11-29): the block's directive, the section less its skills. Pinned.</summary>
+    public const string SkillDirectiveLabel = "directive";
+
+    /// <summary>A skill turned off from the tab this visit (2026-11-29): dimmed, no figure. Pinned.</summary>
+    public const string SkillOffNote = "off";
+
+    /// <summary>Space on a skill read from <c>.claude</c> (2026-11-29): it has no off switch. Pinned.</summary>
+    public static string SkillNoSwitchNotice(string name) => "(" + name + " is read from .claude and has no off switch here)";
+
+    /// <summary>A skill file row's note (2026-11-29, Item #17): when its cost comes, at the load or at a read. Pinned.</summary>
+    public const string OnLoadNote = "on load";
+
+    public const string OnReadNote = "on read";
+
+    /// <summary>The last file row past <see cref="SkillCatalog.MaxResources"/> (2026-11-29). Pinned.</summary>
+    public const string MoreFilesRow = "… more files";
+
+    /// <summary>A file the read refuses, in a word or two (2026-11-29, Item #17). Pinned.</summary>
+    public static string SkillFileRefused(SkillCatalog.ReadOutcome outcome) => outcome switch
+    {
+        SkillCatalog.ReadOutcome.Missing => "missing",
+        SkillCatalog.ReadOutcome.NotText => "not text",
+        SkillCatalog.ReadOutcome.TooBig => "too big",
+        SkillCatalog.ReadOutcome.IsDirectory => "a folder",
+        SkillCatalog.ReadOutcome.NotListed => "not trusted",
+        SkillCatalog.ReadOutcome.Unparseable => "unreadable",
+        _ => "can't be read",
+    };
+
+    /// <summary>The tree's column headings (2026-11-29, the user's ask and pick; In use's look). Pinned.</summary>
+    public const string ContextLabelHeading = "Context window";
+
+    public const string ContextTokensHeading = "Tokens";
+
+    public const string ContextShareHeading = "Share";
+
+    public const string ContextDetailsHeading = "Details";
 
     /// <summary>
     /// <paramref name="items"/> in the visit's first <paramref name="order"/> (2026-11-28: a flip never moves a row under the cursor), the ones
@@ -761,7 +1138,11 @@ public static partial class UsageText
             [.. Ordered(facts.Groups, g => g.Label, g => g.Tokens, null).Select(g => g.Label)],
             tools,
             [.. Ordered(facts.PromptParts.Where(p => p.Tokens > 0), p => p.Label, p => p.Tokens, null).Select(p => p.Label)],
-            [.. Ordered(facts.OffGroups, g => g.Label, g => g.Tokens, null).Select(g => g.Label)]);
+            [.. Ordered(facts.OffGroups, g => g.Label, g => g.Tokens, null).Select(g => g.Label)])
+        {
+            Skills = [.. Ordered(facts.SkillParts, s => s.Name, s => s.Tokens, null).Select(s => s.Name)],
+            HistoryTools = [.. Ordered(facts.HistoryTools ?? [], t => t.Tool, t => t.Tokens, null).Select(t => t.Tool)],
+        };
     }
 
     /// <summary>
@@ -1159,17 +1540,16 @@ public static partial class UsageText
             lines.Add("(" + Unreported(tally.UnreportedReplies) + ")");
         }
 
-        if (tally.LearningRequests > 0)
-        {
-            lines.Add("skill learning: " + LearningValue(tally));
-        }
-
+        lines.AddRange(InTotalsRows(tally).Select(row => row.Label.ToLowerInvariant() + ": " + row.Value));   // every side request (2026-11-29)
         lines.AddRange(ApartLines(tally));
         return lines;
     }
 
     /// <summary>The plain lines of <see cref="ApartRows"/>: <c>claude: …</c>, <c>botchat: …</c>, <c>advisors: …</c>.</summary>
-    private static IEnumerable<string> ApartLines(TokenTally tally) => ApartRows(tally).Select(row => row.Label.ToLowerInvariant() + ": " + row.Value);
+    /// <remarks>An advisor's or bot's row under its total keeps its name's case (<c>  Amanda: …</c>, 2026-11-29: the name is the profile's
+    /// or bot's own).</remarks>
+    private static IEnumerable<string> ApartLines(TokenTally tally) => ApartRows(tally).Select(row =>
+        (row.Label.StartsWith(SubRowIndent, StringComparison.Ordinal) ? row.Label : row.Label.ToLowerInvariant()) + ": " + row.Value);
 
     private static string Unreported(int count) => Plural(count, "reply", "replies") + " reported no usage";
 
@@ -1312,13 +1692,75 @@ public enum ContextRowKind
     Thinking,
     Free,
     Over,
+
+    /// <summary>A row under the open Skills section (2026-11-29): the directive (<see cref="ContextRow.Skill"/> null) or a skill.</summary>
+    Skill,
+
+    /// <summary>A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="ContextSkillFile.Path"/> null) or a file.</summary>
+    SkillFile,
+
+    /// <summary>History's compact row (2026-11-29, Item #31).</summary>
+    HistoryAction,
+
+    /// <summary>One of History's parts (<see cref="ContextRow.Part"/>).</summary>
+    HistoryPart,
+
+    /// <summary>A tool's row under Tool results.</summary>
+    HistoryTool,
+
+    /// <summary>A turn under Turns (<see cref="ContextRow.RewindBack"/> null on the summary and opening rows).</summary>
+    HistoryTurn,
 }
+
+/// <summary>History's parts (2026-11-29, Item #31).</summary>
+public enum HistoryPartKind
+{
+    Messages,
+    ToolCalls,
+    ToolResults,
+    Documents,
+    Turns,
+}
+
+/// <summary>A tool's results in the history (2026-11-29): the tool (empty when its call is gone), how many and their tokens.</summary>
+public sealed record ContextHistoryTool(string Tool, int Results, long Tokens);
+
+/// <summary>A turn of the history (2026-11-29): the turn <c>/rewind</c> offers (null for a compact's summary) and its tokens.</summary>
+public sealed record ContextTurn(RewindTurn? Turn, long Tokens);
 
 /// <summary>
 /// The visit's first order (2026-11-28, Item #1 of the /usage cleanup): the groups' labels, each group's tools, the prompt's sections and the
 /// groups under Off, so a flip that shrinks a row never moves it from under the cursor.
 /// </summary>
-public sealed record ContextOrder(IReadOnlyList<string> Groups, IReadOnlyDictionary<string, IReadOnlyList<string>> Tools, IReadOnlyList<string> Sections, IReadOnlyList<string> Off);
+public sealed record ContextOrder(IReadOnlyList<string> Groups, IReadOnlyDictionary<string, IReadOnlyList<string>> Tools, IReadOnlyList<string> Sections, IReadOnlyList<string> Off)
+{
+    /// <summary>The Skills section's skills (2026-11-29), so a skill turned off stays in its place.</summary>
+    public IReadOnlyList<string> Skills { get; init; } = [];
+
+    /// <summary>Tool results' tools (2026-11-29), so a prune that shrinks one never moves the cursor's row.</summary>
+    public IReadOnlyList<string> HistoryTools { get; init; } = [];
+}
+
+/// <summary>
+/// A skill in the Context tab's Skills section (2026-11-29, the user's ask): the skill, its catalog entry's tokens and whether it was turned
+/// off from the tab this visit; since Item #17 whether it has files beside its SKILL.md (by <see cref="SkillCatalog.Resources"/>, what
+/// <c>load_skill</c> lists), and, for an open one, the rows under it.
+/// </summary>
+public sealed record ContextSkill(Skill Skill, long Tokens, bool Off = false)
+{
+    public string Name => Skill.Name;
+
+    public bool HasFiles { get; init; }
+
+    /// <summary>SKILL.md first, then the files, read for an open skill only; null while it is closed.</summary>
+    public IReadOnlyList<ContextSkillFile>? Files { get; init; }
+}
+
+/// <summary>
+/// A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="Path"/> null, what <c>load_skill</c> returns) or a file (what
+/// reading it returns), its tokens, or the reason a read refuses it; <see cref="More"/> the last row past the listing's cap.
+/// </summary>
+public sealed record ContextSkillFile(string? Path, long Tokens, string? Refused = null, bool More = false);
 
 /// <summary>The pieces of the Context tab, each with its color on the bar and its row.</summary>
 public enum ContextPiece
@@ -1355,6 +1797,29 @@ public sealed record ContextRow(string Label, string Value, string Note, Context
 
     /// <summary>A group under the Off row, or one of its tools.</summary>
     public bool UnderOff { get; init; }
+
+    /// <summary>The skill a Skills section row is or sits under (2026-11-29); null on the directive.</summary>
+    public ContextSkill? Skill { get; init; }
+
+    /// <summary>A skill's file row's file (2026-11-29, Item #17).</summary>
+    public ContextSkillFile? File { get; init; }
+
+    /// <summary>Which of History's parts a <see cref="ContextRowKind.HistoryPart"/> row is (2026-11-29, Item #31).</summary>
+    public HistoryPartKind? Part { get; init; }
+
+    /// <summary>A turn row's <c>/rewind</c> argument (2026-11-29): how many turns back; null on the summary and opening rows.</summary>
+    public int? RewindBack { get; init; }
+
+    /// <summary>
+    /// The row's share of the window (<c>21%</c>, <c>&lt;1%</c>), the start of <see cref="Note"/>, drawn in a column of its own since
+    /// 2026-11-29 (the user's ask and pick: column headers on the tree); null without a window, at 0 tokens or on an off row.
+    /// </summary>
+    public string? Share { get; init; }
+
+    /// <summary>The rest of <see cref="Note"/> after <see cref="Share"/> (2026-11-29): the Details column.</summary>
+    public string Detail => Share is { } share && Note.StartsWith(share, StringComparison.Ordinal)
+        ? Note[share.Length..].TrimStart(' ', '·').TrimStart()
+        : Note;
 }
 
 /// <summary>
@@ -1393,6 +1858,31 @@ public sealed record ContextFacts(
 
     /// <summary>The rows open this visit (2026-11-28): group labels, <see cref="UsageText.PromptLabel"/> and <see cref="UsageText.OffLabel"/>.</summary>
     public IReadOnlySet<string> Expanded { get; init; } = NoneOpen;
+
+    /// <summary>The skills the prompt's Skills section sends (2026-11-29), each its catalog entry's tokens; empty while the block isn't sent.</summary>
+    public IReadOnlyList<ContextSkill> SkillParts { get; init; } = [];
+
+    /// <summary>History's tool results by tool (2026-11-29, Item #31); null mid-reply, when the list isn't read.</summary>
+    public IReadOnlyList<ContextHistoryTool>? HistoryTools { get; init; }
+
+    /// <summary>History's turns, oldest first (2026-11-29); null mid-reply.</summary>
+    public IReadOnlyList<ContextTurn>? HistoryTurns { get; init; }
+
+    /// <summary>Whether messages sit before the first turn (an opening pair, 2026-11-29): its row takes the rounding.</summary>
+    public bool HistoryOpening { get; init; }
+
+    /// <summary>The history's tool calls and results (2026-11-29), counted at idle.</summary>
+    public int HistoryCalls { get; init; }
+
+    public int HistoryResults { get; init; }
+
+    /// <summary>What a prune would free now and the turns it keeps (2026-11-29).</summary>
+    public long PruneFrees { get; init; }
+
+    public int KeepRecent { get; init; }
+
+    /// <summary>*LLM compact mode* (2026-11-29), for the compact row's note.</summary>
+    public CompactMode CompactMode { get; init; }
 
     /// <summary>The visit's first order (2026-11-28); null sorts by size, as a visit's first build does.</summary>
     public ContextOrder? Order { get; init; }

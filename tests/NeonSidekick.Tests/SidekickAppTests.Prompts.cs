@@ -17,7 +17,7 @@ public partial class SidekickAppTests
         Assert.Contains(SavedPromptText.Caption(2) + Environment.NewLine, output);
         Assert.Contains("2. Review the diff" + Environment.NewLine, output);
         Assert.Contains("prompt 2: Review the diff" + Environment.NewLine, output);
-        Assert.Contains("[error] There is no saved prompt 9", output);
+        Assert.Contains("[error] There is no prompt 9", output);
         Assert.Contains(SavedPromptText.Caption(1) + Environment.NewLine, output);   // the bare word prints the list after the remove
         Assert.Contains(SavedPromptText.Cleared(1) + Environment.NewLine, output);   // at once, no question
         Assert.Empty(prompts.List());

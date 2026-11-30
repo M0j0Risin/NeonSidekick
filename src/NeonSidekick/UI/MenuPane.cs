@@ -42,6 +42,16 @@ public sealed record MenuTab(string Title, IReadOnlyList<string> Rows)
     /// <summary>The tab's <see cref="MenuPage.Headings"/>; null for none.</summary>
     public IReadOnlySet<int>? Headings { get; init; }
 
+    /// <summary>The tab's <see cref="MenuPage.HeadingStops"/> (2026-11-29).</summary>
+    public bool HeadingStops { get; init; }
+
+    /// <summary>
+    /// The row a switch to this tab (or sub-tab) lands on, through <see cref="MenuPage.StopFrom"/> (2026-11-30, Item #27: <c>/skills</c>' scope
+    /// sub-tabs start on their first skill, past the <c>new skill…</c> row, as the open does); null keeps the page's <see cref="MenuPage.TabCursors"/>
+    /// row, else the first stop.
+    /// </summary>
+    public int? StartRow { get; init; }
+
     /// <summary>The tab's <see cref="MenuPage.Filter"/>; null for a tab that does not filter.</summary>
     public string? Filter { get; init; }
 
@@ -277,6 +287,13 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public IReadOnlySet<int>? Headings { get; init; }
 
     /// <summary>
+    /// Whether the cursor may rest on a <see cref="Headings"/> row (2026-11-29, the user's ask: <c>/tools</c> › Offered's headings switch
+    /// their group): the arrows, Home/End, the page keys, the wheel and a click land on it as on a row (a gap stays no stop), and on the
+    /// cursor it draws with the pointer before the rule. False keeps the headings no stop, as every other page has them.
+    /// </summary>
+    public bool HeadingStops { get; init; }
+
+    /// <summary>
     /// The rows the side column asks for under the title, the footer band included (2026-11-24, the <c>/theme edit</c> pane: the preview fills the
     /// pane); 0 for <see cref="MenuPane.SideMinRows"/>. A short list is padded beside it, within the cap, so <c>Menus max height</c> still holds.
     /// </summary>
@@ -374,12 +391,13 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 
         tab = Math.Clamp(tab, 0, tabs.Count - 1);
         var shown = tabs[tab].Shown;
-        return new MenuPage(title, shown.Rows, shown.Hint ?? hint) { Tabs = tabs, Tab = tab, Caption = shown.Caption, BaseHint = hint, Headings = shown.Headings, Filter = shown.Filter, Placeholder = shown.Placeholder, Marks = shown.Marks, Moves = shown.Moves, Removes = shown.Removes, Sides = shown.Sides };
+        return new MenuPage(title, shown.Rows, shown.Hint ?? hint) { Tabs = tabs, Tab = tab, Caption = shown.Caption, BaseHint = hint, Headings = shown.Headings, HeadingStops = shown.HeadingStops, Filter = shown.Filter, Placeholder = shown.Placeholder, Marks = shown.Marks, Moves = shown.Moves, Removes = shown.Removes, Sides = shown.Sides };
     }
 
     /// <summary>Whether the cursor may rest on <paramref name="row"/>: any row of a page without <see cref="Headings"/>; on one with them, a row neither a heading nor empty. Pure.</summary>
+    /// <remarks>A heading is a stop too on a page with <see cref="HeadingStops"/> (2026-11-29); a gap never.</remarks>
     public bool IsStop(int row) =>
-        Headings is not { } headings || (row >= 0 && row < Rows.Count && !headings.Contains(row) && Rows[row].Length > 0);
+        Headings is not { } headings || (row >= 0 && row < Rows.Count && Rows[row].Length > 0 && (HeadingStops || !headings.Contains(row)));
 
     /// <summary>
     /// The first stop (<see cref="IsStop"/>) from <paramref name="row"/> on in <paramref name="step"/>'s direction (+1 down,
@@ -1511,9 +1529,9 @@ public sealed class MenuPane : INoticeSink
 
         // A `with`, never Tabbed() again: the hotkeys, the toggle and the cursors would go with a rebuild.
         var shown = tabs[tab].Shown;
-        _page = page with { Tabs = tabs, Rows = shown.Rows, Tab = tab, Caption = shown.Caption, Hint = shown.Hint ?? page.BaseHint ?? page.Hint, Headings = shown.Headings, Filter = shown.Filter, Placeholder = shown.Placeholder, Marks = shown.Marks, Moves = shown.Moves, Removes = shown.Removes, Sides = shown.Sides };
+        _page = page with { Tabs = tabs, Rows = shown.Rows, Tab = tab, Caption = shown.Caption, Hint = shown.Hint ?? page.BaseHint ?? page.Hint, Headings = shown.Headings, HeadingStops = shown.HeadingStops, Filter = shown.Filter, Placeholder = shown.Placeholder, Marks = shown.Marks, Moves = shown.Moves, Removes = shown.Removes, Sides = shown.Sides };
         int count = _page.Rows.Count;
-        _cursor = _page.StopFrom(page.TabCursors is { } cursors && tab < cursors.Count && count > 0 ? cursors[tab] : 0, +1);
+        _cursor = _page.StopFrom(shown.StartRow is int start && count > 0 ? Math.Min(start, count - 1) : page.TabCursors is { } cursors && tab < cursors.Count && count > 0 ? cursors[tab] : 0, +1);
         _first = 0;
         _clickedRow = -1;
         _status.Clear();
@@ -1975,8 +1993,9 @@ public sealed class MenuPane : INoticeSink
 
             // One line per row whatever its length (FittedMarkup, 2026-09-18): the viewport's count holds. A heading
             // (2026-10-03) is a rule to the list's edge with no pointer: the cursor never rests there.
+            // A heading on the cursor (2026-11-29, a page with HeadingStops) draws the pointer before its rule, the fill two cells shorter.
             lines.Add(page.Headings is { } headings && headings.Contains(r)
-                ? new SectionRule(page.Rows[r])
+                ? new SectionRule(r == _cursor && page.HeadingStops ? $"[{Theme.MenuHighlight.ToMarkup()}]{Pointer}[/]" + page.Rows[r] : page.Rows[r])
                 : new FittedMarkup(RowMarkup(page.Rows[r], r == _cursor)));
         }
 

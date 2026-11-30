@@ -29,10 +29,52 @@ internal sealed partial class ChatScreen
     private IRenderable UsageBenchTab()
     {
         int width = Math.Max(1, _pane.Profile.Width);
-        var layout = UsageText.BenchLayout(_sessions.ModelStats(), BenchRuns(), BenchCurrent(), _effective().SessionLogging, UsageBodyWidth(),
-            r => ScreenPane.RenderLines(r, _pane, width).Count, _private.IsPrivate);
+        var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count, UsageDatabaseStats());
         _benchLayout = layout;
         return layout.Content;
+    }
+
+    /// <summary>
+    /// The Session database section's figures (2026-11-29, the user's ask), read when the tab is built: the unreadable sentinel while the
+    /// store can't be read, so the section says so rather than vanishing.
+    /// </summary>
+    private Sessions.SessionDbStats UsageDatabaseStats()
+    {
+        var effective = _effective();
+        return _sessions.DatabaseStats(_time.GetUtcNow(), effective.SessionRetentionDays, _time.LocalTimeZone) is { } stats
+            ? stats with { Logging = effective.SessionLogging }
+            : Sessions.SessionDbStats.Unreadable;
+    }
+
+    /// <summary>The biggest session a Bench stop stands for (2026-11-29), null for a grid row or a run.</summary>
+    private long? UsageBenchSession(int stop) =>
+        _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].SessionId : null;
+
+    /// <summary>The Bench stop's hint (2026-11-29): a biggest session restores (the delete-all chord while runs are saved), the rest delete.</summary>
+    private string UsageBenchStopKeys(int stop) => UsageBenchSession(stop) is null
+        ? UsageText.BenchStopKeys
+        : _benchLayout?.Targets.Any(t => t.SessionId is null) == true ? UsageText.BenchSessionStopKeysWithDeleteAll : UsageText.BenchSessionStopKeys;
+
+    /// <summary>
+    /// Enter on a biggest session (2026-11-29, the user's ask): the visit ends and <c>/sessions &lt;id&gt;</c> runs as typed, with its own
+    /// questions: pended to the idle line, or under a reply deferred to its end with the deferred notice, as /usage's compact jump.
+    /// </summary>
+    private void UsageRestoreSession(long id)
+    {
+        string text = "/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var submitted = new SubmittedLine(text, text, [], text);
+        if (_turnRunning)
+        {
+            Post(() => _transcript.Notice(MidTurnDeferredNotice(text)));
+            if (_botChatRunning || !QueueLine(submitted))
+            {
+                Pend(submitted);
+            }
+        }
+        else
+        {
+            Pend(submitted);
+        }
     }
 
     /// <summary>The Bench stop the cursor starts on: the stop a question left from (its target, else its index, clamped), else the first grid row.</summary>
@@ -60,6 +102,12 @@ internal sealed partial class ChatScreen
     /// <summary>A Bench stop's key: Del (or Backspace with no find typed) closes the pane for the delete's question, refused while a run goes.</summary>
     private Task<InfoStopResult> UsageBenchStopKeyAsync(int stop, InfoStopKey key, ReplyRun reply)
     {
+        // A biggest session (2026-11-29): Enter closes the pane to restore it, Del does nothing there.
+        if (UsageBenchSession(stop) is not null)
+        {
+            return Task.FromResult(key == InfoStopKey.Enter ? InfoStopResult.Close : InfoStopResult.Ignored);
+        }
+
         // Space and Enter do nothing on a Bench row, so nothing is rebuilt (2026-11-29, the review of 48472034's #45).
         if (key != InfoStopKey.Delete)
         {
@@ -80,9 +128,9 @@ internal sealed partial class ChatScreen
     /// the delete-all question; refused while a run goes. The cursor's stop is kept to come back to.
     /// </summary>
     private InfoButton UsageBenchDeleteAllButton(ReplyRun reply) => new(
-        UsageText.BenchDeleteAllButton,
+        TextCells.Spaced(UsageText.BenchDeleteAllButton),   // measured and drawn alike where a selector sequence is drawn one cell (2026-11-29)
         new InfoKey(null, ConsoleKey.Delete, ConsoleModifiers.Shift),
-        () => _benchLayout is { } layout ? layout.Targets.Count > 0 : BenchRuns().Count > 0,
+        () => _benchLayout is { } layout ? layout.Targets.Any(t => t.SessionId is null) : BenchRuns().Count > 0,   // a session row is no run (2026-11-29)
         stop =>
         {
             if (_benchRunning)

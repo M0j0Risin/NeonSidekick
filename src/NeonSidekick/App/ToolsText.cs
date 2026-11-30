@@ -448,6 +448,84 @@ public static class ToolsText
     /// <summary>The Offered tab's hint row (<c>/mcp</c>'s Tools tab too); "type = filter" since 2026-10-03 (<see cref="MenuFilter"/>). Pinned.</summary>
     public const string OfferedKeys = "Enter / Space = on or off · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
 
+    /// <summary>
+    /// <c>/tools</c>' Offered hint since 2026-11-29 (the user's ask: a group's heading is a stop, Space switches the group, Enter opens its
+    /// settings); <see cref="OfferedKeys"/> stays <c>/mcp</c>'s Tools tab's, whose headings aren't stops. One hint for the tab: a
+    /// <see cref="MenuTab"/> has no per-row one. Pinned.
+    /// </summary>
+    public const string OfferedToolsKeys = "Space = on or off · Enter = on or off, on a heading its settings · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+
+    /// <summary>Space on a heading whose switch has more than on and off (2026-11-29: Memory's <c>Memory mode</c>, Shell's policy). Pinned.</summary>
+    public static string HeadingNotASwitchNotice(string label) => label + " has more than on and off; Enter opens it";
+
+    /// <summary>Space on a heading whose group has no switch of its own (2026-11-29: Clock). Pinned.</summary>
+    public static string HeadingNoSwitchNotice(string label) => label + " has no switch of its own; switch its tools one by one";
+
+    /// <summary>
+    /// Each heading row of <see cref="OfferedRows"/> under <paramref name="filter"/> with its group (2026-11-29, the headings' Space and
+    /// Enter): the same walk, the off line, the gaps and the filter's skip by the same rules, so the indices agree (a test holds them in
+    /// step). Pure.
+    /// </summary>
+    public static IReadOnlyDictionary<int, ToolGroup> HeadingGroups(ToolsFacts facts, string filter = "")
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(filter);
+        var map = new Dictionary<int, ToolGroup>();
+        int row = facts.ToolsEnabled ? 0 : 1;
+        int shownGroups = 0;
+        foreach (var group in facts.Groups)
+        {
+            int tools = group.Tools.Count(t => MenuFilter.Matches(filter, t.Name, t.Description));
+            if (tools == 0 && filter.Length > 0)
+            {
+                continue;
+            }
+
+            if (shownGroups++ > 0)
+            {
+                row++;   // the gap
+            }
+
+            map[row] = group;
+            row += 1 + tools;
+        }
+
+        return map;
+    }
+
+    /// <summary>
+    /// Where switch <paramref name="field"/> lives on <c>/tools</c> (2026-11-29, Enter on an Offered heading): the tab (a <see cref="TabTitles"/>
+    /// index), the menu's sub-tab on a group tab (0 on a plain one) and the field's row there, headings counted
+    /// (<see cref="SettingsMenu.SectionedRows"/>); null for a field no shown menu holds (Advisors, Agent skills, Memory mode; Services and
+    /// Tasks on a Mac). Pure.
+    /// </summary>
+    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field, bool windows)
+    {
+        for (int m = 0; m < SettingsMenu.ToolsTabFields.Count; m++)
+        {
+            if (!SettingsMenu.ToolsTabFields[m].Contains(field))
+            {
+                continue;
+            }
+
+            int tab = TabOfMenu(m);
+            var shown = ShownMenus(tab, windows);
+            int sub = shown.ToList().IndexOf(m);
+            if (sub < 0)
+            {
+                return null;
+            }
+
+            int row = SettingsMenu.SectionedRows(SettingsMenu.ToolsTabFields[m], SettingsMenu.ToolsMenuSections[m]).ToList().IndexOf(field);
+            return (tab, shown.Count > 1 ? sub : 0, row);
+        }
+
+        return null;
+    }
+
+    /// <summary>Where switch <paramref name="field"/> lives on this system's <c>/tools</c>.</summary>
+    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field) => TabAndSubOf(field, OperatingSystem.IsWindows());
+
     /// <summary>The first row of the Offered tab while the setting <c>LLM offer tools</c> is off; every row under it dim. Pinned.</summary>
     public const string OffLine = "LLM offer tools is off (/settings › Servers › Common): nothing is offered; switches here are saved and apply once it is on again.";
 

@@ -5006,7 +5006,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n  · camera_capture: off\n" + HeadingRow("── Camera · 0 of 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        off  ", output);
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
-        Assert.Contains("\n" + ToolsText.OfferedKeys, output);
+        Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
         Assert.Contains("\n▸ $-mention enabled    on\n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
@@ -5066,7 +5066,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n  · camera_capture: off\n" + HeadingRow("── Camera · 0 of 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        off  ", output);
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
-        Assert.Contains("\n" + ToolsText.OfferedKeys, output);
+        Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
         Assert.Contains("\n▸ $-mention enabled    on\n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
@@ -6835,7 +6835,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
         Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI"], 0, 240)[0]) + "\n  · 🖥️ LLM offer tools: off\n", output);   // under the Servers group's second strip (2026-10-10)
         Assert.Contains("  · " + ChatScreen.ToolsChangedNotice(false) + "\n", output);
         Assert.Equal("(LLM offer tools off; conversation cleared)", ChatScreen.ToolsChangedNotice(false));
@@ -6856,6 +6856,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 110;   // the Git group (2026-09-20) makes the Tools tab eleven rows taller
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
+        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
@@ -7571,7 +7572,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("A profile named \"x\" already exists; /profile x switches to it.", ChatScreen.ProfileExistsError("x"));
         Assert.Equal("(🪪 created profile \"x\" from the current settings)", ChatScreen.ProfileCreatedNotice("x"));
         Assert.Equal("(🪪 created profile \"x\" from the current settings)", ChatScreen.ProfileCreatedNotice("x", Array.Empty<string>()));
-        Assert.Equal("(🪪 created profile \"x\" from the current settings, memories, persona, operating rules, voice directive, MCP servers, saved prompts)", ChatScreen.ProfileCreatedNotice("x", Profiles.SidekickFiles));
+        Assert.Equal("(🪪 created profile \"x\" from the current settings, memories, persona, operating rules, voice directive, MCP servers, prompts)", ChatScreen.ProfileCreatedNotice("x", Profiles.SidekickFiles));
         Assert.Equal("(🪪 created profile \"x\" from the current settings, persona, voice directive)", ChatScreen.ProfileCreatedNotice("x", new[] { PersonaFile.FileName, VocaliaFile.FileName }));
         Assert.Equal("(🪪 deleted profile \"x\")", ChatScreen.ProfileDeletedNotice("x"));
         Assert.Equal("Could not change profiles: why", ChatScreen.ProfileFailedError("why"));
@@ -7965,7 +7966,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  · " + ChatScreen.ProfileCreatedNotice("work", Profiles.BasicSidekickFiles), output);
-        Assert.Contains("(🪪 created profile \"work\" from the current settings, memories, saved prompts)", output);
+        Assert.Contains("(🪪 created profile \"work\" from the current settings, memories, prompts)", output);
         Assert.Equal("work", _settings.ProfileName);
         Assert.Equal(Placed(MemoryStore.FileName, Profiles.FileName, NeonSidekick.Prompts.SavedPrompts.FileName), ProfileFiles(ProfileDir("work")));   // sessions.db from the turn sits under db\sessions (2026-10-10), never copied
         var request = Assert.Single(_chat.Requests);
@@ -8401,7 +8402,8 @@ public partial class ChatScreenTests : IDisposable
     public void LoopText_IsPinned()
     {
         Assert.Equal("⟳ 3/10", LoopText.RuleTitle(3, 10));
-        Assert.Equal("⟳ 3", LoopText.RuleTitle(3, null));
+        Assert.Equal("⟳ 3/∞", LoopText.RuleTitle(3, null));   // the same shape as a counted loop (2026-11-29, the user's pick)
+        Assert.Equal(5, TextCells.Width(LoopText.RuleTitle(3, null)));
         Assert.Equal(" · ending", LoopText.EndingTail);
         Assert.Equal("(loop ended after 3 messages, as asked)", LoopText.EndedNotice(3));
         Assert.Equal("(loop ended after 1 message, as asked)", LoopText.EndedNotice(1));
@@ -8415,6 +8417,24 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Loop_TheLowerRule_ShowsThePass_AndADoubleClickEndsItAfterThePassInProgress()
     {
+        await LoopDoubleClicksDuringPassTwoAsync(1);
+    }
+
+    /// <summary>
+    /// A second double-click takes the end back (2026-11-29, the user's ask): two during pass 2 ⇒ `· ending` shows then goes, pass 3 runs and
+    /// the loop ends as counted; three ⇒ it ends after pass 2 again.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Loop_ASecondDoubleClick_TakesTheEndBack(int doubleClicks)
+    {
+        await LoopDoubleClicksDuringPassTwoAsync(doubleClicks);
+    }
+
+    private async Task LoopDoubleClicksDuringPassTwoAsync(int doubleClicks)
+    {
+        bool ends = doubleClicks % 2 == 1;
         _settings.Update(d => d.TtsOutput = false);
         _console.Profile.Width = 80;
         _console.Profile.Height = 40;
@@ -8436,16 +8456,32 @@ public partial class ChatScreenTests : IDisposable
             {
                 _time.Advance(ScreenPane.Tick);
                 Assert.Contains(ScreenPane.RuleWithTitle(LoopText.RuleTitle(2, 3), 80), Output);
-                Scripted().PushClick(78, 101);   // the space after ⟳ 2/3, at the rule's right edge
-                Scripted().PushClick(78, 101);
-                await UntilAsync(() =>
+                string marked = LoopText.RuleTitle(2, 3) + LoopText.EndingTail + " ─";
+                string plain = ScreenPane.RuleWithTitle(LoopText.RuleTitle(2, 3), 80);
+                for (int click = 1; click <= doubleClicks; click++)
                 {
-                    _time.Advance(ScreenPane.Tick);
-                    return Output.Contains(LoopText.RuleTitle(2, 3) + LoopText.EndingTail + " ─", StringComparison.Ordinal);
-                }, ct);
+                    Scripted().PushClick(78, 101);   // the space after ⟳ 2/3, at the rule's right edge
+                    Scripted().PushClick(78, 101);   // a pair is spent, so the next two pair again
+                    bool asked = click % 2 == 1;
+                    int seen = CountOf(Output, marked);
+                    int at = Output.Length;
+                    await UntilAsync(() =>
+                    {
+                        _time.Advance(ScreenPane.Tick);
+                        return asked
+                            ? CountOf(Output, marked) > seen
+                            : Output.IndexOf(plain, at, StringComparison.Ordinal) >= 0;   // redrawn with no tail
+                    }, ct);
+                }
+
                 ending = true;
             }
         };
+        if (!ends)
+        {
+            _chat.EnqueueText("Three.");
+        }
+
         PushLine(Scripted(), "/loop 3 hi");
         PushLine(Scripted(), "/exit");
 
@@ -8453,11 +8489,34 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.True(first);
         Assert.True(ending);
-        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal(ends ? 2 : 3, _chat.Requests.Count);
         Assert.Contains("Two. more", output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
-        Assert.Contains("  · " + LoopText.EndedNotice(2) + "\n", output);
-        Assert.DoesNotContain(ChatScreen.LoopTurnNotice(3, 3), output);
+        Assert.Equal(ends, output.Contains("  · " + LoopText.EndedNotice(2) + "\n", StringComparison.Ordinal));
+        Assert.Equal(!ends, output.Contains(ChatScreen.LoopTurnNotice(3, 3), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PassEnd_Toggles_AndATokenTakenBeforeATakeBackStaysCancelled()
+    {
+        var end = new ChatScreen.PassEnd();
+        Assert.False(end.Asked);
+        var before = end.Token;
+        Assert.True(end.Toggle());
+        Assert.True(end.Asked);
+        Assert.True(before.IsCancellationRequested);
+        Assert.False(end.Toggle());
+        Assert.False(end.Asked);
+        Assert.True(before.IsCancellationRequested);   // a wait holding the old token still ends
+        Assert.False(end.Token.IsCancellationRequested);
+        end.Ask();
+        end.Ask();
+        Assert.True(end.Asked);
+        Assert.True(end.Token.IsCancellationRequested);
+        end.Dispose();
+        end.Toggle();   // harmless after Dispose
+        end.Ask();
+        end.Dispose();
     }
 
     /// <summary>A double-click on ⟳ in the wait between passes (2026-11-23) ends the loop there at once, the delay never run out, with the ended notice.</summary>
@@ -10992,7 +11051,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), cwd, 239), output);   // the closed lock under off since 2026-11-23
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), cwd, 239), output);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf("\n" + Titled(AllowedCommandsTitle) + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && allowed > settings, output);
         Assert.Empty(_chat.Requests);
@@ -11020,7 +11079,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), cwd, 239), output);   // the closed lock under off since 2026-11-23
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), cwd, 239), output);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf("\n" + Titled(AllowedCommandsTitle) + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && allowed > settings, output);
         Assert.Empty(_chat.Requests);
@@ -11073,7 +11132,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("off", _settings.Current.MemoryMode);
         Assert.False(_settings.Current.ShellPolice);
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string allowed = "\n" + Titled(AllowedCommandsTitle) + "\n";
         Assert.Equal(1, output.Split(memory).Length - 1);
@@ -11520,7 +11579,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(typed >= 0);
         Assert.True(typed < output.IndexOf("Hello there.", StringComparison.Ordinal));
         // The last thing drawn is the pane after "/exit", then the cursor is put under it — the upper rule naming the session after its first turn (2026-09-18).
-        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null)) + "\n", output);   // the upper rule names the session after its first turn (2026-09-18)
+        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the upper rule names the session after its first turn (2026-09-18)
         // The screen was padded down to the pane at least once: 40 rows, a short transcript.
         Assert.Contains("\n\n\n\n\n" + rule, output);
         // No Spectre Status spinner: the thinking label went to the hint row.
@@ -11570,7 +11629,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string idle = ChatScreen.HintLine(null);
+        string idle = ChatScreen.HintLine();
         int before = output.IndexOf(rule + "\n" + Row(idle), StringComparison.Ordinal);
         int added = output.IndexOf(ChatScreen.ProfileCreatedNotice(name), StringComparison.Ordinal);
         int after = output.IndexOf(rule + "\n" + Row(idle), added, StringComparison.Ordinal);
@@ -11595,8 +11654,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string both = Row(ChatScreen.HintLine(null), strip: ChatScreen.SpeechGlyphs(true, true, false, false));
-        string ttsOnly = Row(ChatScreen.HintLine(null), strip: ChatScreen.SpeechGlyphs(true, false, false, false));
+        string both = Row(ChatScreen.HintLine(), strip: ChatScreen.SpeechGlyphs(true, true, false, false));
+        string ttsOnly = Row(ChatScreen.HintLine(), strip: ChatScreen.SpeechGlyphs(true, false, false, false));
         int before = output.IndexOf(rule + "\n" + both, StringComparison.Ordinal);
         int after = output.IndexOf(rule + "\n" + ttsOnly + "\n", StringComparison.Ordinal);
         Assert.True(before >= 0);
@@ -11626,8 +11685,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(Row(Theme.SpinnerFrames[0] + " " + ScreenPane.BusyText(ChatScreen.ThinkingLabel, TimeSpan.Zero) + ScreenPane.HintSeparator + ScreenPane.StopHint + ScreenPane.HintSeparator + strip), output);   // the stop hint after the spinner (later on 2026-10-13)
         // (The startup connect's spinner ran before speech was connected, so it has no strip — only the reply's is checked.)
         // The info pane's hint keeps it too, and the idle line has it as before.
-        AssertPaneEnds(output, rule + "\n" + InfoPane.HintText + "\n" + Row(ChatScreen.HintLine(null), strip: strip));   // the keys on the Hints bar, the strip on the Status bar under them (2026-10-14)
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine(null), strip: strip), output);
+        AssertPaneEnds(output, rule + "\n" + InfoPane.HintText + "\n" + Row(ChatScreen.HintLine(), strip: strip));   // the keys on the Hints bar, the strip on the Status bar under them (2026-10-14)
+        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine(), strip: strip), output);
     }
 
     /// <summary>
@@ -11712,7 +11771,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(@"\nCtrl\+L {" + (width - 6) + @"}cancel a background learning turn\s*\n", keys);
         Assert.DoesNotContain("F4", output[output.IndexOf("Help │ Basic · Advanced · Custom · Keys", StringComparison.Ordinal)..]);
         // ESC: the normal pane again, and the next line is read as usual.
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null)) + "\n", output);
+        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     [Fact]
@@ -11739,10 +11798,10 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane under the rule, its tab strip and its own hint; the toggle and the save on its status line.
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Botchat", "Web UI", "Toolbars"], 0, 240)[0]) + "\n \n" + HeadingRow("── Who and where") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
+        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat"], 0, 240)[0]) + "\n \n" + HeadingRow("── Who and where") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
         AssertPaneEnds(output, rule + "\n" + SettingsMenu.SettingsTabKeys);   // on the Hints bar (2026-10-14)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Botchat", "Web UI", "Toolbars"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
         string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI"], 0, 240)[0]);   // the Servers group's second strip (2026-10-10)
         Assert.Contains("\n" + Titled(strip) + "\n" + servers + "\n  · 🖥️ LLM model: qwen3\n", output);
         // The typed edit ran in the pane: the edit keys in the hint row, no › line in the transcript.
@@ -11753,7 +11812,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("qwen3", _settings.Current.LlmModel);
         Assert.Equal("read-only", _settings.Current.MemoryMode);
         // ESC: the normal pane again, and the next line is read as usual — the saved model on the row's right.
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null), model: "qwen3") + "\n", output);
+        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(), model: "qwen3") + "\n", output);
     }
 
     [Fact]
@@ -11780,6 +11839,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Height = 150;   // ask_user's text questions, option objects and skips (2026-11-24) more; the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
+        _console.Input.PushKey(Keys.Char(UsageText.SourceToggleKey));   // the text as sent (rendered as Markdown since 2026-11-30)
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);   // the Skills tab (2026-11-07)
         _console.Input.PushKey(Keys.Escape);
@@ -11789,7 +11849,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
@@ -11816,7 +11876,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("not offered", output);
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · Persona", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null)) + "\n", output);
+        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     /// <summary>The Unix twin of <see cref="WithGeometry_UsagePromptOpensTheInfoPane_PromptToolsSkills_AndEscClosesIt"/> (2026-10-06, the macOS build): three file tools fewer where there are no picture codecs (`Pictures`; a Mac has them since 2026-10-07); zsh the default shell.</summary>
@@ -11836,7 +11896,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The /usage Prompt tab: the default persona, the rules, memory on with nothing stored — and nothing after the memory (2026-09-26; the skills on their own tab since 2026-11-07): no voice heading on a silent turn, no Also sent part.
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── default") + "\n" + Indent(Assistant.DefaultPersona.Split('\n')[0]) + "\n", output);   // under Automata's second strip since 2026-11-28
         Assert.Contains("\n" + Indent(Assistant.DefaultPersona.Split('\n')[^1]) + "\n \n" + HeadingRow("── " + SystemPromptSummary.OperataLabel + " ── default") + "\n", output);   // the persona is lines since 2026-10-03; the headings rules, the text two cells in, since later that day
         Assert.DoesNotContain("── Memory ── read-write", output);   // the Memory tab's since 2026-11-28 (Item #9 of the /usage cleanup), never the Prompt tab's
         // The skills catalog on a tab of its own since 2026-11-07: never on the Prompt tab, so its heading is first drawn after the Tools tab.
@@ -11863,7 +11923,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("not offered", output);
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · Persona", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null)) + "\n", output);
+        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
     }
 
     [Fact]
@@ -11882,13 +11942,14 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string strip = rule + "\n" + Titled(UsagePaneTitle) + "\n";
+        string strip = rule + "\n" + Titled(UsagePaneTitleWithSource) + "\n";   // the Prompt tab's source toggle (2026-11-29)
+        string hint = InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord);
         int top = output.IndexOf(strip, StringComparison.Ordinal);
         Assert.True(top >= 0, output);
-        int bottom = output.IndexOf("\n" + rule + "\n" + InfoPane.HintText + "\n", top, StringComparison.Ordinal);
+        int bottom = output.IndexOf("\n" + rule + "\n" + hint + "\n", top, StringComparison.Ordinal);
         Assert.True(bottom > top, output);
         Assert.Equal(14, output[(top + rule.Length + 1)..bottom].Split('\n').Length);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.HintText + "\n"), output);
+        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + hint + "\n"), output);
     }
 
     [Fact]
@@ -11917,8 +11978,8 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // 12 rows, 7 of them the pane's under the strip: less the spacer, Automata's second strip (2026-11-28, Item #19 of the /usage cleanup)
         // and the more row, the first page is three lines (four until the second strip).
-        Assert.Contains(rule + "\n" + Titled(UsagePaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.HintText + "\n" + Row(ChatScreen.HintLine(null), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
+        Assert.Contains(rule + "\n" + Titled(UsagePaneTitleWithSource) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
+        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
         Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n ▼ 1–", StringComparison.Ordinal)]);
         // Paged to the end: the voice directive last (speech on); the memory on the Memory tab since 2026-11-28 (Item #9), its list never the Prompt tab's (2026-09-26).
         Assert.DoesNotContain("── Memory ── read-write", output);
@@ -12030,7 +12091,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(strip.TrimEnd() + "\n\n" + AboutText.AgplLicenseText.Split('\n')[0].TrimEnd() + "\n", output);   // → the metasearch's
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · NeonSidekick", output);
-        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null)) + "\n", raw);
+        Assert.EndsWith(rule + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", raw);
     }
 
     [Fact]
@@ -12148,8 +12209,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Botchat", "Web UI", "Toolbars"], 0, 240)[0]) + "\n \n" + HeadingRow("── Who and where") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
+        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ";   // the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat"], 0, 240)[0]) + "\n \n" + HeadingRow("── Who and where") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);
         Assert.Equal("hi!", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
@@ -12186,7 +12247,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.StartsWith("25 tokens", UsageText.HintPart(_session.Usage, _session.ContextLength));
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         Assert.True(usage > 0 && settings > usage, output);
         Assert.DoesNotContain("› /usage", output);
         Assert.Contains("› ok!", output);
@@ -12251,7 +12312,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true), cwd, 239), output);
         Assert.DoesNotContain("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStrip, cwd, 239), output);   // never the fixed glyphs alone: memory, the policy and the police are on
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
@@ -12260,11 +12321,11 @@ public partial class ChatScreenTests : IDisposable
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf("\n" + Titled(AllowedCommandsTitle) + "\n", StringComparison.Ordinal);
         int police = output.IndexOf("\n" + Titled(PoliceTitle) + "\n", StringComparison.Ordinal);
-        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
-        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n").Length - 1);   // the gear and the blanks
+        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
         Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
@@ -12323,7 +12384,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true), cwd, 239), output);
         Assert.DoesNotContain("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStrip, cwd, 239), output);   // never the fixed glyphs alone: memory, the policy and the police are on
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
@@ -12332,11 +12393,11 @@ public partial class ChatScreenTests : IDisposable
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf("\n" + Titled(AllowedCommandsTitle) + "\n", StringComparison.Ordinal);
         int police = output.IndexOf("\n" + Titled(PoliceTitle) + "\n", StringComparison.Ordinal);
-        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
-        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n").Length - 1);   // the gear and the blanks
+        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
         Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
@@ -12421,7 +12482,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
         string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
@@ -12506,7 +12567,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
         string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
@@ -12577,7 +12638,7 @@ public partial class ChatScreenTests : IDisposable
 
         string model = "\n" + Titled(SettingsMenu.ServerTitle) + "\n";
         string reasoning = "\n" + Titled(SettingsMenu.ReasoningTitle) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string folder = "\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n";
         Assert.Equal(2, output.Split(model).Length - 1);
         Assert.Equal(1, output.Split(reasoning).Length - 1);
@@ -13011,7 +13072,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(_settings.Current.TtsOutput);
         string rule = new(ScreenPane.RuleGlyph, 240);
         Assert.Contains(ChatScreen.SpeechGlyphs(true, true, false, false), output);   // both glyphs were up before the click
-        Assert.EndsWith(rule + "\n" + Row(ChatScreen.HintLine(null), strip: ChatScreen.SpeechGlyphs(true, false, false, false)) + "\n", output);
+        Assert.EndsWith(rule + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.SpeechGlyphs(true, false, false, false)) + "\n", output);
         Assert.DoesNotContain("› /stt", output);
         Assert.DoesNotContain(SettingsMenu.Title + " │ General", output);
     }
@@ -13144,7 +13205,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+M", "open the memory pane", "/memory"),
             new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"),
             new("Ctrl+Alt+O", "open the shell police setting", "/tools shell police"),   // /police until 2026-10-09
-            new("Ctrl+Alt+P", "open the saved prompts pane", "/prompts"),   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
+            new("Ctrl+Alt+P", "open the prompts pane", "/prompts"),   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
             new("Ctrl+Alt+Q", "clear the message queue", "/queue clear"),   // 2026-10-05, the user's ask
             new("Ctrl+Alt+S", "open the skills pane", "/skills"),   // from Ctrl+Alt+K
             new("Ctrl+Alt+T", "open the allowed commands list", "/tools shell allowed"),   // 2026-10-18 (Ctrl+Alt+L until then; /cmdlist until 2026-10-09)
@@ -13300,13 +13361,11 @@ public partial class ChatScreenTests : IDisposable
     private static string Indent(string text) => "  " + text.Replace("\n", "\n  ", StringComparison.Ordinal);
 
     [Theory]
-    [InlineData(null, null, "")]
-    [InlineData(null, "12.5k tokens · 42 tok/s", "12.5k tokens · 42 tok/s")]
-    [InlineData(null, "4.6k / 151.4k · 3% · 42 tok/s", "4.6k / 151.4k · 3% · 42 tok/s")]
-    [InlineData("⏰ tea 09:00", null, "⏰ tea 09:00")]
-    [InlineData("⏰ tea 09:00", "980 tokens", "⏰ tea 09:00 · 980 tokens")]   // the tally beside the timers (2026-10-13; in its place until then)
-    public void HintLine_IsPinned(string? timers, string? usage, string expected) =>
-        Assert.Equal(expected, ChatScreen.HintLine(timers, usage));
+    [InlineData(null, "")]
+    [InlineData("12.5k tokens · 42 tok/s", "12.5k tokens · 42 tok/s")]
+    [InlineData("4.6k / 151.4k · 3% · 42 tok/s", "4.6k / 151.4k · 3% · 42 tok/s")]
+    public void HintLine_IsPinned(string? usage, string expected) =>
+        Assert.Equal(expected, ChatScreen.HintLine(usage));   // the timers' column gone with them to the lower rule (2026-11-29)
 
     [Theory]
     [InlineData(false, false, false, false, "")]
@@ -13408,15 +13467,15 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        string none = rule + "\n" + Row(ChatScreen.HintLine(null), reasoning: "none");
-        string high = rule + "\n" + Row(ChatScreen.HintLine(null), reasoning: "high");
+        string none = rule + "\n" + Row(ChatScreen.HintLine(), reasoning: "none");
+        string high = rule + "\n" + Row(ChatScreen.HintLine(), reasoning: "high");
         int before = output.IndexOf(none, StringComparison.Ordinal);
         int after = output.IndexOf(high, StringComparison.Ordinal);
         Assert.True(before >= 0);
         Assert.True(after > before);
         Assert.EndsWith(high + "\n", output);
         // The label and its glyph sit on the row's last usable cells: 239 cells of a 240-column window.
-        string row = Row(ChatScreen.HintLine(null), reasoning: "high");
+        string row = Row(ChatScreen.HintLine(), reasoning: "high");
         Assert.Equal(239, TextCells.Width(row));
         Assert.EndsWith("llama ◕", row);
         Assert.EndsWith("llama ○", none);   // the empty circle at none (2026-09-21)
@@ -13687,8 +13746,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine(null, "25 tokens · 3 tok/s")), output);
-        Assert.EndsWith(rule + "\n" + Row(ChatScreen.HintLine(null), reasoning: "high") + "\n", output);
+        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")), output);
+        Assert.EndsWith(rule + "\n" + Row(ChatScreen.HintLine(), reasoning: "high") + "\n", output);
         Assert.Null(UsageText.HintPart(_session.Usage, _session.ContextLength));
         Assert.Equal(25, _session.Usage.LastRequest.Total);
     }
@@ -13779,10 +13838,10 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string rule = new(ScreenPane.RuleGlyph, 240);
-        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine(null, "25 tokens · 3 tok/s")) + "\n", output);
+        Assert.EndsWith(TitledRule("hi") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + rule + "\n" + Row(ChatScreen.HintLine("25 tokens · 3 tok/s")) + "\n", output);
         // Before the reply the row was the trailer alone (the pane drawn whole under the sent line; the
         // spinner holds the row from there to the reply's end, so no later draw carries the bare row).
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine(null)), output);
+        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine()), output);
     }
 
     [Fact]
@@ -13804,7 +13863,7 @@ public partial class ChatScreenTests : IDisposable
         int first = output.IndexOf("One moment.", StringComparison.Ordinal);
         int call = output.IndexOf("🛠️ Friday 11 September 2026", first, StringComparison.Ordinal);
         int second = output.IndexOf("Done.", StringComparison.Ordinal);
-        int tally = output.IndexOf(rule + "\n" + Row(ChatScreen.HintLine(null, "25 tokens")), StringComparison.Ordinal);
+        int tally = output.IndexOf(rule + "\n" + Row(ChatScreen.HintLine("25 tokens")), StringComparison.Ordinal);
         Assert.True(busy > 0 && first > busy && call > first && second > call && tally > second);
 
         // Every whole draw between the spinner's start and the tally row carried the busy row: a
@@ -13818,14 +13877,14 @@ public partial class ChatScreenTests : IDisposable
         Assert.NotEmpty(hintRows);
         Assert.All(hintRows, row =>
             Assert.Contains(Theme.SpinnerFrames, frame => stages.Any(stage => row.StartsWith(frame + " " + stage + " ", StringComparison.Ordinal))));
-        Assert.DoesNotContain(rule + "\n" + Row(ChatScreen.HintLine(null)), output[busy..tally]);
+        Assert.DoesNotContain(rule + "\n" + Row(ChatScreen.HintLine()), output[busy..tally]);
         // The stages in order: thinking, writing with the first text, the tool's name over its
         // round trip (a quiet tool still names itself), thinking for the next request, writing again.
         Assert.Equal(
             [ChatScreen.ThinkingLabel, TurnStages.WritingLabel, GetCurrentTimeTool.ToolName, ChatScreen.ThinkingLabel, TurnStages.WritingLabel],
             BusyLabels(output[busy..tally]));
         // The row after the reply is drawn in place, the placeholder with it, before the next line is read.
-        Assert.Contains(Row(ChatScreen.HintLine(null, "25 tokens")) + ChatScreen.InputPlaceholder, output);
+        Assert.Contains(Row(ChatScreen.HintLine("25 tokens")) + ChatScreen.InputPlaceholder, output);
     }
 
     /// <summary>The spinner labels drawn in <paramref name="output"/> in order, a run of one label folded to one entry.</summary>
@@ -13869,7 +13928,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(Regex.Escape(strip + "  ") + "\\S+ +~[\\d,]+ of 100 · \\d+%\n", output);   // the cells (▰, or a shade with no color), then the headline
         Assert.Contains("\n  " + UsageText.NothingCounted + "\n", output);
         // The hint row after the reply: the share between the size and the speed.
-        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine(null, "25 / 100 · 25% · 3 tok/s")), output);
+        Assert.Contains(rule + "\n" + Row(ChatScreen.HintLine("25 / 100 · 25% · 3 tok/s")), output);
         // After /clear: the meter still, the last reply's 25 kept in the table; the hint row's share went with the history.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         Assert.Matches("^  Total +25 +25$", output[table..].Split('\n')[3]);   // the cleared conversation's cell blank
@@ -14535,7 +14594,7 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
-        string idle(string? part) => rule + "\n" + Row(ChatScreen.HintLine(null, part));
+        string idle(string? part) => rule + "\n" + Row(ChatScreen.HintLine(part));
         // After a and b: the share on the hint row.
         Assert.Contains(idle("25 / 100 · 25% · 3 tok/s"), output);
         Assert.Contains(idle("15 / 100 · 15% · 1 tok/s"), output);
@@ -14884,7 +14943,7 @@ public partial class ChatScreenTests : IDisposable
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string allowed = "\n" + Titled(AllowedCommandsTitle) + "\n";
         int at = output.IndexOf(tools, StringComparison.Ordinal);
         Assert.True(at > 0, output);
@@ -14944,7 +15003,7 @@ public partial class ChatScreenTests : IDisposable
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string allowed = "\n" + Titled(AllowedCommandsTitle) + "\n";
         int at = output.IndexOf(tools, StringComparison.Ordinal);
         Assert.True(at > 0, output);
@@ -18228,13 +18287,11 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public void HintLine_TheReadingTakesTheUsagePart_AndRidesAfterTheTimers()
+    public void HintLine_TheReadingRidesBeforeTheUsagePart()
     {
-        Assert.Equal("", ChatScreen.HintLine(null));
-        Assert.Equal("4.6k tokens", ChatScreen.HintLine(null, "4.6k tokens"));
-        Assert.Equal("tea 09:41 · 4.6k tokens", ChatScreen.HintLine("tea 09:41", "4.6k tokens"));   // the tally beside the timers (2026-10-13)
-        Assert.Equal("reading notes.md 3/40 · 4.6k tokens", ChatScreen.HintLine(null, "4.6k tokens", "reading notes.md 3/40"));
-        Assert.Equal("tea 09:41 · reading notes.md 3/40 · 4.6k tokens", ChatScreen.HintLine("tea 09:41", "4.6k tokens", "reading notes.md 3/40"));
+        Assert.Equal("", ChatScreen.HintLine());
+        Assert.Equal("4.6k tokens", ChatScreen.HintLine("4.6k tokens"));
+        Assert.Equal("reading notes.md 3/40 · 4.6k tokens", ChatScreen.HintLine("4.6k tokens", "reading notes.md 3/40"));
         Assert.Equal(" · ", ChatScreen.HintJoin);
     }
 
@@ -23245,7 +23302,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: none\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23850,6 +23907,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.NotNull(running);
         string lastRunning = running[(running.LastIndexOf(rule + "\n", StringComparison.Ordinal) + rule.Length + 1)..];
         Assert.Contains(ChatScreen.LearnStripGlyph, lastRunning);                         // the brain was on the lower rule while the job ran (the tick's redraw alone; the strip's until 2026-11-25)
+        Assert.Matches("[⠋⠙⠸⠴⠧⠇⠏] " + ChatScreen.LearnStripGlyph, lastRunning);           // a spinner left of it while it works (2026-11-30, the user's ask)
         string lastIdle = output[(output.LastIndexOf(rule + "\n", StringComparison.Ordinal) + rule.Length + 1)..];
         Assert.DoesNotContain(ChatScreen.LearnStripGlyph, lastIdle);                        // and left it with the job
         Assert.Contains("(🧠 learned: created skill 'greeting'", output);
@@ -23956,7 +24014,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(TitledRule("Vosk model wiring") + "\n" + InputLine.PromptGlyph, output);   // the restored session's title, its slug as words
-        Assert.EndsWith(TitledRule("Wiring notes") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + new string(ScreenPane.RuleGlyph, 240) + "\n" + Row(ChatScreen.HintLine(null)) + "\n", output);   // the typed one in its place
+        Assert.EndsWith(TitledRule("Wiring notes") + "\n" + InputLine.PromptGlyph + ChatScreen.InputPlaceholder + "\n" + new string(ScreenPane.RuleGlyph, 240) + "\n" + Row(ChatScreen.HintLine()) + "\n", output);   // the typed one in its place
     }
 
     private static void PushText(ScriptedInput input, string text)
@@ -26588,7 +26646,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(ChatScreen.ArgumentItems("/sys", "persona copy ", sources));
         // /skill took nothing from later on 2026-09-18 (the catalog listed under it from 2026-09-16 until then); edit, then the catalog after it, from 2026-09-21
         // until 2026-09-23 (the scope page's edit row since): nothing again until add came on 2026-09-26, the one word.
-        Assert.Equal([new CompletionItem(SkillInstallText.AddWord, SkillInstallText.AddNote), new CompletionItem(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], ChatScreen.ArgumentItems("/skills", "", sources));   // purge 2026-09-30; revert 2026-10-02 until 2026-10-04 (the Skills pane's now)
+        Assert.Equal([new CompletionItem(SkillInstallText.AddWord, SkillInstallText.AddNote), new CompletionItem(SkillsText.NewWord, SkillsText.NewWordNote), new CompletionItem(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], ChatScreen.ArgumentItems("/skills", "", sources));   // purge 2026-09-30; revert 2026-10-02 until 2026-10-04 (the Skills pane's now); new 2026-11-30
+        Assert.Equal([new CompletionItem("new code-review --global", SkillsText.GlobalSwitchNote)], ChatScreen.ArgumentItems("/skills", "new code-review ", sources));   // --global after the name (2026-11-30)
+        Assert.Empty(ChatScreen.ArgumentItems("/skills", "new code-review ", sources with { GlobalSkillsOff = true }));
+        Assert.Empty(ChatScreen.ArgumentItems("/skills", "new ", sources));   // the name is free text
         Assert.Equal([new CompletionItem("purge list", SkillRecordText.ListNote), new CompletionItem("purge commit", SkillRecordText.CommitNote)], ChatScreen.ArgumentItems("/skills", "purge ", sources));
         Assert.Equal([new CompletionItem("purge commit", SkillRecordText.CommitNote)], ChatScreen.ArgumentItems("/skills", "purge c", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/skills", "purge list 3", sources));   // the age is free text
@@ -26704,7 +26765,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("settings: neon → gonzo", ChatScreen.ProfileCopyNote(ChatScreen.ProfileSettingsSubject, "neon", "gonzo"));   // 2026-10-10
         Assert.Equal("settings: neon ← larry", ChatScreen.ProfilePullNote(ChatScreen.ProfileSettingsSubject, "larry", "neon"));   // 2026-10-16: a pull reads into the loaded profile
         Assert.Equal(
-            ["API keys", "server settings", "Home Assistant settings", "toolbar setup", "performance bar setup", "Status bar setup", "bar order", "allowed commands", "message history", "memory", "saved prompts", "MCP servers", "saved links", "saved videos", "MIDI bindings", "monitor input settings", "skills", "custom commands", "forbidden strings", "persona.md", "operata.md", "vocalia.md", "user avatar", "model avatar"],
+            ["API keys", "server settings", "Home Assistant settings", "toolbar setup", "performance bar setup", "Status bar setup", "bar order", "allowed commands", "message history", "memory", "prompts", "MCP servers", "saved links", "saved videos", "MIDI bindings", "monitor input settings", "skills", "custom commands", "forbidden strings", "persona.md", "operata.md", "vocalia.md", "user avatar", "model avatar"],
             ChatScreen.ProfileSectionWords.Select(item => ChatScreen.ProfileSectionSubject(item.Section)));
         Assert.Equal("delete it", ChatScreen.ProfileDeleteNote);
         Assert.Equal("rename it", ChatScreen.ProfileRenameNote);
@@ -27184,7 +27245,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         Assert.Equal(2, output.Split(settings).Length - 1);   // the blanks' and the gear's
         Assert.True(output.IndexOf(settings, StringComparison.Ordinal) < output.IndexOf(tools, StringComparison.Ordinal), output);
@@ -27219,7 +27280,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         Assert.Equal(2, output.Split(settings).Length - 1);   // opened, closed, opened again: a miss under the pane would leave it open, one title
         Assert.DoesNotContain("› /settings", output);
         Assert.Empty(_chat.Requests);
@@ -27247,7 +27308,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
-        int pane = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice ") + "\n", StringComparison.Ordinal);
+        int pane = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         Assert.True(pane > 0, output);
         Assert.True(pane < output.LastIndexOf("three.", StringComparison.Ordinal));
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);

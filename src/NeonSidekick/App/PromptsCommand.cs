@@ -52,8 +52,8 @@ public static class PromptsCommand
     public static readonly IReadOnlyList<(string Word, string Note)> Words =
     [
         (SaveWord, "save a prompt: /prompts save <text>"),
-        (ListWord, "print the saved prompts; /prompts list --clear empties the list"),
-        (RemoveWord, "take a saved prompt off the list: /prompts remove <n>"),
+        (ListWord, "print your prompts; /prompts list --clear empties the list"),
+        (RemoveWord, "take a prompt off the list: /prompts remove <n>"),
     ];
 
     public static PromptsCommandLine Parse(string? args)
@@ -153,7 +153,7 @@ public static class PromptsCommand
         ArgumentNullException.ThrowIfNull(argText);
         if (argText.StartsWith(ListWord + " ", StringComparison.OrdinalIgnoreCase))
         {
-            return MentionCompleter.Matches([new(ListWord + " " + ClearSwitch, "take every saved prompt off the list, after a yes")], argText);
+            return MentionCompleter.Matches([new(ListWord + " " + ClearSwitch, "take every prompt off the list, after a yes")], argText);
         }
 
         return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(Words.Select(w => new CompletionItem(w.Word, w.Note)).ToList(), argText);

@@ -9,16 +9,17 @@ namespace NeonSidekick.Skills;
 /// The <c>Reflection reasoning</c> setting: the reasoning level of the skill-learning reflection
 /// (<see cref="SkillLearner"/>) — <c>profile</c>, the profile's own <c>LLM reasoning</c> level
 /// (<c>profile-default</c> until later on 2026-09-19, no old spelling kept), or one of the five
-/// levels outright; <c>none</c> the default since then (the profile's level before), the user's
-/// call: a reflection thinks only when asked to. The <c>CompactType</c> shape: <see cref="Resolve"/>
-/// is the one place the saved word is read, a hand-edited stranger warns and uses the default.
+/// levels outright; <c>none</c> the default from 2026-09-19 to 2026-11-30 (the profile's level before), and <c>profile</c> again since
+/// 2026-11-30 (the user's ask: a reflection thinks at the profile's own level unless told otherwise; a fresh profile's level is
+/// <c>none</c> anyway). The <c>CompactType</c> shape: <see cref="Resolve"/> is the one place the saved word is read, a hand-edited
+/// stranger warns and uses the default.
 /// </summary>
 public static class ReflectionReasoning
 {
     public const string Profile = "profile";
 
-    /// <summary>Thinking off (<see cref="ReasoningLevel.Default"/>). The compiled default, pinned by <c>AppSettingsTests</c>.</summary>
-    public const string Default = ReasoningLevel.Default;
+    /// <summary>The profile's level (2026-11-30, the user's ask; <c>none</c> from 2026-09-19). The compiled default, pinned by <c>AppSettingsTests</c>.</summary>
+    public const string Default = Profile;
 
     /// <summary>The words in menu order: the profile's level first, then the five levels.</summary>
     public static readonly string[] Names = [Profile, .. ReasoningLevel.Levels];
@@ -50,7 +51,10 @@ public static class ReflectionReasoning
         _ => ReasoningLevel.Describe(name),
     };
 
-    /// <summary>The effort the reflection runs at for <paramref name="effective"/>: the profile's level under <see cref="Profile"/>; an unknown saved value warns and uses <see cref="Default"/> (thinking off).</summary>
+    /// <summary>
+    /// The effort the reflection runs at for <paramref name="effective"/>: the profile's level under <see cref="Profile"/>; an unknown saved
+    /// value warns and uses <see cref="Default"/>, the profile's level since 2026-11-30 (thinking off until then).
+    /// </summary>
     public static ReasoningEffort Resolve(AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -61,6 +65,6 @@ public static class ReflectionReasoning
 
         DiagnosticLog.Warn(SkillCatalog.Category,
             $"{nameof(AppSettingsData.ReflectionReasoning)}='{effective.ReflectionReasoning}' is not one of {string.Join(", ", Names)}. Using {Default}.");
-        return ReasoningEffort.None;
+        return ReasoningLevel.Resolve(effective);
     }
 }

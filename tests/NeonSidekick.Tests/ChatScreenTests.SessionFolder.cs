@@ -179,9 +179,11 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
+        Assert.Contains(SectionRule.Lead + " " + UsageText.ModelsHeading, output);   // the Models section alone (2026-11-29)
         Assert.Contains(UsageText.ModelsModelHeading, output);
         Assert.Contains("qwen3-scorecard", output);
         Assert.DoesNotContain(UsageText.NothingCounted, output);
+        Assert.DoesNotContain(UsageText.BenchTestsHeading, output);   // not the Bench tab any more
     }
 }
 

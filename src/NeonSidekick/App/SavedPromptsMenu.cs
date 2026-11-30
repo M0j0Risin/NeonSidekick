@@ -20,25 +20,29 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed class SavedPromptsMenu
 {
-    /// <summary>The page's buttons in the order drawn: to draft (2026-10-16), add, save draft, edit, remove, clear all.</summary>
+    /// <summary>
+    /// The page's buttons in the order drawn: the lists' four first, where the other lists have them (add … remove, clear all), then this
+    /// pane's own: from draft, to draft, as command (2026-11-29, the user's pick of three orders; to draft first until then). Shift+Del
+    /// presses clear all (2026-11-29, the user's pick: every ⊠ clear all that asks).
+    /// </summary>
     public static readonly IReadOnlyList<MenuButton> Buttons =
     [
-        new(SavedPromptText.ToDraftButton, SavedPromptText.ToDraftKey),
         new(SavedPromptText.AddButton, SavedPromptText.AddKey),
-        new(SavedPromptText.SaveDraftButton, SavedPromptText.SaveDraftKey),
         new(SavedPromptText.EditButton, SavedPromptText.EditKey),
-        new(SavedPromptText.AsCommandButton, SavedPromptText.AsCommandKey),   // 2026-10-30, the custom commands plan
         new(SavedPromptText.RemoveButton, SavedPromptText.RemoveKey),
-        new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey),
+        new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },
+        new(SavedPromptText.FromDraftButton, SavedPromptText.FromDraftKey),
+        new(SavedPromptText.ToDraftButton, SavedPromptText.ToDraftKey),
+        new(SavedPromptText.AsCommandButton, SavedPromptText.AsCommandKey),   // 2026-10-30, the custom commands plan
     ];
 
-    private const int ToDraft = 0;
-    private const int Add = 1;
-    private const int SaveDraft = 2;
-    private const int Edit = 3;
-    private const int AsCommand = 4;
-    private const int Remove = 5;
-    private const int ClearAll = 6;
+    private const int Add = 0;
+    private const int Edit = 1;
+    private const int Remove = 2;
+    private const int ClearAll = 3;
+    private const int SaveDraft = 4;   // from draft since 2026-11-29 (save draft until then)
+    private const int ToDraft = 5;
+    private const int AsCommand = 6;
 
     private const string ErrorPrefix = SavedPromptText.ErrorPrefix;
 
@@ -123,7 +127,7 @@ internal sealed class SavedPromptsMenu
                     Buttons = Buttons,
                     Filter = empty ? null : filter,
                     Placeholder = shown.Count == 0,
-                    // No count caption (2026-11-27, the user's call): the hint names Enter and d and the rows are numbered; a filter's caption stays.
+                    // No count caption (2026-11-27, the user's call): the hint names Enter and t and the rows are numbered; a filter's caption stays.
                     Caption = empty ? null : MenuFilter.CaptionOrNull(filter, shown.Count, prompts.Count),
                     Footer = (_, row) => !empty && row < shown.Count ? SavedPromptText.Footer(prompts[shown[row]], _zone) : null,
                     Moves = !empty && filter.Length == 0,   // the order is the whole list's: no moves while a filter shows part of it

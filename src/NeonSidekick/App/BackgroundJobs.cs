@@ -86,7 +86,7 @@ public sealed partial class BackgroundJobs
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(onDone);
         await StopAsync(kind).ConfigureAwait(false);
-        var job = new Job(kind, CancellationTokenSource.CreateLinkedTokenSource(appToken), onDone, appToken, _time.GetTimestamp());
+        var job = new Job(kind, CancellationTokenSource.CreateLinkedTokenSource(appToken), onDone, appToken);
         Volatile.Write(ref _slots[(int)kind], job);
         Task task;
         try
@@ -169,11 +169,12 @@ public sealed partial class BackgroundJobs
 
     /// <summary>
     /// The hint row's part (2026-09-29): each running job's glyph (<see cref="BackgroundJobText.Glyph"/>), with its
-    /// <see cref="Progress"/> after a space when the label carries one — <c>📥 ⠋ 42% 🔌 1/3</c>; empty with none. Any thread. Pinned.
-    /// An embedded download carries a spinner between its glyph and its number (<see cref="SpinnerFrame"/>; 2026-10-01, the
-    /// user's ask: a multi-GB file's percentage stands still for long stretches, and the runtime's zip and the SHA check show
-    /// none, so the row looked stuck). It goes after the glyph, not before, so the 📥 stays the strip's first cells and its
-    /// double-click target does not move; the frame turns with the clock, so the pane's tick sees a changed row and redraws it.
+    /// <see cref="Progress"/> after a space when the label carries one — <c>⠋ 📥 42% ⠋ 🔌 1/3</c>; empty with none. Any thread. Pinned.
+    /// Every job carries a spinner left of its glyph since 2026-11-30 (the user's picks: the spinner sits left of the thing it's doing,
+    /// and the MCP, voice and speech set-ups stand still as long as a download), one frame for the whole rule (<see cref="SpinnerNow"/>),
+    /// so two jobs never show two frames. The download's had it after its glyph from 2026-10-01 (the user's ask: a multi-GB file's
+    /// percentage stands still for long stretches) to keep the 📥 the shared strip's first cells for its click; the lower rule takes
+    /// each kind as its own item now, so nothing rests on that. The frame turns with the clock, so the pane's tick redraws the row.
     /// <paramref name="which"/> (2026-11-23) keeps only the kinds it answers true for: the lower rule takes each kind as its own item
     /// (the status bar took all but the download until 2026-11-25). Null keeps every kind.
     /// </summary>
@@ -184,12 +185,7 @@ public sealed partial class BackgroundJobs
         {
             if ((which is null || which(kind)) && Volatile.Read(ref _slots[(int)kind]) is { } job)
             {
-                string glyph = BackgroundJobText.Glyph(kind);
-                if (kind == BackgroundJobKind.EmbeddedDownload)
-                {
-                    glyph += " " + SpinnerFrame(_time.GetElapsedTime(job.Started));
-                }
-
+                string glyph = SpinnerNow(_time) + " " + BackgroundJobText.Glyph(kind);
                 parts.Add(Progress(job.Label) is { } progress ? glyph + " " + progress : glyph);
             }
         }
@@ -203,6 +199,16 @@ public sealed partial class BackgroundJobs
     /// </summary>
     public static string SpinnerFrame(TimeSpan elapsed) =>
         Theme.SpinnerFrames[(int)(Math.Max(0, elapsed.Ticks) / ScreenPane.Tick.Ticks % Theme.SpinnerFrames.Length)];
+
+    /// <summary>
+    /// The lower rule's one spinner frame now (2026-11-30, the user's asks): read from the clock against timestamp 0, an origin every caller
+    /// shares, so the jobs, the reflection's 🧠 and the update's 📦 turn in step. Pinned.
+    /// </summary>
+    public static string SpinnerNow(TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        return SpinnerFrame(time.GetElapsedTime(0));
+    }
 
     /// <summary>
     /// What a label says of the progress: its trailing percentage (a download's <c>downloading X (6.1 GB)… 42%</c>), or an
@@ -285,14 +291,11 @@ public sealed partial class BackgroundJobs
                 ? new JobOutcome(JobEnd.Failed, task.Exception!.InnerExceptions.Count == 1 ? task.Exception.InnerException : task.Exception)
                 : new JobOutcome(JobEnd.Ok);
 
-    private sealed class Job(BackgroundJobKind kind, CancellationTokenSource cts, Func<JobOutcome, Task> onDone, CancellationToken appToken, long started)
+    private sealed class Job(BackgroundJobKind kind, CancellationTokenSource cts, Func<JobOutcome, Task> onDone, CancellationToken appToken)
     {
         private string? _label;
 
         public BackgroundJobKind Kind { get; } = kind;
-
-        /// <summary>The clock's timestamp at the start, for the strip's spinner.</summary>
-        public long Started { get; } = started;
 
         public CancellationTokenSource Cts { get; } = cts;
 
