@@ -80,6 +80,9 @@ public enum FavoriteOutcome
     /// <summary>The file is from a newer NeonSidekick: left alone, nothing written.</summary>
     Newer,
 
+    /// <summary>The file isn't valid (a hand edit?): left alone, nothing written until it is fixed or moved away (2026-11-29, review #59).</summary>
+    Broken,
+
     /// <summary>The file could not be read or written (logged); nothing changed.</summary>
     Failed,
 }
@@ -87,7 +90,7 @@ public enum FavoriteOutcome
 /// <summary>
 /// The profile's favorite pictures and their categories (2026-11-29, the picture favorites plan), in <see cref="FileName"/> under the profile's
 /// <c>configs</c>: <see cref="SavedPrompts"/>' shape (read on each change under one static lock, a temp file moved over the old one, a broken
-/// file moved aside to <c>.bad</c>, a newer version's left alone and refusing writes, a failure logged and reported, never thrown). Reads for
+/// file or a newer version's left alone and refusing writes, a failure logged and reported, never thrown). Reads for
 /// the windows and the page go through <see cref="Snapshot"/>, cached by the file's stamp (<see cref="Computers.ConfigCache"/>) and dropped
 /// by every save, so a window's thread can ask "is this a favorite?" on each paint. <see cref="Changed"/> is raised after each save, outside
 /// the lock. A hand edit is seen at the next read (the stamp), not at once.
@@ -151,14 +154,30 @@ public sealed class PictureFavorites
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
         string directory = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(profileDirectory));
         string path = Settings.Profiles.ConfigPath(directory, FileName);
-        return Computers.ConfigCache.Get("favorites", path, () =>
+        var snapshot = Computers.ConfigCache.Get("favorites", path, () =>
         {
+            // Read under the lock, built after it (2026-11-29, review #93): each item's key may probe a folder's case rule, and a slow first
+            // probe must not hold up a window's F or the page's mark.
+            Loaded loaded;
             lock (s_gate)
             {
-                var loaded = Load(path);
-                return new FavoritesSnapshot(directory, loaded.File, loaded.State == FileState.Ok || loaded.State == FileState.Broken);
+                loaded = Load(path, directory);
             }
+
+            return new FavoritesSnapshot(directory, loaded.File, writable: loaded.State == FileState.Ok, sure: loaded.State == FileState.Ok)
+            {
+                Unreadable = loaded.State == FileState.Unreadable,
+            };
         });
+
+        // An unreadable file (locked by a sync tool, a passing share error) isn't cached (review #58): the next read tries again, where a
+        // broken or newer file stays as it is until its stamp moves.
+        if (snapshot.Unreadable)
+        {
+            Computers.ConfigCache.Invalidate(path);
+        }
+
+        return snapshot;
     }
 
     // ── Marks ────────────────────────────────────────────────────────────
@@ -317,7 +336,8 @@ public sealed class PictureFavorites
     /// <summary>
     /// The favorite at <paramref name="from"/> pointed at <paramref name="to"/> (an edit that replaced its file: a convert over the original),
     /// its tags, note and place kept and its fingerprint dropped (the bytes changed). <see cref="FavoriteOutcome.NotFound"/> when no favorite
-    /// is at <paramref name="from"/>; nothing changes when <paramref name="to"/> is one already.
+    /// is at <paramref name="from"/>. When <paramref name="to"/> is a favorite already (2026-11-29, review #8) the old entry is folded into it
+    /// (<see cref="KeepOne"/>'s rule) and the target's fingerprint dropped, so neither its categories nor the file's new bytes are lost.
     /// </summary>
     public FavoriteOutcome Repoint(string from, string to) => Change(file =>
     {
@@ -327,13 +347,53 @@ public sealed class PictureFavorites
             return FavoriteOutcome.NotFound;
         }
 
-        if (IndexOf(file, to) >= 0)
+        int target = IndexOf(file, to);
+        if (target == at)
         {
             return FavoriteOutcome.Unchanged;
         }
 
+        if (target >= 0)
+        {
+            string keepId = file.Favorites[target].Id;
+            FoldInto(file, keepId, file.Favorites[at]);
+            int kept = file.Favorites.FindIndex(f => f.Id == keepId);
+            file.Favorites[kept] = file.Favorites[kept] with { Size = null, Fingerprint = null };
+            return FavoriteOutcome.Done;
+        }
+
         var (path, baseWord) = Stored(OnDiskSpelling(System.IO.Path.GetFullPath(to)));
         file.Favorites[at] = file.Favorites[at] with { Path = path, Base = baseWord, Size = null, Fingerprint = null };
+        return FavoriteOutcome.Done;
+    });
+
+    /// <summary>
+    /// A file moved (2026-11-29, review #56: the model's <c>move</c>): the favorite at <paramref name="from"/> pointed at <paramref name="to"/>,
+    /// its fingerprint kept (the bytes are the same). <see cref="FavoriteOutcome.NotFound"/> when no favorite is at <paramref name="from"/>;
+    /// a favorite already at <paramref name="to"/> takes the old one in (<see cref="Repoint"/>'s fold).
+    /// </summary>
+    public FavoriteOutcome Follow(string from, string to) => Change(file =>
+    {
+        int at = IndexOf(file, from);
+        if (at < 0)
+        {
+            return FavoriteOutcome.NotFound;
+        }
+
+        int target = IndexOf(file, to);
+        if (target == at)
+        {
+            return FavoriteOutcome.Unchanged;
+        }
+
+        if (target >= 0)
+        {
+            FoldInto(file, file.Favorites[target].Id, file.Favorites[at]);
+            return FavoriteOutcome.Done;
+        }
+
+        var (path, baseWord) = Stored(OnDiskSpelling(System.IO.Path.GetFullPath(to)));
+        file.Favorites[at] = file.Favorites[at] with { Path = path, Base = baseWord };
         return FavoriteOutcome.Done;
     });
 
@@ -359,16 +419,19 @@ public sealed class PictureFavorites
         return FavoriteOutcome.Done;
     });
 
-    /// <summary>Every favorite <paramref name="missing"/> says is gone unmarked; how many went.</summary>
-    public FavoriteOutcome RemoveMissing(Func<string, bool> missing, out int removed)
+    /// <summary>
+    /// The favorites <paramref name="ids"/> unmarked (the pane's Remove missing, which found them gone); how many went. By id, never by a
+    /// callback (2026-11-29, review #85): a callback reading a snapshot under the store's lock could deadlock against a window's read.
+    /// </summary>
+    public FavoriteOutcome RemoveMissing(IReadOnlySet<string> ids, out int removed)
     {
-        ArgumentNullException.ThrowIfNull(missing);
+        ArgumentNullException.ThrowIfNull(ids);
         int count = 0;
         var outcome = Change(file =>
         {
             for (int i = file.Favorites.Count - 1; i >= 0; i--)
             {
-                if (missing(FullPathOf(file.Favorites[i], ProfileDirectory)))
+                if (ids.Contains(file.Favorites[i].Id))
                 {
                     RemoveAt(file, i);
                     count++;
@@ -401,42 +464,108 @@ public sealed class PictureFavorites
 
         foreach (var other in gone)
         {
-            int keep = file.Favorites.FindIndex(f => f.Id == id);
-            foreach (string c in other.Categories)
-            {
-                if (!HasTag(file.Favorites[keep], c))
-                {
-                    Tagged(file, keep, c, on: true);
-                }
-            }
-
-            if (file.Favorites[keep].Note is null && other.Note is { } note)
-            {
-                file.Favorites[keep] = file.Favorites[keep] with { Note = note };
-            }
-
-            RemoveAt(file, file.Favorites.FindIndex(f => f.Id == other.Id));
+            FoldInto(file, id, other);
         }
 
         return FavoriteOutcome.Done;
     });
 
-    /// <summary>The size and fingerprint of the favorite <paramref name="id"/> (the pool task's; <see cref="FillFingerprints"/>).</summary>
-    public FavoriteOutcome SetFingerprint(string id, long size, string fingerprint) => Change(file =>
+    // `other` folded into the favorite `keepId`: its categories it lacks, its note when it has none; `other` unmarked (RemoveAt strips its id
+    // from every order). KeepOne's and Repoint's (review #8).
+    private static void FoldInto(PictureFavoritesFile file, string keepId, PictureFavorite other)
     {
-        int at = file.Favorites.FindIndex(f => f.Id == id);
+        int keep = file.Favorites.FindIndex(f => f.Id == keepId);
+        foreach (string c in other.Categories)
+        {
+            if (!HasTag(file.Favorites[keep], c))
+            {
+                Tagged(file, keep, c, on: true);
+            }
+        }
+
+        if (file.Favorites[keep].Note is null && other.Note is { } note)
+        {
+            file.Favorites[keep] = file.Favorites[keep] with { Note = note };
+        }
+
+        RemoveAt(file, file.Favorites.FindIndex(f => f.Id == other.Id));
+    }
+
+    /// <summary>
+    /// The sizes and fingerprints of many favorites in one save (2026-11-29, review #3; <see cref="FillFingerprints"/>): id → (size, hash).
+    /// Ids gone meanwhile are skipped.
+    /// </summary>
+    public FavoriteOutcome SetFingerprints(IReadOnlyDictionary<string, (long Size, string Hash)> prints)
+    {
+        ArgumentNullException.ThrowIfNull(prints);
+        return Change(file =>
+        {
+            bool any = false;
+            for (int i = 0; i < file.Favorites.Count; i++)
+            {
+                var f = file.Favorites[i];
+                if (prints.TryGetValue(f.Id, out var print) && (f.Size != print.Size || f.Fingerprint != print.Hash))
+                {
+                    file.Favorites[i] = f with { Size = print.Size, Fingerprint = print.Hash };
+                    any = true;
+                }
+            }
+
+            return any ? FavoriteOutcome.Done : FavoriteOutcome.Unchanged;
+        });
+    }
+
+    /// <summary>
+    /// The favorite at <paramref name="fullPath"/> loses its size and fingerprint (2026-11-29, review #13): its file was written in place, so
+    /// the old hash would find the wrong file. A no-op unless a favorite is there.
+    /// </summary>
+    public FavoriteOutcome ForgetFingerprint(string fullPath) => Change(file =>
+    {
+        int at = IndexOf(file, fullPath);
         if (at < 0)
         {
             return FavoriteOutcome.NotFound;
         }
 
-        if (file.Favorites[at].Size == size && file.Favorites[at].Fingerprint == fingerprint)
+        if (file.Favorites[at].Size is null && file.Favorites[at].Fingerprint is null)
         {
             return FavoriteOutcome.Unchanged;
         }
 
-        file.Favorites[at] = file.Favorites[at] with { Size = size, Fingerprint = fingerprint };
+        file.Favorites[at] = file.Favorites[at] with { Size = null, Fingerprint = null };
         return FavoriteOutcome.Done;
+    });
+
+    /// <summary>
+    /// Every favorite under the folder <paramref name="fromDirectory"/> pointed under <paramref name="toDirectory"/> (2026-11-29, review #56: the
+    /// model's <c>move</c> of a folder), in one save; fingerprints kept (the bytes are the same). A favorite already at the new place keeps it.
+    /// </summary>
+    public FavoriteOutcome RepointUnder(string fromDirectory, string toDirectory) => Change(file =>
+    {
+        string from = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(fromDirectory)) + System.IO.Path.DirectorySeparatorChar;
+        string to = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(toDirectory)) + System.IO.Path.DirectorySeparatorChar;
+        var comparison = CaseRule.Comparison(from);
+        bool any = false;
+        for (int i = 0; i < file.Favorites.Count; i++)
+        {
+            string full = FullPathOf(file.Favorites[i], ProfileDirectory);
+            if (!full.StartsWith(from, comparison))
+            {
+                continue;
+            }
+
+            string moved = to + full[from.Length..];
+            if (IndexOf(file, moved) >= 0)
+            {
+                continue;
+            }
+
+            var (path, baseWord) = Stored(moved);
+            file.Favorites[i] = file.Favorites[i] with { Path = path, Base = baseWord };
+            any = true;
+        }
+
+        return any ? FavoriteOutcome.Done : FavoriteOutcome.Unchanged;
     });
 
     /// <summary>
@@ -761,21 +890,113 @@ public sealed class PictureFavorites
 
     /// <summary>
     /// The size and SHA-256 of every favorite that has none yet (marks from the windows' threads are written without them), off the caller's
-    /// thread: a file in the cloud only (<see cref="WorkingDirectory.IsOffline"/>) or missing is skipped. How many were filled.
+    /// thread: a file in the cloud only (<see cref="WorkingDirectory.IsOffline"/>) or missing is skipped. How many were filled. Hashed first,
+    /// then written <see cref="FillBatch"/> at a time (2026-11-29, review #3): one save and one <see cref="Changed"/> per batch, not per
+    /// picture, so a cancel loses at most a batch.
     /// </summary>
     public int FillFingerprints(CancellationToken cancellationToken)
     {
         int filled = 0;
+        var batch = new Dictionary<string, (long Size, string Hash)>(StringComparer.Ordinal);
         foreach (var item in Snapshot().Items.Where(i => i.Favorite.Fingerprint is null))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Fingerprint(item.FullPath, cancellationToken) is { } print && SetFingerprint(item.Id, print.Size, print.Hash) == FavoriteOutcome.Done)
+            if (Fingerprint(item.FullPath, cancellationToken) is { } print)
             {
-                filled++;
+                batch[item.Id] = print;
+                if (batch.Count >= FillBatch)
+                {
+                    filled += Flush(batch);
+                }
             }
         }
 
-        return filled;
+        return filled + Flush(batch);
+    }
+
+    /// <summary>How many fingerprints <see cref="FillFingerprints"/> writes per save.</summary>
+    public const int FillBatch = 100;
+
+    private int Flush(Dictionary<string, (long Size, string Hash)> batch)
+    {
+        if (batch.Count == 0)
+        {
+            return 0;
+        }
+
+        int count = SetFingerprints(batch) == FavoriteOutcome.Done ? batch.Count : 0;
+        batch.Clear();
+        return count;
+    }
+
+    // One fill per profile's file at a time (review #3): the windows make a new store per call, so the gate is keyed by the file's path. A
+    // FillLater while one runs marks it to go round once more on a fresh snapshot.
+    private static readonly Dictionary<string, (bool Again, Task Running)> s_filling = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Lock s_fillGate = new();
+
+    /// <summary>
+    /// <see cref="FillFingerprints"/> on a pool task (after a mark, a repoint or an in-place edit): one per profile at a time; a call while one
+    /// runs makes it go round once more, so a favorite marked meanwhile is filled. Either way the task returned ends when the profile's fill
+    /// does (its last round included). Never throws.
+    /// </summary>
+    public Task FillLater()
+    {
+        lock (s_fillGate)
+        {
+            if (s_filling.TryGetValue(FilePath, out var running))
+            {
+                s_filling[FilePath] = (true, running.Running);
+                return running.Running;
+            }
+
+            var task = new Task(FillRounds);
+            s_filling[FilePath] = (false, task);
+            task.Start(TaskScheduler.Default);
+            return task;
+        }
+    }
+
+    /// <summary>
+    /// Waits, up to <paramref name="timeout"/>, for every profile's fill running now (the tests, before they delete a profile folder a fill
+    /// may still be writing in). True when all ended.
+    /// </summary>
+    internal static bool WaitForFills(TimeSpan timeout)
+    {
+        Task[] running;
+        lock (s_fillGate)
+        {
+            running = [.. s_filling.Values.Select(v => v.Running)];
+        }
+
+        return running.Length == 0 || Task.WaitAll(running, timeout);
+    }
+
+    // The fill's rounds: again while a FillLater came in during the last one.
+    private void FillRounds()
+    {
+        while (true)
+        {
+            try
+            {
+                FillFingerprints(CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                DiagnosticLog.Warn(Category, $"The fingerprints could not be filled: {ex.Message}");
+            }
+
+            lock (s_fillGate)
+            {
+                var state = s_filling[FilePath];
+                if (!state.Again)
+                {
+                    s_filling.Remove(FilePath);
+                    return;
+                }
+
+                s_filling[FilePath] = (false, state.Running);
+            }
+        }
     }
 
     /// <summary>A file's size and SHA-256 (lowercase hex), or null for a missing, unreadable or cloud-only one. Never throws.</summary>
@@ -809,10 +1030,30 @@ public sealed class PictureFavorites
 
     // ── Rules ────────────────────────────────────────────────────────────
 
-    /// <summary>Why <paramref name="name"/> (trimmed) can't be a category, or null: blank, over <see cref="MaxCategoryName"/>, a control character, reserved. Pure.</summary>
+    /// <summary>
+    /// Why <paramref name="name"/> (trimmed) can't be a new category, or null: blank, over <see cref="MaxCategoryName"/>, a control character,
+    /// a <c>/</c>, <c>\</c> or <c>"</c> (2026-11-29, review #43: a slash makes a heading read as a command, a quote can't be typed back in a
+    /// <c>/favorites</c> form), reserved. Pure. A name already in the file is kept (<see cref="Cleaned"/> checks only <see cref="CleanName"/>).
+    /// </summary>
     public static FavoriteOutcome? NameRefusal(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        if (CleanName(name) is { } refused)
+        {
+            return refused;
+        }
+
+        if (name.IndexOfAny(['/', '\\', '"']) >= 0)
+        {
+            return FavoriteOutcome.BadName;
+        }
+
+        return ReservedNames.Contains(name, StringComparer.OrdinalIgnoreCase) ? FavoriteOutcome.ReservedName : null;
+    }
+
+    // The rule a name in the file must keep: not blank, not too long, no control character, not reserved.
+    private static FavoriteOutcome? CleanName(string name)
+    {
         if (name.Length == 0 || name.Length > MaxCategoryName || name.Any(char.IsControl))
         {
             return FavoriteOutcome.BadName;
@@ -975,7 +1216,9 @@ public sealed class PictureFavorites
         file.Favorites[at] = f with { Categories = names };
         if (FindCategoryIndex(file, name) is { } c)
         {
-            var order = file.Categories[c].Order.Where(id => id != f.Id).ToList();
+            // From the category's whole order (review #103), not only the ids it names: a picture tagged by a hand edit and never placed keeps
+            // its place by date when another is tagged after it.
+            var order = OrderOf(file, file.Categories[c]).Where(id => id != f.Id).ToList();
             if (on)
             {
                 order.Add(f.Id);
@@ -1013,16 +1256,24 @@ public sealed class PictureFavorites
         return named.Concat(tagged.Where(f => !named.Contains(f.Id)).OrderBy(f => f.Added).Select(f => f.Id));
     }
 
-    // Load, change, save when it changed, then raise Changed outside the lock.
+    // Load, change, save when it changed, then raise Changed outside the lock. Nothing calls Snapshot() under s_gate (review #85): Snapshot
+    // takes the cache's slot lock, then s_gate, so a change callback that read a snapshot could deadlock against a reader.
     private FavoriteOutcome Change(Func<PictureFavoritesFile, FavoriteOutcome> change)
     {
         FavoriteOutcome outcome;
         lock (s_gate)
         {
-            var loaded = Load(FilePath);
+            var loaded = Load(FilePath, ProfileDirectory);
             if (loaded.State == FileState.Newer)
             {
                 return FavoriteOutcome.Newer;
+            }
+
+            // A broken file is never written over (2026-11-29, review #59): the user's hand edit stays to be fixed, not moved aside and lost
+            // behind an empty list.
+            if (loaded.State == FileState.Broken)
+            {
+                return FavoriteOutcome.Broken;
             }
 
             if (loaded.State == FileState.Unreadable)
@@ -1057,7 +1308,7 @@ public sealed class PictureFavorites
     private sealed record Loaded(PictureFavoritesFile File, FileState State);
 
     // The file as it stands: none for a missing file; empty, logged, for a broken or newer one; bad entries dropped. Caller holds the lock.
-    private static Loaded Load(string path)
+    private static Loaded Load(string path, string profileDirectory)
     {
         if (!File.Exists(path))
         {
@@ -1069,7 +1320,7 @@ public sealed class PictureFavorites
             var file = JsonSerializer.Deserialize(File.ReadAllText(path), FavoritesJsonContext.Default.PictureFavoritesFile);
             if (file is null)
             {
-                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; starting with no favorites (it is moved aside at the next save).");
+                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; no favorites are shown and it is left alone: fix or remove it.");
                 return new Loaded(new PictureFavoritesFile(), FileState.Broken);
             }
 
@@ -1079,11 +1330,11 @@ public sealed class PictureFavorites
                 return new Loaded(new PictureFavoritesFile(), FileState.Newer);
             }
 
-            return new Loaded(Cleaned(file), FileState.Ok);
+            return new Loaded(Cleaned(file, profileDirectory), FileState.Ok);
         }
         catch (JsonException ex)
         {
-            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no favorites (it is moved aside at the next save): {ex.Message}", ex);
+            DiagnosticLog.Warn(Category, $"Could not read {FileName}; no favorites are shown and it is left alone: fix or remove it: {ex.Message}", ex);
             return new Loaded(new PictureFavoritesFile(), FileState.Broken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1094,14 +1345,15 @@ public sealed class PictureFavorites
     }
 
     // A hand-edited file made sound: categories unique, named and capped; favorites with an id and a path, once each; tags only of known
-    // categories, spelled as the category is; notes one line.
-    private static PictureFavoritesFile Cleaned(PictureFavoritesFile file)
+    // categories, spelled as the category is; notes one line. Paths are matched by their full path's key (review #19), so a relative entry
+    // follows the case rule and a relative and a full spelling of one file merge.
+    private static PictureFavoritesFile Cleaned(PictureFavoritesFile file, string profileDirectory)
     {
         var categories = new List<FavoriteCategory>();
         foreach (var c in file.Categories ?? [])
         {
             string name = (c?.Name ?? "").Trim();
-            if (c is null || NameRefusal(name) is not null || categories.Exists(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)) || categories.Count >= MaxCategories)
+            if (c is null || CleanName(name) is not null || categories.Exists(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)) || categories.Count >= MaxCategories)
             {
                 continue;
             }
@@ -1129,7 +1381,17 @@ public sealed class PictureFavorites
                 continue;
             }
 
-            if (!paths.Add((f.Base ?? "") + "|" + (f.Base is null ? Key(f.Path) : f.Path.ToUpperInvariant())))
+            string key;
+            try
+            {
+                key = Key(FullPathOf(f, profileDirectory));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
+
+            if (!paths.Add(key))
             {
                 continue;
             }
@@ -1141,19 +1403,13 @@ public sealed class PictureFavorites
         return new PictureFavoritesFile { Version = Version, Categories = categories, Favorites = favorites };
     }
 
-    // The file written (temp then move), a broken one moved aside first, the cache dropped. Caller holds the lock.
+    // The file written (temp then move), the cache dropped. Only an Ok load is saved (a broken file is refused in Change). Caller holds the lock.
     private bool Save(Loaded loaded)
     {
         string tempPath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
-            if (loaded.State == FileState.Broken && File.Exists(FilePath))
-            {
-                File.Move(FilePath, FilePath + ".bad", overwrite: true);
-                DiagnosticLog.Warn(Category, $"The unreadable {FileName} was moved aside to {FileName}.bad.");
-            }
-
             var file = loaded.File;
             file.Version = Version;
             File.WriteAllText(tempPath, JsonSerializer.Serialize(file, FavoritesJsonContext.Default.PictureFavoritesFile));
@@ -1169,6 +1425,17 @@ public sealed class PictureFavorites
             return false;
         }
     }
+}
+
+/// <summary>
+/// What a delete must make of a file (2026-11-29, review #32): nothing to keep (<see cref="None"/>), a favorite (<see cref="Favorite"/>), or
+/// kept because the favorites couldn't be read for certain (<see cref="Unsure"/>).
+/// </summary>
+public enum FavoriteGuard
+{
+    None,
+    Favorite,
+    Unsure,
 }
 
 /// <summary>A favorite and its full path, as a snapshot holds it.</summary>
@@ -1187,22 +1454,32 @@ public sealed record FavoriteItem(PictureFavorite Favorite, string FullPath)
 public sealed class FavoritesSnapshot
 {
     private readonly Dictionary<string, FavoriteItem> _byKey;
+    private readonly Dictionary<string, FavoriteItem> _byId;
     private readonly PictureFavoritesFile _file;
 
-    internal FavoritesSnapshot(string profileDirectory, PictureFavoritesFile file, bool writable)
+    internal FavoritesSnapshot(string profileDirectory, PictureFavoritesFile file, bool writable, bool sure)
     {
         _file = file;
         Writable = writable;
+        Sure = sure;
         Items = file.Favorites.OrderBy(f => f.Added).Select(f => new FavoriteItem(f, PictureFavorites.FullPathOf(f, profileDirectory))).ToList();
         _byKey = new Dictionary<string, FavoriteItem>(StringComparer.Ordinal);
+        _byId = new Dictionary<string, FavoriteItem>(StringComparer.Ordinal);
         foreach (var item in Items)
         {
             _byKey.TryAdd(PictureFavorites.Key(item.FullPath), item);
+            _byId.TryAdd(item.Id, item);
         }
     }
 
-    /// <summary>An empty snapshot (no store: a test, a headless line before a profile).</summary>
-    public static FavoritesSnapshot Empty { get; } = new("", new PictureFavoritesFile(), writable: false);
+    /// <summary>An empty snapshot (no store: a test, a headless line before a profile). Sure: there are none.</summary>
+    public static FavoritesSnapshot Empty { get; } = new("", new PictureFavoritesFile(), writable: false, sure: true);
+
+    /// <summary>
+    /// An empty snapshot that knows nothing (2026-11-29, review #32): the store couldn't be read at all. Not <see cref="Sure"/>, so every
+    /// delete guard keeps the file.
+    /// </summary>
+    public static FavoritesSnapshot Unknown { get; } = new("", new PictureFavoritesFile(), writable: false, sure: false);
 
     /// <summary>Every favorite, by date added.</summary>
     public IReadOnlyList<FavoriteItem> Items { get; }
@@ -1210,8 +1487,17 @@ public sealed class FavoritesSnapshot
     /// <summary>The categories in the user's order.</summary>
     public IReadOnlyList<FavoriteCategory> Categories => _file.Categories;
 
-    /// <summary>Whether changes can be written (false while the file is a newer version's or can't be read).</summary>
+    /// <summary>Whether changes can be written (false while the file is a newer version's, broken or can't be read).</summary>
     public bool Writable { get; }
+
+    /// <summary>
+    /// Whether these are the favorites for certain (2026-11-29, review #32): true for a read file, a missing one (none) and <see cref="Empty"/>;
+    /// false for a broken, newer or unreadable file, each read as empty. The deletes keep every file while it is false.
+    /// </summary>
+    public bool Sure { get; }
+
+    // The file couldn't be read (a lock, a share error): the store doesn't cache it (review #58).
+    internal bool Unreadable { get; init; }
 
     public int Count => Items.Count;
 
@@ -1220,9 +1506,15 @@ public sealed class FavoritesSnapshot
         string.IsNullOrEmpty(fullPath) ? null : _byKey.GetValueOrDefault(PictureFavorites.Key(fullPath));
 
     /// <summary>The favorite <paramref name="id"/>, or null.</summary>
-    public FavoriteItem? ById(string? id) => id is null ? null : Items.FirstOrDefault(i => i.Id == id);
+    public FavoriteItem? ById(string? id) => id is null ? null : _byId.GetValueOrDefault(id);
 
     public bool IsFavorite(string? fullPath) => Find(fullPath) is not null;
+
+    /// <summary>Whether a delete must keep <paramref name="fullPath"/>: it is a favorite, or the favorites aren't known for certain.</summary>
+    public bool Protects(string? fullPath) => !Sure || IsFavorite(fullPath);
+
+    /// <summary>Why a delete must keep <paramref name="fullPath"/>, or <see cref="FavoriteGuard.None"/>.</summary>
+    public FavoriteGuard Guard(string? fullPath) => IsFavorite(fullPath) ? FavoriteGuard.Favorite : Sure ? FavoriteGuard.None : FavoriteGuard.Unsure;
 
     /// <summary>The categories the picture is in, in the categories' order; none for a picture that isn't a favorite.</summary>
     public IReadOnlyList<string> CategoriesOf(string? fullPath) =>
@@ -1256,7 +1548,12 @@ public sealed class FavoritesSnapshot
 }
 
 /// <summary>
-/// What the picture menu shows of a picture's favorite state (2026-11-29): whether it is one, whether it can be (a lasting file, the store
-/// writable), and every category in order with whether the picture is in it.
+/// What the picture menu shows of a picture's favorite state (2026-11-29): whether it is one, whether it is a temporary copy, whether the
+/// store can be written (review #53, 2026-11-29: the two reasons a row is greyed are told apart, so the menu says which), and every
+/// category in order with whether the picture is in it.
 /// </summary>
-public sealed record FavoriteMark(bool IsFavorite, bool Markable, IReadOnlyList<(string Name, bool On)> Categories);
+public sealed record FavoriteMark(bool IsFavorite, bool Temporary, bool StoreWritable, IReadOnlyList<(string Name, bool On)> Categories)
+{
+    /// <summary>Whether the picture can be marked or tagged now: a lasting file and a writable store.</summary>
+    public bool Markable => !Temporary && StoreWritable;
+}

@@ -164,12 +164,13 @@ public static class PrivateText
     /// The line after the end's deletes: what went, the open files kept, and the files a delete failed on (a spill log or a temp copy, 2026-11-26, the
     /// review's #98: said apart from the open ones, and tried again at the exit). With no picture deleted or kept open, the failed part alone. Pinned.
     /// </summary>
-    public static string DeletedLine(int pictures, int pdfs, IReadOnlyList<string> open, IReadOnlyList<string> failed, int favorites = 0)
+    public static string DeletedLine(int pictures, int pdfs, IReadOnlyList<string> open, IReadOnlyList<string> failed, int favorites = 0, int unsure = 0)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(failed);
         string failedPart = failed.Count == 0 ? "" : $"couldn't delete {Names(failed)}, tried again at the exit";
-        string favoritePart = favorites > 0 ? "; " + Favorites.FavoritesText.PrivateKept(favorites) : "";   // 2026-11-29, gap review G6
+        string favoritePart = (favorites > 0 ? "; " + Favorites.FavoritesText.PrivateKept(favorites) : "")   // 2026-11-29, gap review G6
+            + (unsure > 0 ? "; " + Favorites.FavoritesText.PrivateKeptUnsure(unsure) : "");   // review #32
         if (pictures + pdfs == 0 && open.Count == 0 && failed.Count > 0)
         {
             return $"({Glyph} {failedPart}{favoritePart})";
@@ -198,14 +199,24 @@ public static class PrivateText
     }
 
     /// <summary>
-    /// At the app's exit, after the alternate buffer: the files left, the open ones apart from the ones a delete failed on (2026-11-26). Null with
-    /// neither. Pinned.
+    /// At the app's exit, after the alternate buffer: the files left, the open ones apart from the ones a delete failed on (2026-11-26), and the
+    /// favorites kept and the pictures kept because the favorites couldn't be read (2026-11-29, review #74). Null with none of these. Pinned.
     /// </summary>
-    public static string? LeftAtExitLine(IReadOnlyList<string> open, IReadOnlyList<string> failed)
+    public static string? LeftAtExitLine(IReadOnlyList<string> open, IReadOnlyList<string> failed, int favorites = 0, int unsure = 0)
     {
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(failed);
         var parts = new List<string>();
+        if (favorites > 0)
+        {
+            parts.Add(Favorites.FavoritesText.PrivateKept(favorites));
+        }
+
+        if (unsure > 0)
+        {
+            parts.Add(Favorites.FavoritesText.PrivateKeptUnsure(unsure));
+        }
+
         if (open.Count > 0)
         {
             parts.Add(Names(open) + " (open elsewhere)");

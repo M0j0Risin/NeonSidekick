@@ -516,7 +516,8 @@ internal sealed partial class ChatScreen
             PlanState: PlanCompletionNow(web: true),   // 2026-10-20: only the /plan verbs that run, and no edit (the page refuses it)
             Stopwatches: stopwatches,
             Prompts: argText => PromptsCommand.Complete(argText, () => promptList),
-            BrowserLinks: argText => BrowserCommand.Complete(argText, () => linkList, unsaveOnly: true));
+            BrowserLinks: argText => BrowserCommand.Complete(argText, () => linkList, unsaveOnly: true),
+            Favorites: argText => Favorites.FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(), Favorites.FavoritesCommand.PageWords));   // review #81
         var sources = new CompletionSources(
             () => commands,
             (command, argText) => ArgumentPaths(command, argText, arguments) is { } paths

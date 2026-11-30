@@ -113,21 +113,30 @@ public sealed partial class WebUiSession
 
     /// <summary>
     /// A page's favorites held as chips for its next message (G22, L1): only the places it has free (its own photos never pushed out) and the
-    /// bytes left under <see cref="MaxHeldBytes"/>; each sent as "from &lt;path&gt;". The count taken; the page gets its chips.
+    /// bytes left under <see cref="MaxHeldBytes"/>; each sent as "from &lt;path&gt;". The count taken; the page gets its chips. A picture over
+    /// the bytes left is passed over, not the end (review #33, 2026-11-29: a smaller one after it still fits), and counted in
+    /// <paramref name="tooLarge"/>.
     /// </summary>
-    public int HoldFavorites(string page, IReadOnlyList<(string Path, ImageAttachment Picture)> pictures)
+    public int HoldFavorites(string page, IReadOnlyList<(string Path, ImageAttachment Picture)> pictures, out int tooLarge)
     {
         ArgumentNullException.ThrowIfNull(pictures);
         ExpireHeld();
         int taken = 0;
+        tooLarge = 0;
         long expires = Later();
         lock (_linesGate)
         {
             foreach (var (path, picture) in pictures)
             {
-                if (_held.Count(h => h.Page == page) >= MaxHeldPerPage || HeldBytesLocked() + picture.Bytes.LongLength > MaxHeldBytes)
+                if (_held.Count(h => h.Page == page) >= MaxHeldPerPage)
                 {
                     break;
+                }
+
+                if (HeldBytesLocked() + picture.Bytes.LongLength > MaxHeldBytes)
+                {
+                    tooLarge++;
+                    continue;
                 }
 
                 _held.Add(new WebHeldAttachment(WebVideoPlayer.NewId(), WebAttachKind.Picture, picture.Bytes, picture with { Path = path }, WebAttachSniff.Thumb(picture), page)

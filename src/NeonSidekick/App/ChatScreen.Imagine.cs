@@ -45,6 +45,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        request = request with { UserInput = true };   // the user's own line (review #73): a favorite's full path is read
         var job = _pendingPictures.TrackAsync(request.ImageCount, () => _comfy.GenerateAsync(request, cancellationToken));
         if (!job.IsCompleted)
         {
@@ -123,6 +124,8 @@ internal sealed partial class ChatScreen
             _transcript.Error(error!);
             return LoopPass.Failed;
         }
+
+        request = request with { UserInput = true };   // the user's own line (review #73)
 
         ComfyGeneration? generation;
         bool cancelled;

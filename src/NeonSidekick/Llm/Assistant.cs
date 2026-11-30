@@ -1062,7 +1062,8 @@ public sealed class Assistant
 
     /// <summary>
     /// The request with the pinned pictures put in (G15): the first user message's clone, the pictures before its own parts; under
-    /// <see cref="PinnedOnce"/> the newest user message's instead, once. Pure but for <see cref="PinnedSent"/>.
+    /// <see cref="PinnedOnce"/> the newest user message's instead, until <see cref="PinnedSent"/>. Pure: the request marks the pin sent only once
+    /// the server began answering (review #2, 2026-11-29), so a request failing before its first byte, and the retry after it, carry it again.
     /// </summary>
     internal List<ChatMessage> WithPinned(List<ChatMessage> request)
     {
@@ -1071,13 +1072,25 @@ public sealed class Assistant
             return request;
         }
 
+        return PutPinned(request, pinned, PinnedOnce);
+    }
+
+    /// <summary>
+    /// <paramref name="pinned"/> put before the first user message's own parts in a clone of it (<paramref name="newest"/>: the newest user
+    /// message's); <paramref name="request"/> itself when it has none. Pure (review #94, 2026-11-29: the <c>/usage</c> export shows the request
+    /// as it goes).
+    /// </summary>
+    internal static List<ChatMessage> PutPinned(List<ChatMessage> request, IReadOnlyList<AIContent> pinned, bool newest)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(pinned);
         int at = -1;
         for (int i = 0; i < request.Count; i++)
         {
             if (request[i].Role == ChatRole.User)
             {
                 at = i;
-                if (!PinnedOnce)
+                if (!newest)
                 {
                     break;
                 }
@@ -1092,11 +1105,6 @@ public sealed class Assistant
         var list = new List<ChatMessage>(request);
         var original = list[at];
         list[at] = new ChatMessage(ChatRole.User, [.. pinned, .. original.Contents]) { AuthorName = original.AuthorName, MessageId = original.MessageId, AdditionalProperties = original.AdditionalProperties };
-        if (PinnedOnce)
-        {
-            PinnedSent = true;
-        }
-
         return list;
     }
 
@@ -1109,12 +1117,7 @@ public sealed class Assistant
         }
 
         var (pictures, bytes) = PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pinned])], PictureBudget.DocumentsAsText);
-        int megabytes = (int)Math.Ceiling(bytes / (1024.0 * 1024.0));
-        return PictureBudget with
-        {
-            Pictures = Math.Max(1, PictureBudget.Pictures - pictures),
-            Megabytes = Math.Max(1, PictureBudget.Megabytes - megabytes),
-        };
+        return PictureBudget.Less(pictures, bytes);   // review #1: an uncapped measure stays uncapped
     }
 
     /// <summary>
@@ -1568,7 +1571,7 @@ public sealed class Assistant
     /// </summary>
     private long PictureBudgetCredit()
     {
-        var trim = PictureBudget.Apply(_history.Messages);
+        var trim = HistoryBudget().Apply(_history.Messages);   // review #91: the budget the next request trims by, a pin's share taken
         return Math.Max(0, trim.Pictures - trim.Documents) * (long)ConversationCompactor.PictureTokens;
     }
 
@@ -2379,6 +2382,13 @@ public sealed class Assistant
             else if (filter.SawBlock)
             {
                 DiagnosticLog.Debug(Category, ThinkingBlockNote);
+            }
+
+            // Review #2 (2026-11-29): the server began answering, so its own session holds the pinned message, whatever happens next (a failure,
+            // a runaway stop, a reply); nothing came back, and the retry still carries it.
+            if (pinnedNow && PinnedOnce && clock.First is not null)
+            {
+                PinnedSent = true;
             }
 
             if (cancelled || failure is not null)

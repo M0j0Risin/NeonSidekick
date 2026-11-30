@@ -126,6 +126,15 @@ public sealed class ViewerState
     // The favorite a Del was refused on; null = none.
     private string? _refusedPath;
 
+    /// <summary>
+    /// What a Del must keep (2026-11-29, review #32): a favorite, or every picture while the favorites can't be read. The window sets it
+    /// (<see cref="PictureMenu.Protects"/>); null falls back to <see cref="IsFavorite"/>.
+    /// </summary>
+    public Func<string, Favorites.FavoriteGuard>? Protects { get; set; }
+
+    /// <summary>Whether the refused Del was for the favorites being unreadable, not for a favorite (the title's hint follows).</summary>
+    public bool DeleteRefusedUnsure { get; private set; }
+
     private bool Favorite(string? path) => path is not null && IsFavorite?.Invoke(path) == true;
 
     /// <summary>The folder the pictures are in, as shown in the title.</summary>
@@ -165,6 +174,7 @@ public sealed class ViewerState
             .ThenBy(p => p.Path, StringComparer.OrdinalIgnoreCase));
         _held = null;
         _armedPath = null;
+        _refusedPath = null;   // review #16: a refusal never outlives the list it was on
         SlideShow = false;
         _bag.Clear();
         IsSet = false;
@@ -179,18 +189,74 @@ public sealed class ViewerState
     /// first is the "newest" (Home goes to it, → and the show walk the set in order, the wrap returns to it). Held on
     /// <paramref name="select"/> when the set holds it, else on the set's first. <see cref="Folder"/> is <paramref name="label"/>.
     /// </summary>
-    public void ResetOrdered(string label, IEnumerable<ViewerEntry> pictures, string? select, Func<string, string> key)
+    public void ResetOrdered(string label, IEnumerable<ViewerEntry> pictures, string? select, Func<string, string> key, bool keepShow = false)
     {
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(pictures);
         ArgumentNullException.ThrowIfNull(key);
-        bool show = SlideShow;
+        bool show = keepShow && SlideShow;   // review #63: a set listed again keeps a running show; a set opened starts its own or none
         Reset(label, []);
         _pictures.AddRange(pictures.DistinctBy(p => key(p.Path), StringComparer.Ordinal).Reverse());
         IsSet = true;
         int at = select is null ? -1 : _pictures.FindIndex(p => key(p.Path) == key(select));
         _held = at < 0 || at == _pictures.Count - 1 ? null : at;
         SlideShow = show && _pictures.Count > 0;
+    }
+
+    /// <summary>
+    /// The picture to show once a set changed (review #62, 2026-11-29, pure): <paramref name="current"/> while it stays; else the first picture
+    /// after it in <paramref name="oldOrder"/> that survives into <paramref name="newPaths"/>, else the nearest before it; null for none.
+    /// Matched by <paramref name="key"/> (the favorites' case rule).
+    /// </summary>
+    public static string? NeighborIn(IReadOnlyList<string> oldOrder, string? current, IReadOnlyList<string> newPaths, Func<string, string> key)
+    {
+        ArgumentNullException.ThrowIfNull(oldOrder);
+        ArgumentNullException.ThrowIfNull(newPaths);
+        ArgumentNullException.ThrowIfNull(key);
+        if (current is null)
+        {
+            return null;
+        }
+
+        var kept = newPaths.Select(key).ToHashSet(StringComparer.Ordinal);
+        string at = key(current);
+        if (kept.Contains(at))
+        {
+            return current;
+        }
+
+        int index = -1;
+        for (int i = 0; i < oldOrder.Count; i++)
+        {
+            if (key(oldOrder[i]) == at)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0)
+        {
+            return null;
+        }
+
+        for (int i = index + 1; i < oldOrder.Count; i++)
+        {
+            if (kept.Contains(key(oldOrder[i])))
+            {
+                return oldOrder[i];
+            }
+        }
+
+        for (int i = index - 1; i >= 0; i--)
+        {
+            if (kept.Contains(key(oldOrder[i])))
+            {
+                return oldOrder[i];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -274,10 +340,12 @@ public sealed class ViewerState
             return null;
         }
 
-        if (Favorite(current))
+        var guard = Protects?.Invoke(current) ?? (Favorite(current) ? Favorites.FavoriteGuard.Favorite : Favorites.FavoriteGuard.None);
+        if (guard != Favorites.FavoriteGuard.None)
         {
-            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first
+            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first; nor any while the favorites can't be read (review #32)
             _refusedPath = current;
+            DeleteRefusedUnsure = guard == Favorites.FavoriteGuard.Unsure;
             return null;
         }
 
@@ -414,7 +482,7 @@ public sealed class ViewerState
     /// <summary>The window's title as things stand (<see cref="ViewerText.Title"/>): the newest is 1, the strip's count (2026-10-03).</summary>
     public string Title() =>
         Index is int index
-            ? ViewerText.Title(System.IO.Path.GetFileName(_pictures[index].Path), _pictures.Count - index, _pictures.Count, Live, Folder, DeleteArmed, SlideShow ? SlideSeconds : null, Shuffle, Favorite(_pictures[index].Path), DeleteRefused, IsSet)
+            ? ViewerText.Title(System.IO.Path.GetFileName(_pictures[index].Path), _pictures.Count - index, _pictures.Count, Live, Folder, DeleteArmed, SlideShow ? SlideSeconds : null, Shuffle, Favorite(_pictures[index].Path), DeleteRefused, IsSet, DeleteRefusedUnsure)
             : ViewerText.Title(null, 0, 0, true, Folder);
 
     // Virtual-key codes (winuser.h), the only keys the window answers.

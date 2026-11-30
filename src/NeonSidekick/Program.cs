@@ -559,6 +559,7 @@ NeonSidekick.Viewer.PictureMenu.Settings = () => NeonSidekick.Images.PictureEdit
 NeonSidekick.Viewer.PictureMenu.Attach = app.AttachPicture;
 NeonSidekick.Viewer.PictureMenu.Print = app.PrintPicture;
 NeonSidekick.Viewer.PictureMenu.Reported = app.PictureReported;
+NeonSidekick.Viewer.PictureMenu.IsPrivate = app.PictureIsPrivate;
 NeonSidekick.Viewer.PictureMenu.Created = app.PictureCreated;
 NeonSidekick.Viewer.PictureMenu.SplashFolder = () => app.PictureSplashFolder;   // Add to the splash images (2026-11-23), both systems
 NeonSidekick.Viewer.PictureMenu.RobotSplash = () => app.PictureRobotSplash;
@@ -576,8 +577,14 @@ if (NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
 if (NeonSidekick.Viewer.PictureWindow.IsAvailable || NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
 {
     NeonSidekick.App.ChatScreen.FavoritesCloseSets = () => NeonSidekick.Viewer.PictureWindow.CloseSet() | NeonSidekick.Viewer.ThumbsWindow.CloseSet();   // a profile switch (G30)
+    NeonSidekick.App.ChatScreen.FavoritesShowSetQuietly = NeonSidekick.Viewer.PictureWindow.ShowSetQuietly;   // a pick in the thumbnails on a set (review #35)
+    NeonSidekick.App.ChatScreen.FavoritesSetRenamed = (from, to) =>
+    {
+        NeonSidekick.Viewer.PictureWindow.SetRenamed(from, to);   // a rename or delete in the pane (review #41)
+        NeonSidekick.Viewer.ThumbsWindow.SetRenamed(from, to);
+    };
 }
-NeonSidekick.Viewer.PictureDeletes.Protected = NeonSidekick.Viewer.PictureMenu.IsFavorite;   // the delete backstop: a favorite is unmarked first
+NeonSidekick.Viewer.PictureDeletes.Protected = NeonSidekick.Viewer.PictureMenu.Protects;   // the delete backstop: a favorite is unmarked first (and none while unsure)
 NeonSidekick.Favorites.PictureFavorites.Changed += _ =>
 {
     // Any thread: each posts to its window's own thread (the ★ in titles and captions).

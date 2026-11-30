@@ -102,6 +102,61 @@ public partial class ChatScreenTests
     }
 
     [Fact]
+    public async Task ThePage_ReMarksAnUnmarkedPicture_ByTheKeyItsSheetServed()
+    {
+        // Review #68 and #46 (2026-11-29): the overlay keeps its own list, so an unmarked picture's Open original and a mark again still resolve
+        // through the keys the sheet served; each row carries its full-size address.
+        _settings.Update(d => d.TtsOutput = false);
+        var (a, _) = TwoPets();
+        WebFavoritesView? view = null;
+        WebReply unmarked = default, marked = default;
+        WebPictureSource? opened = null;
+        var input = WebSteps(
+            i => PushLine(i, "/help"),
+            i =>
+            {
+                view = Web.Favorites();
+                string key = view!.Items.First(x => x.Name == "a.png").Key;
+                unmarked = Web.ToggleFavorite(new WebFavoriteToggle { Key = key }, IPAddress.Loopback);
+                opened = Web.FavoritePicture(key);
+                marked = Web.ToggleFavorite(new WebFavoriteToggle { Key = key }, IPAddress.Loopback);
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+
+        Assert.EndsWith("/full", view!.Items[0].Full, StringComparison.Ordinal);
+        Assert.Equal((WebOutcome.Ok, FavoritesText.Unmarked("a.png")), (unmarked.Outcome, unmarked.Message));
+        Assert.NotNull(opened);
+        Assert.Equal((WebOutcome.Ok, FavoritesText.Marked("a.png")), (marked.Outcome, marked.Message));
+        Assert.True(new PictureFavorites(_settings.ProfileDirectory).Snapshot().IsFavorite(a));
+    }
+
+    [Fact]
+    public async Task ThePage_Attach_SaysWhyNoneWent()
+    {
+        // Review #64 (2026-11-29): a key gone is "not here", an empty category says so, not "no favorites yet".
+        _settings.Update(d => d.TtsOutput = false);
+        TwoPets();
+        Assert.Equal(FavoriteOutcome.Done, new PictureFavorites(_settings.ProfileDirectory).AddCategory("empty"));
+        string page = WebVideoPlayer.NewId();
+        WebReply gone = default, empty = default;
+        var input = WebSteps(
+            i => PushLine(i, "/help"),
+            i =>
+            {
+                gone = Web.AttachFavorites(new WebFavoritesAttach { Page = page, Key = "0123456789abcdef" }, IPAddress.Loopback);
+                empty = Web.AttachFavorites(new WebFavoritesAttach { Page = page, Category = "EMPTY" }, IPAddress.Loopback);
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+
+        Assert.Equal((WebOutcome.NotFound, WebUiText.PictureNotHere), (gone.Outcome, gone.Message));
+        Assert.Equal((WebOutcome.NotFound, FavoritesText.EmptyCategory("empty")), (empty.Outcome, empty.Message));
+    }
+
+    [Fact]
     public async Task ThePage_ClearsACategory_AtOnce_FlashingThePc()
     {
         _settings.Update(d => d.TtsOutput = false);

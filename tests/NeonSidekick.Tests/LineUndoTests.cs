@@ -94,6 +94,22 @@ public sealed class LineUndoTests
     }
 
     [Fact]
+    public void AContinuingTypedBurst_JoinsAPasteBeforeIt_ElseTheTypingRule()
+    {
+        // Review #27 (2026-11-29): a paste's short tail joins the paste; fast typing's continuing bursts join as typing does, split at a space.
+        var undo = new LineUndo();
+        undo.Record(new Snapshot("", 0, -1), StepKind.Paste, 10);
+        undo.Record(new Snapshot("0123456789", 10, -1), StepKind.Typing, 12, 'a', 'b', continues: true);
+        Assert.Equal(1, undo.UndoCount);
+        undo.Record(new Snapshot("0123456789ab", 12, -1), StepKind.Typing, 13, 'c', 'c');   // not continuing: a step of its own
+        Assert.Equal(2, undo.UndoCount);
+        undo.Record(new Snapshot("0123456789abc", 13, -1), StepKind.Typing, 15, 'd', 'e', continues: true);
+        Assert.Equal(2, undo.UndoCount);
+        undo.Record(new Snapshot("0123456789abcde", 15, -1), StepKind.Typing, 17, ' ', 'f', continues: true);   // a space after a word
+        Assert.Equal(3, undo.UndoCount);
+    }
+
+    [Fact]
     public void AfterAnUndo_TheNextTypingStartsAStepOfItsOwn()
     {
         var undo = new LineUndo();

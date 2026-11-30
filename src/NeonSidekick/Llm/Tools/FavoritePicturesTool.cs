@@ -17,6 +17,12 @@ namespace NeonSidekick.Llm.Tools;
 public sealed class FavoritePicturesTool : FileTool
 {
     public const string ToolName = "favorite_pictures";
+
+    /// <summary>The list's first number (review #71).</summary>
+    public const string FromArgument = "from";
+
+    /// <summary>The file names beside <c>numbers</c> (review #102), in favorite_edit and favorite_copy.</summary>
+    public const string NamesArgument = "names";
     public const string ActionArgument = "action";
     public const string CategoryArgument = "category";
     public const string NumbersArgument = "numbers";
@@ -42,7 +48,8 @@ public sealed class FavoritePicturesTool : FileTool
         "{ \"type\": \"object\", \"properties\": { " +
         "\"action\": { \"type\": \"string\", \"enum\": [\"list\", \"view\"], \"description\": \"list: the favorites, numbered; view: look at some of them.\" }, " +
         "\"category\": { \"type\": \"string\", \"description\": \"One of the user's categories; leave out for every favorite.\" }, " +
-        "\"numbers\": { \"type\": \"array\", \"items\": { \"type\": \"integer\" }, \"description\": \"view: the favorites by their list numbers (in the same category); leave out for the set's first ones.\" } " +
+        "\"numbers\": { \"type\": \"array\", \"items\": { \"type\": \"integer\" }, \"description\": \"view: the favorites by their list numbers (in the same category); leave out for the set's first ones.\" }, " +
+        "\"from\": { \"type\": \"integer\", \"description\": \"list: the number to start at, for a long list (default 1).\" } " +
         "}, \"required\": [\"action\"] }");
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
@@ -59,7 +66,17 @@ public sealed class FavoritePicturesTool : FileTool
         switch (action)
         {
             case "list":
-                return await Task.Run(() => List(snapshot, category, set), cancellationToken).ConfigureAwait(false);
+                if (!ToolArguments.TryReadInt32(arguments, FromArgument, out int? from, out string rawFrom) || from is < 1)
+                {
+                    return FavoritesText.ToolBadNumbers(rawFrom.Length > 0 ? rawFrom : "from");
+                }
+
+                if (from > set.Count)
+                {
+                    return FavoritesText.ToolFromPastEnd(from.Value, set.Count);
+                }
+
+                return await Task.Run(() => List(snapshot, category, set, from ?? 1), cancellationToken).ConfigureAwait(false);
             case "view":
                 if (!FavoriteToolArguments.TryNumbers(arguments, NumbersArgument, set.Count, out var numbers, out string? bad))
                 {
@@ -74,22 +91,24 @@ public sealed class FavoritePicturesTool : FileTool
         }
     }
 
-    // One row per favorite: number, name, categories, note, state.
-    private string List(FavoritesSnapshot snapshot, string? category, IReadOnlyList<FavoriteItem> set)
+    // One row per favorite from `from` (1-based, review #71): its number in the whole set (view, favorite_edit and favorite_copy take those),
+    // name, categories, note, state.
+    private string List(FavoritesSnapshot snapshot, string? category, IReadOnlyList<FavoriteItem> set, int from)
     {
         var lines = new List<string>(Math.Min(set.Count, FavoritesCommand.MaxListed) + 2)
         {
             FavoritesText.ToolListHeading(category is null ? null : snapshot.Category(category)?.Name, set.Count, category is null ? null : snapshot.Category(category)?.Note),
         };
-        for (int i = 0; i < set.Count && i < FavoritesCommand.MaxListed; i++)
+        int end = Math.Min(set.Count, from - 1 + FavoritesCommand.MaxListed);
+        for (int i = from - 1; i < end; i++)
         {
             var item = set[i];
             lines.Add(FavoritesText.ToolListRow(i + 1, item.Name, item.Favorite.Categories, item.Favorite.Note, StateOf(item.FullPath)));
         }
 
-        if (set.Count > FavoritesCommand.MaxListed)
+        if (end < set.Count)
         {
-            lines.Add(FavoritesText.ToolMoreListed(set.Count - FavoritesCommand.MaxListed));
+            lines.Add(FavoritesText.ToolMoreListed(set.Count - end, end + 1));
         }
 
         return string.Join("\n", lines);
@@ -110,12 +129,14 @@ public sealed class FavoritePicturesTool : FileTool
     {
         var lines = new List<string>();
         var images = new List<ImageAttachment>();
-        foreach (int number in numbers.Distinct())
+        var distinct = numbers.Distinct().ToList();
+        for (int at = 0; at < distinct.Count; at++)
         {
+            int number = distinct[at];
             cancellationToken.ThrowIfCancellationRequested();
             if (images.Count >= limit)
             {
-                lines.Add(FavoritesText.ToolViewCapped(limit));
+                lines.Add(FavoritesText.ToolViewCappedRest(limit, distinct.Skip(at).ToList()));   // review #72: the numbers left, named
                 break;
             }
 
@@ -188,7 +209,7 @@ internal static class FavoriteToolArguments
     {
         numbers = [];
         error = null;
-        if (!arguments.TryGetValue(name, out object? raw) || raw is null)
+        if (!arguments.TryGetValue(name, out object? raw) || !ToolArguments.IsGiven(raw))   // review #14: a JSON null is not given
         {
             return true;
         }
@@ -223,7 +244,7 @@ internal static class FavoriteToolArguments
         }
         else
         {
-            error = FavoritesText.ToolBadNumbers(raw.ToString() ?? "");
+            error = FavoritesText.ToolBadNumbers(raw?.ToString() ?? "");
             return false;
         }
 
@@ -234,6 +255,36 @@ internal static class FavoriteToolArguments
         }
 
         numbers = list;
+        return true;
+    }
+
+    /// <summary>
+    /// The optional <c>names</c> beside <paramref name="numbers"/> (review #102, 2026-11-29): when given, one file name per number, in order, each
+    /// the name at that number in <paramref name="set"/> now (the folder's case rule aside: case-blind), else <see cref="FavoritesText.ToolListChanged"/>.
+    /// True when not given.
+    /// </summary>
+    public static bool NamesMatch(AIFunctionArguments arguments, IReadOnlyList<int> numbers, IReadOnlyList<FavoriteItem> set, out string? error)
+    {
+        error = null;
+        if (!arguments.TryGetValue(FavoritePicturesTool.NamesArgument, out object? raw) || !ToolArguments.IsGiven(raw))
+        {
+            return true;
+        }
+
+        List<string>? names = raw switch
+        {
+            JsonElement { ValueKind: JsonValueKind.Array } array when array.EnumerateArray().All(e => e.ValueKind == JsonValueKind.String) =>
+                array.EnumerateArray().Select(e => e.GetString() ?? "").ToList(),
+            IEnumerable<string> strings => strings.ToList(),
+            _ => null,
+        };
+        if (names is null || names.Count != numbers.Count
+            || names.Where((n, i) => !string.Equals(n.Trim(), set[numbers[i] - 1].Name, StringComparison.OrdinalIgnoreCase)).Any())
+        {
+            error = FavoritesText.ToolListChanged;
+            return false;
+        }
+
         return true;
     }
 }

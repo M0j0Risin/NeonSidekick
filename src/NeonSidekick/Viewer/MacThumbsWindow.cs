@@ -85,6 +85,15 @@ internal static class MacThumbsWindows
     /// <summary>The open browser's selection moved to <paramref name="picture"/> quietly (<see cref="ThumbsWindow.Follow"/>).</summary>
     public static void Follow(string picture) => AppKitHost.Post(() => s_open?.FollowTo(picture));
 
+    /// <summary>A category renamed or deleted (review #41, <see cref="ThumbsWindow.SetRenamed"/>), on the main thread.</summary>
+    public static void SetRenamed(string from, string? to)
+    {
+        if (s_open is { Alive: true })
+        {
+            AppKitHost.Post(() => s_open?.SetRenamed(from, to));
+        }
+    }
+
     /// <summary>The open browser's ★ drawn again (2026-11-29, <see cref="ThumbsWindow.FavoritesChanged"/>), on the main thread.</summary>
     public static void FavoritesChanged()
     {
@@ -168,7 +177,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
     private static int s_probeDraws;
 
-    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite };
+    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite, Protects = PictureMenu.Protects };
     private readonly ThumbCache _cache = new(ThumbCache.DefaultBudget);
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ConcurrentQueue<Decoded> _decoded = new();
@@ -533,6 +542,11 @@ internal sealed class MacThumbsWindow : AppKitWindow
     /// <summary>The title and captions drawn again (2026-11-29): the favorites changed.</summary>
     internal void FavoritesChanged()
     {
+        if (!Alive)
+        {
+            return;   // review #51: a post that landed after the close
+        }
+
         if (_state.IsSet)
         {
             RelistSet();   // a set shown (2026-11-29): an unmarked picture drops out, a newly tagged one joins
@@ -541,8 +555,21 @@ internal sealed class MacThumbsWindow : AppKitWindow
         Refresh();
     }
 
+    /// <summary>A category renamed or deleted (review #41): the set shown follows it (main thread).</summary>
+    internal void SetRenamed(string from, string? to)
+    {
+        if (Alive && _state.IsSet && _setCategory is { } shown && string.Equals(shown, from, StringComparison.OrdinalIgnoreCase))
+        {
+            _setCategory = to;
+            RelistSet();
+        }
+    }
+
     // A favorites set listed (2026-11-29, phase 4b; ThumbsWindow's ShowSet): no watcher, the set's order.
-    private void ShowSet(string? category, string? select)
+    private void ShowSet(string? category, string? select) => ShowListed(category, PictureMenu.SetNow(category), select);
+
+    // A set read (by ShowSet, or by the relist on the pool) listed.
+    private void ShowListed(string? category, (string Label, IReadOnlyList<string> Paths)? found, string? select)
     {
         _watcher?.Dispose();
         _watcher = null;
@@ -554,7 +581,6 @@ internal sealed class MacThumbsWindow : AppKitWindow
         _versions.Clear();
         _touched.Clear();
         _stale.Clear();
-        var found = PictureMenu.SetNow(category);
         string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
         var paths = found?.Paths ?? [];
         _state.ResetOrdered(label, paths.Select(p => new ThumbEntry(p, default)), select, Favorites.PictureFavorites.Key);
@@ -563,16 +589,40 @@ internal sealed class MacThumbsWindow : AppKitWindow
         Refresh();
     }
 
-    private void RelistSet()
-    {
-        var paths = PictureMenu.SetNow(_setCategory)?.Paths ?? [];
-        if (paths.SequenceEqual(_state.Entries.Select(e => e.Path), StringComparer.Ordinal))
-        {
-            return;
-        }
+    // The set read again on the pool (review #65), as the Windows browser's.
+    private SetRelist? _relist;
 
-        ShowSet(_setCategory, _state.SelectedPath);
-    }
+    private void RelistSet() =>
+        (_relist ??= new SetRelist(action => AppKitHost.Post(() =>
+        {
+            if (Alive)
+            {
+                action();
+            }
+        }))).Request(_generation, _setCategory,
+            (generation, category) => _state.IsSet && generation == _generation && string.Equals(category, _setCategory, StringComparison.OrdinalIgnoreCase),
+            found =>
+            {
+                if (found is not { } set)
+                {
+                    return;
+                }
+
+                var shown = _state.Entries.Select(e => e.Path).ToList();
+                if (set.Label == _state.Folder && set.Paths.SequenceEqual(shown, StringComparer.Ordinal))
+                {
+                    return;
+                }
+
+                ShowListed(_setCategory, set, ViewerState.NeighborIn(shown, _state.SelectedPath, set.Paths, Favorites.PictureFavorites.Key));
+            },
+            () =>
+            {
+                if (Alive && _state.IsSet)
+                {
+                    RelistSet();
+                }
+            });
 
     private bool InSet(string path)
     {
@@ -695,11 +745,19 @@ internal sealed class MacThumbsWindow : AppKitWindow
         }
     }
 
-    private static void OpenAt(string path)
+    // On the set when one is shown (review #35).
+    private void OpenAt(string path)
     {
         try
         {
-            PictureWindow.OpenAt(path);
+            if (_state.IsSet)
+            {
+                PictureWindow.OpenSet(new FavoriteSetOpen(_setCategory, Select: path));
+            }
+            else
+            {
+                PictureWindow.OpenAt(path);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or ArgumentException)
         {
@@ -716,7 +774,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
         try
         {
-            picked(path);
+            picked(path, _state.IsSet ? new FavoriteSetOpen(_setCategory, Select: path) : null);
         }
         catch (Exception ex)
         {

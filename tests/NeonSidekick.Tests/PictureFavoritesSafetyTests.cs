@@ -31,6 +31,7 @@ public sealed class PictureFavoritesSafetyTests : IDisposable
 
     public void Dispose()
     {
+        PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a mark's fingerprint fill may still be writing in the folder
         _cache.Dispose();
         Junction.DeleteTree(_dir);
     }
@@ -75,7 +76,7 @@ public sealed class PictureFavoritesSafetyTests : IDisposable
     {
         string cat = Put("cat.png");
         var saved = PictureDeletes.Protected;
-        PictureDeletes.Protected = p => p == cat;
+        PictureDeletes.Protected = p => p == cat ? FavoriteGuard.Favorite : FavoriteGuard.None;
         try
         {
             var refused = Assert.Throws<FavoriteDeleteRefusedException>(() => PictureDeletes.Delete(cat));
@@ -93,7 +94,7 @@ public sealed class PictureFavoritesSafetyTests : IDisposable
     {
         string made = Put("made.png");
         string loved = Put("loved.png");
-        var conversation = new PrivateConversation { IsFavorite = p => p == loved };
+        var conversation = new PrivateConversation { FavoriteGuard = p => p == loved ? FavoriteGuard.Favorite : FavoriteGuard.None };
         conversation.TrackPicture(made);
         conversation.TrackPicture(loved);
 
@@ -108,6 +109,64 @@ public sealed class PictureFavoritesSafetyTests : IDisposable
 
         Assert.EndsWith("; 1 favorite kept)", PrivateText.DeletedLine(1, 0, [], [], favorites: 1));
         Assert.DoesNotContain("favorite", PrivateText.DeletedLine(1, 0, [], []));
+    }
+
+    /// <summary>Review #32: the backstop refuses every delete while the favorites can't be read, in its own words.</summary>
+    [Fact]
+    public void TheDeleteBackstop_RefusesAll_WhileUnsure()
+    {
+        string cat = Put("cat.png");
+        var saved = PictureDeletes.Protected;
+        PictureDeletes.Protected = _ => FavoriteGuard.Unsure;
+        try
+        {
+            var refused = Assert.Throws<FavoriteDeleteRefusedException>(() => PictureDeletes.Delete(cat));
+            Assert.Equal(FavoritesText.DeleteUnsureLine("cat.png"), refused.Message);
+            Assert.True(File.Exists(cat));
+        }
+        finally
+        {
+            PictureDeletes.Protected = saved;
+        }
+    }
+
+    /// <summary>Review #32: a newer or broken favorites.json is not sure, so every guard keeps every file; a missing one is sure (none).</summary>
+    [Theory]
+    [InlineData("{\"version\": 99, \"favorites\": []}")]
+    [InlineData("{ not json")]
+    public void ANewerOrBrokenFile_IsNotSure(string json)
+    {
+        var store = new PictureFavorites(_profile);
+        Assert.True(store.Snapshot().Sure);   // no file yet: none, for certain
+        Directory.CreateDirectory(Path.GetDirectoryName(store.FilePath)!);
+        File.WriteAllText(store.FilePath, json);
+
+        var snapshot = store.Snapshot();
+        Assert.False(snapshot.Sure);
+        Assert.Equal(FavoriteGuard.Unsure, snapshot.Guard(Put("any.png")));
+        Assert.False(FavoritesSnapshot.Unknown.Sure);
+        Assert.True(FavoritesSnapshot.Empty.Sure);
+    }
+
+    /// <summary>Review #32 and #74: a private end keeps every picture while unsure, counts them apart, and says so at the exit too.</summary>
+    [Fact]
+    public void APrivateEnd_KeepsAll_WhileUnsure()
+    {
+        string made = Put("made.png");
+        var conversation = new PrivateConversation { FavoriteGuard = _ => FavoriteGuard.Unsure };
+        conversation.TrackPicture(made);
+
+        Assert.Equal((0, 0), conversation.CountFiles());
+        var result = conversation.DeleteFiles(deletePictures: true);
+        Assert.Equal(0, result.Pictures);
+        Assert.Equal(0, result.Favorites);
+        Assert.Equal(1, result.Unsure);
+        Assert.True(File.Exists(made));
+
+        Assert.EndsWith("; " + FavoritesText.PrivateKeptUnsure(1) + ")", PrivateText.DeletedLine(0, 0, [], [], unsure: 1));
+        Assert.Contains(FavoritesText.PrivateKept(2), PrivateText.LeftAtExitLine([], [], favorites: 2), StringComparison.Ordinal);
+        Assert.Contains(FavoritesText.PrivateKeptUnsure(1), PrivateText.LeftAtExitLine([], [], unsure: 1), StringComparison.Ordinal);
+        Assert.Null(PrivateText.LeftAtExitLine([], []));
     }
 
     [Fact]

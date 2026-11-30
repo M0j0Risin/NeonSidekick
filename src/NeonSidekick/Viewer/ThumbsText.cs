@@ -23,7 +23,7 @@ public static class ThumbsText
     /// title and the folder. While a Del has armed the selected picture (<paramref name="deleteArmed"/>, 2026-10-05), the viewer's
     /// <see cref="ViewerText.DeleteArmedHint"/> takes the app title's place, as in the viewer's title. Pinned.
     /// </summary>
-    public static string Title(string folder, int count, string? name, int position, bool deleteArmed = false, bool favorite = false, bool deleteRefused = false)
+    public static string Title(string folder, int count, string? name, int position, bool deleteArmed = false, bool favorite = false, bool deleteRefused = false, bool refusedUnsure = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
         if (count == 0)
@@ -33,7 +33,7 @@ public static class ThumbsText
 
         // ★ and the refused Del's hint as in the viewer's title (2026-11-29).
         string shown = favorite && name is not null ? Favorites.FavoritesText.Star + " " + name : name ?? "";
-        string tail = deleteRefused ? Favorites.FavoritesText.DeleteRefused : deleteArmed ? ViewerText.DeleteArmedHint : AppTitle;
+        string tail = deleteRefused ? (refusedUnsure ? Favorites.FavoritesText.DeleteUnsure : Favorites.FavoritesText.DeleteRefused) : deleteArmed ? ViewerText.DeleteArmedHint : AppTitle;
         return name is null
             ? $"{folder} — {Pictures(count)} · {AppTitle}"
             : $"{shown} — {position.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)} · {tail}";

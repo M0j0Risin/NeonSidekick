@@ -392,6 +392,36 @@ public sealed class ViewerTests : IDisposable
     }
 
     [Fact]
+    public void NeighborIn_KeepsTheCurrent_ElseTheNextSurvivor_ElseTheOneBefore()
+    {
+        // Review #62 (2026-11-29): a set listed again after a change shows the picture that stays, else its neighbor, never the set's first.
+        string[] old = [P("a.png"), P("b.png"), P("c.png"), P("d.png")];
+        Func<string, string> key = s => s.ToUpperInvariant();
+        Assert.Equal(P("b.png"), ViewerState.NeighborIn(old, P("b.png"), [P("d.png"), P("b.png")], key));
+        Assert.Equal(P("B.PNG"), ViewerState.NeighborIn(old, P("B.PNG"), [P("b.png")], key));   // matched by the key
+        Assert.Equal(P("d.png"), ViewerState.NeighborIn(old, P("b.png"), [P("a.png"), P("d.png")], key));   // the next after it
+        Assert.Equal(P("a.png"), ViewerState.NeighborIn(old, P("d.png"), [P("a.png")], key));   // none after: the nearest before
+        Assert.Null(ViewerState.NeighborIn(old, P("b.png"), [], key));
+        Assert.Null(ViewerState.NeighborIn(old, null, [P("a.png")], key));
+        Assert.Null(ViewerState.NeighborIn(old, P("x.png"), [P("a.png")], key));   // not in the old order
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ResetOrdered_KeepsARunningShow_OnlyWhenAsked(bool keepShow, bool running)
+    {
+        // Review #63 (2026-11-29): a set listed again keeps its slide show; a set opened starts with none unless it asks for one.
+        var state = new ViewerState();
+        state.ResetOrdered("★ pets", [new(P("a.png"), default), new(P("b.png"), default)], null, s => s);
+        Assert.True(state.Slides(ViewerAction.ToggleSlideShow));
+
+        state.ResetOrdered("★ pets", [new(P("a.png"), default)], P("a.png"), s => s, keepShow);
+
+        Assert.Equal(running, state.SlideShow);
+    }
+
+    [Fact]
     public void Slides_F10Toggles_UpDownStepAndClamp_OnlyWhileRunning()
     {
         var state = ThreePicturesHere();

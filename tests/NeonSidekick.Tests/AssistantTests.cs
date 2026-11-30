@@ -539,6 +539,32 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task APinSentOnce_IsMarkedSent_OnlyWhenTheServerAnswers()
+    {
+        // Review #2 (2026-11-29): a request failing before its first byte leaves the pin unsent, so the next carries it; one that answers marks it.
+        var (client, _, assistant) = Build();
+        assistant.Pinned = [new TextContent("pin")];
+        assistant.PinnedOnce = true;
+        client.EnqueueText("never");
+        client.ThrowAt = 0;
+        client.Failure = new InvalidOperationException("boom");
+
+        await Run(assistant, "first");
+
+        Assert.False(assistant.PinnedSent);
+        client.ThrowAt = int.MaxValue;
+        client.EnqueueText("ok");
+        client.EnqueueText("again");
+
+        await Run(assistant, "second");
+        Assert.Contains(client.Requests[^1].SelectMany(m => m.Contents).OfType<TextContent>(), t => t.Text == "pin");
+        Assert.True(assistant.PinnedSent);
+
+        await Run(assistant, "third");
+        Assert.DoesNotContain(client.Requests[^1].SelectMany(m => m.Contents).OfType<TextContent>(), t => t.Text == "pin");
+    }
+
+    [Fact]
     public async Task ToolRoleRejection_WithToolsOffered_AppendsTheHint()
     {
         var (client, _, assistant) = Build(new AIFunction[] { new EchoTool() });

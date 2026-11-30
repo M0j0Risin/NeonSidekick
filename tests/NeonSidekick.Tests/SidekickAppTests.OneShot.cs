@@ -228,7 +228,7 @@ public partial class SidekickAppTests
         var history = new NeonSidekick.Llm.ConversationHistory("");
         history.AddUser("the code word is heron");
         history.AddAssistant("Noted.");
-        store.SaveHistory(id, SessionHistory.ToJson(history.Messages, mark: mark, madeFiles: [new NeonSidekick.Files.StoredMadeFile(Path.Combine(folder, "made.txt"), 1)]));
+        store.SaveHistory(id, SessionHistory.ToJson(history.Messages, mark: mark, madeFiles: [new NeonSidekick.Files.StoredMadeFile(Path.Combine(folder, "made.txt"), 1)], pinnedSet: "pets"));
         return id;
     }
 
@@ -255,6 +255,7 @@ public partial class SidekickAppTests
         SessionHistory.FromJsonWhole(record.HistoryJson, out var stored);
         Assert.Equal("before-refactor", stored.Mark);
         Assert.Equal(Path.Combine(folder, "made.txt"), Assert.Single(stored.MadeFiles!).Path);
+        Assert.Equal("pets", stored.PinnedSet);   // review #31 (2026-11-29): the row's pin goes back as it came
         Assert.Equal("", _settings.Current.WorkingDirectory);   // the folder was this run's, never saved
     }
 

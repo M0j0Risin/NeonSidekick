@@ -108,24 +108,27 @@ public static class FavoritesCommand
     /// <summary>The most rows <c>/favorites list</c> and the model's list print (gap review #15 M2); the rest are counted.</summary>
     public const int MaxListed = 100;
 
+    /// <summary>The forms the page runs (review #81, 2026-11-29): its completion offers only these.</summary>
+    public static readonly IReadOnlyList<string> PageWords = [ListWord, AttachWord, RandomWord, ClearWord];
+
     /// <summary>The words in the order the completion offers them, with their notes.</summary>
     public static readonly IReadOnlyList<(string Word, string Note)> Words =
     [
-        (AttachWord, "put a set on the line as pictures: /favorites attach [<category>]"),
-        (ListWord, "print the favorites: /favorites list [<category>]"),
-        (AddWord, "mark a picture: /favorites add [<path>|last] [<category>]"),
-        (ViewWord, "a set in the picture viewer"),
-        (ThumbsWord, "a set in the thumbnail browser"),
-        (ShowWord, "a set as a slide show"),
-        (CategoriesWord, "make, rename, order and delete categories"),
-        (CollageWord, "a set as one captioned picture, attached"),
-        (PinWord, "send a set with every request of this conversation"),
-        (UnpinWord, "drop the pinned set"),
-        (CopyWord, "copy a set into the working folder: /favorites copy [<category>] [<folder>]"),
-        (AlbumWord, "a set as a PDF or Word album: /favorites album pdf|docx [<category>]"),
-        (SplashWord, "copy a set into the welcome splash pictures"),
-        (RandomWord, "attach one favorite of a set at random"),
-        (ClearWord, "unmark a set's pictures, after a yes: /favorites clear all|<category>"),
+        (AttachWord, FavoritesText.NoteAttach),
+        (ListWord, FavoritesText.NoteList),
+        (AddWord, FavoritesText.NoteAdd),
+        (ViewWord, FavoritesText.NoteView),
+        (ThumbsWord, FavoritesText.NoteThumbs),
+        (ShowWord, FavoritesText.NoteShow),
+        (CategoriesWord, FavoritesText.NoteCategories),
+        (CollageWord, FavoritesText.NoteCollage),
+        (PinWord, FavoritesText.NotePin),
+        (UnpinWord, FavoritesText.NoteUnpin),
+        (CopyWord, FavoritesText.NoteCopy),
+        (AlbumWord, FavoritesText.NoteAlbum),
+        (SplashWord, FavoritesText.NoteSplash),
+        (RandomWord, FavoritesText.NoteRandom),
+        (ClearWord, FavoritesText.NoteClear),
     ];
 
     public static FavoritesCommandLine Parse(string? args)
@@ -267,17 +270,22 @@ public static class FavoritesCommand
     /// The input line's list after <c>/favorites </c>: the words while the first is typed, then the categories (quoted when they hold a space)
     /// after a word that takes one. <paramref name="categories"/> is asked only then. Pure.
     /// </summary>
-    public static IReadOnlyList<CompletionItem> Complete(string argText, Func<IReadOnlyList<string>> categories)
+    public static IReadOnlyList<CompletionItem> Complete(string argText, Func<IReadOnlyList<string>> categories, IReadOnlyList<string>? only = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(categories);
         int space = argText.IndexOf(' ', StringComparison.Ordinal);
         if (space < 0)
         {
-            return MentionCompleter.Matches(Words.Select(w => new CompletionItem(w.Word, w.Note)).ToList(), argText);
+            return MentionCompleter.Matches(Words.Where(w => only is null || only.Contains(w.Word)).Select(w => new CompletionItem(w.Word, w.Note)).ToList(), argText);
         }
 
         string word = argText[..space].ToLowerInvariant();
+        if (only is not null && !only.Contains(word))
+        {
+            return [];   // a form the caller doesn't run (the page's, #81)
+        }
+
         string head = argText[..(space + 1)];
         if (word == AlbumWord)
         {
@@ -285,7 +293,7 @@ public static class FavoritesCommand
             int second = after.IndexOf(' ', StringComparison.Ordinal);
             if (second < 0)
             {
-                return MentionCompleter.Matches([new(head + PdfWord, "a PDF album"), new(head + DocxWord, "a Word album")], argText);
+                return MentionCompleter.Matches([new(head + PdfWord, FavoritesText.NotePdf), new(head + DocxWord, FavoritesText.NoteDocx)], argText);
             }
 
             head = argText[..(space + 1 + second + 1)];
@@ -297,18 +305,63 @@ public static class FavoritesCommand
 
         if (word == AddWord)
         {
+            // Review #55 (2026-11-29): the first word may be quoted and hold spaces (a category with a space, or a path), and the second word,
+            // after a path, is a category: both are offered the categories.
             string after = argText[(space + 1)..];
-            if (!after.Contains(' ', StringComparison.Ordinal))
+            int end = FirstWordEnd(after);
+            if (end < 0)
             {
-                var items = new List<CompletionItem> { new(head + LastWord, "the newest picture in the conversation") };
-                items.AddRange(categories().Select(c => new CompletionItem(head + Quoted(c), "tag the highlighted picture")));
+                var items = new List<CompletionItem>();
+                if (!after.StartsWith('"'))
+                {
+                    items.Add(new(head + LastWord, FavoritesText.NoteLast));
+                }
+
+                items.AddRange(categories().Select(c => new CompletionItem(head + Quoted(c), FavoritesText.NoteTagHighlighted)));
                 return MentionCompleter.Matches(items, argText);
             }
 
-            return [];
+            string second = after[(end + 1)..];
+            if (FirstWordEnd(second) >= 0)
+            {
+                return [];   // a third word: add takes two
+            }
+
+            string head2 = argText[..(space + 1 + end + 1)];
+            return MentionCompleter.Matches(categories().Select(c => new CompletionItem(head2 + Quoted(c), FavoritesText.NoteCategory)).ToList(), argText);
         }
 
-        return MentionCompleter.Matches([.. (word is PinWord ? Array.Empty<CompletionItem>() : [new CompletionItem(head + AllWord, "every favorite")]), .. categories().Select(c => new CompletionItem(head + Quoted(c), "a category"))], argText);
+        // Review #57 (2026-11-29): pin takes all too (Parse has always read "pin all" as every favorite).
+        return MentionCompleter.Matches([new CompletionItem(head + AllWord, FavoritesText.NoteAll), .. categories().Select(c => new CompletionItem(head + Quoted(c), FavoritesText.NoteCategory))], argText);
+    }
+
+    // Where a typed word ends: the index of the space after it, or -1 while it is still being typed (a quoted word runs to its closing quote).
+    private static int FirstWordEnd(string text)
+    {
+        if (text.StartsWith('"'))
+        {
+            int close = text.IndexOf('"', 1);
+            return close < 0 || close + 1 >= text.Length ? -1 : text[close + 1] == ' ' ? close + 1 : -1;
+        }
+
+        return text.IndexOf(' ', StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <c>/favorites categories</c> printed (review #36, 2026-11-29: with the pane off it printed the favorites): a heading, then a row per
+    /// category in the user's order (name, count, note), or the none-yet line.
+    /// </summary>
+    public static IReadOnlyList<string> PrintedCategories(FavoritesSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.Categories.Count == 0)
+        {
+            return [FavoritesText.NoCategoriesYet];
+        }
+
+        var lines = new List<string> { FavoritesText.CategoriesHeading(snapshot.Categories.Count) };
+        lines.AddRange(snapshot.Categories.Select(c => "  " + FavoritesText.CategoryRow(c.Name, snapshot.Set(c.Name)?.Count ?? 0, c.Note)));
+        return lines;
     }
 
     /// <summary>A category as typed: quoted when it holds a space (gap review #2 R2).</summary>

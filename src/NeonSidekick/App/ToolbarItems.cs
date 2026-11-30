@@ -84,6 +84,7 @@ public static class ToolbarItems
     public const string Process = "process";         // 2026-10-05, the user's ask: ⚡, /process's list (a pane)
     public const string ComfyView = "comfyview";
     public const string ComfyThumbs = "comfythumbs"; // 2026-10-04, the user's ask: 🪟, /comfy thumbs
+    public const string Favorites = "favorites";     // 2026-11-29, the user's ask and pick: 💖, /favorites (a pane; after 🪟, off by default)
     public const string YouTube = "youtube";         // 2026-10-08, the user's ask: 📺, /youtube list (a pane; after 🪟 later that day)
     public const string BrowserLinks = "browserlinks";   // later on 2026-10-13, the user's ask: ⭐, /browser list (a pane), after 📺, off by default
     public const string Prompts = "prompts";             // 2026-10-13, the user's ask: 📣, /prompts (a pane), after ⭐, off by default; after 💾 and checked by default since 2026-10-14 (the user's ask)
@@ -99,13 +100,14 @@ public static class ToolbarItems
     /// (the user's ask); Ask between the disk and the lock (2026-10-09, the user's ask); Image after Files (2026-10-10, the user's ask); Advisors after
     /// the Claude Code advisor (later that day, the profile advisors), after Web once that one was retired (later still); Queue after
     /// Memory (2026-10-13, the user's ask); Saved links after YouTube (later that day, the user's ask); Saved prompts after Saved links (later still), after Memory
-    /// since 2026-10-14 (the user's ask); the Web UI after Themes (later that day, the user's ask); MIDI after Sessions (2026-11-12, the user's ask). Pinned.
+    /// since 2026-10-14 (the user's ask); the Web UI after Themes (later that day, the user's ask); MIDI after Sessions (2026-11-12, the user's ask);
+    /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask). Pinned.
     /// </summary>
     public static readonly string[] Names =
     [
         Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police,
         Shell, Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
-        Log, Process, ComfyView, ComfyThumbs, YouTube, BrowserLinks, ShoppingList, Path, Model,
+        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Model,
     ];
 
     /// <summary>
@@ -170,6 +172,7 @@ public static class ToolbarItems
         Process => ChatScreen.ProcessToolGlyph,
         ComfyView => ChatScreen.ComfyViewToolGlyph,
         ComfyThumbs => ChatScreen.ComfyThumbsToolGlyph,
+        Favorites => ChatScreen.FavoritesToolGlyph,
         YouTube => ChatScreen.YouTubeToolGlyph,
         BrowserLinks => ChatScreen.BrowserLinksToolGlyph,
         Prompts => ChatScreen.PromptsToolGlyph,
@@ -224,6 +227,7 @@ public static class ToolbarItems
         Process => "Process",
         ComfyView => "Comfy viewer",
         ComfyThumbs => "Comfy thumb viewer",
+        Favorites => "Favorites",
         YouTube => "YouTube",
         BrowserLinks => "Saved links",
         Prompts => "Saved prompts",
@@ -258,6 +262,7 @@ public static class ToolbarItems
         Process => Viewer.ProcessWindowText.Word,
         ComfyView => ChatScreen.ComfyViewToolLine,
         ComfyThumbs => ChatScreen.ComfyThumbsToolLine,
+        Favorites => ChatScreen.FavoritesToolLine,
         YouTube => ChatScreen.YouTubeToolLine,
         BrowserLinks => ChatScreen.BrowserLinksToolLine,
         Prompts => ChatScreen.PromptsToolLine,
@@ -366,7 +371,7 @@ public static class ToolbarItems
         [Files, Web, WebUi],
         [CmdList, Police, Shell],
         [Process, Log],
-        [Comfy, ComfyView, ComfyThumbs],
+        [Comfy, ComfyView, ComfyThumbs, Favorites],
         [Midi, Camera, Print],
         [Mcp, Ha],
         [Ask, Image, Unc],

@@ -49,6 +49,53 @@ public partial class ChatScreenTests
         Assert.True(File.Exists(loved));
     }
 
+    /// <summary>Review #87: a picture marked while the purge's question waits is spared after the yes.</summary>
+    [Fact]
+    public async Task APurge_SparesAPictureMarked_WhileItsQuestionWaits()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        var bin = new FakeRecycleBin();
+        _recycleBin = bin;
+        Directory.CreateDirectory(CameraImagesDir);
+        string a = Path.Combine(CameraImagesDir, "a.png");
+        string b = Path.Combine(CameraImagesDir, "b.png");
+        File.WriteAllBytes(a, [1]);
+        File.WriteAllBytes(b, [2]);
+        StepsWhenIdle(
+            Line("/camera purge"),
+            input =>
+            {
+                Assert.Equal(FavoriteOutcome.Done, new PictureFavorites(_settings.ProfileDirectory).Add(b, null, out _));
+                input.Push(Keys.Down, Keys.Enter);
+            },
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal([a], bin.Moved);
+        Assert.True(File.Exists(b));
+    }
+
+    /// <summary>Review #32: while favorites.json can't be read, a purge refuses: it can't tell what to spare.</summary>
+    [Fact]
+    public async Task APurge_Refuses_WhileTheFavoritesCantBeRead()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        Directory.CreateDirectory(CameraImagesDir);
+        string a = Path.Combine(CameraImagesDir, "a.png");
+        File.WriteAllBytes(a, [1]);
+        string file = Settings.Profiles.ConfigPath(_settings.ProfileDirectory, PictureFavorites.FileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "{ not json");
+        PushLine("/camera purge");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(FavoritesText.FavoritesUnreadable, output);
+        Assert.True(File.Exists(a));
+    }
+
     // Two favorites in "pets", real pictures, under the profile's images folder.
     private (string A, string B) TwoPets()
     {
@@ -97,6 +144,109 @@ public partial class ChatScreenTests
         Assert.Contains(FavoritesText.ListHeading("pets", 2), output);
         Assert.Contains("a.png", output);
         Assert.Contains("b.png", output);
+    }
+
+    [Fact]
+    public async Task APin_ThatNoLongerFits_IsKeptButNotSent_SaidOnce()
+    {
+        // Review #92 (2026-11-29): LLM max images lowered under twice the pin's pictures: the pin stays (📌 not sent) and the requests go
+        // without it, the warning said once.
+        _settings.Update(d => { d.TtsOutput = false; d.LlmPictureKeep = 10; });
+        _console.Profile.Width = 220;
+        TwoPets();
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+        _chat.EnqueueText("Three.");
+        StepsWhenIdle(
+            Line("/favorites pin pets"),
+            Line("first"),
+            input =>
+            {
+                _settings.Update(d => d.LlmPictureKeep = 3);
+                PushLine(input, "second");
+            },
+            Line("third"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        static int Pictures(IEnumerable<ChatMessage> request) => request.SelectMany(m => m.Contents).OfType<DataContent>().Count();
+        Assert.Equal(2, Pictures(_chat.Requests[0]));
+        Assert.Equal(0, Pictures(_chat.Requests[1]));
+        Assert.Equal(0, Pictures(_chat.Requests[2]));
+        string warning = FavoritesText.PinNotSentTooLarge("pets", 3, _settings.Current.LlmPictureMegabytes);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output, System.Text.RegularExpressions.Regex.Escape(warning)));
+    }
+
+    [Fact]
+    public async Task AResumedPin_WhileTheFavoritesCantBeRead_IsKeptWithTheSession()
+    {
+        // Review #11 (2026-11-29): the saved name isn't dropped at the next save when favorites.json can't be read at the resume.
+        _settings.Update(d => d.TtsOutput = false);
+        TwoPets();
+        long id = SeedSession();
+        using (var store = OpenSessions())
+        {
+            var history = new Llm.ConversationHistory("");
+            history.AddUser("Look at them.");
+            history.AddAssistant("Cute.");
+            store.SaveHistory(id, Sessions.SessionHistory.ToJson(history.Messages, pinnedSet: "pets"));
+        }
+
+        _chat.EnqueueText("Still cute.");
+        string output;
+        using (new FileStream(new PictureFavorites(_settings.ProfileDirectory).FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            StepsWhenIdle(Line("/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture)), Line("again"), Line("/exit"));
+            output = await RunAsync();
+        }
+
+        Assert.Contains(FavoritesText.PinUnrestored("pets"), output);
+        using var after = OpenSessions();
+        Assert.Equal("pets", Sessions.SessionHistory.PinnedSetOf(after.Load(id)!.HistoryJson));
+    }
+
+    [Fact]
+    public async Task List_MarksAMissingFile()
+    {
+        // Review #75 (2026-11-29): existence is read on a pool task and still marks the gone one.
+        _settings.Update(d => d.TtsOutput = false);
+        var (a, _) = TwoPets();
+        File.Delete(a);
+        PushLine("/favorites list pets");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("a.png", output);
+        Assert.Contains(FavoritesText.MissingWord, output);
+    }
+
+    [Fact]
+    public async Task View_OfASetWhoseFilesAreAllGone_SaysSo_AndOpensNothing()
+    {
+        // Review #69 (2026-11-29): no empty window; the set's files are checked on a pool task first.
+        _settings.Update(d => d.TtsOutput = false);
+        var (a, b) = TwoPets();
+        File.Delete(a);
+        File.Delete(b);
+        var before = ChatScreen.FavoritesViewer;
+        int opened = 0;
+        ChatScreen.FavoritesViewer = _ => opened++;
+        try
+        {
+            PushLine("/favorites view pets");
+            PushLine("/exit");
+
+            string output = await RunAsync();
+
+            Assert.Contains(FavoritesText.AllMissing(2), output);
+            Assert.Equal(0, opened);
+        }
+        finally
+        {
+            ChatScreen.FavoritesViewer = before;
+        }
     }
 
     [Fact]

@@ -23,8 +23,11 @@ public sealed class FavoriteEditTool : FileTool
         _store = store ?? throw new ArgumentNullException(nameof(store));
     }
 
-    /// <summary>Told each change made (the result's line), on the call's thread; the screen queues a notice.</summary>
-    public Action<string>? Marked { get; init; }
+    /// <summary>
+    /// Told each call that changed something (the result's line, and whether it marked or tagged one on: review #67, 2026-11-29, so a private
+    /// conversation's note goes only with those), on the call's thread; the screen queues a notice. Never for a call that changed nothing.
+    /// </summary>
+    public Action<string, bool>? Marked { get; init; }
 
     public override string Name => ToolName;
 
@@ -35,6 +38,7 @@ public sealed class FavoriteEditTool : FileTool
         "\"action\": { \"type\": \"string\", \"enum\": [\"add\", \"tag\", \"untag\"], \"description\": \"add: mark a picture a favorite (with category, also tags it); tag/untag: put favorites in or take them out of a category.\" }, " +
         "\"path\": { \"type\": \"string\", \"description\": \"add: the picture, relative to the working directory or its full saved path.\" }, " +
         "\"numbers\": { \"type\": \"array\", \"items\": { \"type\": \"integer\" }, \"description\": \"tag/untag: favorites by their numbers in favorite_pictures' list of every favorite (no category).\" }, " +
+        "\"names\": { \"type\": \"array\", \"items\": { \"type\": \"string\" }, \"description\": \"Optional, beside numbers: each one's file name from that list, in the same order, so a list that changed since is caught.\" }, " +
         "\"category\": { \"type\": \"string\", \"description\": \"One of the user's existing categories (never a new name).\" } " +
         "}, \"required\": [\"action\"] }");
 
@@ -56,81 +60,92 @@ public sealed class FavoriteEditTool : FileTool
             named = found.Name;
         }
 
-        string result = action switch
+        var (result, changed, turnedOn) = action switch
         {
             "add" => Add(store, ReadPath(arguments), named),
-            "tag" or "untag" when named is null => FavoritesText.ToolTagNeedsCategory,
+            "tag" or "untag" when named is null => (FavoritesText.ToolTagNeedsCategory, 0, false),
             "tag" or "untag" => Tag(store, snapshot, arguments, named!, action == "tag"),
-            _ => FavoritesText.BadAction(action, "add, tag, untag"),
+            _ => (FavoritesText.BadAction(action, "add, tag, untag"), 0, false),
         };
-        if (!result.StartsWith("Error", StringComparison.Ordinal))
+        if (changed > 0)
         {
-            Marked?.Invoke(result);
+            Marked?.Invoke(result, turnedOn);
         }
 
         return new(result);
     }
 
-    private string Add(PictureFavorites store, string path, string? category)
+    private (string Text, int Changed, bool TurnedOn) Add(PictureFavorites store, string path, string? category)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return FavoritesText.ToolAddNeedsPath;
+            return (FavoritesText.ToolAddNeedsPath, 0, false);
         }
 
         var files = FilesFor(path);
         var found = files.Resolve(path, forWrite: false, out string full);
         if (found != FileOutcome.Ok)
         {
-            return FileText.Error(found, path, "mark");
+            return (FileText.Error(found, path, "mark"), 0, false);
         }
 
         if (!File.Exists(full) || !ImageFile.IsImagePath(full))
         {
-            return FavoritesText.ToolNotAPicture(path);
+            return (FavoritesText.ToolNotAPicture(path), 0, false);
         }
 
-        if (full.StartsWith(App.ChatScreen.PictureTempFolder, StringComparison.OrdinalIgnoreCase))
+        if (!Viewer.PictureMenu.Markable(full))   // review #18: the temp folder by InTree, not a bare prefix
         {
-            return FavoritesText.ToolTemporary(Path.GetFileName(full));
+            return (FavoritesText.ToolTemporary(Path.GetFileName(full)), 0, false);
         }
 
         var outcome = store.Add(full, category, out _);
+        if (outcome == FavoriteOutcome.Done)
+        {
+            _ = store.FillLater();   // review #86: its fingerprint, as a mark at the PC gets
+        }
+
         return outcome switch
         {
-            FavoriteOutcome.Done => FavoritesText.ToolAdded(Path.GetFileName(full), category),
-            FavoriteOutcome.Unchanged => FavoritesText.ToolAlready(Path.GetFileName(full), category),
-            _ => "Error: " + (FavoritesText.Refusal(outcome, Path.GetFileName(full)) ?? outcome.ToString()),
+            FavoriteOutcome.Done => (FavoritesText.ToolAdded(Path.GetFileName(full), category), 1, true),
+            FavoriteOutcome.Unchanged => (FavoritesText.ToolAlready(Path.GetFileName(full), category), 0, false),
+            _ => ("Error: " + (FavoritesText.Refusal(outcome, Path.GetFileName(full)) ?? outcome.ToString()), 0, false),
         };
     }
 
-    private static string Tag(PictureFavorites store, FavoritesSnapshot snapshot, AIFunctionArguments arguments, string category, bool on)
+    private static (string Text, int Changed, bool TurnedOn) Tag(PictureFavorites store, FavoritesSnapshot snapshot, AIFunctionArguments arguments, string category, bool on)
     {
         var all = snapshot.Set(null) ?? [];
-        if (!FavoriteToolArguments.TryNumbers(arguments, FavoritePicturesTool.NumbersArgument, all.Count, out var numbers, out string? bad))
+        if (!FavoriteToolArguments.TryNumbers(arguments, FavoritePicturesTool.NumbersArgument, all.Count, out var numbers, out string? bad)
+            || !FavoriteToolArguments.NamesMatch(arguments, numbers, all, out bad))
         {
-            return bad!;
+            return (bad!, 0, false);
         }
 
         if (numbers.Count == 0)
         {
-            return FavoritesText.ToolTagNeedsNumbers;
+            return (FavoritesText.ToolTagNeedsNumbers, 0, false);
         }
 
         int changed = 0;
-        foreach (int number in numbers.Distinct())
+        var distinct = numbers.Distinct().ToList();
+        for (int i = 0; i < distinct.Count; i++)
         {
-            var outcome = store.SetCategory(all[number - 1].FullPath, category, on);
+            var outcome = store.SetCategory(all[distinct[i] - 1].FullPath, category, on);
             if (outcome == FavoriteOutcome.Done)
             {
                 changed++;
             }
             else if (outcome != FavoriteOutcome.Unchanged)
             {
-                return "Error: " + (FavoritesText.Refusal(outcome, category) ?? outcome.ToString());
+                string refusal = FavoritesText.Refusal(outcome, category) ?? outcome.ToString();
+                // Review #7 (2026-11-29): the ones changed before it are saved, so said, not hidden behind the error.
+                return changed == 0
+                    ? ("Error: " + refusal, 0, false)
+                    : (FavoritesText.ToolTaggedThenRefused(FavoritesText.ToolTagged(category, changed, i - changed, on), refusal), changed, on);
             }
         }
 
-        return FavoritesText.ToolTagged(category, changed, numbers.Distinct().Count() - changed, on);
+        return (FavoritesText.ToolTagged(category, changed, distinct.Count - changed, on), changed, on);
     }
 }

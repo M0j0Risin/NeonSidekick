@@ -149,9 +149,9 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 | `write_file` | `path, content, mode?` | Writes a text file: `create` (default), `overwrite` or `append`. Without a mode it replaces only a file the model read whole, wrote or patched, unchanged since. Keeps the file's encoding, BOM and line ending; an append stops at 8 MB. |
 | `patch_file` | `path, old_text?, new_text?, replace_all?, edits?` | Replaces `old_text` once (or everywhere, with `replace_all`), tolerating spacing, indentation and quotes; a one-line `old_text` must match closely. `edits` makes several changes in order, all or none, and skips one already made. |
 | `create_directory` | `path` | Creates a folder and any missing parents. |
-| `move` | `from, to, overwrite?` | Renames or moves a file or folder; replaces nothing unless `overwrite`, and says what it replaced. |
+| `move` | `from, to, overwrite?` | Renames or moves a file or folder; replaces nothing unless `overwrite`, and says what it replaced. A moved favorite keeps its mark; a favorite is never replaced. |
 | `copy` | `from, to, overwrite?` | Copies under the same rule; a folder over a folder merges. Hidden files come along; every `.git` and guarded file is left out and named. Refused if it would leave under 1 GB free. |
-| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused. |
+| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. |
 | `zip` | `path, to?, overwrite?` | Packs a file or folder into a `.zip`, beside it under a free name or at `to` (`overwrite` for that). Hidden files and empty folders come along; up to 5,000 entries and 500 MB. |
 | `unzip` | `path, to?, overwrite?` | Extracts a `.zip` into a folder, all or nothing: up to 5,000 entries and 500 MB, no zip bomb. Every `.git` and guarded entry is left out and named. A downloaded archive's internet mark goes on every file, so the system still warns. |
 | `open` | `path?, share?` | Opens a document, PDF, audio, video or text file in its own program, a picture where *Image viewer* says, or a folder in Explorer (Finder on a Mac); `share` opens one on a UNC share. Programs, scripts, shortcuts, installers and unlisted types are refused (`/open` opens them). |
@@ -244,9 +244,9 @@ Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File
 | `render_picture` | `mermaid? \| svg? \| html?, width?, scale?, background?` | Draws a Mermaid diagram, or the model's own SVG or HTML, to a PNG ([Rendered pictures](#rendered-pictures)). |
 | `render_chart` | `kind, data? \| from?, x, y, horizontal?, stacked?, title?, x_label?, y_label?, style?, width?, scale?` | Draws a bar, line or pie chart of a table: CSV or JSON text, or a `.csv`, `.tsv` or `.json` file. |
 | `render_collage` | `paths? \| folder?, pattern?, columns?, captions?, title?, style?, format?, width?, scale?` | Lays up to 48 pictures out in a grid with captions and a title, saved as a JPEG (or a PNG with `format: png`). |
-| `favorite_pictures` | `action, category?, numbers?` | Lists your [picture favorites](COMMANDS.md#picture-favorites) (100 at a time, numbered) or shows some to the model by number or set. It never takes a path. |
-| `favorite_edit` | `action, path?, category?, numbers?` | Marks a picture as a favorite, or puts favorites in or out of a category. Existing categories only; each mark is said. |
-| `favorite_copy` | `category?, numbers?, folder?` | Copies favorites into the working directory, asking every time; refused in a private conversation. `/undo` takes the copies back. |
+| `favorite_pictures` | `action, category?, numbers?, from?` | Lists your [picture favorites](COMMANDS.md#picture-favorites) (100 at a time from `from`, numbered) or shows some to the model by number or set. It never takes a path. |
+| `favorite_edit` | `action, path?, category?, numbers?, names?` | Marks a picture as a favorite, or puts favorites in or out of a category. Existing categories only; each mark is said. With `names`, a list that changed since is refused. |
+| `favorite_copy` | `category?, numbers?, names?, folder?` | Copies favorites into the working directory, asking every time; refused in a private conversation. `/undo` takes the copies back. |
 
 #### Editing pictures
 

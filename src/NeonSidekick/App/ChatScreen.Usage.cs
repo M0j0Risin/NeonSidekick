@@ -34,7 +34,7 @@ internal sealed partial class ChatScreen
         var promptFacts = SystemPromptFacts(effective, disabled);
         var prompt = PromptParts(promptFacts);
         // The pinned favorites set (2026-11-29, S3): its own row, so its tokens aren't spread over the others when they're scaled.
-        if (_pinned is { } pinnedSet && PinnedParts() is { } pinnedParts)
+        if (_pinned is { } pinnedSet && PinnedPartsQuiet().Parts is { } pinnedParts)   // review #12: no warning from a look
         {
             prompt.Add((Favorites.FavoritesText.UsagePinned(pinnedSet.Category, pinnedSet.Paths.Count), Assistant.PinnedTokens(pinnedParts)));
         }

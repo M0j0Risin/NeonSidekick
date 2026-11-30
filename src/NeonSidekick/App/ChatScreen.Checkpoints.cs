@@ -349,7 +349,7 @@ internal sealed partial class ChatScreen
         int favoritesGone = report.Pictures.Count(p => favorites.IsFavorite(p) && !File.Exists(p));
         if (favoritesGone > 0)
         {
-            _transcript.Notice("(" + Favorites.FavoritesText.Star + " " + Favorites.FavoritesText.UndoRemoved(favoritesGone) + ")");
+            _transcript.Notice(Favorites.FavoritesText.UndoRemoved(favoritesGone));
         }
     }
 

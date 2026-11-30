@@ -17,10 +17,10 @@ public static class PictureDeletes
     public static IRecycleBin? Bin { get; set; }
 
     /// <summary>
-    /// Whether a picture is kept from deletes (2026-11-29, the picture favorites: a favorite). The windows refuse before this (no arming); this
-    /// is the backstop, so no caller deletes one by another way. Null, none is.
+    /// Whether a picture is kept from deletes (2026-11-29, the picture favorites: a favorite; review #32: any while the favorites can't be read).
+    /// The windows refuse before this (no arming); this is the backstop, so no caller deletes one by another way. Null, none is.
     /// </summary>
-    public static Func<string, bool>? Protected { get; set; }
+    public static Func<string, Favorites.FavoriteGuard>? Protected { get; set; }
 
     /// <summary>
     /// Deletes the picture at <paramref name="path"/>: to the bin while the setting is on and there is one, else directly. A protected one
@@ -28,9 +28,9 @@ public static class PictureDeletes
     /// </summary>
     public static DeleteWay Delete(string path)
     {
-        if (Protected?.Invoke(path) == true)
+        if (Protected?.Invoke(path) is { } guard && guard != Favorites.FavoriteGuard.None)
         {
-            throw new FavoriteDeleteRefusedException(Favorites.FavoritesText.DeleteRefusedLine(Path.GetFileName(path)));
+            throw new FavoriteDeleteRefusedException(Favorites.FavoritesText.DeleteGuardLine(guard, Path.GetFileName(path)));
         }
 
         return FileDeletes.Remove(path, isDirectory: false, isLink: false, ToRecycleBin?.Invoke() == true ? Bin : null);

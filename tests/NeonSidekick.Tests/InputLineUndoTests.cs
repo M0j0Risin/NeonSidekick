@@ -154,7 +154,7 @@ public sealed class InputLineUndoTests : IDisposable
     public async Task AMaskedField_HasNoUndo()
     {
         var (line, keys, _) = PaneLine();
-        keys.Push(Chars("pw")).Push(Undo, Redo).Push(Keys.Enter);
+        keys.Push(Chars("pw")).Push(Undo).Push(Keys.Enter);   // review #61: Undo alone, so a working undo would show
         Assert.Equal("pw", await SubmitAsync(line, chat: false, mask: true));
     }
 
@@ -288,5 +288,25 @@ public sealed class InputLineUndoTests : IDisposable
         keys.Push(Keys.Enter);
         var result = await line.ReadAsync(multiline: true, replay: replay, editor: line.Chat);
         Assert.Equal("hi", Assert.IsType<InputResult.Submitted>(result).Text);
+    }
+
+    [Fact]
+    public async Task AReplayAsOneStep_IsUndoneWhole()
+    {
+        // Review #101 (2026-11-29): a /draft file or a photo's path replayed is one undo step; what is typed after it is its own.
+        var (line, keys, _) = PaneLine();
+        var replay = "hi ab".Select(c => (InputEvent)new InputEvent.Key(Keys.Char(c))).ToList();
+        keys.Push(Chars("z")).Push(Undo, Undo).Push(Chars("q")).Push(Keys.Enter);
+        var result = await line.ReadAsync(multiline: true, replay: replay, replayOneStep: true, editor: line.Chat);
+        Assert.Equal("q", Assert.IsType<InputResult.Submitted>(result).Text);
+    }
+
+    [Fact]
+    public async Task FastTyping_InContinuingBursts_IsUndoneAWordAtATime()
+    {
+        // Review #27 (2026-11-29): Windows Terminal's short continuing bursts are typing, not a paste step each.
+        var (line, keys, _) = PaneLine();
+        keys.Push(Chars("x ")).PushPaste("he").PushPaste("llo", continues: true).Push(Undo).Push(Keys.Enter);
+        Assert.Equal("x", await SubmitAsync(line));   // the space starts the word's step, as typed keys do; before, "llo" was a paste step of its own
     }
 }

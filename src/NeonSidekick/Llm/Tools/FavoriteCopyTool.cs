@@ -42,6 +42,7 @@ public sealed class FavoriteCopyTool : FileTool
         "{ \"type\": \"object\", \"properties\": { " +
         "\"category\": { \"type\": \"string\", \"description\": \"One of the user's categories; leave out for every favorite.\" }, " +
         "\"numbers\": { \"type\": \"array\", \"items\": { \"type\": \"integer\" }, \"description\": \"Only these favorites, by their numbers in favorite_pictures' list of the same category.\" }, " +
+        "\"names\": { \"type\": \"array\", \"items\": { \"type\": \"string\" }, \"description\": \"Optional, beside numbers: each one's file name from that list, in the same order, so a list that changed since is caught.\" }, " +
         "\"folder\": { \"type\": \"string\", \"description\": \"A folder in the working directory to copy into (made when missing); leave out for its root.\" } " +
         "} }");
 
@@ -60,7 +61,8 @@ public sealed class FavoriteCopyTool : FileTool
             return refusal;
         }
 
-        if (!FavoriteToolArguments.TryNumbers(arguments, FavoritePicturesTool.NumbersArgument, set.Count, out var numbers, out string? bad))
+        if (!FavoriteToolArguments.TryNumbers(arguments, FavoritePicturesTool.NumbersArgument, set.Count, out var numbers, out string? bad)
+            || !FavoriteToolArguments.NamesMatch(arguments, numbers, set, out bad))
         {
             return bad;
         }
@@ -98,6 +100,6 @@ public sealed class FavoriteCopyTool : FileTool
         }
 
         var result = await Task.Run(() => App.ChatScreen.CopyInto(Files, folder, present, cancellationToken), cancellationToken).ConfigureAwait(false);
-        return result.Error ?? FavoritesText.CopySummary(name, null, result.Copied, result.Already, result.Renamed, missing + result.Unread, shown);
+        return result.Error ?? FavoritesText.CopySummary(name, null, result.Copied, result.Already, result.Renamed, missing + result.Unread, shown, result.NoName);
     }
 }

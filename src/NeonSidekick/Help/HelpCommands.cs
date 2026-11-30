@@ -212,7 +212,7 @@ public static class HelpCommands
         ]),
         new("/favorites",
         [
-            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the lettered buttons act on the tab's set, and Shift+Del clears it after a yes. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
+            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove); the set buttons act on All or a category's tab, and Shift+Del clears it after a yes. On Duplicates, Enter keeps that one and unmarks its twins. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu."),
             new("/favorites list [<category>]", "Print the favorites, numbered, with their categories and notes. Headless, the one form that works."),
             new("/favorites categories", "Make, rename, merge, sort, clear and delete categories, and give each a note."),
             new("/favorites add [<path>|last] [<category>]", "Mark a picture: a path, `last` (the conversation's newest picture with a file), or the strip's highlighted one. Quote a name with spaces."),
@@ -221,7 +221,7 @@ public static class HelpCommands
             new("/favorites view|thumbs [<category>]", "Open a set in the picture viewer or the thumbnails, in its order."),
             new("/favorites show [<category>]", "Open a set in the picture viewer with its slide show running."),
             new("/favorites collage [<category>]", "Draw a set as one captioned picture (needs a browser) and put it on the input line."),
-            new("/favorites pin <category>|unpin", "Send a set with every message of this conversation, frozen as pinned (📌 on the lower rule); a new pin replaces the old. `/new` and a profile switch drop it."),
+            new("/favorites pin all|<category>|unpin", "Send a set with every message of this conversation, frozen as pinned (📌 on the lower rule); a new pin replaces the old. `/new` and a profile switch drop it."),
             new("/favorites clear all|<category>", "Unmark a set's pictures after a yes, naming how many leave favorites; a picture also in another category stays there. The files stay."),
             new("/favorites copy [<category>] [<folder>]", "Copy a set into the working folder (its root by default); a taken name gets -2, nothing is overwritten."),
             new("/favorites album pdf|docx [<category>]", "Make a PDF or Word album of a set, each picture with its note as caption, in the working folder."),

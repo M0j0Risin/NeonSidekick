@@ -203,7 +203,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
 | `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
 | `/favorites collage [<category>]` | Draws the set as one captioned picture in *Render output folder* and attaches it. Needs a browser. |
-| `/favorites pin <category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
+| `/favorites pin all\|<category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
 | `/favorites clear all\|<category>` | Unmarks a set's pictures after a yes; one also in another category stays there. The files stay. |
 | `/favorites copy [<category>] [<folder>]` | Copies the set into the working folder (its root by default); a taken name is numbered, never overwritten. |
 | `/favorites album pdf\|docx [<category>]` | A PDF or Word album of the set, each picture with its note, in the working folder's root. |
@@ -617,10 +617,9 @@ A run ends with a table by group, the time it took, and what changed since the m
 A favorite points at a picture's file, never copies it. Favorites and categories are the profile's, in `configs/favorites.json`.
 
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
-* **Kept safe:** Del and the purges skip a favorite; unmark it first. A private conversation's end keeps it too. Clearing only unmarks.
+* **Kept safe:** Del, the purges, the model's `delete` and a private conversation's end skip a favorite (unmark it first). While the favorites can't be read, nothing is deleted. Clearing only unmarks.
 * **Missing:** a file moved or renamed outside the app shows as missing; the pane's *find missing* looks in the working and images folders by name and contents.
 * **Attaching** takes up to *File view image max (per call)* and says how the set fits *LLM max images* and *LLM max images (MB)*. A camera photo or screenshot follows *Camera keep in sessions* or *Screen keep in sessions*.
-* **Typing `~`** in a message lists the categories and favorites; a pick attaches it. Inside a command (`/imagine wf --image ~…`) it puts the favorite's path.
 * **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
 * **Suggest** on the pane asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.
 * **Headless** has `/favorites list` only ([HEADLESS.md](HEADLESS.md#the-ones-that-work)). The model's tools: [TOOLS.md](TOOLS.md#image).

@@ -1771,6 +1771,54 @@ public sealed class WorkingDirectory
     }
 
     /// <summary>
+    /// The full paths of the files named exactly <paramref name="exactName"/> (each folder's case rule, <see cref="CaseRule"/>; no glob) anywhere
+    /// under the root, down to <paramref name="maxDepth"/>, lazily, under the walk budget <see cref="Find(string, string, CancellationToken, int, int)"/>
+    /// keeps (review G18): a spent budget or a failed walk ends the list (2026-11-29, review #29, the favorites' find missing). Never creates the root.
+    /// </summary>
+    public IEnumerable<string> FindNamed(string exactName, CancellationToken cancellationToken, int maxDepth = int.MaxValue)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(exactName);
+        if (Resolve("", forWrite: false, out string full) != FileOutcome.Ok || !Directory.Exists(full))
+        {
+            yield break;
+        }
+
+        var hidden = new HiddenCount { Max = _options.MaxWalkEntries, Token = cancellationToken };
+        using var walk = Walk(full, null, recurse: true, hidden, maxDepth: maxDepth).GetEnumerator();
+        while (true)
+        {
+            WalkEntry entry;
+            bool more;
+            try
+            {
+                more = walk.MoveNext();
+                entry = more ? walk.Current : default;
+            }
+            catch (WalkBudgetSpent)
+            {
+                more = false;
+                entry = default;
+            }
+            catch (Exception ex) when (IsFileFailure(ex))
+            {
+                more = false;
+                entry = default;
+            }
+
+            if (!more)
+            {
+                yield break;
+            }
+
+            string folder = Path.GetDirectoryName(entry.FullPath) ?? full;
+            if (string.Equals(Path.GetFileName(entry.FullPath), exactName, CaseRule.Comparison(folder)))
+            {
+                yield return entry.FullPath;
+            }
+        }
+    }
+
+    /// <summary>
     /// The @-mention completions for <paramref name="query"/>, the text typed after the <c>@</c>:
     /// the part before its last <c>/</c> (or <c>\</c>) is the folder to look in (none = the root),
     /// the part after it a name prefix. An empty prefix lists the folder's one level (a bare <c>@</c>,

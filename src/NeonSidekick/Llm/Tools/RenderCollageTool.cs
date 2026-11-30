@@ -185,7 +185,8 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
     /// them (a favorite anywhere), each with its caption, under <paramref name="title"/>, light, as a JPEG at the default width, saved in the
     /// render folder as the tool's are. The tool's answer: a refusal's text, or the picture.
     /// </summary>
-    public Task<object?> CollageAsync(IReadOnlyList<(byte[] Bytes, string Name, string? Caption)> pictures, string? title, CancellationToken cancellationToken)
+    /// <param name="skipped">The skips so far (the caller's reads), filled with the draw's; the answer's text names them all (review #34).</param>
+    public Task<object?> CollageAsync(IReadOnlyList<(byte[] Bytes, string Name, string? Caption)> pictures, string? title, CancellationToken cancellationToken, List<(string Name, string Reason)>? skipped = null)
     {
         ArgumentNullException.ThrowIfNull(pictures);
         if (pictures.Count == 0)
@@ -198,7 +199,7 @@ public sealed class RenderCollageTool(WorkingDirectory files, PictureRendering r
             return Task.FromResult<object?>(RenderText.TooManyPictures(CollageHtml.MaxPictures));
         }
 
-        return DrawCollageAsync(pictures, pictures.Count, null, title ?? "", dark: false, png: false, DefaultWidth, DefaultScale, [], "", cancellationToken);
+        return DrawCollageAsync(pictures, pictures.Count, null, title ?? "", dark: false, png: false, DefaultWidth, DefaultScale, skipped ?? [], "", cancellationToken);
     }
 
     // The part after the reads, the tool's and the command's (G17): each picture fitted to its tile, the page drawn and saved.

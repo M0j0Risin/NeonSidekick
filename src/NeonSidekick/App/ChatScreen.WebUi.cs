@@ -468,9 +468,12 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.NotFound, WebUiText.PictureNotHere);
         }
 
-        if (FavoritesSnapshotNow().IsFavorite(path))
+        switch (FavoritesSnapshotNow().Guard(path))
         {
-            return new WebReply(WebOutcome.Refused, WebUiText.PictureIsFavorite);   // 2026-11-29: a favorite is unmarked first
+            case Favorites.FavoriteGuard.Favorite:
+                return new WebReply(WebOutcome.Refused, WebUiText.PictureIsFavorite);   // 2026-11-29: a favorite is unmarked first
+            case Favorites.FavoriteGuard.Unsure:
+                return new WebReply(WebOutcome.Refused, WebUiText.FavoritesUnreadable);   // review #32: it might be one
         }
 
         var bin = _effective().FileDeletesToRecycleBin ? _recycleBin : null;

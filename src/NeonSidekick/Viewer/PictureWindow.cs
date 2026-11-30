@@ -289,6 +289,59 @@ public static class PictureWindow
     }
 
     /// <summary>
+    /// A favorites set in the viewer without taking the keyboard (review #35, 2026-11-29: a click in the thumbnails on a set): moved within it when
+    /// the viewer shows that set, else pointed at the set quietly, opened quietly when there is none.
+    /// </summary>
+    public static void ShowSetQuietly(FavoriteSetOpen set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        if (!IsAvailable)
+        {
+            throw new PlatformNotSupportedException(ViewerText.UnavailableHere);
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            MacPictureWindows.ShowSetQuietly(set);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open && open.RetargetSet(set, activate: false, raise: false))
+            {
+                return;
+            }
+
+            var window = new PictureWindowThread(null, activate: false, set: set);
+            window.Start();
+            s_open = window;
+        }
+    }
+
+    /// <summary>
+    /// A category renamed (<paramref name="to"/>) or deleted (null) in the pane (review #41, 2026-11-29): an open viewer showing set
+    /// <paramref name="from"/> follows it, a deleted one showing every favorite. Nothing without one.
+    /// </summary>
+    public static void SetRenamed(string from, string? to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        if (OperatingSystem.IsMacOS())
+        {
+            MacPictureWindows.SetRenamed(from, to);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open)
+            {
+                open.SetRenamed(from, to);
+            }
+        }
+    }
+
+    /// <summary>
     /// The picture viewer closed and waited for briefly, the camera's window left as it is (later on 2026-10-02, the user's ask:
     /// Ctrl+Alt+U closes the viewer it opened). True when one was open, false when there was none or the user had closed it already.
     /// </summary>
@@ -403,6 +456,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private const uint ProbeMessage = WmApp + 9;
     private const uint EditedMessage = WmApp + 10;
     private const uint FavoritesMessage = WmApp + 11;
+    private const uint PostedMessage = WmApp + 12;   // actions posted to the thread (review #65's relist, #41's rename)
     private static readonly IntPtr ProbeAnswer = new(0x5EE);
     private static readonly IntPtr DebounceTimer = new(1);
     private static readonly IntPtr DeleteArmTimer = new(2);
@@ -425,7 +479,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private static ushort s_atom;
     private static IntPtr s_hand;   // the cursor over an arrow (2026-10-03), the system's shared one
 
-    private readonly ViewerState _state = new() { IsFavorite = PictureMenu.IsFavorite };
+    private readonly ViewerState _state = new() { IsFavorite = PictureMenu.IsFavorite, Protects = PictureMenu.Protects };
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ManualResetEventSlim _ready = new();
     private readonly Lock _gate = new();
@@ -434,6 +488,8 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private readonly string? _startSelect;
     private readonly FavoriteSetOpen? _startSet;
     private FavoriteSetOpen? _pendingSet;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _posted = new();
+    private SetRelist? _relist;
     private string? _setCategory;   // the shown set's category while _state.IsSet (null: every favorite)
     private readonly bool _startActivate;
     private LiveView? _live;
@@ -550,6 +606,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         {
             _pendingFolder = folder;
             _pendingSelect = select;
+            _pendingSet = null;   // review #5: a folder asked after a set wins
             _pendingActivate = activate;
             _pendingRaise = raise;
         }
@@ -557,19 +614,44 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
     }
 
-    /// <summary>Points the window at a favorites set and brings it forward (<see cref="PictureWindow.OpenSet"/>); false when the window is gone.</summary>
-    public bool RetargetSet(FavoriteSetOpen set)
+    /// <summary>
+    /// Points the window at a favorites set (<see cref="PictureWindow.OpenSet"/>): brought forward, or shown quietly (<see cref="PictureWindow.ShowSetQuietly"/>,
+    /// moved within the set when it is the one shown); false when the window is gone.
+    /// </summary>
+    public bool RetargetSet(FavoriteSetOpen set, bool activate = true, bool raise = true)
     {
         lock (_gate)
         {
             _pendingSet = set;
             _pendingFolder = null;
             _pendingSelect = null;
-            _pendingActivate = true;
-            _pendingRaise = true;
+            _pendingActivate = activate;
+            _pendingRaise = raise;
         }
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>A category renamed or deleted (<see cref="PictureWindow.SetRenamed"/>): the set shown follows it; false when the window is gone.</summary>
+    public bool SetRenamed(string from, string? to) => Post(() =>
+    {
+        if (_state.IsSet && _setCategory is { } shown && string.Equals(shown, from, StringComparison.OrdinalIgnoreCase))
+        {
+            _setCategory = to;
+            RelistSet();
+        }
+    });
+
+    // An action run on the window's thread; false when the window is gone.
+    private bool Post(Action action)
+    {
+        if (!_alive)
+        {
+            return false;
+        }
+
+        _posted.Enqueue(action);
+        return PostMessageW(_hwnd, PostedMessage, IntPtr.Zero, IntPtr.Zero);
     }
 
     /// <summary>The title read again (2026-11-29, <see cref="PictureWindow.FavoritesChanged"/>); false when the window is gone.</summary>
@@ -1166,7 +1248,11 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                     _pendingActivate = true;
                 }
 
-                if (set is not null)
+                if (set is not null && !activate && _state.IsSet && set.Select is { } within && string.Equals(set.Category, _setCategory, StringComparison.OrdinalIgnoreCase) && InSet(within))
+                {
+                    Select(within);   // review #35: a click in the thumbnails on the set shown, moved within it
+                }
+                else if (set is not null)
                 {
                     ShowSet(set.Category, set.Select, set.Slides);   // a favorites set (2026-11-29), listed again even when it is the one shown
                 }
@@ -1219,9 +1305,10 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                     _pendingFollow = null;
                 }
 
-                // The strip's picture (2026-09-28): on this folder only, never a retarget and never brought forward.
+                // The strip's picture (2026-09-28): on this folder only (or in the set shown, review #45, as the Mac's), never a retarget and never
+                // brought forward.
                 if (follow is not null && _live is null
-                    && string.Equals(Path.GetDirectoryName(follow), _state.Folder, StringComparison.OrdinalIgnoreCase)
+                    && (_state.IsSet ? InSet(follow) : string.Equals(Path.GetDirectoryName(follow), _state.Folder, StringComparison.OrdinalIgnoreCase))
                     && File.Exists(follow))
                 {
                     Select(follow);
@@ -1310,6 +1397,13 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 return IntPtr.Zero;
             case EditedMessage:
                 TakeEdited();
+                return IntPtr.Zero;
+            case PostedMessage:
+                while (_posted.TryDequeue(out var posted))
+                {
+                    posted();
+                }
+
                 return IntPtr.Zero;
             case FavoritesMessage:
                 // The ★ (2026-11-29): a mark here, in another window, the pane or the page; a set shown is listed again (an unmarked
@@ -1810,15 +1904,18 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
     // A favorites set listed (2026-11-29, phase 4b): no watcher (the old one's events dropped by generation), the set's order, held on
     // select or the set's first; a gone category shows an empty window under its label. The slide show starts when asked.
-    private void ShowSet(string? category, string? select, bool slides)
+    private void ShowSet(string? category, string? select, bool slides) =>
+        ShowListed(category, PictureMenu.SetNow(category), select, slides, keepShow: false);
+
+    // A set read (by ShowSet, or by the relist on the pool) shown: keepShow carries a running slide show over (review #63).
+    private void ShowListed(string? category, (string Label, IReadOnlyList<string> Paths)? found, string? select, bool slides, bool keepShow)
     {
         _watcher?.Dispose();
         _watcher = null;
         ++_generation;
-        var found = PictureMenu.SetNow(category);
         string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
         var paths = found?.Paths ?? [];
-        _state.ResetOrdered(label, paths.Select(p => new ViewerEntry(p, default)), select, Favorites.PictureFavorites.Key);
+        _state.ResetOrdered(label, paths.Select(p => new ViewerEntry(p, default)), select, Favorites.PictureFavorites.Key, keepShow);
         _setCategory = category;
         Volatile.Write(ref _shownFolder, label);
         if (slides && !_state.SlideShow && _state.Count > 0)
@@ -1831,18 +1928,33 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         LoadCurrent();
     }
 
-    // The set read again after a change: shown again only when its pictures moved, the shown one kept when it stays.
-    private void RelistSet()
-    {
-        var found = PictureMenu.SetNow(_setCategory);
-        var paths = found?.Paths ?? [];
-        if (paths.Reverse().SequenceEqual(_state.Pictures.Select(p => p.Path), StringComparer.Ordinal))
-        {
-            return;
-        }
+    // The set read again after a change, on the pool (review #65): shown again only when its pictures or label moved; the shown one kept when it
+    // stays, else its neighbor (#62); a running slide show kept (#63); a failed read keeps the list it shows (#41: never blanked mid-rename).
+    private void RelistSet() =>
+        (_relist ??= new SetRelist(Post)).Request(_generation, _setCategory,
+            (generation, category) => _state.IsSet && generation == _generation && string.Equals(category, _setCategory, StringComparison.OrdinalIgnoreCase),
+            found =>
+            {
+                if (found is not { } set)
+                {
+                    return;
+                }
 
-        ShowSet(_setCategory, _state.Current, slides: false);
-    }
+                var shown = _state.Pictures.Select(p => p.Path).Reverse().ToList();
+                if (set.Label == _state.Folder && set.Paths.SequenceEqual(shown, StringComparer.Ordinal))
+                {
+                    return;
+                }
+
+                ShowListed(_setCategory, set, ViewerState.NeighborIn(shown, _state.Current, set.Paths, Favorites.PictureFavorites.Key), slides: false, keepShow: true);
+            },
+            () =>
+            {
+                if (_state.IsSet)
+                {
+                    RelistSet();
+                }
+            });
 
     private bool InSet(string path)
     {

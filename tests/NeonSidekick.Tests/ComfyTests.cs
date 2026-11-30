@@ -691,6 +691,34 @@ public sealed class ComfyTests : IDisposable
     }
 
     [Fact]
+    public async Task AFavoriteOutsideTheSandbox_IsReadForTheUsersImagine_NeverForTheTool()
+    {
+        // Review #73 (2026-11-29): the pane's Use as ComfyUI input writes the favorite's full path; only the user's own request reads it.
+        Workflow("restyle", Img2Img);
+        ServeOnePicture();
+        string outside = Path.Combine(_dir, "elsewhere", "fav.bmp");
+        Directory.CreateDirectory(Path.GetDirectoryName(outside)!);
+        File.WriteAllBytes(outside, SmokeChecks.SolidBmp(8, 8));
+        using var studio = new ComfyStudio(new ComfyWorkflowCatalog(() => [_profileComfy, _globalComfy]), _files, () => _settings,
+            url => new ComfyClient(url, new HttpClient(_stub), TimeSpan.FromMilliseconds(1)), new Random(7))
+        {
+            IsFavorite = path => string.Equals(path, outside, StringComparison.OrdinalIgnoreCase),
+        };
+
+        var refused = await new GenerateImageTool(studio).InvokeAsync(Args(("prompt", "a"), ("image", outside)));
+        Assert.StartsWith("Error: ", Assert.IsType<string>(refused), StringComparison.Ordinal);
+        Assert.DoesNotContain(_stub.Requests, r => r.Uri.AbsolutePath == "/upload/image");
+
+        var made = await studio.GenerateAsync(new ComfyRequest("a", Workflow: "restyle", Images: [outside], UserInput: true), CancellationToken.None);
+        Assert.True(made.Ok, made.Text);
+        Assert.Contains("fav.bmp", _stub.Requests.Last(r => r.Uri.AbsolutePath == "/upload/image").Body, StringComparison.Ordinal);
+
+        string other = Path.Combine(_dir, "elsewhere", "not.bmp");   // not a favorite: refused even for the user
+        File.WriteAllBytes(other, SmokeChecks.SolidBmp(8, 8));
+        Assert.False((await studio.GenerateAsync(new ComfyRequest("a", Workflow: "restyle", Images: [other], UserInput: true), CancellationToken.None)).Ok);
+    }
+
+    [Fact]
     public void PastedStem_IsPinned()
     {
         Assert.Equal("pasted-20260924-153012", ComfyStudio.PastedStem(new DateTimeOffset(2026, 9, 24, 15, 30, 12, TimeSpan.FromHours(-7))));

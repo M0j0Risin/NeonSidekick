@@ -30,7 +30,7 @@ public static class ViewerText
     /// <see cref="DeleteArmedHint"/> takes the app title's place, so it is not cut off a narrow title bar; while the slide
     /// show runs (<paramref name="slideSeconds"/> not null), <see cref="SlideShowTail"/> does. Pinned.
     /// </summary>
-    public static string Title(string? name, int position, int count, bool live, string folder, bool deleteArmed = false, int? slideSeconds = null, bool shuffle = false, bool favorite = false, bool deleteRefused = false, bool set = false)
+    public static string Title(string? name, int position, int count, bool live, string folder, bool deleteArmed = false, int? slideSeconds = null, bool shuffle = false, bool favorite = false, bool deleteRefused = false, bool set = false, bool refusedUnsure = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
         if (name is null || count == 0)
@@ -39,7 +39,7 @@ public static class ViewerText
         }
 
         // A favorite's name wears ★ (2026-11-29); a Del refused on one says how to unmark it in the tail's place.
-        string tail = deleteRefused ? Favorites.FavoritesText.DeleteRefused : deleteArmed ? DeleteArmedHint : slideSeconds is int seconds ? SlideShowTail(seconds, shuffle) : AppTitle;
+        string tail = deleteRefused ? (refusedUnsure ? Favorites.FavoritesText.DeleteUnsure : Favorites.FavoritesText.DeleteRefused) : deleteArmed ? DeleteArmedHint : slideSeconds is int seconds ? SlideShowTail(seconds, shuffle) : AppTitle;
         string shown = favorite ? Favorites.FavoritesText.Star + " " + name : name;
         // A favorites set (2026-11-29) names itself where a folder says live or paused: it has no arrivals to follow.
         string where = set ? "· " + folder : live ? "(live)" : "(paused)";

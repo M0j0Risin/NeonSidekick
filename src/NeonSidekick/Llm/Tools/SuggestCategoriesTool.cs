@@ -67,7 +67,7 @@ public sealed class SuggestCategoriesTool : AIFunction
         foreach (var entry in objects)
         {
             if (entry.ValueKind != JsonValueKind.Object
-                || !entry.TryGetProperty("number", out var number) || !number.TryGetInt32(out int n) || n < 1 || n > count
+                || !entry.TryGetProperty("number", out var number) || NumberOf(number) is not int n || n < 1 || n > count
                 || !entry.TryGetProperty("categories", out var names) || names.ValueKind != JsonValueKind.Array)
             {
                 continue;
@@ -96,4 +96,13 @@ public sealed class SuggestCategoriesTool : AIFunction
 
         return answer;
     }
+
+    // A picture's number: a JSON number, or a string holding one (review #23, 2026-11-29: TryGetInt32 throws on any other kind, which failed the
+    // whole run); null for anything else, so that entry alone is skipped.
+    private static int? NumberOf(JsonElement number) => number.ValueKind switch
+    {
+        JsonValueKind.Number when number.TryGetInt32(out int n) => n,
+        JsonValueKind.String when int.TryParse(number.GetString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int s) => s,
+        _ => null,
+    };
 }

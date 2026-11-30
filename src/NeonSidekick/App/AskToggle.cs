@@ -31,11 +31,11 @@ public static class AskToggle
     public const string UsageError = "/ask takes on or off, or nothing to toggle.";
 
     /// <summary>What still keeps <c>ask_user</c> out after an on: the first in the order the turn checks. Pinned.</summary>
-    public const string OfferToolsOff = "; *Offer tools* is off";
+    public const string OfferToolsOff = "; Offer tools is off";   // plain words (review #54, 2026-11-29): the notice isn't markdown
 
     public const string PaneOff = "; the bottom pane is off, so none can be shown";
 
-    public const string ToolOff = "; `ask_user` is off on `/tools` › Offered";
+    public const string ToolOff = "; ask_user is off on /tools › Offered";
 
     /// <summary>
     /// What <c>/ask</c> says it did: at the idle line "(questions on)" or "(questions off)"; under a reply, when each takes hold. On adds

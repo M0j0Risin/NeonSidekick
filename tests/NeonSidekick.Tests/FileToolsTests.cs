@@ -30,6 +30,7 @@ public sealed class FileToolsTests : IDisposable
 
     public void Dispose()
     {
+        Favorites.PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a moved favorite's fill may still be writing
         try { Directory.Delete(_dir, recursive: true); } catch { /* best effort */ }
     }
 
@@ -906,5 +907,61 @@ public sealed class FileToolsTests : IDisposable
         Assert.Contains("up to 3 per call", view.Description);
         Assert.Contains("(at most 3)", view.JsonSchema.GetProperty("properties").GetProperty("paths").GetProperty("description").GetString());
         Assert.Equal(ViewImageTool.SchemaFor(3).GetRawText(), view.JsonSchema.GetRawText());
+    }
+
+    // ── The favorites (2026-11-29, review #38 and #56) ──
+
+    // The file tools over a favorites store under a profile folder beside the working folder.
+    private (IReadOnlyList<AIFunction> Tools, Favorites.PictureFavorites Store) WithFavorites()
+    {
+        var store = new Favorites.PictureFavorites(Path.Combine(_dir, "profile"));
+        var hooks = new Favorites.FavoriteFileHooks(store.Snapshot, () => store);
+        return (ChatScreen.FileTools(_files, () => true, _ => { }, () => _settings, favorites: hooks), store);
+    }
+
+    private string Picture(string relative)
+    {
+        string full = Path.Combine(_root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllBytes(full, [0x89, 0x50, 0x4E, 0x47]);
+        return full;
+    }
+
+    [Fact]
+    public async Task Delete_RefusesAFavorite_AndAFolderHoldingOne()
+    {
+        using var cache = Computers.ConfigCache.Scope();
+        var (tools, store) = WithFavorites();
+        string cat = Picture("pets/cat.png");
+        string other = Picture("other.png");
+        Assert.Equal(Favorites.FavoriteOutcome.Done, store.Add(cat, null, out _));
+        var delete = tools.OfType<DeleteTool>().Single();
+
+        Assert.Equal(Favorites.FavoritesText.ToolError + Favorites.FavoritesText.DeleteRefusedLine("cat.png"), await Invoke(delete, ("path", "pets/cat.png")));
+        Assert.Equal(Favorites.FavoritesText.ToolError + Favorites.FavoritesText.DeleteFolderRefusedLine("pets"), await Invoke(delete, ("path", "pets")));
+        Assert.True(File.Exists(cat));
+        Assert.DoesNotContain("Error", await Invoke(delete, ("path", "other.png")), StringComparison.Ordinal);
+        Assert.False(File.Exists(other));
+    }
+
+    [Fact]
+    public async Task Move_WontReplaceAFavorite_AndAMovedOneKeepsItsMark()
+    {
+        using var cache = Computers.ConfigCache.Scope();
+        var (tools, store) = WithFavorites();
+        string cat = Picture("pets/cat.png");
+        string dog = Picture("dog.png");
+        store.Add(cat, null, out _);
+        var move = tools.OfType<MoveTool>().Single();
+
+        Assert.StartsWith(Favorites.FavoritesText.ToolError, await Invoke(move, ("from", "dog.png"), ("to", "pets/cat.png"), ("overwrite", true)));
+        Assert.True(File.Exists(dog));
+
+        await Invoke(move, ("from", "pets/cat.png"), ("to", "kept/cat.png"));
+        Assert.True(store.Snapshot().IsFavorite(Path.Combine(_root, "kept", "cat.png")));
+
+        await Invoke(move, ("from", "kept"), ("to", "moved"));
+        Assert.True(store.Snapshot().IsFavorite(Path.Combine(_root, "moved", "cat.png")));
+        Assert.Equal(1, store.Snapshot().Count);
     }
 }

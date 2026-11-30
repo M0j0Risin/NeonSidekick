@@ -37,7 +37,8 @@ public sealed record FavoritesPick(FavoritesAct Act, string? Category, FavoriteI
 /// per category while the strip has room (the rest under <c>More (k)</c>, gap review #2 R3), <c>Missing (k)</c> and <c>Duplicates (k)</c> when
 /// there are any. A row is a favorite (its name, folder and categories; a missing one dimmed, its existence read once per open off the
 /// screen's thread); the footer its full path, size, date and note. Typing filters. Del unmarks after a yes; on a category's tab
-/// Shift+↑↓ (and Home/End) set its order. Enter opens the row's actions; the lettered buttons act on the tab's set. The Categories page
+/// Shift+↑↓ (and Home/End) set its order. Enter opens the row's actions (on Duplicates it keeps that one, on More it opens the category); the
+/// set buttons act on All's and the categories' tabs only. The Categories page
 /// (<see cref="CategoriesAsync"/>) makes, renames, merges, orders, notes and deletes categories.
 /// </summary>
 internal sealed class FavoritesMenu
@@ -86,18 +87,23 @@ internal sealed class FavoritesMenu
     private readonly bool _comfyOffered;
     private readonly TimeZoneInfo _zone;
 
+    /// <summary>A category renamed or merged away here (from, to): the screen moves a live pin's name with it (gap review #17 K1), and the windows showing its set follow it (review #41).</summary>
+    public Action<string, string>? Renamed { get; init; }
+
+    /// <summary>A category deleted (review #41, 2026-11-29): the windows showing its set show every favorite.</summary>
+    public Action<string>? Deleted { get; init; }
+
+    /// <summary>The vision suggestions' request (the screen's, gap review #6 Y1); null: the Suggest button says it can't.</summary>
+    public Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? Suggest { get; init; }
+
+    /// <summary>The pane over the loaded profile's favorites.</summary>
     /// <param name="store">The loaded profile's favorites, read at each step.</param>
     /// <param name="pane">The menu host.</param>
     /// <param name="input">The input row names and notes are typed on; null: those say so.</param>
     /// <param name="exists">Whether a file is there (read off the screen's thread at each open).</param>
     /// <param name="findMissing">Find missing's search (the screen's: the working and images folders, under its watch); null: the button says it can't.</param>
     /// <param name="comfyOffered">Whether a row offers Use as ComfyUI input (a server and a workflow that takes a picture, gap review #14 N1).</param>
-    /// <summary>A category renamed or merged away here (from, to): the screen moves a live pin's name with it (gap review #17 K1).</summary>
-    public Action<string, string>? Renamed { get; init; }
-
-    /// <summary>The vision suggestions' request (the screen's, gap review #6 Y1); null: the Suggest button says it can't.</summary>
-    public Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? Suggest { get; init; }
-
+    /// <param name="zone">The zone the footer's dates are in.</param>
     public FavoritesMenu(Func<PictureFavorites> store, MenuPane pane, InputLine? input, Func<string, bool>? exists = null, Func<CancellationToken, Task<string>>? findMissing = null, bool comfyOffered = false, TimeZoneInfo? zone = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -129,21 +135,40 @@ internal sealed class FavoritesMenu
     {
         string filter = "";
         string? onId = null;
+        // The tab to land on (2026-11-29, review #10): a category's by name, any other by its kind (Missing, Duplicates, More), else All.
         string? onTab = category;
+        TabKind? onKind = category is null ? null : TabKind.Category;
         HashSet<string> missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (categories && await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } shown)
             {
                 onTab = shown;
+                onKind = TabKind.Category;
             }
 
-            FillFingerprintsLater();
+            // The size and fingerprint of marks that have none (the windows write them without), as the pane opens (gap review G21).
+            _ = _store().FillLater();
             while (true)
             {
                 var snapshot = _store().Snapshot();
                 var tabs = Tabs(snapshot, missing);
-                int tab = Math.Max(0, onTab is null ? 0 : tabs.FindIndex(t => t.Category is { } c && string.Equals(c, onTab, StringComparison.OrdinalIgnoreCase)));
+                if (onTab is not null && snapshot.Category(onTab) is not null && !tabs.Exists(t => t.Kind == TabKind.Category && string.Equals(t.Category, onTab, StringComparison.OrdinalIgnoreCase)))
+                {
+                    // A category folded under More (review #40: /favorites <name>, Show its pictures) opens on its own page, as More's row does;
+                    // Esc there lands on More.
+                    if (await RowsOfCategoryAsync(onTab, missing, cancellationToken).ConfigureAwait(false) is { } folded)
+                    {
+                        return folded;
+                    }
+
+                    onTab = null;
+                    onKind = TabKind.More;
+                    filter = "";
+                    continue;
+                }
+
+                int tab = TabIndex(tabs, onKind, onTab);
                 var menuTabs = tabs.Select(t => Tab(t, snapshot, missing, filter)).ToList();
                 var view = tabs[tab];
                 var shownItems = Shown(view, filter);
@@ -163,6 +188,7 @@ internal sealed class FavoritesMenu
 
                 view = tabs[Math.Clamp(pick.Tab, 0, tabs.Count - 1)];
                 onTab = view.Category;
+                onKind = view.Kind;
                 if (pick.Filter is { } typed)
                 {
                     filter = typed;
@@ -177,31 +203,43 @@ internal sealed class FavoritesMenu
                     var folded = view.More!.Where(c => FavoritesText.Matches(filter, c.Name)).ToList();
                     if (pick.Button < 0 && pick.Row >= 0 && pick.Row < folded.Count)
                     {
-                        onTab = folded[pick.Row].Name;
                         filter = "";
-                        var set = _store().Snapshot().Set(onTab) ?? [];
-                        if (await RowsOfCategoryAsync(onTab, set, missing, cancellationToken).ConfigureAwait(false) is { } fromMore)
+                        if (await RowsOfCategoryAsync(folded[pick.Row].Name, missing, cancellationToken).ConfigureAwait(false) is { } fromMore)
                         {
                             return fromMore;
                         }
 
-                        onTab = null;
+                        onTab = null;   // back to More (review #104)
                         continue;
                     }
                 }
 
                 var item = pick.Row >= 0 && pick.Row < shownItems.Count ? shownItems[pick.Row] : null;
                 onId = item?.Id ?? onId;
+                // A refused set button (said) keeps the pane open on its tab (review #22), never closes it as an Esc would.
+                FavoritesAct? setAct = pick.Button switch
+                {
+                    AttachButton => FavoritesAct.AttachSet,
+                    ViewButton => FavoritesAct.ViewSet,
+                    ThumbsButton => FavoritesAct.ThumbsSet,
+                    ShowButton => FavoritesAct.ShowSet,
+                    CollageButton => FavoritesAct.CollageSet,
+                    CopyButton => FavoritesAct.CopySet,
+                    PinButton when view.Kind is TabKind.All or TabKind.Category => FavoritesAct.PinSet,
+                    _ => null,
+                };
+                if (setAct is { } chosenAct)
+                {
+                    if (Set(chosenAct, view, shownItems) is { } setPick)
+                    {
+                        return setPick;
+                    }
+
+                    continue;
+                }
+
                 switch (pick.Button)
                 {
-                    case AttachButton: return Set(FavoritesAct.AttachSet, view, shownItems);
-                    case ViewButton: return Set(FavoritesAct.ViewSet, view, shownItems);
-                    case ThumbsButton: return Set(FavoritesAct.ThumbsSet, view, shownItems);
-                    case ShowButton: return Set(FavoritesAct.ShowSet, view, shownItems);
-                    case CollageButton: return Set(FavoritesAct.CollageSet, view, shownItems);
-                    case CopyButton: return Set(FavoritesAct.CopySet, view, shownItems);
-                    case PinButton when view.Kind is TabKind.All or TabKind.Category:
-                        return Set(FavoritesAct.PinSet, view, shownItems);
                     case PinButton:
                         _pane.Error(FavoritesText.PinNeedsATab);
                         continue;
@@ -214,9 +252,15 @@ internal sealed class FavoritesMenu
                         _pane.Error(FavoritesText.ClearNeedsATab);
                         continue;
                     case AlbumButton:
-                        if (await AskAlbumAsync(cancellationToken).ConfigureAwait(false) is { } kind && Set(FavoritesAct.AlbumSet, view, shownItems) is { } album)
+                        // The tab is checked before the kind is asked (review #22), so the question is never asked only to be refused.
+                        if (SetRefusal(view, shownItems) is null && await AskAlbumAsync(cancellationToken).ConfigureAwait(false) is { } kind && Set(FavoritesAct.AlbumSet, view, shownItems) is { } album)
                         {
                             return album with { Album = kind };
+                        }
+
+                        if (SetRefusal(view, shownItems) is { } albumRefused)
+                        {
+                            _pane.Error(albumRefused);
                         }
 
                         continue;
@@ -224,6 +268,7 @@ internal sealed class FavoritesMenu
                         if (await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } chosen)
                         {
                             onTab = chosen;
+                            onKind = TabKind.Category;
                             filter = "";
                             onId = null;
                         }
@@ -276,7 +321,7 @@ internal sealed class FavoritesMenu
 
                 if (view.Kind == TabKind.Duplicates)
                 {
-                    await KeepOneAsync(item, view.Items, cancellationToken).ConfigureAwait(false);
+                    await KeepOneAsync(item, view.Items, missing, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -292,38 +337,83 @@ internal sealed class FavoritesMenu
         }
     }
 
-    // A More tab's category opened on a page of its own (its rows as on a tab, Enter the row's actions); null back to the pane.
-    private async Task<FavoritesPick?> RowsOfCategoryAsync(string category, IReadOnlyList<FavoriteItem> set, HashSet<string> missing, CancellationToken cancellationToken)
+    // A More tab's category opened on a page of its own (its rows as on a tab, Enter the row's actions), read again after each step until Esc
+    // (review #104: a row's tag or note came back to it, not to the pane); null back to the pane, or when the category went meanwhile.
+    private async Task<FavoritesPick?> RowsOfCategoryAsync(string category, HashSet<string> missing, CancellationToken cancellationToken)
     {
-        var snapshot = _store().Snapshot();
-        var rows = set.Count == 0 ? [Theme.DimMarkup(FavoritesText.EmptyCategory(category))] : set.Select(i => Row(i, snapshot, missing.Contains(i.Id))).ToList();
-        var page = new MenuPage(FavoritesText.Star + " " + category, rows, FavoritesText.FoldedKeys) { Buttons = Buttons.Take(4).ToList() };
-        if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { } pick)
+        int cursor = 0;
+        while (true)
         {
-            return null;
-        }
+            var snapshot = _store().Snapshot();
+            if (snapshot.Set(category) is not { } set)
+            {
+                return null;
+            }
 
-        var view = new TabView(category, category, set, TabKind.Category);
-        return pick.Button switch
-        {
-            AttachButton => Set(FavoritesAct.AttachSet, view, set),
-            ViewButton => Set(FavoritesAct.ViewSet, view, set),
-            ThumbsButton => Set(FavoritesAct.ThumbsSet, view, set),
-            ShowButton => Set(FavoritesAct.ShowSet, view, set),
-            _ => pick.Row >= 0 && pick.Row < set.Count ? await RowAsync(set[pick.Row], missing.Contains(set[pick.Row].Id), cancellationToken).ConfigureAwait(false) : null,
-        };
+            var rows = set.Count == 0 ? [Theme.DimMarkup(FavoritesText.EmptyCategory(category))] : set.Select(i => Row(i, snapshot, missing.Contains(i.Id))).ToList();
+            var page = new MenuPage(FavoritesText.CategoryTitle(category), rows, FavoritesText.FoldedKeys) { Buttons = Buttons.Take(4).ToList() };
+            if (await _pane.PickAsync(page, Math.Min(cursor, Math.Max(0, rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
+            {
+                return null;
+            }
+
+            cursor = Math.Max(0, pick.Row);
+            var view = new TabView(category, category, set, TabKind.Category);
+            var result = pick.Button switch
+            {
+                AttachButton => Set(FavoritesAct.AttachSet, view, set),
+                ViewButton => Set(FavoritesAct.ViewSet, view, set),
+                ThumbsButton => Set(FavoritesAct.ThumbsSet, view, set),
+                ShowButton => Set(FavoritesAct.ShowSet, view, set),
+                _ => pick.Row >= 0 && pick.Row < set.Count ? await RowAsync(set[pick.Row], missing.Contains(set[pick.Row].Id), cancellationToken).ConfigureAwait(false) : null,
+            };
+            if (result is not null)
+            {
+                return result;
+            }
+        }
     }
 
-    // A set's pick, or null (said) when the tab shows nothing to act on.
+    // A set's pick, or null (said) when the tab is no set's (review #22: Missing, Duplicates, More) or shows nothing to act on.
     private FavoritesPick? Set(FavoritesAct act, TabView view, IReadOnlyList<FavoriteItem> shown)
     {
-        if (shown.Count == 0)
+        if (SetRefusal(view, shown) is { } refused)
         {
-            _pane.Error(FavoritesText.NothingInSet);
+            _pane.Error(refused);
             return null;
         }
 
         return new FavoritesPick(act, view.Kind == TabKind.Category ? view.Category : null);
+    }
+
+    // Why a set button can't act on this tab, or null.
+    private static string? SetRefusal(TabView view, IReadOnlyList<FavoriteItem> shown) =>
+        view.Kind is not (TabKind.All or TabKind.Category) ? FavoritesText.SetNeedsATab
+        : shown.Count == 0 ? FavoritesText.NothingInSet
+        : null;
+
+    // The tab to land on: a category's by name, else the first of a kind (Missing, Duplicates, More), else All (review #10).
+    private static int TabIndex(List<TabView> tabs, TabKind? kind, string? category)
+    {
+        if (category is not null)
+        {
+            int named = tabs.FindIndex(t => t.Kind == TabKind.Category && string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase));
+            if (named >= 0)
+            {
+                return named;
+            }
+        }
+
+        if (kind is { } k and not TabKind.Category)
+        {
+            int at = tabs.FindIndex(t => t.Kind == k);
+            if (at >= 0)
+            {
+                return at;
+            }
+        }
+
+        return 0;
     }
 
     // The tabs: All, the categories (the first MaxCategoryTabs, the rest in More), Missing and Duplicates when there are any.
@@ -394,7 +484,7 @@ internal sealed class FavoritesMenu
             Moves = view.Kind == TabKind.Category && filter.Length == 0 && !empty,
             Removes = !empty && shown.Count > 0,
             Hint = MenuFilter.Hint(keys, filter),
-            Caption = view.Kind == TabKind.Category && snapshot.Category(view.Category)?.Note is { } note ? Markup.Escape(note) : null,
+            Caption = view.Kind == TabKind.Category && snapshot.Category(view.Category)?.Note is { } note ? note : null,   // plain text: the pane escapes it (review #42)
         };
     }
 
@@ -437,23 +527,6 @@ internal sealed class FavoritesMenu
         {
             return [];
         }
-    }
-
-    // The size and fingerprint of marks that have none (the windows write them without), on a pool thread as the pane opens (gap review G21).
-    private void FillFingerprintsLater()
-    {
-        var store = _store();
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                store.FillFingerprints(CancellationToken.None);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                Diagnostics.DiagnosticLog.Warn("Favorites", $"The fingerprints could not be filled: {ex.Message}");
-            }
-        });
     }
 
     // ── A row's actions ──
@@ -686,18 +759,22 @@ internal sealed class FavoritesMenu
             return;
         }
 
-        var ids = missing;
-        var store = _store();
-        var outcome = store.RemoveMissing(path => store.Snapshot().Find(path) is { } f && ids.Contains(f.Id), out int removed);
+        var outcome = _store().RemoveMissing(missing, out int removed);
         _pane.Notice(outcome is FavoriteOutcome.Done or FavoriteOutcome.Unchanged ? FavoritesText.RemovedMissing(removed) : FavoritesText.Refusal(outcome, "") ?? outcome.ToString());
     }
 
     // Duplicates: Enter on one keeps it, folding the others' categories and notes in and unmarking them (no file deleted).
-    private async Task KeepOneAsync(FavoriteItem item, IReadOnlyList<FavoriteItem> duplicates, CancellationToken cancellationToken)
+    private async Task KeepOneAsync(FavoriteItem item, IReadOnlyList<FavoriteItem> duplicates, HashSet<string> missing, CancellationToken cancellationToken)
     {
         var twins = duplicates.Where(d => d.Id != item.Id && d.Favorite.Size == item.Favorite.Size && d.Favorite.Fingerprint == item.Favorite.Fingerprint).ToList();
         if (twins.Count == 0)
         {
+            return;
+        }
+
+        if (missing.Contains(item.Id) && twins.Exists(t => !missing.Contains(t.Id)))
+        {
+            _pane.Error(FavoritesText.KeepOneMissing);   // review #98: the gone one would be kept and the one there unmarked
             return;
         }
 
@@ -814,7 +891,7 @@ internal sealed class FavoritesMenu
     // show, or null.
     private async Task<string?> CategoryActionsAsync(MenuPage parent, int row, FavoriteCategory category, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(FavoritesText.Star + " " + category.Name, CategoryActionLabels.Select(Markup.Escape).ToList(), FavoritesText.ActionKeys);
+        var page = new MenuPage(FavoritesText.CategoryTitle(category.Name), CategoryActionLabels.Select(Markup.Escape).ToList(), FavoritesText.ActionKeys);
         if (await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) is not { Row: >= 0 } pick || pick.Row >= CategoryActionLabels.Count)
         {
             return null;
@@ -829,7 +906,15 @@ internal sealed class FavoritesMenu
                     var outcome = _store().RenameCategory(category.Name, to);
                     if (outcome == FavoriteOutcome.Duplicate)
                     {
-                        await MergeAsync(category.Name, _store().Snapshot().Category(to)!.Name, cancellationToken).ConfigureAwait(false);
+                        // The other went meanwhile (review #44): said, never a null dereference.
+                        if (_store().Snapshot().Category(to)?.Name is { } other)
+                        {
+                            await MergeAsync(category.Name, other, cancellationToken).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            _pane.Error(FavoritesText.CategoryGone(to));
+                        }
                     }
                     else if (outcome == FavoriteOutcome.Done)
                     {
@@ -957,6 +1042,7 @@ internal sealed class FavoritesMenu
         var outcome = _store().DeleteCategory(name);
         if (outcome == FavoriteOutcome.Done)
         {
+            Deleted?.Invoke(name);
             _pane.Notice(FavoritesText.CategoryDeleted(name));
         }
         else

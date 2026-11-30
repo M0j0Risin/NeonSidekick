@@ -8,7 +8,8 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// Vision-suggested categories (2026-11-29, the picture favorites plan's improvement, gap review #6 Y1): the pane's Suggest button sends the
-/// tab's favorites (on All, those in no category) to the connected model in batches of <i>File view image max (per call)</i>, each a one-off
+/// tab's favorites (on All, those in no category) to the connected model in batches of <i>File view image max (per call)</i> or <i>LLM max images</i>,
+/// whichever is smaller, a batch also stopping at <i>LLM max images (MB)</i> (review #99, 2026-11-29), each a one-off
 /// request beside the conversation (the Ralph review's shape: its own history, one answer tool, its tokens billed as a side request). The pane
 /// then asks per picture which suggestions to take. Under the idle line's watch, so Esc stops it.
 /// </summary>
@@ -23,23 +24,31 @@ internal sealed partial class ChatScreen
         }
 
         var existing = FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList();
-        int batch = Math.Max(1, ViewImageTool.LimitOf(_effective()));
+        var settings = _effective();
+        int batch = Math.Max(1, ViewImageTool.LimitOf(settings));
+        if (settings.LlmPictureKeep > 0)
+        {
+            batch = Math.Min(batch, settings.LlmPictureKeep);   // review #99: a server limit lower than the view cap refused every batch
+        }
+
+        long megabytes = settings.LlmPictureMegabytes > 0 ? settings.LlmPictureMegabytes * 1_000_000L : 0;
         var session = _session;
 
         async Task<FavoriteSuggestions> Work(CancellationToken token)
         {
             var found = new List<FavoriteSuggestion>();
-            for (int at = 0; at < set.Count; at += batch)
+            for (int at = 0; at < set.Count;)
             {
                 token.ThrowIfCancellationRequested();
                 var part = set.Skip(at).Take(batch).ToList();
-                var (answer, error) = await SuggestBatchAsync(session, part, existing, token).ConfigureAwait(false);
+                var (answer, error, used) = await SuggestBatchAsync(session, part, existing, megabytes, token).ConfigureAwait(false);
                 if (error is not null)
                 {
                     return new FavoriteSuggestions(found, error);
                 }
 
                 found.AddRange(answer);
+                at += Math.Max(1, used);   // the ones past the MB cap go in the next batch, never skipped
             }
 
             return new FavoriteSuggestions(found, null);
@@ -61,42 +70,65 @@ internal sealed partial class ChatScreen
         }
     }
 
-    // One batch: the pictures numbered, the existing categories named, the answer read from the call (none when the model wrote no call).
-    private static async Task<(IReadOnlyList<FavoriteSuggestion> Found, string? Error)> SuggestBatchAsync(LlmSession session, IReadOnlyList<FavoriteItem> part, IReadOnlyList<string> existing, CancellationToken cancellationToken)
+    // One batch: the pictures numbered, the existing categories named, the answer read from the call (none when the model wrote no call). Used:
+    // how many of the part it took (review #99): the unread ones count, a picture past the MB cap (as sent, base64) stops the batch, but the
+    // first picture always goes, so each batch moves on by one at least.
+    private static async Task<(IReadOnlyList<FavoriteSuggestion> Found, string? Error, int Used)> SuggestBatchAsync(LlmSession session, IReadOnlyList<FavoriteItem> part, IReadOnlyList<string> existing, long megabytes, CancellationToken cancellationToken)
     {
         if (session.CreateAssistant(new ConversationHistory(FavoritesText.SuggestSystem)) is not { } asker)
         {
-            return ([], FavoritesText.SuggestNotConnected);
+            return ([], FavoritesText.SuggestNotConnected, part.Count);
         }
 
-        var parts = new List<AIContent> { new TextContent(FavoritesText.SuggestRequest(existing, part.Count)) };
         var numbered = new List<FavoriteItem>(part.Count);
+        var pictures = new List<AIContent>();
+        long sent = 0;
+        int used = 0;
         foreach (var item in part)
         {
             byte[] bytes;
             try
             {
+                if (!ChatScreen.Readable(item.FullPath))   // review #100: the size and an offline file checked before reading
+                {
+                    used++;
+                    continue;
+                }
+
                 bytes = await File.ReadAllBytesAsync(item.FullPath, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                used++;
                 continue;
             }
 
             if (!ImageFile.TryLoad(bytes, item.Name, out var image, out _, photo: true, maxSide: 1024) || image is null)
             {
+                used++;
                 continue;
             }
 
+            long size = (image.Bytes.LongLength + 2) / 3 * 4;
+            if (megabytes > 0 && numbered.Count > 0 && sent + size > megabytes)
+            {
+                break;
+            }
+
+            sent += size;
+            used++;
             numbered.Add(item);
-            parts.Add(new TextContent(FavoritesText.SuggestPictureLabel(numbered.Count, item.Name, item.Favorite.Note)));
-            parts.Add(ConversationHistory.ImagePart(image));
+            pictures.Add(new TextContent(FavoritesText.SuggestPictureLabel(numbered.Count, item.Name, item.Favorite.Note)));
+            pictures.Add(ConversationHistory.ImagePart(image));
         }
 
         if (numbered.Count == 0)
         {
-            return ([], null);
+            return ([], null, used);
         }
+
+        var parts = new List<AIContent>(pictures.Count + 1) { new TextContent(FavoritesText.SuggestRequest(existing, numbered.Count)) };
+        parts.AddRange(pictures);
 
         try
         {
@@ -109,13 +141,13 @@ internal sealed partial class ChatScreen
 
             var call = response.Calls.FirstOrDefault(c => string.Equals(c.Name, SuggestCategoriesTool.AnswerName, StringComparison.Ordinal));
             var answer = SuggestCategoriesTool.Read(call?.Arguments, numbered.Count, existing);
-            return ([.. answer.OrderBy(a => a.Key).Select(a => new FavoriteSuggestion(numbered[a.Key - 1], a.Value))], null);
+            return ([.. answer.OrderBy(a => a.Key).Select(a => new FavoriteSuggestion(numbered[a.Key - 1], a.Value))], null, used);
         }
         // A cancellation that is not the caller's (an HTTP client's timeout) is a failed request, not a stop (the review's rule).
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Diagnostics.DiagnosticLog.Info(FavoritesText.Category, "favorites: the suggestion request failed: " + Assistant.Explain(ex));
-            return ([], FavoritesText.SuggestFailed(Assistant.Explain(ex)));
+            return ([], FavoritesText.SuggestFailed(Assistant.Explain(ex)), used);
         }
     }
 }

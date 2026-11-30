@@ -1617,8 +1617,10 @@ public sealed class MenuPane : INoticeSink
         ButtonFor(buttons, key, page.Tabs is null ? null : page.Tab) is int i && KeysOn(page, buttons[i]) ? i : null;
 
     /// <summary>The button <paramref name="key"/> presses as its <see cref="MenuButton.NamedKey"/> on <paramref name="page"/>, by <see cref="KeyedButton"/>'s rule. Null for none.</summary>
+    // Backspace stands in for Delete only with no filter text typed (review #4, 2026-11-29): with some, it erases a character.
     private static int? NamedButton(MenuPage page, IReadOnlyList<MenuButton> buttons, ConsoleKey key, ConsoleModifiers modifiers) =>
-        NamedButtonFor(buttons, key, page.Tabs is null ? null : page.Tab, modifiers) is int i && KeysOn(page, buttons[i]) ? i : null;
+        NamedButtonFor(buttons, key, page.Tabs is null ? null : page.Tab, modifiers, backspaceIsDelete: page.Filter is not { Length: > 0 }) is int i
+            && KeysOn(page, buttons[i]) ? i : null;
 
     /// <summary>Whether <paramref name="button"/>'s keys work on <paramref name="page"/>: any on a one-list page or one with <see cref="MenuPage.TabButtons"/>, else only one tied to a tab.</summary>
     private static bool KeysOn(MenuPage page, MenuButton button) => page.Tabs is null || page.TabButtons || button.Tab is not null;
@@ -1627,9 +1629,10 @@ public sealed class MenuPane : INoticeSink
     /// The first button whose <see cref="MenuButton.NamedKey"/> is <paramref name="key"/> on tab <paramref name="tab"/>, a button tied to another
     /// tab passed over as <see cref="ButtonFor(IReadOnlyList{MenuButton}, char, int?)"/> does (2026-11-20); null <paramref name="tab"/> (a one-list
     /// page) passes none over. Null for none. Pure. <paramref name="modifiers"/> (2026-11-29) must be the button's
-    /// <see cref="MenuButton.NamedModifiers"/> exactly, of Shift, Ctrl and Alt; a modified Delete is matched by Backspace with the same.
+    /// <see cref="MenuButton.NamedModifiers"/> exactly, of Shift, Ctrl and Alt; a modified Delete is matched by Backspace with the same, unless
+    /// <paramref name="backspaceIsDelete"/> is false (filter text typed: Backspace erases it, review #4).
     /// </summary>
-    public static int? NamedButtonFor(IReadOnlyList<MenuButton> buttons, ConsoleKey key, int? tab, ConsoleModifiers modifiers = 0)
+    public static int? NamedButtonFor(IReadOnlyList<MenuButton> buttons, ConsoleKey key, int? tab, ConsoleModifiers modifiers = 0, bool backspaceIsDelete = true)
     {
         ArgumentNullException.ThrowIfNull(buttons);
         const ConsoleModifiers chords = ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift;
@@ -1637,7 +1640,7 @@ public sealed class MenuPane : INoticeSink
         for (int i = 0; i < buttons.Count; i++)
         {
             var b = buttons[i];
-            bool sameKey = b.NamedKey == key || (b.NamedKey == ConsoleKey.Delete && key == ConsoleKey.Backspace && b.NamedModifiers != 0);
+            bool sameKey = b.NamedKey == key || (backspaceIsDelete && b.NamedKey == ConsoleKey.Delete && key == ConsoleKey.Backspace && b.NamedModifiers != 0);
             if (sameKey && b.NamedModifiers == typed && (tab is null || b.Tab is null || b.Tab == tab))
             {
                 return i;

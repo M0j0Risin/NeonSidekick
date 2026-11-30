@@ -30,8 +30,12 @@ public sealed record ComfyRequest(
     IReadOnlyList<string>? Images = null,
     int Count = 1,
     bool AnyWorkflow = false,
-    string? NegativeExtra = null)
+    string? NegativeExtra = null,
+    bool UserInput = false)
 {
+    // UserInput (review #73, 2026-11-29): set only on the user's own /imagine (ChatScreen.Imagine), never by generate_image: a favorite outside
+    // the sandbox is then read by its full path (the pane's Use as ComfyUI input). The model never reaches a picture outside the sandbox by path.
+
     /// <summary>How many input pictures were given.</summary>
     public int ImageCount => Images?.Count ?? 0;
 }
@@ -113,6 +117,12 @@ public sealed class ComfyStudio : IDisposable
     }
 
     public ComfyWorkflowCatalog Catalog => _catalog;
+
+    /// <summary>
+    /// Whether a full path is one of the user's favorites (review #73, 2026-11-29): consulted only for a <see cref="ComfyRequest.UserInput"/>
+    /// request's input the sandbox refused. Null: none is.
+    /// </summary>
+    public Func<string, bool>? IsFavorite { get; init; }
 
     /// <summary>Whether <c>ComfyUI reinforce negatives</c> is on, as the settings stand now.</summary>
     public bool ReinforceNegatives => _effective().ComfyReinforceNegatives;
@@ -349,7 +359,7 @@ public sealed class ComfyStudio : IDisposable
         var inputNotes = new List<string>();
         foreach (string image in inputs)
         {
-            var input = ReadInput(image);
+            var input = ReadInput(image, request.UserInput);
             if (input.Error is not null)
             {
                 return Fail(input.Error);
@@ -482,7 +492,7 @@ public sealed class ComfyStudio : IDisposable
     /// A pasted picture's label (<c>[Image #N]</c>, later still on 2026-09-24) is <see cref="ReadPasted"/>'s, with where it lives.
     /// A full path in the profile's images folder (a saved output, a photo, a paste; 2026-10-09) is read there.
     /// </summary>
-    private (byte[]? Bytes, string? FileName, string? Saved, string? Error) ReadInput(string path)
+    private (byte[]? Bytes, string? FileName, string? Saved, string? Error) ReadInput(string path, bool userInput)
     {
         if (ComfyText.TryPastedLabel(path, out int number, out string? labelPath))
         {
@@ -499,7 +509,11 @@ public sealed class ComfyStudio : IDisposable
         }
 
         var outcome = Llm.Tools.FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out string full);
-        if (outcome != FileOutcome.Ok)
+        if (outcome != FileOutcome.Ok && userInput && FavoriteOutside(path) is { } favorite)
+        {
+            full = favorite;   // the user's own /imagine naming a favorite by its full path: read with the same checks below
+        }
+        else if (outcome != FileOutcome.Ok)
         {
             return (null, null, null, FileText.Error(outcome, path, "read"));
         }
@@ -526,6 +540,25 @@ public sealed class ComfyStudio : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return (null, null, null, ComfyText.BadInput(path, ex.Message));
+        }
+    }
+
+    // A typed full path the favorites store holds, made full; null otherwise (or when the check throws).
+    private string? FavoriteOutside(string path)
+    {
+        try
+        {
+            if (IsFavorite is null || !Path.IsPathFullyQualified(path))
+            {
+                return null;
+            }
+
+            string full = Path.GetFullPath(path);
+            return IsFavorite(full) ? full : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
         }
     }
 

@@ -566,8 +566,8 @@ public sealed class ThumbsTests
     }
 
     /// <summary>
-    /// The row copies the picture into the splash folder and says so (2026-11-23): a second copy of the name lands as <c>-2</c>, a picture in the
-    /// folder is refused, and with no folder wired nothing is written.
+    /// The row copies the picture into the splash folder and says so (2026-11-23): another picture of the name lands as <c>-2</c>, the same bytes
+    /// again or a picture in the folder is refused (review #60), and with no folder wired nothing is written.
     /// </summary>
     [Fact]
     public void PictureMenu_AddToSplash_CopiesIntoTheFolder_AndReports()
@@ -601,8 +601,15 @@ public sealed class ThumbsTests
             Assert.True(File.Exists(Path.Combine(folder, "Sunset.png")));
             Assert.Equal((PictureMenuText.AddedToSplash("Sunset.png", only: true, robot: false), false), lines[^1]);
 
+            Run(picture);   // review #60: the same bytes again, no Sunset-2 copy
+            Assert.Equal((PictureMenuText.SplashAlready("Sunset.png"), true), lines[^1]);
+            Assert.Single(Directory.GetFiles(folder));
+
+            string other = Path.Combine(dir, "other", "Sunset.png");   // the same name, other bytes
+            Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+            File.WriteAllBytes(other, [.. Fakes.FakeHeadlessBrowser.TinyPng, 0]);
             PictureMenu.RobotSplash = () => true;
-            Run(picture);
+            Run(other);
             Assert.True(File.Exists(Path.Combine(folder, "Sunset-2.png")));
             Assert.Equal((PictureMenuText.AddedToSplash("Sunset-2.png", only: false, robot: true), false), lines[^1]);
             Assert.Contains("Welcome splash is image", lines[^1].Line);

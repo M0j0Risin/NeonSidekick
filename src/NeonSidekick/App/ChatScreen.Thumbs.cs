@@ -141,10 +141,21 @@ internal sealed partial class ChatScreen
     /// The picture the browser's user picked (a click, the keys, an edit's result; <see cref="ThumbsWindow.Picked"/>): the viewer moved
     /// to it without the keyboard (opened quietly when there is none), and the strip's tile for it highlighted. Any thread (the browser's).
     /// </summary>
-    public void ThumbsPicked(string path)
+    public void ThumbsPicked(string path, FavoriteSetOpen? set = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (_showInViewer is { } show)
+        if (set is not null && FavoritesShowSetQuietly is { } showSet)
+        {
+            try
+            {
+                showSet(set);   // review #35: a pick in a set keeps the viewer on that set
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PlatformNotSupportedException or ArgumentException)
+            {
+                DiagnosticLog.Warn("Viewer", $"Could not move the viewer to {Path.GetFileName(path)}: {ex.Message}");
+            }
+        }
+        else if (_showInViewer is { } show)
         {
             try
             {

@@ -29,7 +29,9 @@ public enum PrivateReason
 /// <param name="Pdfs">The page's PDFs deleted (or kept).</param>
 /// <param name="Open">Files held open, left where they are.</param>
 /// <param name="Failed">Files a delete failed on, other than an open one.</param>
-public sealed record PrivateFilesResult(int Pictures, int Pdfs, IReadOnlyList<string> Open, IReadOnlyList<string> Failed, int Favorites = 0);
+/// <param name="Favorites">Favorites kept (2026-11-29, G6).</param>
+/// <param name="Unsure">Pictures kept because the favorites couldn't be read for certain (2026-11-29, review #32): said apart from the favorites.</param>
+public sealed record PrivateFilesResult(int Pictures, int Pdfs, IReadOnlyList<string> Open, IReadOnlyList<string> Failed, int Favorites = 0, int Unsure = 0);
 
 /// <summary>
 /// A private conversation (2026-11-25, the private-conversations plan; the screen and headless alike): whether the conversation is private and why, the
@@ -285,20 +287,21 @@ public sealed class PrivateConversation
 
     /// <summary>
     /// Whether a tracked picture is a favorite (2026-11-29, the picture favorites; gap review G6): never deleted at the end, nor counted in its
-    /// question, and named as kept in its line. Null, none is.
+    /// question, and named as kept in its line. <see cref="Favorites.FavoriteGuard.Unsure"/> (the favorites couldn't be read, review #32) keeps it too,
+    /// said apart. Null, none is.
     /// </summary>
-    public Func<string, bool>? IsFavorite { get; set; }
+    public Func<string, Favorites.FavoriteGuard>? FavoriteGuard { get; set; }
 
-    private bool Favorite(string path)
+    private Favorites.FavoriteGuard Favorite(string path)
     {
         try
         {
-            return IsFavorite?.Invoke(path) == true;
+            return FavoriteGuard?.Invoke(path) ?? Favorites.FavoriteGuard.None;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             DiagnosticLog.Warn(PrivateText.Category, $"The favorites could not be read: {ex.GetType().Name}");
-            return true;   // unsure: kept, never deleted
+            return Favorites.FavoriteGuard.Unsure;   // unsure: kept, never deleted
         }
     }
 
@@ -307,7 +310,7 @@ public sealed class PrivateConversation
     {
         lock (_gate)
         {
-            var there = _pictures.Where(p => File.Exists(p) && !Favorite(p)).ToList();
+            var there = _pictures.Where(p => File.Exists(p) && Favorite(p) == Favorites.FavoriteGuard.None).ToList();
             int pdfs = there.Count(IsPdf);
             return (there.Count - pdfs, pdfs);
         }
@@ -320,7 +323,7 @@ public sealed class PrivateConversation
         {
             lock (_gate)
             {
-                return _pictures.Where(p => File.Exists(p) && !Favorite(p)).ToList();
+                return _pictures.Where(p => File.Exists(p) && Favorite(p) == Favorites.FavoriteGuard.None).ToList();
             }
         }
     }
@@ -350,7 +353,7 @@ public sealed class PrivateConversation
 
         var open = new List<string>();
         var failed = new List<string>();
-        int deletedPictures = 0, deletedPdfs = 0, favorites = 0;
+        int deletedPictures = 0, deletedPdfs = 0, favorites = 0, unsure = 0;
         foreach (string path in pictures)
         {
             if (!File.Exists(path))
@@ -358,10 +361,14 @@ public sealed class PrivateConversation
                 continue;
             }
 
-            if (Favorite(path))
+            switch (Favorite(path))
             {
-                favorites++;   // a favorite stays (2026-11-29): off the list for good, as a deleted one is
-                continue;
+                case Favorites.FavoriteGuard.Favorite:
+                    favorites++;   // a favorite stays (2026-11-29): off the list for good, as a deleted one is
+                    continue;
+                case Favorites.FavoriteGuard.Unsure:
+                    unsure++;   // the favorites couldn't be read (review #32): kept, said apart
+                    continue;
             }
 
             if (isOpen?.Invoke(path) == true)
@@ -405,7 +412,7 @@ public sealed class PrivateConversation
             }
         }
 
-        return new PrivateFilesResult(deletedPictures, deletedPdfs, open, failed, favorites);
+        return new PrivateFilesResult(deletedPictures, deletedPdfs, open, failed, favorites, unsure);
     }
 
     private static bool TryDelete(string path)

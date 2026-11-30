@@ -35,11 +35,16 @@ public class SplashImagesTests
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(picture, Fakes.FakeHeadlessBrowser.TinyPng);
             File.WriteAllText(Path.Combine(dir, "notes.txt"), "x");
+            string otherCat = Path.Combine(dir, "other", "Cat.png");   // the same name, other bytes
+            Directory.CreateDirectory(Path.GetDirectoryName(otherCat)!);
+            File.WriteAllBytes(otherCat, [.. Fakes.FakeHeadlessBrowser.TinyPng, 0]);
 
             var first = SplashImages.Add(folder, picture);
             Assert.Equal((SplashAddResult.Added, Path.Combine(folder, "Cat.png"), true), (first.Result, first.Target, first.Only));
-            var second = SplashImages.Add(folder, picture);
+            Assert.Equal(SplashAddResult.Already, SplashImages.Add(folder, picture).Result);   // review #60: the same bytes, no Cat-2 copy
+            var second = SplashImages.Add(folder, otherCat);
             Assert.Equal((SplashAddResult.Added, Path.Combine(folder, "Cat-2.png"), false), (second.Result, second.Target, second.Only));
+            Assert.Equal(SplashAddResult.Already, SplashImages.Add(folder, otherCat).Result);   // stepped past Cat.png to its twin, Cat-2
             Assert.Equal(Path.Combine(folder, "hero.png"), SplashImages.Add(folder, picture, "hero").Target);
             Assert.Equal(SplashAddResult.Already, SplashImages.Add(folder, first.Target).Result);
             Assert.Equal(SplashAddResult.NotAnImage, SplashImages.Add(folder, Path.Combine(dir, "notes.txt")).Result);
@@ -81,12 +86,13 @@ public class SplashImagesTests
 
             using (Files.CaseRule.Override(_ => true))
             {
-                Assert.NotEqual(SplashAddResult.Already, SplashImages.Add(folder, otherCase).Result);
+                // Not refused by the folder rule; a name of its own, since on this disk it is Cat.png's bytes (review #60's check would say Already).
+                Assert.Equal(SplashAddResult.Added, SplashImages.Add(folder, otherCase, "other-case").Result);
             }
 
             // A name that cleans to nothing but dots (#60): the fallback stem.
             Assert.Equal(Path.Combine(folder, SplashImages.FallbackStem + ".png"), SplashImages.Add(folder, picture, "..").Target);
-            Assert.Equal(Path.Combine(folder, SplashImages.FallbackStem + "-2.png"), SplashImages.Add(folder, picture, ".png").Target);
+            Assert.Equal(Path.Combine(folder, SplashImages.FallbackStem + "-2.png"), SplashImages.Add(folder, otherCat, ".png").Target);
             Assert.Equal("splash", SplashImages.FallbackStem);
         }
         finally

@@ -40,6 +40,23 @@ public readonly record struct PictureBudget(int Pictures, int Megabytes, bool Do
     public bool IsNone => Pictures <= 0 && Megabytes <= 0;
 
     /// <summary>
+    /// What this budget leaves the rest of a request once a share is taken (review #1, 2026-11-29: the pinned set's pictures): a cap of 0 stays
+    /// 0, no cap (it never became 1), else what's left, one picture or MB at least. One MB unit everywhere: <see cref="Apply"/>'s 1,000,000 bytes.
+    /// </summary>
+    public PictureBudget Less(int pictures, long bytes) => this with
+    {
+        Pictures = Pictures <= 0 ? Pictures : Math.Max(1, Pictures - pictures),
+        Megabytes = Megabytes <= 0 ? Megabytes : Math.Max(1, Megabytes - (int)Math.Ceiling(bytes / 1_000_000d)),
+    };
+
+    /// <summary>
+    /// Whether a share (the pinned set) is at most half of each cap (review #1/#92, 2026-11-29), a cap of 0 having no limit: the rule a pin is
+    /// taken by and the rule each turn sends it by, so a setting lowered since never sends a pin that crowds the conversation out.
+    /// </summary>
+    public bool HalfFits(int pictures, long bytes) =>
+        (Pictures <= 0 || pictures * 2L <= Pictures) && (Megabytes <= 0 || bytes * 2 <= Megabytes * 1_000_000L);
+
+    /// <summary>
     /// What a picture taken out becomes (a <see cref="TextContent"/> in its place): <c>(picture comfy\a.png taken
     /// out to keep the request small)</c>, or <c>(a picture, taken out to keep the request small)</c> when it had no path
     /// (a session stored before the path was). Pinned.

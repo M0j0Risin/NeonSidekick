@@ -30,6 +30,26 @@ public static class PictureMenu
     public static Action<string, bool>? Reported { get; set; }
 
     /// <summary>
+    /// Whether the chat is in a private conversation now (review #88, 2026-11-29): a mark or tag made in a window then says the favorite
+    /// outlives it, as the chat's own marks do. Any thread; must not block. Null: never private.
+    /// </summary>
+    public static Func<bool>? IsPrivate { get; set; }
+
+    // The private note after a mark that turned on, when the chat is private (a throw reads as not private: the note is advice).
+    private static string WithPrivateNote(string line)
+    {
+        try
+        {
+            return IsPrivate?.Invoke() == true ? line + " " + FavoritesText.PrivateMarkNote : line;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Trace("Viewer", $"Private check failed: {ex.Message}");
+            return line;
+        }
+    }
+
+    /// <summary>
     /// A new file an edit wrote (2026-11-26, the review's #24): the source's full path and the new file's, never an overwrite. The chat lists it with
     /// the conversation's pictures when its source is one, so a private end deletes it with them. A pool thread; must not block.
     /// </summary>
@@ -134,7 +154,7 @@ public static class PictureMenu
     }
 
     /// <summary>
-    /// ★ Favorite (checked on a favorite; greyed on a temporary copy, gap review G23) and the Categories submenu (2026-11-29): one checked row
+    /// ★ Favorite (checked on a favorite; greyed on a temporary copy, gap review G23, or while the store can't be written, review #53) and the Categories submenu (2026-11-29): one checked row
     /// per category in the user's order, the first <see cref="FavoritesText.MenuMaxCategories"/>, a greyed row naming the rest; with none, a
     /// greyed row saying where they're made. A click tags one category (the menu closes on it, gap review G3). Pure.
     /// </summary>
@@ -162,9 +182,11 @@ public static class PictureMenu
 
         return
         [
-            favorite.Markable
-                ? new ContextMenuItem(FavoritesText.MenuFavorite, (int)PictureCommand.ToggleFavorite, Checked: favorite.IsFavorite)
-                : new ContextMenuItem(FavoritesText.MenuTemporary, Enabled: false, Checked: false),
+            favorite.Temporary
+                ? new ContextMenuItem(FavoritesText.MenuTemporary, Enabled: false, Checked: false)
+                : favorite.StoreWritable
+                    ? new ContextMenuItem(FavoritesText.MenuFavorite, (int)PictureCommand.ToggleFavorite, Checked: favorite.IsFavorite)
+                    : new ContextMenuItem(FavoritesText.MenuUnwritable, Enabled: false, Checked: favorite.IsFavorite),
             new ContextMenuItem(FavoritesText.MenuCategories, Children: children),
         ];
     }
@@ -229,7 +251,10 @@ public static class PictureMenu
         }
     }
 
-    /// <summary>The favorites as they stand, empty with no store (a paint's one read). Any thread; never throws.</summary>
+    /// <summary>
+    /// The favorites as they stand, empty with no store (a paint's one read); <see cref="FavoritesSnapshot.Unknown"/> when they can't be read
+    /// (review #32: not sure, so a delete keeps the file). Any thread; never throws.
+    /// </summary>
     public static FavoritesSnapshot SnapshotNow()
     {
         try
@@ -239,9 +264,15 @@ public static class PictureMenu
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             DiagnosticLog.Warn("Viewer", $"The favorites could not be read: {ex.Message}");
-            return FavoritesSnapshot.Empty;
+            return FavoritesSnapshot.Unknown;
         }
     }
+
+    /// <summary>
+    /// What a delete must keep of <paramref name="path"/> (2026-11-29, review #32): a favorite, or anything while the favorites can't be read
+    /// for certain. <see cref="IsFavorite"/> stays the titles' and captions' ★. Any thread; never throws.
+    /// </summary>
+    public static FavoriteGuard Protects(string path) => SnapshotNow().Guard(path);
 
     /// <summary>Whether the picture at <paramref name="path"/> is a favorite now (the titles' ★, the captions', the refused Del). Any thread; never throws.</summary>
     public static bool IsFavorite(string path)
@@ -264,7 +295,6 @@ public static class PictureMenu
     public static bool Markable(string path) =>
         !string.IsNullOrEmpty(path) && !InTree(path, NeonSidekick.App.ChatScreen.PictureTempFolder);
 
-    /// <summary>The favorite rows' facts for the picture now; null with no store.</summary>
     /// <summary>
     /// A favorites set as a window lists it (2026-11-29, phase 4b): its label (★ and the category's name, or All favorites) and the paths
     /// that are there, in the set's order; null when the category is gone. Read on a window's thread at each open and change; a missing
@@ -298,6 +328,7 @@ public static class PictureMenu
         return (label, paths);
     }
 
+    /// <summary>The favorite rows' facts for the picture now; null with no store.</summary>
     internal static FavoriteMark? MarkNow(string path)
     {
         if (FavoritesNow() is not { } store)
@@ -309,7 +340,7 @@ public static class PictureMenu
         {
             var snapshot = store.Snapshot();
             var on = snapshot.CategoriesOf(path);
-            return new FavoriteMark(snapshot.IsFavorite(path), Markable(path) && snapshot.Writable, snapshot.Categories.Select(c => (c.Name, on.Contains(c.Name, StringComparer.OrdinalIgnoreCase))).ToList());
+            return new FavoriteMark(snapshot.IsFavorite(path), !Markable(path), snapshot.Writable, snapshot.Categories.Select(c => (c.Name, on.Contains(c.Name, StringComparer.OrdinalIgnoreCase))).ToList());
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -343,11 +374,11 @@ public static class PictureMenu
             return false;
         }
 
-        Report(favorite ? FavoritesText.Marked(name) : FavoritesText.Unmarked(name), false);
+        Report(favorite ? WithPrivateNote(FavoritesText.Marked(name)) : FavoritesText.Unmarked(name), false);
         DiagnosticLog.Info("Viewer", $"{(favorite ? "Marked" : "Unmarked")} {path} a favorite.");
         if (favorite)
         {
-            FillLater(store);
+            _ = store.FillLater();
         }
 
         return true;
@@ -381,23 +412,10 @@ public static class PictureMenu
             return false;
         }
 
-        Report(on ? FavoritesText.Tagged(name, category) : FavoritesText.Untagged(name, category), false);
-        FillLater(store);
+        Report(on ? WithPrivateNote(FavoritesText.Tagged(name, category)) : FavoritesText.Untagged(name, category), false);
+        _ = store.FillLater();
         return true;
     }
-
-    // A pool task adds the sizes and fingerprints the window's mark left out.
-    private static void FillLater(PictureFavorites store) => _ = Task.Run(() =>
-    {
-        try
-        {
-            store.FillFingerprints(CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            DiagnosticLog.Warn("Viewer", $"The favorites' fingerprints could not be filled: {ex.Message}");
-        }
-    });
 
     // Whether path lies under folder (any depth), by the folder's case rule.
     private static bool InTree(string path, string folder)
@@ -460,6 +478,23 @@ public static class PictureMenu
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     DiagnosticLog.Warn("Viewer", $"The favorite could not follow {Path.GetFileName(converted)}: {ex.Message}");
+                }
+            }
+
+            if (!outcome.Failed && outcome.Written is { Length: > 0 } rewritten)
+            {
+                // An in-place edit changed a favorite's bytes (2026-11-29, review #13): its old fingerprint goes, and a fill is queued.
+                try
+                {
+                    if (FavoritesNow() is { } store)
+                    {
+                        store.ForgetFingerprint(rewritten);
+                        _ = store.FillLater();
+                    }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    DiagnosticLog.Warn("Viewer", $"The favorite's fingerprint could not be dropped: {ex.Message}");
                 }
             }
 
@@ -540,9 +575,9 @@ public static class PictureMenu
     /// </summary>
     internal static bool Delete(string path)
     {
-        if (IsFavorite(path))
+        if (Protects(path) is var guard && guard != FavoriteGuard.None)
         {
-            Report(FavoritesText.DeleteRefusedLine(Path.GetFileName(path)), true);   // 2026-11-29: a favorite is unmarked first
+            Report(FavoritesText.DeleteGuardLine(guard, Path.GetFileName(path)), true);   // 2026-11-29: a favorite is unmarked first; none while unsure (review #32)
             return false;
         }
 

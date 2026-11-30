@@ -341,19 +341,6 @@ public sealed partial class InputLine
         _hintClicks = new DoubleClick(pane.Time);
     }
 
-    /// <summary>
-    /// The <c>~</c> list's source (2026-11-29, the picture favorites plan's G19): the categories (<c>pets</c>, the set) and the favorites
-    /// (<c>pets/biscuit.png</c>, one); null = that list never opens.
-    /// </summary>
-    public Func<IReadOnlyList<CompletionItem>>? Favorites { get; init; }
-
-    /// <summary>
-    /// A <c>~</c> pick (G19), given the picked word and whether the line is a slash command: the text to write in the <c>~word</c>'s place (a
-    /// single favorite's quoted path inside a command; <c>""</c> when the screen queued the set's attach instead), or null to write the word as
-    /// typed, as the other mentions do.
-    /// </summary>
-    public Func<string, bool, string?>? FavoritePicked { get; init; }
-
     /// <summary>Ctrl+C over a selection when the clipboard would not take it. Pinned.</summary>
     public const string CopyFailedNotice = "Could not write the selection to the clipboard; try again.";
 
@@ -834,7 +821,7 @@ public sealed partial class InputLine
     /// the row empties, nothing is committed and the read goes on; false or null sends it as ever. A masked read never asks it.
     /// Throws <see cref="OperationCanceledException"/> when <paramref name="cancellationToken"/> fires.
     /// </summary>
-    public async Task<InputResult> ReadAsync(string initialText = "", bool remember = true, bool allowEmpty = false, ConsoleKey? pushToTalk = null, CancellationToken cancellationToken = default, CancellationToken wake = default, CancellationToken alert = default, bool escapeCancels = false, bool multiline = false, MentionFolderAction? mentions = null, int pastePreview = 0, Func<bool>? softEscape = null, Func<bool>? interrupt = null, Func<string, CancellationToken, Task<string?>>? intercept = null, Action? beforeCommit = null, IReadOnlyList<InputEvent>? replay = null, Func<int, bool>? emptyArrow = null, bool mask = false, Func<bool, bool>? emptyDelete = null, Func<bool>? emptyEnter = null, Editor? editor = null, bool shortcuts = false, bool pushToTalkOverDraft = false, Func<bool>? emptySpace = null, Func<SubmittedLine, bool>? take = null)
+    public async Task<InputResult> ReadAsync(string initialText = "", bool remember = true, bool allowEmpty = false, ConsoleKey? pushToTalk = null, CancellationToken cancellationToken = default, CancellationToken wake = default, CancellationToken alert = default, bool escapeCancels = false, bool multiline = false, MentionFolderAction? mentions = null, int pastePreview = 0, Func<bool>? softEscape = null, Func<bool>? interrupt = null, Func<string, CancellationToken, Task<string?>>? intercept = null, Action? beforeCommit = null, IReadOnlyList<InputEvent>? replay = null, Func<int, bool>? emptyArrow = null, bool mask = false, Func<bool, bool>? emptyDelete = null, Func<bool>? emptyEnter = null, Editor? editor = null, bool shortcuts = false, bool pushToTalkOverDraft = false, Func<bool>? emptySpace = null, Func<SubmittedLine, bool>? take = null, bool replayOneStep = false)
     {
         ArgumentNullException.ThrowIfNull(initialText);
 
@@ -856,9 +843,16 @@ public sealed partial class InputLine
             while (true)
             {
                 InputEvent? input;
+                bool replayEnds = false;
                 if (pending is { Count: > 0 })
                 {
+                    if (replayOneStep)
+                    {
+                        line.BeginQuietReplay();   // review #101: a /draft file or a photo's path is one undo step, not one per key
+                    }
+
                     input = pending.Dequeue();
+                    replayEnds = replayOneStep && pending.Count == 0;
                 }
                 else
                 {
@@ -895,7 +889,13 @@ public sealed partial class InputLine
                     return new InputResult.EndOfInput();
                 }
 
-                if (await line.FeedAsync(input, cancellationToken).ConfigureAwait(false) is EditOutcome.End end)
+                var fed = await line.FeedAsync(input, cancellationToken).ConfigureAwait(false);
+                if (replayEnds)
+                {
+                    line.EndQuietReplay();
+                }
+
+                if (fed is EditOutcome.End end)
                 {
                     return end.Result;
                 }

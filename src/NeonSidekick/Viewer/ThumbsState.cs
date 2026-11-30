@@ -139,6 +139,12 @@ public sealed class ThumbsState
 
     private string? _refusedPath;
 
+    /// <summary>What a Del must keep (review #32, <see cref="ViewerState.Protects"/>'s twin); null falls back to <see cref="IsFavorite"/>.</summary>
+    public Func<string, Favorites.FavoriteGuard>? Protects { get; set; }
+
+    /// <summary>Whether the refused Del was for the favorites being unreadable.</summary>
+    public bool DeleteRefusedUnsure { get; private set; }
+
     /// <summary>Whether <paramref name="path"/> is a favorite, by <see cref="IsFavorite"/>.</summary>
     public bool Favorite(string? path) => path is not null && IsFavorite?.Invoke(path) == true;
 
@@ -218,6 +224,7 @@ public sealed class ThumbsState
         ScrollTop = 0;
         Zoomed = false;
         _armedPath = null;
+        _refusedPath = null;   // review #16: a refusal never outlives the list it was on
         IsSet = false;
         Fit();
     }
@@ -260,10 +267,12 @@ public sealed class ThumbsState
             return null;
         }
 
-        if (Favorite(selected))
+        var guard = Protects?.Invoke(selected) ?? (Favorite(selected) ? Favorites.FavoriteGuard.Favorite : Favorites.FavoriteGuard.None);
+        if (guard != Favorites.FavoriteGuard.None)
         {
-            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first
+            _armedPath = null;   // a favorite is never deleted here (2026-11-29): F unmarks it first; nor any while the favorites can't be read (review #32)
             _refusedPath = selected;
+            DeleteRefusedUnsure = guard == Favorites.FavoriteGuard.Unsure;
             return null;
         }
 
@@ -638,7 +647,7 @@ public sealed class ThumbsState
 
     /// <summary>The window's title as things stand (<see cref="ThumbsText.Title"/>).</summary>
     public string Title() =>
-        ThumbsText.Title(Folder, _entries.Count, Selected is int index ? System.IO.Path.GetFileName(_entries[index].Path) : null, (Selected ?? -1) + 1, DeleteArmed, Favorite(SelectedPath), DeleteRefused);
+        ThumbsText.Title(Folder, _entries.Count, Selected is int index ? System.IO.Path.GetFileName(_entries[index].Path) : null, (Selected ?? -1) + 1, DeleteArmed, Favorite(SelectedPath), DeleteRefused, DeleteRefusedUnsure);
 
     // Virtual-key codes (winuser.h), the keys the window answers.
     public const int VkReturn = 0x0D;

@@ -1113,6 +1113,9 @@ public static class WebUiText
     /// <summary>The page's 🗑️ on a favorite (2026-11-29, the picture favorites): refused, as at the PC.</summary>
     public const string PictureIsFavorite = "★ a favorite: unmark it first.";
 
+    /// <summary>The page's 🗑️ while the favorites can't be read (2026-11-29, review #32): refused, since it might be one.</summary>
+    public const string FavoritesUnreadable = "The favorites couldn't be read, so nothing was deleted: try again at the PC.";
+
     /// <summary>A ☆ on a picture with no lasting file (2026-11-29, G28: a page-only picture or a temporary copy).</summary>
     public const string PictureNotMarkable = "This picture has no lasting file to mark: save it at the PC first.";
 

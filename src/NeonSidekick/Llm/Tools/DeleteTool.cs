@@ -25,11 +25,14 @@ public sealed class DeleteTool : FileTool
         """);
 
     private readonly Func<bool>? _recycles;
+    private readonly Favorites.FavoriteFileHooks? _favorites;
 
     /// <param name="recycles">Whether a delete goes to the Recycle bin now (<c>File deletes to Recycle bin</c>, later on 2026-10-15): the description follows it.</param>
-    public DeleteTool(WorkingDirectory files, Func<bool>? recycles = null) : base(files)
+    /// <param name="favorites">The favorites a delete keeps (2026-11-29, review #38): a favorite, a folder holding one, all while unsure; null, none.</param>
+    public DeleteTool(WorkingDirectory files, Func<bool>? recycles = null, Favorites.FavoriteFileHooks? favorites = null) : base(files)
     {
         _recycles = recycles;
+        _favorites = favorites;
     }
 
     public override string Name => ToolName;
@@ -58,13 +61,40 @@ public sealed class DeleteTool : FileTool
 
     public override JsonElement JsonSchema => Schema;
 
-    public string Describe(string path) => FileText.Deleted(Files.Delete(path));
+    public string Describe(string path) => FavoriteRefusal(path) ?? FileText.Deleted(Files.Delete(path));
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         string path = ReadPath(arguments);
         // Off the turn's thread, the folder's walk under Esc (2026-10-22, review P9).
-        return await Task.Run(() => FileText.Deleted(Files.Delete(path, cancellationToken)), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => FavoriteRefusal(path) ?? FileText.Deleted(Files.Delete(path, cancellationToken)), cancellationToken).ConfigureAwait(false);
+    }
+
+    // A favorite, a folder holding one, or anything while the favorites can't be read, is refused (2026-11-29, review #38), as the windows,
+    // the purges and the page refuse it. Null: go ahead (a path that doesn't resolve is left to Delete's own answer).
+    private string? FavoriteRefusal(string path)
+    {
+        if (_favorites is null || Files.Resolve(path, forWrite: true, out string full) != FileOutcome.Ok)
+        {
+            return null;
+        }
+
+        bool folder = Directory.Exists(full);
+        if (!folder && !File.Exists(full))
+        {
+            return null;
+        }
+
+        var guard = _favorites.Guard(full, folder);
+        if (guard == Favorites.FavoriteGuard.None)
+        {
+            return null;
+        }
+
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
+        return Favorites.FavoritesText.ToolError + (folder && guard == Favorites.FavoriteGuard.Favorite
+            ? Favorites.FavoritesText.DeleteFolderRefusedLine(name)
+            : Favorites.FavoritesText.DeleteGuardLine(guard, name));
     }
 }

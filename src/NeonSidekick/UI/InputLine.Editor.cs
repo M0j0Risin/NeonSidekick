@@ -166,7 +166,7 @@ public sealed partial class InputLine
         // The empty-line hooks a live read keeps (2026-09-28, SetLiveHooks): the picture strip's keys under a reply.
         private Func<int, bool>? _liveEmptyArrow;
         private Func<bool>? _liveEmptyEnter;
-        private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring, _tilding;
+        private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring;
         // The line's undo and redo (2026-11-29, the user's picks, LineUndo): made at the first recorded step, so an editor never edited
         // allocates none. The draft's stacks set aside while the history walk shows a recalled line (↓ back to the draft brings them
         // back). The epoch bumps wherever the stacks are emptied or swapped mid-event (a submit, a take, a walk step), so the event's
@@ -220,7 +220,6 @@ public sealed partial class InputLine
             _percenting = onPane && _line._connections is not null;
             _careting = onPane && _line._workflows is not null;
             _starring = onPane && _line._shares is not null;
-            _tilding = onPane && _line.Favorites is not null;   // the picture favorites (2026-11-29, G19)
             _historyBack = 0;
             _draft = "";
             _undoAside = null;   // the draft the walk set aside is gone with it; the line's own stacks carry on (2026-11-29)
@@ -412,6 +411,11 @@ public sealed partial class InputLine
                 return EditOutcome.Handled;
             }
 
+            if (_quiet is not null)
+            {
+                return await FeedCoreAsync(input, cancellationToken).ConfigureAwait(false);   // a replay as one step (review #101)
+            }
+
             var before = Snap();
             var (kind, first, last, startsRun, continues) = StepOf(input);
             int epoch = _undoEpoch;
@@ -439,6 +443,31 @@ public sealed partial class InputLine
                 (ConsoleKey.Y, '\0' or '\x19') => true,
                 _ => null,
             };
+
+        // A replay fed as one step (review #101, 2026-11-29): the draft before its first event and the undo epoch then.
+        private (LineUndo.Snapshot Before, int Epoch)? _quiet;
+
+        /// <summary>The events fed from here on are one undo step, recorded at <see cref="EndQuietReplay"/> (a /draft file's or a photo's replay).</summary>
+        internal void BeginQuietReplay()
+        {
+            if (!_o.Mask && _quiet is null)
+            {
+                _quiet = (Snap(), _undoEpoch);
+            }
+        }
+
+        /// <summary>The quiet replay's one step, when it changed the draft and no undo or a draft's end came meanwhile.</summary>
+        internal void EndQuietReplay()
+        {
+            if (_quiet is { } quiet)
+            {
+                _quiet = null;
+                if (quiet.Epoch == _undoEpoch)
+                {
+                    RecordChange(quiet.Before, null);
+                }
+            }
+        }
 
         // The draft as it stands, for a step: the anchor only while something is selected.
         private LineUndo.Snapshot Snap() => new(_text.ToString(), _cursor, HasSelection ? _anchor : -1);
@@ -496,11 +525,13 @@ public sealed partial class InputLine
                     break;
                 }
 
+                // Fast typing comes as short bursts, the later ones continuing (review #27, 2026-11-29): typing still, joined by the typing rule,
+                // or onto a paste's step when it is a paste's short tail (LineUndo.Record).
+                case InputEvent.Paste { Text: { Length: > 0 and <= 3 } burst } paste when !burst.Any(c => c is '\n' or '\r' or '\t' || PasteBlocks.IsToken(c)):
+                    return (LineUndo.StepKind.Typing, burst[0], burst[^1], selected && !paste.Continues, paste.Continues);
+
                 case InputEvent.Paste paste when paste.Continues:
                     return (LineUndo.StepKind.Paste, '\0', '\0', false, true);
-
-                case InputEvent.Paste { Text: { Length: > 0 and <= 3 } burst } when !burst.Any(c => c is '\n' or '\r' or '\t' || PasteBlocks.IsToken(c)):
-                    return (LineUndo.StepKind.Typing, burst[0], burst[^1], selected, false);
 
                 case InputEvent.Paste:
                     return (LineUndo.StepKind.Paste, '\0', '\0', false, false);
@@ -1706,7 +1737,7 @@ public sealed partial class InputLine
         // when there is none (or nothing matches, or ESC dismissed this very word).
         private void RefreshList()
         {
-            if (!_completing && !_commanding && !_arguing && !_hashing && !_dollaring && !_percenting && !_careting && !_starring && !_tilding)
+            if (!_completing && !_commanding && !_arguing && !_hashing && !_dollaring && !_percenting && !_careting && !_starring)
             {
                 return;
             }
@@ -1746,7 +1777,7 @@ public sealed partial class InputLine
         }
 
         /// <summary>The lists this line completes, as its options and sources say.</summary>
-        private CompletionLists Lists => new(_commanding, _arguing, _completing, _hashing, _dollaring, _percenting, _careting, _starring, _tilding);
+        private CompletionLists Lists => new(_commanding, _arguing, _completing, _hashing, _dollaring, _percenting, _careting, _starring);
 
         /// <summary>The line's sources; a list switched off is never asked, so a missing one is never read.</summary>
         private CompletionSources Sources => new(
@@ -1757,8 +1788,7 @@ public sealed partial class InputLine
             () => _line._connections!(),
             () => _line._workflows!(),
             () => _line._shares!(),
-            typed => _line._mentions!(typed),
-            _line.Favorites);
+            typed => _line._mentions!(typed));
 
         private void ShowList()
         {
@@ -1803,22 +1833,6 @@ public sealed partial class InputLine
         private void ApplyMention(MentionList open)
         {
             string pick = open.Matches[open.Cursor];
-            // A ~ pick (2026-11-29, G19): the screen's say. In a message the set's attach is queued and the ~word goes; in a command a single
-            // favorite's quoted path takes its place.
-            if (open.Prefix == "~" && _line.FavoritePicked?.Invoke(pick, _text.Length > 0 && _text[0] == '/') is { } with)
-            {
-                (string written, int landed) = with.Length == 0
-                    ? (_text.ToString().Remove(open.Start, open.End - open.Start), open.Start)
-                    : MentionCompleter.Apply(_text.ToString(), open.Start, open.End, with, true);
-                _text.Clear().Append(written);
-                _cursor = landed;
-                _anchor = -1;
-                _dismissed = null;
-                CloseList();
-                Redraw();
-                return;
-            }
-
             // A folder ends in '/', or in '\' on /cwd's list of any drive's folders (2026-10-05).
             bool remain = !open.IsWordList && (pick.EndsWith('/') || pick.EndsWith('\\')) && _o.Mentions == MentionFolderAction.Remain;
             (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, open.Prefix + pick, !remain);

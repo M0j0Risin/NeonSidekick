@@ -258,7 +258,7 @@ public static class WebCommands
                 Favorites.FavoritesVerb.List => WebCommandVerdict.List,
                 Favorites.FavoritesVerb.Pane or Favorites.FavoritesVerb.Attach or Favorites.FavoritesVerb.Random => WebCommandVerdict.FavoritesSheet,
                 Favorites.FavoritesVerb.Clear => WebCommandVerdict.Run,   // 2026-11-29: its yes/no asked on the page and the PC (ConfirmAsync)
-                _ => Pane(word, Favorites.FavoritesCommand.Word + " " + Favorites.FavoritesCommand.ListWord),
+                _ => Pane(word, Favorites.FavoritesText.PageForms),   // review #82: every form the page runs
             },
             SlashCommand.Browser => BrowserCommand.Parse(args).Verb is BrowserVerb.Save or BrowserVerb.Unsave ? WebCommandVerdict.Run : Pane(word, "/browser save [<url> [<name>]]|unsave <n>"),
             SlashCommand.Camera => Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List ? WebCommandVerdict.List : Pane(word, "/camera list"),

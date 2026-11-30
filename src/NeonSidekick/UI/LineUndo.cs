@@ -97,11 +97,13 @@ internal sealed class LineUndo
     {
         ArgumentNullException.ThrowIfNull(before.Text);
         _redo.Clear();
-        bool joins = !_sealed && remembered is null && !startsRun && _undo.Count > 0 && _undo.Peek().Kind == kind && _undo.Peek().CursorAfter == before.Cursor
-            && kind switch
+        bool joins = !_sealed && remembered is null && !startsRun && _undo.Count > 0 && _undo.Peek().CursorAfter == before.Cursor
+            && (_undo.Peek().Kind, kind) switch
             {
-                StepKind.Typing or StepKind.DeletingBack or StepKind.DeletingForward => !(char.IsWhiteSpace(first) && !char.IsWhiteSpace(_lastChar) && _lastChar != '\0'),
-                StepKind.Paste => continues,
+                (StepKind.Paste, StepKind.Typing) => continues,   // a paste's short tail (review #27)
+                var (top, now) when top != now => false,
+                (_, StepKind.Typing or StepKind.DeletingBack or StepKind.DeletingForward) => !(char.IsWhiteSpace(first) && !char.IsWhiteSpace(_lastChar) && _lastChar != '\0'),
+                (_, StepKind.Paste) => continues,
                 _ => false,
             };
         _sealed = false;

@@ -393,8 +393,11 @@ public sealed record WebFavoritesView(IReadOnlyList<WebFavoriteCategoryView> Cat
 /// <summary>A category on the sheet: its name, note and count.</summary>
 public sealed record WebFavoriteCategoryView(string Name, string? Note, int Count);
 
-/// <summary>A favorite on the sheet: its key, name, categories, note, whether its file is gone, and its tile's address.</summary>
-public sealed record WebFavoriteItem(string Key, string Name, IReadOnlyList<string> Categories, string? Note, bool Missing, string Thumb, string Mid);
+/// <summary>
+/// A favorite on the sheet: its key, name, categories, note, whether its file is gone, and its tile's addresses (<see cref="Full"/>: the
+/// overlay's Open original, review #46, 2026-11-29).
+/// </summary>
+public sealed record WebFavoriteItem(string Key, string Name, IReadOnlyList<string> Categories, string? Note, bool Missing, string Thumb, string Mid, string Full);
 
 /// <summary>
 /// The picture the PC's own hand moved to (later on 2026-10-15, the user's ask): its file's key (<see cref="WebPictureKey"/>) and a sequence that

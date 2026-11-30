@@ -80,8 +80,18 @@ internal sealed partial class ChatScreen
         bool inFlightOnly = effective.LlmPreserveThinking && Assistant.InFlightOnlyWire(url);
         if (conversation)
         {
-            var budget = _session.Assistant?.PictureBudget ?? PictureBudget.Default;
-            messages = budget.Apply(_session.History.Messages).Messages;
+            // Review #94 (2026-11-29): the budget from the settings now (the assistant's is the last turn's), less the pin's share, and the pin put
+            // in as the request carries it (Assistant.WithPinned's place).
+            var budget = new PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes, _session.Assistant?.PictureBudget.DocumentsAsText ?? false);
+            var pin = PinnedPartsQuiet().Parts;
+            if (pin is not null)
+            {
+                var (pinPictures, pinBytes) = PictureBudget.Measure([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, [.. pin])], budget.DocumentsAsText);
+                budget = budget.Less(pinPictures, pinBytes);
+            }
+
+            var kept = budget.Apply(_session.History.Messages).Messages.ToList();
+            messages = pin is null ? kept : Assistant.PutPinned(kept, pin, newest: _session.Assistant?.PinnedOnce ?? false);
             thinkingFrom = effective.LlmPreserveThinking && !Assistant.InFlightOnlyWire(url) ? 0 : messages.Count;
             historyTokens = ConversationCompactor.Estimate(messages, thinkingFrom).Total;
         }

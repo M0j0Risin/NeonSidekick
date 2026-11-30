@@ -34,6 +34,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
 
     public void Dispose()
     {
+        PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a mark's fingerprint fill may still be writing in the folder
         PictureMenu.FavoritesProfile = _savedProfile;
         PictureMenu.Reported = _savedReported;
         _cache.Dispose();
@@ -116,6 +117,31 @@ public sealed class PictureFavoritesWindowTests : IDisposable
         Assert.Equal(@"D:\p\b.png", state.PressDelete(30));
     }
 
+    /// <summary>Review #32: while the favorites can't be read, a Del is refused on any picture, with the unsure hint; review #16: a reset drops it.</summary>
+    [Fact]
+    public void TheWindows_RefuseADel_WhileUnsure_AndAResetDropsIt()
+    {
+        var viewer = new ViewerState { Protects = _ => FavoriteGuard.Unsure };
+        viewer.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        Assert.Null(viewer.PressDelete(0));
+        Assert.Null(viewer.PressDelete(10));
+        Assert.True(viewer.DeleteRefused);
+        Assert.True(viewer.DeleteRefusedUnsure);
+        Assert.EndsWith(FavoritesText.DeleteUnsure, viewer.Title());
+        viewer.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        Assert.False(viewer.DeleteRefused);
+
+        var thumbs = new ThumbsState { Protects = _ => FavoriteGuard.Unsure };
+        thumbs.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        thumbs.SelectIndex(0);
+        Assert.Null(thumbs.PressDelete(0));
+        Assert.True(thumbs.DeleteRefusedUnsure);
+        Assert.EndsWith(FavoritesText.DeleteUnsure, thumbs.Title());
+        thumbs.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        thumbs.SelectIndex(0);
+        Assert.False(thumbs.DeleteRefused);
+    }
+
     [Fact]
     public void ACaption_WearsAStar_OnAFavorite()
     {
@@ -136,7 +162,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     [Fact]
     public void TheMenu_ChecksAFavorite_AndItsCategories_BeforeDelete()
     {
-        var mark = new FavoriteMark(true, true, [("pets", true), ("art", false)]);
+        var mark = new FavoriteMark(true, false, true, [("pets", true), ("art", false)]);
         var rows = PictureMenu.Build(thumbs: false, @"D:\p\a.png", "beside the original", favorite: mark);
 
         int star = rows.ToList().FindIndex(r => r.Label == FavoritesText.MenuFavorite);
@@ -155,19 +181,26 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     [Fact]
     public void NoCategories_TooMany_AndATemporaryCopy_AreGreyed()
     {
-        var none = PictureMenu.FavoriteRows(new FavoriteMark(false, true, []));
+        var none = PictureMenu.FavoriteRows(new FavoriteMark(false, false, true, []));
         Assert.Equal(FavoritesText.MenuNoCategories, Assert.Single(none[1].Children!).Label);
         Assert.False(none[1].Children![0].Enabled);
 
-        var many = PictureMenu.FavoriteRows(new FavoriteMark(false, true, Enumerable.Range(0, 25).Select(i => ("c" + i, false)).ToList()));
+        var many = PictureMenu.FavoriteRows(new FavoriteMark(false, false, true, Enumerable.Range(0, 25).Select(i => ("c" + i, false)).ToList()));
         Assert.Equal(FavoritesText.MenuMaxCategories + 1, many[1].Children!.Count);
         Assert.Equal(FavoritesText.MenuMoreCategories(5), many[1].Children![^1].Label);
         Assert.False(many[1].Children![^1].Enabled);
 
-        var temporary = PictureMenu.FavoriteRows(new FavoriteMark(false, false, [("pets", false)]));
+        var temporary = PictureMenu.FavoriteRows(new FavoriteMark(false, true, true, [("pets", false)]));
         Assert.Equal(FavoritesText.MenuTemporary, temporary[0].Label);
         Assert.False(temporary[0].Enabled);
         Assert.False(temporary[1].Children![0].Enabled);
+
+        // #53: a store that can't be written says so (not "save the picture first"), and a favorite's mark still shows.
+        var unwritable = PictureMenu.FavoriteRows(new FavoriteMark(true, false, false, [("pets", true)]));
+        Assert.Equal(FavoritesText.MenuUnwritable, unwritable[0].Label);
+        Assert.False(unwritable[0].Enabled);
+        Assert.True(unwritable[0].Checked);
+        Assert.False(unwritable[1].Children![0].Enabled);
     }
 
     [Fact]
@@ -192,6 +225,31 @@ public sealed class PictureFavoritesWindowTests : IDisposable
         Assert.True(PictureMenu.RunFileAction(cat, PictureCommand.ToggleFavorite));
         Assert.False(PictureMenu.IsFavorite(cat));
         Assert.Equal([FavoritesText.Marked("cat.png"), FavoritesText.Unmarked("cat.png")], _reported.Select(r => r.Line));
+    }
+
+    [Fact]
+    public async Task AMarkInAPrivateConversation_SaysItOutlivesIt()
+    {
+        // Review #88 (2026-11-29): the windows' marks and tags say so as the chat's do; an unmark or untag doesn't.
+        string cat = Picture("cat.png");
+        new PictureFavorites(_profile).AddCategory("pets");
+        var saved = PictureMenu.IsPrivate;
+        PictureMenu.IsPrivate = () => true;
+        try
+        {
+            PictureMenu.ToggleFavorite(cat);
+            PictureMenu.ToggleFavorite(cat);
+            PictureMenu.ToggleCategory(cat, "pets");
+        }
+        finally
+        {
+            PictureMenu.IsPrivate = saved;
+        }
+
+        await new PictureFavorites(_profile).FillLater().WaitAsync(TimeSpan.FromSeconds(20));   // the marks' fill done before the folder goes
+        Assert.Equal(
+            [FavoritesText.Marked("cat.png") + " " + FavoritesText.PrivateMarkNote, FavoritesText.Unmarked("cat.png"), FavoritesText.Tagged("cat.png", "pets") + " " + FavoritesText.PrivateMarkNote],
+            _reported.Select(r => r.Line));
     }
 
     [Fact]

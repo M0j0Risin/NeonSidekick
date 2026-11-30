@@ -29,7 +29,7 @@ public static class ThumbsWindow
     /// The picture the user's own hand selected — a click, the keys, an edit's result — told to the app (<c>Program</c>: the chat, which
     /// moves the viewer and the strip). Never a <see cref="Follow"/>. Called on the window's thread with the full path; it must not block.
     /// </summary>
-    public static Action<string>? Picked { get; set; }
+    public static Action<string, FavoriteSetOpen?>? Picked { get; set; }   // the set when one is shown (review #35)
 
     /// <summary>Where the window was when it last closed (<see cref="PictureWindow.Position"/>'s twin; the profile's <c>ThumbsWindowLeft</c> / <c>ThumbsWindowTop</c>).</summary>
     public static Func<(int X, int Y)?>? Position { get; set; }
@@ -141,6 +141,25 @@ public static class ThumbsWindow
         }
     }
 
+    /// <summary>A category renamed (<paramref name="to"/>) or deleted (null) in the pane (review #41): an open browser showing set <paramref name="from"/> follows it.</summary>
+    public static void SetRenamed(string from, string? to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        if (OperatingSystem.IsMacOS())
+        {
+            MacThumbsWindows.SetRenamed(from, to);
+            return;
+        }
+
+        lock (s_gate)
+        {
+            if (s_open is { Alive: true } open)
+            {
+                open.SetRenamed(from, to);
+            }
+        }
+    }
+
     /// <summary>The open window closed and waited for briefly. True when one was open.</summary>
     public static bool Close()
     {
@@ -203,6 +222,7 @@ internal sealed unsafe class ThumbsWindowThread
     private const uint EditedMessage = WmApp + 5;
     private const uint MenuChosenMessage = WmApp + 6;
     private const uint FavoritesMessage = WmApp + 7;
+    private const uint PostedMessage = WmApp + 10;   // actions posted to the thread (review #65's relist, #41's rename)
     private const uint ProbeMessage = WmApp + 9;
     private static readonly IntPtr ProbeAnswer = new(0x7B5);
     private static readonly IntPtr DebounceTimer = new(1);
@@ -222,7 +242,7 @@ internal sealed unsafe class ThumbsWindowThread
     private static IntPtr s_className;
     private static ushort s_atom;
 
-    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite };
+    private readonly ThumbsState _state = new() { IsFavorite = PictureMenu.IsFavorite, Protects = PictureMenu.Protects };
     private readonly ThumbCache _cache = new(ThumbCache.DefaultBudget);
     private readonly ConcurrentQueue<Change> _changes = new();
     private readonly ConcurrentQueue<Decoded> _decoded = new();
@@ -238,6 +258,8 @@ internal sealed unsafe class ThumbsWindowThread
     private readonly string? _startSelect;
     private readonly FavoriteSetOpen? _startSet;
     private FavoriteSetOpen? _pendingSet;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _posted = new();
+    private SetRelist? _relist;
     private string? _setCategory;   // the shown set's category while _state.IsSet (null: every favorite)
     private ContextMenuWindow? _menu;
     private string? _menuPath;
@@ -316,9 +338,32 @@ internal sealed unsafe class ThumbsWindowThread
         {
             _pendingFolder = folder;
             _pendingSelect = select;
+            _pendingSet = null;   // review #5: a folder asked after a set wins
         }
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    /// <summary>A category renamed or deleted (<see cref="ThumbsWindow.SetRenamed"/>): the set shown follows it; false when the window is gone.</summary>
+    public bool SetRenamed(string from, string? to) => Post(() =>
+    {
+        if (_state.IsSet && _setCategory is { } shown && string.Equals(shown, from, StringComparison.OrdinalIgnoreCase))
+        {
+            _setCategory = to;
+            RelistSet();
+        }
+    });
+
+    // An action run on the window's thread; false when the window is gone.
+    private bool Post(Action action)
+    {
+        if (!_alive)
+        {
+            return false;
+        }
+
+        _posted.Enqueue(action);
+        return PostMessageW(_hwnd, PostedMessage, IntPtr.Zero, IntPtr.Zero);
     }
 
     /// <summary>Points the window at a favorites set and brings it forward (<see cref="ThumbsWindow.OpenSet"/>); false when the window is gone.</summary>
@@ -861,6 +906,13 @@ internal sealed unsafe class ThumbsWindowThread
                 return IntPtr.Zero;
             }
 
+            case PostedMessage:
+                while (_posted.TryDequeue(out var posted))
+                {
+                    posted();
+                }
+
+                return IntPtr.Zero;
             case FavoritesMessage:
                 // The title's ★ and the captions' (2026-11-29); a set shown is listed again, the selection kept when it stays.
                 if (_state.IsSet)
@@ -1123,12 +1175,19 @@ internal sealed unsafe class ThumbsWindowThread
         }
     }
 
-    // The picture viewer on the picture and in front (a double-click, Enter, Open in the viewer).
-    private static void OpenAt(string path)
+    // The picture viewer on the picture and in front (a double-click, Enter, Open in the viewer): on the set when one is shown (review #35).
+    private void OpenAt(string path)
     {
         try
         {
-            PictureWindow.OpenAt(path);
+            if (_state.IsSet)
+            {
+                PictureWindow.OpenSet(new FavoriteSetOpen(_setCategory, Select: path));
+            }
+            else
+            {
+                PictureWindow.OpenAt(path);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or ArgumentException)
         {
@@ -1146,7 +1205,7 @@ internal sealed unsafe class ThumbsWindowThread
 
         try
         {
-            picked(path);
+            picked(path, _state.IsSet ? new FavoriteSetOpen(_setCategory, Select: path) : null);
         }
         catch (Exception ex)
         {
@@ -1210,7 +1269,10 @@ internal sealed unsafe class ThumbsWindowThread
     }
 
     // A favorites set listed (2026-11-29, phase 4b): no watcher (the old one's events and reads dropped by generation), the set's order.
-    private void ShowSet(string? category, string? select)
+    private void ShowSet(string? category, string? select) => ShowListed(category, PictureMenu.SetNow(category), select);
+
+    // A set read (by ShowSet, or by the relist on the pool) listed.
+    private void ShowListed(string? category, (string Label, IReadOnlyList<string> Paths)? found, string? select)
     {
         _watcher?.Dispose();
         _watcher = null;
@@ -1222,7 +1284,6 @@ internal sealed unsafe class ThumbsWindowThread
         _versions.Clear();
         _touched.Clear();
         _stale.Clear();
-        var found = PictureMenu.SetNow(category);
         string label = found?.Label ?? Favorites.FavoritesText.SetLabel(category);
         var paths = found?.Paths ?? [];
         _state.ResetOrdered(label, paths.Select(p => new ThumbEntry(p, default)), select, Favorites.PictureFavorites.Key);
@@ -1232,17 +1293,33 @@ internal sealed unsafe class ThumbsWindowThread
         Refresh();
     }
 
-    // The set read again after a change: listed again only when its pictures moved, the selection kept when it stays.
-    private void RelistSet()
-    {
-        var paths = PictureMenu.SetNow(_setCategory)?.Paths ?? [];
-        if (paths.SequenceEqual(_state.Entries.Select(e => e.Path), StringComparer.Ordinal))
-        {
-            return;
-        }
+    // The set read again after a change, on the pool (review #65): listed again only when its pictures or label moved; the selection kept when
+    // it stays, else its neighbor (#62); a failed read keeps the list shown (#41).
+    private void RelistSet() =>
+        (_relist ??= new SetRelist(Post)).Request(_generation, _setCategory,
+            (generation, category) => _state.IsSet && generation == _generation && string.Equals(category, _setCategory, StringComparison.OrdinalIgnoreCase),
+            found =>
+            {
+                if (found is not { } set)
+                {
+                    return;
+                }
 
-        ShowSet(_setCategory, _state.SelectedPath);
-    }
+                var shown = _state.Entries.Select(e => e.Path).ToList();
+                if (set.Label == _state.Folder && set.Paths.SequenceEqual(shown, StringComparer.Ordinal))
+                {
+                    return;
+                }
+
+                ShowListed(_setCategory, set, ViewerState.NeighborIn(shown, _state.SelectedPath, set.Paths, Favorites.PictureFavorites.Key));
+            },
+            () =>
+            {
+                if (_state.IsSet)
+                {
+                    RelistSet();
+                }
+            });
 
     private bool InSet(string path)
     {

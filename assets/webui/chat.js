@@ -767,7 +767,7 @@ function drawFavorites() {
 
 // The overlay over the sheet's set: its own list, which no transcript refresh replaces (fromSheet).
 function openFavoriteOverlay(at) {
-  const list = favoritesSet().filter(i => !i.missing).map((i, n) => ({ id: -1 - n, name: i.name, mid: i.mid, full: i.mid, key: i.key, favoriteKey: i.key, markable: true }));
+  const list = favoritesSet().filter(i => !i.missing).map((i, n) => ({ id: -1 - n, name: i.name, mid: i.mid, full: i.full, key: i.key, favoriteKey: i.key, markable: true }));
   const pick = favoritesSet()[at];
   const id = list.findIndex(p => p.key === pick.key);
   if (id < 0) return;

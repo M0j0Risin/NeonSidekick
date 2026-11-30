@@ -26,6 +26,7 @@ public sealed class PictureFavoritesTests : IDisposable
 
     public void Dispose()
     {
+        PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a mark's fingerprint fill may still be writing in the folder
         _cache.Dispose();
         Junction.DeleteTree(_dir);
     }
@@ -231,9 +232,13 @@ public sealed class PictureFavoritesTests : IDisposable
         store.Add(gone, null, out _);
         File.Delete(gone);
 
-        Assert.Equal(FavoriteOutcome.Done, store.RemoveMissing(p => !File.Exists(p), out int removed));
+        var goneIds = store.Snapshot().Items.Where(i => !File.Exists(i.FullPath)).Select(i => i.Id).ToHashSet();
+
+        Assert.Equal(FavoriteOutcome.Done, store.RemoveMissing(goneIds, out int removed));
         Assert.Equal(1, removed);
         Assert.Equal(kept, Assert.Single(store.Snapshot().Items).FullPath);
+        Assert.Equal(FavoriteOutcome.Unchanged, store.RemoveMissing(goneIds, out removed));   // by id: gone already
+        Assert.Equal(0, removed);
     }
 
     [Fact]
@@ -284,16 +289,248 @@ public sealed class PictureFavoritesTests : IDisposable
     }
 
     [Fact]
-    public void ABrokenFile_IsMovedAside_AtTheNextSave()
+    public void ABrokenFile_RefusesChanges_AndIsLeftAlone()
     {
+        // 2026-11-29, review #59: a hand edit gone wrong is never moved aside behind an empty list; the user fixes it.
         var store = Store();
         Directory.CreateDirectory(Path.GetDirectoryName(store.FilePath)!);
         File.WriteAllText(store.FilePath, "{ not json");
 
-        Assert.Empty(store.Snapshot().Items);
+        var snapshot = store.Snapshot();
+        Assert.Empty(snapshot.Items);
+        Assert.False(snapshot.Sure);
+        Assert.False(snapshot.Writable);
+        Assert.Equal(FavoriteOutcome.Broken, store.AddCategory("pets"));
+        Assert.Equal(FavoriteOutcome.Broken, store.Toggle(Picture("cat.png"), out _));
+        Assert.False(File.Exists(store.FilePath + ".bad"));
+        Assert.Equal("{ not json", File.ReadAllText(store.FilePath));
+        Assert.Equal(FavoritesText.BrokenError, FavoritesText.Refusal(FavoriteOutcome.Broken, ""));
+    }
+
+    /// <summary>Review #58: an unreadable file (held by another program) isn't cached, so the favorites come back once it is free.</summary>
+    [Fact]
+    public void AnUnreadableFile_IsNotCached()
+    {
+        var store = Store();
+        string cat = Picture("cat.png");
+        store.Add(cat, null, out _);
+
+        using (new FileStream(store.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var locked = store.Snapshot();
+            Assert.Empty(locked.Items);
+            Assert.False(locked.Sure);
+            Assert.True(locked.Protects(Picture("other.png")));
+            Assert.Equal(FavoriteGuard.Unsure, locked.Guard(cat));
+        }
+
+        var free = store.Snapshot();
+        Assert.True(free.Sure);
+        Assert.True(free.IsFavorite(cat));
+        Assert.Equal(FavoriteGuard.None, free.Guard(Picture("other.png")));
+    }
+
+    /// <summary>Review #8: a repoint onto a file that is a favorite already folds the old entry into it: categories merged, old id out of the orders.</summary>
+    [Fact]
+    public void Repoint_OntoAFavorite_FoldsTheOldEntryIn()
+    {
+        var store = Store();
+        store.AddCategory("pets");
+        store.AddCategory("best");
+        string from = Picture("a.png");
+        string to = Picture("b.png");
+        store.Add(from, "pets", out var old);
+        store.SetNote(old!.Id, "the old note");
+        store.Add(to, "best", out var target);
+
+        Assert.Equal(FavoriteOutcome.Done, store.Repoint(from, to));
+
+        var snapshot = store.Snapshot();
+        var kept = Assert.Single(snapshot.Items);
+        Assert.Equal(target!.Id, kept.Id);
+        Assert.Equal(["pets", "best"], snapshot.CategoriesOf(to));
+        Assert.Equal("the old note", kept.Favorite.Note);
+        Assert.Null(kept.Favorite.Fingerprint);
+        Assert.Equal([to], snapshot.Set("pets")!.Select(i => i.FullPath));
+        Assert.Equal(FavoriteOutcome.Unchanged, store.Repoint(to, to));
+    }
+
+    /// <summary>Review #103: tagging one more keeps a hand-tagged, never-ordered picture's place by date ahead of it.</summary>
+    [Fact]
+    public void Tagging_KeepsAnUnorderedPicturesPlace()
+    {
+        var time = new ManualTimeProvider();
+        var store = Store(time);
+        store.AddCategory("pets");
+        string a = Picture("a.png");
+        string b = Picture("b.png");
+        store.Add(a, null, out _);
+        time.Advance(TimeSpan.FromMinutes(1));
+        store.Add(b, null, out _);
+        // A hand edit tags a without ordering it.
+        string json = File.ReadAllText(store.FilePath);
+        var file = System.Text.Json.JsonSerializer.Deserialize(json, FavoritesJsonContext.Default.PictureFavoritesFile)!;
+        file.Favorites[0] = file.Favorites[0] with { Categories = ["pets"] };
+        File.WriteAllText(store.FilePath, System.Text.Json.JsonSerializer.Serialize(file, FavoritesJsonContext.Default.PictureFavoritesFile));
+        File.SetLastWriteTimeUtc(store.FilePath, DateTime.UtcNow.AddMinutes(1));
+
+        Assert.Equal(FavoriteOutcome.Done, store.SetCategory(b, "pets", on: true));
+
+        Assert.Equal([a, b], store.Snapshot().Set("pets")!.Select(i => i.FullPath));
+    }
+
+    /// <summary>Review #19: a relative entry and a full spelling of the same file under the profile are one favorite.</summary>
+    [Fact]
+    public void ARelativeAndAFullSpelling_OfOneFile_Merge()
+    {
+        var store = Store();
+        string inside = Picture("cat.png", Path.Combine(_profile, "images"));
+        store.Add(inside, null, out _);
+        string json = File.ReadAllText(store.FilePath);
+        var file = System.Text.Json.JsonSerializer.Deserialize(json, FavoritesJsonContext.Default.PictureFavoritesFile)!;
+        file.Favorites.Add(new PictureFavorite("second", inside.ToUpperInvariant(), [], DateTimeOffset.UnixEpoch));
+        File.WriteAllText(store.FilePath, System.Text.Json.JsonSerializer.Serialize(file, FavoritesJsonContext.Default.PictureFavoritesFile));
+        File.SetLastWriteTimeUtc(store.FilePath, DateTime.UtcNow.AddMinutes(1));
+
+        using (CaseRule.Override(_ => false))
+        {
+            Assert.Single(store.Snapshot().Items);
+        }
+    }
+
+    /// <summary>Review #3: one save and one Changed for a batch of fingerprints, not one per picture.</summary>
+    [Fact]
+    public void FillFingerprints_SavesOnce_ForABatch()
+    {
+        var store = Store();
+        for (int i = 0; i < 3; i++)
+        {
+            store.Add(Picture($"p{i}.png"), null, out _);
+        }
+
+        int changes = 0;
+        void Count(string path)
+        {
+            if (path == store.FilePath)
+            {
+                Interlocked.Increment(ref changes);
+            }
+        }
+
+        PictureFavorites.Changed += Count;
+        try
+        {
+            Assert.Equal(3, store.FillFingerprints(CancellationToken.None));
+        }
+        finally
+        {
+            PictureFavorites.Changed -= Count;
+        }
+
+        Assert.Equal(1, changes);
+        Assert.All(store.Snapshot().Items, i => Assert.NotNull(i.Favorite.Fingerprint));
+    }
+
+    /// <summary>
+    /// Review #3: a FillLater while one runs starts no second task, but the first goes round again, so a favorite marked meanwhile is filled.
+    /// The running fill is held in its snapshot's build (its second case-rule probe; the first is the load's).
+    /// </summary>
+    [Fact]
+    public async Task FillLater_WhileOneRuns_GoesRoundAgain()
+    {
+        var store = Store();
+        string first = Picture("first.png");
+        store.Add(first, null, out _);
+        int main = Environment.CurrentManagedThreadId;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var calls = new ThreadLocal<int>();
+        Task running;
+        using (CaseRule.Override(_ =>
+        {
+            if (Environment.CurrentManagedThreadId != main && ++calls.Value == 2 && !release.IsSet)
+            {
+                held.Set();
+                release.Wait(TimeSpan.FromSeconds(20));
+            }
+
+            return false;
+        }))
+        {
+            running = store.FillLater();
+            Assert.True(held.Wait(TimeSpan.FromSeconds(20)));
+            string second = Picture("second.png");
+            store.Add(second, null, out _);
+            Assert.Same(running, store.FillLater());   // no second task: the one running, which goes round again
+            release.Set();
+            await running.WaitAsync(TimeSpan.FromSeconds(20));
+        }
+
+        Assert.All(store.Snapshot().Items, i => Assert.NotNull(i.Favorite.Fingerprint));
+        Assert.Equal(2, store.Snapshot().Count);
+        calls.Dispose();
+    }
+
+    /// <summary>Review #93: a snapshot's build (its case-rule probes) doesn't hold the store's lock, so a mark meanwhile isn't held up.</summary>
+    [Fact]
+    public async Task ASlowSnapshotBuild_DoesNotHoldUpAMark()
+    {
+        var store = Store();
+        store.Add(Picture("cat.png"), null, out _);
+        int reader = -1;
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var calls = new ThreadLocal<int>();
+        using (CaseRule.Override(_ =>
+        {
+            if (Environment.CurrentManagedThreadId == Volatile.Read(ref reader) && ++calls.Value == 2 && !release.IsSet)
+            {
+                held.Set();
+                release.Wait(TimeSpan.FromSeconds(20));
+            }
+
+            return false;
+        }))
+        {
+            var reading = Task.Run(() =>
+            {
+                Volatile.Write(ref reader, Environment.CurrentManagedThreadId);
+                return store.Snapshot();
+            });
+            Assert.True(held.Wait(TimeSpan.FromSeconds(20)));
+            var marking = Task.Run(() => store.Toggle(Picture("dog.png"), out _));
+            bool done = await Task.WhenAny(marking, Task.Delay(TimeSpan.FromSeconds(10))) == marking;
+            release.Set();
+            await reading.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.True(done);
+            Assert.Equal(FavoriteOutcome.Done, await marking);
+        }
+
+        calls.Dispose();
+    }
+
+    /// <summary>Review #43: a new category name may not hold a slash, a backslash or a quote; one already in the file stays.</summary>
+    [Theory]
+    [InlineData("cats/dogs")]
+    [InlineData("a\\b")]
+    [InlineData("say \"hi\"")]
+    public void NameRefusal_RefusesSlashesAndQuotes(string name)
+    {
+        Assert.Equal(FavoriteOutcome.BadName, PictureFavorites.NameRefusal(name));
+        var store = Store();
+        Assert.Equal(FavoriteOutcome.BadName, store.AddCategory(name));
         Assert.Equal(FavoriteOutcome.Done, store.AddCategory("pets"));
-        Assert.True(File.Exists(store.FilePath + ".bad"));
-        Assert.Equal(["pets"], store.Snapshot().Categories.Select(c => c.Name));
+        Assert.Equal(FavoriteOutcome.BadName, store.RenameCategory("pets", name));
+    }
+
+    [Fact]
+    public void AnOldNameWithASlash_IsKept()
+    {
+        var store = Store();
+        Directory.CreateDirectory(Path.GetDirectoryName(store.FilePath)!);
+        File.WriteAllText(store.FilePath, "{\"version\": 1, \"categories\": [{\"name\": \"cats/dogs\"}], \"favorites\": []}");
+
+        Assert.Equal(["cats/dogs"], store.Snapshot().Categories.Select(c => c.Name));
     }
 
     /// <summary>A hand edit is seen at the next read (the file's stamp), its bad entries dropped and its tags spelled as their category.</summary>

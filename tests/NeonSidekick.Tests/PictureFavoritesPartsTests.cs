@@ -36,6 +36,7 @@ public sealed class PictureFavoritesPartsTests : IDisposable
 
     public void Dispose()
     {
+        PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a mark's fingerprint fill may still be writing in the folder
         _cache.Dispose();
         Junction.DeleteTree(_dir);
     }
@@ -124,6 +125,87 @@ public sealed class PictureFavoritesPartsTests : IDisposable
 
         Assert.Contains(FavoritesCommand.Headless(store.Snapshot(), "list"), l => l.Contains("a.png", StringComparison.Ordinal));
         Assert.Equal(["Error: " + FavoritesText.NeedsScreen], FavoritesCommand.Headless(store.Snapshot(), "attach"));
+    }
+
+    [Fact]
+    public void PrintedCategories_ListsTheCategories_NotTheFavorites()
+    {
+        // Review #36 (2026-11-29): with the pane off, /favorites categories printed the favorites.
+        var store = new PictureFavorites(_profile);
+        Assert.Equal([FavoritesText.NoCategoriesYet], FavoritesCommand.PrintedCategories(store.Snapshot()));
+
+        store.AddCategory("pets");
+        store.AddCategory("art");
+        store.Add(Picture("a.png"), "pets", out _);
+        var lines = FavoritesCommand.PrintedCategories(store.Snapshot());
+
+        Assert.Equal(FavoritesText.CategoriesHeading(2), lines[0]);
+        Assert.Equal("  " + FavoritesText.CategoryRow("pets", 1, null), lines[1]);
+        Assert.Equal("  " + FavoritesText.CategoryRow("art", 0, null), lines[2]);
+        Assert.DoesNotContain(lines, l => l.Contains("a.png", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Complete_OffersCategories_AfterAPath_AndInsideAQuotedFirstWord()
+    {
+        // Review #55 (2026-11-29): add's second word and a quoted first word holding a space get the categories.
+        IReadOnlyList<string> Categories() => ["my pets", "art"];
+
+        Assert.Equal(["add a.png \"my pets\""], FavoritesCommand.Complete("add a.png \"m", Categories).Select(i => i.Text));
+        Assert.Equal(["add \"my pets\""], FavoritesCommand.Complete("add \"my p", Categories).Select(i => i.Text));
+        Assert.Equal(["add \"my cat.png\" art"], FavoritesCommand.Complete("add \"my cat.png\" a", Categories).Select(i => i.Text));
+        Assert.Contains("add last", FavoritesCommand.Complete("add l", Categories).Select(i => i.Text));
+        Assert.Empty(FavoritesCommand.Complete("add a.png art x", Categories));   // a third word
+    }
+
+    [Fact]
+    public void Complete_OffersAll_ForPin_AndTheUsageNamesPinAndClearAll()
+    {
+        // Review #57 (2026-11-29): Parse has always read "pin all"; the completion and the usage line now say so.
+        Assert.Contains("pin all", FavoritesCommand.Complete("pin ", () => ["pets"]).Select(i => i.Text));
+        Assert.Contains("pin all|<category>", FavoritesText.Usage, StringComparison.Ordinal);
+        Assert.Contains("clear all|<category>", FavoritesText.Usage, StringComparison.Ordinal);
+        Assert.Equal(FavoritesVerb.Pin, FavoritesCommand.Parse("pin all").Verb);
+    }
+
+    [Fact]
+    public void ThePagesKey_FoldsByTheFoldersCaseRule()
+    {
+        // Review #48 (2026-11-29): the page's key folds a path as the favorites match it, so a favorite and its picture share one key.
+        string upper = Path.Combine(_pictures, "CAT.png");
+        string lower = Path.Combine(_pictures, "cat.png");
+        using (CaseRule.Override(_ => false))
+        {
+            Assert.Equal(WebPictureKey.Of(upper), WebPictureKey.Of(lower));
+        }
+
+        using (CaseRule.Override(_ => true))
+        {
+            Assert.NotEqual(WebPictureKey.Of(upper), WebPictureKey.Of(lower));
+        }
+    }
+
+    [Fact]
+    public void ThePagesCompletion_OffersOnlyItsForms_AndItsHintNamesThem()
+    {
+        // Review #81 and #82 (2026-11-29): the page runs list, attach, random and clear; the others go to the PC.
+        var words = FavoritesCommand.Complete("", () => ["pets"], FavoritesCommand.PageWords).Select(i => i.Text).ToList();
+        Assert.Equal(["attach", "list", "random", "clear"], words);
+        Assert.Empty(FavoritesCommand.Complete("view ", () => ["pets"], FavoritesCommand.PageWords));
+        Assert.Contains("attach pets", FavoritesCommand.Complete("attach ", () => ["pets"], FavoritesCommand.PageWords).Select(i => i.Text));
+        foreach (string word in FavoritesCommand.PageWords)
+        {
+            Assert.Contains(word, FavoritesText.PageForms, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TheAttachHeading_StartsWithTheStar()
+    {
+        // Review #95 (2026-11-29): a category named like a command ("/new") never makes the line a command.
+        Assert.Equal(FavoritesText.Star + " /new:", FavoritesText.AttachHeading("/new", null));
+        Assert.Equal(FavoritesText.Star + " pets (cute):", FavoritesText.AttachHeading("pets", "cute"));
+        Assert.Null(FavoritesText.AttachHeading(null, "x"));
     }
 
     // ── Clear (2026-11-29) ──
@@ -266,32 +348,15 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     public void UnderAReply_TheFormsAreClassed(string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Favorites, args));
 
-    // ── The ~ completion (G19) ──
+    // ── No ~ list (2026-11-29, the user's call: it collided with "about ~20" and ~/paths) ──
 
     [Fact]
-    public void Tilde_RoutesOnlyWhileItsListIsOn()
+    public void Tilde_OpensNoList_WithEveryListOn()
     {
-        var on = new CompletionLists(false, false, false, false, false, false, false, false, Tilde: true);
-        var off = on with { Tilde = false };
+        var all = new CompletionLists(true, true, true, true, true, true, true, true);
 
-        var route = CompletionQuery.Route("look at ~pe", 11, on, null);
-        Assert.NotNull(route);
-        Assert.Equal(('~', "pe", 8), (route!.Trigger, route.Query, route.Start));
-        Assert.Null(CompletionQuery.Route("look at ~pe", 11, off, null));
-    }
-
-    [Fact]
-    public void Tilde_FetchesTheFavoritesList()
-    {
-        var sources = new CompletionSources(() => [], (_, _) => new ArgumentList([]), () => [], () => [], () => [], () => [], () => [],
-            _ => new MentionResult(FileOutcome.Ok, [], false), () => [new CompletionItem("pets", "2 pictures"), new CompletionItem("pets/biscuit.png", "")]);
-        var route = new CompletionRoute(CompletionKind.Mention, 0, 3, "pe", Trigger: '~');
-
-        var answer = CompletionQuery.Fetch(route, sources);
-
-        Assert.NotNull(answer);
-        Assert.Equal(["pets", "pets/biscuit.png"], answer!.Matches);
-        Assert.Equal("~", answer.Prefix);
+        Assert.Null(CompletionQuery.Route("look at ~pe", 11, all, null));
+        Assert.Null(CompletionQuery.Route("about ~20", 9, all, null));
     }
 
     // ── The suggestions' answer (Y1) ──
@@ -314,6 +379,22 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     }
 
     [Fact]
+    public void SuggestRead_SkipsABadNumber_KeepsTheRest()
+    {
+        // Review #23 (2026-11-29): a string or null number threw and failed the whole run; a numeric string is read, the rest skipped.
+        var read = SuggestCategoriesTool.Read(Answer("""
+            [ { "number": "2", "categories": ["beach"] },
+              { "number": null, "categories": ["x"] },
+              { "number": "two", "categories": ["y"] },
+              { "number": 1.5, "categories": ["z"] },
+              { "number": 1, "categories": ["pets"] } ]
+            """), 2, []);
+
+        Assert.Equal([1, 2], read.Keys.Order());
+        Assert.Equal(["beach"], read[2]);
+    }
+
+    [Fact]
     public void SuggestRead_IsEmptyForNoCall()
     {
         Assert.Empty(SuggestCategoriesTool.Read(null, 3, []));
@@ -327,7 +408,7 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     [Fact]
     public void FitNote_SaysAllFit_UnderTheLimits()
     {
-        string note = ChatScreen.FitNote("pets", [], [Fake(3000), Fake(3000)], 20, 24);
+        string note = ChatScreen.FitNote("pets", [], [Fake(3000), Fake(3000)], new PictureBudget(20, 24), 20, 24);
 
         Assert.Equal(FavoritesText.FitNote("pets", 2, PictureBudget.FormatMegabytes(8000), 0, 20, 24), note);
         Assert.Contains("all fit", note, StringComparison.Ordinal);
@@ -338,11 +419,39 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     {
         var older = new ChatMessage(ChatRole.User, [new DataContent(new byte[30], "image/jpeg"), new DataContent(new byte[30], "image/jpeg"), new DataContent(new byte[30], "image/jpeg")]);
 
-        string note = ChatScreen.FitNote(null, [older], [Fake(30), Fake(30)], 4, 0);
+        string note = ChatScreen.FitNote(null, [older], [Fake(30), Fake(30)], new PictureBudget(4, 0), 4, 0);
 
         // five over four: half (two) kept, the new message's untouched, so all three older ones go
         Assert.Equal(FavoritesText.FitNote(null, 2, PictureBudget.FormatMegabytes(80), 3, 4, 0), note);
         Assert.Contains("no limit", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FitNote_WithAPin_TrimsByWhatThePinLeaves_AndSaysItsShare()
+    {
+        // Review #80 (2026-11-29): six allowed, a pin of two: four for the rest, so the five (three older, two new) lose older ones; the limits named are
+        // the settings' own, with the pin's share after them.
+        var older = new ChatMessage(ChatRole.User, [new DataContent(new byte[30], "image/jpeg"), new DataContent(new byte[30], "image/jpeg"), new DataContent(new byte[30], "image/jpeg")]);
+
+        string free = ChatScreen.FitNote(null, [older], [Fake(30), Fake(30)], new PictureBudget(6, 0), 6, 0);
+        string pinned = ChatScreen.FitNote(null, [older], [Fake(30), Fake(30)], new PictureBudget(6, 0).Less(2, 60), 6, 0, pinnedPictures: 2);
+
+        Assert.Contains("all fit", free, StringComparison.Ordinal);
+        Assert.DoesNotContain("all fit", pinned, StringComparison.Ordinal);
+        Assert.EndsWith(FavoritesText.FitPinShare(2) + ")", pinned, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Less_KeepsANoCap_AndHalfFits_IsTheOneRule()
+    {
+        // Review #1 (2026-11-29): an uncapped measure stayed capped at 1 under a pin; the over-half test read MiB on one side.
+        Assert.Equal(new PictureBudget(0, 0), new PictureBudget(0, 0).Less(5, 9_000_000));
+        Assert.Equal(new PictureBudget(15, 21), new PictureBudget(20, 24).Less(5, 2_500_000));
+        Assert.Equal(new PictureBudget(1, 1), new PictureBudget(3, 2).Less(5, 9_000_000));
+        Assert.True(new PictureBudget(0, 0).HalfFits(500, long.MaxValue / 4));
+        Assert.True(new PictureBudget(10, 24).HalfFits(5, 12_000_000));
+        Assert.False(new PictureBudget(10, 24).HalfFits(6, 1));
+        Assert.False(new PictureBudget(10, 24).HalfFits(1, 12_000_001));
     }
 
     // ── The copy ──
@@ -365,6 +474,59 @@ public sealed class PictureFavoritesPartsTests : IDisposable
         Assert.Equal((1, 1, 1), (result.Copied, result.Already, result.Renamed));   // b-2.png is a copy, and a renamed one
         Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(root, "refs", "b.png")));
         Assert.Equal(File.ReadAllBytes(b), File.ReadAllBytes(Path.Combine(root, "refs", "b-2.png")));
+    }
+
+    [Fact]
+    public void AlbumCaption_IsOneLine_KeepsABackslash_AndNeverClosesTheAltText()
+    {
+        // Review #25 (2026-11-29): a blank line in a note ended the image and printed its base64 as text.
+        Assert.Equal("first (a) second \\\\ x", ChatScreen.AlbumCaption("first [a]\r\n\r\n  second \\ x"));
+    }
+
+    [Fact]
+    public void AlbumMarkdown_CountsWhatCouldntBeRead_ApartFromWhatWasCut()
+    {
+        // Review #26 (2026-11-29): an album of undecodable files said "missing"; Unread counts them.
+        var store = new PictureFavorites(_profile);
+        store.Add(Picture("bad.png"), null, out _);   // a PNG header alone: never decodes
+        string good = Picture("good.png");
+        File.WriteAllBytes(good, FakeHeadlessBrowser.TinyPng);
+        store.Add(good, null, out _);
+
+        var (markdown, put, cut, unread) = ChatScreen.AlbumMarkdown("t", null, store.Snapshot().Items, CancellationToken.None);
+
+        Assert.Equal((1, 0, 1), (put, cut, unread));
+        Assert.Contains("data:image/", markdown, StringComparison.Ordinal);
+        Assert.Contains("1 couldn't be read", FavoritesText.AlbumTail(1, 0, 0, 1), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FindTwin_MatchesTheExactName_PastFiftyCandidates()
+    {
+        // Review #29 and #30 (2026-11-29): the name was a glob (brackets, braces) and the walk stopped at 50 hits; now the exact name, uncapped,
+        // each candidate's size read guarded and the hash taken only on a size match.
+        string root = Path.Combine(_dir, "work");
+        var store = new PictureFavorites(_profile);
+        string picture = Picture("pic[1].png", 7, root);
+        store.Add(picture, null, out _);
+        Assert.Equal(1, store.FillFingerprints(CancellationToken.None));
+        var item = store.Snapshot().Items[0];
+        for (int i = 0; i < 60; i++)
+        {
+            string decoy = Path.Combine(root, "d" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture), "pic[1].png");
+            Directory.CreateDirectory(Path.GetDirectoryName(decoy)!);
+            File.WriteAllBytes(decoy, [1, 2]);   // the same name, another size
+        }
+
+        Picture("pic1.png", 7, Path.Combine(root, "glob"));   // the glob's match, never the exact name
+        string moved = Path.Combine(root, "zz", "pic[1].png");
+        Directory.CreateDirectory(Path.GetDirectoryName(moved)!);
+        File.Move(picture, moved);
+
+        var roots = new[] { new WorkingDirectory(() => root, TimeProvider.System) };
+        Assert.Equal(moved, ChatScreen.FindTwin(roots, item, CancellationToken.None));
+        Assert.All(roots[0].FindNamed("pic[1].png", CancellationToken.None), p => Assert.Equal("pic[1].png", Path.GetFileName(p)));
+        Assert.Equal(61, roots[0].FindNamed("pic[1].png", CancellationToken.None).Count());
     }
 
     // ── The pin (G15, G33) ──
@@ -397,12 +559,11 @@ public sealed class PictureFavoritesPartsTests : IDisposable
         var assistant = new Assistant(new FakeChatClient(), new ConversationHistory("sys"), new LlmTimeouts(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10))) { Pinned = [new TextContent("pin")], PinnedOnce = true };
 
         var first = assistant.WithPinned(Request());
-        var again = Request();
 
+        // The newest user message; pure since review #2 (2026-11-29): the turn marks it sent once the server answers (AssistantTests).
         Assert.Equal(["pin", "second"], first[3].Contents.OfType<TextContent>().Select(t => t.Text));
-        Assert.True(assistant.PinnedSent);
-        Assert.Same(again, assistant.WithPinned(again));
-        assistant.ResetPinnedSent();
+        Assert.False(assistant.PinnedSent);
+        var again = Request();
         Assert.NotSame(again, assistant.WithPinned(again));
     }
 
@@ -439,6 +600,78 @@ public sealed class PictureFavoritesPartsTests : IDisposable
 
         string text = Assert.IsType<string>(answer);
         Assert.Contains(FavoritesText.ToolListRow(1, "cat.png", ["pets"], null, FavoritesText.ToolOk), text, StringComparison.Ordinal);
+    }
+
+    private static AIFunctionArguments Args(params (string Name, object? Value)[] pairs) =>
+        new(pairs.ToDictionary(p => p.Name, p => p.Value));
+
+    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    [Fact]
+    public async Task FavoritePictures_List_Pages_ByFrom_NumberingTheWholeSet()
+    {
+        // Review #71 (2026-11-29): past the first hundred, from= reaches the rest, each row keeping its number in the whole set.
+        var store = new PictureFavorites(_profile);
+        for (int i = 0; i < FavoritesCommand.MaxListed + 2; i++)
+        {
+            store.Add(Picture($"p{i:D3}.png", (byte)(i % 250)), null, out _);
+        }
+
+        var tool = new FavoritePicturesTool(new WorkingDirectory(() => _pictures, TimeProvider.System), () => store, () => new AppSettingsData());
+        int count = FavoritesCommand.MaxListed + 2;
+
+        string first = Assert.IsType<string>(await tool.InvokeAsync(Args(("action", "list"))));
+        Assert.EndsWith(FavoritesText.ToolMoreListed(2, FavoritesCommand.MaxListed + 1), first, StringComparison.Ordinal);
+        string rest = Assert.IsType<string>(await tool.InvokeAsync(Args(("action", "list"), ("from", Json((FavoritesCommand.MaxListed + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))))));
+        var last = store.Snapshot().Set(null)![count - 1];
+        Assert.Contains(FavoritesText.ToolListRow(count, last.Name, [], null, FavoritesText.ToolOk), rest, StringComparison.Ordinal);
+        Assert.Equal(FavoritesText.ToolFromPastEnd(count + 1, count),
+            await tool.InvokeAsync(Args(("action", "list"), ("from", Json((count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))))));
+    }
+
+    [Fact]
+    public async Task FavoritePictures_View_Capped_NamesTheNumbersLeft_AndANullNumbersIsNotGiven()
+    {
+        // Review #72 and #14 (2026-11-29).
+        var store = new PictureFavorites(_profile);
+        for (int i = 0; i < 4; i++)
+        {
+            string path = Picture($"v{i}.png", (byte)i);
+            File.WriteAllBytes(path, [.. FakeHeadlessBrowser.TinyPng, (byte)i]);   // a picture that decodes
+            store.Add(path, null, out _);
+        }
+
+        var tool = new FavoritePicturesTool(new WorkingDirectory(() => _pictures, TimeProvider.System), () => store, () => new AppSettingsData { FileViewImageMaxPerCall = 2 });
+
+        var capped = await tool.InvokeAsync(Args(("action", "view"), ("numbers", Json("[1, 2, 3, 4]"))));
+        Assert.Contains(FavoritesText.ToolViewCappedRest(2, [3, 4]), Assert.IsType<ToolImageResult>(capped).Text, StringComparison.Ordinal);
+        var unnumbered = await tool.InvokeAsync(Args(("action", "view"), ("numbers", Json("null"))));
+        Assert.Equal(2, Assert.IsType<ToolImageResult>(unnumbered).Images.Count);   // the set's first ones, not an error
+    }
+
+    [Fact]
+    public async Task FavoriteEdit_Tells_OnlyAChange_WithWhetherItTurnedOn_AndChecksTheNames()
+    {
+        // Review #67, #7 and #102 (2026-11-29): the screen's private note goes only with a mark or a tag on; an unchanged call tells nothing;
+        // names that no longer match the numbers refuse.
+        var store = new PictureFavorites(_profile);
+        Assert.Equal(FavoriteOutcome.Done, store.AddCategory("pets"));
+        string cat = Picture("cat.png");
+        var told = new List<(string Text, bool On)>();
+        var tool = new FavoriteEditTool(new WorkingDirectory(() => _pictures, TimeProvider.System), () => store) { Marked = (text, on) => told.Add((text, on)) };
+
+        await tool.InvokeAsync(Args(("action", "add"), ("path", "cat.png")));
+        var again = await tool.InvokeAsync(Args(("action", "add"), ("path", "cat.png")));
+        await tool.InvokeAsync(Args(("action", "tag"), ("category", "pets"), ("numbers", Json("[1]"))));
+        await tool.InvokeAsync(Args(("action", "untag"), ("category", "pets"), ("numbers", Json("[1]"))));
+        var changed = await tool.InvokeAsync(Args(("action", "tag"), ("category", "pets"), ("numbers", Json("[1]")), ("names", Json("[\"dog.png\"]"))));
+        var matched = await tool.InvokeAsync(Args(("action", "tag"), ("category", "pets"), ("numbers", Json("[1]")), ("names", Json("[\"CAT.png\"]"))));
+
+        Assert.Equal(FavoritesText.ToolAlready("cat.png", null), again);
+        Assert.Equal([true, true, false, true], told.Select(t => t.On));
+        Assert.Equal(FavoritesText.ToolListChanged, changed);
+        Assert.Equal(FavoritesText.ToolTagged("pets", 1, 0, true), matched);
+        Assert.Contains("already in pets", FavoritesText.ToolAlready("cat.png", "pets"), StringComparison.Ordinal);
     }
 
     [Fact]

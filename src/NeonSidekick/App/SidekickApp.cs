@@ -1086,7 +1086,7 @@ public sealed partial class SidekickApp
         using var privateRun = HeadlessPrivate ? new PrivateRunScope(HeadlessPrivateReason(), EffectiveSettings, _checkpoints, _settings.ProfileDirectory) : null;
         if (privateRun is not null)
         {
-            privateRun.Conversation.IsFavorite = path => HeadlessFavorites().Snapshot().IsFavorite(path);   // its end spares favorites (2026-11-29, G6)
+            privateRun.Conversation.FavoriteGuard = path => HeadlessFavorites().Snapshot().Guard(path);   // its end spares favorites (2026-11-29, G6), and all while unsure (review #32)
         }
         LogStartup();
         _headlessAllowances = new HeadlessAllowances(_options.AllowList);
@@ -1146,11 +1146,12 @@ public sealed partial class SidekickApp
         var pdfReading = new Pdf.PdfReading(_web.Browser, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath));
         // pdf_edit (2026-10-14, the PDF plan's phase 4b): headless too, pdf-lib in the same browser.
         var pdfEditing = new Pdf.PdfEditing(_web.Browser, files, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath), _time);
-        var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null);
+        var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null,
+            favorites: new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites));   // favorites kept from delete and move (review #38)
         // The picture tools (2026-10-10): their own group, Image tools the switch.
         var rendering = new Render.PictureRendering(_web.Browser, () => EffectiveSettings.WebBrowserPath);
         var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time, HeadlessFavorites,
-            new ChatScreen.FavoriteToolHooks(_headlessAllowances.Confirm(AllowKind.Favorites), NotAskedTail: AllowText.NotAskedTail(AllowKind.Favorites)));   // the render tools headless too (2026-11-16, #9); the favorites (2026-11-29)
+            new ChatScreen.FavoriteToolHooks(_headlessAllowances.Confirm(AllowKind.Favorites), IsPrivate: () => privateRun is not null, NotAskedTail: AllowText.NotAskedTail(AllowKind.Favorites)));   // review #52: a private run's tool marks say so   // the render tools headless too (2026-11-16, #9); the favorites (2026-11-29)
         // The skills need no console either (2026-09-16); the two settings decide per turn. The skill records (2026-09-30) are the home's.
         using var skillStore = new SkillRecordStore(_settings.StorageDirectory);
         _headlessSkillRecords = new SkillRecords(skillStore, () => SkillRoots.For(_settings, _externalSkills), _time);
@@ -1286,6 +1287,7 @@ public sealed partial class SidekickApp
         var planState = new HeadlessPlanState();
         // A resumed row's mark and made files (2026-11-21, feature idea #44): headless tracks neither, so they go back as they came.
         string? resumedMark = null;
+        string? resumedPinnedSet = null;   // review #31 (2026-11-29): headless pins nothing, so a resumed row's pin goes back as it came
         IReadOnlyList<Files.StoredMadeFile>? resumedMadeFiles = null;
         // The last session row this run wrote, for the closing session #N line on stderr.
         long? wroteSession = null;
@@ -1295,7 +1297,7 @@ public sealed partial class SidekickApp
         {
             var effective = EffectiveSettings;
             sessions.SaveHistory(id, Sessions.SessionHistory.ToJson(messages, plan.ToStored(), planState.Executing, claudeSessionId, effective.SessionSaveThinking, claudeServerSessionId,
-                effective.CameraKeepInSessions, effective.ScreenKeepInSessions, advisorThreads.Snapshot(), advisorThreads.Sessions(), resumedMark, resumedMadeFiles, keepMcp: effective.McpKeepInSessions));
+                effective.CameraKeepInSessions, effective.ScreenKeepInSessions, advisorThreads.Snapshot(), advisorThreads.Sessions(), resumedMark, resumedMadeFiles, keepMcp: effective.McpKeepInSessions, pinnedSet: resumedPinnedSet));
             wroteSession = id;
         }
         // The Ralph loop headless (2026-10-18): what its passes are judged with.
@@ -1533,6 +1535,7 @@ public sealed partial class SidekickApp
                 }
 
                 resumedMark = resume.Stored.Mark;
+                resumedPinnedSet = resume.Stored.PinnedSet;
                 resumedMadeFiles = Files.MadeFiles.Kept(resume.Stored.MadeFiles, resume.Turns);   // as the screen's restore (#69)
             }
 
@@ -1541,7 +1544,8 @@ public sealed partial class SidekickApp
             async Task ForgetConversationAsync()
             {
                 assistant?.History.Clear();
-                resumedMark = null;   // the resumed row's mark and made files were its own (2026-11-21)
+                resumedMark = null;   // the resumed row's mark, pin and made files were its own (2026-11-21)
+                resumedPinnedSet = null;
                 resumedMadeFiles = null;
                 undoNotes.Clear();   // the conversation they described is gone (2026-10-28, review P5-02)
                 session.Usage.ResetConversation();
@@ -1582,6 +1586,7 @@ public sealed partial class SidekickApp
                 session.Usage.ResetConversation();
                 sessionId = null;
                 resumedMark = null;
+                resumedPinnedSet = null;
                 resumedMadeFiles = null;
                 claudeSessionId = null;
                 claudeServerSessionId = null;
@@ -4316,7 +4321,7 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     }
 
     /// <summary>The picture the thumbnail browser's user picked (2026-10-04, <see cref="Viewer.ThumbsWindow.Picked"/>): the running screen moves the viewer and the strip (<see cref="ChatScreen.ThumbsPicked"/>). Any thread.</summary>
-    public void ThumbsPicked(string path) => _screen?.ThumbsPicked(path);
+    public void ThumbsPicked(string path, Viewer.FavoriteSetOpen? set) => _screen?.ThumbsPicked(path, set);
 
     /// <summary>The picture menu's Attach to the chat (2026-10-04, <see cref="Viewer.PictureMenu.Attach"/>): queued for the running screen's idle line. Any thread.</summary>
     public void AttachPicture(string path) => _screen?.AttachPicture(path);
@@ -4335,6 +4340,9 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
 
     /// <summary>What a picture menu row did (2026-10-04, <see cref="Viewer.PictureMenu.Reported"/>), as a line in the running screen's chat. Any thread.</summary>
     public void PictureReported(string line, bool error) => _screen?.PictureReported(line, error);
+
+    /// <summary>Whether the running screen is in a private conversation (review #88, <see cref="Viewer.PictureMenu.IsPrivate"/>). Any thread.</summary>
+    public bool PictureIsPrivate() => _screen?.IsPrivateNow ?? false;
 
     /// <summary>A new file the picture menu's edit wrote (2026-11-26, <see cref="Viewer.PictureMenu.Created"/>): the running screen lists it. Any thread.</summary>
     public void PictureCreated(string source, string written) => _screen?.PictureCreated(source, written);

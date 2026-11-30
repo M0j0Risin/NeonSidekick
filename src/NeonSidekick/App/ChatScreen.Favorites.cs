@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Favorites;
 using NeonSidekick.UI;
 using NeonSidekick.Viewer;
@@ -25,6 +26,34 @@ internal sealed partial class ChatScreen
 
     /// <summary>The windows' set closers (G30, <see cref="PictureWindow.CloseSet"/>); <c>Program</c> sets them, null where there are none.</summary>
     internal static Func<bool>? FavoritesCloseSets { get; set; }
+
+    /// <summary>A set in the viewer quietly (review #35, <see cref="PictureWindow.ShowSetQuietly"/>): a pick in the thumbnails on a set; null where there is none.</summary>
+    internal static Action<FavoriteSetOpen>? FavoritesShowSetQuietly { get; set; }
+
+    /// <summary>
+    /// The windows told a category was renamed (to the new name) or deleted (null) in the pane (review #41, <see cref="PictureWindow.SetRenamed"/>):
+    /// a window showing that set follows it. Null where there are none.
+    /// </summary>
+    internal static Action<string, string?>? FavoritesSetRenamed { get; set; }
+
+    // The pane's rename and merge: the pin takes the new name, and the windows showing the set follow it (review #41).
+    private void FavoritesRenamed(string from, string to)
+    {
+        PinRenamed(from, to);
+        TellSetRenamed(from, to);
+    }
+
+    private static void TellSetRenamed(string from, string? to)
+    {
+        try
+        {
+            FavoritesSetRenamed?.Invoke(from, to);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
+        {
+            DiagnosticLog.Warn("Viewer", $"Could not tell the windows {from} changed: {ex.Message}");
+        }
+    }
 
     /// <summary>
     /// A profile switch (gap review G30, from <c>BindProfile</c>): the pin dropped (said), the windows showing a favorites set closed (the set was
@@ -56,7 +85,7 @@ internal sealed partial class ChatScreen
         return favorites;
     }
 
-    /// <summary>The favorites as they stand, empty when they can't be read (logged by the store).</summary>
+    /// <summary>The favorites as they stand; <see cref="FavoritesSnapshot.Unknown"/> (not sure: every delete keeps the file) when they can't be read.</summary>
     private FavoritesSnapshot FavoritesSnapshotNow()
     {
         try
@@ -66,7 +95,7 @@ internal sealed partial class ChatScreen
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             Diagnostics.DiagnosticLog.Warn("Favorites", $"The favorites could not be read: {ex.Message}");
-            return FavoritesSnapshot.Empty;
+            return FavoritesSnapshot.Unknown;
         }
     }
 
@@ -98,7 +127,7 @@ internal sealed partial class ChatScreen
         {
             case FavoritesVerb.Pane or FavoritesVerb.Categories when _pane.Enabled:
             {
-                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = PinRenamed, Suggest = SuggestCategoriesAsync };
+                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync };
                 if (await menu.ShowAsync(line.Category, line.Verb == FavoritesVerb.Categories, cancellationToken).ConfigureAwait(false) is { } pick)
                 {
                     if (onWatcher && pick.Act is not (FavoritesAct.ViewSet or FavoritesAct.ThumbsSet or FavoritesAct.ShowSet or FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs))
@@ -115,8 +144,30 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            case FavoritesVerb.Pane or FavoritesVerb.List or FavoritesVerb.Categories:
-                foreach (string row in FavoritesCommand.Printed(snapshot, line.Category))
+            case FavoritesVerb.Categories:
+                foreach (string row in FavoritesCommand.PrintedCategories(snapshot))
+                {
+                    sink.Notice(row);
+                }
+
+                return;
+            case FavoritesVerb.Pane or FavoritesVerb.List:
+            {
+                // Review #75 (2026-11-29): whether each listed file is there is read on a pool task (an offline share would stall the screen).
+                Func<string, bool>? exists = null;
+                if (snapshot.Set(line.Category) is { Count: > 0 } listed)
+                {
+                    var (present, cancelled) = await ExistingFavoritesAsync(listed.Take(FavoritesCommand.MaxListed).ToList(), cancellationToken).ConfigureAwait(false);
+                    if (cancelled || present is null)
+                    {
+                        return;
+                    }
+
+                    var there = present.Select(i => i.FullPath).ToHashSet(StringComparer.Ordinal);
+                    exists = there.Contains;
+                }
+
+                foreach (string row in FavoritesCommand.Printed(snapshot, line.Category, exists))
                 {
                     if (row.StartsWith("Error: ", StringComparison.Ordinal))
                     {
@@ -129,6 +180,8 @@ internal sealed partial class ChatScreen
                 }
 
                 return;
+            }
+
             case FavoritesVerb.Add:
                 AddFavorite(line, sink);
                 return;
@@ -139,7 +192,7 @@ internal sealed partial class ChatScreen
                 await AttachRandomFavoriteAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.View or FavoritesVerb.Thumbs or FavoritesVerb.Show:
-                OpenFavoritesSet(line.Verb, line.Category, null, sink);
+                await OpenFavoritesSetAsync(line.Verb, line.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Copy:
                 await CopyFavoritesAsync(line.Category, null, line.Folder, sink, cancellationToken).ConfigureAwait(false);
@@ -175,13 +228,13 @@ internal sealed partial class ChatScreen
                 await AttachFavoritesAsync(pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.ViewSet:
-                OpenFavoritesSet(FavoritesVerb.View, pick.Category, null, sink);
+                await OpenFavoritesSetAsync(FavoritesVerb.View, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.ThumbsSet:
-                OpenFavoritesSet(FavoritesVerb.Thumbs, pick.Category, null, sink);
+                await OpenFavoritesSetAsync(FavoritesVerb.Thumbs, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.ShowSet:
-                OpenFavoritesSet(FavoritesVerb.Show, pick.Category, null, sink);
+                await OpenFavoritesSetAsync(FavoritesVerb.Show, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.PinSet:
                 PinFavorites(pick.Category, sink);
@@ -295,7 +348,7 @@ internal sealed partial class ChatScreen
             if (outcome == FavoriteOutcome.Done)
             {
                 sink.Notice(done + (_private.IsPrivate ? " " + FavoritesText.PrivateMarkNote : ""));
-                FillFingerprintsLater(store);
+                _ = store.FillLater();
             }
             else if (outcome == FavoriteOutcome.Unchanged)
             {
@@ -351,18 +404,6 @@ internal sealed partial class ChatScreen
 
         return null;
     }
-
-    private static void FillFingerprintsLater(PictureFavorites store) => _ = Task.Run(() =>
-    {
-        try
-        {
-            store.FillFingerprints(CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            Diagnostics.DiagnosticLog.Warn("Favorites", $"The fingerprints could not be filled: {ex.Message}");
-        }
-    });
 
     // ── attach, random ──
 
@@ -427,7 +468,17 @@ internal sealed partial class ChatScreen
             var pictures = await Task.Run(() => taken.Select(i => Files.ImageFile.Load(i.FullPath, out _)).OfType<Files.ImageAttachment>().ToList(), cancellationToken).ConfigureAwait(false);
             if (pictures.Count > 0)
             {
-                sink.Notice(FitNote(name, history, pictures, effective.LlmPictureKeep, effective.LlmPictureMegabytes));
+                // Review #80 (2026-11-29): with a pin held, the history keeps what the pin leaves (Assistant.HistoryBudget's rule).
+                var budget = new Llm.PictureBudget(effective.LlmPictureKeep, effective.LlmPictureMegabytes);
+                int pinnedPictures = 0;
+                if (PinnedPartsQuiet().Parts is { } pin)
+                {
+                    var (count, bytes) = Llm.PictureBudget.Measure([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, [.. pin])]);
+                    budget = budget.Less(count, bytes);
+                    pinnedPictures = count;
+                }
+
+                sink.Notice(FitNote(name, history, pictures, budget, effective.LlmPictureKeep, effective.LlmPictureMegabytes, pinnedPictures));
             }
         }
         catch (OperationCanceledException)
@@ -435,14 +486,18 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The size check's line for <paramref name="pictures"/> joining <paramref name="history"/> under the two limits (pure, for the tests).</summary>
-    internal static string FitNote(string? name, IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> history, IReadOnlyList<Files.ImageAttachment> pictures, int keep, int megabytes)
+    /// <summary>
+    /// The size check's line for <paramref name="pictures"/> joining <paramref name="history"/> (pure, for the tests): trimmed by
+    /// <paramref name="budget"/> (the limits less a pin's share, review #80), worded by the settings' own <paramref name="keep"/> and
+    /// <paramref name="megabytes"/> (a reduced number would match no setting) and the pin's <paramref name="pinnedPictures"/>.
+    /// </summary>
+    internal static string FitNote(string? name, IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> history, IReadOnlyList<Files.ImageAttachment> pictures, Llm.PictureBudget budget, int keep, int megabytes, int pinnedPictures = 0)
     {
         var added = new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User,
             pictures.Select(p => (Microsoft.Extensions.AI.AIContent)new Microsoft.Extensions.AI.DataContent(p.Bytes, p.MediaType)).ToList());
         var (count, bytes) = Llm.PictureBudget.Measure([added]);
-        var trim = new Llm.PictureBudget(keep, megabytes).Apply([.. history, added]);
-        return FavoritesText.FitNote(name, count, Llm.PictureBudget.FormatMegabytes(bytes), trim.Pictures, keep, megabytes);
+        var trim = budget.Apply([.. history, added]);
+        return FavoritesText.FitNote(name, count, Llm.PictureBudget.FormatMegabytes(bytes), trim.Pictures, keep, megabytes, pinnedPictures);
     }
 
     // The set's pictures that are there and are pictures this machine reads, on a pool task under the watch (or the plain spinner under a reply).
@@ -476,13 +531,18 @@ internal sealed partial class ChatScreen
     {
         var snapshot = FavoritesSnapshotNow();
         var set = snapshot.Set(category) ?? [];
+        if (set.Count > 0 && !ModelSeesPictures())
+        {
+            sink.Warning(FavoritesText.ModelCantSee);   // review #37 (2026-11-29), as attach warns
+        }
+
         var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
         if (cancelled || present is null)
         {
             return;
         }
 
-        if (FavoritesCommand.Pick(present, Random.Shared) is not { } item)
+        if (FavoritesCommand.Pick(present, _random) is not { } item)   // the screen's own Random (review #76), seeded in tests
         {
             sink.Error(set.Count == 0 ? (category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category)) : FavoritesText.AllMissing(set.Count));
             return;
@@ -495,8 +555,11 @@ internal sealed partial class ChatScreen
 
     // ── view, thumbs, show ──
 
-    /// <summary>A set in the viewer (<c>show</c>: its slide show running) or the thumbnails (2026-11-29, phase 4b). Missing ones are left out by the window.</summary>
-    private void OpenFavoritesSet(FavoritesVerb verb, string? category, string? select, INoticeSink sink)
+    /// <summary>
+    /// A set in the viewer (<c>show</c>: its slide show running) or the thumbnails (2026-11-29, phase 4b). Missing ones are left out by the
+    /// window; a set whose every file is missing says so instead of opening an empty window (review #69, 2026-11-29, read on a pool task).
+    /// </summary>
+    private async Task OpenFavoritesSetAsync(FavoritesVerb verb, string? category, string? select, INoticeSink sink, CancellationToken cancellationToken)
     {
         var open = verb == FavoritesVerb.Thumbs ? FavoritesThumbs : FavoritesViewer;
         if (open is null)
@@ -506,9 +569,22 @@ internal sealed partial class ChatScreen
         }
 
         var snapshot = FavoritesSnapshotNow();
-        if ((snapshot.Set(category) ?? []).Count == 0)
+        var set = snapshot.Set(category) ?? [];
+        if (set.Count == 0)
         {
             sink.Error(category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category));
+            return;
+        }
+
+        var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
+        if (cancelled || present is null)
+        {
+            return;
+        }
+
+        if (present.Count == 0)
+        {
+            sink.Error(FavoritesText.AllMissing(set.Count));
             return;
         }
 

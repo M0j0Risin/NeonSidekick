@@ -2236,6 +2236,13 @@ public class MenuPaneTests : IDisposable
         Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Backspace, null));
         Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Delete, null));
         Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Delete, null, ConsoleModifiers.Shift | ConsoleModifiers.Control));
+        Assert.Null(MenuPane.NamedButtonFor(buttons, ConsoleKey.Backspace, null, ConsoleModifiers.Shift, backspaceIsDelete: false));
+
+        // Review #4 (2026-11-29): with filter text typed, Shift+Backspace erases a character rather than pressing the button.
+        Push(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, shift: true, alt: false, control: false));
+        Assert.Equal("a", (await menu.PickAsync(page with { Filter = "ab" }, 0, CancellationToken.None))!.Value.Filter);
+        Push(new ConsoleKeyInfo('\b', ConsoleKey.Backspace, shift: true, alt: false, control: false));
+        Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page with { Filter = "" }, 0, CancellationToken.None));
         menu.Close();
     }
 

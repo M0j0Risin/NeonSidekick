@@ -29,8 +29,12 @@ public sealed class MoveTool : FileTool
         }
         """);
 
-    public MoveTool(WorkingDirectory files) : base(files)
+    private readonly Favorites.FavoriteFileHooks? _favorites;
+
+    /// <param name="favorites">The favorites (2026-11-29, review #38 and #56): a move won't replace one, and a moved one follows its file; null, none.</param>
+    public MoveTool(WorkingDirectory files, Favorites.FavoriteFileHooks? favorites = null) : base(files)
     {
+        _favorites = favorites;
     }
 
     public override string Name => ToolName;
@@ -45,7 +49,29 @@ public sealed class MoveTool : FileTool
 
     public override JsonElement JsonSchema => Schema;
 
-    public string Describe(string from, string to, bool overwrite) => FileText.Moved(Files.Move(from, to, overwrite));
+    public string Describe(string from, string to, bool overwrite)
+    {
+        if (_favorites is null)
+        {
+            return FileText.Moved(Files.Move(from, to, overwrite));
+        }
+
+        // A move never replaces a favorite (2026-11-29, review #38): the file in the way would be gone. Unsure keeps it too.
+        if (overwrite && Files.Resolve(to, forWrite: true, out string toFull) == FileOutcome.Ok && File.Exists(toFull)
+            && _favorites.Guard(toFull, isDirectory: false) is var guard && guard != Favorites.FavoriteGuard.None)
+        {
+            return Favorites.FavoritesText.ToolError + Favorites.FavoritesText.MoveOverRefusedLine(guard, Path.GetFileName(toFull));
+        }
+
+        bool fromKnown = Files.Resolve(from, forWrite: true, out string fromFull) == FileOutcome.Ok;
+        var moved = Files.Move(from, to, overwrite);
+        if (moved.Outcome == FileOutcome.Ok && fromKnown && Files.Resolve(moved.To, forWrite: false, out string movedFull) == FileOutcome.Ok)
+        {
+            _favorites.Moved(fromFull, movedFull, moved.IsDirectory);   // a moved favorite keeps its mark (review #56)
+        }
+
+        return FileText.Moved(moved);
+    }
 
     protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {

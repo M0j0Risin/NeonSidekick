@@ -13,47 +13,110 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class ChatScreen
 {
-    // The last marks published: their keys and categories joined, so the tick sends only a change.
-    private string? _webFavoritesSent;
+    /// <summary>
+    /// The page's view of one snapshot (review #66/#47, 2026-11-29): its marks and each favorite by key, built once per snapshot instance. The
+    /// store's cache hands back the same instance until a save or a hand edit, so any change (a note, an order, a tag) is a new one.
+    /// </summary>
+    private sealed record WebFavoritesCache(FavoritesSnapshot Snapshot, WebFavoriteMarks Marks, IReadOnlyDictionary<string, FavoriteItem> ByKey);
+
+    private WebFavoritesCache? _webFavoritesCache;
+
+    // The snapshot the tick last published, so it sends only a change.
+    private FavoritesSnapshot? _webFavoritesSent;
+
+    // Keys the sheet has served and their paths (review #68, 2026-11-29): an unmarked picture still open in the page's overlay resolves for its
+    // Open original and a mark again. Only paths the sheet served; bounded, and kept per profile.
+    private readonly Dictionary<string, string> _webServedKeys = new(StringComparer.Ordinal);
+    private string? _webServedProfile;
+    private const int MaxServedKeys = 4096;
 
     /// <summary>Whether a picture the screen holds may be marked from the page (G28): a lasting file, not page-only, not a temporary copy.</summary>
     private static bool Markable(string? fullPath, bool webOnly) =>
-        fullPath is not null && !webOnly && !fullPath.StartsWith(PictureTempFolder, StringComparison.OrdinalIgnoreCase);
+        fullPath is not null && !webOnly && Viewer.PictureMenu.Markable(fullPath);   // review #18: the temp folder by InTree, not a bare prefix
 
-    /// <summary>The marks now (any thread): every favorite's key, the categories in order, and each favorite's categories by key.</summary>
-    private WebFavoriteMarks WebFavoriteMarksNow()
+    /// <summary>The page's view of the favorites now (any thread), from the cache while the snapshot is the same instance.</summary>
+    private WebFavoritesCache WebFavoritesNow()
     {
         var snapshot = FavoritesSnapshotNow();
+        if (Volatile.Read(ref _webFavoritesCache) is { } cached && ReferenceEquals(cached.Snapshot, snapshot))
+        {
+            return cached;
+        }
+
+        var byKey = new Dictionary<string, FavoriteItem>(StringComparer.Ordinal);
         var tags = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var item in snapshot.Items)
         {
-            tags.TryAdd(WebPictureKey.Of(item.FullPath), item.Favorite.Categories);
+            string key = WebPictureKey.Of(item.FullPath);
+            if (byKey.TryAdd(key, item))
+            {
+                tags[key] = item.Favorite.Categories;
+            }
         }
 
-        return new WebFavoriteMarks([.. tags.Keys], [.. snapshot.Categories.Select(c => c.Name)], tags);
+        var fresh = new WebFavoritesCache(snapshot, new WebFavoriteMarks([.. tags.Keys], [.. snapshot.Categories.Select(c => c.Name)], tags), byKey);
+        Volatile.Write(ref _webFavoritesCache, fresh);
+        return fresh;
     }
 
-    /// <summary>The session's tick: the marks published when they changed (a mark at the PC, a window's F, a hand edit, a profile switch).</summary>
+    /// <summary>The marks now (any thread): every favorite's key, the categories in order, and each favorite's categories by key.</summary>
+    private WebFavoriteMarks WebFavoriteMarksNow() => WebFavoritesNow().Marks;
+
+    /// <summary>
+    /// The session's tick: the marks published when the snapshot changed (a mark at the PC, a window's F, a hand edit, a profile switch); no
+    /// hashing while idle (review #66). A snapshot that isn't sure (an unreadable file) is never published: it would read as none.
+    /// </summary>
     private void WebFavoritesTick()
     {
-        WebFavoriteMarks marks;
+        WebFavoritesCache view;
         try
         {
-            marks = WebFavoriteMarksNow();
+            view = WebFavoritesNow();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return;
         }
 
-        string key = string.Join("|", marks.Categories) + "#" + string.Join(",", marks.Tags.Select(t => t.Key + ":" + string.Join("/", t.Value)));
-        if (key == Volatile.Read(ref _webFavoritesSent))
+        if (!view.Snapshot.Sure || ReferenceEquals(view.Snapshot, Volatile.Read(ref _webFavoritesSent)))
         {
             return;
         }
 
-        Volatile.Write(ref _webFavoritesSent, key);
+        Volatile.Write(ref _webFavoritesSent, view.Snapshot);
         _webUi.PublishFavorites();
+    }
+
+    // A key's path: a favorite's, else one the sheet served this profile (#68).
+    private string? WebKeyPath(string key)
+    {
+        if (WebFavoritesNow().ByKey.TryGetValue(key, out var item))
+        {
+            return item.FullPath;
+        }
+
+        lock (_webServedKeys)
+        {
+            return _webServedProfile == _settings.ProfileDirectory && _webServedKeys.TryGetValue(key, out string? path) ? path : null;
+        }
+    }
+
+    // The keys the sheet serves, remembered for #68.
+    private void RememberServed(IEnumerable<(string Key, string Path)> served)
+    {
+        lock (_webServedKeys)
+        {
+            if (_webServedProfile != _settings.ProfileDirectory || _webServedKeys.Count > MaxServedKeys)
+            {
+                _webServedKeys.Clear();
+                _webServedProfile = _settings.ProfileDirectory;
+            }
+
+            foreach (var (key, path) in served)
+            {
+                _webServedKeys[key] = path;
+            }
+        }
     }
 
     // The path behind a page's id (a picture the screen holds) or key (a favorite); null with a reason when there is none to mark.
@@ -62,9 +125,9 @@ internal sealed partial class ChatScreen
         refusal = null;
         if (key is not null)
         {
-            var found = FavoritesSnapshotNow().Items.FirstOrDefault(i => WebPictureKey.Of(i.FullPath) == key);
-            refusal = found is null ? WebUiText.PictureNotHere : null;
-            return found?.FullPath;
+            string? path = WebKeyPath(key);
+            refusal = path is null || !File.Exists(path) ? WebUiText.PictureNotHere : null;
+            return refusal is null ? path : null;
         }
 
         lock (_pictures)
@@ -93,14 +156,25 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.NotFound, refusal);
         }
 
-        var outcome = FavoritesNow().Toggle(path, out bool favorite);
+        var store = FavoritesNow();
+        var outcome = store.Toggle(path, out bool favorite);
         if (outcome is not (FavoriteOutcome.Done or FavoriteOutcome.Unchanged))
         {
             return new WebReply(WebOutcome.Refused, FavoritesText.Refusal(outcome, Path.GetFileName(path)) ?? outcome.ToString());
         }
 
         WebFavoritesTick();
+        if (favorite && outcome == FavoriteOutcome.Done)
+        {
+            _ = store.FillLater();   // review #86: its fingerprint, as a mark at the PC gets
+        }
+
         string said = favorite ? FavoritesText.Marked(Path.GetFileName(path)) : FavoritesText.Unmarked(Path.GetFileName(path));
+        if (favorite && _private.IsPrivate)
+        {
+            said += " " + FavoritesText.PrivateMarkNote;   // review #21, as the PC says it
+        }
+
         Diagnostics.DiagnosticLog.Info(WebUiCategory, WebUiText.FavoriteLogLine(said, remote));
         return new WebReply(WebOutcome.Ok, said);
     }
@@ -113,14 +187,21 @@ internal sealed partial class ChatScreen
         }
 
         // An existing category only (G34): a vanished name says so, never made again.
-        var outcome = FavoritesNow().SetCategory(path, request.Name.Trim(), request.On);
+        var store = FavoritesNow();
+        var outcome = store.SetCategory(path, request.Name.Trim(), request.On);
         if (outcome is not (FavoriteOutcome.Done or FavoriteOutcome.Unchanged))
         {
             return new WebReply(outcome == FavoriteOutcome.NotFound ? WebOutcome.NotFound : WebOutcome.Refused, FavoritesText.Refusal(outcome, request.Name) ?? outcome.ToString());
         }
 
         WebFavoritesTick();
-        return new WebReply(WebOutcome.Ok, request.On ? FavoritesText.Tagged(Path.GetFileName(path), request.Name.Trim()) : FavoritesText.Untagged(Path.GetFileName(path), request.Name.Trim()));
+        if (request.On && outcome == FavoriteOutcome.Done)
+        {
+            _ = store.FillLater();   // review #86
+        }
+
+        string said = request.On ? FavoritesText.Tagged(Path.GetFileName(path), request.Name.Trim()) : FavoritesText.Untagged(Path.GetFileName(path), request.Name.Trim());
+        return new WebReply(WebOutcome.Ok, request.On && _private.IsPrivate ? said + " " + FavoritesText.PrivateMarkNote : said);   // review #21
     }
 
     /// <summary>The sheet's rows (R5): no bytes; a missing file is read once here, off the screen's thread.</summary>
@@ -129,20 +210,23 @@ internal sealed partial class ChatScreen
         var snapshot = FavoritesSnapshotNow();
         var categories = snapshot.Categories.Select(c => new WebFavoriteCategoryView(c.Name, c.Note, snapshot.Set(c.Name)?.Count ?? 0)).ToList();
         var items = new List<WebFavoriteItem>(snapshot.Items.Count);
+        var served = new List<(string, string)>(snapshot.Items.Count);
         foreach (var item in snapshot.Set(null) ?? [])
         {
             string key = WebPictureKey.Of(item.FullPath);
             items.Add(new WebFavoriteItem(key, item.Name, item.Favorite.Categories, item.Favorite.Note, !File.Exists(item.FullPath),
-                WebUiSession.FavoritePictureAddress(key, "thumb"), WebUiSession.FavoritePictureAddress(key, "mid")));
+                WebUiSession.FavoritePictureAddress(key, "thumb"), WebUiSession.FavoritePictureAddress(key, "mid"), WebUiSession.FavoritePictureAddress(key, "full")));
+            served.Add((key, item.FullPath));
         }
 
+        RememberServed(served);
         return new WebFavoritesView(categories, items);
     }
 
     private WebPictureSource? WebFavoritePicture(string key)
     {
-        var found = FavoritesSnapshotNow().Items.FirstOrDefault(i => WebPictureKey.Of(i.FullPath) == key);
-        return found is null || !File.Exists(found.FullPath) ? null : new WebPictureSource(found.Name, found.FullPath, null, Pdf.PdfHtml.ImageMediaType(found.FullPath) ?? "application/octet-stream");
+        string? path = WebKeyPath(key);   // #68: an unmarked one the sheet served still opens
+        return path is null || !File.Exists(path) ? null : new WebPictureSource(Path.GetFileName(path), path, null, Pdf.PdfHtml.ImageMediaType(path) ?? "application/octet-stream");
     }
 
     /// <summary>
@@ -189,24 +273,31 @@ internal sealed partial class ChatScreen
     /// </summary>
     private WebReply WebAttachFavorites(WebFavoritesAttach request, IPAddress? remote)
     {
-        var snapshot = FavoritesSnapshotNow();
+        var view = WebFavoritesNow();
+        var snapshot = view.Snapshot;
         IReadOnlyList<FavoriteItem> set;
+        string? category = null;
         if (request.Key is { } key)
         {
-            set = snapshot.Items.Where(i => WebPictureKey.Of(i.FullPath) == key).ToList();
+            set = view.ByKey.TryGetValue(key, out var item) ? [item] : [];
         }
         else
         {
-            string? category = string.IsNullOrWhiteSpace(request.Category) ? null : request.Category.Trim();
-            if (category is not null && snapshot.Category(category) is null)
+            category = string.IsNullOrWhiteSpace(request.Category) ? null : request.Category.Trim();
+            if (category is not null && snapshot.Category(category) is not { } found)
             {
                 return new WebReply(WebOutcome.NotFound, FavoritesText.NoSuchCategory(category, snapshot.Categories.Select(c => c.Name).ToList()));
+            }
+            else if (category is not null)
+            {
+                category = snapshot.Category(category)!.Name;
             }
 
             set = snapshot.Set(category) ?? [];
         }
 
         var present = set.Where(i => File.Exists(i.FullPath)).ToList();
+        // Random.Shared, not the screen's seeded _random: this is a Kestrel thread, and a Random isn't thread-safe (review #76).
         if (request.Random && FavoritesCommand.Pick(present, Random.Shared) is { } one)
         {
             present = [one];
@@ -214,7 +305,12 @@ internal sealed partial class ChatScreen
 
         if (present.Count == 0)
         {
-            return new WebReply(WebOutcome.NotFound, set.Count == 0 ? FavoritesText.NoneYetError : FavoritesText.AllMissing(set.Count));
+            // Review #64 (2026-11-29): the reason that fits what was asked for.
+            string reason = set.Count > 0 ? FavoritesText.AllMissing(set.Count)
+                : request.Key is not null ? WebUiText.PictureNotHere
+                : category is not null ? FavoritesText.EmptyCategory(category)
+                : FavoritesText.NoneYetError;
+            return new WebReply(WebOutcome.NotFound, reason);
         }
 
         var loaded = new List<(string Path, ImageAttachment Picture)>(Math.Min(present.Count, WebUiSession.MaxHeldPerPage));
@@ -231,10 +327,15 @@ internal sealed partial class ChatScreen
             }
         }
 
-        int taken = _webUi.HoldFavorites(request.Page, loaded);
+        if (loaded.Count == 0)
+        {
+            return new WebReply(WebOutcome.Refused, FavoritesText.NoneReadable);   // review #33: none would load
+        }
+
+        int taken = _webUi.HoldFavorites(request.Page, loaded, out int tooLarge);
         Diagnostics.DiagnosticLog.Info(WebUiCategory, WebUiText.FavoriteLogLine(FavoritesText.PageAttached(taken, present.Count), remote));
-        return taken == 0
-            ? new WebReply(WebOutcome.Refused, WebUiText.AttachFull)
-            : new WebReply(WebOutcome.Ok, FavoritesText.PageAttached(taken, present.Count));
+        return taken > 0 ? new WebReply(WebOutcome.Ok, FavoritesText.PageAttached(taken, present.Count))
+            : tooLarge > 0 ? new WebReply(WebOutcome.Refused, FavoritesText.PageAttachTooLarge(tooLarge))
+            : new WebReply(WebOutcome.Refused, WebUiText.AttachFull);
     }
 }

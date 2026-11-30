@@ -1436,7 +1436,7 @@ internal sealed partial class ChatScreen
         _closeViewer = closeViewer;
         ArgumentNullException.ThrowIfNull(time);
         _time = time;
-        _private.IsFavorite = path => FavoritesSnapshotNow().IsFavorite(path);   // a private end spares favorites (2026-11-29, G6)
+        _private.FavoriteGuard = path => FavoritesSnapshotNow().Guard(path);   // a private end spares favorites (2026-11-29, G6), and all while unsure (review #32)
         _pendingPictures = new(_time);
         _random = random ?? Random.Shared;
         _splash = splash;
@@ -1528,12 +1528,13 @@ internal sealed partial class ChatScreen
         _pdfReading = new PdfReading(_web.Browser, () => _web.Browser.Locate(_effective().WebBrowserPath));
         // The PDF editor (2026-10-14, the PDF plan's phase 4b): pdf_edit and /pdf's edits, pdf-lib in the same browser.
         _pdfEditing = new PdfEditing(_web.Browser, _files, () => _web.Browser.Locate(_effective().WebBrowserPath), _time);
-        _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate);   // one converter for the tool and /docx (review P1-18)
+        _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate,
+            new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow));   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
         _rendering = new Render.PictureRendering(_web.Browser, () => _effective().WebBrowserPath);
         // The favorites tools' hooks (2026-11-29, G25): the copy asks on the pane and the page, is refused while private; a mark is a notice.
         _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time, FavoritesNow,
             new FavoriteToolHooks((question, token) => ConfirmBothAsync(question, "The favorites copy pane failed: ", token), () => _private.IsPrivate,
-                line => PictureReported(_private.IsPrivate ? line + " " + FavoritesText.PrivateMarkNote : line, error: false)));
+                (line, turnedOn) => PictureReported(turnedOn && _private.IsPrivate ? line + " " + FavoritesText.PrivateMarkNote : line, error: false)));   // review #67
         _timers = new TimerBoard(time, SignalAlert);
         // The timer tone (2026-10-18, the user's ask): a device of its own from the app's playback factory; none in tests by default.
         _tones = new TimerTonePlayer(tonePlayback, time);
@@ -1571,7 +1572,10 @@ internal sealed partial class ChatScreen
         // call time — the input line is built below, so the lambda reads the field then, not now. Saved first when it was not
         // sent yet (2026-10-09, PastedForComfy). The pictures go to the profile's images folder (2026-10-09).
         _comfy = new ComfyStudio(ComfyCatalog(settings), _files, _effective, comfyClient, _random, pasted: PastedForComfy, time: _time, images: _images,
-            pastedSource: n => _input?.Pastes.Original(n));
+            pastedSource: n => _input?.Pastes.Original(n))
+        {
+            IsFavorite = path => FavoritesSnapshotNow().IsFavorite(path),   // review #73: the user's /imagine only
+        };
         _comfyTools = ComfyTools(_comfy, _pendingPictures.Begin);
         // The Home Assistant tools (2026-09-28): the client made for the URL and token in force; an asked call waits on the pane.
         _ha = new HaSession(_effective, haClient, _time);
@@ -1805,8 +1809,6 @@ internal sealed partial class ChatScreen
         // Ctrl+C over a selection writes the clipboard with /copy's writer.
         _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, query => _files.Complete(query), CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, CaretChoices, StarChoices)
         {
-            Favorites = TildeChoices,   // the ~ list (2026-11-29, G19)
-            FavoritePicked = TildePicked,
         };
         _input.PathArgument = TakesPathArgument;   // a mention in any other command's text completes (2026-09-30)
         _input.Remembered = StoreCommand;
@@ -2171,6 +2173,16 @@ internal sealed partial class ChatScreen
     /// double-click off it closes it. Pinned.
     /// </summary>
     public const string YouTubeToolGlyph = "📺";
+
+    /// <summary>
+    /// The Favorites item (2026-11-29, the user's ask and pick): <see cref="FavoritesToolLine"/>, the favorites' pane, with the glyph that heads
+    /// the pane (<see cref="Favorites.FavoritesText.PaneGlyph"/>, one code point and no variation selector, so it sits in one place on every
+    /// terminal; no clash with ⭐ Saved links, 📌 the pin or 🏷️ the categories). A pane like 📺's; off by default. Pinned.
+    /// </summary>
+    public const string FavoritesToolGlyph = Favorites.FavoritesText.PaneGlyph;
+
+    /// <summary>The line the Favorites item runs (2026-11-29): bare <c>/favorites</c>, the pane (a mid-reply pane already).</summary>
+    public const string FavoritesToolLine = Favorites.FavoritesCommand.Word;
 
     /// <summary>
     /// The saved links' item (later on 2026-10-13, the user's ask and pick): a star, the Browser window's ☆ in colour,
@@ -2887,6 +2899,7 @@ internal sealed partial class ChatScreen
         ComfyViewToolGlyph => ComfyViewToolLine,
         ComfyThumbsToolGlyph => ComfyThumbsToolLine,
         YouTubeToolGlyph => YouTubeToolLine,
+        FavoritesToolGlyph => FavoritesToolLine,   // 2026-11-29: /favorites' pane
         BrowserLinksToolGlyph => BrowserLinksToolLine,
         PromptsToolGlyph => PromptsToolLine,
         CommandsToolGlyph => CommandsToolLine,
@@ -7609,7 +7622,7 @@ internal sealed partial class ChatScreen
     /// <param name="editing">The PDF editor (2026-10-14, the PDF plan's phase 4b): adds <c>pdf_edit</c> last, after <c>convert_to_pdf</c>; null = without it.</param>
     /// <param name="time">The Office converters' clock (2026-10-29): their default names and the files' times; the system's when null.</param>
     public static IReadOnlyList<AIFunction> FileTools(WorkingDirectory files, Func<bool> isDefault, Action<string> openFile, Func<AppSettingsData> effective, UncAccess? unc = null, PdfConverter? pdf = null, WorkingDirectory? images = null, Func<string, string>? openPicture = null, PdfReading? reading = null, PdfEditing? editing = null, TimeProvider? time = null, Office.DocxConverter? docx = null,
-        Func<bool>? isPrivate = null)
+        Func<bool>? isPrivate = null, Favorites.FavoriteFileHooks? favorites = null)
     {
         var tools = new List<AIFunction>(19)
         {
@@ -7630,9 +7643,9 @@ internal sealed partial class ChatScreen
             new WriteFileTool(files),
             new PatchFileTool(files),
             new CreateDirectoryTool(files),
-            new MoveTool(files),
+            new MoveTool(files, favorites),
             new CopyTool(files, images, isPrivate),
-            new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null),
+            new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null, favorites),
             new ZipTool(files),
             new UnzipTool(files),
             new OpenTool(files, openFile, unc, effective, openPicture, images),
@@ -12134,10 +12147,9 @@ internal sealed partial class ChatScreen
         }
 
         // A favorite, and a folder holding one, are never purged (2026-11-29, the picture favorites): left out of the listing and the counts.
-        listing = listing.Sparing(FavoritesSnapshotNow().Items.Select(i => i.FullPath).ToList(), out int spared);
-        if (listing.Entries.Count == 0)
+        int spared = 0;
+        if (!SpareFavorites(ref listing, ref spared, full))
         {
-            _flow.Notice(FavoritesText.PurgeAllFavoritesNotice(full, spared));
             return;
         }
 
@@ -12162,6 +12174,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        // Marked while the question waited (review #87): spared again from a fresh read.
+        if (!SpareFavorites(ref listing, ref spared, full))
+        {
+            return;
+        }
+
         var result = await RunPurgeAsync(listing, bin, cancellationToken).ConfigureAwait(false);
         if (result.Stop == PurgeStop.NoBin && result.Recycled == 0)
         {
@@ -12181,11 +12199,42 @@ internal sealed partial class ChatScreen
                 return;
             }
 
+            if (!SpareFavorites(ref rest, ref spared, full))
+            {
+                ReportPurge(full, result);
+                return;
+            }
+
             result = result.Then(await RunPurgeAsync(rest, null, cancellationToken).ConfigureAwait(false));
         }
 
         ReportPurge(full, result);
         DrainDiagnostics();
+    }
+
+    /// <summary>
+    /// The purge's favorites taken out of <paramref name="listing"/> from a fresh read, <paramref name="spared"/> counting up. False (said) when
+    /// nothing is left to purge, or when the favorites can't be read for certain (2026-11-29, review #32: it can't tell what to spare). Run at
+    /// the listing and again after each yes (review #87: a picture marked while the question waited).
+    /// </summary>
+    private bool SpareFavorites(ref PurgeListing listing, ref int spared, string full)
+    {
+        var snapshot = FavoritesSnapshotNow();
+        if (!snapshot.Sure)
+        {
+            _flow.Error(FavoritesText.FavoritesUnreadable);
+            return false;
+        }
+
+        listing = listing.Sparing(snapshot.Items.Select(i => i.FullPath).ToList(), out int more);
+        spared += more;
+        if (listing.Entries.Count == 0)
+        {
+            _flow.Notice(FavoritesText.PurgeAllFavoritesNotice(full, spared));
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -13622,6 +13671,7 @@ internal sealed partial class ChatScreen
                 intercept: TypoInterceptAsync,
                 beforeCommit: DismissSplash,
                 replay: replay,
+                replayOneStep: replay is not null,   // a /draft file or a photo's path: one undo step (review #101)
                 // A /read reading takes the arrows first while it plays, and Space plays and pauses it (2026-10-09, the user's ask).
                 emptyArrow: step => StepReading(step, tailStopped) || CycleSplash(step) || StepPictureStrip(step),
                 emptyDelete: DeleteSplash,
@@ -13892,7 +13942,6 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void ClearAndRefresh()
     {
-        ForgetPin(_transcript);   // /clear ends the conversation, its pin too (2026-11-29, T1)
         using (_pane.Batch())
         {
             // The Web UI's copy goes with the screen (2026-10-14): the pages start afresh.
@@ -13911,6 +13960,8 @@ internal sealed partial class ChatScreen
             // The wipe drew the screen in the theme in force (2026-11-17, gap pass 153): a repaint a run left for the idle line is done.
             _themeRepaintPending = false;
         }
+
+        ForgetPin(_transcript);   // /clear ends the conversation, its pin too (2026-11-29, T1); said after the wipe (review #97), so it shows
     }
 
     /// <summary>
@@ -19508,6 +19559,11 @@ internal sealed partial class ChatScreen
         assistant.Pinned = bot is null ? PinnedParts() : null;
         assistant.PinnedLabel = bot is null && _pinned is { } pinnedSet ? FavoritesText.PinnedCount(pinnedSet.Category, pinnedSet.Paths.Count) : null;
         assistant.PinnedOnce = Claude.ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl);
+        if (assistant.PinnedOnce && _claudeServerSessionId is null)
+        {
+            // Review #79 (2026-11-29): a fresh server session (after /rewind, entering a private conversation, a forgotten row) holds no pin.
+            assistant.ResetPinnedSent();
+        }
 
         // A /botchat turn's prompt and tool list are its own, set by HandleBotChatAsync (BotChat.TurnTools).
         if (bot is null)

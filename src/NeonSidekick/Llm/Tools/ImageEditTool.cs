@@ -508,7 +508,11 @@ public sealed class ImageEditTool : FileTool
             var deleted = FilesFor(read.Relative).Delete(read.Relative);
             if (deleted.Outcome == FileOutcome.Ok && sourceKnown && _favorites is not null && FilesFor(written.Relative).Resolve(written.Relative, forWrite: false, out string writtenFull) == FileOutcome.Ok)
             {
-                _favorites().Repoint(sourceFull, writtenFull);   // a favorite follows its converted picture (2026-11-29)
+                var store = _favorites();
+                if (store.Repoint(sourceFull, writtenFull) == Favorites.FavoriteOutcome.Done)   // a favorite follows its converted picture (2026-11-29)
+                {
+                    _ = store.FillLater();   // its new bytes fingerprinted (review #86)
+                }
             }
 
             text = ImageText.Written(written.Relative, result, request.MaxKb) + (deleted.Outcome == FileOutcome.Ok
@@ -562,6 +566,17 @@ public sealed class ImageEditTool : FileTool
     // plan's mechanism 4: overwrite with no to replaced an unrelated photo.jpg or an earlier photo-edited.png; PdfEditing.Write's rule).
     private WriteResult Write(string target, byte[] bytes, bool inPlace, bool named, bool overwrite)
     {
+        var written = WriteUnforgotten(target, bytes, inPlace, named, overwrite);
+        if (written.Outcome == FileOutcome.Ok)
+        {
+            ForgetFingerprint(written.Relative);
+        }
+
+        return written;
+    }
+
+    private WriteResult WriteUnforgotten(string target, byte[] bytes, bool inPlace, bool named, bool overwrite)
+    {
         var files = FilesFor(target);
         if (inPlace)
         {
@@ -581,6 +596,29 @@ public sealed class ImageEditTool : FileTool
         }
         while (written.Outcome == FileOutcome.Exists && ++n < 100);
         return written;
+    }
+
+    // A favorite whose file was just written (in place, or overwrite onto another favorite's file) loses its old fingerprint, which would find
+    // the wrong file, and a fill is queued (2026-11-29, review #13). A no-op for a file that is no favorite.
+    private void ForgetFingerprint(string relative)
+    {
+        if (_favorites is null || FilesFor(relative).Resolve(relative, forWrite: false, out string full) != FileOutcome.Ok)
+        {
+            return;
+        }
+
+        try
+        {
+            var store = _favorites();
+            if (store.ForgetFingerprint(full) == Favorites.FavoriteOutcome.Done)
+            {
+                _ = store.FillLater();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Diagnostics.DiagnosticLog.Debug("Images", "A favorite's fingerprint could not be dropped: " + ex.Message);
+        }
     }
 
     // The result line, and the written picture attached after it when view asked.

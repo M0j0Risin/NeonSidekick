@@ -15,6 +15,9 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class ChatScreen
 {
+    /// <summary>Whether a private conversation is running (review #88, 2026-11-29: the picture windows' marks say the favorite outlives it). Any thread.</summary>
+    internal bool IsPrivateNow => _private.IsPrivate;
+
     /// <summary>The conversation's privacy and its lists.</summary>
     private readonly PrivateConversation _private = new();
 
@@ -389,9 +392,9 @@ internal sealed partial class ChatScreen
 
         deletedNow.Value = delete;
         var result = Guard(() => _private.DeleteFiles(delete, IsHeldOpen), new PrivateFilesResult(0, 0, [], []));
-        if ((delete && pictures + pdfs + result.Favorites > 0) || result.Failed.Count > 0)
+        if ((delete && pictures + pdfs + result.Favorites + result.Unsure > 0) || result.Failed.Count > 0)
         {
-            lines.Add(PrivateText.DeletedLine(result.Pictures, result.Pdfs, result.Open, result.Failed, result.Favorites));
+            lines.Add(PrivateText.DeletedLine(result.Pictures, result.Pdfs, result.Open, result.Failed, result.Favorites, result.Unsure));
         }
 
         if (!delete && _private.Pictures == PrivatePicturesMode.Ask && pictures + pdfs > 0)
@@ -641,7 +644,7 @@ internal sealed partial class ChatScreen
 
         _private.Leave();
         _private.ReleaseLog();
-        return PrivateText.LeftAtExitLine(result.Open, result.Failed);
+        return PrivateText.LeftAtExitLine(result.Open, result.Failed, delete ? result.Favorites : 0, delete ? result.Unsure : 0);
     }
 
     /// <summary>One end step guarded on its own: a throw is logged and the rest go on.</summary>

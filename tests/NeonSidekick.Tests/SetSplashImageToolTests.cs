@@ -39,8 +39,12 @@ public sealed class SetSplashImageToolTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "notes.txt"), "hi");
         var tool = new SetSplashImageTool(_files, () => splash);
 
+        Directory.CreateDirectory(Path.Combine(_root, "other"));
+        File.WriteAllBytes(Path.Combine(_root, "other", "art.bmp"), SmokeChecks.SolidBmp(8, 9));   // the same name, other bytes
+
         Assert.Equal(ImageText.SplashSet("art.bmp", Path.Combine(splash, "art.bmp"), onlyOne: true), tool.Set("art.bmp", null));
-        Assert.Equal(ImageText.SplashSet("art.bmp", Path.Combine(splash, "art-2.bmp"), onlyOne: false), tool.Set("art.bmp", null));
+        Assert.Equal(ImageText.SplashAlready("art.bmp"), tool.Set("art.bmp", null));   // review #60 (2026-11-29): the same bytes, no art-2 copy
+        Assert.Equal(ImageText.SplashSet(Path.Combine("other", "art.bmp"), Path.Combine(splash, "art-2.bmp"), onlyOne: false), tool.Set("other/art.bmp", null));
         Assert.Equal(ImageText.SplashSet("art.bmp", Path.Combine(splash, "neon.bmp"), onlyOne: false), tool.Set("art.bmp", "neon"));
         Assert.Equal(ImageText.SplashNotAnImage("notes.txt"), tool.Set("notes.txt", null));
         Assert.Equal(SetSplashImageTool.Describe(), tool.Description);   // no images folder: the working directory alone
@@ -60,7 +64,8 @@ public sealed class SetSplashImageToolTests : IDisposable
 
         Assert.Equal(ImageText.SplashSet("art.bmp", Path.Combine(splash, "art.bmp"), onlyOne: true) + ImageText.SplashRobotNote, tool.Set("art.bmp", null));
         robot = false;
-        Assert.Equal(ImageText.SplashSet("art.bmp", Path.Combine(splash, "art-2.bmp"), onlyOne: false), tool.Set("art.bmp", null));
+        File.WriteAllBytes(Path.Combine(_root, "art2.bmp"), SmokeChecks.SolidBmp(8, 9));   // other bytes (review #60: the same ones are refused)
+        Assert.Equal(ImageText.SplashSet("art2.bmp", Path.Combine(splash, "art2.bmp"), onlyOne: false), tool.Set("art2.bmp", null));
     }
 
     /// <summary>

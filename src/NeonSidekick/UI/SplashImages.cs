@@ -238,10 +238,37 @@ public static class SplashImages
     /// <summary>How many taken names a copy steps past after its look before it reports the failure.</summary>
     internal const int CopyTries = 5;
 
+    // Whether the file at target holds content's bytes: the length first, the hash only on a match; an unreadable file is not the same.
+    private static bool SameBytes(string target, Stream content, ref string? hash)
+    {
+        try
+        {
+            if (new FileInfo(target).Length != content.Length)
+            {
+                return false;
+            }
+
+            if (hash is null)
+            {
+                content.Position = 0;
+                hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content));
+            }
+
+            using var there = File.OpenRead(target);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(there)) == hash;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Copies <paramref name="source"/> into the splash <paramref name="folder"/> (2026-11-23, shared by <c>set_splash_image</c> and the picture
     /// menus' Add to the splash images): refused when it is no picture or already lives there; named <paramref name="name"/> or its own stem
     /// (<see cref="Comfy.ComfyStudio.SafeName"/>), <c>-2</c>, <c>-3</c>… on a clash, never over a file; the folder made. Blocking, a plain copy.
+    /// A taken name holding the same bytes (length, then SHA-256, as the favorites' copy checks) is Already (review #60, 2026-11-29: a second
+    /// <c>/favorites splash</c> made a.png's -2 copy).
     /// </summary>
     public static SplashAdd Add(string folder, string source, string? name = null)
     {
@@ -275,10 +302,16 @@ public static class SplashImages
             Directory.CreateDirectory(folder);
             int n = 1;
             string target = Path.Combine(folder, stem + extension);
+            string? hash = null;
             for (int tries = 0; ; tries++)
             {
                 while (File.Exists(target))
                 {
+                    if (SameBytes(target, content, ref hash))
+                    {
+                        return new SplashAdd(SplashAddResult.Already, "", false, "");
+                    }
+
                     target = Path.Combine(folder, stem + "-" + (++n).ToString(System.Globalization.CultureInfo.InvariantCulture) + extension);
                 }
 
