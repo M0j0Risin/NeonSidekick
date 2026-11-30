@@ -23,19 +23,16 @@ public static class SessionText
 
     /// <summary>
     /// The app's file name for <see cref="CarryOnCommand"/> (2026-11-30): <paramref name="processPath"/>'s file name, never the full path;
-    /// the app's name when the process is a .NET host (<c>dotnet</c>, <c>testhost</c>) or the path is unknown.
+    /// the app's name when the process is a .NET host (<c>dotnet</c>, <c>testhost</c>) or the path is unknown. Led by <c>.\</c> (<c>./</c> on a
+    /// Mac) since 2026-11-30, the user's ask after the hand check: PowerShell runs nothing from the current folder without it.
     /// </summary>
     public static string CarryOnExe(string? processPath)
     {
         string app = OperatingSystem.IsWindows() ? "NeonSidekick.exe" : "NeonSidekick";
-        if (string.IsNullOrEmpty(processPath))
-        {
-            return app;
-        }
-
-        string name = Path.GetFileName(processPath);
+        string name = string.IsNullOrEmpty(processPath) ? "" : Path.GetFileName(processPath);
         string stem = Path.GetFileNameWithoutExtension(name);
-        return name.Length == 0 || stem.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || stem.Equals("testhost", StringComparison.OrdinalIgnoreCase) ? app : name;
+        bool host = name.Length == 0 || stem.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || stem.Equals("testhost", StringComparison.OrdinalIgnoreCase);
+        return Path.Combine(".", host ? app : name);
     }
 
     /// <summary><c>--session</c> at the screen when the profile changed at the start before the restore was due (2026-11-30). Pinned.</summary>

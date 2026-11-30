@@ -254,11 +254,11 @@ public class SessionTextTests
     [Fact]
     public void CarryOn_TheCommand_AndTheAppsFileName()
     {
-        string app = OperatingSystem.IsWindows() ? "NeonSidekick.exe" : "NeonSidekick";
+        string app = OperatingSystem.IsWindows() ? @".\NeonSidekick.exe" : "./NeonSidekick";
         Assert.Equal("To carry on:", SessionText.CarryOnLabel);
         Assert.Equal("NeonSidekick.exe --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", null, 233));
         Assert.Equal("NeonSidekick.exe --profile architect --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", "architect", 233));
-        Assert.Equal("Neon2.exe", SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "tools", "Neon2.exe")));
+        Assert.Equal(Path.Combine(".", "Neon2.exe"), SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "tools", "Neon2.exe")));
         Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet")));
         Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet.exe")));
         Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "testhost.exe")));

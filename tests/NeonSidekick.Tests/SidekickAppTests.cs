@@ -2061,6 +2061,34 @@ public partial class SidekickAppTests : IDisposable
         Assert.True(_chat.Disposed);
     }
 
+    /// <summary>
+    /// The app keeps the screen's <c>To carry on:</c> lines after the screen is gone (2026-11-30, Item #6), for <c>Program</c> to print last;
+    /// the console holds neither, and a headless run leaves them empty.
+    /// </summary>
+    [Fact]
+    public async Task Interactive_KeepsTheScreensExitLines_AndHeadlessLeavesThemEmpty()
+    {
+        InteractiveServerOn1234("llama");
+        _chat.EnqueueText("Hi there");
+        PushLine("hello");
+        PushLine("/exit");
+        _console.Interactive();
+        _console.Profile.Width = 240;
+        var app = App(null);
+
+        Assert.Equal(0, await app.RunAsync(SidekickOptions.None, CancellationToken.None));
+
+        using var store = new NeonSidekick.Sessions.SessionStore(_settings.ProfileDirectory);
+        long id = store.List(1).Single().Id;
+        string command = NeonSidekick.Sessions.SessionText.CarryOnCommand(NeonSidekick.Sessions.SessionText.CarryOnExe(null), null, id);
+        Assert.Equal([NeonSidekick.Sessions.SessionText.CarryOnLabel, command], app.ExitLines);
+        Assert.DoesNotContain(NeonSidekick.Sessions.SessionText.CarryOnLabel, _console.Output);
+
+        var headless = App(null, new StringReader("/exit\n"), new StringWriter());
+        Assert.Equal(0, await headless.RunAsync(SidekickOptions.None with { Headless = true }, CancellationToken.None));
+        Assert.Empty(headless.ExitLines);
+    }
+
     [Fact]
     public async Task Interactive_EscapeMidStream_CommitsThePartial_SaysCancelled_AndTheLoopContinues()
     {

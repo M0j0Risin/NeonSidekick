@@ -20,6 +20,12 @@ public static class PrivateText
     /// <summary><c>/private off</c>'s word.</summary>
     public const string OffWord = "off";
 
+    /// <summary><see cref="NewWord"/>'s completion note (2026-11-30: the two words weren't offered until the user noticed).</summary>
+    public const string NewWordNote = "end this conversation and start a private one";
+
+    /// <summary><see cref="OffWord"/>'s completion note.</summary>
+    public const string OffWordNote = "end the private conversation; the next one is saved";
+
     /// <summary>The usage line for a word <c>/private</c> doesn't take.</summary>
     public const string Usage = "Usage: /private, /private new or /private off.";
 

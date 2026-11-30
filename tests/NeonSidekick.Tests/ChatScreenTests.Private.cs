@@ -237,4 +237,19 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(NeonSidekick.Llm.Tools.SaveMemoryTool.ToolName, during);
         Assert.DoesNotContain(NeonSidekick.Llm.Tools.SkillEditorTool.ToolName, during);
     }
+
+    /// <summary><c>/private</c>'s two words complete (2026-11-30, the user noticed neither did); nothing after a word.</summary>
+    [Fact]
+    public void Private_ArgumentList_OffersNewAndOff()
+    {
+        var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false), _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false));
+
+        Assert.Equal(
+        [
+            new CompletionItem(PrivateText.NewWord, PrivateText.NewWordNote),
+            new CompletionItem(PrivateText.OffWord, PrivateText.OffWordNote),
+        ], ChatScreen.ArgumentItems(PrivateText.Command, "", sources));
+        Assert.Equal([PrivateText.OffWord], ChatScreen.ArgumentItems(PrivateText.Command, "o", sources).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ArgumentItems(PrivateText.Command, "off ", sources));
+    }
 }

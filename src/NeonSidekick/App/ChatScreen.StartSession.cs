@@ -92,7 +92,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The <c>To carry on:</c> lines (2026-11-30): only for a conversation with a saved row, not private (its row is deleted at the end) and
-    /// not on a temporary profile. The command names the app's file, <c>--profile</c> when the profile isn't the bare launch's, then
+    /// not on a temporary profile. The command names the app's file (led by <c>.\</c>), <c>--profile</c> when the profile isn't the bare launch's, then
     /// <c>--session</c>. Logged too.
     /// </summary>
     private IReadOnlyList<string> CarryOnLines()

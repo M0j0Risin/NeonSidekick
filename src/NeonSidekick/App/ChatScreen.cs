@@ -6065,6 +6065,16 @@ internal sealed partial class ChatScreen
             case SlashCommand.Toolbar:
                 return MentionCompleter.Matches(ToolbarItems.Words.Select(word => new CompletionItem(word, ToolbarItems.DescribeWord(word))).ToList(), argText);
 
+            case SlashCommand.Private:
+                // new and off (2026-11-30, the user noticed neither completed): one word, nothing after it.
+                return argText.Contains(' ', StringComparison.Ordinal)
+                    ? []
+                    : MentionCompleter.Matches(
+                    [
+                        new CompletionItem(PrivateText.NewWord, PrivateText.NewWordNote),
+                        new CompletionItem(PrivateText.OffWord, PrivateText.OffWordNote),
+                    ], argText);
+
             case SlashCommand.Usage:
                 // context (2026-11-01): the pane opened on its Context tab; prompt, tools and skills (2026-11-07, /sys' tabs folded in) in tab order.
                 // sysprompt (2026-11-23) after them, then conversation and to= once the word and a space are typed, and to= after conversation.
