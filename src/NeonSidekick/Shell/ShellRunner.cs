@@ -204,7 +204,7 @@ public sealed class ShellRunner
                     variables["TEMP"] = prepared.TempFolder;
                     variables["TMP"] = prepared.TempFolder;
                     // A small git config in the container's folder, the short list of keys the app reads: it can't read your user folder (2026-12-01, the user's call).
-                    foreach (var (name, value) in IsolatedGitConfig.Mirror(prepared.ContainerFolder, containment.Isolation?.UserFolder ?? "", containment.Isolation?.GitName ?? "", containment.Isolation?.GitEmail ?? "", Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys)))
+                    foreach (var (name, value) in IsolatedGitConfig.Mirror(prepared.ContainerFolder, containment.Isolation?.UserFolder ?? "", containment.Isolation?.GitName ?? "", containment.Isolation?.GitEmail ?? "", Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, containment.Isolation?.UserFolder ?? "")))
                     {
                         variables[name] = value;
                     }

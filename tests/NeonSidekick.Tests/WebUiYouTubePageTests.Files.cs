@@ -252,9 +252,11 @@ public sealed partial class WebUiYouTubePageTests
         var sound = VideoRequest.File(FixtureCopy("sound.mp4"));
         Player.Play(sound);
         // No picture is a flag on the snapshot (2026-11-13), never an error: the file plays on, and status says so after its state line.
-        Assert.True(SpinWait.SpinUntil(() => Player.Snapshot is { NoPicture: true, Error: null } s && s.FileToken == sound.FileToken, TimeSpan.FromSeconds(20)),
-            "no no-picture flag: " + Player.Snapshot);
-        Assert.Contains(VideoText.NoPictureNote("sound.mp4"), VideoText.FileStatus(Player.Snapshot), StringComparison.Ordinal);
+        // Past Opening too (2026-12-01, three CI failures): the flag can come while it still opens, when status says only "Opening …".
+        VideoSnapshot? flagged = null;
+        Assert.True(SpinWait.SpinUntil(() => (flagged = Player.Snapshot) is { NoPicture: true, Error: null, State: not VideoState.Opening } s && s.FileToken == sound.FileToken,
+            TimeSpan.FromSeconds(20)), "no no-picture flag past Opening: " + Player.Snapshot);
+        Assert.Contains(VideoText.NoPictureNote("sound.mp4"), VideoText.FileStatus(flagged), StringComparison.Ordinal);
         await page.WaitAsync("document.getElementById('message').textContent === " + JsonSerializer.Serialize(WebUiText.VideoWords.Files!.NoPicture), "the sound-only file's words");
     }
 
@@ -277,11 +279,17 @@ public sealed partial class WebUiYouTubePageTests
         Assert.True(SpinWait.SpinUntil(() => Player.Snapshot?.State == VideoState.Paused, TimeSpan.FromSeconds(10)));
 
         // The fixture is 3 s, which the saved videos' rule counts as seen to its end: the page's report of a longer file's place, as it would send.
-        Player.Report(Player.Owner!, "{\"ev\":\"state\",\"file\":\"" + request.FileToken + "\",\"title\":\"clip.mp4\",\"state\":2,\"position\":200,\"duration\":600,\"volume\":100,\"muted\":false}", null);
+        // The page's own reports stopped first (2026-12-01, three CI failures): it reports every second, and on a slow runner its next tick
+        // (the clip's real place, near its end) landed after this one, so the reload found nothing to resume. The reload brings the script back.
+        await page.EvalAsync("report = async () => {}");
+        await Task.Delay(1500);   // a report already posted lands first
+        Player.Report(Player.Owner!,"{\"ev\":\"state\",\"file\":\"" + request.FileToken + "\",\"title\":\"clip.mp4\",\"state\":2,\"position\":200,\"duration\":600,\"volume\":100,\"muted\":false}", null);
         Assert.Equal(200, Player.Snapshot?.Position);
 
         await page.EvalAsync("source.close()");
-        SpinWait.SpinUntil(() => Player.Streams == 0, TimeSpan.FromSeconds(10));
+        // Checked (it wasn't): a stream still attached makes the reload a duplicated tab, which is offered nothing.
+        Assert.True(SpinWait.SpinUntil(() => Player.Streams == 0, TimeSpan.FromSeconds(20)), "the closed stream stayed attached: " + Player.Streams);
+        Assert.Equal(200, Player.Snapshot?.Position);
         await page.GoAsync(Root + "video");
         await page.WaitAsync("!document.getElementById('resume').classList.contains('hidden')", "the Resume button", 20);
         Assert.Equal("Resume \"clip.mp4\" at 3:17", await page.TextAsync("document.getElementById('resume').textContent"));

@@ -6,7 +6,7 @@ namespace NeonSidekick.Shell;
 /// <summary>
 /// Git's settings for an isolated command on Windows (2026-12-01, the isolation hand run: the container can't read your user folder, so git warned
 /// "unable to access '~/.gitconfig'" and ran with no name or email). The user's call, after a full copy was built first: only a short list of
-/// keys, read by the app itself (LibGit2Sharp, outside the container) and written as a small config in the container's own folder, so aliases,
+/// keys, read by the app itself from your global git files (<c>Git.GitGlobalConfig</c>, outside the container) and written as a small config in the container's own folder, so aliases,
 /// credential helpers, <c>url.…insteadOf</c> rewrites (which may hold a token) and includes never reach an isolated command. The list:
 /// <see cref="Keys"/> and <c>core.excludesFile</c>, whose file is copied in (without it, <c>git status</c> shows what you ignore and a
 /// <c>git add -A</c> commits it). A name or email set nowhere falls back to <i>GitLib user name</i> and <i>GitLib user email</i>.

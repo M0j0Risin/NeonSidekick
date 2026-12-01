@@ -71,10 +71,40 @@ public sealed class IsolatedGitConfigTests : IDisposable
         Assert.DoesNotContain("excludesFile", File.ReadAllText(config), StringComparison.Ordinal);
     }
 
+    /// <summary>The app's own read of the global files (2026-12-01: LibGit2Sharp's came back empty in the AOT build): the global file over the XDG one.</summary>
     [Fact]
-    public void NoContainerFolder_SetsNothing_AndTheAppsReadNeverThrows()
+    public void TheGlobalFiles_AreRead_TheGlobalOneWinning_SubsectionsAndOtherKeysLeftOut()
+    {
+        Directory.CreateDirectory(Path.Combine(User, ".config", "git"));
+        File.WriteAllText(Path.Combine(User, ".config", "git", "config"), "[init]\n\tdefaultBranch = trunk\n[core]\n\teol = lf\n");
+        File.WriteAllText(Path.Combine(User, ".gitconfig"),
+            "# mine\r\n[user]\r\n\temail = cnelson@example.com\r\n\tname = \"Chris  N\" ; a comment\r\n[init]\r\n\tdefaultBranch = main\r\n"
+            + "[credential \"https://x\"]\r\n\tusername = secret\r\n[alias]\r\n\tco = checkout\r\n[Core] autocrlf\r\n");
+
+        var read = NeonSidekick.Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, User);
+
+        Assert.Equal("cnelson@example.com", read["user.email"]);
+        Assert.Equal("Chris  N", read["user.name"]);
+        Assert.Equal("main", read["init.defaultBranch"]);   // the global file over the XDG one
+        Assert.Equal("lf", read["core.eol"]);
+        Assert.Equal("true", read["core.autocrlf"]);   // a name alone, its section in capitals
+        Assert.Equal(5, read.Count);
+    }
+
+    [Theory]
+    [InlineData("[user]\n\tname = a b  ", "user.name", "a b")]
+    [InlineData("[user]\n\tname = \"a # b\" # c", "user.name", "a # b")]
+    [InlineData("[user]\n\tname = a\\\"b\\\\c", "user.name", "a\"b\\c")]
+    [InlineData("[user]\n\tname = a \\\n  b", "user.name", "a   b")]
+    [InlineData("[user] name = x", "user.name", "x")]
+    [InlineData("[USER]\n\tNAME=x", "user.name", "x")]
+    public void Parse_ReadsGitsValueRules(string text, string key, string value) =>
+        Assert.Equal([(key, value)], NeonSidekick.Git.GitGlobalConfig.Parse(text));
+
+    [Fact]
+    public void NoContainerFolder_SetsNothing_AndNoUserFolderReadsNothing()
     {
         Assert.Empty(IsolatedGitConfig.Mirror("", User, "", "", Global()));
-        _ = NeonSidekick.Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys);   // whatever this machine has set, or nothing
+        Assert.Empty(NeonSidekick.Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, ""));
     }
 }
