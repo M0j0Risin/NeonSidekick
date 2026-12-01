@@ -50,10 +50,13 @@ public static class ShellCommandLine
     /// isolation hand run: <c>git status</c> exited 0 with a warning on stderr and the run read "exit 1", the
     /// warning wrapped in 5.1's "At line:6 char:1 … NativeCommandError" block; git's progress on fetch and push
     /// did the same).
+    /// The location line (2026-12-01, the isolation hand run, <see cref="LocationLine"/>): when PowerShell's location isn't the process's
+    /// folder, a drive rooted at the folder takes its place.
     /// </summary>
     public static string PowerShellScript(string command) =>
         "$ProgressPreference = 'SilentlyContinue'\n" +
         "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n" +
+        LocationLine +
         "$__ok = $true\n" +
         "try {\n" +
         "& {\n" +
@@ -71,6 +74,21 @@ public static class ShellCommandLine
         "if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n" +
         "if (-not $__ok) { exit 1 }\n" +
         "exit 0";
+
+    /// <summary>
+    /// The wrapper's location line (2026-12-01, the isolation hand run, pinned). Windows PowerShell checks every folder from the drive's root
+    /// down when it takes its starting folder (<c>NormalizeThePath</c>), and an isolated shell can't read the folders above its working folder
+    /// (<c>D:\</c>, the user folder). So its location fell back to <c>C:\</c>: relative paths resolved there, and every native program failed
+    /// with "Cannot find drive … FileSystem". When the location isn't the process's own folder, a drive named <see cref="WorkDrive"/> rooted
+    /// at that folder becomes the location: it is walked from its own root, and native programs start in the real folder. Otherwise
+    /// (every shell not isolated, pwsh on a Mac) the line changes nothing; any failure leaves the location as it was.
+    /// </summary>
+    public const string LocationLine =
+        "try { if ((Get-Location).ProviderPath.TrimEnd('\\') -ne [Environment]::CurrentDirectory.TrimEnd('\\')) { " +
+        "$null = New-PSDrive -Name " + WorkDrive + " -PSProvider FileSystem -Root ([Environment]::CurrentDirectory); Set-Location " + WorkDrive + ":\\ } } catch { }\n";
+
+    /// <summary>The drive <see cref="LocationLine"/> makes: an isolated Windows PowerShell's <c>$PWD</c> reads <c>Work:\</c>. Pinned.</summary>
+    public const string WorkDrive = "Work";
 
     /// <summary>The <c>cmd.exe</c> argument string: <c>/d /s /c "chcp 65001&gt;nul &amp; cmd /d /s /c "…""</c>. Pinned.</summary>
     public static string CmdArguments(string command) => "/d /s /c \"chcp 65001>nul & cmd /d /s /c \"" + command + "\"\"";

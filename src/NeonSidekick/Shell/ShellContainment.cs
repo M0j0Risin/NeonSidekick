@@ -19,13 +19,15 @@ public enum ShellBackend
 /// <summary>
 /// What a folder's permissions allow isolation (2026-12-01, the first hand run: <c>C:\Git</c>, put there by an administrator, inherits
 /// <c>C:\</c>'s entries, so its user may write in it but can't change its permissions, and the grant failed at the first command):
-/// <see cref="AppPackagesRead"/> when Windows already lets every app container read and run it (as Program Files does, <c>ALL APPLICATION
-/// PACKAGES</c>), so no grant is needed; <see cref="CanChangePermissions"/> when this user may add an entry to it.
+/// <see cref="AppPackagesRead"/> when Windows already lets every app container read and run it (as most of Program Files does, <c>ALL APPLICATION
+/// PACKAGES</c>), so no grant is needed; <see cref="CanChangePermissions"/> when this user may add an entry to it. <see cref="Known"/> is false
+/// when the folder's permissions couldn't be read at all (2026-12-01, gap review 9: an unread DACL reads as closed), so the program check fails
+/// open on it and Windows' own error says the rest.
 /// </summary>
-public sealed record ShellFolderAccess(bool AppPackagesRead, bool CanChangePermissions)
+public sealed record ShellFolderAccess(bool AppPackagesRead, bool CanChangePermissions, bool Known = true)
 {
     /// <summary>Nothing known (off Windows, or a host without the fact): no grant skipped, nothing refused ahead.</summary>
-    public static readonly ShellFolderAccess Unknown = new(false, true);
+    public static readonly ShellFolderAccess Unknown = new(false, true, Known: false);
 }
 
 /// <summary>What a volume is, for isolation's judgments (2026-11-30): on the network, keeping no permissions (FAT32/exFAT), or missing (an unplugged drive).</summary>
@@ -98,7 +100,8 @@ public sealed record ShellIsolationWant(
     bool NoPersistentAcls = false,
     IReadOnlyList<string>? DockerSockets = null,
     string GitName = "",
-    string GitEmail = "");
+    string GitEmail = "",
+    IReadOnlyDictionary<string, string>? ToolVariables = null);
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
@@ -197,8 +200,32 @@ public sealed record ShellContainment
             NoPersistentAcls: host.Windows && volume.NoPersistentAcls,
             DockerSockets: host.Windows ? null : DockerSocketsOf(effective, host),
             GitName: effective.GitLibName ?? "",
-            GitEmail: effective.GitLibEmail ?? "");
+            GitEmail: effective.GitLibEmail ?? "",
+            ToolVariables: host.Windows ? ToolVariablesOf(host) : null);
         return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
+    }
+
+    /// <summary>
+    /// The values you set for <see cref="IsolatedToolFolders"/>' variables (2026-12-01), read through the host's one environment reader, only
+    /// those set: a full path inside the working folder is kept at the launch, anything else replaced. Windows only.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> ToolVariablesOf(ShellHost host)
+    {
+        var set = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (host.Variable is not { } read)
+        {
+            return set;
+        }
+
+        foreach (string name in IsolatedToolFolders.Names)
+        {
+            if (read(name) is { Length: > 0 } value)
+            {
+                set[name] = value;
+            }
+        }
+
+        return set;
     }
 
     /// <summary>
@@ -315,7 +342,10 @@ public sealed record ShellContainment
     /// absolute folder; already readable (under Windows' own folders or Program Files, or on a drive that keeps no permissions); and every
     /// working-folder reason (the network, a drive's root, the user folder, the app's files, a credential folder); and on Windows a folder whose
     /// permissions this user can't change (an administrator's install outside Program Files) unless every app container may read it already, the
-    /// reason naming the one command an administrator runs to open it (2026-12-01, the first hand run). Pure but for the host's facts.
+    /// reason naming the one command an administrator runs to open it (2026-12-01, the first hand run). Under Windows' folders or Program Files
+    /// it counts as readable only when the host doesn't know or says every app container reads it (2026-12-01, the headless hand run: Node.js's
+    /// installer gives <c>C:\Program Files\nodejs</c> its own permissions without <c>ALL APPLICATION PACKAGES</c>, so isolated <c>node</c> wasn't
+    /// found and the editor refused the folder as already readable). Pure but for the host's facts.
     /// </summary>
     public static string? ReadFolderReason(string folder, ShellHost host, IReadOnlyList<string> systemFolders, Func<string, bool> isFolder)
     {
@@ -329,7 +359,8 @@ public sealed record ShellContainment
         }
 
         string full = Trim(Path.GetFullPath(folder));
-        if (systemFolders.Any(system => system.Length > 0 && Inside(system, full)))
+        var access = host.Windows && host.Access is { } read ? read(full) : null;
+        if (systemFolders.Any(system => system.Length > 0 && Inside(system, full)) && access is not { AppPackagesRead: false })
         {
             return ShellText.ReadFolderAlreadyReadable;
         }
@@ -345,8 +376,7 @@ public sealed record ShellContainment
             return reason;
         }
 
-        var access = host.Windows && host.Access is { } read ? read(full) : ShellFolderAccess.Unknown;
-        return access is { AppPackagesRead: false, CanChangePermissions: false } ? ShellText.ReadFolderNeedsAdmin(full) : null;
+        return access is { AppPackagesRead: false, CanChangePermissions: false } ? ShellText.ReadFolderNeedsAdmin : null;
     }
 
     /// <summary>Whether <paramref name="full"/> is a profile's <c>files</c> folder or under one: <c>&lt;home&gt;/profiles/&lt;name&gt;/files/…</c>.</summary>
@@ -366,7 +396,7 @@ public sealed record ShellContainment
 
     private static bool SameFolder(string a, string b) => string.Equals(a, b, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 
-    private static string Trim(string path) => path.Length > 3 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
+    internal static string Trim(string path) => path.Length > 3 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
 
     /// <summary>
     /// The refusal for running <paramref name="executable"/> isolated on Windows (2026-11-30, the shell sandboxing plan's §4), or null: a Store
@@ -374,9 +404,14 @@ public sealed record ShellContainment
     /// (which grant <c>ALL APPLICATION PACKAGES</c> read), the working folder and every read folder is refused naming its folder, rather than
     /// failing as a bare access-denied start. An MSYS2 or Cygwin program (Git Bash and its tools) is refused ahead of the folder check (2026-12-01,
     /// the second hand run, then a probe in a throwaway container: every one exits 0xC0000142 at its runtime's start, even <c>ls --version</c>,
-    /// with its folder readable, while Git's native <c>git.exe</c> runs), since adding its folder wouldn't help. Pure over <paramref name="exists"/>.
+    /// with its folder readable, while Git's native <c>git.exe</c> runs), since adding its folder wouldn't help. A program reachable only through
+    /// Program Files (<paramref name="programFiles"/>) whose folder <paramref name="access"/> knows no app container may read (2026-12-01, the
+    /// headless hand run: Node.js's installer gives <c>C:\Program Files\nodejs</c> its own permissions) is refused with the administrator's
+    /// command; never asked for a program under Windows' own folder (the shell itself lives in System32), and an unread folder fails open.
+    /// Pure over <paramref name="exists"/> and <paramref name="access"/>.
     /// </summary>
-    public static string? ProgramRefusal(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders, Func<string, bool>? exists = null)
+    public static string? ProgramRefusal(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders, Func<string, bool>? exists = null,
+        Func<string, ShellFolderAccess>? access = null, IReadOnlyList<string>? programFiles = null)
     {
         ArgumentNullException.ThrowIfNull(executable);
         ArgumentNullException.ThrowIfNull(want);
@@ -399,9 +434,22 @@ public sealed record ShellContainment
             return ShellText.IsolationMsys(Path.GetFileNameWithoutExtension(full));
         }
 
-        bool reachable = systemFolders.Concat([want.WorkingFolder]).Concat(want.ReadFolders)
-            .Any(allowed => !string.IsNullOrEmpty(allowed) && WorkingDirectory.IsInside(Trim(Path.GetFullPath(allowed)), full));
-        return reachable ? null : ShellText.IsolationNeedsFolder(folder);
+        static bool Under(string? allowed, string path) => !string.IsNullOrEmpty(allowed) && WorkingDirectory.IsInside(Trim(Path.GetFullPath(allowed)), path);
+        bool reachable = systemFolders.Concat([want.WorkingFolder]).Concat(want.ReadFolders).Any(allowed => Under(allowed, full));
+        if (!reachable)
+        {
+            return ShellText.IsolationNeedsFolder(folder);
+        }
+
+        // Reachable only through Program Files: its folder may have its own permissions (Node.js's), which the access fact reads.
+        if (access is not null && programFiles is not null && programFiles.Any(allowed => Under(allowed, full))
+            && !systemFolders.Except(programFiles).Concat([want.WorkingFolder]).Concat(want.ReadFolders).Any(allowed => Under(allowed, full))
+            && access(folder) is { Known: true, AppPackagesRead: false })
+        {
+            return ShellText.IsolationReadFolderNeedsAdmin(folder);
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -441,12 +489,25 @@ public sealed record ShellContainment
     /// <summary>Windows PowerShell 5.1, which every Windows has under System32.</summary>
     public static string WindowsPowerShellPath() => Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
 
-    /// <summary>The folders every AppContainer may read and run from: Windows' own folder and Program Files (both views).</summary>
+    /// <summary>
+    /// Windows' own folder and Program Files (both views): most programs there are readable by every AppContainer, but a folder an installer gave
+    /// its own permissions isn't (<see cref="ProgramFilesFolders"/>).
+    /// </summary>
     public static IReadOnlyList<string> SystemFolders() =>
     [
         .. new[]
         {
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        }.Where(folder => folder.Length > 0),
+    ];
+
+    /// <summary>Program Files (both views), the part of <see cref="SystemFolders"/> whose programs' folders <see cref="ProgramRefusal"/> reads (2026-12-01, gap review 9).</summary>
+    public static IReadOnlyList<string> ProgramFilesFolders() =>
+    [
+        .. new[]
+        {
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
         }.Where(folder => folder.Length > 0),

@@ -242,6 +242,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private int _ruleTitleColumn = -1;
     private int _ruleTitleCells;
 
+    // The upper rule's 🕶️ and 🫧 (2026-12-01, the user's ask: a double-click acts on each): their columns, -1 = not drawn, for UpperRuleMarkAt.
+    private int _privateColumn = -1;
+    private int _isolatedColumn = -1;
+
     // The lower rule's items (2026-11-23, the user's ask: the jobs group; the processes' count since 2026-10-12, the update's marker since
     // 2026-11-04): their provider, the ones last drawn for the tick (as one key), and where each landed, for LowerRuleItemAt.
     private Func<IReadOnlyList<LowerRuleItem>> _lowerRuleItems = static () => [];
@@ -1347,8 +1351,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// Whether the conversation is private (2026-11-25, the private-conversations plan, the user's ask): <see cref="PrivateGlyph"/> on the upper rule after
-    /// ⤡ and 🎞️, in <see cref="Theme.AccentSecondary"/>. A mark, never a button: no click, and unlike the two buttons it stays under an overlay. Read at
-    /// each draw and on the tick.
+    /// ⤡ and 🎞️, in <see cref="Theme.AccentSecondary"/>. Unlike the two buttons it stays under an overlay; since 2026-12-01 (the user's ask) a
+    /// double-click on it clears the private conversation (<see cref="UpperRuleMarkAt"/>, never under an overlay). Read at each draw and on the tick.
     /// </summary>
     public Func<bool> PrivateMark
     {
@@ -1361,8 +1365,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// Whether shell isolation is in effect (2026-11-30, the shell sandboxing plan, the user's ask): <see cref="IsolationGlyph"/> on the upper
-    /// rule right after 🕶️, in <see cref="Theme.AccentSecondary"/>. A mark like the private one: no click, kept under an overlay, read at each
-    /// draw and on the tick.
+    /// rule right after 🕶️, in <see cref="Theme.AccentSecondary"/>. A mark like the private one: kept under an overlay, a double-click on it
+    /// switching isolation off since 2026-12-01 (<see cref="UpperRuleMarkAt"/>), read at each draw and on the tick.
     /// </summary>
     public Func<bool> IsolationMark
     {
@@ -1539,6 +1543,34 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             }
 
             return y == top - CursorDepth - 1 && x >= _ruleTitleColumn - 1 && x <= _ruleTitleColumn + _ruleTitleCells;
+        }
+    }
+
+    /// <summary>
+    /// The upper rule's mark a click at buffer cell (<paramref name="x"/>, <paramref name="y"/>) landed on (2026-12-01, the user's ask: a
+    /// double-click on 🕶️ clears the private conversation, on 🫧 switches isolation off): its two cells and the space after them. Null with
+    /// neither drawn there, an overlay drawn, the pane lifted or disabled, or no geometry, as <see cref="TryHitRuleTitle"/>.
+    /// </summary>
+    public UpperRuleMark? UpperRuleMarkAt(int x, int y)
+    {
+        if (!Enabled)
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            if (!_drawn || _drawnOverlay || _batch > 0 || _modal > 0 || _geometry?.CursorTop() is not int top || y != top - CursorDepth - 1)
+            {
+                return null;
+            }
+
+            if (_privateColumn >= 0 && x >= _privateColumn && x <= _privateColumn + TextCells.Width(PrivateGlyph))
+            {
+                return UpperRuleMark.Private;
+            }
+
+            return _isolatedColumn >= 0 && x >= _isolatedColumn && x <= _isolatedColumn + TextCells.Width(IsolationGlyph) ? UpperRuleMark.Isolated : null;
         }
     }
 
@@ -8061,6 +8093,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _stripToggleColumn = parts.StripColumn;
         _ruleTitleColumn = parts.TitleColumn;
         _ruleTitleCells = parts.TitleCells;
+        _privateColumn = parts.PrivateColumn;
+        _isolatedColumn = parts.IsolatedColumn;
         WriteRuleText(parts.Lead, 0, width, rule);
         foreach (var text in new[] { parts.Button, parts.Strip, parts.Private, parts.Isolated })
         {

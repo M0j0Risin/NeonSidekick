@@ -609,6 +609,52 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
+    /// The upper rule's 🕶️ and 🫧 take a click (2026-12-01, the user's ask): each on its two cells and the space after them, nothing on another
+    /// row, under an overlay, or once the mark goes. Their pair keys are a band of their own.
+    /// </summary>
+    [Fact]
+    public void RuleMarks_TakeAClick_OnTheirCells()
+    {
+        _cursorTop = 100;   // the upper rule at 99
+        bool hidden = false;
+        bool isolated = false;
+        using var pane = Pane();
+        pane.PrivateMark = () => hidden;
+        pane.IsolationMark = () => isolated;
+        pane.Show();
+        Assert.Null(pane.UpperRuleMarkAt(2, 99));
+
+        hidden = true;
+        isolated = true;
+        _time.Advance(ScreenPane.Tick);
+        var parts = ScreenPane.UpperRule("", folds: false, 40, hidden: true, isolated: true);
+        Assert.Equal((2, 5), (parts.PrivateColumn, parts.IsolatedColumn));   // ─ 🕶️ 🫧
+        foreach (int x in new[] { 2, 3, 4 })
+        {
+            Assert.Equal(UpperRuleMark.Private, pane.UpperRuleMarkAt(x, 99));
+        }
+
+        foreach (int x in new[] { 5, 6, 7 })
+        {
+            Assert.Equal(UpperRuleMark.Isolated, pane.UpperRuleMarkAt(x, 99));
+        }
+
+        Assert.Null(pane.UpperRuleMarkAt(1, 99));
+        Assert.Null(pane.UpperRuleMarkAt(8, 99));
+        Assert.Null(pane.UpperRuleMarkAt(2, 98));
+
+        pane.ShowOverlay(new Markup("a"), "Esc closes");
+        Assert.Null(pane.UpperRuleMarkAt(2, 99));
+        pane.CloseOverlay();
+
+        hidden = false;
+        _time.Advance(ScreenPane.Tick);
+        Assert.Equal(UpperRuleMark.Isolated, pane.UpperRuleMarkAt(3, 99));   // 🫧 takes 🕶️'s place
+
+        Assert.Equal((-700_001, -700_002), (InputLine.UpperRuleMarkPairKey(UpperRuleMark.Private), InputLine.UpperRuleMarkPairKey(UpperRuleMark.Isolated)));
+    }
+
+    /// <summary>
     /// The session's name on the upper rule takes a click (2026-09-28): on its cells and the space either side, nothing
     /// past them or on another row; nothing with no title drawn, and nothing under an overlay.
     /// </summary>

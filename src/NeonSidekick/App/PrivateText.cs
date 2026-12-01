@@ -86,6 +86,12 @@ public static class PrivateText
     /// <summary>Cancel or Esc at <c>/clear</c>'s question in a private chat.</summary>
     public const string NotClearedNotice = "(" + Glyph + " not cleared)";
 
+    /// <summary>
+    /// The question a double-click on the upper rule's 🕶️ asks first (2026-12-01, the user's ask), unless <c>/clear</c>'s own pictures question
+    /// is about to ask. Pinned.
+    /// </summary>
+    public const string ClearQuestion = "Clear this private conversation? It stays private.";
+
     /// <summary><c>/private</c> while private.</summary>
     public const string AlreadyNotice = "This conversation is already private.";
 

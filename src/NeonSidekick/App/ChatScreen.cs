@@ -1680,6 +1680,9 @@ internal sealed partial class ChatScreen
         if (shellContainer is not null)
         {
             shellContainer.Notice += QueueShellNotice;
+            // The worker's grants ahead (the start's, a /cwd's new folder) show as a launch's do: the lower rule's item, and the grants notice
+            // ahead of the run's first grant (2026-12-01, the live check: nothing set this, so a grant ahead ran silently).
+            shellContainer.Preparing = ShellPreparingFor;
         }
 
         // The background processes (phase B): the board signals the idle read like the timers, and is killed off with the screen.
@@ -3891,6 +3894,18 @@ internal sealed partial class ChatScreen
                 // The upper rule's ⤡ (one button since 2026-09-29): Ctrl+O's toggle, under a reply as at idle.
                 _queuedClicks.Reset();
                 _pane.ToggleToolGroups();
+                return null;
+            }
+
+            if (_pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
+            {
+                // The upper rule's 🕶️ or 🫧 under the reply (2026-12-01, the user's ask): the clear held for the idle line, as 📌's unpin is;
+                // isolation refused, as its row is under a reply.
+                if (_queuedClicks.Second(InputLine.UpperRuleMarkPairKey(ruleMark)))
+                {
+                    RuleMarkWatched(ruleMark);
+                }
+
                 return null;
             }
 
@@ -13261,6 +13276,11 @@ internal sealed partial class ChatScreen
                 }
 
                 TakeUnpinOnIdle();   // 📌 double-clicked under the reply (2026-11-30), before the pending lines
+                if (await TakePrivateClearOnIdleAsync(cancellationToken).ConfigureAwait(false))   // 🕶️ double-clicked under it (2026-12-01)
+                {
+                    return 0;
+                }
+
                 if (TakeOffPane() is { Line: { } offPane } offPaneHit)
                 {
                     // A pane opened outside the dispatch (the startup's server picker, a job's, the read's own) that a command
@@ -13565,6 +13585,17 @@ internal sealed partial class ChatScreen
                         DisarmExit();
                         await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only (2026-11-13)
                         if (await HandleAsync(SessionTitleLine, [], cancellationToken).ConfigureAwait(false))
+                        {
+                            return 0;
+                        }
+
+                        break;
+                    case InputResult.RuleMark ruleMark:
+                        // A double-click on the upper rule's 🕶️ or 🫧 (2026-12-01, the user's ask): /clear's private path after a yes, or
+                        // Shell isolation switched as its row's Space does; no transcript row, the draft back after.
+                        _timers.Acknowledge();
+                        DisarmExit();
+                        if (await RuleMarkAsync(ruleMark.Mark, cancellationToken).ConfigureAwait(false))
                         {
                             return 0;
                         }

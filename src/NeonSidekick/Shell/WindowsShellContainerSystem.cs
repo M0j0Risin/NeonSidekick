@@ -130,7 +130,8 @@ public sealed class WindowsShellContainerSystem : IShellContainerSystem
     {
         ArgumentNullException.ThrowIfNull(folder);
         string path = Extended(folder);
-        return new ShellFolderAccess(AppPackagesRead(path), CanChangePermissions(path));
+        bool? read = AppPackagesRead(path);
+        return new ShellFolderAccess(read ?? false, CanChangePermissions(path), Known: read is not null);
     }
 
     private static bool CanChangePermissions(string path)
@@ -145,12 +146,13 @@ public sealed class WindowsShellContainerSystem : IShellContainerSystem
         return true;
     }
 
-    private static bool AppPackagesRead(string path)
+    /// <summary>Whether every app container may read and run <paramref name="path"/>; null when its permissions couldn't be read (2026-12-01, gap review 9).</summary>
+    private static bool? AppPackagesRead(string path)
     {
         uint read = AppContainerNative.GetNamedSecurityInfo(path, AppContainerNative.SeFileObject, AppContainerNative.DaclSecurityInformation, 0, 0, out nint dacl, 0, out nint descriptor);
         if (read != 0)
         {
-            return false;
+            return null;
         }
 
         try

@@ -160,7 +160,7 @@ public sealed class ShellRunner
             launch = launch with { Executable = fallback };
         }
 
-        if (ShellContainment.ProgramRefusal(launch.Executable, want, ShellContainment.SystemFolders()) is { } program)
+        if (ShellContainment.ProgramRefusal(launch.Executable, want, ShellContainment.SystemFolders(), access: ShellHost.Here.Access, programFiles: ShellContainment.ProgramFilesFolders()) is { } program)
         {
             throw new ShellStartException(program);
         }
@@ -207,6 +207,12 @@ public sealed class ShellRunner
                     foreach (var (name, value) in IsolatedGitConfig.Mirror(prepared.ContainerFolder, containment.Isolation?.UserFolder ?? "", containment.Isolation?.GitName ?? "", containment.Isolation?.GitEmail ?? "", Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, containment.Isolation?.UserFolder ?? "")))
                     {
                         variables[name] = value;
+                    }
+
+                    // Package caches and tool folders in the container's folder (2026-12-01, the user's call): never over a variable the launch sets itself.
+                    foreach (var (name, value) in IsolatedToolFolders.For(prepared.ContainerFolder, containment.Isolation?.WorkingFolder ?? "", containment.Isolation?.ToolVariables ?? new Dictionary<string, string>()))
+                    {
+                        variables.TryAdd(name, value);
                     }
 
                     started = launch with { Environment = variables };

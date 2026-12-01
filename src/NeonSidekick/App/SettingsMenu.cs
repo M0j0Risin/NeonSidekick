@@ -10278,6 +10278,11 @@ internal sealed partial class SettingsMenu
             if (Shell.ShellContainment.ReadFolderReason(full, Shell.ShellHost.Here, Shell.ShellContainment.SystemFolders(), Directory.Exists) is { } reason)
             {
                 Sink.Notice(ReadFolderRefusedNotice(full, reason));
+                if (reason == Shell.ShellText.ReadFolderNeedsAdmin)
+                {
+                    Sink.Notice("  " + Shell.ShellText.OpenToContainersCommand(full));   // its own row, to copy (2026-12-01, the user's ask)
+                }
+
                 continue;
             }
 

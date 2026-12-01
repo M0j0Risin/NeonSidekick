@@ -105,9 +105,10 @@ public static partial class ShellText
     /// What fails inside Windows' container whatever is granted (2026-12-01, the user's first hand test, then a probe in a throwaway
     /// container): cmd's <c>dir</c>, <c>vol</c> and <c>tree</c> read the drive's root, which a container can't open, and <c>ping</c> needs
     /// ICMP, which a container can't send; Git Bash's runtime (MSYS2) doesn't start in one at all (2026-12-01, the second hand run). Told so the
-    /// model reaches for what works instead. Windows only. Pinned.
+    /// model reaches for what works instead. Its last sentence (2026-12-01, gap review 9): Windows PowerShell's location line may name the
+    /// working folder <c>Work:\</c>, a drive no native program can read. Windows only. Pinned.
     /// </summary>
-    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe.";
+    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths.";
 
     /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
     public const string IsolationRuleGlyph = "🛡️";
@@ -140,16 +141,19 @@ public static partial class ShellText
         $"Error: Shell isolation couldn't give the shell access to {folder} ({reason}), so the command wasn't run.";
 
     /// <summary>
-    /// The command that opens <paramref name="folder"/> to every app container for reading and running, as Program Files is (2026-12-01): run once
+    /// The command that opens <paramref name="folder"/> to every app container for reading and running, as most of Program Files is (2026-12-01): run once
     /// by an administrator, for a folder this user can't change. <c>*S-1-15-2-1</c> is <c>ALL APPLICATION PACKAGES</c>, spelled as a SID so it
     /// works in any language. Pinned.
     /// </summary>
     public static string OpenToContainersCommand(string folder) => $"icacls \"{folder}\" /grant \"*S-1-15-2-1:(OI)(CI)RX\"";
 
-    /// <summary>The refusal when a read folder's permissions can't be changed by this user and no app container may read it yet. Pinned.</summary>
+    /// <summary>
+    /// The refusal when a read folder's permissions can't be changed by this user and no app container may read it yet, the command on a line
+    /// of its own (2026-12-01, the user's ask: shorter, the command easy to copy). Pinned.
+    /// </summary>
     public static string IsolationReadFolderNeedsAdmin(string folder) =>
-        $"Error: Shell isolation couldn't give the shell access to {folder}: only an administrator can change its permissions, so the command wasn't run. "
-        + $"The user can open it to isolated commands by running {OpenToContainersCommand(folder)} once in an elevated terminal.";
+        $"Error: only an administrator can open {folder} to isolated commands, so the command wasn't run. The user can run this once in an elevated terminal:\n"
+        + OpenToContainersCommand(folder);
 
     /// <summary>The refusal for a working folder too broad to grant, or one inside the app's own files. Pinned.</summary>
     public static string IsolationFolderTooBroad(string reason) =>
@@ -214,11 +218,13 @@ public static partial class ShellText
     /// <summary>A read folder that isn't an existing absolute folder. Pinned.</summary>
     public const string ReadFolderNotAFolder = "it isn't an existing folder";
 
-    /// <summary>A read folder this user can't change and no app container may read yet (the editor's reason; see <see cref="IsolationReadFolderNeedsAdmin"/>). Pinned.</summary>
-    public static string ReadFolderNeedsAdmin(string folder) =>
-        $"only an administrator can change its permissions; run {OpenToContainersCommand(folder)} once in an elevated terminal, then add it again";
+    /// <summary>
+    /// A read folder this user can't change and no app container may read yet (the editor's reason; see <see cref="IsolationReadFolderNeedsAdmin"/>):
+    /// the editor prints <see cref="OpenToContainersCommand"/> on the row below it (2026-12-01, the user's ask). Pinned.
+    /// </summary>
+    public const string ReadFolderNeedsAdmin = "only an administrator can open it. Run this once in an elevated terminal, then add it again:";
 
-    /// <summary>A read folder isolated commands can read already: Windows' own folders, Program Files, or a drive that keeps no permissions. Pinned.</summary>
+    /// <summary>A read folder isolated commands can read already: Windows' own folders, most of Program Files, or a drive that keeps no permissions. Pinned.</summary>
     public const string ReadFolderAlreadyReadable = "isolated commands can already read it";
 
     /// <summary>A folder on the network (for <see cref="IsolationFolderRefusedNotice"/>).</summary>

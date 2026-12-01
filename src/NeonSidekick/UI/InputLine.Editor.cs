@@ -1456,6 +1456,16 @@ public sealed partial class InputLine
                 hintClicks.Reset();
                 pane.ToggleToolGroups();
             }
+            else if (pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
+            {
+                // The upper rule's 🕶️ or 🫧 (2026-12-01, the user's ask): a double-click hands the mark to the screen, the draft back after.
+                _anchor = -1;
+                if (hintClicks.Second(UpperRuleMarkPairKey(ruleMark)))
+                {
+                    EndRow();
+                    return new EditOutcome.End(new InputResult.RuleMark(ruleMark, _text.ToString()));
+                }
+            }
             else if (pane.TryHitRuleTitle(click.X, click.Y))
             {
                 // The session's name on the upper rule (2026-09-28, the user's ask): a double-click opens the rename box,

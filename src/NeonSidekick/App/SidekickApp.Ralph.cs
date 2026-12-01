@@ -104,7 +104,10 @@ public sealed partial class SidekickApp
                 return null;
             }
 
-            return await context.Verifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(ralph.Loop.Snapshot.CheckTimeoutSeconds), RalphVerifier.ContainmentFor(command, shell, Files, app.EffectiveSettings), cancellationToken).ConfigureAwait(false);
+            var checkResult = await context.Verifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(ralph.Loop.Snapshot.CheckTimeoutSeconds), RalphVerifier.ContainmentFor(command, shell, Files, app.EffectiveSettings), cancellationToken).ConfigureAwait(false);
+            // A check can be the run's first isolated command (2026-12-01, gap review 12): its shell lines print with the check's notices.
+            notices.AddRange(app.TakeHeadlessShellNotices());
+            return checkResult;
         }
 
         public async Task<RalphVerdict?> ReviewAsync(RalphLoop loop, PlanStep step, FinishReport? report, RalphDelta delta, string appCheck, CancellationToken cancellationToken)
@@ -180,7 +183,13 @@ public sealed partial class SidekickApp
                 return new RalphCheckResult(RalphCheckKind.Refused, null, "", TimeSpan.Zero);
             }
 
-            return await context.Verifier.RunAsync(command, shell, files.EnsureExists(), TimeSpan.FromSeconds(RalphStart.CheckTimeoutSeconds(effective)), RalphVerifier.ContainmentFor(command, shell, files, effective), cancellationToken).ConfigureAwait(false);
+            var checkResult = await context.Verifier.RunAsync(command, shell, files.EnsureExists(), TimeSpan.FromSeconds(RalphStart.CheckTimeoutSeconds(effective)), RalphVerifier.ContainmentFor(command, shell, files, effective), cancellationToken).ConfigureAwait(false);
+            foreach (string shellNotice in app.TakeHeadlessShellNotices())
+            {
+                await NoticeAsync(shellNotice).ConfigureAwait(false);
+            }
+
+            return checkResult;
         }
 
         public async Task<bool> StartAnywayAsync(string command, CancellationToken cancellationToken)

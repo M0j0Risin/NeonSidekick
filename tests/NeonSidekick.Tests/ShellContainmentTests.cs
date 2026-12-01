@@ -207,6 +207,57 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);
         Assert.Contains("Test-NetConnection", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // WMI is closed to a container (2026-12-01, the hand run)
         Assert.Contains("Git Bash", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // MSYS2 doesn't start in one (the second hand run)
+        Assert.Contains("Work:\\", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // Windows PowerShell's location line (gap review 9)
+    }
+
+    /// <summary>
+    /// A program reachable only through Program Files whose folder no app container may read (2026-12-01, the headless hand run: Node.js's own
+    /// permissions): refused with the administrator's command; open, unread (fails open) or reached another way, not; never asked under Windows' folder.
+    /// </summary>
+    [Fact]
+    public void AProgramInAClosedProgramFilesFolder_GetsTheAdministratorsCommand()
+    {
+        string windowsFolder = Path.Combine(_base, "Windows");
+        string programFiles = Path.Combine(_base, "Program Files");
+        string node = Path.Combine(programFiles, "nodejs");
+        var want = new ShellIsolationWant(IsolationNetwork.Internet, Path.Combine(_profile, "files"), [], null, null, "", null);
+        var asked = new List<string>();
+        string? Judge(string exe, ShellFolderAccess access, ShellIsolationWant? with = null) => ShellContainment.ProgramRefusal(exe, with ?? want, [windowsFolder, programFiles], _ => false,
+            folder => { asked.Add(folder); return access; }, [programFiles]);
+
+        Assert.Equal(ShellText.IsolationReadFolderNeedsAdmin(node), Judge(Path.Combine(node, "node.exe"), new ShellFolderAccess(false, false)));
+        Assert.Null(Judge(Path.Combine(node, "node.exe"), new ShellFolderAccess(true, false)));
+        Assert.Null(Judge(Path.Combine(node, "node.exe"), new ShellFolderAccess(false, false, Known: false)));   // an unread DACL fails open
+        Assert.Null(Judge(Path.Combine(node, "node.exe"), new ShellFolderAccess(false, false), want with { ReadFolders = [node] }));   // a read folder reaches it
+        asked.Clear();
+        Assert.Null(Judge(Path.Combine(windowsFolder, "System32", "cmd.exe"), new ShellFolderAccess(false, false)));
+        Assert.Empty(asked);
+        Assert.Null(ShellContainment.ProgramRefusal(Path.Combine(node, "node.exe"), want, [windowsFolder, programFiles], _ => false));   // no access fact: as before
+        Assert.False(ShellFolderAccess.Unknown.Known);
+    }
+
+    /// <summary>
+    /// The values you set for the isolated tool folders' variables (2026-12-01): snapshotted on Windows from the host's reader, only those set;
+    /// none on a Mac, whose Seatbelt is untouched.
+    /// </summary>
+    [Fact]
+    public void From_SnapshotsTheToolVariablesYouSet_OnWindowsOnly()
+    {
+        string root = Path.Combine(_profile, "files");
+        string? Variable(string name) => name switch
+        {
+            "NUGET_PACKAGES" => Path.Combine(root, "pkgs"),
+            "PIP_CACHE_DIR" => "",
+            _ => null,
+        };
+
+        var windows = ShellContainment.From(Settings(isolation: true), null, Files(root), Host(windows: true, variable: Variable));
+        var set = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string>>(windows.Isolation!.ToolVariables);
+        Assert.Equal(Path.Combine(root, "pkgs"), Assert.Single(set).Value);
+        Assert.Equal("NUGET_PACKAGES", Assert.Single(set).Key);
+
+        var mac = ShellContainment.From(Settings(isolation: true), null, Files(root), Host(windows: false, variable: Variable));
+        Assert.Null(mac.Isolation!.ToolVariables);
     }
 
     /// <summary>
@@ -316,14 +367,23 @@ public sealed class ShellContainmentTests : IDisposable
         string? Judge(bool windows, ShellFolderAccess access) =>
             ShellContainment.ReadFolderReason(tool, Host(windows, access: _ => access), [], _ => true);
 
-        Assert.Equal(ShellText.ReadFolderNeedsAdmin(tool), Judge(true, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false)));
+        Assert.Equal(ShellText.ReadFolderNeedsAdmin, Judge(true, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false)));
         Assert.Null(Judge(true, new ShellFolderAccess(AppPackagesRead: true, CanChangePermissions: false)));
         Assert.Null(Judge(true, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: true)));
         Assert.Null(Judge(false, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false)));
         Assert.Null(ShellContainment.ReadFolderReason(tool, Host(true), [], _ => true));   // a host without the fact: nothing refused ahead
 
-        Assert.Contains("icacls \"" + tool + "\" /grant \"*S-1-15-2-1:(OI)(CI)RX\"", ShellText.ReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
-        Assert.Contains(ShellText.OpenToContainersCommand(tool), ShellText.IsolationReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
+        // Under Program Files (2026-12-01, the headless hand run: Node.js's folder is closed to app containers): readable only when it is.
+        string programs = Path.Combine(_base, "Program Files");
+        string node = Path.Combine(programs, "nodejs");
+        string? UnderPrograms(ShellHost host) => ShellContainment.ReadFolderReason(node, host, [programs], _ => true);
+        Assert.Equal(ShellText.ReadFolderNeedsAdmin, UnderPrograms(Host(true, access: _ => new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false))));
+        Assert.Equal(ShellText.ReadFolderAlreadyReadable, UnderPrograms(Host(true, access: _ => new ShellFolderAccess(AppPackagesRead: true, CanChangePermissions: false))));
+        Assert.Equal(ShellText.ReadFolderAlreadyReadable, UnderPrograms(Host(true)));   // no fact: Program Files is taken as open
+        Assert.Equal(ShellText.ReadFolderAlreadyReadable, UnderPrograms(Host(false, access: _ => new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false))));
+
+        Assert.Equal("icacls \"" + tool + "\" /grant \"*S-1-15-2-1:(OI)(CI)RX\"", ShellText.OpenToContainersCommand(tool));
+        Assert.EndsWith(":\n" + ShellText.OpenToContainersCommand(tool), ShellText.IsolationReadFolderNeedsAdmin(tool), StringComparison.Ordinal);   // the command alone on the last line
         Assert.StartsWith("Error: ", ShellText.IsolationReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
     }
 

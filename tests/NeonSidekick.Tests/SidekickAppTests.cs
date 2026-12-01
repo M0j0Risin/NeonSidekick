@@ -710,6 +710,29 @@ public partial class SidekickAppTests : IDisposable
         Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));   // nothing refused: no summary, exit 0 (Headless' default); an elevated run's admin note aside
     }
 
+    /// <summary>
+    /// The admin-dropped note prints with the command that raised it, right after its result line, not after the answer (2026-12-01, gap review 9).
+    /// Only an elevated run (GitHub's Windows runner) raises it; headless builds its own runner, so unelevated there is nothing to place and the
+    /// fact holds only that no note appeared out of place.
+    /// </summary>
+    [WindowsFact]
+    public async Task Headless_TheAdminNote_FollowsTheFirstCommandsResult()
+    {
+        ServerOn1234("llama");
+        var env = new EnvironmentOverrides(n => n == EnvironmentOverrides.CommandPolicyVariable ? "yolo" : null);
+        _chat.Enqueue(FakeChatClient.Call("c1", "run_command", new Dictionary<string, object?> { ["command"] = "echo hi", ["shell"] = "cmd" }));
+        _chat.EnqueueText("It said hi.");
+
+        string output = await Headless("run it\n", env);
+
+        var lines = output.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        int result = lines.FindIndex(line => line.StartsWith("[tool] run_command -> ", StringComparison.Ordinal));
+        Assert.True(result >= 0, output);
+        string note = "[notice] " + NeonSidekick.Shell.ShellText.AdminDroppedNote;
+        int noted = lines.IndexOf(note);
+        Assert.True(noted < 0 || noted == result + 1, output);   // unelevated: no note at all
+    }
+
     /// <summary>The Unix twin of <see cref="Headless_RunCommand_UnderYoloFromTheVariable_Runs"/> (2026-10-06, the macOS build): zsh and Unix lines, where Windows runs cmd.exe.</summary>
     [UnixFact]
     public async Task Headless_RunCommand_UnderYoloFromTheVariable_Runs_Unix()

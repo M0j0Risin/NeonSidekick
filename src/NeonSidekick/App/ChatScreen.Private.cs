@@ -862,4 +862,82 @@ internal sealed partial class ChatScreen
             Hotkeys = new Dictionary<char, int> { ['k'] = 0, ['d'] = 1 },
         };
 
+    /// <summary>The line the upper rule's 🕶️ runs after its yes (2026-12-01): <c>/clear</c>, its private path. Pinned.</summary>
+    public const string PrivateClearLine = "/clear";
+
+    // 🕶️ double-clicked under a reply (2026-12-01): set until the idle loop's top takes it, as 📌's unpin is held (_unpinOnIdle).
+    private int _privateClearOnIdle;
+
+    /// <summary>
+    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does, 🫧 switches
+    /// <c>Shell isolation</c> as its row's Space does (the mark is drawn only while it is on, so off). True when the clear's dispatch ended the screen.
+    /// </summary>
+    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken)
+    {
+        if (mark == UpperRuleMark.Private)
+        {
+            return await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (_menu.OverriddenNow(SettingsField.ShellIsolation) is { } by)
+        {
+            _transcript.Warning(SettingsMenu.OverrideNotice(by));   // a flag or variable holds it this launch
+            return false;
+        }
+
+        await _menu.FlipAsync(SettingsField.ShellIsolation, cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    /// <summary>
+    /// 🕶️'s clear (2026-12-01, the user's ask: <c>/clear</c> from the mark, with its confirmation): a yes/no first, unless <c>/clear</c>'s own pictures
+    /// question will ask (it has a Cancel), then the line through the dispatch. Nothing when the conversation is no longer private.
+    /// </summary>
+    private async Task<bool> ClearPrivateFromMarkAsync(CancellationToken cancellationToken)
+    {
+        if (!_private.IsPrivate)
+        {
+            return false;
+        }
+
+        if (!PrivateEndAsksPictures() && !await ConfirmAsync(PrivateText.ClearQuestion, cancellationToken).ConfigureAwait(false))
+        {
+            _transcript.Notice(PrivateText.NotClearedNotice);
+            return false;
+        }
+
+        await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only, as a command run
+        return await HandleAsync(PrivateClearLine, [], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether <see cref="AskPrivateEndAsync"/> asks its pictures question now (its own condition, read without asking).</summary>
+    private bool PrivateEndAsksPictures()
+    {
+        var (pictures, pdfs) = Guard(() => _private.CountFiles(), (0, 0));
+        return _private.Pictures == PrivatePicturesMode.Ask && pictures + pdfs > 0 && (FromWebNow || _menu.CanShowMenus());
+    }
+
+    /// <summary>
+    /// A mark's double-click under a reply (2026-12-01): 🕶️'s clear held for the idle line, said once (a second does nothing), so it never stops the
+    /// reply as a typed <c>/clear</c> would; 🫧 refused, as its row is while a reply runs. Notices go through the queue the camera's click uses.
+    /// </summary>
+    private void RuleMarkWatched(UpperRuleMark mark)
+    {
+        if (mark == UpperRuleMark.Isolated)
+        {
+            _learnNotices.Enqueue(SettingsMenu.NotWhileReplyRunsNotice);
+            SignalAlert();
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _privateClearOnIdle, 1, 0) == 0)
+        {
+            _learnNotices.Enqueue(MidTurnDeferredNotice(PrivateClearLine));
+            SignalAlert();
+        }
+    }
+
+    /// <summary>The idle loop's top (2026-12-01): a 🕶️ double-click under the reply asks and clears now. True when the dispatch ended the screen.</summary>
+    private async Task<bool> TakePrivateClearOnIdleAsync(CancellationToken cancellationToken) =>
+        Interlocked.Exchange(ref _privateClearOnIdle, 0) != 0 && await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
 }

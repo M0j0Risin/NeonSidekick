@@ -13,6 +13,119 @@ public partial class ChatScreenTests
 {
     private string SessionsFile => Path.Combine(_settings.ProfileDirectory, SessionStore.FolderName, SessionStore.FileName);
 
+    /// <summary>The upper rule's 🕶️ at the idle line, in a 40-row window with the input row at 100 (the upper rule at 99).</summary>
+    private int PrivateMarkColumn() => ScreenPane.UpperRule("", folds: false, _console.Profile.Width, hidden: true).PrivateColumn;
+
+    /// <summary>
+    /// A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask) asks first: No clears nothing; Yes clears as <c>/clear</c> does, a fresh
+    /// private conversation after it. No transcript row for the click.
+    /// </summary>
+    [Fact]
+    public async Task ADoubleClickOnThePrivateMark_AsksFirst_NoKeeps_YesClears()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        _chat.EnqueueText("One.");
+        int x = PrivateMarkColumn();
+        StepsWhenIdle(
+            Line("/private"),
+            Line("before the clear"),
+            input => { input.PushClick(x, 99); input.PushClick(x, 99); },
+            Key(Keys.Escape),   // No: nothing cleared
+            input => { input.PushClick(x, 99); input.PushClick(x, 99); },
+            Key(Keys.Char('y')),
+            Key(Keys.Enter),
+            Line("/exit"));
+
+        try
+        {
+            string output = await RunAsync();
+
+            Assert.Contains(PrivateText.ClearQuestion, output, StringComparison.Ordinal);
+            Assert.Contains(PrivateText.NotClearedNotice, output, StringComparison.Ordinal);
+            int no = output.IndexOf(PrivateText.NotClearedNotice, StringComparison.Ordinal);
+            Assert.True(output.IndexOf(PrivateText.NewNotice, no, StringComparison.Ordinal) > no, "cleared after the yes");
+            Assert.DoesNotContain("› " + ChatScreen.PrivateClearLine, output, StringComparison.Ordinal);
+            using var store = OpenSessions();
+            Assert.Equal(0, store.Count);
+        }
+        finally
+        {
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
+    /// <summary>
+    /// A double-click on 🕶️ under a reply (2026-12-01) never stops it: the clear waits for its end, said once, then asks and clears; a second
+    /// double-click meanwhile adds nothing.
+    /// </summary>
+    [Fact]
+    public async Task ADoubleClickOnThePrivateMark_UnderAReply_WaitsForItsEnd()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        _chat.EnqueueText("One ", "two ", "three.");
+        int x = PrivateMarkColumn();
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count != 1 || i != 1)
+            {
+                return;
+            }
+
+            for (int click = 0; click < 4; click++)
+            {
+                _scripted!.PushClick(x, 99);
+            }
+
+            Assert.True(SpinWait.SpinUntil(() => !_scripted!.IsAvailable, TimeSpan.FromSeconds(5)), "the clicks were never read");
+            await Task.CompletedTask;
+        };
+        StepsWhenIdle(Line("/private"), Line("a question"), Key(Keys.Char('y')), Key(Keys.Enter), Line("/exit"));
+
+        try
+        {
+            string output = await RunAsync();
+
+            string deferred = ChatScreen.MidTurnDeferredNotice(ChatScreen.PrivateClearLine);
+            int said = output.IndexOf(deferred, StringComparison.Ordinal);
+            Assert.True(said > 0, "the wait said");
+            Assert.Equal(said, output.LastIndexOf(deferred, StringComparison.Ordinal));
+            Assert.True(output.IndexOf("three.", StringComparison.Ordinal) > 0, "the reply went on");
+            Assert.True(output.IndexOf(PrivateText.ClearQuestion, StringComparison.Ordinal) > said);
+            Assert.True(output.LastIndexOf(PrivateText.NewNotice, StringComparison.Ordinal) > said, "cleared at the reply's end");
+        }
+        finally
+        {
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
+    /// <summary>A double-click on the upper rule's 🫧 (2026-12-01, the user's ask) switches <c>Shell isolation</c> off, its row's notice said.</summary>
+    [Fact]
+    public async Task ADoubleClickOnTheIsolationMark_SwitchesIsolationOff()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellIsolation = true; });
+        if (!NeonSidekick.Shell.ShellContainment.Available(_settings.Current))
+        {
+            return;   // no backend here, so no 🫧 to click
+        }
+
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        int x = ScreenPane.UpperRule("", folds: false, _console.Profile.Width, isolated: true).IsolatedColumn;
+        StepsWhenIdle(input => { input.PushClick(x, 99); input.PushClick(x, 99); }, Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.False(_settings.Current.ShellIsolation);
+        Assert.Contains(SettingsMenu.SavedNotice(SettingsField.ShellIsolation, _settings.Current, _settings.ProfileDirectory), output, StringComparison.Ordinal);
+    }
+
     /// <summary>A private turn, its line and the <c>/private</c> line itself reach neither the sessions nor the input-line history.</summary>
     [Fact]
     public async Task Private_OnAFreshConversation_KeepsItsTurnsAndLinesOutOfTheStore()

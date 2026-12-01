@@ -132,6 +132,25 @@ public sealed partial class SidekickApp
 
     /// <summary>Shell isolation's Windows side (2026-11-30, the shell sandboxing plan): Program's over the real calls on Windows, a fake in tests, none elsewhere.</summary>
     private readonly Shell.ShellContainer? _shellContainer;
+
+    /// <summary>
+    /// Headless's one-off shell lines (the admin drop, the isolation grants notice), queued by their handlers and printed as <c>[notice]</c> with the
+    /// command that raised them (2026-12-01, gap review 9: drained only at the loop's top, a <c>--prompt</c> run printed the grants notice after
+    /// the answer): at the loop's top, after a tool result and after a Ralph check (<see cref="TakeHeadlessShellNotices"/>). One run per app.
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _headlessShellNotices = new();
+
+    /// <summary>Takes every queued headless shell line, bare: each reader adds its own <c>[notice] </c>.</summary>
+    private List<string> TakeHeadlessShellNotices()
+    {
+        var lines = new List<string>();
+        while (_headlessShellNotices.TryDequeue(out string? line))
+        {
+            lines.Add(line);
+        }
+
+        return lines;
+    }
     private readonly Files.IRecycleBin? _recycleBin;
     private readonly Files.ICheckpointStore? _checkpoints;
     private readonly Viewer.IVideoPlayer? _videoPlayer;
@@ -1270,15 +1289,18 @@ public sealed partial class SidekickApp
         }
 
         var runner = new Shell.ShellRunner(_time);
-        // The one-off lines headless prints as [notice] at the loop's top (2026-11-30, the shell sandboxing plan): the admin drop, raised once by the
-        // runner, and the isolation grants notice, the first time this run an isolated start has real setting up to do. Handlers only queue.
-        var shellNotices = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        // The one-off lines headless prints as [notice] (2026-11-30, the shell sandboxing plan): the admin drop, raised once by the runner, and the
+        // isolation grants notice, the first time this run an isolated start has real setting up to do. Handlers only queue.
+        var shellNotices = _headlessShellNotices;
         int grantsNoticeShown = 0;
         runner.AdminDropped += shellNotices.Enqueue;
         Action<string>? containerNotice = _shellContainer is null ? null : shellNotices.Enqueue;
         if (_shellContainer is not null)
         {
             _shellContainer.Notice += containerNotice;
+            // The worker's grant ahead at start counts as the run's first grant (2026-12-01, the live check: a small folder was granted before
+            // the first command, so no launch had setting up to do and the grants notice never printed).
+            _shellContainer.Preparing = HeadlessPreparing;
         }
 
         // Shell isolation's reconcile (2026-11-30), as the screen's: at start and on every settings change, only queued.
@@ -1300,6 +1322,7 @@ public sealed partial class SidekickApp
             if (_shellContainer is not null)
             {
                 _shellContainer.Notice -= containerNotice;
+                _shellContainer.Preparing = null;
             }
         });
 
@@ -1725,7 +1748,7 @@ public sealed partial class SidekickApp
                     await HeadlessNoticeLineAsync("[notice] " + Shell.ShellText.AlertLine(alert)).ConfigureAwait(false);
                 }
 
-                while (shellNotices.TryDequeue(out string? shellNotice))
+                foreach (string shellNotice in TakeHeadlessShellNotices())
                 {
                     await HeadlessNoticeLineAsync("[notice] " + shellNotice).ConfigureAwait(false);
                 }
@@ -2725,6 +2748,23 @@ public sealed partial class SidekickApp
 
                 // A code audit's lock too (2026-10-29): the report lists as stopped, and resume picks it up.
                 audit.Stop();
+                // Shell isolation's queued reconciles finish before the run ends (2026-12-01, the headless hand run: a --prompt run with isolation
+                // off ended before a read folder of 82,000 files lost its entry, every time; the record kept it, but nothing came back to finish).
+                // A cancelled run doesn't wait: the record still names the folder for the next start.
+                if (_shellContainer is not null)
+                {
+                    try
+                    {
+                        await _shellContainer.Idle().WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLog.Warn(Shell.ShellKinds.Category, "isolation: the last reconcile failed: " + ex.Message);
+                    }
+                }
                 // Docker containers stop on exit (2026-10-02): off by default, the container keeps running.
                 foreach (string stopped in await StopDockerAtExitAsync(session, DockerExitBudget).ConfigureAwait(false))
                 {
@@ -3636,6 +3676,12 @@ public sealed partial class SidekickApp
                         break;
                     case TurnEvent.ToolResult result:
                         await HeadlessNoticeLineAsync($"[tool] {result.Name} -> {result.Text}").ConfigureAwait(false);
+                        // The command's own shell lines (the grants notice, the admin drop) right after its result, not after the answer.
+                        foreach (string shellNotice in TakeHeadlessShellNotices())
+                        {
+                            await HeadlessNoticeLineAsync("[notice] " + shellNotice).ConfigureAwait(false);
+                        }
+
                         break;
                     case TurnEvent.Notice notice:
                         failed |= notice.IsError;

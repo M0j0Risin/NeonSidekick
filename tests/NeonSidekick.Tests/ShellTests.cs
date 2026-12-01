@@ -1070,7 +1070,10 @@ public sealed class ShellTests
         Assert.Null(ps.Arguments);
         Assert.Equal(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", ShellCommandLine.Encode(ShellCommandLine.PowerShellScript("git status"))], ps.ArgumentList);
         string script = ShellCommandLine.PowerShellScript("git status");
-        Assert.StartsWith("$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n$__ok = $true\ntry {\n& {\ngit status\n} *>&1 | ForEach-Object {\n", script);
+        Assert.StartsWith("$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n" + ShellCommandLine.LocationLine + "$__ok = $true\ntry {\n& {\ngit status\n} *>&1 | ForEach-Object {\n", script);
+        Assert.Equal(
+            "try { if ((Get-Location).ProviderPath.TrimEnd('\\') -ne [Environment]::CurrentDirectory.TrimEnd('\\')) { $null = New-PSDrive -Name Work -PSProvider FileSystem -Root ([Environment]::CurrentDirectory); Set-Location Work:\\ } } catch { }\n",
+            ShellCommandLine.LocationLine);
         Assert.Contains("[System.Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommandError*') { [Console]::Error.WriteLine($_.ToString()) }\n", script);
         Assert.Contains("elseif ($_ -is [System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n", script);
         Assert.Contains("| Out-String -Stream -Width 200 | ForEach-Object { [Console]::Out.WriteLine($_) }\n} catch { [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()); exit 1 }\n", script);

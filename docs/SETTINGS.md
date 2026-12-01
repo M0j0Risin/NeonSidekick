@@ -599,7 +599,7 @@ The tools most profiles use, and the pane's own options.
 ##### Shell isolation
 
 * **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and the `/claude` command aren't isolated.
-* **What a command may do:** write only under the working directory; read Windows' own folders, Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
+* **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
 * **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.

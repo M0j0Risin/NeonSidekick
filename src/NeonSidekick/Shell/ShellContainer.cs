@@ -208,6 +208,8 @@ public sealed class ShellContainer : IDisposable
 
                 var (sid, folder) = Container(record.ContainerId);
                 Directory.CreateDirectory(Path.Combine(folder, "Temp"));
+                // The package caches and tool folders isolated launches point at (2026-12-01, IsolatedToolFolders): made here, never in Start.
+                IsolatedToolFolders.Ensure(folder);
                 var wanted = Wanted(want);
                 SetSelf(record, profile, wanted);
                 foreach (var (path, modify) in wanted)
