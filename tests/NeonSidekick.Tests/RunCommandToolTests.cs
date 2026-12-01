@@ -265,6 +265,23 @@ public sealed class RunCommandToolTests : IDisposable
         Assert.Equal("exit 5 in 0.0 s (powershell): exit 5\n(no output)", await Invoke(("command", "exit 5"), ("shell", "powershell")));
     }
 
+    /// <summary>
+    /// A native program's stderr under PowerShell (2026-12-01, the isolation hand run: git status's warning made "exit 1" and 5.1's NativeCommandError
+    /// block): its bare text under stderr, the program's own exit code kept, 0 or not; a cmdlet's error still fails the run.
+    /// </summary>
+    [WindowsFact]
+    public async Task UnderPowerShell_ANativeProgramsStderr_IsItsText_AndItsExitCodeStands()
+    {
+        string warned = await Invoke(("command", "cmd /c \"echo out & echo warn 1>&2\""), ("shell", "powershell"));
+        Assert.StartsWith("exit 0 in 0.0 s (powershell): ", warned, StringComparison.Ordinal);
+        Assert.Contains("--- stderr ---\nwarn", warned, StringComparison.Ordinal);
+        Assert.DoesNotContain("NativeCommandError", warned, StringComparison.Ordinal);
+        Assert.DoesNotContain("At line", warned, StringComparison.Ordinal);
+
+        Assert.StartsWith("exit 3 in 0.0 s (powershell): ", await Invoke(("command", "cmd /c \"echo bad 1>&2 & exit /b 3\""), ("shell", "powershell")), StringComparison.Ordinal);
+        Assert.StartsWith("exit 1 in 0.0 s (powershell): ", await Invoke(("command", "Write-Error nope"), ("shell", "powershell")), StringComparison.Ordinal);
+    }
+
     [WindowsFact]
     public async Task Workdir_IsUnderTheSandbox_AndSetsWhereTheCommandStarts()
     {

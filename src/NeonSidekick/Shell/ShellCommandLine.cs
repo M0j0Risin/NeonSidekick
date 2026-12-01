@@ -45,6 +45,11 @@ public static class ShellCommandLine
     /// and the <c>exit</c> below would lose it. A terminating error is caught, written and exit 1. The
     /// exit code: a native command's own (<c>$LASTEXITCODE</c>), else 1 when an error record was seen,
     /// else 0; an <c>exit N</c> inside the command ends the script with N before these lines.
+    /// A native program's stderr line (merged in as an error record whose id starts <c>NativeCommandError</c>) is
+    /// written as its bare text and fails nothing: the program's exit code says how it went (2026-12-01, the
+    /// isolation hand run: <c>git status</c> exited 0 with a warning on stderr and the run read "exit 1", the
+    /// warning wrapped in 5.1's "At line:6 char:1 … NativeCommandError" block; git's progress on fetch and push
+    /// did the same).
     /// </summary>
     public static string PowerShellScript(string command) =>
         "$ProgressPreference = 'SilentlyContinue'\n" +
@@ -54,7 +59,8 @@ public static class ShellCommandLine
         "& {\n" +
         command + "\n" +
         "} *>&1 | ForEach-Object {\n" +
-        "if ($_ -is [System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n" +
+        "if ($_ -is [System.Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommandError*') { [Console]::Error.WriteLine($_.ToString()) }\n" +
+        "elseif ($_ -is [System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n" +
         "elseif ($_ -is [System.Management.Automation.WarningRecord]) { 'WARNING: ' + $_.Message }\n" +
         "elseif ($_ -is [System.Management.Automation.InformationRecord]) { [string]$_.MessageData }\n" +
         "elseif ($_ -is [System.Management.Automation.VerboseRecord]) { 'VERBOSE: ' + $_.Message }\n" +

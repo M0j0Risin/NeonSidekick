@@ -1071,7 +1071,8 @@ public sealed class ShellTests
         Assert.Equal(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", ShellCommandLine.Encode(ShellCommandLine.PowerShellScript("git status"))], ps.ArgumentList);
         string script = ShellCommandLine.PowerShellScript("git status");
         Assert.StartsWith("$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n$__ok = $true\ntry {\n& {\ngit status\n} *>&1 | ForEach-Object {\n", script);
-        Assert.Contains("[System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n", script);
+        Assert.Contains("[System.Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommandError*') { [Console]::Error.WriteLine($_.ToString()) }\n", script);
+        Assert.Contains("elseif ($_ -is [System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n", script);
         Assert.Contains("| Out-String -Stream -Width 200 | ForEach-Object { [Console]::Out.WriteLine($_) }\n} catch { [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()); exit 1 }\n", script);
         Assert.EndsWith("if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\nif (-not $__ok) { exit 1 }\nexit 0", script);
         Assert.Equal(Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("x")), ShellCommandLine.Encode("x"));

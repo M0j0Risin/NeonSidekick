@@ -96,7 +96,9 @@ public sealed record ShellIsolationWant(
     string UserFolder,
     string? Refusal,
     bool NoPersistentAcls = false,
-    IReadOnlyList<string>? DockerSockets = null);
+    IReadOnlyList<string>? DockerSockets = null,
+    string GitName = "",
+    string GitEmail = "");
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
@@ -193,7 +195,9 @@ public sealed record ShellContainment
             host.UserFolder,
             refusal,
             NoPersistentAcls: host.Windows && volume.NoPersistentAcls,
-            DockerSockets: host.Windows ? null : DockerSocketsOf(effective, host));
+            DockerSockets: host.Windows ? null : DockerSocketsOf(effective, host),
+            GitName: effective.GitLibName ?? "",
+            GitEmail: effective.GitLibEmail ?? "");
         return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
     }
 
