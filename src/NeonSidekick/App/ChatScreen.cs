@@ -1411,7 +1411,8 @@ internal sealed partial class ChatScreen
         Files.ICheckpointStore? checkpoints = null,
         Func<int, CancellationToken, Task<WebUi.TailscaleServeResult?>>? tailscaleServe = null,
         Updates.IUpdater? updater = null,
-        Midi.IMidiSystem? midiSystem = null)
+        Midi.IMidiSystem? midiSystem = null,
+        Shell.ShellContainer? shellContainer = null)
     {
         // The updater (2026-11-04, self-update): the app's over the install folder, a fake in tests, none by default, so no test can reach GitHub.
         _updater = updater;
@@ -1503,6 +1504,10 @@ internal sealed partial class ChatScreen
         _files.ServerDatabases = () => Shell.ServerDatabasePolice.For(_effective(), _settings.ProfileDirectory, _settings.StorageDirectory);
         // The admin police (2026-10-15, the admin-tools plan): services, tasks and the directory guarded while their tools are on.
         _files.AdminFamilies = () => Shell.AdminPolice.For(_effective());
+        // The profile folder Shell isolation's record and container id live in (2026-11-30, the shell sandboxing plan); unset, an isolated start is refused.
+        _files.ProfileDirectory = () => _settings.ProfileDirectory;
+        // Shell isolation's reconcile on every settings change (2026-11-30): it only queues, the container's worker walks the folders.
+        _settings.Changed += _ => ReconcileIsolation();
         // The shopping list's tripwire (2026-10-17): the write tools refuse a list's name while the shopping tools are offered.
         _files.ShoppingListGuard = () => ShoppingListGuarded(_effective());
         // delete's bin while File deletes to Recycle bin is on (later on 2026-10-15).
@@ -1668,11 +1673,20 @@ internal sealed partial class ChatScreen
             () => _plan.Reviewing || _audit.InPass);
         _neonAdvisorTools = [_neonAdvisor];
         _runner = new ShellRunner(time);
+        // The shell's containment (2026-11-30, the shell sandboxing plan): the runner's once-a-run admin drop and the container's notices, queued for
+        // the transcript's one writer; the container prepares isolated starts (Program's on Windows, none elsewhere and in most tests).
+        _runner.AdminDropped += QueueShellNotice;
+        _shellContainer = shellContainer;
+        if (shellContainer is not null)
+        {
+            shellContainer.Notice += QueueShellNotice;
+        }
+
         // The background processes (phase B): the board signals the idle read like the timers, and is killed off with the screen.
         _processes = new ProcessRegistry(_runner, _random, SignalAlert);
         _allowList = new CommandAllowList(() => _effective().ShellCommandAllowed, allowed => _settings.Update(d => d.ShellCommandAllowed = [.. allowed]));
         _gate = new CommandGate(_effective, _allowList, ApproveCommandAsync);
-        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill);
+        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill, container: shellContainer, preparing: ShellPreparingFor);
         // The skills read the live roots too: the profile's folder moves with a switch, the
         // project file with the sandbox's root.
         string external = externalSkills ?? SkillRoots.DefaultExternalDirectory();
@@ -1779,6 +1793,7 @@ internal sealed partial class ChatScreen
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
             StripToggle = () => _effective().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
             PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️
+            IsolationMark = () => _effective() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e),   // 2026-11-30: 🫧 after 🕶️
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => _effective().EmojiPicker,
             Placeholder = InputPlaceholder,
@@ -1869,7 +1884,7 @@ internal sealed partial class ChatScreen
         _presentPlan = new PresentPlanTool(_plan, _files, time, PresentPlanAsync, () => _effective().PlanGapPasses, () => _effective().PlanGapCleanPasses, SavePlanReferences, RalphInlineLimit, converged: loop => RingStopTone(loop, PlanGapStop.Converged, failed: false, _effective().PlanGapStopTone), focusByChange: () => _effective().ConfirmFocusByChange);
         // The Ralph loop (2026-10-18): finish_step over the running loop, its 🔁 line the screen's; the checks through /cmd's launch, or the tests' fake.
         _finishStep = new FinishStepTool(() => _ralph, RalphReported);
-        _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random);
+        _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random) { Container = shellContainer };
         _auditMenu = new AuditDoneMenu(_menuPane, AdvisorPassOffered);
         _presentAudit = new PresentAuditTool(_audit, _files, time, OnAuditReported);
         // /project-init (2026-11-23): present_project_notes over the pass, its pane the Write pane.
@@ -1894,6 +1909,8 @@ internal sealed partial class ChatScreen
             // as a picture made in a private conversation, so its end asks about it too.
             ShowPicture = OpenPictureForModel,
             PictureMade = TrackCreatedPicture,
+            // The isolation toggle's grants notice counts as the run's one (2026-11-30, the shell sandboxing plan).
+            IsolationTurnedOn = NoteIsolationNoticeShown,
         };
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode));
@@ -7172,8 +7189,11 @@ internal sealed partial class ChatScreen
     /// <summary>Whether <c>execute_code</c> has a language to run (2026-09-21): the setting's languages, one of them installed.</summary>
     private bool CodeAvailable() => _shellTools.OfType<ExecuteCodeTool>().FirstOrDefault() is not { AvailableLanguages.Count: 0 };
 
-    /// <summary>Whether the shell group is offered (2026-09-21): the setting <c>Shell command policy</c> is not <c>off</c>.</summary>
-    public static bool ShellOffered(AppSettingsData effective) => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off;
+    /// <summary>
+    /// Whether the shell group is offered (2026-09-21): the setting <c>Shell command policy</c> is not <c>off</c>, and (2026-11-30, the shell
+    /// sandboxing plan's fourth gap review) <c>Shell isolation</c>, when on, has a backend here: tools that refuse every call are withheld instead.
+    /// </summary>
+    public static bool ShellOffered(AppSettingsData effective) => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off && Shell.ShellContainment.Available(effective);
 
     /// <summary>
     /// What <c>/tools</c>' Offered tab lists (<see cref="ToolsMenu"/>, read again after every flip): the
@@ -7258,6 +7278,8 @@ internal sealed partial class ChatScreen
         return field switch
         {
             SettingsField.ImageTools => !effective.ImageTools ? ToolsText.SwitchOffReason(field) : null,
+            // The shell (2026-11-30, the shell sandboxing plan): the policy is the group's switch; on, the one other reason is isolation with no backend.
+            SettingsField.ShellCommandPolicy => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off && !Shell.ShellContainment.Available(effective) ? ToolsText.ShellIsolationUnavailableReason : null,
             SettingsField.ObsidianTools => !effective.ObsidianTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoVaultReason,
             SettingsField.SqlTools => !effective.SqlTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoneOfferedReason("connection", "sql.json"),
             SettingsField.OracleTools => !effective.OracleTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoneOfferedReason("connection", "oracle.json"),
@@ -8394,11 +8416,13 @@ internal sealed partial class ChatScreen
     /// the allow list alone decides); <c>execute_code</c> only while a language it may run is installed
     /// (<see cref="ShellToolsFor"/>). Each reads the settings in force at the call.
     /// </summary>
-    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null) => new AIFunction[]
+    /// <param name="container">Shell isolation's Windows side (2026-11-30), which prepares an isolated start's container; null where there is none.</param>
+    /// <param name="preparing">The status held while a prepare has real work: the screen's lower rule, headless's grants notice; null for none.</param>
+    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null, ShellContainer? container = null, Func<string, IDisposable>? preparing = null) => new AIFunction[]
     {
-        new RunCommandTool(runner, processes, files, gate, interpreters, effective, random) { Spilled = spilled },
+        new RunCommandTool(runner, processes, files, gate, interpreters, effective, random) { Spilled = spilled, Container = container, Preparing = preparing },
         new ProcessTool(processes, files, effective, gate),
-        new ExecuteCodeTool(runner, files, gate, interpreters, effective, random, runsFolder) { Spilled = spilled },
+        new ExecuteCodeTool(runner, files, gate, interpreters, effective, random, runsFolder) { Spilled = spilled, Container = container, Preparing = preparing },
     };
 
     /// <summary><paramref name="tools"/> less <c>execute_code</c> while no language it may run is installed (2026-09-21, the <see cref="WebToolsFor"/> shape). Pure.</summary>
@@ -13127,6 +13151,8 @@ internal sealed partial class ChatScreen
     /// <summary>Runs until <c>/exit</c>, the keyboard going away, or <paramref name="cancellationToken"/>. Always 0.</summary>
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
+        // Shell isolation's start-up reconcile (2026-11-30): a dead copy's holder and the grants nothing wants any more taken out, behind the line.
+        ReconcileIsolation();
         bool previousEcho = DiagnosticLog.EchoToConsole;
         DiagnosticLog.EchoToConsole = false;
         Action<DiagnosticEvent> enqueue = OnDiagnostic;
@@ -13212,6 +13238,7 @@ internal sealed partial class ChatScreen
                 PrintWebNotices();
                 PrintMcpNotices();   // a server's drop, reconnect or changed tools (2026-11-19)
                 PrintMonitorNotices();   // the profile monitor setup's line (2026-11-30)
+                PrintShellNotices();   // the admin drop, the isolation grants notice (2026-11-30)
                 await ApplyProfileSetupAsync(cancellationToken).ConfigureAwait(false);
                 PrintUpdateLines();   // the update's lines (2026-11-04, self-update), at the idle line alone
                 ShowHomeCameras(idle: true);   // the camera chips' stills (2026-10-27)
@@ -13803,7 +13830,8 @@ internal sealed partial class ChatScreen
         Volatile.Write(ref _alertSignal, alert);
         if (_timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
             || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
-            || !_monitorNotices.IsEmpty)   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
+            || !_monitorNotices.IsEmpty   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
+            || !_shellNotices.IsEmpty)   // the shell's admin drop and isolation lines (2026-11-30), raised on a tool's thread
         {
             // Queued between the loop's drain and this arm: the read returns at once.
             alert.Cancel();
@@ -16949,6 +16977,15 @@ internal sealed partial class ChatScreen
         // one that could not go keeps the profile, whose folder holds the only way back to it (2026-10-20, the code review's C5), with no window
         // here too (an SSH session on a Mac).
         string directory = Profiles.Directory(home, target);
+        // Its isolated shell first (2026-11-30, the shell sandboxing plan): jobs ended, permission entries out, container deleted; refused while
+        // another copy of the app holds it. Off the screen's thread: the record's lock can wait on another copy.
+        if (_shellContainer is { } container
+            && await Task.Run(() => container.ForgetProfile(directory), CancellationToken.None).ConfigureAwait(false) is { } inUse)
+        {
+            _transcript.Error(inUse);
+            return;
+        }
+
         string? kept = _browserWindow is { } browser
             ? await browser.ForgetProfileAsync(directory).ConfigureAwait(false)
             : MacBrowserRules.KeptWithoutWindow(directory);
@@ -17135,6 +17172,8 @@ internal sealed partial class ChatScreen
         }
         else
         {
+            // Another profile's reset is disk only (no Changed): its isolation is off again, so its grants are reconciled now (2026-11-30).
+            _ = _shellContainer?.ReconcileProfileAsync(Profiles.Directory(_settings.StorageDirectory, target));
             _transcript.Notice(ProfileResetNotice(target, loaded: false, all));
         }
     }
@@ -17164,6 +17203,8 @@ internal sealed partial class ChatScreen
         ForgetSession();
         LeavePlanOnReset();
         BindProfile();
+        // Shell isolation for both profiles (2026-11-30): the new one's as at start, the old one's for this copy's leaving (its background jobs keep it pending).
+        ReconcileIsolation();
         // The new profile's Private at start decides the next conversation.
         bool privateStart = StartPrivateIfSet();
         // The new profile's working directory: its camera .watch folder cleared as it loads (2026-10-02).

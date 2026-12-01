@@ -17,6 +17,9 @@ public sealed class FakeRalphVerifier : IRalphVerifier
     /// <summary>Each run's timeout, in order (2026-10-19: headless read the live setting, not the loop's snapshot).</summary>
     public List<TimeSpan> Timeouts { get; } = [];
 
+    /// <summary>Each run's containment, in order (2026-11-30: a check's containment matches the settings).</summary>
+    public List<ShellContainment?> Containments { get; } = [];
+
     /// <summary>A run waits for its token (the next one only), as a long build would.</summary>
     public bool Hold { get; set; }
 
@@ -43,13 +46,14 @@ public sealed class FakeRalphVerifier : IRalphVerifier
         return this;
     }
 
-    public async Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, ShellContainment? containment, CancellationToken cancellationToken)
     {
         int run;
         lock (_results)
         {
             Commands.Add(command);
             Timeouts.Add(timeout);
+            Containments.Add(containment);
             run = Commands.Count;
         }
 

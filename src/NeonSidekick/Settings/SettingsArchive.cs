@@ -173,11 +173,14 @@ public static class SettingsArchive
             // The MCP sign-ins (2026-11-21) stay behind too: sealed for this user and computer, so sign in again on the other one.
             // The project skills' trust (2026-11-23): a decision about folders on this PC, never carried to another. The workflows (configs/comfy) first.
             return IsComfyItem(s) || (s.Length == 2 && HasExtension(s[1], ".json") && !Is(s[1], Viewer.BrowserHistory.FileName) && !Is(s[1], Mcp.McpTokenStore.FileName)
-                && !Is(s[1], Skills.ProjectSkillTrust.FileName));
+                && !Is(s[1], Skills.ProjectSkillTrust.FileName) && !IsShellIsolationFile(s[1]));
         }
 
         return IsCatalogItem(s);
     }
+
+    /// <summary>Shell isolation's record or its lock (2026-11-30, the shell sandboxing plan): machine-local, left out of an archive both ways.</summary>
+    private static bool IsShellIsolationFile(string name) => Is(name, Shell.ShellContainer.RecordName) || Is(name, Shell.ShellContainer.LockName);
 
     /// <summary>A skill's file (its folder one level down, never under <c>.git</c> or <c>node_modules</c>) or a command; a workflow is <see cref="IsComfyItem"/>'s since 2026-11-23.</summary>
     private static bool IsCatalogItem(string[] s)
@@ -407,7 +410,8 @@ public static class SettingsArchive
             }
             else if (configs && !IsJunk(file.Name) && !Is(file.Name, Viewer.BrowserHistory.FileName) && !Is(file.Name, Mcp.McpTokenStore.FileName)
                 && !Is(file.Name, Mcp.McpTokenStore.FileName + Mcp.McpTokenStore.BadSuffix)   // sealed tokens, moved aside (2026-11-22, the review's #19): never listed
-                && !Is(file.Name, Skills.ProjectSkillTrust.FileName) && !Is(file.Name, Skills.ProjectSkillTrust.FileName + Skills.ProjectSkillTrust.BadSuffix))   // 2026-11-23
+                && !Is(file.Name, Skills.ProjectSkillTrust.FileName) && !Is(file.Name, Skills.ProjectSkillTrust.FileName + Skills.ProjectSkillTrust.BadSuffix)   // 2026-11-23
+                && !IsShellIsolationFile(file.Name))   // 2026-11-30: this PC's grants and their lock, never carried or listed
             {
                 c.LeftOut.Add(relative);
             }

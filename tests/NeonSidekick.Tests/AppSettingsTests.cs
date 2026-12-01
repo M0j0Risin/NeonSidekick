@@ -100,6 +100,10 @@ public class AppSettingsTests : IDisposable
         ShellPolice = false,
         ShellPoliceForbiddenStrings = ["rm -rf", "Format"],
         ShellPreferNative = false,
+        ShellPoliceWatch = true,
+        ShellIsolation = true,
+        ShellIsolationNetwork = "none",
+        ShellIsolationReadFolders = ["D:/tools"],
         LlmCompactType = "prune",
         LlmContextLength = 32_768,
         LlmMaxToolIterations = 22,
@@ -263,6 +267,10 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ShellPolice, actual.ShellPolice);
         Assert.Equal(expected.ShellPoliceForbiddenStrings, actual.ShellPoliceForbiddenStrings);
         Assert.Equal(expected.ShellPreferNative, actual.ShellPreferNative);
+        Assert.Equal(expected.ShellPoliceWatch, actual.ShellPoliceWatch);
+        Assert.Equal(expected.ShellIsolation, actual.ShellIsolation);
+        Assert.Equal(expected.ShellIsolationNetwork, actual.ShellIsolationNetwork);
+        Assert.Equal(expected.ShellIsolationReadFolders, actual.ShellIsolationReadFolders);
         Assert.Equal(expected.LlmCompactType, actual.LlmCompactType);
         Assert.Equal(expected.LlmContextLength, actual.LlmContextLength);
         Assert.Equal(expected.LlmMaxToolIterations, actual.LlmMaxToolIterations);
@@ -481,6 +489,10 @@ public class AppSettingsTests : IDisposable
             d.ShellPolice = full.ShellPolice;
             d.ShellPoliceForbiddenStrings = [.. full.ShellPoliceForbiddenStrings];
             d.ShellPreferNative = full.ShellPreferNative;
+            d.ShellPoliceWatch = full.ShellPoliceWatch;
+            d.ShellIsolation = full.ShellIsolation;
+            d.ShellIsolationNetwork = full.ShellIsolationNetwork;
+            d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
             d.LlmCompactType = full.LlmCompactType;
             d.LlmContextLength = full.LlmContextLength;
             d.LlmMaxToolIterations = full.LlmMaxToolIterations;
@@ -648,6 +660,10 @@ public class AppSettingsTests : IDisposable
                 d.ShellPolice = full.ShellPolice;
                 d.ShellPoliceForbiddenStrings = [.. full.ShellPoliceForbiddenStrings];
                 d.ShellPreferNative = full.ShellPreferNative;
+                d.ShellPoliceWatch = full.ShellPoliceWatch;
+                d.ShellIsolation = full.ShellIsolation;
+                d.ShellIsolationNetwork = full.ShellIsolationNetwork;
+                d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
                 d.LlmCompactType = full.LlmCompactType;
                 d.LlmContextLength = full.LlmContextLength;
                 d.LlmMaxToolIterations = full.LlmMaxToolIterations;

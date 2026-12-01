@@ -15,7 +15,7 @@ Everything `NeonSidekick.exe` (`./NeonSidekick` on a Mac) takes on its command l
 | `--profile <name>` | Opens this profile for this launch (without it, `neon`). An unknown name lists the profiles and exits with code 2. |
 | `--import-settings <zip>` | Adds a [settings zip](COMMANDS.md#moving-settings-to-another-computer)'s profiles and files before the start; a relative path starts from where you launch. A refused zip exits with code 2; a zip already imported is skipped. |
 | `--yolo` | Runs every shell command and script without asking; the shell police still applies unless you add `--no-police`. |
-| `--no-police` | Turns off the shell police: commands may name paths outside the working directory, and the forbidden-string and database checks stop. |
+| `--no-police` | Turns off the shell police: commands may name paths outside the working directory, and the forbidden-string and database checks and the watch stop. |
 | `--allow <list>` | Headless only: runs this run's calls that would ask, `docker`, `print`, `ha`, `advisor`, `favorites`, `mcp`, `code`, `mcp:<server>` or `code:<language>`, comma-separated ([HEADLESS.md](HEADLESS.md#flags-in-headless-runs)). Without `--headless` or `--prompt`, exit 2; so is a server name that matches none or several, or an unknown language. |
 | `--prompt "<text>"` | Asks one question and exits; implies `--headless`. stdout gets the reply alone, and piped stdin joins a message as context ([One question, one answer](HEADLESS.md#one-question-one-answer)). |
 | `--prompt-file <file>` | As `--prompt`, the whole file as one message, never a command; a relative path starts from where you launch. A missing or blank file is exit 2. |

@@ -1189,6 +1189,7 @@ internal sealed partial class ChatScreen
         PrintWebNotices();
         PrintMcpNotices();   // a server that dropped under the reply (2026-11-19): a notice, as the page's
         PrintMonitorNotices();   // the profile's monitor setup, finished under a reply (2026-11-30)
+        PrintShellNotices();   // the grants notice ahead of an isolated start's first grant, the admin drop (2026-11-30)
         ShowHomeCameras(idle: false);   // the camera chips' notices and windows; a transcript picture waits for the idle line (2026-10-27)
         while (_acts.TryDequeue(out var act))
         {

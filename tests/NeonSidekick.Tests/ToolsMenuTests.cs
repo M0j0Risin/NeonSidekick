@@ -195,7 +195,7 @@ public partial class ToolsMenuTests : IDisposable
     /// </summary>
     private string Headed(string title, string rows)
     {
-        var fields = TabFields(title);
+        var fields = ToolsText.ShownFields(ToolsText.MenuIndex(title));   // the machine's rows (2026-11-30: the watch and the read folders only on Windows)
         var lines = rows.Split('\n');
         var text = new System.Text.StringBuilder();
         for (int i = 0; i < lines.Length; i++)
@@ -251,7 +251,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal([SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine], TabFields(ToolsText.PrintTabTitle));   // the switch, the policy, the printer, the size (later on 2026-09-28); the PDF engine (2026-10-03)
         Assert.Equal([SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes], TabFields(ToolsText.WebTabTitle));   // the download cap last (2026-10-01); the botcheck window under the path (2026-10-13), the home page under it (later that day)
         Assert.Equal([SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults], TabFields(ToolsText.FileMenuTitle));   // the five picture rows on the Image menu since 2026-10-10; the pasted pictures' folder last (2026-10-09); image_edit's three before it (2026-10-04); the search cap (2026-10-01), the view_image cap before it (2026-09-19); the browser mode under the folder mode, 2026-09-21
-        Assert.Equal([SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds], TabFields(ToolsText.ShellTabTitle));   // the policy (the switch) first, then the list, the shell, the caps, then execute_code's two (2026-09-21; four from later that day, with the bridge switch and its cap, until 2026-10-23; the police toggle third, 2026-09-22; prefer native under it, 2026-09-26; the forbidden strings under the police, 2026-10-03)
+        Assert.Equal([SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPoliceWatch, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds], TabFields(ToolsText.ShellTabTitle));   // the policy (the switch) first, then the list, the shell, the caps, then execute_code's two (2026-09-21; four from later that day, with the bridge switch and its cap, until 2026-10-23; the police toggle third, 2026-09-22; prefer native under it, 2026-09-26; the forbidden strings under the police, 2026-10-03; the watch and the Isolation section's three under them, 2026-11-30: the complete list, the pane hiding what this system lacks)
         Assert.Equal([SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices], TabFields(ToolsText.AskTabTitle));   // Ask repeat guard since 2026-11-24
         Assert.Equal([SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName], TabFields(ToolsText.GitTabTitle));   // the switch first, then the limits, then the identity pair (2026-09-21); the GitLib labels later that day
         Assert.Equal([SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete], TabFields(ToolsText.ObsidianTabTitle));   // the switch, then the vault (2026-09-22), then the delete switch (later that day)
@@ -276,7 +276,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(23, SettingsMenu.LabelWidthOf(TabFields(ToolsText.UncTabTitle)));   // "UNC %-mention enabled" (later still on 2026-09-30)
         Assert.Equal(32, SettingsMenu.LabelWidthOf(TabFields(ToolsText.ObsidianTabTitle)));   // "Obsidian allow delete (.trash)" (2026-09-23; "Obsidian allow delete" from later on 2026-09-22, "Obsidian tools" that morning)
         // None refused under a reply since 2026-10-03, when the Anthropic API's four reconnect rows (on the Claude tab since 2026-09-29) and the Claude Code server's (2026-09-30) went to /settings' Claude tab.
-        Assert.DoesNotContain(SettingsMenu.ToolsTabFields.SelectMany(t => t), SettingsMenu.RefusedMidTurn);
+        // Then the three isolation rows (2026-11-30, the shell sandboxing plan): a foreground isolated command isn't cut off under a reply.
+        Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders], SettingsMenu.ToolsTabFields.SelectMany(t => t).Where(SettingsMenu.RefusedMidTurn));
         Assert.Equal("⚙️ Settings", SettingsMenu.Title);
     }
 
@@ -1557,7 +1558,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(ToTab(ToolsText.ShellTabTitle));   // Ask, Web, Shell
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // Shell command policy: the picker opens on ask, yolo picked and confirmed (2026-10-03)
         Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell allowed commands: the list, dotnet build removed (Yes), back
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03), the watch and the three isolation rows (2026-11-30) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
         Push(Keys.Down, Keys.Enter);                                        // Shell default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);
         Push(Keys.Escape);
@@ -1569,7 +1570,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("cmd", _settings.Current.ShellDefault);
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
@@ -1590,7 +1591,7 @@ public partial class ToolsMenuTests : IDisposable
         Push(ToTab(ToolsText.ShellTabTitle));   // Ask, Web, Shell
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // Shell command policy: the picker opens on ask, yolo picked and confirmed (2026-10-03)
         Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // Shell allowed commands: the list, dotnet build removed (Yes), back
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);      // past Shell police (2026-09-22), its forbidden strings (2026-10-03), the two isolation rows a Mac shows (2026-11-30) and Shell prefer native tools (2026-09-26); Shell default: the picker, cmd picked
         Push(Keys.Down, Keys.Enter);                                        // Shell default timeout (s): the typed slot, pre-filled with 180; 0 is out of range, kept
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Char('0'), Keys.Enter);
         Push(Keys.Escape);
@@ -1602,7 +1603,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("bash", _settings.Current.ShellDefault);   // the second of the Mac's three
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
@@ -1631,7 +1632,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
+        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell isolation read folders    none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
         pane.Dispose();
     }
 
@@ -1653,7 +1654,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
+        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
         pane.Dispose();
     }
 
@@ -1847,7 +1848,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Shell code languages: the list (one more Down since the police row, 2026-09-22, one more since prefer native, 2026-09-26, one more since the forbidden strings, 2026-10-03)
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
         Push(Keys.Char(' '));                                               // powershell off
         Push(Keys.Down, Keys.Enter);                                        // python off
         Push(Keys.Down, Keys.Enter);                                        // node: the last one, refused
@@ -1870,7 +1871,7 @@ public partial class ToolsMenuTests : IDisposable
     {
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Shell code languages: the list (one more Down since the police row, 2026-09-22, one more since prefer native, 2026-09-26, one more since the forbidden strings, 2026-10-03)
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages: the list, at its place in this machine's rows (2026-11-30: the watch and isolation rows above it differ per system)
         Push(Keys.Char(' '));                                               // powershell off
         Push(Keys.Down, Keys.Enter);                                        // python off
         Push(Keys.Down, Keys.Enter);                                        // node: the last one, refused
@@ -2840,7 +2841,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("  · Shell police forbidden strings: rm -rf removed\n", Output);
         // The last entry removed: the cursor on the new last one, never the rule or past the list (2026-11-24).
         Assert.Matches(Regex.Escape("  · Shell police forbidden strings: rm -rf removed\n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n", Output);
-        Assert.Contains("\n▸ Shell police forbidden strings  1 string\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n", Output);
+        Assert.Contains("\n▸ Shell police forbidden strings  1 string\n" + (OperatingSystem.IsWindows() ? "  Shell police watch              off\n" : "") + Heading("── Isolation") + "\n  Shell isolation                 off\n", Output);   // the watch only on Windows (2026-11-30)
         pane.Dispose();
     }
 
@@ -3010,8 +3011,10 @@ public partial class ToolsMenuTests : IDisposable
 
         await menu.ShowPoliceAsync(CancellationToken.None);
 
-        Assert.Contains("  · Shell police: on\n  · Shell police forbidden strings\n  ·   Format\n  ·   rm -rf\n", Output);
+        Assert.Contains("  · Shell police: on\n" + (OperatingSystem.IsWindows() ? "  · Shell police watch: off\n" : "") + "  · Shell police forbidden strings\n  ·   Format\n  ·   rm -rf\n", Output);   // the watch's line only where it exists (2026-11-30)
         Assert.Equal(["Shell police forbidden strings", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = [] }));
+        Assert.Equal("Shell police watch: on", ToolsMenu.WatchLine(new AppSettingsData { ShellPoliceWatch = true }, NeonSidekick.Shell.ShellBackends.Watch | NeonSidekick.Shell.ShellBackends.Isolation));
+        Assert.Null(ToolsMenu.WatchLine(new AppSettingsData { ShellPoliceWatch = true }, NeonSidekick.Shell.ShellBackends.Isolation));   // a Mac
         pane.Dispose();
     }
 
@@ -3032,7 +3035,7 @@ public partial class ToolsMenuTests : IDisposable
         _settings.Update(d => d.ShellCodeLanguages = ["node"]);
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Shell code languages
+        Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell code languages, at its place in this machine's rows (2026-11-30)
         Push(Keys.Char('n'));                       // refused
         Push(Keys.Char('a'));                       // all three
         Push(Keys.Escape, Keys.Escape);

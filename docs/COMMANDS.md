@@ -135,7 +135,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/settings import [<zip>]` | Adds a settings zip's profiles and files, never overwriting; a path counts from Downloads. Bare, it lists the zips there. |
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens one group's page: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
-| `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings. |
+| `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings; without the pane it also prints the watch's state. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. |
@@ -443,7 +443,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
   * The reviewer's diff is redacted; a secrets file (`.env`, a key) is named, never shown. A failed check unticks the step, its output going to the next pass.
   * **Only the app ticks boxes.** A pass's edits to the steps or the `verify:` and `final:` lines are undone, an added step removed; a stopped pass decides nothing. The plan as the pass left it stays in `as-left.md` beside the log; type a message to pause the loop before editing the plan.
   * After a crash or profile switch mid-pass, the plan is put back first; a pass that deleted unfinished steps blocks the start until you restore them. A plan revised, approved or run since is left as is (the start says so: check that step's box).
-* **The checks** are approved once with the loop; a resume runs only those, never a `verify:` line added since. The shell police judge each run again; a refusal, or *Shell command policy* turned `off`, stops the loop (a resume with it on runs the checks again).
+* **The checks** are approved once with the loop; a resume runs only those, never a `verify:` line added since. The shell police judge each run again; a refusal, a check the watch stops, or *Shell command policy* turned `off`, stops the loop (a resume with it on runs the checks again).
   * Under `ask`, a pass's own commands still ask, so an unattended loop waits on each: allow what it needs, or use `yolo`.
 * **Before it starts,** a plan unfit for a loop asks "Start anyway?" on the PC and the Web UI; no leaves it presented. One with no `- [ ]` steps is refused.
   * Unfit: steps outside `## Steps`, one step in a long plan, steps with no `Done when:`, no check with the reviewer off, or too long to send whole (24,000 characters, or a quarter of a smaller window).
@@ -550,7 +550,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/cmd <command>` runs your line in the working directory, as the model's `run_command` would.
 
-* **The same checks:** *Shell command policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell allowed commands* asks.
+* **The same checks:** *Shell command policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell allowed commands* asks. It also runs under the job limits, the watch and *Shell isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
 * **Time:** *Shell default timeout (s)*, at most *Shell max timeout (s)*. Esc stops the line and all it started.
 * **Output** past *Shell output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
 * **The model sees it**, tagged `[I ran in the shell (<shell>)]` and `[shell output]`. Plan mode doesn't stop `/cmd`.

@@ -3114,6 +3114,42 @@ public sealed class AppSettingsData
     public List<string> ShellPoliceForbiddenStrings { get; set; } = Shell.ForbiddenStrings.Defaults;
 
     /// <summary>
+    /// Whether the shell police also read the programs a command starts (2026-11-30, the shell sandboxing plan's §2, the user's call: a switch
+    /// to test with, off until the test run says otherwise, no log-only mode). On Windows every shell job reports each process started in it,
+    /// and each one's command line is judged by the line-level police (the forbidden strings, the database and admin tripwires, and the
+    /// trusted files' app-home and install findings); a hit ends the job. A tripwire, never a guarantee: Windows doesn't promise the
+    /// messages, and the program runs briefly before it is stopped. Works only while <see cref="ShellPolice"/> is on, so <c>--no-police</c>
+    /// stops it too. Windows only: the row and its variable don't exist on a Mac. <c>NEONSIDEKICK_SHELL_WATCH</c> outranks it.
+    /// </summary>
+    public bool ShellPoliceWatch { get; set; }
+
+    /// <summary>
+    /// Whether the app's shell tools run isolated (2026-11-30, the shell sandboxing plan's Tier 2, the user's call: opt-in, a test before any
+    /// default changes). On Windows each profile's commands run in an AppContainer of its own, granted modify on the working folder and read
+    /// on <see cref="ShellIsolationReadFolders"/>, with no loopback and no Docker; on a Mac under a Seatbelt profile that denies writes outside
+    /// the working folder, the app's home, the credential folders, loopback and Docker. Covers <c>run_command</c>, <c>execute_code</c>,
+    /// <c>/cmd</c> and the Ralph checks, whatever the server; MCP servers and <c>/claude</c> aren't isolated. A start that can't be isolated
+    /// is refused, never run unisolated. <c>NEONSIDEKICK_SHELL_ISOLATION</c> outranks it.
+    /// </summary>
+    public bool ShellIsolation { get; set; }
+
+    /// <summary>
+    /// What an isolated command may reach on the network (2026-11-30, the shell sandboxing plan): <c>none</c>, <c>internet</c>, <c>lan</c> or
+    /// <c>both</c> (<see cref="Shell.IsolationNetworks"/>); loopback is always closed. <c>lan</c> and <c>both</c> also let programs accept
+    /// connections from the local network (Windows has no outbound-only private-network capability). On a Mac only <c>none</c> differs:
+    /// Seatbelt can't split the internet from the local network. An unknown word warns and reads <c>none</c>, the closed choice. No variable.
+    /// </summary>
+    public string ShellIsolationNetwork { get; set; } = Shell.IsolationNetworks.Default;
+
+    /// <summary>
+    /// Folders an isolated command may read and run from (2026-11-30, the shell sandboxing plan): toolchains under the user folder,
+    /// <c>~\.gitconfig</c>'s folder. Windows only (a Mac's Seatbelt leaves reads open). An entry must be an existing local absolute folder,
+    /// never the app's home, a drive root or a credential folder; this PC's paths, so a plain reset keeps them and an import drops those
+    /// missing here. No variable.
+    /// </summary>
+    public List<string> ShellIsolationReadFolders { get; set; } = [];
+
+    /// <summary>
     /// Whether the shell steps aside for a native tool (2026-09-26, the user's ask: the model kept reaching for
     /// <c>cat</c>, <c>dir</c>, <c>git status</c> or <c>curl</c> through <c>run_command</c> when a tool of its own
     /// did the job, which cost the user an approval and the tool's guarantees; on by default). On, the operating

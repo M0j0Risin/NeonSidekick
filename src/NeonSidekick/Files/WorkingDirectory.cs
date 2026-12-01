@@ -1001,6 +1001,7 @@ public sealed class WorkingDirectory
             RecycleDeletes = _recycleDeletes,
             ServerDatabases = ServerDatabases,
             AdminFamilies = AdminFamilies,
+            ProfileDirectory = ProfileDirectory,
             ImagesFolder = ImagesFolder,
             SkillFolders = SkillFolders,
             ProjectSkillFolders = ProjectSkillFolders,
@@ -1066,6 +1067,13 @@ public sealed class WorkingDirectory
     /// on, read at each shell call; null, or a null answer, while none is. The shell tools read it (<c>Shell.AdminPolice</c>).
     /// </summary>
     public Func<Shell.AdminGuard?>? AdminFamilies { get; set; }
+
+    /// <summary>
+    /// The loaded profile's folder (2026-11-30, the shell sandboxing plan): where shell isolation's record and its container's id live. Set on
+    /// the screen's and headless's own working directory alone (the others never start a shell); unset while isolation is on, a command is
+    /// refused rather than run unisolated.
+    /// </summary>
+    public Func<string?>? ProfileDirectory { get; set; }
 
     /// <summary>
     /// The profile's images folder, a full path (2026-10-09, the user's call, after a model listed <c>images</c> and then the folder's

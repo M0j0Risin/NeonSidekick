@@ -27,7 +27,7 @@ public sealed class RalphVerifierTests : IDisposable
     private static ShellKind Shell => OperatingSystem.IsWindows() ? ShellKind.Cmd : ShellKind.Bash;
 
     private Task<RalphCheckResult> Run(string command, int seconds = 60, CancellationToken cancellationToken = default) =>
-        _verifier.RunAsync(command, Shell, _dir, TimeSpan.FromSeconds(seconds), cancellationToken);
+        _verifier.RunAsync(command, Shell, _dir, TimeSpan.FromSeconds(seconds), null, cancellationToken);
 
     [WindowsFact]
     public async Task Cmd_EchoPasses_AndAnExitCodeFails()

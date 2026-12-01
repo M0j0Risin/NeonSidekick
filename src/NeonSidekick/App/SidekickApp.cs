@@ -129,6 +129,9 @@ public sealed partial class SidekickApp
     private readonly string? _installFolder;
     private readonly Func<Updates.IUpdater>? _updater;
     private readonly Plans.IRalphVerifier? _ralphVerifier;
+
+    /// <summary>Shell isolation's Windows side (2026-11-30, the shell sandboxing plan): Program's over the real calls on Windows, a fake in tests, none elsewhere.</summary>
+    private readonly Shell.ShellContainer? _shellContainer;
     private readonly Files.IRecycleBin? _recycleBin;
     private readonly Files.ICheckpointStore? _checkpoints;
     private readonly Viewer.IVideoPlayer? _videoPlayer;
@@ -305,8 +308,11 @@ public sealed partial class SidekickApp
         Func<Updates.IUpdater>? updater = null,
         Midi.IMidiSystem? midiSystem = null,
         TextWriter? headlessError = null,
-        bool headlessInputRedirected = false)
+        bool headlessInputRedirected = false,
+        Shell.ShellContainer? shellContainer = null)
     {
+        // Shell isolation's container (2026-11-30, the shell sandboxing plan): the screen's and headless's, prepared before each isolated start.
+        _shellContainer = shellContainer;
         // MIDI control (2026-11-12, the MIDI plan): WinMM on Windows, CoreMIDI on a Mac, a fake in tests, none by default.
         _midiSystem = midiSystem;
         // The screen's updater (2026-11-04, self-update): the real one in the app, a fake in tests, null by default, so no test can reach GitHub. Only the interactive screen ever makes one: headless and check modes never check, stage or swap.
@@ -1001,6 +1007,14 @@ public sealed partial class SidekickApp
     /// spill logs listed there. Its end, in order: the pictures deleted under <c>delete</c> (<c>ask</c> keeps them: nobody to ask), the spill logs, the
     /// checkpoints removed with their saved files, then the crash entry's hide latched, the stretch left and the log's hide let go.
     /// </summary>
+    /// <summary>Runs an action at dispose, once (2026-11-30): headless's container-notice unsubscribe and its no-op preparing handle.</summary>
+    private sealed class Disposer(Action action) : IDisposable
+    {
+        private Action? _action = action;
+
+        public void Dispose() => Interlocked.Exchange(ref _action, null)?.Invoke();
+    }
+
     private sealed class PrivateRunScope : IDisposable
     {
         private readonly Files.ICheckpointStore? _checkpoints;
@@ -1127,6 +1141,8 @@ public sealed partial class SidekickApp
         files.Databases = () => ChatScreen.DatabaseGuardFor(EffectiveSettings, _settings.ProfileDirectory, _settings.StorageDirectory);
         files.ServerDatabases = () => Shell.ServerDatabasePolice.For(EffectiveSettings, _settings.ProfileDirectory, _settings.StorageDirectory);
         files.AdminFamilies = () => Shell.AdminPolice.For(EffectiveSettings);
+        // The profile folder Shell isolation's record and container id live in (2026-11-30, the shell sandboxing plan), as the screen's.
+        files.ProfileDirectory = () => _settings.ProfileDirectory;
         // The shopping list's tripwire (2026-10-17): the write tools refuse a list's name while the shopping tools are offered.
         files.ShoppingListGuard = () => ChatScreen.ShoppingListGuarded(EffectiveSettings);
         files.RecycleDeletes = () => EffectiveSettings.FileDeletesToRecycleBin ? _recycleBin : null;   // later on 2026-10-15
@@ -1254,11 +1270,57 @@ public sealed partial class SidekickApp
         }
 
         var runner = new Shell.ShellRunner(_time);
+        // The one-off lines headless prints as [notice] at the loop's top (2026-11-30, the shell sandboxing plan): the admin drop, raised once by the
+        // runner, and the isolation grants notice, the first time this run an isolated start has real setting up to do. Handlers only queue.
+        var shellNotices = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        int grantsNoticeShown = 0;
+        runner.AdminDropped += shellNotices.Enqueue;
+        Action<string>? containerNotice = _shellContainer is null ? null : shellNotices.Enqueue;
+        if (_shellContainer is not null)
+        {
+            _shellContainer.Notice += containerNotice;
+        }
+
+        // Shell isolation's reconcile (2026-11-30), as the screen's: at start and on every settings change, only queued.
+        void ReconcileHeadlessIsolation()
+        {
+            if (_shellContainer is not null)
+            {
+                var containment = Shell.ShellContainment.From(EffectiveSettings, null, files);
+                _ = _shellContainer.Loaded(_settings.ProfileDirectory, containment.Backend == Shell.ShellBackend.AppContainer ? containment.Isolation : null);
+            }
+        }
+
+        Action<AppSettingsData> reconcileOnChange = _ => ReconcileHeadlessIsolation();
+        _settings.Changed += reconcileOnChange;
+        ReconcileHeadlessIsolation();
+        using var containerNoticeOff = new Disposer(() =>
+        {
+            _settings.Changed -= reconcileOnChange;
+            if (_shellContainer is not null)
+            {
+                _shellContainer.Notice -= containerNotice;
+            }
+        });
+
+        IDisposable HeadlessPreparing(string label)
+        {
+            DiagnosticLog.Info(Shell.ShellKinds.Category, label);
+            if (Interlocked.Exchange(ref grantsNoticeShown, 1) == 0)
+            {
+                DiagnosticLog.Info(Shell.ShellKinds.Category, Shell.ShellText.IsolationGrantsNotice);
+                shellNotices.Enqueue(Shell.ShellText.IsolationGrantsNotice);
+            }
+
+            return new Disposer(() => { });
+        }
+
         // The background processes (2026-09-21): nothing to signal headless (the next line is read when it is read); the exits print as notices at the loop top and ride the next turn as seeded polls.
         using var processes = new Shell.ProcessRegistry(runner, Random.Shared, () => { });
         // Kept (2026-09-26): what it refused is the run's summary notice and exit code 3 at the end.
         var gate = new Shell.CommandGate(() => EffectiveSettings, allowList, null, _headlessAllowances.ScriptRefused);
-        var shellTools = ChatScreen.ShellTools(runner, processes, files, gate, interpreters, () => EffectiveSettings, Random.Shared, spilled: privateRun is null ? null : privateRun.Conversation.TrackSpill);
+        var shellTools = ChatScreen.ShellTools(runner, processes, files, gate, interpreters, () => EffectiveSettings, Random.Shared, spilled: privateRun is null ? null : privateRun.Conversation.TrackSpill,
+            container: _shellContainer, preparing: HeadlessPreparing);
         var persona = BuildPersonaFile();
         var operata = BuildOperataFile();
         var vocalia = BuildVocaliaFile();
@@ -1308,7 +1370,7 @@ public sealed partial class SidekickApp
             wroteSession = id;
         }
         // The Ralph loop headless (2026-10-18): what its passes are judged with.
-        planState.RalphContext = new HeadlessRalphContext(session, git, neonAdvisor, interpreters, _ralphVerifier ?? new Plans.RalphVerifier(runner, interpreters.Locate), allowList);
+        planState.RalphContext = new HeadlessRalphContext(session, git, neonAdvisor, interpreters, _ralphVerifier ?? new Plans.RalphVerifier(runner, interpreters.Locate) { Container = _shellContainer, Preparing = HeadlessPreparing }, allowList);
         // The code audit (2026-10-18, made above): no seam, so each present_audit call prints as any tool's; its passes ride the gap review's slot.
         planState.Audit = audit;
         var presentAudit = new Llm.Tools.PresentAuditTool(audit, files, _time);
@@ -1661,6 +1723,11 @@ public sealed partial class SidekickApp
                 while (processes.TryTakeAlert(out var alert))
                 {
                     await HeadlessNoticeLineAsync("[notice] " + Shell.ShellText.AlertLine(alert)).ConfigureAwait(false);
+                }
+
+                while (shellNotices.TryDequeue(out string? shellNotice))
+                {
+                    await HeadlessNoticeLineAsync("[notice] " + shellNotice).ConfigureAwait(false);
                 }
 
                 await HeadlessMcpNoticesAsync(mcp).ConfigureAwait(false);
@@ -4271,7 +4338,7 @@ public sealed partial class SidekickApp
         // on the row and hands it back to the terminal otherwise, so the terminal's own selection
         // and right-click copy work whenever there is nothing to click into.
         var mouse = _input as IMouseInput;
-        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem);
+        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer);
         if (mouse is not null)
         {
             mouse.ModeChanged = screen.FlushConsole;
@@ -4539,6 +4606,8 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         SettingsField.ShellPolice => _options.NoPolice ? SidekickOptions.NoPoliceFlag : _environment.ShellPolice is not null ? EnvironmentOverrides.ShellPoliceVariable : null,
         SettingsField.PrivateAtStart => _options.Private ? SidekickOptions.PrivateFlag : _environment.Private is not null ? EnvironmentOverrides.PrivateVariable : null,
         SettingsField.ShellPreferNative => _environment.ShellNative is not null ? EnvironmentOverrides.ShellNativeVariable : null,
+        SettingsField.ShellIsolation => _environment.ShellIsolation is not null ? EnvironmentOverrides.ShellIsolationVariable : null,
+        SettingsField.ShellPoliceWatch => _options.NoPolice ? SidekickOptions.NoPoliceFlag : _environment.ShellWatch is not null ? EnvironmentOverrides.ShellWatchVariable : null,
         SettingsField.ObsidianVault => _environment.ObsidianVault is not null ? EnvironmentOverrides.ObsidianVaultVariable : null,
         SettingsField.ComfyUrl => _environment.ComfyUrl is not null ? EnvironmentOverrides.ComfyUrlVariable : null,
         SettingsField.ClaudeCodeExecutable => _environment.ClaudeCodeExecutable is not null ? EnvironmentOverrides.ClaudeCodeExeVariable : null,

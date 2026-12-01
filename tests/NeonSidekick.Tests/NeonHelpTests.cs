@@ -169,6 +169,8 @@ public class NeonHelpTests
         var mac = HelpLocation.RowsFor(windows: false);
 
         Assert.Equal(8, windowsOnly.Count);   // three rows each for Services and Tasks (their add/edit and file rows went, 2026-11-27), Monitors' two (2026-10-23; the profile's setup 2026-11-30)
+        // Rows apart from whole menus (2026-11-30, the shell sandboxing plan): the watch and the isolation read folders, Windows' alone.
+        windowsOnly.UnionWith([SettingsField.ShellPoliceWatch, SettingsField.ShellIsolationReadFolders]);
         Assert.Equal(HelpLocation.RowsFor(windows: true).Where(r => !windowsOnly.Contains(r.Field)), mac);
         Assert.DoesNotContain(mac, r => r.Field == SettingsField.ServiceTools || r.Field == SettingsField.TaskTools);
     }

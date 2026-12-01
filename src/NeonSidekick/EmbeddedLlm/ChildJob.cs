@@ -198,9 +198,13 @@ public static partial class ChildJob
         }
     }
 
-    /// <summary>The suspended <paramref name="started"/> put in <paramref name="job"/>, held as a <see cref="Process"/> and let run; killed and null when it cannot be held.</summary>
+    /// <summary>
+    /// The suspended <paramref name="started"/> put in <paramref name="job"/>, held as a <see cref="Process"/> and let run; killed and null
+    /// when it cannot be held. With <paramref name="requireJob"/> (isolation, 2026-11-30, the shell sandboxing plan's §4) a failed assign
+    /// terminates the still-suspended child and returns the error before the resume, never letting it run outside the job.
+    /// </summary>
     [SupportedOSPlatform("windows")]
-    private static Process? Launch(nint job, JobObjectNative.ProcessInformation started, out bool inJob, out string error)
+    private static Process? Launch(nint job, JobObjectNative.ProcessInformation started, out bool inJob, out string error, bool requireJob = false)
     {
         error = "";
         inJob = false;
@@ -211,8 +215,22 @@ public static partial class ChildJob
                 inJob = JobObjectNative.AssignProcessToJobObject(job, started.Process);
                 if (!inJob)
                 {
-                    DiagnosticLog.Warn(Category, "The child process runs outside the job object: " + LastError("AssignProcessToJobObject"));
+                    string why = LastError("AssignProcessToJobObject");
+                    if (requireJob)
+                    {
+                        JobObjectNative.TerminateProcess(started.Process, 1);
+                        error = why;
+                        return null;
+                    }
+
+                    DiagnosticLog.Warn(Category, "The child process runs outside the job object: " + why);
                 }
+            }
+            else if (requireJob)
+            {
+                JobObjectNative.TerminateProcess(started.Process, 1);
+                error = "no job object";
+                return null;
             }
 
             Process? process = null;
@@ -443,7 +461,14 @@ public static partial class ChildJob
     /// program a command opened (<c>start notepad</c>, <c>code .</c>) outlives the command. 0 off Windows or when it could not be made
     /// (logged); the caller then kills by the tree walk alone, as before.
     /// </summary>
-    public static nint CreateOwn(Process process, bool killOnClose)
+    public static nint CreateOwn(Process process, bool killOnClose) => CreateOwn(process, killOnClose, limits: null, join: null);
+
+    /// <summary>
+    /// <see cref="CreateOwn(Process, bool)"/> with a shell job's caps (2026-11-30, the shell sandboxing plan's §1: the <c>Process.Start</c>
+    /// fallback) and <paramref name="join"/>, the watch's port joined late (it may miss the first grandchildren). A cap or a join that fails is
+    /// logged and the job kept as it is: this path never runs under isolation or elevation, which refuse it.
+    /// </summary>
+    internal static nint CreateOwn(Process process, bool killOnClose, Shell.ShellJobLimits? limits, Func<nint, string?>? join)
     {
         ArgumentNullException.ThrowIfNull(process);
         if (!OperatingSystem.IsWindows())
@@ -451,21 +476,105 @@ public static partial class ChildJob
             return 0;
         }
 
-        var (job, error) = Create(killOnClose);
+        var (job, error, missing) = CreateShell(killOnClose, limits);
         if (job == 0)
         {
             DiagnosticLog.Warn(Category, "No job object for the command: " + error);
             return 0;
         }
 
-        if (AssignTo(job, process))
+        if (missing.Length > 0)
         {
-            return job;
+            DiagnosticLog.Warn(Category, "The command's job runs without " + missing);
         }
 
-        JobObjectNative.CloseHandle(job);
-        return 0;
+        if (!AssignTo(job, process))
+        {
+            JobObjectNative.CloseHandle(job);
+            return 0;
+        }
+
+        if (join?.Invoke(job) is { } why)
+        {
+            DiagnosticLog.Warn(Category, "The command's job runs without the watch: " + why);
+        }
+
+        return job;
     }
+
+    /// <summary>
+    /// A shell command's job (2026-11-30, the shell sandboxing plan's §1): <see cref="Create(bool)"/>, then <paramref name="limits"/> as a
+    /// second <c>SetInformationJobObject</c>, never folded into the first, whose failure closes the job: a cap Windows rejected must not cost
+    /// today's containment. The second call sends kill-on-close again with the caps (the extended struct is set whole), then the memory
+    /// notice and, with <see cref="Shell.ShellJobLimits.UiLimits"/>, the UI limits. <c>Missing</c> names what couldn't be set ("" when all
+    /// was); the job is kept either way, the caller deciding (isolation refuses, otherwise a warning). A failed notice is only logged: it
+    /// reports a hit, it doesn't hold one.
+    /// </summary>
+    internal static (nint Job, string Error, string Missing) CreateShell(bool killOnClose, Shell.ShellJobLimits? limits)
+    {
+        var (job, error) = Create(killOnClose);
+        if (job == 0 || limits is null || !OperatingSystem.IsWindows())
+        {
+            return (job, error, "");
+        }
+
+        var missing = new List<string>();
+        var info = new JobObjectNative.JobObjectExtendedLimitInformationStruct();
+        info.BasicLimitInformation.LimitFlags = killOnClose ? limits.LimitFlags : limits.LimitFlags & ~Shell.ShellJobLimits.KillOnJobClose;
+        info.BasicLimitInformation.ActiveProcessLimit = limits.ActiveProcessLimit;
+        info.JobMemoryLimit = (nuint)(limits.JobMemoryBytes ?? 0);
+        if (!JobObjectNative.SetInformationJobObject(job, JobObjectNative.JobObjectExtendedLimitInformation, ref info, (uint)Unsafe.SizeOf<JobObjectNative.JobObjectExtendedLimitInformationStruct>()))
+        {
+            missing.Add("the limits (" + LastError("SetInformationJobObject") + ")");
+        }
+        else if (limits.MemoryNoticeBytes is { } notice)
+        {
+            var near = new JobObjectNative.JobObjectNotificationLimitInformationStruct
+            {
+                JobMemoryLimit = notice,
+                LimitFlags = Shell.ShellJobLimits.LimitJobMemory,
+                RateControlTolerance = JobObjectNative.ToleranceLow,
+                RateControlToleranceInterval = JobObjectNative.ToleranceLow,
+            };
+            if (!JobObjectNative.SetInformationJobObject(job, JobObjectNative.JobObjectNotificationLimitInformation, ref near, (uint)Unsafe.SizeOf<JobObjectNative.JobObjectNotificationLimitInformationStruct>()))
+            {
+                DiagnosticLog.Debug(Category, "No memory notice on the command's job: " + LastError("SetInformationJobObject"));
+            }
+        }
+
+        if (limits.UiLimits)
+        {
+            var ui = new JobObjectNative.JobObjectBasicUiRestrictionsStruct { UiRestrictionsClass = Shell.ShellJobLimits.UiRestrictions };
+            if (!JobObjectNative.SetInformationJobObject(job, JobObjectNative.JobObjectBasicUiRestrictions, ref ui, (uint)Unsafe.SizeOf<JobObjectNative.JobObjectBasicUiRestrictionsStruct>()))
+            {
+                missing.Add("the UI limits (" + LastError("SetInformationJobObject") + ")");
+            }
+        }
+
+        return (job, "", string.Join(", ", missing));
+    }
+
+    /// <summary>
+    /// Whether the app itself runs inside a job (2026-11-30, the shell sandboxing plan's §4): a UI-limited job can't nest under it, so
+    /// isolation's job leaves the UI limits off there. Read once; false off Windows or when it can't be read.
+    /// </summary>
+    internal static bool AppInJob => s_appInJob.Value;
+
+    private static readonly Lazy<bool> s_appInJob = new(() =>
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        if (JobObjectNative.IsProcessInJob(JobObjectNative.GetCurrentProcess(), 0, out bool inJob))
+        {
+            return inJob;
+        }
+
+        DiagnosticLog.Debug(Category, LastError("IsProcessInJob"));
+        return false;
+    });
 
     /// <summary>Ends every process in <paramref name="job"/> with <paramref name="exitCode"/>; false (logged) when that failed. A no-op for 0 and off Windows.</summary>
     public static bool Terminate(nint job, int exitCode)
@@ -601,11 +710,43 @@ public static partial class ChildJob
         return returned == size ? (true, info.BasicLimitInformation.LimitFlags, "") : (false, 0, string.Create(CultureInfo.InvariantCulture, $"returned {returned} bytes, expected {size}"));
     }
 
-    /// <summary>Closes a job handle made by <see cref="CreateKillOnClose"/> — which kills what is in it — or by <see cref="CreateOwn"/>, whose kill-on-close ones the same. A no-op for 0 and off Windows.</summary>
+    /// <summary>
+    /// <see cref="QueryFlags"/> with the caps' values (2026-11-30, the shell sandboxing plan's §1): the flags, the active-process cap and the
+    /// job memory cap read back, and the UI restrictions, so a live fact checks they equal <see cref="Shell.ShellJobLimits"/>'.
+    /// </summary>
+    internal static (bool Ok, uint Flags, uint ActiveProcessLimit, ulong JobMemoryLimit, uint UiRestrictions, string Error) QueryLimits(nint job)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return (false, 0, 0, 0, 0, "not Windows");
+        }
+
+        var info = new JobObjectNative.JobObjectExtendedLimitInformationStruct();
+        uint size = (uint)Unsafe.SizeOf<JobObjectNative.JobObjectExtendedLimitInformationStruct>();
+        if (!JobObjectNative.QueryInformationJobObject(job, JobObjectNative.JobObjectExtendedLimitInformation, ref info, size, out _))
+        {
+            return (false, 0, 0, 0, 0, LastError("QueryInformationJobObject"));
+        }
+
+        var ui = new JobObjectNative.JobObjectBasicUiRestrictionsStruct();
+        if (!JobObjectNative.QueryInformationJobObject(job, JobObjectNative.JobObjectBasicUiRestrictions, ref ui, (uint)Unsafe.SizeOf<JobObjectNative.JobObjectBasicUiRestrictionsStruct>(), out _))
+        {
+            return (false, 0, 0, 0, 0, LastError("QueryInformationJobObject (UI)"));
+        }
+
+        return (true, info.BasicLimitInformation.LimitFlags, info.BasicLimitInformation.ActiveProcessLimit, info.JobMemoryLimit, ui.UiRestrictionsClass, "");
+    }
+
+    /// <summary>
+    /// Closes a job handle made by <see cref="CreateKillOnClose"/> — which kills what is in it — or by <see cref="CreateOwn"/>, whose kill-on-close
+    /// ones the same. A no-op for 0 and off Windows. The watch's entry goes first (2026-11-30, the shell sandboxing plan's §2), so a handle value
+    /// Windows reuses never meets a stale entry.
+    /// </summary>
     internal static void Close(nint job)
     {
         if (OperatingSystem.IsWindows() && job != 0)
         {
+            Shell.ShellWatch.Forget(job);
             JobObjectNative.CloseHandle(job);
         }
     }
@@ -632,7 +773,7 @@ public static partial class ChildJob
             {
                 if (!HoldsProcesses(s_kept[i]))
                 {
-                    JobObjectNative.CloseHandle(s_kept[i]);
+                    Close(s_kept[i]);
                     s_kept.RemoveAt(i);
                 }
             }
@@ -643,7 +784,7 @@ public static partial class ChildJob
             }
             else
             {
-                JobObjectNative.CloseHandle(job);
+                Close(job);
             }
         }
     }

@@ -70,6 +70,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.DraftEditor),
         nameof(AppSettingsData.ShellPoliceForbiddenStrings),
         nameof(AppSettingsData.AdvisorList),
+        nameof(AppSettingsData.ShellIsolationReadFolders),
     };
 
     /// <summary>
@@ -196,6 +197,13 @@ public static class SettingsImportFixups
             }
         }
 
+        // Shell isolation's read folders (2026-11-30, the shell sandboxing plan) are paths of the old PC: across systems the list goes; on the same
+        // system each entry that isn't a folder here goes, reported once.
+        if (ReadFoldersHere(root, crossOs, context))
+        {
+            reset.Add(nameof(AppSettingsData.ShellIsolationReadFolders));
+        }
+
         // Advisors follow the renames; a correction, not a reset (the review's #38).
         changed |= RenameAdvisors(root, context.Renames);
         return new FixupResult(reset, changed || reset.Count > 0);
@@ -296,6 +304,41 @@ public static class SettingsImportFixups
     /// is added, the user's own stay; written back in the editor's order. An empty list (a profile from before the defaults chose it) and a
     /// missing key (the loader gives this system's defaults) are left alone. True when the list changed.
     /// </summary>
+    /// <summary>
+    /// <see cref="AppSettingsData.ShellIsolationReadFolders"/> kept to folders of this computer: cleared across systems, else each entry that isn't
+    /// a full path to a folder here dropped. True when anything went. A value that isn't a list of strings is left to the loader.
+    /// </summary>
+    private static bool ReadFoldersHere(JsonObject root, bool crossOs, FixupContext context)
+    {
+        if (Key(root, nameof(AppSettingsData.ShellIsolationReadFolders)) is not { } key || root[key] is not JsonArray array || array.Count == 0)
+        {
+            return false;
+        }
+
+        var kept = new JsonArray();
+        foreach (var item in array)
+        {
+            if (item is not JsonValue value || value.GetValueKind() != JsonValueKind.String)
+            {
+                return false;
+            }
+
+            string path = value.GetValue<string>().Trim();
+            if (!crossOs && Path.IsPathFullyQualified(path) && context.Environment.DirectoryExists(path))
+            {
+                kept.Add((JsonNode?)JsonValue.Create(path));   // the JsonNode overload: Add<T> needs reflection (IL2026/IL3050)
+            }
+        }
+
+        if (kept.Count == array.Count)
+        {
+            return false;
+        }
+
+        root[key] = kept;
+        return true;
+    }
+
     private static bool SwapForbiddenStrings(JsonObject root, bool windows)
     {
         if (Key(root, nameof(AppSettingsData.ShellPoliceForbiddenStrings)) is not { } key || root[key] is not JsonArray array || array.Count == 0)

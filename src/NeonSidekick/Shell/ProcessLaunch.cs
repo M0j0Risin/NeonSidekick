@@ -14,6 +14,7 @@ namespace NeonSidekick.Shell;
 /// <param name="Label">The command as the model sent it: the header's, the log's, the alert's.</param>
 /// <param name="Kind">The word after the exit code in the header: <c>powershell</c>, <c>cmd</c>, <c>bash</c>, or a language.</param>
 /// <param name="Environment">Variables set on top of the inherited ones (<see cref="ChildEnvironment"/> adds its own); null for none.</param>
+/// <param name="Containment">What the launch runs under (2026-11-30, the shell sandboxing plan): the job's caps, the descendant watch, isolation; null for today's job alone (tests, old call shapes).</param>
 public sealed record ProcessLaunch(
     string Executable,
     IReadOnlyList<string>? ArgumentList,
@@ -21,4 +22,5 @@ public sealed record ProcessLaunch(
     string WorkingDirectory,
     string Label,
     string Kind,
-    IReadOnlyDictionary<string, string>? Environment = null);
+    IReadOnlyDictionary<string, string>? Environment = null,
+    ShellContainment? Containment = null);

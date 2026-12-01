@@ -43,7 +43,7 @@ From top to bottom:
 * **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/browse`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
 * **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
-* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), and 🕶️ while the conversation is [private](#private-conversations).
+* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), 🕶️ while the conversation is [private](#private-conversations), and 🫧 while [Shell isolation](SETTINGS.md#shell-isolation) is on.
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
 * **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
@@ -51,11 +51,11 @@ From top to bottom:
   * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
   * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click ends it after the pass in progress (`· ending`); another before then takes that back.
-  * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up.
-  * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🔌, 🎙️, 🔈 and 🧠 (still while it waits for your Keep or Discard).
+  * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
+  * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the background processes running.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
-  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥 and 🛡️, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|

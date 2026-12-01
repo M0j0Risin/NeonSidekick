@@ -1,4 +1,5 @@
 using NeonSidekick.Settings;
+using NeonSidekick.Shell;
 using NeonSidekick.UI;
 using Spectre.Console;
 
@@ -402,6 +403,33 @@ public static class ToolsText
     public static IReadOnlyList<int> ShownMenus(int tab) => ShownMenus(tab, OperatingSystem.IsWindows());
 
     /// <summary>
+    /// The rows menu <paramref name="menu"/> shows on a system (2026-11-30, the shell sandboxing plan: <see cref="ShownMenus(int, bool)"/>' twin one
+    /// level down): <see cref="SettingsMenu.ToolsTabFields"/>' less the shell rows with no backend there — <c>Shell police watch</c> without the
+    /// watch (off Windows), the isolation rows without an isolation backend, and <c>Shell isolation read folders</c> off Windows (Seatbelt leaves
+    /// reads open). The tab lists stay complete; every reader that shows, counts or numbers a menu's rows reads this. Pure.
+    /// </summary>
+    public static IReadOnlyList<SettingsField> ShownFields(int menu, bool windows, Shell.ShellBackends backends)
+    {
+        var fields = SettingsMenu.ToolsTabFields[menu];
+        return fields.All(f => FieldHere(f, windows, backends)) ? fields : fields.Where(f => FieldHere(f, windows, backends)).ToList();
+    }
+
+    /// <summary>The rows menu <paramref name="menu"/> shows in the help's view of a system (<see cref="Shell.ShellBackendsExtensions"/>' <c>For</c>).</summary>
+    public static IReadOnlyList<SettingsField> ShownFields(int menu, bool windows) => ShownFields(menu, windows, Shell.ShellBackends.For(windows));
+
+    /// <summary>The rows menu <paramref name="menu"/> shows on this machine: what <see cref="ToolsMenu"/> draws.</summary>
+    public static IReadOnlyList<SettingsField> ShownFields(int menu) => ShownFields(menu, OperatingSystem.IsWindows(), Shell.ShellBackends.Here);
+
+    /// <summary>Whether <paramref name="field"/> has a row on a system with <paramref name="backends"/> (<see cref="ShownFields(int, bool, Shell.ShellBackends)"/>). Pure.</summary>
+    public static bool FieldHere(SettingsField field, bool windows, Shell.ShellBackends backends) => field switch
+    {
+        SettingsField.ShellPoliceWatch => backends.HasFlag(Shell.ShellBackends.Watch),
+        SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork => backends.HasFlag(Shell.ShellBackends.Isolation),
+        SettingsField.ShellIsolationReadFolders => windows && backends.HasFlag(Shell.ShellBackends.Isolation),
+        _ => true,
+    };
+
+    /// <summary>
     /// Whether menu <paramref name="menu"/>'s switch (a <see cref="MenuTitles"/> index) is on in <paramref name="saved"/> (2026-10-16, the user's
     /// ask: the strip draws a menu whose switch is off dim and italic, <see cref="MenuTab.Off"/>, so one sees what is off without opening
     /// each): its first row (<see cref="SettingsMenu.ToolsTabFields"/>) when that is a switch, read as the row draws it; Shell's
@@ -532,8 +560,8 @@ public static class ToolsText
                 return null;
             }
 
-            int row = SettingsMenu.SectionedRows(SettingsMenu.ToolsTabFields[m], SettingsMenu.ToolsMenuSections[m]).ToList().IndexOf(field);
-            return (tab, shown.Count > 1 ? sub : 0, row);
+            int row = SettingsMenu.SectionedRows(ShownFields(m, windows), SettingsMenu.ToolsMenuSections[m]).ToList().IndexOf(field);
+            return row < 0 ? null : (tab, shown.Count > 1 ? sub : 0, row);
         }
 
         return null;
@@ -630,6 +658,9 @@ public static class ToolsText
     public const string NoMonitorReason = "monitor control needs Windows";
     public const string BlindReason = "the model reads no pictures";
     public const string NoVaultReason = "no Obsidian vault is set";
+
+    /// <summary>Why the shell group is off with its policy on (2026-11-30, the shell sandboxing plan): <c>Shell isolation</c> on with no backend here. Pinned.</summary>
+    public const string ShellIsolationUnavailableReason = "Shell isolation is on and isn't available on this system";
     public const string NoComfyUrlReason = "no ComfyUI URL is set";
     public const string NoWorkflowReason = "no workflow is offered";
     public const string NoHomeAssistantReason = "no Home Assistant URL or API key is set";

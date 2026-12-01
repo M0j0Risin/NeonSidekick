@@ -49,9 +49,11 @@ public interface IRalphVerifier
 {
     /// <summary>
     /// <paramref name="command"/> run in <paramref name="shell"/> in <paramref name="workdir"/>, killed past <paramref name="timeout"/> or on
-    /// <paramref name="cancellationToken"/>; never throws for the command's own failure.
+    /// <paramref name="cancellationToken"/>; never throws for the command's own failure. <paramref name="containment"/> (2026-11-30, the shell
+    /// sandboxing plan) is what the check runs under, built by the caller from the settings (<see cref="RalphVerifier.ContainmentFor"/>); null runs
+    /// it in today's job alone.
     /// </summary>
-    Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, CancellationToken cancellationToken);
+    Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, ShellContainment? containment, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -142,7 +144,20 @@ public sealed class RalphVerifier : IRalphVerifier
     public static string ApprovedLogLine(string command, ShellKind shell) =>
         ShellText.ApprovedLogLine(new CommandRequest(ShellKinds.Name(shell), command, CommandPrefix.All(command, shell)), "approved with the plan");
 
-    public async Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <summary>Shell isolation's Windows side (2026-11-30): prepares the container before an isolated check; null where there is none.</summary>
+    public ShellContainer? Container { get; init; }
+
+    /// <summary>The status while a first grant or a wait has real work (headless's grants notice); null for none. The screen's busy label covers the wait.</summary>
+    public Func<string, IDisposable>? Preparing { get; init; }
+
+    /// <summary>The containment a check of <paramref name="command"/> runs under, as <c>run_command</c>'s would (2026-11-30): the callers' one build.</summary>
+    public static ShellContainment ContainmentFor(string command, ShellKind shell, WorkingDirectory files, AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return ShellContainment.From(effective, new CommandRequest(ShellKinds.Name(shell), command, CommandPrefix.All(command, shell)), files);
+    }
+
+    public async Task<RalphCheckResult> RunAsync(string command, ShellKind shell, string workdir, TimeSpan timeout, ShellContainment? containment, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(workdir);
@@ -151,11 +166,17 @@ public sealed class RalphVerifier : IRalphVerifier
             return new RalphCheckResult(RalphCheckKind.NotRun, null, ShellText.ShellNotInstalled(shell), TimeSpan.Zero);
         }
 
+        // An isolated check's container prepared first, under the loop's stop; a refusal is NotRun, which stops the loop as a refusal does.
+        if (containment is not null && await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return new RalphCheckResult(RalphCheckKind.NotRun, null, refused, TimeSpan.Zero);
+        }
+
         DiagnosticLog.Info(ShellKinds.Category, ApprovedLogLine(command, shell));
         ProcessSession session;
         try
         {
-            session = _runner.Start(ShellCommandLine.For(shell, command, executable, workdir), ShellRunner.NewId(_random, IdPrefix));
+            session = _runner.Start(ShellCommandLine.For(shell, command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, IdPrefix));
         }
         catch (ShellStartException ex)
         {
@@ -187,13 +208,26 @@ public sealed class RalphVerifier : IRalphVerifier
 
             var lines = session.Output.Snapshot(out _);
             string tail = string.Join('\n', lines.Skip(Math.Max(0, lines.Count - RalphLog.TailLines)).Select(l => l.Text));
+            // A check the watch stopped is the police's kind (2026-11-30), which stops the loop, its text the hit's 👮 line; a limit leaves the kind
+            // to the exit code and names the limit in the tail.
             var kind = cancelled ? RalphCheckKind.Cancelled
+                : session.WatchHit is not null ? RalphCheckKind.Refused
                 : !exited ? RalphCheckKind.TimedOut
                 : session.ExitCode == 0 ? RalphCheckKind.Passed
                 : RalphCheckKind.Failed;
-            string outcome = kind == RalphCheckKind.Failed ? "exit " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture) : kind.ToString().ToLowerInvariant();
-            DiagnosticLog.Info(ShellKinds.Category, $"ralph check: {outcome} in {ShellText.Elapsed(session.Elapsed)} — {ShellKinds.Name(shell)} {command}");
-            return new RalphCheckResult(kind, exited ? session.ExitCode : null, tail, session.Elapsed);
+            if (session.WatchHit is { } hit)
+            {
+                tail = hit.Shown;
+            }
+            else if (session.LimitHit is { } limit)
+            {
+                tail = tail.Length == 0 ? ShellText.LimitNote(limit) : tail + "\n" + ShellText.LimitNote(limit);
+            }
+
+            string outcome = session.WatchHit is not null ? ShellText.StoppedByPoliceWords
+                : kind == RalphCheckKind.Failed ? "exit " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture) : kind.ToString().ToLowerInvariant();
+            DiagnosticLog.Info(ShellKinds.Category, ShellText.Tagged($"ralph check: {outcome} in {ShellText.Elapsed(session.Elapsed)} — {ShellKinds.Name(shell)} {command}", session.Isolated));
+            return new RalphCheckResult(kind, exited ? session.ExitCode : null, ShellText.Tagged(tail, session.Isolated && tail.Length > 0), session.Elapsed);
         }
     }
 }

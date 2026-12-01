@@ -1,4 +1,5 @@
 using NeonSidekick.Settings;
+using NeonSidekick.Shell;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.App;
@@ -103,7 +104,7 @@ internal sealed class ToolsMenu
             var menus = ToolsText.ShownMenus(t);
             tabs[t] = menus.Count > 1
                 ? GroupTab(t, saved, menu, subs is not null && t < subs.Count ? subs[t] : 0)
-                : menu.FieldsTab(ToolsText.TabTitles[t], SettingsMenu.ToolsTabFields[menus[0]], saved, sections: SettingsMenu.ToolsMenuSections[menus[0]]) with { Off = ToolsText.MenuSwitchOn(menus[0], saved) == false };
+                : menu.FieldsTab(ToolsText.TabTitles[t], ToolsText.ShownFields(menus[0]), saved, sections: SettingsMenu.ToolsMenuSections[menus[0]]) with { Off = ToolsText.MenuSwitchOn(menus[0], saved) == false };
         }
 
         return MenuPage.Tabbed(ToolsText.Label, tabs, tab, SettingsMenu.TabKeys) with
@@ -132,7 +133,7 @@ internal sealed class ToolsMenu
         var switches = menus.Select(m => ToolsText.MenuSwitchOn(m, saved)).ToList();
         var subs = menus.Select((m, i) =>
         {
-            var fields = SettingsMenu.ToolsTabFields[m];
+            var fields = ToolsText.ShownFields(m);
             var sections = SettingsMenu.ToolsMenuSections[m];
             return menu.FieldsTab(ToolsText.MenuTitles[m], fields, saved, sections: sections) with
             {
@@ -159,7 +160,7 @@ internal sealed class ToolsMenu
     {
         var menus = ToolsText.ShownMenus(tab);
         int m = menus[menus.Count > 1 ? Math.Clamp(sub, 0, menus.Count - 1) : 0];
-        return SettingsMenu.SectionedField(SettingsMenu.ToolsTabFields[m], SettingsMenu.ToolsMenuSections[m], row);
+        return SettingsMenu.SectionedField(ToolsText.ShownFields(m), SettingsMenu.ToolsMenuSections[m], row);
     }
 
     /// <summary>The root a picker under group tab <paramref name="tab"/> is titled from (2026-10-09; the group's page's crumb until 2026-10-10): <c>🛠️ Tools › Databases</c>. Pinned.</summary>
@@ -183,7 +184,7 @@ internal sealed class ToolsMenu
             var menus = ToolsText.ShownMenus(t);
             if (menus.Count == 1)
             {
-                foreach (var field in SettingsMenu.ToolsTabFields[menus[0]])
+                foreach (var field in ToolsText.ShownFields(menus[0]))
                 {
                     yield return "  " + menu.PlainRow(field, saved);
                 }
@@ -194,7 +195,7 @@ internal sealed class ToolsMenu
             foreach (int m in menus)
             {
                 yield return "  " + ToolsText.MenuTitles[m];
-                foreach (var field in SettingsMenu.ToolsTabFields[m])
+                foreach (var field in ToolsText.ShownFields(m))
                 {
                     yield return "    " + menu.PlainRow(field, saved);
                 }
@@ -505,6 +506,18 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
+    /// What <c>/tools shell police</c> prints after <see cref="PoliceLine"/> without the pane (2026-11-30, the shell sandboxing plan): the watch's
+    /// row and its value, <c>Shell police watch: off</c>; null where the watch has no backend (off Windows), so nothing is printed there. Pinned.
+    /// </summary>
+    public static string? WatchLine(AppSettingsData saved, Shell.ShellBackends backends)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        return backends.HasFlag(Shell.ShellBackends.Watch)
+            ? SettingsMenu.FieldName(SettingsField.ShellPoliceWatch) + ": " + (saved.ShellPoliceWatch ? "on" : "off")
+            : null;
+    }
+
+    /// <summary>
     /// The <c>Shell police forbidden strings</c> list as plain lines for a console without the pane (2026-10-03, after
     /// <see cref="PoliceLine"/> on <c>/police</c>, <c>/tools shell police</c> since 2026-10-09): the row's name as a heading, each string indented under it,
     /// <see cref="SettingsMenu.NoAllowedCommandsRow"/> while there is none — <see cref="AllowedCommandLines"/>' shape. Pinned.
@@ -542,6 +555,11 @@ internal sealed class ToolsMenu
         if (!_pane.Enabled)
         {
             _transcript.Notice(PoliceLine(_settings.Current));
+            if (WatchLine(_settings.Current, Shell.ShellBackends.Here) is { } watch)
+            {
+                _transcript.Notice(watch);
+            }
+
             foreach (var line in ForbiddenStringLines(_settings.Current))
             {
                 _transcript.Notice(line);

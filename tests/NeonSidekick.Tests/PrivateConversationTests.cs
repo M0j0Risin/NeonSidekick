@@ -155,6 +155,54 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Equal(ScreenPane.UpperRule("title", true, 60, film).Text, ScreenPane.UpperRule("title", true, 60, film, hidden: false).Text);
     }
 
+    /// <summary>
+    /// The shell-isolation mark (2026-11-30, the user's ask): 🫧 right after 🕶️, two cells, at its own column; a narrow rule drops 🎞️, then ⤡,
+    /// then 🫧, then 🕶️; off, the rule is as it was.
+    /// </summary>
+    [Fact]
+    public void UpperRule_TheIsolationMark_FollowsThePrivateMark_AndGoesBeforeIt()
+    {
+        string film = "🎞️";
+        Assert.Equal(2, TextCells.Width(ScreenPane.IsolationGlyph));
+        var all = ScreenPane.UpperRule("title", folds: true, 60, film, hidden: true, isolated: true);
+        Assert.StartsWith("─ ⤡ 🎞️ 🕶️ 🫧 ─", all.Text, StringComparison.Ordinal);
+        Assert.Equal(4 + TextCells.Width(film + " "), all.PrivateColumn);
+        Assert.Equal(all.PrivateColumn + TextCells.Width(ScreenPane.PrivateGlyph + " "), all.IsolatedColumn);
+        Assert.Equal(60, TextCells.Width(all.Text));
+        Assert.EndsWith(" title ─", all.Text, StringComparison.Ordinal);
+
+        var alone = ScreenPane.UpperRule("", folds: false, 40, null, isolated: true);
+        Assert.StartsWith("─ 🫧 ─", alone.Text, StringComparison.Ordinal);
+        Assert.Equal(2, alone.IsolatedColumn);
+        Assert.Equal(-1, alone.PrivateColumn);
+        Assert.Equal(40, TextCells.Width(alone.Text));
+
+        // The drop order: 🎞️, then ⤡, then 🫧, then 🕶️.
+        int markCells = TextCells.Width(ScreenPane.PrivateGlyph + " ");
+        int bubbleCells = TextCells.Width(ScreenPane.IsolationGlyph + " ");
+        int filmCells = TextCells.Width(film + " ");
+        int full = 2 + 2 + filmCells + markCells + bubbleCells + ScreenPane.RuleTitleMinRule;
+        Assert.Contains(film, ScreenPane.UpperRule("", true, full, film, true, true).Text, StringComparison.Ordinal);
+        var noFilm = ScreenPane.UpperRule("", true, full - 1, film, true, true);
+        Assert.DoesNotContain(film, noFilm.Text, StringComparison.Ordinal);
+        Assert.Contains("⤡", noFilm.Text, StringComparison.Ordinal);
+        Assert.Contains(ScreenPane.IsolationGlyph, noFilm.Text, StringComparison.Ordinal);
+        var noFold = ScreenPane.UpperRule("", true, 2 + markCells + bubbleCells + ScreenPane.RuleTitleMinRule, film, true, true);
+        Assert.DoesNotContain("⤡", noFold.Text, StringComparison.Ordinal);
+        Assert.Contains(ScreenPane.IsolationGlyph, noFold.Text, StringComparison.Ordinal);
+        Assert.Contains(ScreenPane.PrivateGlyph, noFold.Text, StringComparison.Ordinal);
+        var noBubble = ScreenPane.UpperRule("", true, 2 + markCells + bubbleCells + ScreenPane.RuleTitleMinRule - 1, film, true, true);
+        Assert.DoesNotContain(ScreenPane.IsolationGlyph, noBubble.Text, StringComparison.Ordinal);
+        Assert.Contains(ScreenPane.PrivateGlyph, noBubble.Text, StringComparison.Ordinal);
+        Assert.Equal(-1, noBubble.IsolatedColumn);
+        var neither = ScreenPane.UpperRule("", true, 2 + markCells + ScreenPane.RuleTitleMinRule - 1, film, true, true);
+        Assert.DoesNotContain(ScreenPane.PrivateGlyph, neither.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScreenPane.IsolationGlyph, neither.Text, StringComparison.Ordinal);
+
+        // Not isolated: the rule as it was.
+        Assert.Equal(ScreenPane.UpperRule("title", true, 60, film, true).Text, ScreenPane.UpperRule("title", true, 60, film, true, isolated: false).Text);
+    }
+
     /// <summary>A private <c>/claude</c> and server keep no transcript and never resume (the CLI proof of 2026-11-25).</summary>
     [Fact]
     public void Claude_APrivateRequest_KeepsNoSession_AndNeverResumes()

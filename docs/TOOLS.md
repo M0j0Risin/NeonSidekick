@@ -67,11 +67,18 @@ The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't 
 
 Under *Shell command policy*. Commands run in the working directory, guarded by *Shell command policy* and *Shell police* ([Shell guards](SETTINGS.md#shell-guards)).
 
-* `/cmd` runs your own line through the same guards ([Your own shell line](COMMANDS.md#your-own-shell-line)).
+* `/cmd` runs your own line through the same guards, limits and isolation ([Your own shell line](COMMANDS.md#your-own-shell-line)); for an uncontained shell, use `/terminal`.
 * Commands run hidden, with colors, pagers and input off; a line over 8,192 characters is cut.
 * A command that times out, or that you stop with Esc, stops with everything it started. A program it opens (`code .`) stays open until the app closes, even after a crash (on a Mac a crash leaves it).
 * Background commands stop when the app closes, even after a crash; `/process` lists them ([process window](INTERFACE.md#the-process-window)).
 * **On a Mac,** a daemon a command starts can slip away, and a command that asks at the terminal (a `sudo` password) fails at once.
+* **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
+* **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+.). The app's own admin tools are unaffected.
+* **The watch** (*Shell police watch*, Windows only, off by default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
+* **What only isolation holds:** a program Windows starts for a command (a UAC prompt's Yes, Task Scheduler, WMI, Explorer) runs outside the limits and the watch. Elevation requests and WMI process starts are on the starter forbidden list.
+* **Isolation** (*Shell isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers or the `/claude` command.
+* **Isolation changes permissions:** it adds its own entry on every file in the working directory, and takes it out when turned off or the folder moves. Background commands keep running across a `/cwd` and can reach both folders until they end.
+* **On a Mac,** isolation is a sandbox profile that blocks writes outside the working directory, the credential folders, the app's home, local servers, Docker, `open` and AppleScript, but leaves your other files readable ([MAC.md](MAC.md#shell-isolation)).
 * **Headless,** under `ask` only allow-listed commands run, and a run that refused one exits with code 3; `--yolo` allows all ([HEADLESS.md](HEADLESS.md)).
 
 | Tool | Arguments | What it does |
@@ -1298,3 +1305,5 @@ Under *MCP servers enabled*. An MCP (Model Context Protocol) server is an outsid
 * **A sign-in server without PKCE S256** in its metadata can't be signed in to: the MCP library refuses it.
 * **A self-hosted server whose sign-in page is plain `http` on another computer** can't be signed in to: the app opens only `https` sign-in pages.
 * **SQL Server `runas` on another machine:** a dropped session the SQL Server driver reconnects, and the sign-in hold against a real domain account, are untried on a second machine.
+* **Shell isolation** is a test: which toolchains need *Shell isolation read folders*, and whether it holds with the Windows Firewall service off, are unproven.
+* **Isolation inside another program's job:** when the app itself runs in a job (some terminals and launchers), isolated commands run without the extra desktop and clipboard limits.

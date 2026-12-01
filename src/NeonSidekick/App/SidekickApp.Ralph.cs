@@ -104,7 +104,7 @@ public sealed partial class SidekickApp
                 return null;
             }
 
-            return await context.Verifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(ralph.Loop.Snapshot.CheckTimeoutSeconds), cancellationToken).ConfigureAwait(false);
+            return await context.Verifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(ralph.Loop.Snapshot.CheckTimeoutSeconds), RalphVerifier.ContainmentFor(command, shell, Files, app.EffectiveSettings), cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<RalphVerdict?> ReviewAsync(RalphLoop loop, PlanStep step, FinishReport? report, RalphDelta delta, string appCheck, CancellationToken cancellationToken)
@@ -180,7 +180,7 @@ public sealed partial class SidekickApp
                 return new RalphCheckResult(RalphCheckKind.Refused, null, "", TimeSpan.Zero);
             }
 
-            return await context.Verifier.RunAsync(command, shell, files.EnsureExists(), TimeSpan.FromSeconds(RalphStart.CheckTimeoutSeconds(effective)), cancellationToken).ConfigureAwait(false);
+            return await context.Verifier.RunAsync(command, shell, files.EnsureExists(), TimeSpan.FromSeconds(RalphStart.CheckTimeoutSeconds(effective)), RalphVerifier.ContainmentFor(command, shell, files, effective), cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<bool> StartAnywayAsync(string command, CancellationToken cancellationToken)

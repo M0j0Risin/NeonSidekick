@@ -16,6 +16,35 @@ public class SmokeChecksTests
         Assert.True(check.Passed, check.Detail);
     }
 
+    /// <summary>The shell sandboxing plan's four probes (2026-11-30): each reports under its name on every system, the other system's a passing skip.</summary>
+    [Fact]
+    public void TheShellProbes_ReportUnderTheirNames_AndTheOtherSystemsSkip()
+    {
+        var limits = SmokeChecks.ProbeShellJobLimits();
+        var watch = SmokeChecks.ProbeShellWatch();
+        var container = SmokeChecks.ProbeShellAppContainer();
+        var seatbelt = SmokeChecks.ProbeShellSeatbelt();
+
+        Assert.Equal(["shell:job-limits", "shell:watch", "shell:appcontainer", "shell:seatbelt"], new[] { limits.Name, watch.Name, container.Name, seatbelt.Name });
+        foreach (var check in new[] { limits, watch, container, seatbelt })
+        {
+            Assert.True(check.Passed, check.Name + ": " + check.Detail);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("skipped: not macOS", seatbelt.Detail);
+            Assert.StartsWith("a grandchild's canary line stopped the command", watch.Detail, StringComparison.Ordinal);
+            Assert.StartsWith("cmd ran contained", container.Detail, StringComparison.Ordinal);
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            Assert.Equal("skipped: not Windows", limits.Detail);
+            Assert.Equal("skipped: not Windows", watch.Detail);
+            Assert.Equal("skipped: not Windows", container.Detail);
+        }
+    }
+
     [WindowsFact]
     public void ProbeWinMm_Passes_WithOrWithoutADevice()
     {

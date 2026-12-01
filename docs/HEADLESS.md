@@ -81,6 +81,7 @@ You:
 
 - First the version, `Headless mode` and the server (or `LLM: no server …` and what to do), then a line on the MCP servers if any are set up.
 - A dropped MCP server reconnects at its next call, with a `[notice]`; one that doesn't come back stays down until the next start.
+- **Shell notices:** a `[notice]` the first time an elevated run starts a shell (commands run without admin rights), and one before the first isolated command (isolation adds its own permission entry to the working directory's files).
 - A server that needs a sign-in can't sign in here: sign in from the interactive app first, and headless runs use that sign-in. A call to one still needing it fails the run.
 - `mcp_read` reads the servers' resources too; a read asks only for a server whose `ask` is `always`, so `--allow mcp` covers it.
 - `You: ` is printed before each line is read, even from a pipe, so a reply often starts `You: Neon: `.
@@ -253,10 +254,10 @@ The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (
 ### Turning off the path police
 
 - The path police refuses any command, script or `process` write naming a path outside the working directory (`C:\…`, `/…`, `..`, `~`, `$HOME`…).
-- `--no-police` or `NEONSIDEKICK_SHELL_POLICE=off` turns it off for a run, with the forbidden strings and the database checks; `on` brings it back over a saved `off`. The flag outranks the variable; neither is saved.
+- `--no-police` or `NEONSIDEKICK_SHELL_POLICE=off` turns it off for a run, with the forbidden strings, the database checks and the watch; `on` brings it back over a saved `off`. The flag outranks the variable; neither is saved.
 - For a profile that always runs without it, save *Shell police* off there (`/tools shell police`).
 
-> **Warning:** `--yolo --no-police` together leave no guard at all: the model can run any command against any path, with your account's rights. Use it only for jobs and machines you would trust with that.
+> **Warning:** `--yolo --no-police` together leave no guard at all: the model can run any command against any path, with your account's rights. Use it only for jobs and machines you would trust with that. *Shell isolation*, when on, still holds (it isn't a police setting), and so do the job limits.
 
 **To check it took effect**, run with `--log`: the startup line lists the flag (or `Overrides in force: … NEONSIDEKICK_COMMAND_POLICY=yolo`), and each command is logged as `approval: yolo`.
 
@@ -381,7 +382,7 @@ Flags beat variables, and variables beat the profile's saved values. [ENVIRONMEN
 - **Profile and home:** `NEONSIDEKICK_PROFILE`, `NEONSIDEKICK_HOME`, `NEONSIDEKICK_PRIVATE`.
 - **Server and model:** `NEONSIDEKICK_LLM_URL`, `NEONSIDEKICK_LLM_MODEL`, `NEONSIDEKICK_LLM_API_KEY`, `NEONSIDEKICK_LLM_REASONING`, `NEONSIDEKICK_LLM_SAMPLING`, `NEONSIDEKICK_LLM_CONTEXT`, `NEONSIDEKICK_LLM_TURN_TIMEOUT` and `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` (raise these two for long jobs).
 - **Hosted and embedded models:** `NEONSIDEKICK_ANTHROPIC_API`, `NEONSIDEKICK_ANTHROPIC_API_KEY`, `NEONSIDEKICK_OPENAI_API`, `NEONSIDEKICK_OPENAI_API_KEY`, `NEONSIDEKICK_CLAUDE_CODE_SERVER`, `NEONSIDEKICK_EMBEDDED_BACKEND`, `NEONSIDEKICK_EMBEDDED_CONTEXT`.
-- **Shell:** `NEONSIDEKICK_COMMAND_POLICY`, `NEONSIDEKICK_SHELL_POLICE`, `NEONSIDEKICK_SHELL_NATIVE`.
+- **Shell:** `NEONSIDEKICK_COMMAND_POLICY`, `NEONSIDEKICK_SHELL_POLICE`, `NEONSIDEKICK_SHELL_NATIVE`, `NEONSIDEKICK_SHELL_ISOLATION` (headless has no pane to turn it on), `NEONSIDEKICK_SHELL_WATCH` (Windows only).
 - **Claude Code and advisors:** `NEONSIDEKICK_CLAUDE_CODE_EXE`, `NEONSIDEKICK_CLAUDE_CODE_PERMISSIONS`, `NEONSIDEKICK_ADVISORS`.
 - **Integrations:** `NEONSIDEKICK_SEARXNG_URL`, `NEONSIDEKICK_OBSIDIAN_VAULT`, `NEONSIDEKICK_COMFY_URL`, `NEONSIDEKICK_DOCKER_PIPE`, `NEONSIDEKICK_HA_URL`, `NEONSIDEKICK_HA_TOKEN`, `NEONSIDEKICK_YOUTUBE_API_KEY` (a search costs 100 of the key's daily quota units), `NEONSIDEKICK_BRAVE_API_KEY`.
 

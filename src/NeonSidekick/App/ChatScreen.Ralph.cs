@@ -994,7 +994,7 @@ internal sealed partial class ChatScreen
         {
             using (_transcript.BeginBusy(label))
             {
-                result = await _ralphVerifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(seconds), token).ConfigureAwait(false);
+                result = await _ralphVerifier.RunAsync(command, shell, workdir, TimeSpan.FromSeconds(seconds), RalphVerifier.ContainmentFor(command, shell, files, effective), token).ConfigureAwait(false);
             }
         }, KeySource.IsTurnCancel, cancellationToken, pointer: true).ConfigureAwait(false);
         if (stopped && result is null)

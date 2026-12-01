@@ -7,8 +7,22 @@ namespace NeonSidekick.Shell;
 /// One exit to tell the user about: printed as an alert line, and carried to the model as a seeded <c>process poll</c> pair.
 /// <paramref name="ByUser"/> (2026-10-05): the user stopped it from <c>/process</c>'s window (<see cref="ProcessRegistry.StopByUser"/>).
 /// <paramref name="Mine"/> (2026-10-11): the user's own <c>/cmd --bg</c> run (<see cref="ProcessSession.Mine"/>), reported by the screen in full, never polled for the model.
+/// <paramref name="StoppedBy"/>, <paramref name="WatchHit"/>, <paramref name="LimitHit"/> and <paramref name="Isolated"/> (2026-11-30, the shell
+/// sandboxing plan): the descendant watch's stop and what tripped it, a job cap reached, and whether it ran isolated.
 /// </summary>
-public readonly record struct ProcessAlert(string Id, string Label, string Kind, int ExitCode, TimeSpan Elapsed, bool Killed, bool ByUser = false, bool Mine = false);
+public readonly record struct ProcessAlert(
+    string Id,
+    string Label,
+    string Kind,
+    int ExitCode,
+    TimeSpan Elapsed,
+    bool Killed,
+    bool ByUser = false,
+    bool Mine = false,
+    ShellStop StoppedBy = ShellStop.None,
+    WatchHit? WatchHit = null,
+    ShellLimitHit? LimitHit = null,
+    bool Isolated = false);
 
 /// <summary>How <see cref="ProcessRegistry.Find"/> read a session id.</summary>
 public enum FindOutcome
@@ -171,7 +185,7 @@ public sealed class ProcessRegistry : IDisposable
 
         if (tell)
         {
-            _alerts.Enqueue(new ProcessAlert(session.Id, session.Label, session.Kind, code, session.Elapsed, session.Killed, session.StoppedByUser, session.Mine));
+            _alerts.Enqueue(new ProcessAlert(session.Id, session.Label, session.Kind, code, session.Elapsed, session.Killed, session.StoppedByUser, session.Mine, session.StoppedBy, session.WatchHit, session.LimitHit, session.Isolated));
             _signal();
         }
     }

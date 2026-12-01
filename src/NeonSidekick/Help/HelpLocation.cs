@@ -117,7 +117,7 @@ internal static class HelpLocation
             foreach (int m in menus)
             {
                 string? menu = menus.Count > 1 ? ToolsText.MenuTitles[m] : null;
-                rows.AddRange(SettingsMenu.ToolsTabFields[m].Select(field => new HelpRow(field, "/tools", ToolsText.TabTitles[t], SettingsMenu.FieldName(field), menu)));
+                rows.AddRange(ToolsText.ShownFields(m, windows).Select(field => new HelpRow(field, "/tools", ToolsText.TabTitles[t], SettingsMenu.FieldName(field), menu)));
             }
         }
 

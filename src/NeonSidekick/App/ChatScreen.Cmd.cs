@@ -87,14 +87,27 @@ internal sealed partial class ChatScreen
                 return;
             }
 
+            // Your own lines run contained as the model's do (2026-11-30, the user's call): the job's caps, the watch and isolation, the container
+            // prepared before the start under this line's Esc, its first grant shown as the spinner's label.
+            var containment = ShellContainment.From(effective, request, _files);
+            string? refused = containment.Backend == ShellBackend.AppContainer
+                ? await _transcript.WithSpinnerAsync(ShellText.IsolationPreparing(_files.Root), () => ShellContainer.PrepareOrRefuseAsync(_shellContainer, containment, null, cmdCts.Token)).ConfigureAwait(false)
+                : null;
+            if (refused is not null)
+            {
+                cmdCts.Token.ThrowIfCancellationRequested();
+                _transcript.Error(refused);
+                return;
+            }
+
             if (background)
             {
                 // --bg (2026-10-11): started and handed to the registry; the report and the history pair wait for its end.
-                StartCmdInBackground(request, kind, executable, workdir);
+                StartCmdInBackground(request, kind, executable, workdir, containment);
             }
             else
             {
-                run = await RunCmdAsync(request, kind, executable, workdir, effective, cmdCts.Token).ConfigureAwait(false);
+                run = await RunCmdAsync(request, kind, executable, workdir, effective, containment, cmdCts.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cmdCts.IsCancellationRequested)
@@ -251,7 +264,7 @@ internal sealed partial class ChatScreen
     /// new line or <see cref="CmdDrawInterval"/>, until the body passes <c>Shell output max chars</c>, where one notice says so and
     /// the drawing stops — the line runs on. ESC kills it; so does the timeout. Null when it could not start (said on the transcript).
     /// </summary>
-    private async Task<CmdRun?> RunCmdAsync(CommandRequest request, ShellKind kind, string executable, string workdir, AppSettingsData effective, CancellationToken cancellationToken)
+    private async Task<CmdRun?> RunCmdAsync(CommandRequest request, ShellKind kind, string executable, string workdir, AppSettingsData effective, ShellContainment containment, CancellationToken cancellationToken)
     {
         int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
         int cap = Llm.Tools.RunCommandTool.ForegroundCap(effective);
@@ -259,7 +272,7 @@ internal sealed partial class ChatScreen
         ProcessSession session;
         try
         {
-            session = _runner.Start(ShellCommandLine.For(kind, request.Command, executable, workdir), ShellRunner.NewId(_random, CmdIdPrefix));
+            session = _runner.Start(ShellCommandLine.For(kind, request.Command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, CmdIdPrefix));
         }
         catch (ShellStartException ex)
         {
@@ -341,14 +354,14 @@ internal sealed partial class ChatScreen
             }
 
             string header = cancelled
-                ? ShellText.CmdCancelledHeader(request.Kind, session.Elapsed, request.Command)
+                ? ShellText.WithLimit(ShellText.Tagged(ShellText.CmdCancelledHeader(request.Kind, session.Elapsed, request.Command), session.Isolated), session.LimitHit)
                 : exited
-                    ? ShellText.ExitHeader(request.Kind, session.ExitCode ?? -1, session.Elapsed, request.Command)
-                    : ShellText.TimedOutHeader(request.Kind, timeout, request.Command);
+                    ? ShellText.EndHeader(session, request.Kind, request.Command)
+                    : ShellText.WithLimit(ShellText.Tagged(ShellText.TimedOutHeader(request.Kind, timeout, request.Command), session.Isolated), session.LimitHit);
             var lines = session.Output.Snapshot(out long dropped);
             string body = ShellText.Body(lines, dropped);
             string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, session.Id, body, _private.TrackSpill) : null;
-            if (exited && session.ExitCode == 0)
+            if (exited && session.ExitCode == 0 && session.StoppedBy == ShellStop.None)
             {
                 _transcript.Notice(header);
             }
@@ -357,9 +370,14 @@ internal sealed partial class ChatScreen
                 _transcript.Warning(header);
             }
 
-            string outcome = cancelled ? "canceled after " + ShellText.Elapsed(session.Elapsed)
-                : exited ? "exit " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture) + " in " + ShellText.Elapsed(session.Elapsed)
-                : "timed out after " + ShellText.Elapsed(timeout);
+            if (session.WatchHit is { } hit)
+            {
+                _transcript.PoliceNote(hit.Shown);
+            }
+
+            string outcome = cancelled ? ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated)
+                : exited ? ShellText.EndOutcome(session)
+                : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated);
             DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, outcome, body.Length));
             return new CmdRun(ShellText.Result(header, lines, maxChars, spill, dropped), body.Length, cancelled);
         }
@@ -396,12 +414,12 @@ internal sealed partial class ChatScreen
     /// sees it), stdin closed at once as the foreground's is (nothing can write to it), no timeout. Its end comes back as an alert
     /// the screen holds for the idle loop top (<see cref="ReportCmdRuns"/>). A refused start (too many running) is the error line.
     /// </summary>
-    private void StartCmdInBackground(CommandRequest request, ShellKind kind, string executable, string workdir)
+    private void StartCmdInBackground(CommandRequest request, ShellKind kind, string executable, string workdir, ShellContainment containment)
     {
         ProcessSession session;
         try
         {
-            session = _processes.Start(ShellCommandLine.For(kind, request.Command, executable, workdir), notify: false, mine: true);
+            session = _processes.Start(ShellCommandLine.For(kind, request.Command, executable, workdir) with { Containment = containment }, notify: false, mine: true);
         }
         catch (ShellStartException ex)
         {
@@ -412,7 +430,7 @@ internal sealed partial class ChatScreen
         session.CloseInput();
         _cmdConversations[session.Id] = _conversation;
         _transcript.Notice(ShellText.CmdStarted(session.Id, request.Kind, session.Pid, request.Command));
-        DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, "started " + session.Id + " in the background", 0));
+        DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, ShellText.Tagged("started " + session.Id + " in the background", session.Isolated), 0));
     }
 
     /// <summary>The ends of the user's background runs (<see cref="ProcessAlert.Mine"/>) held for the idle loop top: a reply may be running when one lands.</summary>
@@ -447,16 +465,23 @@ internal sealed partial class ChatScreen
 
             var effective = _effective();
             int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
-            string header = alert.Killed
-                ? ShellText.CmdStoppedHeader(alert.Kind, alert.Elapsed, alert.Label)
-                : ShellText.ExitHeader(alert.Kind, alert.ExitCode, alert.Elapsed, alert.Label);
-            if (!alert.Killed && alert.ExitCode == 0)
+            // The watch's stop ahead of a kill and an exit (2026-11-30): a warning, its 👮 line after it.
+            string header = ShellText.WithLimit(ShellText.Tagged(
+                alert.StoppedBy == ShellStop.Watch ? ShellText.StoppedHeader(alert.Kind, alert.Elapsed, alert.Label)
+                : alert.Killed ? ShellText.CmdStoppedHeader(alert.Kind, alert.Elapsed, alert.Label)
+                : ShellText.ExitHeader(alert.Kind, alert.ExitCode, alert.Elapsed, alert.Label), alert.Isolated), alert.LimitHit);
+            if (!alert.Killed && alert.ExitCode == 0 && alert.StoppedBy == ShellStop.None)
             {
                 _transcript.Notice(header);
             }
             else
             {
                 _transcript.Warning(header);
+            }
+
+            if (alert.WatchHit is { } hit)
+            {
+                _transcript.PoliceNote(hit.Shown);
             }
 
             var lines = session.Output.Snapshot(out long dropped);
@@ -475,8 +500,11 @@ internal sealed partial class ChatScreen
                 _transcript.ShellOutput(lines[i].Text, lines[i].IsError);
             }
 
-            string outcome = alert.Killed ? "stopped by the user after " + ShellText.Elapsed(alert.Elapsed)
-                : "exit " + alert.ExitCode.ToString(CultureInfo.InvariantCulture) + " in " + ShellText.Elapsed(alert.Elapsed);
+            string outcome = ShellText.Tagged(
+                (alert.StoppedBy == ShellStop.Watch ? ShellText.StoppedByPoliceWords + " after " + ShellText.Elapsed(alert.Elapsed)
+                : alert.Killed ? "stopped by the user after " + ShellText.Elapsed(alert.Elapsed)
+                : "exit " + alert.ExitCode.ToString(CultureInfo.InvariantCulture) + " in " + ShellText.Elapsed(alert.Elapsed)) + ShellText.LimitTail(alert.LimitHit),
+                alert.Isolated);
             DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(alert.Kind, alert.Label, outcome, body.Length));
             if (!here)
             {

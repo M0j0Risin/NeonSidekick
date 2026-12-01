@@ -3,6 +3,7 @@ using NeonSidekick.App;
 using NeonSidekick.Help;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Settings;
+using NeonSidekick.Shell;
 
 namespace NeonSidekick.Tests;
 
@@ -131,11 +132,20 @@ public partial class SidekickAppTests
             [EnvironmentOverrides.ClaudeCodeServerVariable] = "on", [EnvironmentOverrides.DockerPipeVariable] = "npipe:////./pipe/x", [EnvironmentOverrides.OpenAIApiVariable] = "yes",
             [EnvironmentOverrides.OpenAIApiKeyVariable] = "sk-o", [EnvironmentOverrides.YouTubeApiKeyVariable] = "AIza", [EnvironmentOverrides.AdvisorsVariable] = "on",
             [EnvironmentOverrides.BraveApiKeyVariable] = "BSA", [EnvironmentOverrides.PrivateVariable] = "on",
+            [EnvironmentOverrides.ShellIsolationVariable] = "on", [EnvironmentOverrides.ShellWatchVariable] = "on",
         };
         var app = App(env: new EnvironmentOverrides(name => values.GetValueOrDefault(name)));
 
         foreach (var (variable, field) in EnvironmentOverrides.Fields)
         {
+            // The two shell switches read null where their backend is missing (2026-11-30): the watch off Windows, isolation off Windows and macOS.
+            if ((field == SettingsField.ShellPoliceWatch && !ShellBackends.Here.HasFlag(ShellBackends.Watch))
+                || (field == SettingsField.ShellIsolation && !ShellBackends.Here.HasFlag(ShellBackends.Isolation)))
+            {
+                Assert.Null(app.OverriddenBy(field));
+                continue;
+            }
+
             Assert.Equal(variable, app.OverriddenBy(field));
         }
 

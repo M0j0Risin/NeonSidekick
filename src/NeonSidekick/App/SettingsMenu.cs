@@ -1398,6 +1398,21 @@ public enum SettingsField
     /// under <see cref="AgentSkills"/>. Reflection and <c>/learn</c> write through their own editor whatever it says. Last in the enum, as every newcomer.
     /// </summary>
     SkillEditor,
+
+    /// <summary>
+    /// <see cref="Settings.AppSettingsData.ShellPoliceWatch"/> (2026-11-30, the shell sandboxing plan's §2): the descendant watch, a tripwire over
+    /// the programs a command starts. <c>/tools</c> › Shell › Guards, under the forbidden strings. Windows only (<see cref="ToolsText.ShownFields"/>).
+    /// </summary>
+    ShellPoliceWatch,
+
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolation"/> (2026-11-30, Tier 2): the isolation section's switch, its heading's first row.</summary>
+    ShellIsolation,
+
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationNetwork"/> (2026-11-30): <c>none</c>, <c>internet</c>, <c>lan</c> or <c>both</c>, a picker.</summary>
+    ShellIsolationNetwork,
+
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationReadFolders"/> (2026-11-30): the folders an isolated command may read, a list. Windows only.</summary>
+    ShellIsolationReadFolders,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2011,7 +2026,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
-        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
+        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPoliceWatch, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
         [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults],
         [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
@@ -2515,7 +2530,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
-            or SettingsField.LlmCompactShowSummary or SettingsField.ShellPolice or SettingsField.ShellPreferNative
+            or SettingsField.LlmCompactShowSummary or SettingsField.ShellPolice or SettingsField.ShellPreferNative or SettingsField.ShellPoliceWatch or SettingsField.ShellIsolation
             or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
@@ -2682,6 +2697,10 @@ internal sealed partial class SettingsMenu
         SettingsField.ShellPolice => "Shell police",
         SettingsField.ShellPoliceForbiddenStrings => "Shell police forbidden strings",
         SettingsField.ShellPreferNative => "Shell prefer native tools",
+        SettingsField.ShellPoliceWatch => "Shell police watch",
+        SettingsField.ShellIsolation => "Shell isolation",
+        SettingsField.ShellIsolationNetwork => "Shell isolation network",
+        SettingsField.ShellIsolationReadFolders => "Shell isolation read folders",
         SettingsField.ShellDefault => "Shell default shell",
         SettingsField.ShellTimeoutSeconds => "Shell default timeout (s)",
         SettingsField.ShellForegroundCapSeconds => "Shell max timeout (s)",
@@ -3106,6 +3125,10 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellPolice => OnOff(data.ShellPolice),
             SettingsField.ShellPoliceForbiddenStrings => Strings(Shell.ForbiddenStrings.Sorted(data.ShellPoliceForbiddenStrings).Count),
             SettingsField.ShellPreferNative => OnOff(data.ShellPreferNative),
+            SettingsField.ShellPoliceWatch => OnOff(data.ShellPoliceWatch),
+            SettingsField.ShellIsolation => OnOff(data.ShellIsolation),
+            SettingsField.ShellIsolationNetwork => data.ShellIsolationNetwork,
+            SettingsField.ShellIsolationReadFolders => Folders(data.ShellIsolationReadFolders.Count),
             SettingsField.ShellDefault => data.ShellDefault,
             SettingsField.ShellTimeoutSeconds => Seconds(data.ShellTimeoutSeconds),
             SettingsField.ShellForegroundCapSeconds => Seconds(data.ShellForegroundCapSeconds),
@@ -4075,6 +4098,33 @@ internal sealed partial class SettingsMenu
     /// <summary>The notice after the defaults are back: <c>Shell police forbidden strings: 49 defaults restored</c>. Pinned.</summary>
     public static string ForbiddenRestoredNotice(int defaults) => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": " + defaults.ToString(CultureInfo.InvariantCulture) + " defaults restored";
 
+    /// <summary>The read-folders list's first row (2026-11-30): Enter opens the folder picker (a typed path without one). Pinned.</summary>
+    public const string AddReadFolderRow = "+ Add a folder…";
+
+    /// <summary>The read-folders list's hint. Pinned.</summary>
+    public const string ReadFoldersKeys = "Enter = add or remove · Del = remove · Esc = back";
+
+    /// <summary>Under a read folder's row: what it is for. Pinned.</summary>
+    public const string ReadFolderNote = "isolated commands may read and run programs from this folder";
+
+    /// <summary>The yes/no before a read folder goes. Pinned.</summary>
+    public static string RemoveReadFolderQuestion(string folder) => $"Remove {folder} from the read folders? Isolated commands can no longer read it.";
+
+    /// <summary>The notice after a read folder is added. Pinned.</summary>
+    public static string ReadFolderAddedNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " added";
+
+    /// <summary>The notice after a read folder is removed. Pinned.</summary>
+    public static string ReadFolderRemovedNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " removed";
+
+    /// <summary>The notice when a folder is refused, with the reason (<see cref="Shell.ShellContainment.ReadFolderReason"/>). Pinned.</summary>
+    public static string ReadFolderRefusedNotice(string folder, string reason) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " not added: " + reason;
+
+    /// <summary>The notice when the folder is in the list already. Pinned.</summary>
+    public static string ReadFolderDuplicateNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " is already in the list";
+
+    /// <summary>One row of the isolation network picker: the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>). Pinned.</summary>
+    public static string IsolationNetworkLabel(string name) => Markup.Escape(name.PadRight(9) + Shell.IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS()));
+
     /// <summary>The notice when the list already is the defaults (case ignored): nothing asked, nothing saved. Pinned.</summary>
     public static string ForbiddenAlreadyDefaultsNotice => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": already the defaults";
 
@@ -4796,6 +4846,7 @@ internal sealed partial class SettingsMenu
     /// <summary>Whether <paramref name="field"/> is refused while a reply runs: the profile, the working directory, every reconnecting row, the tools flip, the theme (a change redraws the screen, 2026-11-16) and the Web UI's rows (2026-10-14: a reply's hand-over drops the restart's flag). Pure.</summary>
     public static bool RefusedMidTurn(SettingsField field) =>
         field is SettingsField.Profile or SettingsField.WorkingDirectory or SettingsField.LlmOfferTools or SettingsField.Theme
+            or SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork or SettingsField.ShellIsolationReadFolders   // 2026-11-30: a running isolated command keeps its grants
         || IsLlmField(field) || IsTtsField(field) || IsVoiceField(field) || IsMcpField(field) || IsWebUiField(field) || IsWebVoiceField(field);
 
     /// <summary>
@@ -6189,6 +6240,16 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.ShellPoliceForbiddenStrings)
         {
             return await EditForbiddenStringsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.ShellIsolationNetwork)
+        {
+            return await PickIsolationNetworkAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.ShellIsolationReadFolders)
+        {
+            return await EditReadFoldersAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.ShellCodeLanguages)
@@ -8883,6 +8944,14 @@ internal sealed partial class SettingsMenu
             Theme.UseRuleGradient(on);
         }
 
+        if (field == SettingsField.ShellIsolation && on)
+        {
+            // What a grant does to the user's files, said before it happens (2026-11-30, the shell sandboxing plan's §4): once a run, shared with the
+            // first grant's own notice.
+            Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
+            IsolationTurnedOn?.Invoke();
+        }
+
         if (field == SettingsField.ThemedBackground)
         {
             // The same for Themed background (2026-11-17, the admin-themes-render review's #101): it raises no flag either, and the page's
@@ -8892,6 +8961,9 @@ internal sealed partial class SettingsMenu
 
         return true;
     }
+
+    /// <summary>Told when <c>Shell isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run.</summary>
+    public Action? IsolationTurnedOn { get; set; }
 
     /// <summary>The value of an on/off setting; false for a field that is not one. The one reader, so <see cref="FieldValue"/> and the picker's cursor agree. Pinned.</summary>
     public static bool IsOn(SettingsField field, AppSettingsData data)
@@ -9043,6 +9115,8 @@ internal sealed partial class SettingsMenu
             SettingsField.SkillEditor => data.ToolsDisabled?.Contains(Llm.Tools.SkillEditorTool.ToolName, StringComparer.Ordinal) != true,   // 2026-11-30
             SettingsField.ShellPolice => data.ShellPolice,
             SettingsField.ShellPreferNative => data.ShellPreferNative,
+            SettingsField.ShellPoliceWatch => data.ShellPoliceWatch,
+            SettingsField.ShellIsolation => data.ShellIsolation,
             _ => false,
         };
     }
@@ -9199,6 +9273,8 @@ internal sealed partial class SettingsMenu
             case SettingsField.SkillEditor: data.ToolsDisabled = ToolsText.SetOff(data.ToolsDisabled ?? [], Llm.Tools.SkillEditorTool.ToolName, !on); break;   // sets, never flips (2026-11-30)
             case SettingsField.ShellPolice: data.ShellPolice = on; break;
             case SettingsField.ShellPreferNative: data.ShellPreferNative = on; break;
+            case SettingsField.ShellPoliceWatch: data.ShellPoliceWatch = on; break;
+            case SettingsField.ShellIsolation: data.ShellIsolation = on; break;
         }
     }
 
@@ -9360,6 +9436,8 @@ internal sealed partial class SettingsMenu
         SettingsField.SkillEditor => on ? "the model may create and update skills during a turn" : "the model reads skills only; reflection and /learn still write",
         SettingsField.ShellPolice => on ? "shell police enabled" : "shell police disabled",   // the user's wording, 2026-10-03
         SettingsField.ShellPreferNative => on ? "a command a native tool covers is sent back to that tool first" : "the shell runs whatever it is given",
+        SettingsField.ShellPoliceWatch => on ? "programs a command starts are read too, and stopped on a hit" : "only the command's own text is checked",
+        SettingsField.ShellIsolation => on ? "shell commands run isolated in the working folder" : "shell commands run with your own rights",
         _ => "",
     };
 
@@ -10090,6 +10168,121 @@ internal sealed partial class SettingsMenu
 
             _settings.Update(d => d.ShellPoliceForbiddenStrings = Shell.ForbiddenStrings.Add(d.ShellPoliceForbiddenStrings, typed));
             Sink.Notice(ForbiddenAddedNotice(typed));
+            changed = true;
+        }
+    }
+
+    /// <summary>
+    /// The isolation network picker (2026-11-30, the shell sandboxing plan): one <see cref="IsolationNetworkLabel"/> row per
+    /// <see cref="Shell.IsolationNetworks.Names"/> word, the saved one under the cursor (an unknown word: <c>none</c>, as it reads). True when saved.
+    /// </summary>
+    private async Task<bool> PickIsolationNetworkAsync(AppSettingsData saved, CancellationToken cancellationToken)
+    {
+        var names = Shell.IsolationNetworks.Names;
+        var page = new MenuPage(Crumb(FieldName(SettingsField.ShellIsolationNetwork)), names.Select(IsolationNetworkLabel).ToList(), PickKeys);
+        Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode);
+        int? picked = await PickAsync(page, Math.Max(0, names.ToList().IndexOf(Shell.IsolationNetworks.Name(mode))), cancellationToken).ConfigureAwait(false);
+        if (picked is not { } index)
+        {
+            return Unchanged();
+        }
+
+        string name = names[index];
+        Apply(SettingsField.ShellIsolationNetwork, d => d.ShellIsolationNetwork = name);
+        return true;
+    }
+
+    /// <summary>
+    /// The read-folders list (2026-11-30, the shell sandboxing plan): the forbidden strings' shape. The add row opens the <c>/cwd browse</c> tree
+    /// the working-directory row uses (a typed path without a picker or a pane); each folder goes through
+    /// <see cref="Shell.ShellContainment.ReadFolderReason"/> and a refusal says why. Enter or Del on a folder removes it after a yes. True when
+    /// anything changed. Internal for <c>/tools</c>.
+    /// </summary>
+    internal async Task<bool> EditReadFoldersAsync(CancellationToken cancellationToken)
+    {
+        bool changed = false;
+        int cursor = 0;
+        string title = FieldName(SettingsField.ShellIsolationReadFolders);
+        while (true)
+        {
+            var folders = _settings.Current.ShellIsolationReadFolders.ToList();
+            var ruled = RuledRows.Of([[Markup.Escape(AddReadFolderRow)], folders.Select(Markup.Escape).ToList()]);
+            var page = new MenuPage(Crumb(title), ruled.Rows, ReadFoldersKeys) { Headings = ruled.Headings, Footer = (_, row) => ruled.ItemOf(row) is var at && at > 0 && at <= folders.Count ? new MenuFooter(folders[at - 1], ReadFolderNote) : null };
+            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pick)
+            {
+                if (!changed)
+                {
+                    Sink.Notice(UnchangedNotice);
+                }
+
+                return changed;
+            }
+
+            int index = ruled.ItemOf(pick.Row);
+            if (index < 0 || (pick.Remove && index == 0))
+            {
+                cursor = Math.Max(0, index);
+                continue;
+            }
+
+            cursor = index;
+            if (index > 0)
+            {
+                string folder = folders[index - 1];
+                var removing = new MenuPage(RemoveReadFolderQuestion(folder), ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
+                if (await PickAsync(removing, 0, cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    Sink.Notice(ChatScreen.KeptNotice);
+                    continue;
+                }
+
+                _settings.Update(d => d.ShellIsolationReadFolders = [.. d.ShellIsolationReadFolders.Where(f => !string.Equals(f, folder, StringComparison.OrdinalIgnoreCase))]);
+                Sink.Notice(ReadFolderRemovedNotice(folder));
+                changed = true;
+                continue;
+            }
+
+            string typed;
+            if (_browseFolder is not null && _pane.Enabled)
+            {
+                typed = await _browseFolder(cancellationToken).ConfigureAwait(false) ?? "";
+            }
+            else
+            {
+                InputResult result;
+                if (_pane.Enabled)
+                {
+                    result = await _pane.EditAsync(page with { Hint = EditKeys }, 0, _input, "", allowEmpty: false, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    Flow.Notice(PromptTitle(title, EditKeys));
+                    result = await _input.ReadAsync("", remember: false, allowEmpty: false, cancellationToken: cancellationToken, escapeCancels: true).ConfigureAwait(false);
+                }
+
+                typed = result is InputResult.Submitted submitted ? UnquotePath(submitted.Text) : "";
+            }
+
+            if (typed.Length == 0)
+            {
+                continue;   // nothing chosen (the picker's "" is the profile's folder, never a read folder): back on the list
+            }
+
+            string full = Path.IsPathFullyQualified(typed) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(typed)) : typed;
+            if (_settings.Current.ShellIsolationReadFolders.Any(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase)))
+            {
+                Sink.Notice(ReadFolderDuplicateNotice(full));
+                continue;
+            }
+
+            if (Shell.ShellContainment.ReadFolderReason(full, Shell.ShellHost.Here, Shell.ShellContainment.SystemFolders(), Directory.Exists) is { } reason)
+            {
+                Sink.Notice(ReadFolderRefusedNotice(full, reason));
+                continue;
+            }
+
+            _settings.Update(d => d.ShellIsolationReadFolders = [.. d.ShellIsolationReadFolders, full]);
+            Sink.Notice(ReadFolderAddedNotice(full));
             changed = true;
         }
     }
@@ -11719,6 +11912,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The <c>Shell police forbidden strings</c> row's value: <c>3 strings</c>, <c>1 string</c>, <c>none</c> at 0 (2026-10-03). Pinned.</summary>
     public static string Strings(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " string" : " strings");
+
+    /// <summary><c>none</c>, <c>1 folder</c>, <c>3 folders</c>: the read-folders row's value (2026-11-30). Pinned.</summary>
+    public static string Folders(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " folder" : " folders");
 
     /// <summary>The <c>Shell output max chars</c> row's value: <c>30,000 chars</c> (2026-09-21). Pinned.</summary>
     public static string Chars(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " chars";

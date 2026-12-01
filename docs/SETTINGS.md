@@ -548,8 +548,12 @@ The tools most profiles use, and the pane's own options.
 |---|---|---|
 | Shell command policy | How the model may run shell commands: `off` (no shell tools), `ask` (anything not on the allowed list asks first) or `yolo` (runs unasked; the shell police still checks). See [Shell guards](#shell-guards). | `off` |
 | Shell allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
-| Shell police | Refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). Turning it off asks first, and stops the forbidden strings and database rules too. | on |
-| Shell police forbidden strings | Strings the police refuses outright, ignoring case and spacing. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
+| Shell police | Refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). Turning it off asks first, and stops the forbidden strings, the watch and database rules too. | on |
+| Shell police forbidden strings | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
+| Shell police watch | Windows only ([Mac](MAC.md#shell-isolation)). Also reads the programs a command starts and stops it when one breaks the police's rules; a tripwire that may miss. Needs *Shell police*. | off |
+| Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | off |
+| Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed; `lan` and `both` also accept connections from your local network. | `internet` |
+| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Credential folders are refused. | none |
 | Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
 | Shell default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
@@ -579,7 +583,7 @@ The tools most profiles use, and the pane's own options.
 * **The working folder:** `cmd` runs a program there only by its path (`.\build.bat`), as PowerShell does, never by its bare name.
 * **Every command in the line** must be allowed: each part of a pipe or `&&` chain, and each command a substitution runs. A substitution the app can't read always asks.
 * **Path police:** refuses an absolute path (`C:\…`, a UNC share, `/etc/hosts`), a `..` that climbs out, `~` or a folder variable (`%USERPROFILE%`, `$HOME`, `!TEMP!`), named or read by call (`os.environ['TEMP']`, `Env:TEMP`), in switches and URLs too. The transcript shows 👮.
-* **What the police sees:** only the text written, not what runs, so a computed path gets past it. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
+* **What the police sees:** only the text written, not what runs, so a computed path gets past it. With *Shell police watch* on (Windows only), the programs a command starts are read too, as a tripwire that may miss. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
 * **Forbidden strings:** while the police is on, a line holding a listed string is refused, even under `yolo` and even when it only searches for it. Case is ignored and runs of spaces count as one (`rm -rf` catches `RM   -RF`). A tripwire, not a sandbox.
   * **The starter list:** actions that do harm anywhere, such as `reset --hard`, `push --force`, `| iex` and `.ssh/id_`; on Windows also `Format-Volume` and `diskpart`, on a Mac `diskutil erase` and `dump-keychain`.
   * **Stricter entries you can add:** `rm -rf`, `Remove-Item -Recurse -Force`, `git clean`, `taskkill /f`, upload sites (`pastebin.com`, `ngrok`), and on a Mac `osascript` or `.zshrc`.
@@ -591,6 +595,15 @@ The tools most profiles use, and the pane's own options.
   * **Large scripts:** while a database or admin family's tools are on, a script file over 1 MB that a command runs is refused as too big to check.
 * **Package commands and lookups:** a command that only installs, removes or lists packages (`pip install …`, `npm install …`), a search (`grep`, `findstr`, `Select-String`) and a `git commit` message skip the database rules.
 * **Prefer native tools:** a lone command an offered tool replaces comes back once a turn naming it (`cat` → `read_file`, `curl` → `web_fetch`, `sqlcmd` → `sql_query`…). Sent again, it goes to the approval.
+
+##### Shell isolation
+
+* **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and the `/claude` command aren't isolated.
+* **What a command may do:** write only under the working directory; read Windows' own folders, Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
+* **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. Turn it off before uninstalling or going back to an older version.
+* **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
+* **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
+* **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).
 
 #### Clock
 

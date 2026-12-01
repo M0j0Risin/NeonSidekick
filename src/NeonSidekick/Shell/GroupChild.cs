@@ -93,6 +93,19 @@ internal sealed unsafe class GroupChild : ShellChild
             throw new ShellStartException(ShellText.CouldNotStart(name, ShellText.RawArgumentsAreCmds));
         }
 
+        // Shell isolation on a Mac (2026-11-30, the shell sandboxing plan's §5): the program checked first (a missing one would surface only as
+        // sandbox-exec's own exec failure), then the launch wrapped. The name above stays the program's.
+        if (launch.Containment is { Backend: ShellBackend.Seatbelt, Isolation: { } want })
+        {
+            if (!File.Exists(launch.Executable))
+            {
+                throw new ShellStartException(ShellText.CouldNotStart(name, ShellText.ProgramNotFound));
+            }
+
+            launch = SeatbeltLaunch.Wrap(launch, SeatbeltPaths.Of(want, Path.GetTempPath(), path => SeatbeltPaths.RealPath(path)));
+            arguments = launch.ArgumentList!;
+        }
+
         var environment = new ProcessStartInfo();
         ChildEnvironment.Apply(environment, launch);
         var stdin = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);

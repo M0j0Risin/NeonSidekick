@@ -250,6 +250,25 @@ public sealed class SettingsImportFixupsTests
         Assert.Empty(none);
     }
 
+    /// <summary>Shell isolation's read folders are this PC's paths (2026-11-30): a folder that isn't here goes, reported; across systems the list goes.</summary>
+    [Fact]
+    public void TheIsolationReadFolders_KeepOnlyFoldersHere_AndGoAcrossSystems()
+    {
+        string gone = Path.Combine(Here, "neon-gone-" + Guid.NewGuid().ToString("N"));
+        string json = "{ \"ShellIsolationReadFolders\": [ " + System.Text.Json.JsonSerializer.Serialize(Here) + ", " + System.Text.Json.JsonSerializer.Serialize(gone) + ", \"relative\" ] }";
+        var (root, reset) = Apply(json, Context());
+        Assert.Equal([Here], root["ShellIsolationReadFolders"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["ShellIsolationReadFolders"], reset);
+
+        var (same, none) = Apply("{ \"ShellIsolationReadFolders\": [ " + System.Text.Json.JsonSerializer.Serialize(Here) + " ] }", Context());
+        Assert.Single(same["ShellIsolationReadFolders"]!.AsArray());
+        Assert.Empty(none);
+
+        var (crossed, crossReset) = Apply("{ \"ShellIsolationReadFolders\": [ " + System.Text.Json.JsonSerializer.Serialize(Here) + " ] }", Context(sourceOs: SettingsArchive.MacOs));
+        Assert.Empty(crossed["ShellIsolationReadFolders"]!.AsArray());
+        Assert.Contains("ShellIsolationReadFolders", crossReset);
+    }
+
     [Fact]
     public void NothingToFix_IsNotAChange()
     {

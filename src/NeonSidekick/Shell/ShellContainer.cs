@@ -1,0 +1,651 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>An AppContainer prepared for a launch (2026-11-30, the shell sandboxing plan's §4): its id (the name's tail), its SID as a string, its own folder, and the network mode its capabilities follow.</summary>
+public sealed record ShellPrepared(string ContainerId, string Sid, string ContainerFolder, IsolationNetwork Network)
+{
+    /// <summary>The container's name: <see cref="ShellContainer.NamePrefix"/> and the id.</summary>
+    public string ContainerName => ShellContainer.NamePrefix + ContainerId;
+
+    /// <summary>The container's <c>Temp</c>, which <c>TEMP</c>/<c>TMP</c> point at and <c>execute_code</c>'s runs go under.</summary>
+    public string TempFolder => Path.Combine(ContainerFolder, "Temp");
+}
+
+/// <summary>The facts <see cref="ShellContainer"/> reads about processes, its lock and its time (2026-11-30): real ones by default, the tests' fakes otherwise.</summary>
+public sealed record ShellContainerOptions
+{
+    /// <summary>This copy's identity: its process id and start time (UTC ticks), so a reused id never passes for it.</summary>
+    public Func<(int Pid, long Started)> Self { get; init; } = SelfHere;
+
+    /// <summary>Whether a holder (id, start ticks) is still running.</summary>
+    public Func<int, long, bool> IsAlive { get; init; } = AliveHere;
+
+    /// <summary>How many of this copy's jobs of a container still hold a process (<see cref="ShellWatch.JobsOf"/>).</summary>
+    public Func<string, int> LiveJobs { get; init; } = id => ShellWatch.JobsOf(id).Count;
+
+    /// <summary>Ends a container's jobs before its profile is deleted (<see cref="ShellWatch.TerminateJobsOf"/>).</summary>
+    public Func<string, int> TerminateJobs { get; init; } = ShellWatch.TerminateJobsOf;
+
+    /// <summary>Takes the record's lock at a path: null when another copy held it past the wait (or the wait was stopped).</summary>
+    public Func<string, TimeSpan, Func<bool>, IDisposable?> TakeLock { get; init; } = TakeLockHere;
+
+    /// <summary>How long a start waits on another copy's lock before <see cref="ShellText.IsolationBusy"/>.</summary>
+    public TimeSpan LockWait { get; init; } = ShellContainer.LockWait;
+
+    private static (int Pid, long Started) SelfHere()
+    {
+        using var self = Process.GetCurrentProcess();
+        return (self.Id, self.StartTime.ToUniversalTime().Ticks);
+    }
+
+    private static bool AliveHere(int pid, long started)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return Math.Abs(process.StartTime.ToUniversalTime().Ticks - started) < TimeSpan.TicksPerSecond;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static IDisposable? TakeLockHere(string path, TimeSpan limit, Func<bool> stop) =>
+        Updates.UpdateLock.TryExclusiveRetrying(path, limit, Thread.Sleep, out _, stop);
+}
+
+/// <summary>
+/// Shell isolation's Windows machinery (2026-11-30, the shell sandboxing plan's §4): one instance per process, built by <c>Program</c> over
+/// <see cref="WindowsShellContainerSystem"/> (null off Windows), its reconcile worker and caches fields, so each test builds its own over fakes.
+/// <list type="bullet">
+/// <item><see cref="PrepareAsync"/>, awaited by each start site before <see cref="ShellRunner.Start"/>, never inside it: makes or finds the
+/// profile's container, grants the working folder (modify) and the read folders (read and execute), writing the record before each entry, and
+/// sets <see cref="ShellContainment.Prepared"/>. Cancellable; a grant already begun finishes on its own (the record names it).</item>
+/// <item>Reconciling, not events: at start, a profile switch, a settings change, a reset and a container's last job ending, the record is
+/// compared with what every live copy wants and the extra entries are removed, a folder a live job of the container may still use kept
+/// pending.</item>
+/// <item>Two copies on one profile: the record lists its holders, and every read-modify-write runs under <c>shell-isolation.lock</c>
+/// (a lock file, not a <c>Local\</c> mutex, which is per logon session), in <c>Task.Run</c>, up to <see cref="LockWait"/>.</item>
+/// </list>
+/// </summary>
+public sealed class ShellContainer : IDisposable
+{
+    /// <summary>The container name's prefix; the profile's id follows (names are at most 64 characters of <c>[-_. A-Za-z0-9]</c>).</summary>
+    public const string NamePrefix = "NeonSidekick.Shell.";
+
+    /// <summary>The record's file name under a profile's <c>configs</c>.</summary>
+    public const string RecordName = "shell-isolation.json";
+
+    /// <summary>The lock's file name beside it; never deleted.</summary>
+    public const string LockName = "shell-isolation.lock";
+
+    /// <summary>How long a start waits on another copy's lock: past a large first grant.</summary>
+    public static readonly TimeSpan LockWait = TimeSpan.FromMinutes(5);
+
+    private readonly IShellContainerSystem _system;
+    private readonly ShellContainerOptions _options;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _state = new();
+    private readonly Dictionary<string, (string Sid, string Folder)> _containers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ShellPrepared> _prepared = new(StringComparer.OrdinalIgnoreCase);
+    private Task _worker = Task.CompletedTask;
+    private (string Profile, ShellIsolationWant? Want)? _loaded;
+    private bool _disposed;
+
+    public ShellContainer(IShellContainerSystem system, ShellContainerOptions? options = null)
+    {
+        _system = system ?? throw new ArgumentNullException(nameof(system));
+        _options = options ?? new ShellContainerOptions();
+        ShellWatch.ContainerEmptied += OnContainerEmptied;
+    }
+
+    /// <summary>Notices for the user (a grant that couldn't reach part of a tree, an entry that couldn't be taken out): the screen queues them. Raised on the worker's or a launch's thread.</summary>
+    public event Action<string>? Notice;
+
+    /// <summary>The lower rule's status while the worker grants ahead (a <c>/cwd</c>'s new folder); null for none.</summary>
+    public Func<string, IDisposable>? Preparing { get; set; }
+
+    /// <summary>
+    /// The start sites' one call (2026-11-30): <paramref name="containment"/>'s AppContainer prepared, or the refusal's sentence. Nothing to do
+    /// for any other backend; with no <paramref name="container"/> (a host that built none) nothing is prepared and <see cref="ShellRunner.Start"/>
+    /// refuses, failing closed. A cancel while it waits returns <see cref="ShellText.IsolationPrepareCancelled"/>; a grant already begun finishes
+    /// on its own, the record naming it.
+    /// </summary>
+    public static async Task<string?> PrepareOrRefuseAsync(ShellContainer? container, ShellContainment containment, Func<string, IDisposable>? preparing, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(containment);
+        if (containment.Backend != ShellBackend.AppContainer || container is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            await container.PrepareAsync(containment, preparing, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+        catch (ShellStartException ex)
+        {
+            return ex.Message;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return ShellText.IsolationPrepareCancelled;
+        }
+    }
+
+    /// <summary>The record's path for <paramref name="profileFolder"/>.</summary>
+    public static string RecordPath(string profileFolder) => Path.Combine(profileFolder, "configs", RecordName);
+
+    /// <summary>The lock's path for <paramref name="profileFolder"/>.</summary>
+    public static string LockPath(string profileFolder) => Path.Combine(profileFolder, "configs", LockName);
+
+    /// <summary>
+    /// Prepares <paramref name="containment"/>'s AppContainer (a no-op for any other backend): waits on a pending reconcile, then under the
+    /// record's lock makes or finds the container and grants what the launch wants, holding <paramref name="preparing"/>'s status while there is
+    /// real work (a first grant, a wait on another copy's lock). Throws <see cref="ShellStartException"/> with the refusal's sentence.
+    /// </summary>
+    public async Task PrepareAsync(ShellContainment containment, Func<string, IDisposable>? preparing, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(containment);
+        if (containment.Backend != ShellBackend.AppContainer || containment.Isolation is not { } want)
+        {
+            return;
+        }
+
+        if (want.Refusal is { } refusal)
+        {
+            throw new ShellStartException(refusal);
+        }
+
+        string profile = want.ProfileFolder ?? throw new ShellStartException(ShellText.IsolationUnavailable);
+        Task pending;
+        lock (_state)
+        {
+            pending = _worker;
+        }
+
+        if (!pending.IsCompleted)
+        {
+            using var _ = preparing?.Invoke(ShellText.IsolationPreparing(want.WorkingFolder));
+            await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        string key = CacheKey(want);
+        lock (_state)
+        {
+            if (_prepared.TryGetValue(key, out var known))
+            {
+                containment.Prepared = known;
+                return;
+            }
+        }
+
+        containment.Prepared = await Task.Run(() => PrepareLocked(want, profile, key, preparing, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private ShellPrepared PrepareLocked(ShellIsolationWant want, string profile, string key, Func<string, IDisposable>? preparing, CancellationToken cancellationToken)
+    {
+        IDisposable? status = null;
+        try
+        {
+            _gate.Wait(cancellationToken);
+            try
+            {
+                using var held = Lock(profile, () => status ??= preparing?.Invoke(ShellText.IsolationPreparing(want.WorkingFolder)), cancellationToken);
+                var record = Read(profile);
+                if (record.ContainerId is null)
+                {
+                    record.ContainerId = Guid.NewGuid().ToString("N");
+                    Write(profile, record);
+                }
+
+                var (sid, folder) = Container(record.ContainerId);
+                Directory.CreateDirectory(Path.Combine(folder, "Temp"));
+                var wanted = Wanted(want);
+                SetSelf(record, profile, wanted);
+                foreach (var (path, modify) in wanted)
+                {
+                    GrantIfMissing(record, profile, record.ContainerId, sid, path, modify, () => status ??= preparing?.Invoke(ShellText.IsolationPreparing(path)));
+                }
+
+                Write(profile, record);
+                var prepared = new ShellPrepared(record.ContainerId, sid, folder, want.Network);
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.IsolationLogLine(prepared.ContainerName, want.WorkingFolder, want.Network));
+                lock (_state)
+                {
+                    _prepared[key] = prepared;
+                }
+
+                return prepared;
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        finally
+        {
+            status?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The folders <paramref name="want"/> needs granted, each with its access: the working folder (modify) unless its volume keeps no
+    /// permissions (nothing to grant, and nothing there is held back from a container either), and each read folder (read and execute).
+    /// </summary>
+    private List<(string Path, bool Modify)> Wanted(ShellIsolationWant want)
+    {
+        var wanted = new List<(string Path, bool Modify)>();
+        if (!want.NoPersistentAcls)
+        {
+            wanted.Add((Full(want.WorkingFolder), true));
+        }
+
+        foreach (string read in want.ReadFolders)
+        {
+            if (!string.IsNullOrWhiteSpace(read) && !_system.Volume(read).NoPersistentAcls)
+            {
+                wanted.Add((Full(read), false));
+            }
+        }
+
+        return wanted;
+    }
+
+    /// <summary>Grants <paramref name="path"/> when the record lacks it: the entry written first, then the entry set; a failure takes the entry out again and refuses the start.</summary>
+    private void GrantIfMissing(ShellIsolationRecord record, string profile, string containerId, string sid, string path, bool modify, Func<IDisposable?> showStatus)
+    {
+        var (folder, relative) = KeyOf(profile, path);
+        var existing = record.Grants.FirstOrDefault(entry => entry.Modify == modify && SameKey(entry, folder, relative));
+        if (existing is not null)
+        {
+            existing.Pending = false;
+            return;
+        }
+
+        showStatus();
+        var entry = new ShellGrantEntry { Folder = folder, Relative = relative, Modify = modify };
+        record.Grants.Add(entry);
+        Write(profile, record);
+        var result = _system.Grant(path, sid, modify);
+        if (!result.Ok)
+        {
+            record.Grants.Remove(entry);
+            Write(profile, record);
+            throw new ShellStartException(ShellText.IsolationGrantFailed(path, result.RootError ?? "unknown"));
+        }
+
+        DiagnosticLog.Info(ShellKinds.Category, $"isolation: granted {(modify ? "modify" : "read")} on {path} to container {NamePrefix}{containerId}");
+        if (result.Skipped.Count > 0)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, $"isolation: {result.Skipped.Count.ToString(CultureInfo.InvariantCulture)} items under {path} not granted, first: {string.Join(", ", result.Skipped.Take(3).Select(node => node.Path))}");
+            Notice?.Invoke(ShellText.IsolationGrantSkipped(result.Skipped.Count, path, result.Skipped[0].Path));
+        }
+    }
+
+    // ── Reconciling ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Records the loaded profile and what isolation wants there (null while it is off), and queues its reconcile: the screen's and headless's
+    /// call at start and on every settings change (an <c>AppSettings.Changed</c> handler, which only queues). A switch passes the old profile too,
+    /// which is reconciled for this copy's leaving.
+    /// </summary>
+    public Task Loaded(string profileFolder, ShellIsolationWant? want, string? previousProfile = null)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        lock (_state)
+        {
+            _loaded = (profileFolder, want);
+            foreach (string stale in _prepared.Keys.ToList())
+            {
+                _prepared.Remove(stale);
+            }
+        }
+
+        if (previousProfile is not null && !string.Equals(Full(previousProfile), Full(profileFolder), StringComparison.OrdinalIgnoreCase))
+        {
+            _ = Queue(previousProfile, null);
+        }
+
+        return Queue(profileFolder, want);
+    }
+
+    /// <summary>
+    /// Reconciles another profile now (a <c>/profile reset &lt;name&gt;</c> of a profile that isn't loaded): its record against its live holders,
+    /// this copy holding nothing there.
+    /// </summary>
+    public Task ReconcileProfileAsync(string profileFolder) => Queue(profileFolder, null);
+
+    private Task Queue(string profileFolder, ShellIsolationWant? want)
+    {
+        lock (_state)
+        {
+            _worker = _worker.ContinueWith(_ => ReconcileNow(profileFolder, want), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return _worker;
+        }
+    }
+
+    /// <summary>The worker's step: one profile's reconcile under its lock; every failure logged, never thrown.</summary>
+    private void ReconcileNow(string profileFolder, ShellIsolationWant? want)
+    {
+        if (_disposed || !File.Exists(RecordPath(profileFolder)) && want is null)
+        {
+            return;
+        }
+
+        IDisposable? status = null;
+        try
+        {
+            _gate.Wait();
+            try
+            {
+                using var held = Lock(profileFolder, () => null, CancellationToken.None);
+                var record = Read(profileFolder);
+                var wanted = want is null || want.Refusal is not null ? [] : Wanted(want);
+                SetSelf(record, profileFolder, want is null ? null : wanted);
+                bool liveJobs = record.ContainerId is { } id && _options.LiveJobs(id) > 0;
+                var keep = new HashSet<string>(record.Holders.SelectMany(holder => holder.Folders), StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in record.Grants.ToList())
+                {
+                    if (keep.Contains(HolderKey(entry.Modify, entry.Folder, entry.Relative)))
+                    {
+                        entry.Pending = false;
+                        continue;
+                    }
+
+                    if (liveJobs)
+                    {
+                        entry.Pending = true;
+                        continue;
+                    }
+
+                    Revoke(record, profileFolder, entry);
+                }
+
+                if (want is not null && want.Refusal is null && record.ContainerId is not null && wanted.Count > 0)
+                {
+                    var (sid, _) = Container(record.ContainerId);
+                    foreach (var (path, modify) in wanted)
+                    {
+                        try
+                        {
+                            GrantIfMissing(record, profileFolder, record.ContainerId, sid, path, modify, () => status ??= Preparing?.Invoke(ShellText.IsolationPreparing(path)));
+                        }
+                        catch (ShellStartException ex)
+                        {
+                            // Granted ahead only: the launch asks again and refuses with this sentence.
+                            DiagnosticLog.Warn(ShellKinds.Category, ex.Message);
+                        }
+                    }
+                }
+
+                Write(profileFolder, record);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        catch (Exception ex) when (ex is ShellStartException or IOException or UnauthorizedAccessException or JsonException)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "isolation: reconcile of " + profileFolder + " failed: " + ex.Message);
+        }
+        finally
+        {
+            status?.Dispose();
+            lock (_state)
+            {
+                foreach (string key in _prepared.Keys.Where(key => key.StartsWith(Full(profileFolder) + "|", StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    _prepared.Remove(key);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes <paramref name="entry"/> out of its folder: done → out of the record; the folder gone on a volume that's there → out of the record, its
+    /// entries went with it (or moved along unseen), logged; the drive gone → kept quietly for when it's back; refused → kept, logged, and a notice.
+    /// </summary>
+    private void Revoke(ShellIsolationRecord record, string profileFolder, ShellGrantEntry entry)
+    {
+        if (record.ContainerId is not { } id)
+        {
+            record.Grants.Remove(entry);
+            return;
+        }
+
+        string path = entry.Relative ? Path.GetFullPath(Path.Combine(profileFolder, entry.Folder)) : entry.Folder;
+        var (sid, _) = Container(id);
+        var result = _system.Revoke(path, sid);
+        if (result.Ok)
+        {
+            record.Grants.Remove(entry);
+            Write(profileFolder, record);
+            DiagnosticLog.Info(ShellKinds.Category, $"isolation: took the entry out of {path}");
+            if (result.Skipped.Count > 0)
+            {
+                Notice?.Invoke(ShellText.IsolationRevokeFailedNotice(path));
+            }
+        }
+        else if (result.RootMissing)
+        {
+            record.Grants.Remove(entry);
+            Write(profileFolder, record);
+            DiagnosticLog.Info(ShellKinds.Category, $"isolation: {path} is gone; its entries went with it (a folder moved on the same volume carries them along)");
+        }
+        else if (!result.DriveMissing)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, $"isolation: couldn't take the entry out of {path}: {result.RootError}");
+            Notice?.Invoke(ShellText.IsolationRevokeFailedNotice(path));
+        }
+    }
+
+    /// <summary>
+    /// Before a profile is deleted (both <c>Profiles.Delete</c> callers): its jobs ended, its entries taken out, its container deleted (one retry,
+    /// then a logged leftover). With another live copy holding it, nothing is deleted and <see cref="ShellText.IsolationProfileInUse"/> is
+    /// returned for the caller to refuse the delete. Synchronous: the record goes with the folder.
+    /// </summary>
+    public string? ForgetProfile(string profileFolder)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        if (!File.Exists(RecordPath(profileFolder)))
+        {
+            return null;
+        }
+
+        _gate.Wait();
+        try
+        {
+            using var held = Lock(profileFolder, () => null, CancellationToken.None);
+            var record = Read(profileFolder);
+            var self = _options.Self();
+            if (record.Holders.Any(holder => (holder.Pid != self.Pid || holder.Started != self.Started) && _options.IsAlive(holder.Pid, holder.Started)))
+            {
+                return ShellText.IsolationProfileInUse;
+            }
+
+            if (record.ContainerId is not { } id)
+            {
+                return null;
+            }
+
+            _options.TerminateJobs(id);
+            foreach (var entry in record.Grants.ToList())
+            {
+                Revoke(record, profileFolder, entry);
+            }
+
+            string name = NamePrefix + id;
+            if (_system.Delete(name) is not null && _system.Delete(name) is { } error)
+            {
+                DiagnosticLog.Warn(ShellKinds.Category, $"isolation: container {name} left behind: {error}");
+            }
+
+            lock (_state)
+            {
+                _containers.Remove(id);
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is ShellStartException or IOException or UnauthorizedAccessException or JsonException)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "isolation: forgetting " + profileFolder + " failed: " + ex.Message);
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Waits for the queued reconciles (the tests', and an exit that wants them done).</summary>
+    public Task Idle()
+    {
+        lock (_state)
+        {
+            return _worker;
+        }
+    }
+
+    private void OnContainerEmptied(string containerId, string? profileFolder)
+    {
+        if (profileFolder is null || _disposed)
+        {
+            return;
+        }
+
+        ShellIsolationWant? want = null;
+        lock (_state)
+        {
+            if (_loaded is { } loaded && string.Equals(Full(loaded.Profile), Full(profileFolder), StringComparison.OrdinalIgnoreCase))
+            {
+                want = loaded.Want;
+            }
+        }
+
+        _ = Queue(profileFolder, want);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        ShellWatch.ContainerEmptied -= OnContainerEmptied;
+    }
+
+    // ── The record ───────────────────────────────────────────────────────────
+
+    private IDisposable Lock(string profileFolder, Func<IDisposable?> waiting, CancellationToken cancellationToken)
+    {
+        string path = LockPath(profileFolder);
+        if (_options.TakeLock(path, TimeSpan.Zero, () => false) is { } quick)
+        {
+            return quick;
+        }
+
+        waiting();
+        var held = _options.TakeLock(path, _options.LockWait, () => cancellationToken.IsCancellationRequested);
+        cancellationToken.ThrowIfCancellationRequested();
+        return held ?? throw new ShellStartException(ShellText.IsolationBusy);
+    }
+
+    /// <summary>The record for <paramref name="profileFolder"/>, empty when there is none (or it can't be read, logged).</summary>
+    public static ShellIsolationRecord Read(string profileFolder)
+    {
+        string path = RecordPath(profileFolder);
+        if (!File.Exists(path))
+        {
+            return new ShellIsolationRecord();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(path), ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
+        }
+        catch (JsonException ex)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, $"isolation: {path} unreadable ({ex.Message}); starting a new record");
+            return new ShellIsolationRecord();
+        }
+    }
+
+    private static void Write(string profileFolder, ShellIsolationRecord record)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(record, ShellJsonContext.Default.ShellIsolationRecord);
+        WriteGuard.AsApp(() => WorkingDirectory.WriteAtomically(RecordPath(profileFolder), bytes));
+    }
+
+    private (string Sid, string Folder) Container(string id)
+    {
+        lock (_state)
+        {
+            if (_containers.TryGetValue(id, out var known))
+            {
+                return known;
+            }
+        }
+
+        var (sid, error) = _system.CreateOrFind(NamePrefix + id);
+        if (sid is null)
+        {
+            throw new ShellStartException(ShellText.IsolationGrantFailed(NamePrefix + id, error));
+        }
+
+        var (folder, folderError) = _system.FolderOf(sid);
+        if (folder is null)
+        {
+            throw new ShellStartException(ShellText.IsolationGrantFailed(NamePrefix + id, folderError));
+        }
+
+        lock (_state)
+        {
+            _containers[id] = (sid, folder);
+        }
+
+        return (sid, folder);
+    }
+
+    /// <summary>This copy's holder entry set to <paramref name="wanted"/> (null takes it out), and every dead holder dropped.</summary>
+    private void SetSelf(ShellIsolationRecord record, string profileFolder, List<(string Path, bool Modify)>? wanted)
+    {
+        var self = _options.Self();
+        record.Holders.RemoveAll(holder => (holder.Pid == self.Pid && holder.Started == self.Started) || !_options.IsAlive(holder.Pid, holder.Started));
+        if (wanted is { Count: > 0 })
+        {
+            record.Holders.Add(new ShellHolder
+            {
+                Pid = self.Pid,
+                Started = self.Started,
+                Folders = [.. wanted.Select(item => { var (folder, relative) = KeyOf(profileFolder, item.Path); return HolderKey(item.Modify, folder, relative); })],
+            });
+        }
+    }
+
+    /// <summary>A folder as the record keys it: relative to the profile folder when inside it (a rename moves both), else absolute.</summary>
+    internal static (string Folder, bool Relative) KeyOf(string profileFolder, string path)
+    {
+        string full = Full(path);
+        string profile = Full(profileFolder);
+        return WorkingDirectory.IsInside(profile, full) && !string.Equals(full, profile, StringComparison.OrdinalIgnoreCase)
+            ? (Path.GetRelativePath(profile, full), true)
+            : (full, false);
+    }
+
+    private static string HolderKey(bool modify, string folder, bool relative) => (modify ? "m|" : "r|") + (relative ? "~|" : "") + folder;
+
+    private static bool SameKey(ShellGrantEntry entry, string folder, bool relative) =>
+        entry.Relative == relative && string.Equals(entry.Folder, folder, StringComparison.OrdinalIgnoreCase);
+
+    private static string CacheKey(ShellIsolationWant want) =>
+        Full(want.ProfileFolder ?? "") + "|" + Full(want.WorkingFolder) + "|" + string.Join(";", want.ReadFolders) + "|" + IsolationNetworks.Name(want.Network) + "|" + want.NoPersistentAcls.ToString();
+
+    private static string Full(string path) => path.Length == 0 ? path : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+}

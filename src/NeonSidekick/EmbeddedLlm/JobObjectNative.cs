@@ -85,6 +85,57 @@ internal static partial class JobObjectNative
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool QueryInformationJobObject(nint job, int infoClass, ref JobObjectBasicAccountingInformationStruct info, uint length, out uint returnLength);
 
+    // 2026-11-30 (the shell sandboxing plan's §1): a shell job's caps and, under isolation, its UI limits, each set by its own typed call.
+
+    /// <summary><c>JOBOBJECTINFOCLASS.JobObjectBasicUIRestrictions</c>.</summary>
+    internal const int JobObjectBasicUiRestrictions = 4;
+
+    /// <summary><c>JOBOBJECTINFOCLASS.JobObjectNotificationLimitInformation</c>.</summary>
+    internal const int JobObjectNotificationLimitInformation = 12;
+
+    /// <summary><c>JOBOBJECT_BASIC_UI_RESTRICTIONS</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct JobObjectBasicUiRestrictionsStruct
+    {
+        public uint UiRestrictionsClass;
+    }
+
+    /// <summary><c>JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION</c> (48 bytes): the memory figure whose crossing is guaranteed to send a message.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct JobObjectNotificationLimitInformationStruct
+    {
+        public ulong IoReadBytesLimit;
+        public ulong IoWriteBytesLimit;
+        public long PerJobUserTimeLimit;
+        public ulong JobMemoryLimit;
+        public int RateControlTolerance;
+        public int RateControlToleranceInterval;
+        public uint LimitFlags;
+    }
+
+    /// <summary><c>ToleranceLow</c> / <c>ToleranceIntervalShort</c>: valid values for the struct's unused rate fields.</summary>
+    internal const int ToleranceLow = 1;
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetInformationJobObject(nint job, int infoClass, ref JobObjectBasicUiRestrictionsStruct info, uint length);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool QueryInformationJobObject(nint job, int infoClass, ref JobObjectBasicUiRestrictionsStruct info, uint length, out uint returnLength);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetInformationJobObject(nint job, int infoClass, ref JobObjectNotificationLimitInformationStruct info, uint length);
+
+    /// <summary>Whether <paramref name="process"/> is in <paramref name="job"/> (0 = in any job): the app's own job test, and the watch's check that a pid really is ours.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsProcessInJob(nint process, nint job, [MarshalAs(UnmanagedType.Bool)] out bool result);
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial nint GetCurrentProcess();
+
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool AssignProcessToJobObject(nint job, nint process);
@@ -122,6 +173,9 @@ internal static partial class JobObjectNative
 
     /// <summary><c>PROC_THREAD_ATTRIBUTE_HANDLE_LIST</c>.</summary>
     internal const nint ProcThreadAttributeHandleList = 0x20002;
+
+    /// <summary><c>PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES</c>: the child starts in an AppContainer (2026-11-30, the shell sandboxing plan's §4).</summary>
+    internal const nint ProcThreadAttributeSecurityCapabilities = 0x20009;
 
     /// <summary><c>STARTUPINFOW</c> (104 bytes on x64).</summary>
     [StructLayout(LayoutKind.Sequential)]

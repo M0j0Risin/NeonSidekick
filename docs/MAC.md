@@ -8,6 +8,7 @@ How Neon Sidekick runs on an Apple Silicon Mac: setting it up, what works, and w
 - [What works](#what-works)
 - [What differs](#what-differs)
 - [The Browser window on a Mac](#the-browser-window-on-a-mac)
+- [Shell isolation](#shell-isolation)
 - [SQL Server sign-in](#sql-server-sign-in)
 - [Known issues](#known-issues)
 
@@ -121,6 +122,16 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **Tracking prevention:** as in Safari, third-party cookies are blocked, so a sign-in that needs them fails.
 * **A covered or minimized window** still draws, and a bot check driven from the Web UI still passes; its page's timers run slowly, as in Safari.
 
+## Shell isolation
+
+*Shell isolation* runs the shell under a macOS sandbox profile instead of Windows' container. It needs `/usr/bin/sandbox-exec`, which macOS ships.
+
+* **Blocked:** writes outside the working directory and the temp folders, the app's home, the credential folders (`~/.ssh`, `~/.aws`, `~/.kube`, the Keychains…), local servers, Docker, `open` and AppleScript.
+* **Still readable:** your other files, which a command can send out unless *Shell isolation network* is `none`. Remote git over SSH needs isolation off.
+* **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart.
+* **A denylist:** it blocks what it names, so a determined program may find another way out.
+* **Not on a Mac:** the job limits, the watch, the admin drop and *Shell isolation read folders*. A command's process group is still stopped whole.
+
 ## SQL Server sign-in
 
 `"auth": "windows"` in `sql.json` signs in with your Active Directory account, with no password in the file. A Mac is **Kerberos only** (Windows falls back to NTLM), so you need a ticket from macOS's built-in `kinit`. A server outside a domain, such as a Docker container, needs a SQL login (`"auth": "sql"`).
@@ -190,6 +201,7 @@ Not yet tried on a Mac:
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
 * **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L.
+* **Shell isolation** with real toolchains, `open` and AppleScript refused, and the Docker socket refused under `internet`.
 
 Known limits:
 * **YouTube may ask for consent each run:** WebKit blocks the player's third-party cookies, so a consent isn't kept.

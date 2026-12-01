@@ -1,0 +1,251 @@
+namespace NeonSidekick.Shell;
+
+/// <summary>
+/// The shell containment's sentences (2026-11-30, the shell sandboxing plan): the job limits' note, the admin drop, the descendant watch's stop
+/// and the isolation's refusals, notices and the model's description. Pinned by <c>ShellTests</c>, beside the rest of <see cref="ShellText"/>.
+/// </summary>
+public static partial class ShellText
+{
+    // ── The job limits (§1) ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// The note after a command's real exit header when a limit was reached: naming the limit so a false hit is easy to spot, never a stop
+    /// (the command went on to exit by itself). Pinned.
+    /// </summary>
+    public static string LimitNote(ShellLimitHit hit) => hit switch
+    {
+        ShellLimitHit.Memory => "(hit the memory limit: allocations failed)",
+        ShellLimitHit.Processes => "(hit the process limit: new processes failed to start)",
+        _ => "(came within 64 MB of the memory limit: allocations may have failed)",
+    };
+
+    /// <summary>The short tail a state word gains for a limit: <c>, hit the memory limit</c>. Pinned.</summary>
+    public static string LimitTail(ShellLimitHit? hit) => hit switch
+    {
+        null => "",
+        ShellLimitHit.Processes => ", hit the process limit",
+        _ => ", hit the memory limit",
+    };
+
+    // ── The admin drop (§3) ──────────────────────────────────────────────────
+
+    /// <summary>The refusal when the app is elevated and the normal-user token couldn't be made: fail closed. Pinned.</summary>
+    public static string CouldNotDropAdmin(string detail) =>
+        $"Error: the app runs as administrator and couldn't start the command without admin rights ({detail}); it wasn't run. For an elevated prompt, the user can use /terminal (Ctrl+.)";
+
+    /// <summary>The once-per-session line when an elevated app starts its first shell (Info, the transcript, headless's <c>[notice]</c>). Pinned.</summary>
+    public const string AdminDroppedNote = "Shell commands run without admin rights, even though the app is elevated. For an elevated prompt, use /terminal (Ctrl+.)";
+
+    // ── The descendant watch (§2) ────────────────────────────────────────────
+
+    /// <summary>The state word for a command the watch stopped (2026-11-30). Pinned.</summary>
+    public const string StoppedByPoliceWords = "stopped by the police";
+
+    /// <summary><c>stopped by the police after 1.2 s (cmd): build.cmd</c>: the header for a command whose grandchild tripped the watch. Pinned.</summary>
+    public static string StoppedHeader(string kind, TimeSpan elapsed, string label) =>
+        $"{StoppedByPoliceWords} after {Elapsed(elapsed)} ({kind}): {label}";
+
+    /// <summary><c>stopped by the police after 2.3 s (python): import os</c>: <see cref="StoppedHeader"/> for a script. Pinned.</summary>
+    public static string ScriptStoppedHeader(string language, TimeSpan elapsed, string firstLine) =>
+        $"{StoppedByPoliceWords} after {Elapsed(elapsed)} ({language}): {firstLine}";
+
+    /// <summary>The user's 👮 line for a forbidden string the watch found in a program the command started: <c>forbidden string 'x' in cleanup.exe — stopped</c>. Pinned.</summary>
+    public static string ForbiddenShown(string entry, string program, bool stopped) =>
+        $"forbidden string '{entry}' in {program} — {(stopped ? "stopped" : "not run")}";
+
+    /// <summary><see cref="ForbiddenLogLine(CommandRequest, string)"/> with the program the watch read it in. Pinned.</summary>
+    public static string ForbiddenLogLine(CommandRequest request, string entry, string program)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return $"police: forbidden ('{entry}') in {program} — {request.Kind} {Quote(request.Command)}";
+    }
+
+    /// <summary>A shown line's "— not run" turned into "— stopped" (the program did start): the watch's twin of each family's 👮 line. Pinned.</summary>
+    public static string Stopped(string shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        const string NotRun = " — not run";
+        return shown.EndsWith(NotRun, StringComparison.Ordinal) ? shown[..^NotRun.Length] + " — stopped" : shown + " — stopped";
+    }
+
+    /// <summary>The watch's log line for each program a command starts, its line already redacted. Pinned.</summary>
+    public static string WatchSawLogLine(string id, string program, string line) => $"{id}: started {program}: {line}";
+
+    /// <summary>The watch's log line for a process it couldn't read (gone, refused, or an id another program reused). Pinned.</summary>
+    public static string WatchUnreadLogLine(string id, int pid, string why) => $"{id}: process {N(pid)} unread ({why})";
+
+    // ── Isolation (§4, §5) ───────────────────────────────────────────────────
+
+    /// <summary>The tag every header and log line naming an isolated command's end gains. Pinned.</summary>
+    public const string IsolatedTag = " · isolated";
+
+    /// <summary><paramref name="text"/> with <see cref="IsolatedTag"/> when <paramref name="isolated"/>.</summary>
+    public static string Tagged(string text, bool isolated) => isolated ? text + IsolatedTag : text;
+
+    /// <summary>What <c>run_command</c> and <c>execute_code</c> tell the model while isolation is on, on Windows. Pinned.</summary>
+    public const string IsolatedSentence = "It runs isolated: it can write only under the working directory and cannot reach local servers, Docker or files outside the folders it was given.";
+
+    /// <summary><see cref="IsolatedSentence"/> on a Mac, where reads stay open: no reading clause, so the model is never told something false. Pinned.</summary>
+    public const string IsolatedSentenceMac = "It runs isolated: it can write only under the working directory and cannot reach local servers or Docker.";
+
+    /// <summary>
+    /// The network clause after the isolated sentence (fifth gap review, pass 18), so a <c>pip install</c> under <c>none</c> fails with a reason
+    /// the model can see: <c>none</c>, <c>internet</c> and <c>lan</c> each say theirs, <c>both</c> nothing; on a Mac only <c>none</c>, since
+    /// Seatbelt can't split the other three. Pinned per system.
+    /// </summary>
+    public static string IsolatedNetworkClause(IsolationNetwork mode, bool windows) => (mode, windows) switch
+    {
+        (IsolationNetwork.None, _) => " It has no network access.",
+        (IsolationNetwork.Internet, true) => " It can reach the internet but not your local network.",
+        (IsolationNetwork.Lan, true) => " It can reach your local network but not the internet.",
+        _ => "",
+    };
+
+    /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
+    public const string IsolationRuleGlyph = "🛡️";
+
+    /// <summary>The isolated sentence and its network clause as a shell tool's description gains them (a leading space). Pure, per system.</summary>
+    public static string IsolatedDescription(bool windows, IsolationNetwork mode) =>
+        " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows);
+
+    /// <summary>
+    /// What <paramref name="effective"/> adds to <c>run_command</c>'s and <c>execute_code</c>'s descriptions: <see cref="IsolatedDescription"/>
+    /// while isolation is on here, nothing otherwise (with no backend the tools are withheld). An unknown network word reads <c>none</c>, unlogged.
+    /// </summary>
+    public static string IsolationDescriptionFor(Settings.AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        if (!effective.ShellIsolation || !ShellContainment.Available(effective))
+        {
+            return "";
+        }
+
+        IsolationNetworks.TryParse(effective.ShellIsolationNetwork, out var mode);
+        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode);
+    }
+
+    /// <summary>The refusal when isolation is wanted but can't be had for this command: never run unisolated. Pinned.</summary>
+    public const string IsolationUnavailable = "Error: Shell isolation is on, but this command can't be isolated here, so it wasn't run. The user can turn Shell isolation off on the Shell tab of /tools.";
+
+    /// <summary>The refusal when the container couldn't be given its permission on a folder; nothing recorded. Pinned.</summary>
+    public static string IsolationGrantFailed(string folder, string reason) =>
+        $"Error: Shell isolation couldn't give the shell access to {folder} ({reason}), so the command wasn't run.";
+
+    /// <summary>The refusal for a working folder too broad to grant, or one inside the app's own files. Pinned.</summary>
+    public static string IsolationFolderTooBroad(string reason) =>
+        $"Error: Shell isolation won't open this working folder to the shell: {reason}. The command wasn't run; the user can move to a project folder with /cwd.";
+
+    /// <summary>The refusal for a working folder on the network, whose permissions live on a server that can't know the container. Pinned.</summary>
+    public const string IsolationNetworkFolder = "Error: isolated commands need a local working folder, and this one is on the network, so the command wasn't run.";
+
+    /// <summary>The refusal for a program outside the folders an isolated command may run from, naming the folder to add. Pinned.</summary>
+    public static string IsolationNeedsFolder(string folder) =>
+        $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell isolation read folders on the Shell tab of /tools.";
+
+    /// <summary>The refusal for a program installed from the Store (an app execution alias). Pinned.</summary>
+    public static string IsolationStoreApp(string name) =>
+        $"Error: {name} was installed from the Store; isolated commands need the regular installer's copy, or Windows PowerShell, so the command wasn't run.";
+
+    /// <summary>The refusal when another copy held the record's lock past <c>ShellContainer.LockWait</c>. Pinned.</summary>
+    public const string IsolationBusy = "Error: another copy of the app is still setting up isolation for this folder; try again shortly.";
+
+    /// <summary>A profile delete refused while another copy's isolated shell holds the profile. Pinned.</summary>
+    public const string IsolationProfileInUse = "another copy of the app is using this profile's isolated shell; close it first";
+
+    /// <summary>What the tools return when the turn was canceled while isolation set up the folder. Pinned.</summary>
+    public const string IsolationPrepareCancelled = "Error: canceled while Shell isolation was setting up the working folder; the command wasn't run.";
+
+    /// <summary>Said before isolation's first grant: what it does to the user's files. Pinned.</summary>
+    public const string IsolationGrantsNotice = "Isolation gives the shell its own permission entry on every file in the working folder, and takes it out again when you turn it off or move away";
+
+    /// <summary>The lower rule's and <c>/cmd</c>'s status while a first grant runs (propagation can take time). Pinned.</summary>
+    public static string IsolationPreparing(string folder) => $"setting up Shell isolation for {folder}";
+
+    /// <summary>After a first grant that couldn't reach part of the tree (protected permissions, files another account made). Pinned.</summary>
+    public static string IsolationGrantSkipped(int count, string folder, string firstPath) =>
+        $"Isolated commands can't reach {Count(count)} {(count == 1 ? "item" : "items")} under {folder}: their permissions don't let the app add one (first: {firstPath})";
+
+    /// <summary>When a reconcile couldn't take its entry out of a folder; kept in the record and tried again. Pinned.</summary>
+    public static string IsolationRevokeFailedNotice(string folder) =>
+        $"Shell isolation couldn't take its permission entry out of {folder}; it will try again at the next start";
+
+    /// <summary>At a <c>/cwd</c> into a folder isolation would refuse: the folder still works for every other tool. Pinned.</summary>
+    public static string IsolationFolderRefusedNotice(string reason) => $"Shell commands will be refused here while Shell isolation is on: {reason}.";
+
+    /// <summary>The reasons a working folder can't be granted (the pure judgments), each pinned.</summary>
+    public const string FolderDriveRoot = "a drive's root is too broad";
+
+    /// <summary>The user folder itself.</summary>
+    public const string FolderUserFolder = "your user folder is too broad";
+
+    /// <summary>A folder holding the app's home or its install folder.</summary>
+    public const string FolderHoldsApp = "it holds the app's own files";
+
+    /// <summary>A credential folder, or one holding one.</summary>
+    public const string FolderCredential = "it is or holds a credential folder";
+
+    /// <summary>Inside the app's home (anywhere but a profile's files folder) or its install folder.</summary>
+    public const string FolderAppFiles = "it is part of the app's own files";
+
+    /// <summary>A read folder that isn't an existing absolute folder. Pinned.</summary>
+    public const string ReadFolderNotAFolder = "it isn't an existing folder";
+
+    /// <summary>A read folder isolated commands can read already: Windows' own folders, Program Files, or a drive that keeps no permissions. Pinned.</summary>
+    public const string ReadFolderAlreadyReadable = "isolated commands can already read it";
+
+    /// <summary>A folder on the network (for <see cref="IsolationFolderRefusedNotice"/>).</summary>
+    public const string FolderNetwork = "isolated commands need a local working folder";
+
+    // ── A command's end, as every header and log line names it ──────────────
+
+    /// <summary>
+    /// A foreground command's header at its own end (2026-11-30, the shell sandboxing plan): <see cref="StoppedHeader"/> when the watch stopped
+    /// it, else <see cref="ExitHeader"/>; tagged when it ran isolated; and the limit's note after it. The watch is read before the exit code.
+    /// </summary>
+    public static string EndHeader(ProcessSession session, string kind, string label)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string header = session.StoppedBy == ShellStop.Watch
+            ? StoppedHeader(kind, session.Elapsed, label)
+            : ExitHeader(kind, session.ExitCode ?? -1, session.Elapsed, label);
+        return WithLimit(Tagged(header, session.Isolated), session.LimitHit);
+    }
+
+    /// <summary><see cref="EndHeader"/> for <c>execute_code</c>: <see cref="ScriptStoppedHeader"/> or <see cref="ScriptExitHeader"/>.</summary>
+    public static string ScriptEndHeader(ProcessSession session, string language, string firstLine)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string header = session.StoppedBy == ShellStop.Watch
+            ? ScriptStoppedHeader(language, session.Elapsed, firstLine)
+            : ScriptExitHeader(language, session.ExitCode ?? -1, session.Elapsed, firstLine);
+        return WithLimit(Tagged(header, session.Isolated), session.LimitHit);
+    }
+
+    /// <summary>The outcome a command's log line names at its end: <c>exit 0 in 1.2 s</c>, <c>stopped by the police after 1.2 s</c>, tagged when isolated. Pinned.</summary>
+    public static string EndOutcome(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string outcome = session.StoppedBy == ShellStop.Watch
+            ? $"{StoppedByPoliceWords} after {Elapsed(session.Elapsed)}"
+            : $"exit {N(session.ExitCode ?? -1)} in {Elapsed(session.Elapsed)}";
+        return Tagged(outcome + LimitTail(session.LimitHit), session.Isolated);
+    }
+
+    /// <summary><paramref name="header"/> and the limit's note after it, unchanged with none.</summary>
+    public static string WithLimit(string header, ShellLimitHit? hit) => hit is { } reached ? header + " " + LimitNote(reached) : header;
+
+    /// <summary>
+    /// A finished command's result as the tool returns it: the text alone, or, when the watch stopped it, the family's unnamed words ahead of the
+    /// text for the model and the 👮 line for the user (<see cref="Llm.Tools.ToolShownResult"/>, as a police refusal returns).
+    /// </summary>
+    public static object Finished(ProcessSession session, string result)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(result);
+        return session.WatchHit is { } hit ? new Llm.Tools.ToolShownResult(hit.ModelText + "\n" + result, hit.Shown) : result;
+    }
+
+    /// <summary>The log line naming a launch's isolation, once per prepared container.</summary>
+    public static string IsolationLogLine(string container, string folder, IsolationNetwork mode) =>
+        $"isolation: container {container}, working folder {folder}, network {IsolationNetworks.Name(mode)}";
+}

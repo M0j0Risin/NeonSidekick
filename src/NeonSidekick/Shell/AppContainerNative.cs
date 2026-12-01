@@ -1,0 +1,173 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>
+/// The userenv, advapi32, kernel32 and ole32 calls the shell's isolation needs on Windows (2026-11-30, the shell sandboxing plan's §4):
+/// an AppContainer profile per app profile (made, found, deleted, its folder), its capabilities, the inheritable entries granted on the
+/// working folder and the read folders (<c>SetEntriesInAclW</c> over the folder's current DACL, propagated by
+/// <c>TreeSetNamedSecurityInfoW</c> with a progress callback that gathers each node it couldn't set), and a volume's type and flags.
+/// Its own <c>LocalFree</c> and <c>CoTaskMemFree</c>, as <c>DownloadsFolder</c> and <c>WindowsCredentials</c> each declare theirs.
+/// Source-generated, blittable; <see cref="WindowsShellContainerSystem"/> is the guarded way in. Excluded from coverage.
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal static partial class AppContainerNative
+{
+    /// <summary><c>SECURITY_CAPABILITIES</c>: the container's SID, its capability SIDs and their count.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SecurityCapabilities
+    {
+        public nint AppContainerSid;
+        public nint Capabilities;
+        public uint CapabilityCount;
+        public uint Reserved;
+    }
+
+    /// <summary>The size <c>UpdateProcThreadAttribute</c> is given for <see cref="SecurityCapabilities"/>.</summary>
+    internal static unsafe nint SecurityCapabilitiesSize => sizeof(SecurityCapabilities);
+
+    /// <summary><c>SID_AND_ATTRIBUTES</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SidAndAttributes
+    {
+        public nint Sid;
+        public uint Attributes;
+    }
+
+    /// <summary><c>SE_GROUP_ENABLED</c>: a capability is granted enabled.</summary>
+    internal const uint SeGroupEnabled = 0x4;
+
+    /// <summary><c>WinCapabilityInternetClientSid</c>.</summary>
+    internal const int WinCapabilityInternetClientSid = 86;
+
+    /// <summary><c>WinCapabilityPrivateNetworkClientServerSid</c>.</summary>
+    internal const int WinCapabilityPrivateNetworkClientServerSid = 88;
+
+    /// <summary><c>HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)</c>.</summary>
+    internal const int AlreadyExists = unchecked((int)0x800700B7);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int CreateAppContainerProfile(string name, string displayName, string description, nint capabilities, uint capabilityCount, out nint sid);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int DeriveAppContainerSidFromAppContainerName(string name, out nint sid);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int DeleteAppContainerProfile(string name);
+
+    /// <summary>The container's local app data folder, freed with <see cref="CoTaskMemFree"/>; takes the SID as a string.</summary>
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int GetAppContainerFolderPath(string sidString, out nint path);
+
+    [LibraryImport("advapi32.dll")]
+    internal static partial nint FreeSid(nint sid);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "ConvertSidToStringSidW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ConvertSidToStringSid(nint sid, out nint text);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "ConvertStringSidToSidW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ConvertStringSidToSid(string text, out nint sid);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CreateWellKnownSid(int wellKnownSidType, nint domainSid, nint sid, ref uint size);
+
+    [LibraryImport("advapi32.dll")]
+    internal static partial uint GetLengthSid(nint sid);
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial nint LocalFree(nint memory);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial void CoTaskMemFree(nint memory);
+
+    // The grants.
+
+    /// <summary><c>SE_FILE_OBJECT</c>.</summary>
+    internal const int SeFileObject = 1;
+
+    /// <summary><c>DACL_SECURITY_INFORMATION</c>.</summary>
+    internal const uint DaclSecurityInformation = 0x4;
+
+    /// <summary><c>TREE_SEC_INFO_SET</c>.</summary>
+    internal const uint TreeSecInfoSet = 1;
+
+    /// <summary><c>PROG_INVOKE_SETTING.ProgressInvokeOnError</c>.</summary>
+    internal const int ProgressInvokeOnError = 3;
+
+    /// <summary><c>ACCESS_MODE.GRANT_ACCESS</c>.</summary>
+    internal const int GrantAccess = 1;
+
+    /// <summary><c>ACCESS_MODE.REVOKE_ACCESS</c>: every entry naming the trustee goes.</summary>
+    internal const int RevokeAccess = 4;
+
+    /// <summary><c>SUB_CONTAINERS_AND_OBJECTS_INHERIT</c>.</summary>
+    internal const uint SubContainersAndObjectsInherit = 3;
+
+    /// <summary><c>TRUSTEE_IS_SID</c>.</summary>
+    internal const int TrusteeIsSid = 0;
+
+    /// <summary><c>TRUSTEE_IS_WELL_KNOWN_GROUP</c>.</summary>
+    internal const int TrusteeIsWellKnownGroup = 5;
+
+    /// <summary>Modify: read, write, execute and delete (<c>FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE</c>).</summary>
+    internal const uint ModifyAccess = 0x1301BF;
+
+    /// <summary>Read and execute (<c>FILE_GENERIC_READ | FILE_GENERIC_EXECUTE</c>).</summary>
+    internal const uint ReadExecuteAccess = 0x1200A9;
+
+    /// <summary><c>TRUSTEE_W</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Trustee
+    {
+        public nint MultipleTrustee;
+        public int MultipleTrusteeOperation;
+        public int TrusteeForm;
+        public int TrusteeType;
+        public nint Name;
+    }
+
+    /// <summary><c>EXPLICIT_ACCESS_W</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ExplicitAccess
+    {
+        public uint AccessPermissions;
+        public int AccessMode;
+        public uint Inheritance;
+        public Trustee Trustee;
+    }
+
+    [LibraryImport("advapi32.dll", EntryPoint = "SetEntriesInAclW")]
+    internal static partial uint SetEntriesInAcl(uint count, ref ExplicitAccess entries, nint oldAcl, out nint newAcl);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "GetNamedSecurityInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint GetNamedSecurityInfo(string name, int objectType, uint securityInfo, nint owner, nint group, out nint dacl, nint sacl, out nint securityDescriptor);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "SetNamedSecurityInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint SetNamedSecurityInfo(string name, int objectType, uint securityInfo, nint owner, nint group, nint dacl, nint sacl);
+
+    /// <summary><c>TreeSetNamedSecurityInfoW</c> with an unmanaged progress callback (<c>FN_PROGRESS</c>): no delegate marshalling, AOT-safe.</summary>
+    [LibraryImport("advapi32.dll", EntryPoint = "TreeSetNamedSecurityInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static unsafe partial uint TreeSetNamedSecurityInfo(string name, int objectType, uint securityInfo, nint owner, nint group, nint dacl, nint sacl, uint action, delegate* unmanaged<nint, uint, int*, nint, int, void> progress, int invokeSetting, nint args);
+
+    // Volumes.
+
+    /// <summary><c>DRIVE_NO_ROOT_DIR</c>: no volume at that root (an unplugged drive).</summary>
+    internal const uint DriveNoRootDir = 1;
+
+    /// <summary><c>DRIVE_REMOTE</c>.</summary>
+    internal const uint DriveRemote = 4;
+
+    /// <summary><c>FILE_PERSISTENT_ACLS</c>.</summary>
+    internal const uint FilePersistentAcls = 0x8;
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetDriveTypeW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint GetDriveType(string rootPath);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetVolumeInformationW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetVolumeInformation(string rootPath, nint volumeName, uint volumeNameSize, out uint serialNumber, out uint maximumComponentLength, out uint fileSystemFlags, nint fileSystemName, uint fileSystemNameSize);
+}

@@ -154,6 +154,12 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Pictures, pictures));
         }
 
+        // An isolated start setting up its container (2026-11-30, the shell sandboxing plan's §4): after the pictures, before the queued count.
+        if (ShellPreparingRuleText() is { Length: > 0 } isolation)
+        {
+            items.Add(new(LowerRuleKind.Isolation, isolation));
+        }
+
         if (_queue.Count + _webUi.WaitingCount + PendedPcLines().Count is > 0 and var queued)
         {
             items.Add(new(LowerRuleKind.Queued, QueuedRulePart(queued)));

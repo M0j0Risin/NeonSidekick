@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using NeonSidekick.App;
 using NeonSidekick.Settings;
+using NeonSidekick.Shell;
 
 namespace NeonSidekick.Help;
 
@@ -81,6 +82,14 @@ internal static partial class HelpStartup
     /// <summary>The rows a system has: off Windows the services, tasks and monitor checks are left out.</summary>
     public static IReadOnlyList<HelpFlag> Flags(bool windows) =>
         windows ? OptionRows : OptionRows.Where(r => r.Flag is not (ServicesCheck or TasksCheck or MonitorCheck)).ToList();
+
+    /// <summary>
+    /// The variables a system has (2026-11-30, the shell sandboxing plan): every <see cref="EnvironmentOverrides.AllVariables"/> name but a setting's
+    /// whose row that system doesn't show (<see cref="ToolsText.FieldHere"/>: <c>NEONSIDEKICK_SHELL_WATCH</c> off Windows), so a list, a name and
+    /// the free-word search never lead to a row that isn't there.
+    /// </summary>
+    public static IReadOnlyList<string> Variables(bool windows) =>
+        EnvironmentOverrides.AllVariables.Where(v => !EnvironmentOverrides.Fields.TryGetValue(v, out var field) || ToolsText.FieldHere(field, windows, Shell.ShellBackends.For(windows))).ToList();
 
     [GeneratedRegex(@"^\s*(?<syntax>\S.*?)\s{2,}(?<text>\S.*)$")]
     private static partial Regex UsageLine();
@@ -179,7 +188,7 @@ internal static partial class HelpStartup
             sb.Append("\n- `").Append(LineOf(flag)?.Syntax ?? flag.Flag).Append('`');
         }
 
-        sb.Append("\n\n").Append(VariablesHeading).Append('\n').Append(string.Join(", ", EnvironmentOverrides.AllVariables.Select(v => $"`{v}`")));
+        sb.Append("\n\n").Append(VariablesHeading).Append('\n').Append(string.Join(", ", Variables(windows).Select(v => $"`{v}`")));
         return sb.Append("\n\n").Append(LayeringLine).ToString();
     }
 
@@ -202,7 +211,7 @@ internal static partial class HelpStartup
                     found.Add(Flag(flag, windows));
                 }
             }
-            else if (VariableOf(token, kindStartup) is { } variable && seen.Add(variable))
+            else if (VariableOf(token, kindStartup, windows) is { } variable && seen.Add(variable))
             {
                 found.Add(Variable(variable, windows, mac));
             }
@@ -216,9 +225,9 @@ internal static partial class HelpStartup
         return found;
     }
 
-    private static string? VariableOf(HelpToken token, bool kindStartup)
+    private static string? VariableOf(HelpToken token, bool kindStartup, bool windows)
     {
-        foreach (string variable in EnvironmentOverrides.AllVariables)
+        foreach (string variable in Variables(windows))
         {
             if (string.Equals(variable, token.Text, StringComparison.OrdinalIgnoreCase))
             {
@@ -245,7 +254,7 @@ internal static partial class HelpStartup
             yield return new HelpItem(flag.Flag, line?.Text ?? "", () => Flag(flag, windows));
         }
 
-        foreach (string variable in EnvironmentOverrides.AllVariables)
+        foreach (string variable in Variables(windows))
         {
             string text = EnvironmentOverrides.Fields.TryGetValue(variable, out var field) ? SettingsMenu.FieldName(field) : HandLine(variable, mac) ?? "";
             yield return new HelpItem(variable, text, () => Variable(variable, windows, mac));

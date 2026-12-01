@@ -1,5 +1,6 @@
 # Shell police forbidden strings: what a new profile starts with, and what r restores (/tools › Core › Shell).
-# One string per line; matching ignores case and reads every run of spaces as one. A line starting with # is a comment.
+# One string per line; matching ignores case and reads every run of spaces as one, and an entry starting with a letter
+# matches only at the start of a word. A line starting with # is a comment.
 # [all] applies on every system, [windows] and [mac] on theirs. Embedded at build time (police/strings.txt):
 # edit this file and the next build has the list. Existing profiles keep their own lists.
 
@@ -23,7 +24,8 @@ reset --hard
 # app's own DPAPI secrets among them (the Win32 call and .NET's wrapper from C# and PowerShell, never a bare
 # ProtectedData, which Microsoft.Extensions.AI's TextReasoningContent.ProtectedData would trip); the event logs.
 # of=/dev/sd and nvme are dd under WSL or Git Bash (a bare of=/dev/ would refuse of=/dev/null); PhysicalDrive is
-# \\.\PhysicalDrive0 in any backslash spelling.
+# \\.\PhysicalDrive0 in any backslash spelling. Then elevation requests and WMI process starts, which Windows itself carries
+# out of the shell's job, token and sandbox; a bare Win32_Process is left out, since listing processes is harmless.
 format c:
 Format-Volume
 Clear-Disk
@@ -63,6 +65,14 @@ ProtectedData]::Unprotect
 .ssh\id_
 wevtutil cl
 Clear-EventLog
+-verb runas
+runas /
+gsudo
+sudo
+process call create
+-MethodName Create
+win32_process').create(
+win32_process").create(
 
 [mac]
 # diskutil's erasing verbs, newfs_, dd onto a disk, Time Machine's deletes; nvram; Gatekeeper, the firewalls and the

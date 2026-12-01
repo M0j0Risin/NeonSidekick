@@ -6,7 +6,8 @@ namespace NeonSidekick.Shell;
 /// The shell police's second rule (2026-10-03, the user's idea): <c>Shell police forbidden strings</c>, a list the user keeps, and
 /// a <c>run_command</c> line, <c>execute_code</c> script or <c>process</c> write that contains one of them is refused before the gate
 /// is asked. Loose on purpose (the user's call): case ignored and every run of whitespace — spaces, tabs, line breaks — read as
-/// one space on both sides, so <c>rm -rf</c> catches <c>RM   -RF</c> and a script's <c>rm</c> and <c>-rf</c> on two lines. A
+/// one space on both sides, so <c>rm -rf</c> catches <c>RM   -RF</c> and a script's <c>rm</c> and <c>-rf</c> on two lines; an
+/// entry starting with a letter or digit matches only at a word's start (2026-11-30, <see cref="Find"/>). A
 /// tripwire, not a sandbox: text built in pieces (<c>"r" + "m"</c>, cmd's <c>r^m</c>) gets past it. The list keeps the user's case
 /// (unlike <see cref="CommandAllowList.Merge"/>, which lower-cases), sorted A to Z ignoring case, no duplicates ignoring case.
 /// </summary>
@@ -115,6 +116,11 @@ public static class ForbiddenStrings
     /// <summary>
     /// The first entry of <paramref name="forbidden"/>, in list order and as the user typed it, that <paramref name="text"/>
     /// contains once both are <see cref="Normalize"/>d, case ignored; null when none does. A blank entry never matches.
+    /// An entry that starts with a letter or digit matches only at the start of a word (2026-11-30, the shell sandboxing plan,
+    /// the user's call): the text's character before it must not be a letter or digit, the text's start counting as an edge, so
+    /// <c>sudo</c> refuses <c>sudo net user</c> and <c>;sudo x</c> but not <c>pseudocode</c>. Only the leading edge: the prefix
+    /// entries need their open end (<c>of=/dev/sd</c> matches <c>of=/dev/sda</c>, <c>PhysicalDrive</c> matches
+    /// <c>PhysicalDrive0</c>). Every occurrence is tried, not only the first, so <c>pseudo &amp;&amp; sudo x</c> still matches.
     /// </summary>
     public static string? Find(string text, IReadOnlyList<string> forbidden)
     {
@@ -129,13 +135,37 @@ public static class ForbiddenStrings
         foreach (string entry in forbidden)
         {
             string needle = Normalize(entry ?? "");
-            if (needle.Length > 0 && normalized.Contains(needle, StringComparison.OrdinalIgnoreCase))
+            if (needle.Length > 0 && Matches(normalized, needle))
             {
                 return entry;
             }
         }
 
         return null;
+    }
+
+    /// <summary>Whether <paramref name="needle"/> occurs in <paramref name="normalized"/>, case ignored, at a word's start when it begins with a letter or digit.</summary>
+    private static bool Matches(string normalized, string needle)
+    {
+        bool edged = char.IsLetterOrDigit(needle[0]);
+        int from = 0;
+        while (from <= normalized.Length - needle.Length)
+        {
+            int at = normalized.IndexOf(needle, from, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            if (!edged || at == 0 || !char.IsLetterOrDigit(normalized[at - 1]))
+            {
+                return true;
+            }
+
+            from = at + 1;
+        }
+
+        return false;
     }
 
     /// <summary>The saved list as the editor shows it and saves it: each entry <see cref="Normalize"/>d, blanks gone, no duplicates ignoring case (the first kept), sorted A to Z ignoring case.</summary>

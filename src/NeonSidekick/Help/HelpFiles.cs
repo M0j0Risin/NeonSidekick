@@ -170,6 +170,13 @@ internal static class HelpFiles
             new(HelpFileScope.WorkingFolder, Audits.AuditFiles.Folder + "/", "the code audits' reports, `<name>.md` and `<name>.coverage.txt`, and `<name>.lock` while one is audited", "`/code-audit`"),
             new(HelpFileScope.WorkingFolder, Shell.ShellText.SpillFolderName.Replace('\\', '/') + "/", "a cut command's whole output, `<id>.log`, for `read_file`"),
         ]);
+        if (windows)
+        {
+            // Shell isolation's record and its lock (2026-11-30, the shell sandboxing plan): Windows only, as a Mac grants nothing.
+            int at = rows.FindIndex(r => r.Path == configs + Skills.ProjectSkillTrust.CopiesFolderName + "/") + 1;
+            rows.Insert(at, new(HelpFileScope.Profile, configs + Shell.ShellContainer.RecordName, "the folders *Shell isolation* has granted and the container's id, with `" + Shell.ShellContainer.LockName + "` beside it; both left out of the settings zip", null, SettingsField.ShellIsolation));
+        }
+
         return rows;
     }
 

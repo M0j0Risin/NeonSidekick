@@ -72,6 +72,12 @@ public sealed class RunCommandTool : AIFunction
     /// <summary>Told each cut-output log's full path (2026-11-26: the conversation's, which a private end deletes); null = nobody.</summary>
     public Action<string>? Spilled { get; init; }
 
+    /// <summary>Shell isolation's Windows side (2026-11-30, the shell sandboxing plan's §4): prepares the container before each isolated start; null where there is none.</summary>
+    public ShellContainer? Container { get; init; }
+
+    /// <summary>The lower rule's status while a first grant or a wait has real work (§4): held around the prepare; null for none (tests).</summary>
+    public Func<string, IDisposable>? Preparing { get; init; }
+
     public RunCommandTool(ShellRunner runner, ProcessRegistry registry, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
@@ -106,7 +112,17 @@ public sealed class RunCommandTool : AIFunction
     /// <summary>The two descriptions by the setting (<see cref="DescriptionPoliced"/>, <see cref="DescriptionUnpoliced"/>).</summary>
     public static string DescribeTool(bool police) => police ? DescriptionPoliced : DescriptionUnpoliced;
 
-    public override string Description => DescribeTool(_effective().ShellPolice);
+    /// <summary><see cref="DescribeTool(bool)"/> with <paramref name="isolation"/> after it (<see cref="ShellText.IsolatedDescription"/>, empty while isolation is off).</summary>
+    public static string DescribeTool(bool police, string isolation) => DescribeTool(police) + isolation;
+
+    public override string Description
+    {
+        get
+        {
+            var effective = _effective();
+            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective));
+        }
+    }
 
     /// <summary>The shells the model may name right now, in <see cref="ShellKinds.Names"/> order.</summary>
     public IReadOnlyList<string> AvailableShells => _interpreters.AvailableShells().Select(ShellKinds.Name).ToList();
@@ -284,14 +300,22 @@ public sealed class RunCommandTool : AIFunction
             return verdict.Error;
         }
 
-        var launch = ShellCommandLine.For(kind, command, executable, workdir);
+        // The containment (2026-11-30, the shell sandboxing plan): the job's caps, the watch's police and isolation, judged here; an isolated
+        // start's container prepared before ShellRunner.Start, never inside it, under the turn's cancellation.
+        var containment = ShellContainment.From(effective, request, _files);
+        if (await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var launch = ShellCommandLine.For(kind, command, executable, workdir) with { Containment = containment };
         if (background)
         {
             bool notify = notifyFlag == true;
             try
             {
                 var started = _registry.Start(launch, notify);
-                DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, "started " + started.Id + " in the background", 0));
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("started " + started.Id + " in the background", started.Isolated), 0));
                 return promoted
                     ? ShellText.Promoted(started.Id, request.Kind, started.Pid, command, timeoutSeconds!.Value, cap, notify)
                     : ShellText.Started(started.Id, request.Kind, started.Pid, command, notify);
@@ -329,7 +353,7 @@ public sealed class RunCommandTool : AIFunction
             {
                 // ESC ended the turn: the child goes with it.
                 session.Kill();
-                DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, "canceled after " + ShellText.Elapsed(session.Elapsed), session.Output.TotalChars));
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
                 throw;
             }
 
@@ -340,14 +364,14 @@ public sealed class RunCommandTool : AIFunction
             }
 
             string header = exited
-                ? ShellText.ExitHeader(request.Kind, session.ExitCode ?? -1, session.Elapsed, command)
-                : ShellText.TimedOutHeader(request.Kind, timeout, command);
+                ? ShellText.EndHeader(session, request.Kind, command)
+                : ShellText.WithLimit(ShellText.Tagged(ShellText.TimedOutHeader(request.Kind, timeout, command), session.Isolated), session.LimitHit);
             int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
             var lines = session.Output.Snapshot(out long dropped);
             string body = ShellText.Body(lines, dropped);
             string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, session.Id, body, Spilled) : null;
-            DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, exited ? "exit " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture) + " in " + ShellText.Elapsed(session.Elapsed) : "timed out after " + ShellText.Elapsed(timeout), body.Length));
-            return ShellText.Result(header, lines, maxChars, spill, dropped);
+            DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, exited ? ShellText.EndOutcome(session) : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated), body.Length));
+            return ShellText.Finished(session, ShellText.Result(header, lines, maxChars, spill, dropped));
         }
     }
 

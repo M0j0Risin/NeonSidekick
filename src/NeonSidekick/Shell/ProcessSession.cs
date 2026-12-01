@@ -90,6 +90,25 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     public bool InJob => _child.InJob;
 
     /// <summary>
+    /// Who stopped it besides a kill (2026-11-30, the shell sandboxing plan's §2): <see cref="ShellStop.Watch"/> when the descendant watch ended
+    /// its job over a program it started. The watch ends the job with <c>ChildJob.Terminate</c>, never <see cref="Kill"/>, so <see cref="Killed"/>
+    /// stays false; every header reads this before the exit code. Kept after <see cref="Dispose()"/>.
+    /// </summary>
+    public ShellStop StoppedBy => _child.WatchStop is null ? ShellStop.None : ShellStop.Watch;
+
+    /// <summary>What the watch stopped it over, for the user's 👮 line and the model's text; null unless <see cref="StoppedBy"/> is the watch.</summary>
+    public WatchHit? WatchHit => _child.WatchStop;
+
+    /// <summary>
+    /// Which of the job's caps it reached (§1), null for none. A limit doesn't stop the command, so this is a note after the real exit. A
+    /// message that lands after a foreground result was built misses that result but is logged and kept for later views.
+    /// </summary>
+    public ShellLimitHit? LimitHit => _child.LimitHit;
+
+    /// <summary>Whether it ran isolated (an AppContainer or Seatbelt): a refused start never makes a session, so the launch's backend says it.</summary>
+    public bool Isolated => Launch.Containment is { Backend: not ShellBackend.None };
+
+    /// <summary>
     /// Whether the child itself has exited, its pumps perhaps still draining (2026-10-12): on a Mac a background command's leader
     /// stays a zombie while its group has members (<see cref="GroupChild"/>), so its pid is no way to ask.
     /// </summary>

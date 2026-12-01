@@ -21,6 +21,9 @@ public static partial class HelpMac
         [SettingsField.EventLogComputersOffered] = "What the event log tools may read: local, this Mac's own logs. Enter opens the list; Edit on local picks its logs and detail. Hide it and they read only .logarchive folders.",
         [SettingsField.DirectoryDomainsOffered] = "The domains the directory tools may read: both ad.json files. Enter edits, tests or deletes one. Until you offer one, none is read.",
         [SettingsField.PdfEngine] = "The PDF maker: auto and browser use Edge, Chrome, Brave or Chromium from Applications; printer isn't available on a Mac. Editing PDFs needs the browser.",
+        [SettingsField.ShellPolice] = "Refuses shell commands that reach outside the working directory or into places like .git or the app's home. Turning it off asks first and drops the forbidden strings and database rules too.",
+        [SettingsField.ShellIsolation] = "Runs the app's shell tools in a macOS sandbox: writes only in the working directory, no local servers, Docker or credential folders. Other files stay readable.",
+        [SettingsField.ShellIsolationNetwork] = "What an isolated command may reach: none closes the network; internet, lan and both all allow everything off this Mac. Loopback and Docker stay closed.",
         [SettingsField.WebUiHttpsAddress] = "The https address of a proxy, such as Tailscale Serve's, that /webui offers first. auto and off show none on a Mac. Its link holds the sign-in token, so type only one that reaches this Mac.",
     };
 

@@ -45,10 +45,11 @@ public sealed class ExecuteCodeTool : AIFunction
     private readonly Func<AppSettingsData> _effective;
     private readonly Random _random;
     private readonly string _runsFolder;
+    private readonly bool _runsGiven;
+    private readonly HashSet<string> _sweptFolders = new(StringComparer.OrdinalIgnoreCase);
 
     private string _schemaKey = "";
     private JsonElement _schema;
-    private int _swept;
 
     /// <summary>How old a run folder left behind must be before <see cref="SweepLeftovers"/> takes it.</summary>
     public static readonly TimeSpan LeftoverAge = TimeSpan.FromDays(1);
@@ -56,6 +57,12 @@ public sealed class ExecuteCodeTool : AIFunction
     /// <param name="runsFolder">Where run folders are made; the temp directory's <see cref="RunsFolderName"/> by default, a temp folder in tests.</param>
     /// <summary>Told each cut-output log's full path (2026-11-26: the conversation's, which a private end deletes); null = nobody.</summary>
     public Action<string>? Spilled { get; init; }
+
+    /// <summary>Shell isolation's Windows side (2026-11-30): prepares the container before an isolated run; null where there is none.</summary>
+    public ShellContainer? Container { get; init; }
+
+    /// <summary>The lower rule's status while a first grant or a wait has real work; null for none (tests).</summary>
+    public Func<string, IDisposable>? Preparing { get; init; }
 
     public ExecuteCodeTool(ShellRunner runner, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null)
     {
@@ -66,6 +73,7 @@ public sealed class ExecuteCodeTool : AIFunction
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _random = random ?? throw new ArgumentNullException(nameof(random));
         _runsFolder = runsFolder ?? Path.Combine(Path.GetTempPath(), RunsFolderName);
+        _runsGiven = runsFolder is not null;
     }
 
     public override string Name => ToolName;
@@ -83,7 +91,17 @@ public sealed class ExecuteCodeTool : AIFunction
     /// <summary>The description the police picks, read at each look.</summary>
     public static string DescribeTool(bool police) => police ? DescriptionPoliced : DescriptionUnpoliced;
 
-    public override string Description => DescribeTool(_effective().ShellPolice);
+    /// <summary><see cref="DescribeTool(bool)"/> with <paramref name="isolation"/> after it (<see cref="ShellText.IsolatedDescription"/>, empty while isolation is off).</summary>
+    public static string DescribeTool(bool police, string isolation) => DescribeTool(police) + isolation;
+
+    public override string Description
+    {
+        get
+        {
+            var effective = _effective();
+            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective));
+        }
+    }
 
     /// <summary>The languages the model may name right now: the setting's, whose interpreter is found, in <see cref="CodeLanguages.Names"/> order.</summary>
     public IReadOnlyList<string> AvailableLanguages => _interpreters.AvailableLanguages(CodeLanguages.Resolve(_effective())).Select(CodeLanguages.Name).ToList();
@@ -243,13 +261,28 @@ public sealed class ExecuteCodeTool : AIFunction
             return verdict.Error;
         }
 
-        if (Interlocked.Exchange(ref _swept, 1) == 0)
+        // The containment (2026-11-30, the shell sandboxing plan), prepared first: an isolated script goes into the container's own Temp, which
+        // the container can read, before the start; a refusal here leaves no run folder to delete.
+        var containment = ShellContainment.From(effective, request, _files);
+        if (await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            SweepLeftovers(_runsFolder, DateTime.UtcNow);
+            return refused;
+        }
+
+        string runsFolder = RunsFolderFor(containment);
+        bool sweep;
+        lock (_sweptFolders)
+        {
+            sweep = _sweptFolders.Add(runsFolder);
+        }
+
+        if (sweep)
+        {
+            SweepLeftovers(runsFolder, DateTime.UtcNow);
         }
 
         string id = ShellRunner.NewId(_random, IdPrefix);
-        string runFolder = Path.Combine(_runsFolder, id);
+        string runFolder = Path.Combine(runsFolder, id);
         var files = CodeLaunch.Files(language, code);
         try
         {
@@ -271,7 +304,7 @@ public sealed class ExecuteCodeTool : AIFunction
             ProcessSession session;
             try
             {
-                session = _runner.Start(CodeLaunch.For(language, executable, runFolder, files.ScriptName, workingDirectory, firstLine), id);
+                session = _runner.Start(CodeLaunch.For(language, executable, runFolder, files.ScriptName, workingDirectory, firstLine) with { Containment = containment }, id);
             }
             catch (ShellStartException ex)
             {
@@ -289,7 +322,7 @@ public sealed class ExecuteCodeTool : AIFunction
                 catch (OperationCanceledException)
                 {
                     session.Kill();
-                    DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, "canceled after " + ShellText.Elapsed(session.Elapsed), session.Output.TotalChars));
+                    DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
                     throw;
                 }
 
@@ -300,13 +333,13 @@ public sealed class ExecuteCodeTool : AIFunction
                 }
 
                 string header = exited
-                    ? ShellText.ScriptExitHeader(name, session.ExitCode ?? -1, session.Elapsed, firstLine)
-                    : ShellText.ScriptTimedOutHeader(name, timeout, firstLine);
+                    ? ShellText.ScriptEndHeader(session, name, firstLine)
+                    : ShellText.WithLimit(ShellText.Tagged(ShellText.ScriptTimedOutHeader(name, timeout, firstLine), session.Isolated), session.LimitHit);
                 var lines = session.Output.Snapshot(out long dropped);
                 string body = ShellText.Body(lines, dropped);
                 string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, id, body, Spilled) : null;
-                DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, exited ? "exit " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture) + " in " + ShellText.Elapsed(session.Elapsed) : "timed out after " + ShellText.Elapsed(timeout), body.Length));
-                return ShellText.Result(header, lines, maxChars, spill, dropped);
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, exited ? ShellText.EndOutcome(session) : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated), body.Length));
+                return ShellText.Finished(session, ShellText.Result(header, lines, maxChars, spill, dropped));
             }
         }
         finally
@@ -314,6 +347,14 @@ public sealed class ExecuteCodeTool : AIFunction
             TryDelete(runFolder);
         }
     }
+
+    /// <summary>
+    /// Where this run's folder goes (2026-11-30, the shell sandboxing plan's §4): an injected folder (the tests') always; under an AppContainer the
+    /// container's own <c>Temp</c>, which it can read and write; otherwise the temp folder's <see cref="RunsFolderName"/>, as before (a Mac's
+    /// Seatbelt profile allows <c>$TMPDIR</c>, so it stays).
+    /// </summary>
+    internal string RunsFolderFor(ShellContainment containment) =>
+        !_runsGiven && containment.Prepared is { } prepared ? Path.Combine(prepared.TempFolder, RunsFolderName) : _runsFolder;
 
     /// <summary>
     /// The run folders a crash, or a child still holding a file, left under <paramref name="runsFolder"/> (2026-10-12, the shell

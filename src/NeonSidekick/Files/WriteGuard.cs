@@ -85,6 +85,15 @@ public static class WriteGuard
     /// <summary>The facts in force, or null when unset.</summary>
     public static WriteGuardFacts? Facts => s_facts;
 
+    /// <summary>
+    /// The app's home from the process's facts (2026-11-30, the shell sandboxing plan's §5), as <see cref="HoldsAppFolders"/> reads them; null
+    /// with no facts set or no home. Shell isolation snapshots it into its containment: never an environment read.
+    /// </summary>
+    internal static string? HomeFolder() => s_facts?.Home();
+
+    /// <summary>A package's install folder from the process's facts (2026-11-30, the shell sandboxing plan); null for none.</summary>
+    internal static string? InstallFolder() => s_facts?.InstallFolder?.Invoke();
+
     /// <summary>Sets the facts (startup), returning what puts the previous ones back (the tests' scope; the app never restores).</summary>
     public static IDisposable Configure(WriteGuardFacts? facts)
     {

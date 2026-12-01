@@ -1,0 +1,379 @@
+using NeonSidekick.Files;
+using NeonSidekick.Settings;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>Which isolation backend a containment wants (2026-11-30, the shell sandboxing plan), set by <see cref="ShellContainment.From"/> per system.</summary>
+public enum ShellBackend
+{
+    /// <summary>No isolation.</summary>
+    None,
+
+    /// <summary>Windows: an AppContainer per profile, prepared (granted) before the start.</summary>
+    AppContainer,
+
+    /// <summary>macOS: <c>sandbox-exec</c> with a Seatbelt profile, a pure wrap inside <see cref="GroupChild.Start"/>; nothing prepared.</summary>
+    Seatbelt,
+}
+
+/// <summary>What a volume is, for isolation's judgments (2026-11-30): on the network, keeping no permissions (FAT32/exFAT), or missing (an unplugged drive).</summary>
+public sealed record ShellVolume(bool Remote, bool NoPersistentAcls, bool Missing)
+{
+    /// <summary>An ordinary local volume that keeps permissions.</summary>
+    public static readonly ShellVolume Local = new(false, false, false);
+}
+
+/// <summary>
+/// The facts <see cref="ShellContainment.From"/> reads past the settings (2026-11-30, the shell sandboxing plan): the system's backends, a
+/// file-exists seam (<c>/usr/bin/sandbox-exec</c>), the job limits, whether the app runs in a job, the user folder, the app's home and install
+/// folder (<see cref="WriteGuard"/>'s facts, never an environment read) and a volume's kind. <see cref="Here"/> reads this machine; tests build
+/// their own, so every judgment stays data.
+/// </summary>
+public sealed record ShellHost(
+    ShellBackends Backends,
+    bool Windows,
+    Func<string, bool> FileExists,
+    Func<bool, ShellJobLimits> Limits,
+    string UserFolder,
+    Func<string?> AppHome,
+    Func<string?> InstallFolder,
+    Func<string, ShellVolume> Volume,
+    Func<string, string?>? Variable = null)
+{
+    /// <summary>Where a Mac's Seatbelt wrapper lives.</summary>
+    public const string SandboxExec = "/usr/bin/sandbox-exec";
+
+    /// <summary>This machine; <c>Program</c> hands it the one environment reader (<see cref="Variable"/>, <c>DOCKER_HOST</c> on a Mac) at start.</summary>
+    public static ShellHost Here { get; internal set; } = new(
+        ShellBackends.Here,
+        OperatingSystem.IsWindows(),
+        File.Exists,
+        ui => ShellJobLimits.Here with { UiLimits = ui && !EmbeddedLlm.ChildJob.AppInJob },
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        WriteGuard.HomeFolder,
+        WriteGuard.InstallFolder,
+        folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.VolumeOf(folder) : ShellVolume.Local);
+}
+
+/// <summary>
+/// The police snapshot the descendant watch judges with (2026-11-30, the shell sandboxing plan's §2), taken at launch on the caller's thread so
+/// the watch's thread never calls back into settings or <see cref="WorkingDirectory"/>: the forbidden list and the three guards as
+/// <see cref="ShellPoliceChecks.Judge"/> gets them (a null guard skips its family), and the trusted files' guard with the command's folder as
+/// its base, read for the app's home and the install folder alone.
+/// </summary>
+public sealed record ShellWatchPolice(
+    IReadOnlyList<string> Forbidden,
+    DatabaseGuard? Databases,
+    ServerDatabaseGuard? Servers,
+    AdminGuard? Admin,
+    TrustedFilesPolice.Guard? Trusted);
+
+/// <summary>
+/// What isolation wants for one launch (2026-11-30, the shell sandboxing plan's Tier 2): the network mode, the working folder (the command's
+/// folder's root: the grant is the whole working directory), the read folders, the profile folder the record and the container's id live in,
+/// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted.
+/// </summary>
+public sealed record ShellIsolationWant(
+    IsolationNetwork Network,
+    string WorkingFolder,
+    IReadOnlyList<string> ReadFolders,
+    string? ProfileFolder,
+    string? AppHome,
+    string UserFolder,
+    string? Refusal,
+    bool NoPersistentAcls = false,
+    IReadOnlyList<string>? DockerSockets = null);
+
+/// <summary>
+/// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
+/// descendant watch's police (<see cref="Watch"/>, Windows, while <i>Shell police watch</i> and <i>Shell police</i> are on), isolation
+/// (<see cref="Isolation"/>, while <i>Shell isolation</i> is on) and the request for the log lines. Built by the pure <see cref="From"/> at each
+/// start site on its own thread; <see cref="Prepared"/> is set by <c>ShellContainer.PrepareAsync</c> for an AppContainer, never inside
+/// <see cref="ShellRunner.Start"/>, which only reads it. A launch with none (tests, old call shapes) runs as before.
+/// </summary>
+public sealed record ShellContainment
+{
+    /// <summary>The job's caps; null off Windows.</summary>
+    public ShellJobLimits? Limits { get; init; }
+
+    /// <summary>The watch's police; null while the watch is off.</summary>
+    public ShellWatchPolice? Watch { get; init; }
+
+    /// <summary>What isolation wants; null while it is off.</summary>
+    public ShellIsolationWant? Isolation { get; init; }
+
+    /// <summary>The command as the police saw it, for the watch's log lines.</summary>
+    public CommandRequest? Request { get; init; }
+
+    /// <summary>Which backend isolation uses here; <see cref="ShellBackend.None"/> while it is off or unavailable.</summary>
+    public ShellBackend Backend { get; init; }
+
+    /// <summary>Why isolation is wanted but can't be had here (no backend, no <c>sandbox-exec</c>, no profile folder, no app home): the start is refused, logged with this.</summary>
+    public string? Unavailable { get; init; }
+
+    /// <summary>The AppContainer's prepared result, set by <c>ShellContainer.PrepareAsync</c>; null until then and for every other backend.</summary>
+    public ShellPrepared? Prepared { get; set; }
+
+    /// <summary>Whether isolation is wanted for this launch.</summary>
+    public bool Isolated => Isolation is not null || Unavailable is not null;
+
+    /// <summary>
+    /// The containment <paramref name="effective"/> asks for a command run from <paramref name="files"/>'s root (pure but for the host's facts):
+    /// on Windows the job limits always, the watch while it and the police are on, and isolation while it is on, each judged here so a refusal
+    /// is data before anything starts.
+    /// </summary>
+    public static ShellContainment From(AppSettingsData effective, CommandRequest? request, WorkingDirectory files, ShellHost? host = null)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(files);
+        host ??= ShellHost.Here;
+        bool isolation = effective.ShellIsolation;
+        string root = files.Root;
+        ShellWatchPolice? watch = null;
+        if (host.Backends.HasFlag(ShellBackends.Watch) && effective.ShellPoliceWatch && effective.ShellPolice)
+        {
+            watch = new ShellWatchPolice(
+                [.. effective.ShellPoliceForbiddenStrings],
+                files.Databases?.Invoke(),
+                files.ServerDatabases?.Invoke(),
+                files.AdminFamilies?.Invoke(),
+                host.AppHome() is { } home ? new TrustedFilesPolice.Guard(home, root, host.InstallFolder(), root) : null);
+        }
+
+        var containment = new ShellContainment
+        {
+            Limits = host.Windows ? host.Limits(isolation) : null,
+            Watch = watch,
+            Request = request,
+        };
+        if (!isolation)
+        {
+            return containment;
+        }
+
+        if (Unavailability(host) is { } missing)
+        {
+            return containment with { Unavailable = missing };
+        }
+
+        string? profile = files.ProfileDirectory?.Invoke();
+        string? appHome = host.AppHome();
+        if (string.IsNullOrEmpty(appHome))
+        {
+            return containment with { Unavailable = "the app's home isn't known" };
+        }
+
+        if (host.Windows && string.IsNullOrEmpty(profile))
+        {
+            return containment with { Unavailable = "no profile folder for the container" };
+        }
+
+        var volume = host.Volume(root);
+        string? refusal = JudgeFolder(root, host, volume);
+        var want = new ShellIsolationWant(
+            IsolationNetworks.Resolve(effective),
+            root,
+            host.Windows ? [.. effective.ShellIsolationReadFolders] : [],
+            profile,
+            appHome,
+            host.UserFolder,
+            refusal,
+            NoPersistentAcls: host.Windows && volume.NoPersistentAcls,
+            DockerSockets: host.Windows ? null : DockerSocketsOf(effective, host));
+        return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
+    }
+
+    /// <summary>
+    /// The Docker sockets a Mac's profile refuses by path (2026-11-30, §5): the usual <c>/var/run/docker.sock</c>, Docker Desktop's under your user
+    /// folder, <i>Docker engine pipe</i> and <c>DOCKER_HOST</c> when they name a <c>unix://</c> path or a path. Pure over the host.
+    /// </summary>
+    internal static IReadOnlyList<string> DockerSocketsOf(AppSettingsData effective, ShellHost host)
+    {
+        var sockets = new List<string> { "/var/run/docker.sock" };
+        if (host.UserFolder.Length > 0)
+        {
+            sockets.Add(Path.Combine(host.UserFolder, ".docker", "run", "docker.sock"));
+        }
+
+        foreach (string? named in new[] { effective.DockerEnginePipe, host.Variable?.Invoke("DOCKER_HOST") })
+        {
+            string value = (named ?? "").Trim();
+            if (value.StartsWith("unix://", StringComparison.OrdinalIgnoreCase))
+            {
+                value = value["unix://".Length..];
+            }
+
+            if (value.StartsWith('/') && !sockets.Contains(value, StringComparer.Ordinal))
+            {
+                sockets.Add(value);
+            }
+        }
+
+        return sockets;
+    }
+
+    /// <summary>
+    /// Whether isolation could run here at all (2026-11-30, the fourth gap review): a backend on this system, and on a Mac <c>sandbox-exec</c>
+    /// present. Read by <c>ShellOffered</c>, so isolation on with no backend withholds the shell tools rather than offering tools that refuse
+    /// every call. True while isolation is off.
+    /// </summary>
+    public static bool Available(AppSettingsData effective, ShellHost? host = null)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return !effective.ShellIsolation || Unavailability(host ?? ShellHost.Here) is null;
+    }
+
+    /// <summary>Why this system has no isolation backend (none at all, or a Mac without <c>sandbox-exec</c>), else null. Pure over the host.</summary>
+    internal static string? Unavailability(ShellHost host)
+    {
+        if (!host.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            return "no isolation backend on this system";
+        }
+
+        return !host.Windows && !host.FileExists(ShellHost.SandboxExec) ? ShellHost.SandboxExec + " not found" : null;
+    }
+
+    /// <summary>
+    /// The refusal for granting <paramref name="folder"/> to an isolated command, or null when it may be (2026-11-30, the shell sandboxing plan's
+    /// §4, both systems): on the network; a drive's root; the user folder itself; a folder holding the app's home or install folder; a
+    /// credential folder or one holding one; inside the app's home anywhere but a profile's <c>files</c> folder; inside the install folder.
+    /// Pure but for the host's facts. <c>/cwd</c>'s notice asks it too (<see cref="FolderReason"/>).
+    /// </summary>
+    public static string? JudgeFolder(string folder, ShellHost host, ShellVolume? volume = null)
+    {
+        string? reason = FolderReason(folder, host, volume);
+        return reason switch
+        {
+            null => null,
+            ShellText.FolderNetwork => ShellText.IsolationNetworkFolder,
+            _ => ShellText.IsolationFolderTooBroad(reason),
+        };
+    }
+
+    /// <summary><see cref="JudgeFolder"/>'s reason alone (one of <see cref="ShellText"/>'s <c>Folder…</c> words), or null.</summary>
+    public static string? FolderReason(string folder, ShellHost host, ShellVolume? volume = null)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(host);
+        string full = Trim(Path.GetFullPath(folder));
+        if (full.StartsWith(@"\\", StringComparison.Ordinal) || (volume ?? host.Volume(full)).Remote)
+        {
+            return ShellText.FolderNetwork;
+        }
+
+        if (Path.GetPathRoot(full) is { } driveRoot && SameFolder(Trim(driveRoot), full))
+        {
+            return ShellText.FolderDriveRoot;
+        }
+
+        if (host.UserFolder.Length > 0 && SameFolder(Trim(host.UserFolder), full))
+        {
+            return ShellText.FolderUserFolder;
+        }
+
+        string? home = host.AppHome();
+        string? install = host.InstallFolder();
+        if (Holds(full, home) || Holds(full, install))
+        {
+            return ShellText.FolderHoldsApp;
+        }
+
+        if (host.UserFolder.Length > 0 && CredentialFolders.Under(host.UserFolder, host.Windows).Any(credential => Holds(full, credential) || Inside(credential, full)))
+        {
+            return ShellText.FolderCredential;
+        }
+
+        if (!string.IsNullOrEmpty(install) && Inside(install, full))
+        {
+            return ShellText.FolderAppFiles;
+        }
+
+        return !string.IsNullOrEmpty(home) && Inside(home, full) && !InProfileFiles(home, full) ? ShellText.FolderAppFiles : null;
+    }
+
+    /// <summary>
+    /// The read-folders editor's refusal for <paramref name="folder"/> (2026-11-30, the shell sandboxing plan), or null to add it: not an existing
+    /// absolute folder; already readable (under Windows' own folders or Program Files, or on a drive that keeps no permissions); and every
+    /// working-folder reason (the network, a drive's root, the user folder, the app's files, a credential folder). A folder whose permissions this
+    /// user can't change is refused at the first isolated start instead (<see cref="ShellText.IsolationGrantFailed"/>). Pure but for the host's facts.
+    /// </summary>
+    public static string? ReadFolderReason(string folder, ShellHost host, IReadOnlyList<string> systemFolders, Func<string, bool> isFolder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(systemFolders);
+        ArgumentNullException.ThrowIfNull(isFolder);
+        if (!Path.IsPathFullyQualified(folder) || !isFolder(folder))
+        {
+            return ShellText.ReadFolderNotAFolder;
+        }
+
+        string full = Trim(Path.GetFullPath(folder));
+        if (systemFolders.Any(system => system.Length > 0 && Inside(system, full)))
+        {
+            return ShellText.ReadFolderAlreadyReadable;
+        }
+
+        var volume = host.Volume(full);
+        return volume.NoPersistentAcls && !volume.Remote ? ShellText.ReadFolderAlreadyReadable : FolderReason(full, host, volume);
+    }
+
+    /// <summary>Whether <paramref name="full"/> is a profile's <c>files</c> folder or under one: <c>&lt;home&gt;/profiles/&lt;name&gt;/files/…</c>.</summary>
+    internal static bool InProfileFiles(string home, string full)
+    {
+        string relative = Path.GetRelativePath(Trim(home), full);
+        var parts = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return parts.Length >= 3 && string.Equals(parts[0], "profiles", comparison) && string.Equals(parts[2], "files", comparison);
+    }
+
+    /// <summary>Whether <paramref name="folder"/> is <paramref name="target"/> or above it.</summary>
+    private static bool Holds(string folder, string? target) => !string.IsNullOrEmpty(target) && Inside(folder, Trim(Path.GetFullPath(target)));
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="folder"/> or under it.</summary>
+    private static bool Inside(string folder, string path) => WorkingDirectory.IsInside(Trim(Path.GetFullPath(folder)), path);
+
+    private static bool SameFolder(string a, string b) => string.Equals(a, b, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
+    private static string Trim(string path) => path.Length > 3 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
+
+    /// <summary>
+    /// The refusal for running <paramref name="executable"/> isolated on Windows (2026-11-30, the shell sandboxing plan's §4), or null: a Store
+    /// app's execution alias (under a <c>WindowsApps</c> folder) can't be granted; a program outside Windows' own folders and Program Files
+    /// (which grant <c>ALL APPLICATION PACKAGES</c> read), the working folder and every read folder is refused naming its folder, rather than
+    /// failing as a bare access-denied start. Pure.
+    /// </summary>
+    public static string? ProgramRefusal(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders)
+    {
+        ArgumentNullException.ThrowIfNull(executable);
+        ArgumentNullException.ThrowIfNull(want);
+        ArgumentNullException.ThrowIfNull(systemFolders);
+        string full = Path.GetFullPath(executable);
+        string? folder = Path.GetDirectoryName(full);
+        if (folder is null)
+        {
+            return null;
+        }
+
+        if (full.Split(Path.DirectorySeparatorChar).Any(part => string.Equals(part, "WindowsApps", StringComparison.OrdinalIgnoreCase)))
+        {
+            return ShellText.IsolationStoreApp(Path.GetFileNameWithoutExtension(full));
+        }
+
+        bool reachable = systemFolders.Concat([want.WorkingFolder]).Concat(want.ReadFolders)
+            .Any(allowed => !string.IsNullOrEmpty(allowed) && WorkingDirectory.IsInside(Trim(Path.GetFullPath(allowed)), full));
+        return reachable ? null : ShellText.IsolationNeedsFolder(folder);
+    }
+
+    /// <summary>The folders every AppContainer may read and run from: Windows' own folder and Program Files (both views).</summary>
+    public static IReadOnlyList<string> SystemFolders() =>
+    [
+        .. new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        }.Where(folder => folder.Length > 0),
+    ];
+}

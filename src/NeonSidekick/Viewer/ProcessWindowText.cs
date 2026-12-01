@@ -34,21 +34,22 @@ public static class ProcessWindowText
     /// <summary>The title's tail while the user has scrolled away from the newest line, as the log window's. Pinned.</summary>
     public const string PausedTail = " (paused: Ctrl+E follows)";
 
-    /// <summary>A process's state in a few words: <c>running</c>, <c>exited 0</c>, <c>stopped by you</c> or <c>killed</c>. Pinned.</summary>
+    /// <summary>
+    /// A process's state in a few words: <c>running</c>, <c>exited 0</c>, <c>stopped by you</c>, <c>stopped by the police</c> (2026-11-30, the
+    /// descendant watch, read before the exit code: it ends the job, never the session's kill) or <c>killed</c>; a limit's tail
+    /// (<c>exited 0, hit the memory limit</c>) and the isolated tag when they apply. Pinned.
+    /// </summary>
     public static string State(ProcessSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (!session.HasExited)
-        {
-            return "running";
-        }
-
-        if (session.StoppedByUser)
-        {
-            return "stopped by you";
-        }
-
-        return session.Killed ? "killed" : "exited " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture);
+        string state = !session.HasExited
+            ? "running"
+            : session.StoppedByUser
+                ? "stopped by you"
+                : session.StoppedBy == ShellStop.Watch
+                    ? ShellText.StoppedByPoliceWords
+                    : session.Killed ? "killed" : "exited " + (session.ExitCode ?? -1).ToString(CultureInfo.InvariantCulture);
+        return ShellText.Tagged(state + ShellText.LimitTail(session.LimitHit), session.Isolated);
     }
 
     /// <summary>

@@ -242,7 +242,13 @@ public static partial class ShellText
     public static string ModelState(ProcessSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return !session.HasExited ? "running" : session.StoppedByUser ? StoppedByUserWords : "exit " + N(session.ExitCode ?? -1);
+        // The watch's stop before the exit code (2026-11-30): it ends the job with exit code 1, never the session's Kill, so it would read as an ordinary exit.
+        string state = !session.HasExited
+            ? "running"
+            : session.StoppedByUser
+                ? StoppedByUserWords
+                : session.StoppedBy == ShellStop.Watch ? StoppedByPoliceWords : "exit " + N(session.ExitCode ?? -1);
+        return Tagged(state + LimitTail(session.LimitHit), session.Isolated);
     }
 
     /// <summary>
@@ -268,9 +274,11 @@ public static partial class ShellText
             ? $"running for {Elapsed(session.Elapsed)}"
             : session.StoppedByUser
                 ? $"{StoppedByUserWords} after {Elapsed(session.Elapsed)}"
-                : $"exited {N(session.ExitCode ?? -1)} after {Elapsed(session.Elapsed)}";
+                : session.StoppedBy == ShellStop.Watch
+                    ? $"{StoppedByPoliceWords} after {Elapsed(session.Elapsed)}"
+                    : $"exited {N(session.ExitCode ?? -1)} after {Elapsed(session.Elapsed)}";
         string fresh = newLines == 0 ? "no new output" : $"{Count(newLines)} new {(newLines == 1 ? "line" : "lines")}";
-        return $"{session.Id} {state} ({session.Kind}): {session.Label} — {fresh}";
+        return $"{session.Id} {Tagged(state + LimitTail(session.LimitHit), session.Isolated)} ({session.Kind}): {session.Label} — {fresh}";
     }
 
     /// <summary><c>proc_… running for 3.2 s, 'listening' seen (cmd): … — 5 new lines</c>: <c>wait</c>'s <c>until</c> found its text (2026-10-12). Pinned.</summary>
@@ -323,8 +331,13 @@ public static partial class ShellText
     /// The transcript's alert when a notified process exits: <c>proc_3f2a1b exited 0 after 34.2 s: npm test</c>; <c>… was stopped by you
     /// after …</c> when the user stopped it from <c>/process</c>'s window (2026-10-05). Pinned.
     /// </summary>
-    public static string AlertLine(ProcessAlert alert) =>
-        $"{alert.Id} {(alert.ByUser ? "was stopped by you" : alert.Killed ? "was killed" : "exited " + N(alert.ExitCode))} after {Elapsed(alert.Elapsed)}: {alert.Label}";
+    public static string AlertLine(ProcessAlert alert)
+    {
+        string how = alert.ByUser
+            ? "was stopped by you"
+            : alert.StoppedBy == ShellStop.Watch ? "was " + StoppedByPoliceWords : alert.Killed ? "was killed" : "exited " + N(alert.ExitCode);
+        return Tagged($"{alert.Id} {how}{LimitTail(alert.LimitHit)} after {Elapsed(alert.Elapsed)}: {alert.Label}", alert.Isolated);
+    }
 
     /// <summary>The model's words for a process the user stopped (2026-10-05, <see cref="PollHeader"/>). Pinned.</summary>
     public const string StoppedByUserWords = "stopped by the user";
@@ -803,6 +816,9 @@ public static partial class ShellText
 
     /// <summary><see cref="CouldNotStart"/>'s detail for a raw argument string on a Mac (2026-10-12, <see cref="GroupChild"/>): only cmd.exe's launch has one. Pinned.</summary>
     public const string RawArgumentsAreCmds = "a raw argument string is cmd's";
+
+    /// <summary><see cref="CouldNotStart"/>'s reason when an isolated Mac launch's program isn't there (2026-11-30), checked before the sandbox wrap. Pinned.</summary>
+    public const string ProgramNotFound = "no such file";
 
     /// <summary><see cref="GroupNotRecorded"/>'s reason when this process's own start time cannot be read (later on 2026-10-19, out of <see cref="ShellRecords.Write"/>). Pinned.</summary>
     public const string OwnStartUnreadable = "this process's start time could not be read";

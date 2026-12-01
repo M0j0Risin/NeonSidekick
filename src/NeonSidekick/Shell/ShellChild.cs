@@ -31,6 +31,12 @@ internal abstract class ShellChild : IDisposable
     /// <summary>Whether it has exited but what it left can still be killed: a Mac's kept group leader (<see cref="GroupChild"/>), or a Windows job that still holds a child (<see cref="ProcessChild"/>).</summary>
     public virtual bool HoldsLeftovers => false;
 
+    /// <summary>The descendant watch's stop of it (2026-11-30, the shell sandboxing plan's §2): what tripped it, null when it wasn't stopped. Windows.</summary>
+    public virtual WatchHit? WatchStop => null;
+
+    /// <summary>Which of the job's caps it reached (§1), null for none; a limit doesn't stop it. Windows.</summary>
+    public virtual ShellLimitHit? LimitHit => null;
+
     public abstract Task WaitForExitAsync();
 
     public abstract bool WaitForExit(int milliseconds);
@@ -56,16 +62,23 @@ internal sealed class ProcessChild : ShellChild
     private readonly StreamReader? _error;
     private nint _job;
     private readonly bool _keepUntilExit;
+    private WatchHit? _watchStop;
+    private ShellLimitHit? _limitHit;
 
     /// <summary>
     /// A child <c>Process.Start</c> started with its streams redirected, put in a kill-on-close job of its own now. With
     /// <paramref name="keepUntilExit"/> (a foreground command, 2026-10-22, the fix plan's D9) the dispose hands the job to
-    /// <see cref="EmbeddedLlm.ChildJob.KeepUntilExit"/> rather than closing it: its leftovers live on until the app ends.
+    /// <see cref="EmbeddedLlm.ChildJob.KeepUntilExit"/> rather than closing it: its leftovers live on until the app ends. With
+    /// <paramref name="containment"/> (2026-11-30, the shell sandboxing plan) the job gets its caps and joins the watch late, so the first
+    /// grandchildren may be missed; never under isolation or elevated, which refuse this fallback.
     /// </summary>
-    public ProcessChild(Process process, bool keepUntilExit)
+    public ProcessChild(Process process, bool keepUntilExit, ShellContainment? containment = null, string? id = null)
     {
         _process = process ?? throw new ArgumentNullException(nameof(process));
-        _job = EmbeddedLlm.ChildJob.CreateOwn(process, killOnClose: true);
+        Func<nint, string?>? join = containment is null || !OperatingSystem.IsWindows()
+            ? null
+            : job => ShellWatch.JoinHere(job, containment, id ?? "");
+        _job = EmbeddedLlm.ChildJob.CreateOwn(process, killOnClose: true, containment?.Limits, join);
         _keepUntilExit = keepUntilExit;
     }
 
@@ -108,6 +121,12 @@ internal sealed class ProcessChild : ShellChild
     // command's server holding its output outlived the timeout and Esc untracked, while a Mac's GroupChild killed it).
     public override bool HoldsLeftovers => EmbeddedLlm.ChildJob.HoldsProcesses(_job);
 
+    // Read off the watch's entry while the job is ours, and kept after the dispose closes or keeps it (a disposed session outlives its job and
+    // an open Process window may still title it). A limit message landing after the dispose is logged and kept on the entry, never here.
+    public override WatchHit? WatchStop => _job != 0 ? ShellWatch.Of(_job).Hit : _watchStop;
+
+    public override ShellLimitHit? LimitHit => _job != 0 ? ShellWatch.Of(_job).Limit : _limitHit;
+
     public override Task WaitForExitAsync() => _process.WaitForExitAsync(CancellationToken.None);
 
     public override bool WaitForExit(int milliseconds) => _process.WaitForExit(milliseconds);
@@ -142,6 +161,11 @@ internal sealed class ProcessChild : ShellChild
         _output?.Dispose();
         _error?.Dispose();
         _process.Dispose();
+        if (_job != 0)
+        {
+            (_watchStop, _limitHit) = ShellWatch.Of(_job);
+        }
+
         if (_keepUntilExit)
         {
             EmbeddedLlm.ChildJob.KeepUntilExit(_job);

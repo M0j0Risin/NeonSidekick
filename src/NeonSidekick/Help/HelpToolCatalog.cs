@@ -121,10 +121,10 @@ internal static class HelpToolCatalog
         T(VideoControlTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Controls the video file playing: play, pause, seek, volume, mute, its status, or close the player.", headless: false),
         // Shell
         T(RunCommandTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a command line in a shell on the user's computer and gives back its exit code and output.",
-            setup: "each line passes *Shell command policy* (ask, allowed list or yolo) and the shell police (*Shell police*)"),
+            setup: "each line passes *Shell command policy* (ask, allowed list or yolo) and the shell police (*Shell police*), and runs isolated while *Shell isolation* is on"),
         T(ProcessTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Lists, polls, reads, feeds or ends the background processes `run_command` started."),
         T(ExecuteCodeTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a script in a fresh process in the working directory and gives back what it printed.",
-            setup: "needs an interpreter for one of the languages *Shell code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code"),
+            setup: "needs an interpreter for one of the languages *Shell code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code; runs isolated while *Shell isolation* is on"),
         // Obsidian
         T(VaultSearchTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Searches the user's Obsidian vault for a text, by line and by note name.", setup: "needs a vault in *Obsidian vault*"),
         T(VaultListTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Lists the vault's notes by folder, tag or property.", setup: "needs a vault in *Obsidian vault*"),

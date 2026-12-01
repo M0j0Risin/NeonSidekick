@@ -1,4 +1,5 @@
 using NeonSidekick.Settings;
+using NeonSidekick.Shell;
 
 namespace NeonSidekick.Tests;
 
@@ -71,7 +72,9 @@ public class EnvironmentOverridesTests
             (EnvironmentOverrides.YouTubeApiKeyVariable, " AIza-yt-env "),
             (EnvironmentOverrides.AdvisorsVariable, " on "),
             (EnvironmentOverrides.BraveApiKeyVariable, " BSA-env "),
-            (EnvironmentOverrides.PrivateVariable, " Yes "));   // 2026-11-25, the private-conversations plan
+            (EnvironmentOverrides.PrivateVariable, " Yes "),   // 2026-11-25, the private-conversations plan
+            (EnvironmentOverrides.ShellIsolationVariable, "on"),   // 2026-11-30, the shell sandboxing plan: read only where a backend exists
+            (EnvironmentOverrides.ShellWatchVariable, "on"));
 
         var e = env.ApplyTo(new AppSettingsData());
 
@@ -113,7 +116,35 @@ public class EnvironmentOverridesTests
         Assert.Equal("BSA-env", e.WebMetasearchBraveApiKey);   // trimmed (2026-11-07)
         Assert.True(e.Advisors);   // a switch word (2026-10-10)
         Assert.True(e.PrivateAtStart);   // a switch word (2026-11-25)
-        Assert.Equal(EnvironmentOverrides.AllVariables.Length - 2, env.ActiveVariables().Count);   // everything but HOME and PROFILE
+        bool watchHere = Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Watch);
+        bool isolationHere = Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Isolation);
+        Assert.Equal(watchHere, e.ShellPoliceWatch);
+        Assert.Equal(isolationHere, e.ShellIsolation);
+        // Everything but HOME and PROFILE, less the shell switches this machine has no backend for (2026-11-30).
+        Assert.Equal(EnvironmentOverrides.AllVariables.Length - 2 - (watchHere ? 0 : 1) - (isolationHere ? 0 : 1), env.ActiveVariables().Count);
+    }
+
+    /// <summary>A Mac (2026-11-30): the watch's switch is never read or listed there, isolation's is; a system with neither reads neither.</summary>
+    [Fact]
+    public void TheShellSwitches_FollowTheBackends()
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [EnvironmentOverrides.ShellIsolationVariable] = "on",
+            [EnvironmentOverrides.ShellWatchVariable] = "on",
+        };
+        var mac = new EnvironmentOverrides(name => values.GetValueOrDefault(name)) { Backends = Shell.ShellBackends.Isolation };
+        Assert.Null(mac.ShellWatch);
+        Assert.True(mac.ShellIsolation);
+        Assert.Equal([EnvironmentOverrides.ShellIsolationVariable], mac.ActiveVariables());
+        Assert.False(mac.ApplyTo(new AppSettingsData()).ShellPoliceWatch);
+
+        var none = new EnvironmentOverrides(name => values.GetValueOrDefault(name)) { Backends = Shell.ShellBackends.None };
+        Assert.Empty(none.ActiveVariables());
+        Assert.False(none.ApplyTo(new AppSettingsData()).ShellIsolation);
+
+        var windows = new EnvironmentOverrides(name => values.GetValueOrDefault(name)) { Backends = Shell.ShellBackends.Watch | Shell.ShellBackends.Isolation };
+        Assert.Equal(2, windows.ActiveVariables().Count);
     }
 
     [Theory]

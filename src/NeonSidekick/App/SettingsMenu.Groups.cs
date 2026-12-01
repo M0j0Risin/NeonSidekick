@@ -17,6 +17,6 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(menus);
         ArgumentNullException.ThrowIfNull(saved);
-        return ChangedBadge(menus.Sum(m => ToolsTabFields[m].Count(f => IsChanged(f, saved, _settings.ProfileDirectory))));
+        return ChangedBadge(menus.Sum(m => ToolsText.ShownFields(m).Count(f => IsChanged(f, saved, _settings.ProfileDirectory))));
     }
 }

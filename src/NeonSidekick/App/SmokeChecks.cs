@@ -252,6 +252,11 @@ public static partial class SmokeChecks
         results.Add(ProbeTarUnpack());
         results.Add(ProbeMetal());
         results.Add(ProbeRecords());
+        // The shell sandboxing plan (2026-11-30): the job's caps, the descendant watch, the AppContainer, and a Mac's Seatbelt.
+        results.Add(ProbeShellJobLimits());
+        results.Add(ProbeShellWatch());
+        results.Add(ProbeShellAppContainer());
+        results.Add(ProbeShellSeatbelt());
         return results;
     }
 

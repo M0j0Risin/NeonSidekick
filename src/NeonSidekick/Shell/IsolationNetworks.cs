@@ -1,0 +1,87 @@
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Settings;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>What an isolated command may reach on the network (2026-11-30, the shell sandboxing plan); loopback is always closed.</summary>
+public enum IsolationNetwork
+{
+    /// <summary>No network at all.</summary>
+    None,
+
+    /// <summary>The internet, not the local network (Windows' <c>internetClient</c>).</summary>
+    Internet,
+
+    /// <summary>The local network, not the internet (Windows' <c>privateNetworkClientServer</c>: client and server).</summary>
+    Lan,
+
+    /// <summary>Both.</summary>
+    Both,
+}
+
+/// <summary>
+/// <see cref="AppSettingsData.ShellIsolationNetwork"/>'s words (2026-11-30, the shell sandboxing plan): parsed by a pure
+/// <see cref="TryParse"/>, an unknown word warning and reading <c>none</c>, the closed choice, as an unknown <i>Shell command policy</i> reads
+/// <c>off</c> (<see cref="CommandPolicy.Resolve"/>).
+/// </summary>
+public static class IsolationNetworks
+{
+    /// <summary>The default: the internet but not the local network.</summary>
+    public const string Default = "internet";
+
+    /// <summary>The words, in the picker's order.</summary>
+    public static readonly IReadOnlyList<string> Names = ["none", "internet", "lan", "both"];
+
+    /// <summary>The mode <paramref name="name"/> names (any case, trimmed); false for anything else. Pure.</summary>
+    public static bool TryParse(string? name, out IsolationNetwork mode)
+    {
+        switch (name?.Trim().ToLowerInvariant())
+        {
+            case "none": mode = IsolationNetwork.None; return true;
+            case "internet": mode = IsolationNetwork.Internet; return true;
+            case "lan": mode = IsolationNetwork.Lan; return true;
+            case "both": mode = IsolationNetwork.Both; return true;
+            default: mode = IsolationNetwork.None; return false;
+        }
+    }
+
+    /// <summary>The word for <paramref name="mode"/>.</summary>
+    public static string Name(IsolationNetwork mode) => mode switch
+    {
+        IsolationNetwork.Internet => "internet",
+        IsolationNetwork.Lan => "lan",
+        IsolationNetwork.Both => "both",
+        _ => "none",
+    };
+
+    /// <summary>The mode in force for <paramref name="effective"/>; an unknown saved word warns and reads <c>none</c>.</summary>
+    public static IsolationNetwork Resolve(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        if (TryParse(effective.ShellIsolationNetwork, out var mode))
+        {
+            return mode;
+        }
+
+        DiagnosticLog.Warn(ShellKinds.Category,
+            $"{nameof(AppSettingsData.ShellIsolationNetwork)}='{effective.ShellIsolationNetwork}' is not one of {string.Join(", ", Names)}. Using none.");
+        return IsolationNetwork.None;
+    }
+
+    /// <summary>The picker's line for <paramref name="name"/> on Windows or a Mac (a Mac can't split the internet from the local network).</summary>
+    public static string Describe(string name, bool windows) => (name, windows) switch
+    {
+        ("none", _) => "no network at all",
+        ("internet", true) => "the internet, not your local network",
+        ("lan", true) => "your local network, not the internet; also lets programs accept connections from it",
+        ("both", true) => "the internet and your local network; also lets programs accept connections from it",
+        (_, false) => "the network, but not this computer's own servers",
+        _ => "",
+    };
+
+    /// <summary>Whether the internet is reachable under <paramref name="mode"/>.</summary>
+    public static bool Internet(IsolationNetwork mode) => mode is IsolationNetwork.Internet or IsolationNetwork.Both;
+
+    /// <summary>Whether the local network is reachable (and listening on it allowed) under <paramref name="mode"/>.</summary>
+    public static bool Lan(IsolationNetwork mode) => mode is IsolationNetwork.Lan or IsolationNetwork.Both;
+}

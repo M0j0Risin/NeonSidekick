@@ -64,6 +64,12 @@ public enum LowerRuleKind
     /// idle line asks, then cancels them all; under a reply it does nothing.
     /// </summary>
     Timers = 14,
+
+    /// <summary>
+    /// An isolated shell start setting up its container, <c>⠋ 🛡️</c> (2026-11-30, the shell sandboxing plan): a first grant on a large folder, or a
+    /// wait on another copy. After the pictures' timer, before the queued count; a double-click does nothing (the command's own Esc cancels it).
+    /// </summary>
+    Isolation = 15,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

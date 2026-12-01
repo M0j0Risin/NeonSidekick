@@ -27,11 +27,24 @@ public sealed class ShellStartException(string message) : Exception(message);
 public sealed class ShellRunner
 {
     private readonly TimeProvider _time;
+    private int _adminDropped;
 
     public ShellRunner(TimeProvider time)
     {
         _time = time ?? throw new ArgumentNullException(nameof(time));
     }
+
+    /// <summary>
+    /// Whether the app's token is elevated (2026-11-30, the shell sandboxing plan's §3): read once from the process's token; tests set their
+    /// own. Elevated, every Windows start drops to a normal-user token at Medium, and the <c>Process.Start</c> fallback is refused.
+    /// </summary>
+    internal Func<bool> Elevated { get; init; } = () => OperatingSystem.IsWindows() && EmbeddedLlm.ShellToken.IsElevated;
+
+    /// <summary>
+    /// Raised once per runner, the first time an elevated app starts a shell under a dropped token, with <see cref="ShellText.AdminDroppedNote"/>:
+    /// the screen and headless queue it (handlers run on the starting thread and must not block). The runner stays settings- and screen-blind.
+    /// </summary>
+    public event Action<string>? AdminDropped;
 
     /// <summary>A fresh id: <paramref name="prefix"/> and six lower hex digits (<c>proc_3f2a1b</c>, <c>run_9c04e1</c>).</summary>
     public static string NewId(Random random, string prefix)
@@ -84,29 +97,156 @@ public sealed class ShellRunner
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(id);
-        ShellChild child = OperatingSystem.IsMacOS() ? GroupChild.Start(launch, tiedToApp) : StartProcess(launch, tiedToApp);
+        CheckContainment(launch);
+        ShellChild child = OperatingSystem.IsMacOS() ? GroupChild.Start(launch, tiedToApp) : StartProcess(launch, id, tiedToApp);
         var session = new ProcessSession(id, launch, child, _time);
         DiagnosticLog.Debug(ShellKinds.Category, $"{id}: started pid {child.Pid.ToString(CultureInfo.InvariantCulture)} ({launch.Kind}) {launch.Label}");
         _ = PumpAndCompleteAsync(session, child);
         return session;
     }
 
-    private static ProcessChild StartProcess(ProcessLaunch launch, bool tiedToApp)
+    /// <summary>
+    /// The refusals a launch's containment makes before anything starts (2026-11-30, the shell sandboxing plan): isolation wanted but not to be
+    /// had here; an AppContainer whose folder was judged refused, or that no start site prepared (a site that forgot <c>PrepareAsync</c> fails
+    /// closed); a program the container can't run (outside the system folders and every read folder, or a Store alias). Each a
+    /// <see cref="ShellStartException"/> with the sentence, so every start site's catch reports it unchanged.
+    /// </summary>
+    internal static void CheckContainment(ProcessLaunch launch)
     {
+        if (launch.Containment is not { } containment)
+        {
+            return;
+        }
+
+        if (containment.Unavailable is { } why)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation unavailable: " + why);
+            throw new ShellStartException(ShellText.IsolationUnavailable);
+        }
+
+        if (containment.Isolation is not { } want)
+        {
+            return;
+        }
+
+        // A folder judged too broad, on the network or holding credentials is refused on both systems.
+        if (want.Refusal is { } refusal)
+        {
+            throw new ShellStartException(refusal);
+        }
+
+        if (containment.Backend != ShellBackend.AppContainer)
+        {
+            return;
+        }
+
+        if (containment.Prepared is null)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation: the container wasn't prepared before the start");
+            throw new ShellStartException(ShellText.IsolationUnavailable);
+        }
+
+        if (ShellContainment.ProgramRefusal(launch.Executable, want, ShellContainment.SystemFolders()) is { } program)
+        {
+            throw new ShellStartException(program);
+        }
+    }
+
+    private ProcessChild StartProcess(ProcessLaunch launch, string id, bool tiedToApp)
+    {
+        var containment = launch.Containment;
+        bool isolated = containment?.Backend == ShellBackend.AppContainer;
+        bool elevated = OperatingSystem.IsWindows() && Elevated();
         if (OperatingSystem.IsWindows() && Path.IsPathFullyQualified(launch.Executable))
         {
-            var environment = new ProcessStartInfo();
-            ChildEnvironment.Apply(environment, launch);
-            var piped = EmbeddedLlm.ChildJob.StartPiped(launch.Executable, WindowsCommandLine(launch), launch.WorkingDirectory, environment.Environment, killOnClose: true, out string error);
-            if (piped is not null)
+            nint token = 0;
+            ContainerStart? container = null;
+            try
             {
-                return new ProcessChild(piped, keepUntilExit: !tiedToApp);
-            }
+                if (elevated)
+                {
+                    (token, string tokenError) = EmbeddedLlm.ShellToken.NormalUser();
+                    if (token == 0)
+                    {
+                        DiagnosticLog.Warn(ShellKinds.Category, "Couldn't drop the admin rights: " + tokenError);
+                        throw new ShellStartException(ShellText.CouldNotDropAdmin(tokenError));
+                    }
+                }
 
-            if (error.Length > 0)
-            {
-                throw new ShellStartException(ShellText.CouldNotStart(Path.GetFileName(launch.Executable), error));
+                var started = launch;
+                if (isolated && containment!.Prepared is { } prepared)
+                {
+                    // TEMP and TMP the container's own (§4), on a copy of the launch's variables, never in their place (execute_code's PYTHONPATH rides there).
+                    var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var (name, value) in launch.Environment ?? new Dictionary<string, string>())
+                    {
+                        variables[name] = value;
+                    }
+
+                    variables["TEMP"] = prepared.TempFolder;
+                    variables["TMP"] = prepared.TempFolder;
+                    started = launch with { Environment = variables };
+                    (container, string containerError) = ContainerStart.For(prepared.Sid, prepared.Network);
+                    if (container is null)
+                    {
+                        DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation: " + containerError);
+                        throw new ShellStartException(ShellText.IsolationUnavailable);
+                    }
+                }
+
+                var environment = new ProcessStartInfo();
+                ChildEnvironment.Apply(environment, started);
+                var options = containment is null && token == 0
+                    ? null
+                    : new EmbeddedLlm.PipedOptions(
+                        containment?.Limits,
+                        RequireJob: isolated,
+                        JoinJob: containment is null ? null : job => ShellWatch.JoinHere(job, containment, id),
+                        Token: token,
+                        SecurityCapabilities: container?.Capabilities ?? 0);
+                var piped = EmbeddedLlm.ChildJob.StartPiped(launch.Executable, WindowsCommandLine(started), launch.WorkingDirectory, environment.Environment, killOnClose: true, options, out string error, out bool uncontained);
+                if (piped is not null)
+                {
+                    if (token != 0 && Interlocked.Exchange(ref _adminDropped, 1) == 0)
+                    {
+                        DiagnosticLog.Info(ShellKinds.Category, ShellText.AdminDroppedNote);
+                        AdminDropped?.Invoke(ShellText.AdminDroppedNote);
+                    }
+
+                    return new ProcessChild(piped, keepUntilExit: !tiedToApp);
+                }
+
+                if (uncontained)
+                {
+                    DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation: " + error);
+                    throw new ShellStartException(ShellText.IsolationUnavailable);
+                }
+
+                if (error.Length > 0)
+                {
+                    throw new ShellStartException(ShellText.CouldNotStart(Path.GetFileName(launch.Executable), error));
+                }
             }
+            finally
+            {
+                container?.Dispose();
+                if (token != 0)
+                {
+                    EmbeddedLlm.ShellToken.Close(token);
+                }
+            }
+        }
+
+        // The Process.Start fallback can't drop the token or start in a container: refused while either is wanted, never run uncontained.
+        if (isolated)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation: the program can't be started in its container (" + launch.Executable + ")");
+            throw new ShellStartException(ShellText.IsolationUnavailable);
+        }
+
+        if (elevated)
+        {
+            throw new ShellStartException(ShellText.CouldNotDropAdmin("the program couldn't be started under the dropped token"));
         }
 
 
@@ -151,7 +291,7 @@ public sealed class ShellRunner
             throw new ShellStartException(ShellText.CouldNotStart(Path.GetFileName(launch.Executable), "no process"));
         }
 
-        return new ProcessChild(process, keepUntilExit: !tiedToApp);
+        return new ProcessChild(process, keepUntilExit: !tiedToApp, containment, id);
     }
 
     /// <summary>The command line <c>Process.Start</c> would give <paramref name="launch"/>: the executable quoted, then its argument list or its raw arguments.</summary>

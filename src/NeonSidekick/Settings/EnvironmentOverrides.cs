@@ -1,6 +1,7 @@
 using System.Globalization;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Llm;
+using NeonSidekick.Shell;
 
 namespace NeonSidekick.Settings;
 
@@ -43,6 +44,8 @@ public sealed class EnvironmentOverrides
     public const string ProfileVariable = Prefix + "PROFILE";
     public const string ShellPoliceVariable = Prefix + "SHELL_POLICE";
     public const string ShellNativeVariable = Prefix + "SHELL_NATIVE";
+    public const string ShellIsolationVariable = Prefix + "SHELL_ISOLATION";
+    public const string ShellWatchVariable = Prefix + "SHELL_WATCH";
     public const string ClaudeCodeExeVariable = Prefix + "CLAUDE_CODE_EXE";
     public const string ClaudeCodePermissionsVariable = Prefix + "CLAUDE_CODE_PERMISSIONS";
     public const string AnthropicApiVariable = Prefix + "ANTHROPIC_API";
@@ -87,7 +90,7 @@ public sealed class EnvironmentOverrides
         AnthropicApiVariable, AnthropicApiKeyVariable, LlmSamplingVariable, HomeAssistantUrlVariable,
         HomeAssistantTokenVariable, EmbeddedBackendVariable, EmbeddedContextVariable, ClaudeCodeServerVariable,
         DockerPipeVariable, OpenAIApiVariable, OpenAIApiKeyVariable, YouTubeApiKeyVariable, AdvisorsVariable,
-        BraveApiKeyVariable, PrivateVariable,
+        BraveApiKeyVariable, PrivateVariable, ShellIsolationVariable, ShellWatchVariable,
     };
 
     /// <summary>
@@ -118,6 +121,8 @@ public sealed class EnvironmentOverrides
         [ShellPoliceVariable] = App.SettingsField.ShellPolice,
         [PrivateVariable] = App.SettingsField.PrivateAtStart,
         [ShellNativeVariable] = App.SettingsField.ShellPreferNative,
+        [ShellIsolationVariable] = App.SettingsField.ShellIsolation,
+        [ShellWatchVariable] = App.SettingsField.ShellPoliceWatch,
         [ObsidianVaultVariable] = App.SettingsField.ObsidianVault,
         [ComfyUrlVariable] = App.SettingsField.ComfyUrl,
         [ClaudeCodeExeVariable] = App.SettingsField.ClaudeCodeExecutable,
@@ -229,6 +234,19 @@ public sealed class EnvironmentOverrides
     /// police's shape): <c>off</c> lets a run's scripted <c>cat</c> or <c>git status</c> go to the shell as written.
     /// </summary>
     public bool? ShellNative => ReadSwitch(ShellNativeVariable);
+
+    /// <summary>
+    /// The shell backends this system has (2026-11-30, the shell sandboxing plan): <see cref="Shell.ShellBackendsExtensions"/>' <c>Here</c> by
+    /// default, a fake in tests. The two switches below read null where their backend is missing, so a Mac never applies or lists the watch's
+    /// and a system with no isolation backend neither of them.
+    /// </summary>
+    public ShellBackends Backends { get; init; } = ShellBackends.Here;
+
+    /// <summary><c>Shell isolation</c> for this launch (headless has no pane), or null when unset, not a switch word, or with no backend here.</summary>
+    public bool? ShellIsolation => Backends.HasFlag(ShellBackends.Isolation) ? ReadSwitch(ShellIsolationVariable) : null;
+
+    /// <summary><c>Shell police watch</c> for this launch, or null when unset, not a switch word, or off Windows (the watch's only backend).</summary>
+    public bool? ShellWatch => Backends.HasFlag(ShellBackends.Watch) ? ReadSwitch(ShellWatchVariable) : null;
 
     /// <summary><c>Advisors</c> for this launch, or null when unset or not a switch word (2026-10-10, the shape of the Claude Code advisor tool's <c>NEONSIDEKICK_CLAUDE_CODE_ADVISOR</c>, retired with the tool later that day): a scripted headless run offers <c>neon_advisor</c> without saving it.</summary>
     public bool? Advisors => ReadSwitch(AdvisorsVariable);
@@ -374,6 +392,8 @@ public sealed class EnvironmentOverrides
                 ShellPoliceVariable => ShellPolice is not null,
                 PrivateVariable => Private is not null,
                 ShellNativeVariable => ShellNative is not null,
+                ShellIsolationVariable => ShellIsolation is not null,
+                ShellWatchVariable => ShellWatch is not null,
                 AdvisorsVariable => Advisors is not null,
                 AnthropicApiVariable => AnthropicApi is not null,
                 ClaudeCodeServerVariable => ClaudeCodeServer is not null,
@@ -447,6 +467,8 @@ public sealed class EnvironmentOverrides
         if (ShellPolice is { } police) effective.ShellPolice = police;
         if (Private is { } privateAtStart) effective.PrivateAtStart = privateAtStart;
         if (ShellNative is { } native) effective.ShellPreferNative = native;
+        if (ShellIsolation is { } isolation) effective.ShellIsolation = isolation;
+        if (ShellWatch is { } watch) effective.ShellPoliceWatch = watch;
         if (ObsidianVault is { } vault) effective.ObsidianVault = vault;
         if (ComfyUrl is { } comfy) effective.ComfyUrl = comfy;
         if (ClaudeCodeExecutable is { } claude) effective.ClaudeCodeExecutable = claude;

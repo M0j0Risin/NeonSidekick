@@ -10,6 +10,16 @@ namespace NeonSidekick.EmbeddedLlm;
 /// <summary>A child <see cref="ChildJob.StartPiped"/> started: the process, its own job (0 for none), and the app's ends of its stdin, stdout and stderr pipes.</summary>
 internal sealed record PipedChild(Process Process, nint Job, SafeFileHandle Input, SafeFileHandle Output, SafeFileHandle Error);
 
+/// <summary>
+/// What a shell start asks of <see cref="ChildJob.StartPiped"/> beyond the pipes (2026-11-30, the shell sandboxing plan).
+/// </summary>
+/// <param name="Limits">The job's caps (§1); null for none, today's job.</param>
+/// <param name="RequireJob">Isolation (§4): a job that couldn't be made whole (no job, a cap or the UI limits refused, the watch not joined, the assign failed) refuses the start rather than running outside it.</param>
+/// <param name="JoinJob">Joins the watch's port (§2) while the job is still empty, before the child is made; null on success, else why.</param>
+/// <param name="Token">A normal-user token to start with (§3, the admin drop) through <c>CreateProcessAsUserW</c>; 0 for the app's own.</param>
+/// <param name="SecurityCapabilities">A <c>SECURITY_CAPABILITIES</c> the start puts the child in an AppContainer with (§4); 0 for none.</param>
+internal sealed record PipedOptions(Shell.ShellJobLimits? Limits = null, bool RequireJob = false, Func<nint, string?>? JoinJob = null, nint Token = 0, nint SecurityCapabilities = 0);
+
 public static partial class ChildJob
 {
     /// <summary>
@@ -26,22 +36,62 @@ public static partial class ChildJob
     /// assigned leaves it running outside one (logged), the record's <see cref="PipedChild.Job"/> 0.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    internal static unsafe PipedChild? StartPiped(string executable, string commandLine, string? workingDirectory, IDictionary<string, string?> environment, bool killOnClose, out string error)
+    internal static PipedChild? StartPiped(string executable, string commandLine, string? workingDirectory, IDictionary<string, string?> environment, bool killOnClose, out string error)
+        => StartPiped(executable, commandLine, workingDirectory, environment, killOnClose, null, out error, out _);
+
+    /// <summary>
+    /// <see cref="StartPiped(string, string, string?, IDictionary{string, string?}, bool, out string)"/> with <paramref name="options"/>
+    /// (2026-11-30, the shell sandboxing plan): the job's caps, the watch joined before the child exists, a normal-user token, an
+    /// AppContainer. <paramref name="uncontained"/> says the failure was the job's (only with <see cref="PipedOptions.RequireJob"/>),
+    /// not Windows refusing the program, so the caller can say isolation is unavailable rather than that the program wouldn't start.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    internal static unsafe PipedChild? StartPiped(string executable, string commandLine, string? workingDirectory, IDictionary<string, string?> environment, bool killOnClose, PipedOptions? options, out string error, out bool uncontained)
     {
         ArgumentNullException.ThrowIfNull(executable);
         ArgumentNullException.ThrowIfNull(commandLine);
         ArgumentNullException.ThrowIfNull(environment);
         error = "";
+        uncontained = false;
         object? processStart = ProcessStartLock();
         if (processStart is null)
         {
             return null;
         }
 
-        var (job, jobError) = Create(killOnClose);
+        bool requireJob = options?.RequireJob == true;
+        var (job, jobError, missing) = CreateShell(killOnClose, options?.Limits);
         if (job == 0)
         {
+            if (requireJob)
+            {
+                error = jobError;
+                uncontained = true;
+                return null;
+            }
+
             DiagnosticLog.Warn(Category, "No job object for the command: " + jobError);
+        }
+        else
+        {
+            // The watch's port joins while the job is still empty, before the child exists (the docs warn messages are missed otherwise).
+            if (options?.JoinJob?.Invoke(job) is { } joinError)
+            {
+                missing = missing.Length == 0 ? "the watch (" + joinError + ")" : missing + ", the watch (" + joinError + ")";
+            }
+
+            if (missing.Length > 0)
+            {
+                if (requireJob)
+                {
+                    Close(job);
+                    error = "the job runs without " + missing;
+                    uncontained = true;
+                    return null;
+                }
+
+                DiagnosticLog.Warn(Category, "The command's job runs without " + missing);
+            }
         }
 
         SafeFileHandle? inRead = null, inWrite = null, outRead = null, outWrite = null, errRead = null, errWrite = null;
@@ -78,13 +128,23 @@ public static partial class ChildJob
                 }
             }
 
+            // A second attribute for an AppContainer start (2026-11-30, the shell sandboxing plan's §4): its SECURITY_CAPABILITIES.
+            nint capabilities = options?.SecurityCapabilities ?? 0;
+            int attributes = capabilities != 0 ? 2 : 1;
             nint size = 0;
-            JobObjectNative.InitializeProcThreadAttributeList(0, 1, 0, ref size);   // fails, saying how big the list is
+            JobObjectNative.InitializeProcThreadAttributeList(0, attributes, 0, ref size);   // fails, saying how big the list is
             list = Marshal.AllocHGlobal(size);
-            listMade = JobObjectNative.InitializeProcThreadAttributeList(list, 1, 0, ref size);
+            listMade = JobObjectNative.InitializeProcThreadAttributeList(list, attributes, 0, ref size);
             if (!listMade || !JobObjectNative.UpdateProcThreadAttribute(list, 0, JobObjectNative.ProcThreadAttributeHandleList, (nint)handles, 3 * sizeof(nint), 0, 0))
             {
                 error = Win32Message();
+                return null;
+            }
+
+            if (capabilities != 0 && !JobObjectNative.UpdateProcThreadAttribute(list, 0, JobObjectNative.ProcThreadAttributeSecurityCapabilities, capabilities, Shell.AppContainerNative.SecurityCapabilitiesSize, 0, 0))
+            {
+                error = Win32Message();
+                uncontained = requireJob;
                 return null;
             }
 
@@ -96,13 +156,17 @@ public static partial class ChildJob
             startup.StartupInfo.StdError = handles[2];
             JobObjectNative.ProcessInformation started;
             bool made;
+            uint flags = JobObjectNative.CreateSuspended | JobObjectNative.CreateNoWindow | JobObjectNative.ExtendedStartupInfoPresent | JobObjectNative.CreateUnicodeEnvironment;
+            string? folder = string.IsNullOrEmpty(workingDirectory) ? null : workingDirectory;
+            nint token = options?.Token ?? 0;
             fixed (char* text = line)
             fixed (char* env = block)
             {
-                made = JobObjectNative.CreateProcess(
-                    executable, text, 0, 0, true,
-                    JobObjectNative.CreateSuspended | JobObjectNative.CreateNoWindow | JobObjectNative.ExtendedStartupInfoPresent | JobObjectNative.CreateUnicodeEnvironment,
-                    (nint)env, string.IsNullOrEmpty(workingDirectory) ? null : workingDirectory, ref startup, out started);
+                // The admin drop (2026-11-30, the shell sandboxing plan's §3): a restricted copy of the app's own token needs no
+                // SE_ASSIGNPRIMARYTOKEN, and SE_INCREASE_QUOTA, which an elevated admin holds, is enabled by the call itself.
+                made = token != 0
+                    ? TokenNative.CreateProcessAsUser(token, executable, text, 0, 0, true, flags, (nint)env, folder, ref startup, out started)
+                    : JobObjectNative.CreateProcess(executable, text, 0, 0, true, flags, (nint)env, folder, ref startup, out started);
             }
 
             if (!made)
@@ -115,9 +179,10 @@ public static partial class ChildJob
             Monitor.Exit(processStart);
             locked = false;
 
-            var process = Launch(job, started, out bool inJob, out error);
+            var process = Launch(job, started, out bool inJob, out error, requireJob);
             if (process is null)
             {
+                uncontained = requireJob && !inJob;
                 return null;
             }
 
