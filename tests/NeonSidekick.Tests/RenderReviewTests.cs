@@ -129,7 +129,8 @@ public sealed class RenderReviewTests : IDisposable
         Assert.EndsWith(RenderText.StackedOneSeries, answer, StringComparison.Ordinal);
     }
 
-    [Fact]
+    /// <summary>Windows only (2026-12-01, the Mac CI leg): <c>FileShare.None</c> is a lock there; on a Mac the second open reads the file.</summary>
+    [WindowsFact]
     public async Task AChartFrom_AFileHeldOpenWithoutSharing_AnswersWithASentence()
     {
         Put("held.csv", "m,a\nJan,1\n"u8.ToArray());

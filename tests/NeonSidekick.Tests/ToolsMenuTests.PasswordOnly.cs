@@ -241,6 +241,11 @@ public partial class ToolsMenuTests
 
         foreach (var field in new[] { SettingsField.SqlConnectionsOffered, SettingsField.OracleConnectionsOffered, SettingsField.MySqlConnectionsOffered, SettingsField.PostgresConnectionsOffered, SettingsField.UncSharesOffered, SettingsField.EventLogComputersOffered, SettingsField.ServiceComputersOffered, SettingsField.TaskComputersOffered, SettingsField.DirectoryDomainsOffered })
         {
+            if (OperatingSystem.IsMacOS() && field == SettingsField.EventLogComputersOffered)
+            {
+                continue;   // a Mac reads only its own logs, so its text names no Password row (2026-12-01, the Mac CI leg)
+            }
+
             string help = NeonSidekick.Help.HelpSettings.Describe(field);
             Assert.Contains("Password row saves to the entry's store", help, StringComparison.Ordinal);
         }

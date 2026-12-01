@@ -216,7 +216,9 @@ public class McpSecretsTests : IDisposable
     [Fact]
     public void AValueThatCantBeRevealed_IsTheFailedRowsText()
     {
-        var config = new McpServerConfig { Command = "x", Env = new() { ["TOKEN"] = OperatingSystem.IsMacOS() ? "dpapi:" + Convert.ToBase64String(new byte[64]) : "keychain:" + Convert.ToBase64String(new byte[64]) } };
+        // A Mac reads a Windows value: DPAPI's fixed header first (2026-12-01, the Mac CI leg: bare zeros aren't a sealed value's shape, so it read as plain).
+        byte[] dpapi = [0x01, 0x00, 0x00, 0x00, 0xD0, 0x8C, 0x9D, 0xDF, 0x01, 0x15, 0xD1, 0x11, 0x8C, 0x7A, 0x00, 0xC0, 0x4F, 0xC2, 0x97, 0xEB, .. new byte[44]];
+        var config = new McpServerConfig { Command = "x", Env = new() { ["TOKEN"] = OperatingSystem.IsMacOS() ? "dpapi:" + Convert.ToBase64String(dpapi) : "keychain:" + Convert.ToBase64String(new byte[64]) } };
         var (open, error) = McpSecrets.Reveal(config);
 
         Assert.Null(open);

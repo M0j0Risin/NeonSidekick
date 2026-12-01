@@ -24,6 +24,7 @@ public partial class ChatScreenTests
     public async Task ViewThumbs_OpensOnAFolder_OrOnAPicturesFolderWithItSelected_AndTheErrors()
     {
         _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 300;   // the keys line on one row: a Mac's is 242 cells (2026-12-01, the Mac CI leg)
         string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
         Directory.CreateDirectory(Path.Combine(files, "docs"));
         File.WriteAllBytes(Path.Combine(files, "docs", "square.bmp"), SmokeChecks.SolidBmp(4, 4));

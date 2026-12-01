@@ -171,6 +171,7 @@ public partial class ChatScreenTests
     public async Task Toolbar_TheBarButton_ReadsHidden_WhenNothingCheckedIsDrawn()
     {
         _settings.Update(d => { d.TtsOutput = false; d.ToolbarItems = [ToolbarItems.Tasks]; });
+        _toolbarHere = id => ToolbarItems.IsHere(id, windows: false);   // the Mac's answer: the fixture's shows every item, so 📅 drew (2026-12-01, the Mac CI leg)
         _console.Profile.Width = 120;
         _console.Profile.Height = 60;
         _geometry = new ScreenGeometry(() => null);

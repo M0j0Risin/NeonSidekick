@@ -87,6 +87,25 @@ public sealed class PathPoliceUnixTests
         Assert.Equal("/etc/passwd", Script("open('/etc/passwd')"));
     }
 
+    /// <summary>The Unix twins of <c>PathPoliceTests</c>' "another variable" theories (2026-12-01, the Mac CI leg: they ran over a Windows root there).</summary>
+    [UnixTheory]
+    [InlineData("[Environment]::GetEnvironmentVariable('PATH')")]
+    [InlineData("[Environment]::GetEnvironmentVariables()")]
+    [InlineData("const mode = process.env.NODE_ENV;")]
+    [InlineData("subprocess.run(['x'], env=os.environ)")]
+    [InlineData("env = dict(os.environ)")]
+    [InlineData("env = os.environ.copy()")]
+    [InlineData("Get-ChildItem Env:")]
+    [InlineData("Get-Item Env:CI")]
+    public void AScript_ReadingAnotherVariable_OrTheWholeEnvironment_Passes(string code) =>
+        Assert.Null(Script(code));
+
+    [UnixTheory]
+    [InlineData("printenv")]
+    [InlineData("printenv PATH")]
+    public void ACommand_ReadingAnotherVariable_OrTheWholeEnvironment_Passes(string command) =>
+        Assert.Null(Command(command));
+
     [Fact]
     public void Unescape_UndoesEachBackslash_AndDropsALastOneAlone()
     {

@@ -95,7 +95,11 @@ public sealed partial class WebUiHostTests
         Assert.Equal(HttpStatusCode.OK, whole.StatusCode);
         Assert.Equal((int)ImageFile.MaxFileBytes, _backend.Attached.Single().Bytes);
 
-        using var over = await _client.SendAsync(Upload(new byte[ImageFile.MaxFileBytes + 1], "application/pdf"));
+        // Expect: 100-continue (2026-12-01, the Mac CI leg): Kestrel answers 413 from the length alone and closes, and a Mac's client still
+        // writing the body got a broken pipe instead of the answer; asking first, it never sends the body.
+        var overRequest = Upload(new byte[ImageFile.MaxFileBytes + 1], "application/pdf");
+        overRequest.Headers.ExpectContinue = true;
+        using var over = await _client.SendAsync(overRequest);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, over.StatusCode);
         Assert.Single(_backend.Attached);
 

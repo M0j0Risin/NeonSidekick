@@ -169,7 +169,7 @@ public sealed class PathPoliceTests
     public void ACommand_ReadingAFolderVariableByCall_IsRefused(string command, string token) =>
         Assert.Equal(token, Command(command));
 
-    [Theory]
+    [WindowsTheory]   // over a Windows root (2026-12-01, the Mac CI leg: there it is one relative name); PathPoliceUnixTests has the twin
     [InlineData("[Environment]::GetEnvironmentVariable('PATH')")]
     [InlineData("[Environment]::GetEnvironmentVariables()")]
     [InlineData("const mode = process.env.NODE_ENV;")]
@@ -181,7 +181,7 @@ public sealed class PathPoliceTests
     public void AScript_ReadingAnotherVariable_OrTheWholeEnvironment_Passes(string code) =>
         Assert.Null(Script(code));
 
-    [Theory]
+    [WindowsTheory]
     [InlineData("printenv")]
     [InlineData("printenv PATH")]
     [InlineData("echo !count!")]

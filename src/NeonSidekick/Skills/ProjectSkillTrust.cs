@@ -307,7 +307,8 @@ public sealed class ProjectSkillTrust
         ArgumentNullException.ThrowIfNull(path);
         if (windows ?? OperatingSystem.IsWindows())
         {
-            return Path.GetPathRoot(path) ?? path;
+            // A Windows path judged on a Mac too (2026-12-01, the Mac CI leg): .NET there reads "D:\Repo" as one relative name, root "".
+            return OperatingSystem.IsWindows() ? Path.GetPathRoot(path) ?? path : WindowsRoot(path);
         }
 
         const string volumes = "/Volumes/";
@@ -318,6 +319,24 @@ public sealed class ProjectSkillTrust
         }
 
         return "/";
+    }
+
+    /// <summary>A Windows path's root read by hand, off Windows: <c>D:\</c> for a drive, <c>\\server\share</c> for a share, else the path.</summary>
+    private static string WindowsRoot(string path)
+    {
+        if (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':')
+        {
+            return path.Length >= 3 && path[2] is '\\' or '/' ? path[..3] : path[..2];
+        }
+
+        if (path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            int server = path.IndexOf('\\', 2);
+            int share = server < 0 ? -1 : path.IndexOf('\\', server + 1);
+            return server < 0 ? path : share < 0 ? path : path[..share];
+        }
+
+        return path;
     }
 
     /// <summary>A folder key's copies folder name: the first 32 hex of its SHA-256.</summary>

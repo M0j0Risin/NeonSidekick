@@ -31,10 +31,12 @@ public partial class SessionsMenuTests
         SeedIn("from before", null);
         _console.Profile.Width = 400;   // the temp folder's long path on one line
 
-        Assert.Null(await NoPaneMenuIn(here.ToUpperInvariant() + Path.DirectorySeparatorChar).ShowAsync(CancellationToken.None, here: true));
+        // In capitals on Windows only (2026-12-01, the Mac CI leg): there a folder's spelling ignores case, on a Mac it doesn't.
+        string typed = (OperatingSystem.IsWindows() ? here.ToUpperInvariant() : here) + Path.DirectorySeparatorChar;
+        Assert.Null(await NoPaneMenuIn(typed).ShowAsync(CancellationToken.None, here: true));
 
         string output = _console.Output;
-        Assert.Contains(SessionsMenu.HereTitleFor(here.ToUpperInvariant() + Path.DirectorySeparatorChar), output);   // the folder named (#119)
+        Assert.Contains(SessionsMenu.HereTitleFor(typed), output);   // the folder named (#119)
         Assert.Contains("from here", output);
         Assert.DoesNotContain("from elsewhere", output);
         Assert.DoesNotContain("from before", output);

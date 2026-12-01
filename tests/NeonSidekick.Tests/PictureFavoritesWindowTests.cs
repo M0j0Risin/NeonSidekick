@@ -14,6 +14,11 @@ public sealed class PictureFavoritesWindowTests : IDisposable
 {
     private static readonly DateTime T0 = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
 
+    // This system's spelling (2026-12-01, the Mac CI leg: a Mac read "D:\p\a.png" as one file name, and the title showed it whole).
+    private static readonly string P = OperatingSystem.IsWindows() ? @"D:\p" : "/p";
+    private static readonly string A = Path.Combine(P, "a.png");
+    private static readonly string B = Path.Combine(P, "b.png");
+
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "neon-favwin-" + Guid.NewGuid().ToString("N"));
     private readonly string _profile;
     private readonly string _pictures;
@@ -83,9 +88,9 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     public void TheViewer_RefusesADel_OnAFavorite_AndSaysWhy()
     {
         var state = new ViewerState { IsFavorite = p => p.EndsWith("b.png", StringComparison.Ordinal) };
-        state.Reset(@"D:\p", [new(@"D:\p\a.png", T0), new(@"D:\p\b.png", T0.AddMinutes(1))]);
+        state.Reset(P, [new(A, T0), new(B, T0.AddMinutes(1))]);
 
-        Assert.Equal(@"D:\p\b.png", state.Current);
+        Assert.Equal(B, state.Current);
         Assert.Null(state.PressDelete(0));
         Assert.Null(state.PressDelete(10));   // a second Del deletes nothing either
         Assert.False(state.DeleteArmed);
@@ -103,7 +108,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     public void TheThumbnails_RefuseADel_OnAFavorite_AndStarTheTitle()
     {
         var state = new ThumbsState { IsFavorite = p => p.EndsWith("a.png", StringComparison.Ordinal) };
-        state.Reset(@"D:\p", [new(@"D:\p\a.png", T0), new(@"D:\p\b.png", T0.AddMinutes(1))]);
+        state.Reset(P, [new(A, T0), new(B, T0.AddMinutes(1))]);
         state.SelectIndex(0);
 
         Assert.Null(state.PressDelete(0));
@@ -114,7 +119,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
         state.SelectIndex(1);
         Assert.Null(state.PressDelete(20));
         Assert.True(state.DeleteArmed);   // not a favorite: armed as before
-        Assert.Equal(@"D:\p\b.png", state.PressDelete(30));
+        Assert.Equal(B, state.PressDelete(30));
     }
 
     /// <summary>Review #32: while the favorites can't be read, a Del is refused on any picture, with the unsure hint; review #16: a reset drops it.</summary>
@@ -122,22 +127,22 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     public void TheWindows_RefuseADel_WhileUnsure_AndAResetDropsIt()
     {
         var viewer = new ViewerState { Protects = _ => FavoriteGuard.Unsure };
-        viewer.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        viewer.Reset(P, [new(A, T0)]);
         Assert.Null(viewer.PressDelete(0));
         Assert.Null(viewer.PressDelete(10));
         Assert.True(viewer.DeleteRefused);
         Assert.True(viewer.DeleteRefusedUnsure);
         Assert.EndsWith(FavoritesText.DeleteUnsure, viewer.Title());
-        viewer.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        viewer.Reset(P, [new(A, T0)]);
         Assert.False(viewer.DeleteRefused);
 
         var thumbs = new ThumbsState { Protects = _ => FavoriteGuard.Unsure };
-        thumbs.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        thumbs.Reset(P, [new(A, T0)]);
         thumbs.SelectIndex(0);
         Assert.Null(thumbs.PressDelete(0));
         Assert.True(thumbs.DeleteRefusedUnsure);
         Assert.EndsWith(FavoritesText.DeleteUnsure, thumbs.Title());
-        thumbs.Reset(@"D:\p", [new(@"D:\p\a.png", T0)]);
+        thumbs.Reset(P, [new(A, T0)]);
         thumbs.SelectIndex(0);
         Assert.False(thumbs.DeleteRefused);
     }
@@ -154,7 +159,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     [Fact]
     public void WithNoStore_TheMenuIsAsItWas()
     {
-        var rows = PictureMenu.Build(thumbs: true, @"D:\p\a.png", "beside the original");
+        var rows = PictureMenu.Build(thumbs: true, A, "beside the original");
         Assert.DoesNotContain(rows, r => r.Label == FavoritesText.MenuFavorite || r.Label == FavoritesText.MenuCategories);
         Assert.DoesNotContain(rows, r => r.Checkable);
     }
@@ -163,7 +168,7 @@ public sealed class PictureFavoritesWindowTests : IDisposable
     public void TheMenu_ChecksAFavorite_AndItsCategories_BeforeDelete()
     {
         var mark = new FavoriteMark(true, false, true, [("pets", true), ("art", false)]);
-        var rows = PictureMenu.Build(thumbs: false, @"D:\p\a.png", "beside the original", favorite: mark);
+        var rows = PictureMenu.Build(thumbs: false, A, "beside the original", favorite: mark);
 
         int star = rows.ToList().FindIndex(r => r.Label == FavoritesText.MenuFavorite);
         int delete = rows.ToList().FindIndex(r => r.Label == PictureMenuText.Delete);
