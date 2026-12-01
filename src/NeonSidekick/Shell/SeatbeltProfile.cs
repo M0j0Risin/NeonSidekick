@@ -17,7 +17,7 @@ namespace NeonSidekick.Shell;
 /// after it, as the default working folder sits inside it; SBPL's later rule wins) and the credential folders; IP to localhost and every Docker
 /// socket by its real path (never a blanket Unix-socket deny: DNS reaches mDNSResponder over one); all IP under <c>none</c> (SBPL can't tell the
 /// internet from the local network, so <c>internet</c>, <c>lan</c> and <c>both</c> all mean off-loopback allowed); the Keychain's services; and
-/// Apple Events and LaunchServices, so <c>open</c> and <c>osascript</c> can't start a program outside the sandbox.
+/// Apple Events, every LaunchServices service and the <c>open</c> and <c>osascript</c> programs, so neither can start a program outside the sandbox.
 /// </para>
 /// <para>Pure and pinned (<c>SeatbeltProfileTests</c>): the text holds no path.</para>
 /// </remarks>
@@ -75,13 +75,16 @@ public static class SeatbeltProfile
             sb.Append("(deny network-outbound (remote unix-socket (path-literal (param \"").Append(DockerParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))))\n");
         }
 
-        // The Keychain's services, Apple Events and LaunchServices (open, osascript).
+        // The Keychain's services, Apple Events and LaunchServices (open, osascript). The two services by name weren't enough (2026-12-01, the
+        // branch's second CI run: open -g -a TextEdit exited 0 under them), so every coreservices and lsd service goes, and the two programs
+        // themselves can't be started; SeatbeltLiveTests runs a copy of open past the exec rule and logs the lookups it makes.
         sb.Append("(deny mach-lookup\n");
         sb.Append("  (global-name \"com.apple.SecurityServer\")\n");
         sb.Append("  (global-name \"com.apple.securityd.xpc\")\n");
-        sb.Append("  (global-name \"com.apple.coreservices.launchservicesd\")\n");
-        sb.Append("  (global-name \"com.apple.coreservices.appleevents\"))\n");
+        sb.Append("  (global-name-regex #\"^com\\.apple\\.coreservices\\.\")\n");
+        sb.Append("  (global-name-regex #\"^com\\.apple\\.lsd\\.\"))\n");
         sb.Append("(deny appleevent-send)\n");
+        sb.Append("(deny process-exec (literal \"/usr/bin/open\") (literal \"/usr/bin/osascript\"))\n");
         return sb.ToString();
     }
 }

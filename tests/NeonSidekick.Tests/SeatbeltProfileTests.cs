@@ -57,8 +57,9 @@ public sealed class SeatbeltProfileTests
         Assert.Contains("(deny network-outbound (remote ip))", none, StringComparison.Ordinal);
         Assert.Contains("(remote unix-socket (path-literal (param \"DOCKER_0\")))", none, StringComparison.Ordinal);
         Assert.Contains("(deny appleevent-send)", none, StringComparison.Ordinal);
-        Assert.Contains("com.apple.coreservices.launchservicesd", none, StringComparison.Ordinal);
-        Assert.Contains("com.apple.coreservices.appleevents", none, StringComparison.Ordinal);
+        Assert.Contains("(global-name-regex #\"^com\\.apple\\.coreservices\\.\")", none, StringComparison.Ordinal);   // launchservicesd, appleevents, …
+        Assert.Contains("(global-name-regex #\"^com\\.apple\\.lsd\\.\")", none, StringComparison.Ordinal);
+        Assert.Contains("(deny process-exec (literal \"/usr/bin/open\") (literal \"/usr/bin/osascript\"))", none, StringComparison.Ordinal);
     }
 
     [Fact]

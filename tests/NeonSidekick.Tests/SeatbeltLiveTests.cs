@@ -123,11 +123,99 @@ public sealed class SeatbeltLiveTests : IDisposable
         Assert.NotEqual(0, await RunAsync(Want(_work, sockets: [socketPath]), "/usr/bin/nc -z -U " + Q(socketPath)));
     }
 
-    /// <summary><c>open</c> and AppleScript hand a program to LaunchServices and Apple Events, outside the sandbox: both refused.</summary>
+    /// <summary>
+    /// <c>open</c> and AppleScript hand a program to LaunchServices and Apple Events, outside the sandbox: both refused. The system's two can't be
+    /// started at all; a copy of <c>open</c> in the working folder gets past that rule and must still be refused by the service denies, with
+    /// TextEdit not started (2026-12-01, the branch's second CI run: the first profile let <c>open -g -a TextEdit</c> through). The output logs
+    /// the sandbox's refusals and, from a run under a profile that only reports, every service <c>open</c> looks up, for the next round if this fails.
+    /// </summary>
     [MacFact]
     public async Task Open_AndOsascript_Fail()
     {
-        Assert.NotEqual(0, await RunAsync(Want(_work), "open -g -a TextEdit"));
+        CloseTextEdit();
+        Assert.NotEqual(0, await RunAsync(Want(_work), "/usr/bin/open -g -a TextEdit"));
         Assert.NotEqual(0, await RunAsync(Want(_work), "osascript -e 'tell application \"Finder\" to get name'"));   // null (killed at 20 s) counts too
+
+        string copy = Path.Combine(_work, "open-copy");
+        File.Copy("/usr/bin/open", copy);
+        DateTime since = DateTime.Now;
+        int? code = await RunAsync(Want(_work), Q(copy) + " -g -a TextEdit");
+        await Task.Delay(3000);
+        bool started = TextEditRunning();
+        _output.WriteLine($"the copy of open: exit {code?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}, TextEdit {(started ? "started" : "not started")}");
+        _output.WriteLine("refused: " + SandboxLog(since, "deny"));
+        CloseTextEdit();
+
+        // What open looks up when nothing is refused: reported, not denied, so this run may start TextEdit (closed after).
+        since = DateTime.Now;
+        RunReporting(copy);
+        _output.WriteLine("looked up: " + SandboxLog(since, "allow"));
+        CloseTextEdit();
+
+        Assert.NotEqual(0, code);
+        Assert.False(started, "TextEdit started from the copy of open");
+    }
+
+    private static bool TextEditRunning() => System.Diagnostics.Process.GetProcessesByName("TextEdit").Length > 0;
+
+    private static void CloseTextEdit()
+    {
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("TextEdit"))
+        {
+            try
+            {
+                p.Kill();
+                p.WaitForExit(5000);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // already gone
+            }
+            finally
+            {
+                p.Dispose();
+            }
+        }
+    }
+
+    private static void RunReporting(string program)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/sandbox-exec");
+        foreach (string a in new[] { "-p", "(version 1)(allow default)(allow mach-lookup (with report))", program, "-g", "-a", "TextEdit" })
+        {
+            info.ArgumentList.Add(a);
+        }
+
+        using var p = System.Diagnostics.Process.Start(info)!;
+        if (!p.WaitForExit(20000))
+        {
+            p.Kill();
+        }
+
+        Thread.Sleep(3000);
+    }
+
+    /// <summary>The sandbox's lines in the unified log since <paramref name="since"/> naming <paramref name="verb"/> and a mach lookup, joined; best effort.</summary>
+    private static string SandboxLog(DateTime since, string verb)
+    {
+        try
+        {
+            var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/log") { RedirectStandardOutput = true };
+            foreach (string a in new[] { "show", "--style", "compact", "--start", since.AddSeconds(-1).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
+                "--predicate", "eventMessage CONTAINS \"open-copy\" AND eventMessage CONTAINS \"" + verb + "\"" })
+            {
+                info.ArgumentList.Add(a);
+            }
+
+            using var p = System.Diagnostics.Process.Start(info)!;
+            string text = p.StandardOutput.ReadToEnd();
+            p.WaitForExit(30000);
+            var lines = text.Split('\n').Where(l => l.Contains("open-copy", StringComparison.Ordinal)).Select(l => l.Trim()).Distinct().Take(80).ToList();
+            return lines.Count == 0 ? "(none logged)" : string.Join("\n  ", lines.Prepend(""));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return "(log unread: " + ex.Message + ")";
+        }
     }
 }
