@@ -16,6 +16,18 @@ public enum ShellBackend
     Seatbelt,
 }
 
+/// <summary>
+/// What a folder's permissions allow isolation (2026-12-01, the first hand run: <c>C:\Git</c>, put there by an administrator, inherits
+/// <c>C:\</c>'s entries, so its user may write in it but can't change its permissions, and the grant failed at the first command):
+/// <see cref="AppPackagesRead"/> when Windows already lets every app container read and run it (as Program Files does, <c>ALL APPLICATION
+/// PACKAGES</c>), so no grant is needed; <see cref="CanChangePermissions"/> when this user may add an entry to it.
+/// </summary>
+public sealed record ShellFolderAccess(bool AppPackagesRead, bool CanChangePermissions)
+{
+    /// <summary>Nothing known (off Windows, or a host without the fact): no grant skipped, nothing refused ahead.</summary>
+    public static readonly ShellFolderAccess Unknown = new(false, true);
+}
+
 /// <summary>What a volume is, for isolation's judgments (2026-11-30): on the network, keeping no permissions (FAT32/exFAT), or missing (an unplugged drive).</summary>
 public sealed record ShellVolume(bool Remote, bool NoPersistentAcls, bool Missing)
 {
@@ -38,7 +50,8 @@ public sealed record ShellHost(
     Func<string?> AppHome,
     Func<string?> InstallFolder,
     Func<string, ShellVolume> Volume,
-    Func<string, string?>? Variable = null)
+    Func<string, string?>? Variable = null,
+    Func<string, ShellFolderAccess>? Access = null)
 {
     /// <summary>Where a Mac's Seatbelt wrapper lives.</summary>
     public const string SandboxExec = "/usr/bin/sandbox-exec";
@@ -52,7 +65,8 @@ public sealed record ShellHost(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         WriteGuard.HomeFolder,
         WriteGuard.InstallFolder,
-        folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.VolumeOf(folder) : ShellVolume.Local);
+        folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.VolumeOf(folder) : ShellVolume.Local,
+        Access: folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.AccessOf(folder) : ShellFolderAccess.Unknown);
 }
 
 /// <summary>
@@ -295,8 +309,9 @@ public sealed record ShellContainment
     /// <summary>
     /// The read-folders editor's refusal for <paramref name="folder"/> (2026-11-30, the shell sandboxing plan), or null to add it: not an existing
     /// absolute folder; already readable (under Windows' own folders or Program Files, or on a drive that keeps no permissions); and every
-    /// working-folder reason (the network, a drive's root, the user folder, the app's files, a credential folder). A folder whose permissions this
-    /// user can't change is refused at the first isolated start instead (<see cref="ShellText.IsolationGrantFailed"/>). Pure but for the host's facts.
+    /// working-folder reason (the network, a drive's root, the user folder, the app's files, a credential folder); and on Windows a folder whose
+    /// permissions this user can't change (an administrator's install outside Program Files) unless every app container may read it already, the
+    /// reason naming the one command an administrator runs to open it (2026-12-01, the first hand run). Pure but for the host's facts.
     /// </summary>
     public static string? ReadFolderReason(string folder, ShellHost host, IReadOnlyList<string> systemFolders, Func<string, bool> isFolder)
     {
@@ -316,7 +331,18 @@ public sealed record ShellContainment
         }
 
         var volume = host.Volume(full);
-        return volume.NoPersistentAcls && !volume.Remote ? ShellText.ReadFolderAlreadyReadable : FolderReason(full, host, volume);
+        if (volume.NoPersistentAcls && !volume.Remote)
+        {
+            return ShellText.ReadFolderAlreadyReadable;
+        }
+
+        if (FolderReason(full, host, volume) is { } reason)
+        {
+            return reason;
+        }
+
+        var access = host.Windows && host.Access is { } read ? read(full) : ShellFolderAccess.Unknown;
+        return access is { AppPackagesRead: false, CanChangePermissions: false } ? ShellText.ReadFolderNeedsAdmin(full) : null;
     }
 
     /// <summary>Whether <paramref name="full"/> is a profile's <c>files</c> folder or under one: <c>&lt;home&gt;/profiles/&lt;name&gt;/files/…</c>.</summary>

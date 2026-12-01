@@ -38,11 +38,17 @@ internal static partial class AppContainerNative
     /// <summary><c>SE_GROUP_ENABLED</c>: a capability is granted enabled.</summary>
     internal const uint SeGroupEnabled = 0x4;
 
-    /// <summary><c>WinCapabilityInternetClientSid</c>.</summary>
-    internal const int WinCapabilityInternetClientSid = 86;
+    /// <summary>
+    /// <c>WinCapabilityInternetClientSid</c>: <c>S-1-15-3-1</c>. 85, not 86 (2026-12-01, the hand run: 86 is <c>internetClientServer</c>, which also let
+    /// a container accept connections from the internet; <c>ShellContainmentTests</c> pins the SID each makes).
+    /// </summary>
+    internal const int WinCapabilityInternetClientSid = 85;
 
-    /// <summary><c>WinCapabilityPrivateNetworkClientServerSid</c>.</summary>
-    internal const int WinCapabilityPrivateNetworkClientServerSid = 88;
+    /// <summary>
+    /// <c>WinCapabilityPrivateNetworkClientServerSid</c>: <c>S-1-15-3-3</c>. 87, not 88 (2026-12-01: 88 is <c>picturesLibrary</c>, so <c>lan</c> and
+    /// <c>both</c> opened the user's Pictures library and no local network; <c>CheckNetIsolation Debug</c> reported the capability missing).
+    /// </summary>
+    internal const int WinCapabilityPrivateNetworkClientServerSid = 87;
 
     /// <summary><c>HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)</c>.</summary>
     internal const int AlreadyExists = unchecked((int)0x800700B7);
@@ -152,6 +158,33 @@ internal static partial class AppContainerNative
     /// <summary><c>TreeSetNamedSecurityInfoW</c> with an unmanaged progress callback (<c>FN_PROGRESS</c>): no delegate marshalling, AOT-safe.</summary>
     [LibraryImport("advapi32.dll", EntryPoint = "TreeSetNamedSecurityInfoW", StringMarshalling = StringMarshalling.Utf16)]
     internal static unsafe partial uint TreeSetNamedSecurityInfo(string name, int objectType, uint securityInfo, nint owner, nint group, nint dacl, nint sacl, uint action, delegate* unmanaged<nint, uint, int*, nint, int, void> progress, int invokeSetting, nint args);
+
+    // Whether this user may change a folder's permissions (2026-12-01).
+
+    /// <summary><c>WRITE_DAC</c>.</summary>
+    internal const uint WriteDac = 0x00040000;
+
+    /// <summary><c>FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE</c>.</summary>
+    internal const uint ShareAll = 7;
+
+    /// <summary><c>OPEN_EXISTING</c>.</summary>
+    internal const uint OpenExisting = 3;
+
+    /// <summary><c>FILE_FLAG_BACKUP_SEMANTICS</c>: needed to open a folder.</summary>
+    internal const uint BackupSemantics = 0x02000000;
+
+    /// <summary><c>ERROR_ACCESS_DENIED</c>.</summary>
+    internal const int ErrorAccessDenied = 5;
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("advapi32.dll")]
+    internal static partial uint GetSecurityDescriptorLength(nint descriptor);
 
     // Volumes.
 

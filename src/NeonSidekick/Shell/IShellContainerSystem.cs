@@ -42,4 +42,7 @@ public interface IShellContainerSystem
 
     /// <summary>The volume <paramref name="folder"/> is on.</summary>
     ShellVolume Volume(string folder);
+
+    /// <summary>Whether every app container may read <paramref name="folder"/> already, and whether this user may change its permissions.</summary>
+    ShellFolderAccess Access(string folder);
 }

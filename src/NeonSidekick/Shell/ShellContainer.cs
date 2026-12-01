@@ -238,7 +238,9 @@ public sealed class ShellContainer : IDisposable
 
     /// <summary>
     /// The folders <paramref name="want"/> needs granted, each with its access: the working folder (modify) unless its volume keeps no
-    /// permissions (nothing to grant, and nothing there is held back from a container either), and each read folder (read and execute).
+    /// permissions (nothing to grant, and nothing there is held back from a container either), and each read folder (read and execute) unless
+    /// every app container may read it already (2026-12-01: an administrator's install opened once with
+    /// <see cref="ShellText.OpenToContainersCommand"/>, which its user couldn't have granted).
     /// </summary>
     private List<(string Path, bool Modify)> Wanted(ShellIsolationWant want)
     {
@@ -250,10 +252,18 @@ public sealed class ShellContainer : IDisposable
 
         foreach (string read in want.ReadFolders)
         {
-            if (!string.IsNullOrWhiteSpace(read) && !_system.Volume(read).NoPersistentAcls)
+            if (string.IsNullOrWhiteSpace(read) || _system.Volume(read).NoPersistentAcls)
             {
-                wanted.Add((Full(read), false));
+                continue;
             }
+
+            if (_system.Access(read).AppPackagesRead)
+            {
+                DiagnosticLog.Debug(ShellKinds.Category, $"isolation: {read} is open to every app container already; no grant");
+                continue;
+            }
+
+            wanted.Add((Full(read), false));
         }
 
         return wanted;
@@ -279,7 +289,9 @@ public sealed class ShellContainer : IDisposable
         {
             record.Grants.Remove(entry);
             Write(profile, record);
-            throw new ShellStartException(ShellText.IsolationGrantFailed(path, result.RootError ?? "unknown"));
+            throw new ShellStartException(!modify && !_system.Access(path).CanChangePermissions
+                ? ShellText.IsolationReadFolderNeedsAdmin(path)
+                : ShellText.IsolationGrantFailed(path, result.RootError ?? "unknown"));
         }
 
         DiagnosticLog.Info(ShellKinds.Category, $"isolation: granted {(modify ? "modify" : "read")} on {path} to container {NamePrefix}{containerId}");

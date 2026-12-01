@@ -118,6 +118,137 @@ public sealed class WindowsShellContainerSystem : IShellContainerSystem
         return new ShellVolume(false, noAcls, false);
     }
 
+    /// <inheritdoc/>
+    public ShellFolderAccess Access(string folder) => AccessOf(folder);
+
+    /// <summary>
+    /// <paramref name="folder"/>'s access for isolation (2026-12-01): whether its DACL lets <c>ALL APPLICATION PACKAGES</c> read and run the folder
+    /// and, inheritably, the files in it (a deny entry for it wins), read from the descriptor's bytes; and whether this user may change its
+    /// permissions, by opening it for <c>WRITE_DAC</c> alone (an access-denied open is no; any other failure leaves the grant to say why).
+    /// </summary>
+    public static ShellFolderAccess AccessOf(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        string path = Extended(folder);
+        return new ShellFolderAccess(AppPackagesRead(path), CanChangePermissions(path));
+    }
+
+    private static bool CanChangePermissions(string path)
+    {
+        nint handle = AppContainerNative.CreateFile(path, AppContainerNative.WriteDac, AppContainerNative.ShareAll, 0, AppContainerNative.OpenExisting, AppContainerNative.BackupSemantics, 0);
+        if (handle == -1)
+        {
+            return Marshal.GetLastPInvokeError() != AppContainerNative.ErrorAccessDenied;
+        }
+
+        AppContainerNative.CloseHandle(handle);
+        return true;
+    }
+
+    private static bool AppPackagesRead(string path)
+    {
+        uint read = AppContainerNative.GetNamedSecurityInfo(path, AppContainerNative.SeFileObject, AppContainerNative.DaclSecurityInformation, 0, 0, out nint dacl, 0, out nint descriptor);
+        if (read != 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (dacl == 0)
+            {
+                return true;   // a null DACL lets everyone in
+            }
+
+            byte[] bytes = new byte[AppContainerNative.GetSecurityDescriptorLength(descriptor)];
+            Marshal.Copy(descriptor, bytes, 0, bytes.Length);
+            var acl = new System.Security.AccessControl.RawSecurityDescriptor(bytes, 0).DiscretionaryAcl;
+            return acl is not null && AppPackagesReadIn(acl);
+        }
+        finally
+        {
+            AppContainerNative.LocalFree(descriptor);
+        }
+    }
+
+    /// <summary>The well-known SID of <c>ALL APPLICATION PACKAGES</c>.</summary>
+    internal const string AllApplicationPackages = "S-1-15-2-1";
+
+    /// <summary>
+    /// Whether <paramref name="acl"/> lets <c>ALL APPLICATION PACKAGES</c> read and run the folder itself (an entry that isn't inherit-only) and the
+    /// files under it (an object-inheriting entry); a deny entry for it naming any of those rights wins. Generic rights read as the file rights they map to.
+    /// </summary>
+    internal static bool AppPackagesReadIn(System.Security.AccessControl.RawAcl acl)
+    {
+        ArgumentNullException.ThrowIfNull(acl);
+        var packages = new System.Security.Principal.SecurityIdentifier(AllApplicationPackages);
+        uint here = 0;
+        uint inherited = 0;
+        foreach (var ace in acl.OfType<System.Security.AccessControl.CommonAce>())
+        {
+            if (!ace.SecurityIdentifier.Equals(packages))
+            {
+                continue;
+            }
+
+            uint mask = FileRights(unchecked((uint)ace.AccessMask));
+            if (ace.AceQualifier == System.Security.AccessControl.AceQualifier.AccessDenied)
+            {
+                if ((mask & AppContainerNative.ReadExecuteAccess) != 0)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (ace.AceQualifier != System.Security.AccessControl.AceQualifier.AccessAllowed)
+            {
+                continue;
+            }
+
+            if ((ace.AceFlags & System.Security.AccessControl.AceFlags.InheritOnly) == 0)
+            {
+                here |= mask;
+            }
+
+            if ((ace.AceFlags & System.Security.AccessControl.AceFlags.ObjectInherit) != 0)
+            {
+                inherited |= mask;
+            }
+        }
+
+        const uint readExecute = AppContainerNative.ReadExecuteAccess;
+        return (here & readExecute) == readExecute && (inherited & readExecute) == readExecute;
+    }
+
+    /// <summary>A mask's generic rights as the file rights they map to (<c>FILE_GENERIC_*</c>), the rest kept.</summary>
+    private static uint FileRights(uint mask)
+    {
+        uint rights = mask & 0x0FFFFFFF;
+        if ((mask & 0x80000000) != 0)
+        {
+            rights |= 0x120089;   // GENERIC_READ
+        }
+
+        if ((mask & 0x40000000) != 0)
+        {
+            rights |= 0x120116;   // GENERIC_WRITE
+        }
+
+        if ((mask & 0x20000000) != 0)
+        {
+            rights |= 0x1200A0;   // GENERIC_EXECUTE
+        }
+
+        if ((mask & 0x10000000) != 0)
+        {
+            rights |= 0x1F01FF;   // GENERIC_ALL
+        }
+
+        return rights;
+    }
+
     /// <summary><paramref name="path"/> in the extended form the raw calls need past 260 characters.</summary>
     internal static string Extended(string path)
     {

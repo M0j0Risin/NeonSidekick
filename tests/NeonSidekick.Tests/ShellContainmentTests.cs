@@ -27,7 +27,7 @@ public sealed class ShellContainmentTests : IDisposable
 
     public void Dispose() => WorkingDirectory.DeleteDirectoryQuietly(_base);
 
-    private ShellHost Host(bool windows, ShellBackends? backends = null, bool sandboxExec = true, Func<string, string?>? variable = null) => new(
+    private ShellHost Host(bool windows, ShellBackends? backends = null, bool sandboxExec = true, Func<string, string?>? variable = null, Func<string, ShellFolderAccess>? access = null) => new(
         backends ?? ShellBackends.For(windows),
         windows,
         path => sandboxExec || path != ShellHost.SandboxExec,
@@ -36,7 +36,8 @@ public sealed class ShellContainmentTests : IDisposable
         () => _home,
         () => Path.Combine(_base, "install"),
         _ => ShellVolume.Local,
-        variable);
+        variable,
+        access);
 
     private WorkingDirectory Files(string root, string? profile = null)
     {
@@ -204,6 +205,7 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(" " + ShellText.IsolatedSentenceMac + " It has no network access.", ShellText.IsolatedDescription(false, IsolationNetwork.None));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac, ShellText.IsolatedDescription(false, IsolationNetwork.Internet));   // SBPL can't split the rest
         Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);
+        Assert.Contains("Test-NetConnection", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // WMI is closed to a container (2026-12-01, the hand run)
     }
 
     [Fact]
@@ -274,5 +276,107 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(ShellContainment.Available(on) ? null : ToolsText.ShellIsolationUnavailableReason, reason);
         Assert.Equal(ShellContainment.Available(on), ChatScreen.ShellOffered(on));
         Assert.Null(ChatScreen.GroupOffReasonFor(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "off", ShellIsolation = true }, true, true, true, true, () => 0));
+    }
+
+    /// <summary>
+    /// The read-folders editor and a folder only an administrator can change (2026-12-01, the first hand run: <c>C:\Git</c> was accepted and its
+    /// grant failed at the first command): refused with the command that opens it, unless every app container reads it already; a folder this
+    /// user can change is added as before, and off Windows the fact isn't asked.
+    /// </summary>
+    [Fact]
+    public void TheReadFoldersEditor_RefusesAFolderOnlyAnAdministratorCanChange_UnlessContainersReadItAlready()
+    {
+        string tool = Path.Combine(_base, "tool");
+        string? Judge(bool windows, ShellFolderAccess access) =>
+            ShellContainment.ReadFolderReason(tool, Host(windows, access: _ => access), [], _ => true);
+
+        Assert.Equal(ShellText.ReadFolderNeedsAdmin(tool), Judge(true, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false)));
+        Assert.Null(Judge(true, new ShellFolderAccess(AppPackagesRead: true, CanChangePermissions: false)));
+        Assert.Null(Judge(true, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: true)));
+        Assert.Null(Judge(false, new ShellFolderAccess(AppPackagesRead: false, CanChangePermissions: false)));
+        Assert.Null(ShellContainment.ReadFolderReason(tool, Host(true), [], _ => true));   // a host without the fact: nothing refused ahead
+
+        Assert.Contains("icacls \"" + tool + "\" /grant \"*S-1-15-2-1:(OI)(CI)RX\"", ShellText.ReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
+        Assert.Contains(ShellText.OpenToContainersCommand(tool), ShellText.IsolationReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
+        Assert.StartsWith("Error: ", ShellText.IsolationReadFolderNeedsAdmin(tool), StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether a DACL opens a folder to every app container: Program Files' shape and the command's both do; the folder alone, the files alone or a deny don't.</summary>
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void AppPackagesRead_NeedsTheFolderAndItsFiles_AndADenyWins()
+    {
+        var packages = new System.Security.Principal.SecurityIdentifier(WindowsShellContainerSystem.AllApplicationPackages);
+        var users = new System.Security.Principal.SecurityIdentifier("S-1-5-32-545");
+        const int readExecute = 0x1200A9;
+        const int genericReadExecute = unchecked((int)0xA0000000);
+        const System.Security.AccessControl.AceFlags inherit = System.Security.AccessControl.AceFlags.ObjectInherit | System.Security.AccessControl.AceFlags.ContainerInherit;
+        System.Security.AccessControl.CommonAce Allow(System.Security.Principal.SecurityIdentifier sid, int mask, System.Security.AccessControl.AceFlags flags) =>
+            new(flags, System.Security.AccessControl.AceQualifier.AccessAllowed, mask, sid, false, null);
+        bool Opens(params System.Security.AccessControl.CommonAce[] aces)
+        {
+            var acl = new System.Security.AccessControl.RawAcl(System.Security.AccessControl.RawAcl.AclRevision, aces.Length);
+            foreach (var ace in aces)
+            {
+                acl.InsertAce(acl.Count, ace);
+            }
+
+            return WindowsShellContainerSystem.AppPackagesReadIn(acl);
+        }
+
+        Assert.True(Opens(Allow(packages, readExecute, 0), Allow(packages, genericReadExecute, inherit | System.Security.AccessControl.AceFlags.InheritOnly)));   // Program Files
+        Assert.True(Opens(Allow(packages, readExecute, inherit)));   // the command's entry
+        Assert.False(Opens(Allow(packages, readExecute, 0)));   // the folder, not its files
+        Assert.False(Opens(Allow(packages, readExecute, inherit | System.Security.AccessControl.AceFlags.InheritOnly)));   // the files, not the folder
+        Assert.False(Opens(Allow(users, readExecute, inherit)));   // C:\Git's: Users, never the containers
+        Assert.False(Opens(
+            new System.Security.AccessControl.CommonAce(0, System.Security.AccessControl.AceQualifier.AccessDenied, 0x20, packages, false, null),
+            Allow(packages, readExecute, inherit)));
+    }
+
+    /// <summary>
+    /// The capability numbers make the SIDs their names say (2026-12-01, the hand run: 86 and 88 were <c>internetClientServer</c> and
+    /// <c>picturesLibrary</c>, so <c>lan</c> reached no local network and opened the Pictures library).
+    /// </summary>
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void TheNetworkCapabilities_AreInternetClientAndPrivateNetworkClientServer()
+    {
+        static string SidOf(int kind)
+        {
+            nint sid = System.Runtime.InteropServices.Marshal.AllocHGlobal(68);
+            try
+            {
+                uint size = 68;
+                Assert.True(AppContainerNative.CreateWellKnownSid(kind, 0, sid, ref size));
+                Assert.True(AppContainerNative.ConvertSidToStringSid(sid, out nint text));
+                try
+                {
+                    return System.Runtime.InteropServices.Marshal.PtrToStringUni(text)!;
+                }
+                finally
+                {
+                    AppContainerNative.LocalFree(text);
+                }
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.FreeHGlobal(sid);
+            }
+        }
+
+        Assert.Equal("S-1-15-3-1", SidOf(AppContainerNative.WinCapabilityInternetClientSid));   // internetClient
+        Assert.Equal("S-1-15-3-3", SidOf(AppContainerNative.WinCapabilityPrivateNetworkClientServerSid));   // privateNetworkClientServer
+    }
+
+    /// <summary>The real reading: Program Files is open to every app container; a folder this run made is one its user may change.</summary>
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void AccessOf_ReadsProgramFilesAsOpen_AndAFolderOfOurOwnAsChangeable()
+    {
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        Assert.True(WindowsShellContainerSystem.AccessOf(programFiles).AppPackagesRead);
+        string mine = Directory.CreateDirectory(Path.Combine(_base, "mine")).FullName;
+        Assert.True(WindowsShellContainerSystem.AccessOf(mine).CanChangePermissions);
     }
 }

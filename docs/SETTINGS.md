@@ -553,7 +553,7 @@ The tools most profiles use, and the pane's own options.
 | Shell police watch | Windows only ([Mac](MAC.md#shell-isolation)). Also reads the programs a command starts and stops it when one breaks the police's rules; a tripwire that may miss. Needs *Shell police*. | off |
 | Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | off |
 | Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed; `lan` and `both` also accept connections from your local network. | `internet` |
-| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Credential folders are refused. | none |
+| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. | none |
 | Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
 | Shell default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
