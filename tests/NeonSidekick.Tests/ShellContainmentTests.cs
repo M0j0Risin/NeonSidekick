@@ -206,6 +206,32 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(" " + ShellText.IsolatedSentenceMac, ShellText.IsolatedDescription(false, IsolationNetwork.Internet));   // SBPL can't split the rest
         Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);
         Assert.Contains("Test-NetConnection", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // WMI is closed to a container (2026-12-01, the hand run)
+        Assert.Contains("Git Bash", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // MSYS2 doesn't start in one (the second hand run)
+    }
+
+    /// <summary>
+    /// Git Bash and its MSYS2 tools under isolation (2026-12-01, the second hand run: every one exits 0xC0000142 in the container): refused by
+    /// name ahead of the folder check, whether its folder is readable or not; Git's native git.exe in <c>cmd</c> and <c>bin</c> isn't, nor a
+    /// bash elsewhere with no runtime beside it.
+    /// </summary>
+    [WindowsFact]
+    public void AnMsysProgram_IsRefusedByName_GitItselfIsNot()
+    {
+        const string git = @"C:\Git";
+        var want = new ShellIsolationWant(IsolationNetwork.Internet, Path.Combine(_profile, "files"), [git], null, null, "", null);
+        bool Exists(string path) => string.Equals(path, @"C:\Git\usr\bin\msys-2.0.dll", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, @"C:\cygwin64\bin\cygwin1.dll", StringComparison.OrdinalIgnoreCase);
+        string? Judge(string exe) => ShellContainment.ProgramRefusal(exe, want, [], Exists);
+
+        Assert.Equal(ShellText.IsolationMsys("bash"), Judge(@"C:\Git\usr\bin\bash.exe"));
+        Assert.Equal(ShellText.IsolationMsys("ls"), Judge(@"C:\Git\usr\bin\ls.exe"));
+        Assert.Equal(ShellText.IsolationMsys("bash"), Judge(@"C:\Git\bin\bash.exe"));   // the launcher, beside usr\bin
+        Assert.Equal(ShellText.IsolationMsys("sh"), Judge(@"C:\Git\bin\sh.exe"));
+        Assert.Equal(ShellText.IsolationMsys("bash"), Judge(@"C:\cygwin64\bin\bash.exe"));   // folder not readable: still named, not the folder
+        Assert.Null(Judge(@"C:\Git\cmd\git.exe"));
+        Assert.Null(Judge(@"C:\Git\bin\git.exe"));
+        Assert.Equal(ShellText.IsolationNeedsFolder(@"C:\Tools\bin"), Judge(@"C:\Tools\bin\bash.exe"));   // no runtime: the folder check as before
+        Assert.StartsWith("Error: ", ShellText.IsolationMsys("bash"), StringComparison.Ordinal);
     }
 
     [Fact]

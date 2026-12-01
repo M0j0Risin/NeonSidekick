@@ -104,9 +104,10 @@ public static partial class ShellText
     /// <summary>
     /// What fails inside Windows' container whatever is granted (2026-12-01, the user's first hand test, then a probe in a throwaway
     /// container): cmd's <c>dir</c>, <c>vol</c> and <c>tree</c> read the drive's root, which a container can't open, and <c>ping</c> needs
-    /// ICMP, which a container can't send. Told so the model reaches for what works instead. Windows only. Pinned.
+    /// ICMP, which a container can't send; Git Bash's runtime (MSYS2) doesn't start in one at all (2026-12-01, the second hand run). Told so the
+    /// model reaches for what works instead. Windows only. Pinned.
     /// </summary>
-    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, and WMI cmdlets such as Test-NetConnection and Get-CimInstance fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe.";
+    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe.";
 
     /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
     public const string IsolationRuleGlyph = "🛡️";
@@ -164,6 +165,10 @@ public static partial class ShellText
     /// <summary>The refusal for a program installed from the Store (an app execution alias). Pinned.</summary>
     public static string IsolationStoreApp(string name) =>
         $"Error: {name} was installed from the Store; isolated commands need the regular installer's copy, or Windows PowerShell, so the command wasn't run.";
+
+    /// <summary>The refusal for an MSYS2 or Cygwin program (Git Bash and its tools), whose runtime can't start in the container. Pinned.</summary>
+    public static string IsolationMsys(string name) =>
+        $"Error: {name} runs on MSYS2 or Cygwin (as Git Bash does), whose runtime can't start isolated, so the command wasn't run. Use PowerShell or cmd, or the user can turn Shell isolation off on the Shell tab of /tools.";
 
     /// <summary>The refusal when another copy held the record's lock past <c>ShellContainer.LockWait</c>. Pinned.</summary>
     public const string IsolationBusy = "Error: another copy of the app is still setting up isolation for this folder; try again shortly.";

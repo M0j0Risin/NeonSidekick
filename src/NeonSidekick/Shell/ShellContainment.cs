@@ -368,13 +368,16 @@ public sealed record ShellContainment
     /// The refusal for running <paramref name="executable"/> isolated on Windows (2026-11-30, the shell sandboxing plan's §4), or null: a Store
     /// app's execution alias (under a <c>WindowsApps</c> folder) can't be granted; a program outside Windows' own folders and Program Files
     /// (which grant <c>ALL APPLICATION PACKAGES</c> read), the working folder and every read folder is refused naming its folder, rather than
-    /// failing as a bare access-denied start. Pure.
+    /// failing as a bare access-denied start. An MSYS2 or Cygwin program (Git Bash and its tools) is refused ahead of the folder check (2026-12-01,
+    /// the second hand run, then a probe in a throwaway container: every one exits 0xC0000142 at its runtime's start, even <c>ls --version</c>,
+    /// with its folder readable, while Git's native <c>git.exe</c> runs), since adding its folder wouldn't help. Pure over <paramref name="exists"/>.
     /// </summary>
-    public static string? ProgramRefusal(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders)
+    public static string? ProgramRefusal(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders, Func<string, bool>? exists = null)
     {
         ArgumentNullException.ThrowIfNull(executable);
         ArgumentNullException.ThrowIfNull(want);
         ArgumentNullException.ThrowIfNull(systemFolders);
+        exists ??= File.Exists;
         string full = Path.GetFullPath(executable);
         string? folder = Path.GetDirectoryName(full);
         if (folder is null)
@@ -387,9 +390,32 @@ public sealed record ShellContainment
             return ShellText.IsolationStoreApp(Path.GetFileNameWithoutExtension(full));
         }
 
+        if (OnMsys(full, folder, exists))
+        {
+            return ShellText.IsolationMsys(Path.GetFileNameWithoutExtension(full));
+        }
+
         bool reachable = systemFolders.Concat([want.WorkingFolder]).Concat(want.ReadFolders)
             .Any(allowed => !string.IsNullOrEmpty(allowed) && WorkingDirectory.IsInside(Trim(Path.GetFullPath(allowed)), full));
         return reachable ? null : ShellText.IsolationNeedsFolder(folder);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="program"/> in <paramref name="folder"/> runs on MSYS2's or Cygwin's runtime: the runtime's DLL beside it
+    /// (<c>usr\bin</c>), or, for Git's <c>bin\bash.exe</c> and <c>bin\sh.exe</c> launchers, which start <c>usr\bin</c>'s, beside that. Only those
+    /// two names: Git's <c>bin\git.exe</c> and <c>cmd\git.exe</c> sit just as near <c>usr\bin</c> and are native.
+    /// </summary>
+    private static bool OnMsys(string program, string folder, Func<string, bool> exists)
+    {
+        static bool Runtime(string dir, Func<string, bool> exists) => exists(Path.Combine(dir, "msys-2.0.dll")) || exists(Path.Combine(dir, "cygwin1.dll"));
+        if (Runtime(folder, exists))
+        {
+            return true;
+        }
+
+        string name = Path.GetFileNameWithoutExtension(program);
+        bool launcher = string.Equals(name, "bash", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "sh", StringComparison.OrdinalIgnoreCase);
+        return launcher && Path.GetDirectoryName(folder) is { } parent && Runtime(Path.Combine(parent, "usr", "bin"), exists);
     }
 
     /// <summary>

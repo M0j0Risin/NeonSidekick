@@ -73,8 +73,8 @@ public static class IsolationNetworks
     {
         ("none", _) => "no network at all",
         ("internet", true) => "the internet, not your local network",
-        ("lan", true) => "your local network, not the internet; also lets programs accept connections from it",
-        ("both", true) => "the internet and your local network; also lets programs accept connections from it",
+        ("lan", true) => "your local network, not the internet",
+        ("both", true) => "the internet and your local network",
         (_, false) => "the network, but not this computer's own servers",
         _ => "",
     };
@@ -82,6 +82,10 @@ public static class IsolationNetworks
     /// <summary>Whether the internet is reachable under <paramref name="mode"/>.</summary>
     public static bool Internet(IsolationNetwork mode) => mode is IsolationNetwork.Internet or IsolationNetwork.Both;
 
-    /// <summary>Whether the local network is reachable (and listening on it allowed) under <paramref name="mode"/>.</summary>
+    /// <summary>
+    /// Whether the local network is reachable under <paramref name="mode"/>. Windows also lets the container listen there, but Windows Firewall
+    /// drops incoming connections to it without asking (2026-12-01, the hand run: a listener under <c>lan</c> timed out from another PC, where
+    /// the same listener unisolated raised the firewall's prompt and, allowed, answered), so the picker no longer says it accepts them.
+    /// </summary>
     public static bool Lan(IsolationNetwork mode) => mode is IsolationNetwork.Lan or IsolationNetwork.Both;
 }
