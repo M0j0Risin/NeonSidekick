@@ -366,6 +366,25 @@ public sealed record ShellContainment
         return reachable ? null : ShellText.IsolationNeedsFolder(folder);
     }
 
+    /// <summary>
+    /// Where an isolated command runs instead of <paramref name="executable"/> (2026-12-01, the user's first hand test: every <c>/cmd</c> line was
+    /// refused): the Store's <c>pwsh.exe</c>, an execution alias under <c>WindowsApps</c> that a container can't run, gives way to Windows
+    /// PowerShell 5.1 at <paramref name="windowsPowerShell"/> when that is there, as the shell picker's "pwsh when installed, else Windows
+    /// PowerShell 5.1" promises; anything else, or no 5.1, is null and <see cref="ProgramRefusal"/> refuses as before. Pure over the seam.
+    /// </summary>
+    public static string? StoreFallback(string executable, string windowsPowerShell, Func<string, bool> exists)
+    {
+        ArgumentNullException.ThrowIfNull(executable);
+        ArgumentNullException.ThrowIfNull(windowsPowerShell);
+        ArgumentNullException.ThrowIfNull(exists);
+        bool storeAlias = executable.Split('\\', '/').Any(part => string.Equals(part, "WindowsApps", StringComparison.OrdinalIgnoreCase));
+        bool pwsh = string.Equals(Path.GetFileName(executable.Replace('\\', '/').Split('/')[^1]), "pwsh.exe", StringComparison.OrdinalIgnoreCase);
+        return storeAlias && pwsh && exists(windowsPowerShell) ? windowsPowerShell : null;
+    }
+
+    /// <summary>Windows PowerShell 5.1, which every Windows has under System32.</summary>
+    public static string WindowsPowerShellPath() => Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
     /// <summary>The folders every AppContainer may read and run from: Windows' own folder and Program Files (both views).</summary>
     public static IReadOnlyList<string> SystemFolders() =>
     [

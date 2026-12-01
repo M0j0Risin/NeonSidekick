@@ -10,6 +10,12 @@ namespace NeonSidekick.Tests;
 
 public partial class SidekickAppTests
 {
+    /// <summary>
+    /// <paramref name="output"/> without the admin-dropped notice (2026-12-01, the first CI run on the shell sandboxing branch: GitHub's Windows
+    /// runner is elevated, so a headless run's first shell start says it dropped the admin rights). The tests that hold "no notice" mean no refusal.
+    /// </summary>
+    internal static string WithoutAdminNote(string output) => output.Replace("[notice] " + NeonSidekick.Shell.ShellText.AdminDroppedNote, "", StringComparison.Ordinal);
+
     private void HeadlessPipe()
     {
         ServerOn1234("llama");
@@ -142,7 +148,7 @@ public partial class SidekickAppTests
         }
 
         Assert.Contains("[tool] execute_code -> exit 0", output);
-        Assert.DoesNotContain("[notice] ", output);
+        Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));
         Assert.Empty(_settings.Current.ShellCommandAllowed);
         lock (lines)
         {

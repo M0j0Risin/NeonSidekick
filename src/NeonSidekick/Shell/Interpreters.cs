@@ -62,8 +62,13 @@ public static class InterpreterProbe
         fullPath.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) || fullPath.Contains("/WindowsApps/", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The WSL launcher: the <c>bash.exe</c> under <c>System32</c> starts a Linux distribution, not Git Bash.</summary>
+    /// <remarks>
+    /// The Store's alias under <c>WindowsApps</c> too (2026-12-01, the user's PATH: Git's <c>cmd</c> folder only, so <c>bash</c> found WSL's
+    /// alias and ran WSL, never Git Bash; isolation then refused it as a Store app).
+    /// </remarks>
     public static bool IsWslLauncher(string fullPath) =>
-        fullPath.Contains(@"\System32\", StringComparison.OrdinalIgnoreCase) || fullPath.Contains("/System32/", StringComparison.OrdinalIgnoreCase);
+        fullPath.Contains(@"\System32\", StringComparison.OrdinalIgnoreCase) || fullPath.Contains("/System32/", StringComparison.OrdinalIgnoreCase)
+        || IsStoreStub(fullPath);
 }
 
 /// <summary>
@@ -217,10 +222,33 @@ public sealed class Interpreters
                 ?? First(Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe"))
                 ?? InterpreterProbe.Find("powershell", path, pathExt, _exists),
             [ShellKind.Bash] = InterpreterProbe.Find("bash", path, pathExt, _exists, InterpreterProbe.IsWslLauncher)
+                ?? First(GitBashBeside(InterpreterProbe.Find("git", path, pathExt, _exists)))
                 ?? First(GitBashCandidates(_environment("ProgramFiles"), _environment("ProgramW6432"), _environment("LocalAppData"))),
         };
         DiagnosticLog.Debug(ShellKinds.Category, "Shells: " + string.Join(", ", found.OrderBy(p => p.Key).Select(p => ShellKinds.Name(p.Key) + "=" + (p.Value ?? "not found"))));
         return found;
+    }
+
+    /// <summary>
+    /// Git for Windows' bash beside the <c>git.exe</c> the PATH found (2026-12-01): Git's installer puts only its <c>cmd</c> folder on the PATH by
+    /// default, and a custom install folder (<c>C:\Git</c>) is under neither Program Files nor the per-user one. <c>&lt;root&gt;\cmd\git.exe</c>,
+    /// <c>&lt;root&gt;\bin\git.exe</c> or <c>&lt;root&gt;\mingw64\bin\git.exe</c> give <c>&lt;root&gt;\bin\bash.exe</c> (then <c>usr\bin</c>'s). Pure.
+    /// </summary>
+    public static IReadOnlyList<string> GitBashBeside(string? git)
+    {
+        if (string.IsNullOrEmpty(git) || Path.GetDirectoryName(git) is not { } folder)
+        {
+            return [];
+        }
+
+        string? root = Path.GetFileName(folder).ToUpperInvariant() switch
+        {
+            "CMD" => Path.GetDirectoryName(folder),
+            "BIN" when string.Equals(Path.GetFileName(Path.GetDirectoryName(folder)), "mingw64", StringComparison.OrdinalIgnoreCase) => Path.GetDirectoryName(Path.GetDirectoryName(folder)),
+            "BIN" => Path.GetDirectoryName(folder),
+            _ => null,
+        };
+        return root is null ? [] : [Path.Combine(root, "bin", "bash.exe"), Path.Combine(root, "usr", "bin", "bash.exe")];
     }
 
     /// <summary>Git for Windows' own bash, where the PATH does not name it: under Program Files or a per-user install.</summary>

@@ -97,7 +97,7 @@ public sealed class ShellRunner
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(id);
-        CheckContainment(launch);
+        launch = CheckContainment(launch);
         ShellChild child = OperatingSystem.IsMacOS() ? GroupChild.Start(launch, tiedToApp) : StartProcess(launch, id, tiedToApp);
         var session = new ProcessSession(id, launch, child, _time);
         DiagnosticLog.Debug(ShellKinds.Category, $"{id}: started pid {child.Pid.ToString(CultureInfo.InvariantCulture)} ({launch.Kind}) {launch.Label}");
@@ -109,13 +109,17 @@ public sealed class ShellRunner
     /// The refusals a launch's containment makes before anything starts (2026-11-30, the shell sandboxing plan): isolation wanted but not to be
     /// had here; an AppContainer whose folder was judged refused, or that no start site prepared (a site that forgot <c>PrepareAsync</c> fails
     /// closed); a program the container can't run (outside the system folders and every read folder, or a Store alias). Each a
-    /// <see cref="ShellStartException"/> with the sentence, so every start site's catch reports it unchanged.
+    /// <see cref="ShellStartException"/> with the sentence, so every start site's catch reports it unchanged. Returns the launch to start: the
+    /// same one, or (2026-12-01) one moved off the Store's pwsh onto Windows PowerShell 5.1 (<see cref="ShellContainment.StoreFallback"/>).
     /// </summary>
-    internal static void CheckContainment(ProcessLaunch launch)
+    internal static ProcessLaunch CheckContainment(ProcessLaunch launch) => CheckContainment(launch, File.Exists);
+
+    /// <summary><see cref="CheckContainment(ProcessLaunch)"/> over a file-exists seam (the tests').</summary>
+    internal static ProcessLaunch CheckContainment(ProcessLaunch launch, Func<string, bool> exists)
     {
         if (launch.Containment is not { } containment)
         {
-            return;
+            return launch;
         }
 
         if (containment.Unavailable is { } why)
@@ -126,7 +130,7 @@ public sealed class ShellRunner
 
         if (containment.Isolation is not { } want)
         {
-            return;
+            return launch;
         }
 
         // A folder judged too broad, on the network or holding credentials is refused on both systems.
@@ -137,7 +141,7 @@ public sealed class ShellRunner
 
         if (containment.Backend != ShellBackend.AppContainer)
         {
-            return;
+            return launch;
         }
 
         if (containment.Prepared is null)
@@ -146,11 +150,25 @@ public sealed class ShellRunner
             throw new ShellStartException(ShellText.IsolationUnavailable);
         }
 
+        if (ShellContainment.StoreFallback(launch.Executable, ShellContainment.WindowsPowerShellPath(), exists) is { } fallback)
+        {
+            if (Interlocked.Exchange(ref s_storeFallbackLogged, 1) == 0)
+            {
+                DiagnosticLog.Info(ShellKinds.Category, "Shell isolation: " + launch.Executable + " is the Store's pwsh, which can't run isolated; isolated commands use " + fallback + " instead.");
+            }
+
+            launch = launch with { Executable = fallback };
+        }
+
         if (ShellContainment.ProgramRefusal(launch.Executable, want, ShellContainment.SystemFolders()) is { } program)
         {
             throw new ShellStartException(program);
         }
+
+        return launch;
     }
+
+    private static int s_storeFallbackLogged;
 
     private ProcessChild StartProcess(ProcessLaunch launch, string id, bool tiedToApp)
     {

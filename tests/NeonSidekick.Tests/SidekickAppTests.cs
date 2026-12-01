@@ -707,7 +707,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains("[tool] run_command -> exit 0 in 0.0 s (cmd): echo hi", output);
         Assert.Equal(EnvironmentOverrides.CommandPolicyVariable, App(env).OverriddenBy(SettingsField.ShellCommandPolicy));
         Assert.Null(App().OverriddenBy(SettingsField.ShellCommandPolicy));
-        Assert.DoesNotContain("[notice] ", output);   // nothing refused: no summary, exit 0 (Headless' default)
+        Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));   // nothing refused: no summary, exit 0 (Headless' default); an elevated run's admin note aside
     }
 
     /// <summary>The Unix twin of <see cref="Headless_RunCommand_UnderYoloFromTheVariable_Runs"/> (2026-10-06, the macOS build): zsh and Unix lines, where Windows runs cmd.exe.</summary>
@@ -724,7 +724,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains("[tool] run_command -> exit 0 in 0.0 s (zsh): echo hi", output);
         Assert.Equal(EnvironmentOverrides.CommandPolicyVariable, App(env).OverriddenBy(SettingsField.ShellCommandPolicy));
         Assert.Null(App().OverriddenBy(SettingsField.ShellCommandPolicy));
-        Assert.DoesNotContain("[notice] ", output);   // nothing refused: no summary, exit 0 (Headless' default)
+        Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));   // nothing refused: no summary, exit 0 (Headless' default); an elevated run's admin note aside
     }
 
     /// <summary>
@@ -814,7 +814,7 @@ public partial class SidekickAppTests : IDisposable
         string output = await Headless("read it\n", options: loose);
 
         Assert.Contains(@"[tool] run_command -> exit 0 in 0.0 s (cmd): type C:\Windows\win.ini", output);
-        Assert.DoesNotContain("[notice] ", output);
+        Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));
         Assert.True(_settings.Current.ShellPolice);   // never saved
 
         var flagged = App(null, new StringReader(""), new StringWriter());

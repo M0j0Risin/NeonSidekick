@@ -101,12 +101,19 @@ public static partial class ShellText
         _ => "",
     };
 
+    /// <summary>
+    /// What fails inside Windows' container whatever is granted (2026-12-01, the user's first hand test, then a probe in a throwaway
+    /// container): cmd's <c>dir</c>, <c>vol</c> and <c>tree</c> read the drive's root, which a container can't open, and <c>ping</c> needs
+    /// ICMP, which a container can't send. Told so the model reaches for what works instead. Windows only. Pinned.
+    /// </summary>
+    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree and ping fail there; list folders with PowerShell's Get-ChildItem.";
+
     /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
     public const string IsolationRuleGlyph = "🛡️";
 
     /// <summary>The isolated sentence and its network clause as a shell tool's description gains them (a leading space). Pure, per system.</summary>
     public static string IsolatedDescription(bool windows, IsolationNetwork mode) =>
-        " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows);
+        " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows) + (windows ? IsolatedLimitsSentence : "");
 
     /// <summary>
     /// What <paramref name="effective"/> adds to <c>run_command</c>'s and <c>execute_code</c>'s descriptions: <see cref="IsolatedDescription"/>

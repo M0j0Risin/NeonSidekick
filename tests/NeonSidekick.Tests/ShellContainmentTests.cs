@@ -156,6 +156,56 @@ public sealed class ShellContainmentTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The Store's pwsh under isolation (2026-12-01, the user's first hand test refused every <c>/cmd</c> line): Windows PowerShell 5.1 runs
+    /// instead when it's there; without it, or for any other Store app, the refusal stands. A pwsh from its own installer is left alone.
+    /// </summary>
+    [Fact]
+    public void TheStoresPwsh_GivesWayToWindowsPowerShell_WhenItIsThere()
+    {
+        const string store = @"C:\Users\a\AppData\Local\Microsoft\WindowsApps\pwsh.exe";
+        const string desktop = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+        Assert.Equal(desktop, ShellContainment.StoreFallback(store, desktop, _ => true));
+        Assert.Equal(desktop, ShellContainment.StoreFallback(@"C:\Users\a\AppData\Local\Microsoft\WindowsApps\PWSH.EXE", desktop, _ => true));
+        Assert.Null(ShellContainment.StoreFallback(store, desktop, _ => false));   // no 5.1: refused as before
+        Assert.Null(ShellContainment.StoreFallback(@"C:\Users\a\AppData\Local\Microsoft\WindowsApps\python.exe", desktop, _ => true));
+        Assert.Null(ShellContainment.StoreFallback(@"C:\Program Files\PowerShell\7\pwsh.exe", desktop, _ => true));
+    }
+
+    /// <summary>The fallback at the start (2026-12-01): a prepared container's launch moves off the Store's pwsh, its arguments kept.</summary>
+    [WindowsFact]
+    public void APreparedLaunch_OnTheStoresPwsh_StartsWindowsPowerShell()
+    {
+        string root = Path.Combine(_profile, "files");
+        var containment = ShellContainment.From(Settings(isolation: true), null, Files(root), Host(windows: true));
+        containment.Prepared = new ShellPrepared("id", "S-1-15-2-1", Path.Combine(_profile, "container"), IsolationNetwork.Internet);
+        string store = Path.Combine(Path.GetTempPath(), "WindowsApps", "pwsh.exe");
+        var launch = new ProcessLaunch(store, ["-NoProfile", "-Command", "dir"], null, root, "dir", ShellKinds.Category, Containment: containment);
+
+        var started = ShellRunner.CheckContainment(launch, _ => true);
+        Assert.Equal(ShellContainment.WindowsPowerShellPath(), started.Executable);
+        Assert.Equal(["-NoProfile", "-Command", "dir"], started.ArgumentList);
+
+        var ex = Assert.Throws<ShellStartException>(() => ShellRunner.CheckContainment(launch, _ => false));
+        Assert.Equal(ShellText.IsolationStoreApp("pwsh"), ex.Message);
+    }
+
+    /// <summary>
+    /// What the model is told while isolation is on (fifth gap review, pass 18; 2026-12-01): the sentence, the network clause per system, and on
+    /// Windows what a container can't do whatever is granted (cmd's dir, vol and tree, and ping), with what works instead.
+    /// </summary>
+    [Fact]
+    public void TheModelsSentence_NamesTheNetwork_AndWindowsLimits()
+    {
+        Assert.Equal(" " + ShellText.IsolatedSentence + " It has no network access." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.None));
+        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach the internet but not your local network." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Internet));
+        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach your local network but not the internet." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Lan));
+        Assert.Equal(" " + ShellText.IsolatedSentence + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Both));
+        Assert.Equal(" " + ShellText.IsolatedSentenceMac + " It has no network access.", ShellText.IsolatedDescription(false, IsolationNetwork.None));
+        Assert.Equal(" " + ShellText.IsolatedSentenceMac, ShellText.IsolatedDescription(false, IsolationNetwork.Internet));   // SBPL can't split the rest
+        Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnAppContainer_NobodyPrepared_FailsClosed_ASeatbeltNeedsNoPrepare()
     {

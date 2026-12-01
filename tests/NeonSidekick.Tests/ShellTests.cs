@@ -958,6 +958,38 @@ public sealed class ShellTests
 
     // ── The probe ────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Bash on the user's PC (2026-12-01): the PATH held Git's <c>cmd</c> folder and the Store's <c>WindowsApps</c>, whose <c>bash.exe</c> is WSL's
+    /// alias. It's skipped like System32's, and Git Bash is found beside the <c>git.exe</c> the PATH names, wherever Git was installed.
+    /// </summary>
+    [WindowsFact]
+    public void Bash_SkipsWslsStoreAlias_AndFindsGitBashBesideGit()
+    {
+        Assert.True(InterpreterProbe.IsWslLauncher(@"C:\Users\me\AppData\Local\Microsoft\WindowsApps\bash.exe"));
+        Assert.True(InterpreterProbe.IsWslLauncher(@"C:\Windows\System32\bash.exe"));
+        Assert.False(InterpreterProbe.IsWslLauncher(@"C:\Git\bin\bash.exe"));
+
+        Assert.Equal([@"C:\Git\bin\bash.exe", @"C:\Git\usr\bin\bash.exe"], Interpreters.GitBashBeside(@"C:\Git\cmd\git.exe"));
+        Assert.Equal([@"C:\Git\bin\bash.exe", @"C:\Git\usr\bin\bash.exe"], Interpreters.GitBashBeside(@"C:\Git\bin\git.exe"));
+        Assert.Equal([@"D:\Tools\Git\bin\bash.exe", @"D:\Tools\Git\usr\bin\bash.exe"], Interpreters.GitBashBeside(@"D:\Tools\Git\mingw64\bin\git.exe"));
+        Assert.Empty(Interpreters.GitBashBeside(@"C:\Other\git.exe"));
+        Assert.Empty(Interpreters.GitBashBeside(null));
+
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            @"C:\Users\me\AppData\Local\Microsoft\WindowsApps\bash.exe",
+            @"C:\Git\cmd\git.exe",
+            @"C:\Git\bin\bash.exe",
+        };
+        var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PATH"] = @"C:\Users\me\AppData\Local\Microsoft\WindowsApps;C:\Git\cmd",
+            ["PATHEXT"] = ".COM;.EXE;.BAT;.CMD",
+        };
+        var interpreters = new Interpreters(name => environment.GetValueOrDefault(name), files.Contains);
+        Assert.Equal(@"C:\Git\bin\bash.exe", interpreters.Locate(ShellKind.Bash));
+    }
+
     [WindowsFact]
     public void InterpreterProbe_WalksPathAndPathExt_SkipsWhatItIsToldTo()
     {
