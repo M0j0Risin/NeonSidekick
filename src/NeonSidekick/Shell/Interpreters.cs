@@ -181,6 +181,17 @@ public sealed class Interpreters
         return found;
     }
 
+    /// <summary>
+    /// <paramref name="program"/> (<c>git</c>, <c>dotnet</c>, <c>npm</c>) on the same PATH the interpreters are found on, or null (2026-12-01,
+    /// <c>/shell doctor</c>'s tools a shell starts). Not cached: the doctor asks once. <paramref name="skip"/> passes over a match (the isolation
+    /// hint skips the Store's aliases, which aren't the program, <see cref="IsolationMiss"/>).
+    /// </summary>
+    public string? Find(string program, Func<string, bool>? skip = null)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        return InterpreterProbe.Find(program, _environment("PATH"), _environment("PATHEXT"), _exists, skip);
+    }
+
     /// <summary>The shells that are installed, in <see cref="ShellKinds.Names"/> order.</summary>
     public IReadOnlyList<ShellKind> AvailableShells()
     {

@@ -17,8 +17,6 @@ public static partial class BenchText
     /// <summary>The heading's title, the banner's spacing and margin (2026-11-29, the user's pick of three mocks: the banner's twin). Pinned.</summary>
     public const string HeadingTitle = "  B E N C H";
 
-    /// <summary>The cells between the title and the model, and between the left part and the right.</summary>
-    private const int HeadingGap = 3;
 
     /// <summary>The glyph before the page's plain heading notice.</summary>
     public const string HeadingGlyph = "🧪";
@@ -36,25 +34,8 @@ public static partial class BenchText
     public static Func<int, string> HeadingAt(string model, string? level, int count, int? window)
     {
         ArgumentNullException.ThrowIfNull(model);
-        string title = Theme.GradientMarkup(HeadingTitle);
-        int titleCells = TextCells.Width(HeadingTitle);
-        string levelPart = level is null ? "" : LevelSeparator + level;
-        string right = HeadingRight(count, window);
-        var dim = Theme.DimText;
-        return width =>
-        {
-            string gap = new(' ', HeadingGap);
-            int leftCells = titleCells + HeadingGap + TextCells.Width(model) + TextCells.Width(levelPart);
-            int room = width - leftCells - HeadingGap;
-            if (room >= Math.Max(TextCells.Width(right), App.SidekickApp.BannerPathMinCells))
-            {
-                return title + Theme.StyleMarkup(dim, gap + model + levelPart) + new string(' ', width - leftCells - TextCells.Width(right))
-                    + Theme.StyleMarkup(dim, right);
-            }
-
-            int modelRoom = Math.Max(1, width - titleCells - HeadingGap - TextCells.Width(levelPart));
-            return title + Theme.StyleMarkup(dim, gap + App.UsageText.CutMiddle(model, modelRoom) + levelPart);
-        };
+        // The layout shared with /shell's headings since 2026-12-01 (TranscriptHeadings.At); the level rides the left part, never cut away.
+        return TranscriptHeadings.At(HeadingTitle, model, HeadingRight(count, window), level is null ? "" : LevelSeparator + level);
     }
 
     /// <summary>The page's heading notice: <c>🧪 Bench · qwen · low · 9 tests · window 102,656</c>.</summary>

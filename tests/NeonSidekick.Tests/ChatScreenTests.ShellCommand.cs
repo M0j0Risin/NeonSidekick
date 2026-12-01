@@ -1,0 +1,457 @@
+using NeonSidekick.App;
+using NeonSidekick.Settings;
+using NeonSidekick.Shell;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.UI;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// <c>/shell</c> on the screen (2026-12-01, the user's ask and picks: the shell's guards in one command): the landings, the setting forms saved
+/// through <see cref="SettingsMenu.SetFromCommandAsync"/> (yolo and police off asked first, a value already in force said and never saved, an
+/// override warned), the reports (<c>check</c>, <c>env</c>, <c>doctor</c>) and the mid-turn classes, and the completion (<see cref="ChatScreen.ShellChoices"/>).
+/// The parser's own cases are <see cref="ShellCommandsTests"/>'; the landings with the allowed list and the police page are in the main file.
+/// Isolation stays off but where a test turns it on with the command: the screen here has no container, so nothing is granted.
+/// </summary>
+public partial class ChatScreenTests
+{
+    /// <summary>The pane on the screen (the asking forms' yes/no and the landings need it), speech off.</summary>
+    private void ShellPaneFixture()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+    }
+
+    /// <summary>A report's heading row as the transcript printed it (the title, the left part, the right part at the edge), or null.</summary>
+    private static string? ShellHeadingRow(string output, string title) =>
+        output.Split('\n').Select(row => row.TrimEnd()).FirstOrDefault(row => row.StartsWith(title, StringComparison.Ordinal));
+
+    // ── the landings ──
+
+    /// <summary>
+    /// Bare <c>/shell</c> lands on <i>Shell command policy</i>'s row in Tools › Core › Shell (2026-12-01, the user's pick), no edit started; ESC
+    /// closes the pane and nothing is saved.
+    /// </summary>
+    [Fact]
+    public async Task Shell_Bare_LandsOnThePolicyRow_SavingNothing()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(Line("/shell"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(PolicyRowLanded("ask"), output);
+        Assert.DoesNotContain(ShellText.Usage, output);
+        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>Bare <c>/shell</c> with no pane to land in (2026-12-01): the usage line as a notice, never an error, and nothing changed.</summary>
+    [Fact]
+    public async Task Shell_Bare_WithoutThePane_PrintsTheUsage()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/shell");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + ShellText.Usage, output);
+        Assert.DoesNotContain("  ✗ " + ShellText.Usage, output);
+        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// Bare <c>/shell isolation</c> lands on <i>Shell isolation</i>'s row (2026-12-01) where this system has isolation; without a backend it says
+    /// there is none (<see cref="ShellText.PurgeNoBackendNotice"/>) and opens nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShellIsolation_Bare_LandsOnItsRow_OrSaysThereIsNoIsolation()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(Line("/shell isolation"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            Assert.Contains("\n▸ Shell isolation                 off\n", output);
+        }
+        else
+        {
+            Assert.Contains("  ✗ " + ShellText.PurgeNoBackendNotice, output);
+        }
+
+        Assert.False(_settings.Current.ShellIsolation);
+        Assert.Empty(_chat.Requests);
+    }
+
+    // ── the setting forms ──
+
+    /// <summary><c>/shell policy ask</c> from yolo (2026-12-01): saved at once with the row's notice, nothing asked (only yolo asks).</summary>
+    [Fact]
+    public async Task ShellPolicyAsk_FromYolo_SavesWithNoQuestion()
+    {
+        ShellPaneFixture();
+        _settings.Update(d => d.ShellCommandPolicy = "yolo");
+        StepsWhenIdle(Line("/shell policy ask"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
+        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "ask" }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says "Shell command policy: off, ask or yolo"
+        Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// <c>/shell policy yolo</c> asks <see cref="SettingsMenu.YoloConfirmQuestion"/> first (2026-12-01, the row's question): No keeps ask and says
+    /// unchanged; yes saves yolo.
+    /// </summary>
+    [Fact]
+    public async Task ShellPolicyYolo_AsksFirst_NoKeepsIt_YesSaves()
+    {
+        ShellPaneFixture();
+        bool keptAfterNo = false;
+        StepsWhenIdle(
+            Line("/shell policy yolo"),
+            Key(Keys.Escape),                                      // No: nothing saved
+            input => { keptAfterNo = _settings.Current.ShellCommandPolicy == "ask"; PushLine(input, "/shell policy yolo"); },
+            input => input.Push(Keys.Char('y'), Keys.Enter),       // yes: saved
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(keptAfterNo, "the No kept ask");
+        Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
+        Assert.True(output.Split(Titled(SettingsMenu.YoloConfirmQuestion)).Length - 1 >= 2, output);   // asked both times
+        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        string saved = "  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "yolo" }, _settings.ProfileDirectory) + "\n";
+        Assert.Equal(output.IndexOf(saved, StringComparison.Ordinal), output.LastIndexOf(saved, StringComparison.Ordinal));   // saved once
+        Assert.True(output.IndexOf(saved, StringComparison.Ordinal) > output.IndexOf(SettingsMenu.UnchangedNotice, StringComparison.Ordinal), output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary><c>/shell police off</c> asks <see cref="SettingsMenu.PoliceOffConfirmQuestion"/> first (2026-12-01): No keeps the police on.</summary>
+    [Fact]
+    public async Task ShellPoliceOff_AsksFirst_NoKeepsThePoliceOn()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(Line("/shell police off"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(Titled(SettingsMenu.PoliceOffConfirmQuestion), output);
+        Assert.True(_settings.Current.ShellPolice);
+        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary><c>/shell police off</c> with a yes (2026-12-01): saved, the row's notice said.</summary>
+    [Fact]
+    public async Task ShellPoliceOff_AYesSaves()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(Line("/shell police off"), input => input.Push(Keys.Char('y'), Keys.Enter), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.False(_settings.Current.ShellPolice);
+        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellPolice, new AppSettingsData { ShellPolice = false }, _settings.ProfileDirectory) + "\n", output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// A value the setting already has (2026-12-01): <c>/shell police on</c> with the police on says <see cref="ShellText.AlreadyNotice"/> and saves
+    /// nothing, as does <c>/shell policy ask</c> under ask; neither asks.
+    /// </summary>
+    [Fact]
+    public async Task ShellPoliceOn_WhenAlreadyOn_SaysSo_AndSavesNothing()
+    {
+        ShellPaneFixture();
+        int saves = 0;
+        void Count(AppSettingsData _) => saves++;
+        StepsWhenIdle(
+            input => { _settings.Changed += Count; PushLine(input, "/shell police on"); },   // counted from the idle line on: the start's own saves aside
+            Line("/shell policy ask"),
+            input => { _settings.Changed -= Count; PushLine(input, "/exit"); });
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellPolice), "on"), output);
+        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellCommandPolicy), "ask"), output);
+        Assert.Equal("Shell police is already on.", ShellText.AlreadyNotice("Shell police", "on"));
+        Assert.DoesNotContain("  · " + SettingsMenu.SavedNotice(SettingsField.ShellPolice, new AppSettingsData { ShellPolice = true }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says the same words
+        Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, output);
+        Assert.Equal(0, saves);
+        Assert.True(_settings.Current.ShellPolice);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// A setting a flag or variable overrides this launch (2026-12-01): <c>/shell policy off</c> still saves, then warns with the override's
+    /// notice, as the row does.
+    /// </summary>
+    [Fact]
+    public async Task ShellPolicy_Overridden_SavesAndWarns()
+    {
+        ShellPaneFixture();
+        const string by = "NEONSIDEKICK_SHELL_COMMAND_POLICY";
+        _overriddenBy = field => field == SettingsField.ShellCommandPolicy ? by : null;
+        StepsWhenIdle(Line("/shell policy off"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal("off", _settings.Current.ShellCommandPolicy);
+        int saved = output.IndexOf("  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "off" }, _settings.ProfileDirectory) + "\n", StringComparison.Ordinal);
+        int warned = output.IndexOf(SettingsMenu.OverrideNotice(by), StringComparison.Ordinal);
+        Assert.True(saved > 0 && warned > saved, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// <c>/shell isolation on</c> (2026-12-01): saved, with <see cref="ShellText.IsolationGrantsNotice"/> said once; a system with no isolation
+    /// says there is none and saves nothing. The screen here has no container, so turning it on grants nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShellIsolationOn_SavesAndShowsTheGrantsNoticeOnce_OrSaysThereIsNoIsolation()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(Line("/shell isolation on"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            Assert.True(_settings.Current.ShellIsolation);
+            Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellIsolation, new AppSettingsData { ShellIsolation = true }, _settings.ProfileDirectory) + "\n", output);   // the completion's note says "Shell isolation: on, off or purge"
+            int notice = output.IndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal);
+            Assert.True(notice > 0, output);
+            Assert.Equal(notice, output.LastIndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.False(_settings.Current.ShellIsolation);
+            Assert.Contains("  ✗ " + ShellText.PurgeNoBackendNotice, output);
+            Assert.DoesNotContain(ShellText.IsolationGrantsNotice, output);
+        }
+
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>A word a setting form doesn't take (2026-12-01) is that form's usage error, nothing saved; a bare <c>check</c> is its own.</summary>
+    [Fact]
+    public async Task Shell_AWrongWord_PrintsItsFormsUsage()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/shell policy maybe");
+        PushLine("/shell police sometimes");
+        PushLine("/shell isolation half");
+        PushLine("/shell check");
+        PushLine("/shell doctor now");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  ✗ " + ShellText.PolicyUsage, output);
+        Assert.Contains("  ✗ " + ShellText.PoliceUsage, output);
+        Assert.Contains("  ✗ " + ShellText.IsolationUsage, output);
+        Assert.Contains("  ✗ " + ShellText.CheckUsage, output);
+        Assert.Contains("  ✗ " + ShellText.Usage, output);
+        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
+        Assert.True(_settings.Current.ShellPolice);
+        Assert.False(_settings.Current.ShellIsolation);
+        Assert.Empty(_chat.Requests);
+    }
+
+    // ── the reports ──
+
+    /// <summary>
+    /// <c>/shell check git status</c> (2026-12-01): the heading carries the line and the outcome for the policy in force, the police line passes,
+    /// and nothing is recorded: run twice under ask, it asks both times, and the allowed list stays empty.
+    /// </summary>
+    [Theory]
+    [InlineData("ask", ShellText.OutcomeAsks)]
+    [InlineData("yolo", ShellText.OutcomeRuns)]
+    [InlineData("off", ShellText.OutcomeRefused)]
+    public async Task ShellCheck_PrintsAReport_WhoseHeadingCarriesTheOutcome_AndRecordsNothing(string policy, string outcome)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = policy; d.ShellCommandAllowed = []; });
+        PushLine("/shell check git status");
+        PushLine("/shell check git status");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string? heading = ShellHeadingRow(output, ShellText.CheckTitle);
+        Assert.NotNull(heading);
+        Assert.Contains("git status", heading, StringComparison.Ordinal);
+        Assert.EndsWith(outcome, heading, StringComparison.Ordinal);
+        Assert.Equal(2, output.Split('\n').Count(row => row.StartsWith(ShellText.CheckTitle, StringComparison.Ordinal) && row.TrimEnd().EndsWith(outcome, StringComparison.Ordinal)));
+        Assert.Contains(ShellText.CheckPoliceOk, output);
+        Assert.Contains(policy switch { "yolo" => ShellText.CheckPolicyYolo, "off" => ShellText.CheckPolicyOff, _ => "ask: \"git" }, output);
+        Assert.Empty(_settings.Current.ShellCommandAllowed);
+        Assert.Equal(policy, _settings.Current.ShellCommandPolicy);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary><c>/shell check --bg x</c> (2026-12-01): a dry run sends nothing to the background, so <see cref="ShellText.CheckNoBackground"/> and no report.</summary>
+    [Fact]
+    public async Task ShellCheck_WithBg_IsAnError_AndNoReport()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/shell check --bg x");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  ✗ " + ShellText.CheckNoBackground, output);
+        Assert.Null(ShellHeadingRow(output, ShellText.CheckTitle));
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary><c>/shell env</c> (2026-12-01): its heading, then the variables every shell child gets, <c>NoDefaultCurrentDirectoryInExePath</c> among them.</summary>
+    [Fact]
+    public async Task ShellEnv_PrintsTheOverrides()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PushLine("/shell env");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.NotNull(ShellHeadingRow(output, ShellText.EnvTitle));
+        Assert.Contains("NoDefaultCurrentDirectoryInExePath", output);
+        Assert.Contains(ShellText.SetLabel, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// <c>/shell doctor</c> with the policy off (2026-12-01): its heading says isolation is off, and the probes are skipped as no shell command runs
+    /// (<see cref="ShellText.DoctorProbesPolicyOff"/>), or for want of a backend. Isolation stays off, so nothing is spawned.
+    /// </summary>
+    [Fact]
+    public async Task ShellDoctor_PolicyOff_SkipsTheProbes()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "off"; });
+        PushLine("/shell doctor");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string? heading = ShellHeadingRow(output, ShellText.DoctorTitle);
+        Assert.NotNull(heading);
+        Assert.EndsWith(ShellText.DoctorRight(false, default), heading, StringComparison.Ordinal);
+        Assert.Contains(ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation) ? ShellText.DoctorProbesPolicyOff : ShellText.DoctorProbesNoBackend, output);
+        Assert.False(_settings.Current.ShellIsolation);
+        Assert.Empty(_chat.Requests);
+    }
+
+    // ── under a reply ──
+
+    /// <summary>
+    /// <c>/shell policy off</c> typed under a reply (2026-12-01) is a quick act: saved while the reply streams, the reply running on to its end, and
+    /// no "runs when the reply ends" notice.
+    /// </summary>
+    [Fact]
+    public async Task MidTurn_ShellPolicyOff_AppliesAtOnce_AndTheReplyRunsOn()
+    {
+        bool savedUnderTheReply = false;
+        MidTurnHeldFixture(async _ =>
+        {
+            PushLine("/shell policy off");
+            await UntilAsync(() => _settings.Current.ShellCommandPolicy == "off", CancellationToken.None);
+            savedUnderTheReply = _settings.Current.ShellCommandPolicy == "off";
+        });
+
+        string output = await RunAsync();
+
+        Assert.True(savedUnderTheReply, "saved while the reply streamed");
+        Assert.Single(_chat.Requests);
+        Assert.Contains("three.", output);
+        Assert.Equal("off", _settings.Current.ShellCommandPolicy);
+        Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/shell"), output);
+        Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Shell, "policy off"));
+    }
+
+    /// <summary>
+    /// <c>/shell doctor</c> typed under a reply (2026-12-01) waits for its end: the deferred notice under the reply, the report after its last
+    /// words, nothing sent for it.
+    /// </summary>
+    [Fact]
+    public async Task MidTurn_ShellDoctor_WaitsForTheReplysEnd()
+    {
+        MidTurnFixture(i =>
+        {
+            if (i == 1)
+            {
+                PushLine("/shell doctor");
+            }
+        });
+
+        string output = await RunAsync();
+
+        int deferred = output.IndexOf(ChatScreen.MidTurnDeferredNotice("/shell"), StringComparison.Ordinal);
+        int end = output.IndexOf("three.", StringComparison.Ordinal);
+        int report = output.IndexOf(ShellText.DoctorTitle, StringComparison.Ordinal);
+        Assert.True(deferred > 0, output);
+        Assert.True(end > 0 && report > end, output);
+        Assert.Single(_chat.Requests);
+    }
+
+    /// <summary>
+    /// The mid-turn classes (2026-12-01, the user's picks): the landings and the forms that ask on the watcher; policy and police set and a usage
+    /// error at once; the reports, the purge and isolation on|off after the reply. Pure.
+    /// </summary>
+    [Theory]
+    [InlineData("", MidTurnClass.Pane)]
+    [InlineData("policy", MidTurnClass.Pane)]
+    [InlineData("isolation", MidTurnClass.Pane)]
+    [InlineData("policy yolo", MidTurnClass.Pane)]
+    [InlineData("police off", MidTurnClass.Pane)]
+    [InlineData("policy ask", MidTurnClass.Quick)]
+    [InlineData("police on", MidTurnClass.Quick)]
+    [InlineData("bogus", MidTurnClass.Quick)]
+    [InlineData("doctor", MidTurnClass.Deferred)]
+    [InlineData("check git status", MidTurnClass.Deferred)]
+    [InlineData("env", MidTurnClass.Deferred)]
+    [InlineData("isolation on", MidTurnClass.Deferred)]
+    [InlineData("isolation off", MidTurnClass.Deferred)]
+    [InlineData("isolation purge", MidTurnClass.Deferred)]
+    public void MidTurnPolicy_ClassesEachShellForm(string args, MidTurnClass expected) =>
+        Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Shell, args));
+
+    // ── completion ──
+
+    /// <summary>
+    /// <see cref="ChatScreen.ShellChoices"/> (2026-12-01): the subwords with their notes, a setting form's values, <c>isolation purge</c> only where a
+    /// container can exist, <c>check</c> with <c>/cmd</c>'s <c>--shell</c> and never <c>--bg</c>, nothing past a value or after a report's word.
+    /// </summary>
+    [Fact]
+    public void ShellChoices_OffersTheWords_TheValues_AndChecksShellOption()
+    {
+        var words = ChatScreen.ShellChoices("", purge: false);
+        Assert.Equal(ShellText.SubWords, words.Select(i => i.Text));
+        Assert.Equal(ShellText.DescribeWord(ShellText.PolicyWord), words.Single(i => i.Text == ShellText.PolicyWord).Note);
+        Assert.Equal(["policy", "police"], ChatScreen.ShellChoices("po", purge: false).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ShellChoices("doctor", purge: false));   // the word whole: nothing left to offer
+
+        Assert.Equal(["isolation on", "isolation off"], ChatScreen.ShellChoices("isolation ", purge: false).Select(i => i.Text));
+        Assert.Equal(["isolation on", "isolation off", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true).Select(i => i.Text));
+        Assert.Equal(["isolation purge"], ChatScreen.ShellChoices("isolation p", purge: true).Select(i => i.Text));
+        Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.PurgeWord), ChatScreen.ShellChoices("isolation p", purge: true).Single().Note);
+        Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
+        Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
+        Assert.Equal(["police on", "police off"], ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));
+        Assert.Empty(ChatScreen.ShellChoices("doctor ", purge: false));
+        Assert.Empty(ChatScreen.ShellChoices("env ", purge: false));
+
+        Assert.Equal(["check " + ShellText.CmdShellOption], ChatScreen.ShellChoices("check ", purge: false).Select(i => i.Text));
+        Assert.Equal(ShellKinds.Names.Select(n => "check --shell " + n), ChatScreen.ShellChoices("check --shell ", purge: false).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ShellChoices("check --b", purge: false));
+        Assert.DoesNotContain(ChatScreen.ShellChoices("check --bg ", purge: false), i => i.Text.Contains(ShellText.CmdBgOption, StringComparison.Ordinal));
+    }
+}

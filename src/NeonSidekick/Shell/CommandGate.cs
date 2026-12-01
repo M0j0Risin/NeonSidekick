@@ -44,6 +44,28 @@ public readonly record struct CommandVerdict(bool Allowed, string Error)
 /// answer. Every judgement is one log line under <see cref="ShellKinds.Category"/>. The one
 /// gate is shared by <c>run_command</c> and <c>execute_code</c>.
 /// </summary>
+/// <summary>What <see cref="CommandGate.Preview"/> says the policy would do with a line.</summary>
+public enum CommandPreviewKind
+{
+    /// <summary>The policy is off: refused.</summary>
+    Off,
+
+    /// <summary>yolo: runs unasked.</summary>
+    Yolo,
+
+    /// <summary>ask, every prefix allowed: runs unasked.</summary>
+    Allowed,
+
+    /// <summary>ask: the approval pane would open.</summary>
+    Asks,
+
+    /// <summary>ask, nothing to ask on (headless): refused.</summary>
+    CantAsk,
+}
+
+/// <summary><see cref="CommandGate.Preview"/>'s answer: the kind and, for <see cref="CommandPreviewKind.Asks"/> and <see cref="CommandPreviewKind.CantAsk"/>, the first prefix not allowed.</summary>
+public readonly record struct CommandPreview(CommandPreviewKind Kind, string? FirstRefused);
+
 public sealed class CommandGate
 {
     private readonly Func<AppSettingsData> _effective;
@@ -99,6 +121,30 @@ public sealed class CommandGate
 
     /// <summary>Whether anything can be asked: an asker was given (the screen; never headless).</summary>
     public bool CanAsk => _asker is not null;
+
+    /// <summary>
+    /// What <see cref="JudgeAsync"/> would do with <paramref name="request"/>, with nothing asked, recorded, counted or logged (2026-12-01,
+    /// <c>/shell check</c>'s dry run): the same policy and allow-list steps in the same order. Pure over the policy and the list.
+    /// </summary>
+    public CommandPreview Preview(CommandRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        switch (Policy)
+        {
+            case CommandPolicyMode.Off:
+                return new CommandPreview(CommandPreviewKind.Off, null);
+            case CommandPolicyMode.Yolo:
+                return new CommandPreview(CommandPreviewKind.Yolo, null);
+        }
+
+        if (request.Prefixes.Count > 0 && _allowList.AllowsAll(request.Prefixes))
+        {
+            return new CommandPreview(CommandPreviewKind.Allowed, null);
+        }
+
+        string? first = request.Prefixes.FirstOrDefault(prefix => !_allowList.IsAllowed(prefix)) ?? request.Prefixes.FirstOrDefault();
+        return new CommandPreview(_asker is null ? CommandPreviewKind.CantAsk : CommandPreviewKind.Asks, first ?? request.Command);
+    }
 
     /// <summary>
     /// The verdict on <paramref name="request"/>: run, or the sentence to answer with. <c>ask</c> with

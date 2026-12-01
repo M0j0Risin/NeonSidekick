@@ -102,7 +102,7 @@ public class AppSettingsTests : IDisposable
         ShellPreferNative = false,
         ShellPoliceWatch = true,
         ShellIsolation = true,
-        ShellIsolationNetwork = "none",
+        ShellIsolationNetwork = "internet",
         ShellIsolationReadFolders = ["D:/tools"],
         LlmCompactType = "prune",
         LlmContextLength = 32_768,

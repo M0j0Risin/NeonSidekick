@@ -494,6 +494,9 @@ public static class WebUiText
     /// <summary>A command kept for the PC (<see cref="App.WebCommands.Never"/>).</summary>
     public static string PcOnly(string word) => word + " runs at the PC only.";
 
+    /// <summary><c>/shell</c>'s purge and setting forms from the page (2026-12-01): a phone never changes the shell's guards. Pinned.</summary>
+    public static string ShellGuardsPcOnly(string word) => word + " changes the shell's guards, so it runs at the PC only.";
+
     /// <summary>A form that opens a window or a pane only the PC has, and the form that works here when there is one.</summary>
     public static string OpensPane(string word, string? works) =>
         word + " opens a pane or a window at the PC, so it runs there." + (works is null ? "" : " Here: " + works + ".");

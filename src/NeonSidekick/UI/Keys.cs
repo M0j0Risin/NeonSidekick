@@ -183,7 +183,7 @@ public static class Keys
     /// press: <c>ChatScreen.CloseByChord</c>), Ctrl+F <c>/find</c> (Ctrl+Shift+F until then; the Ctrl+Shift arm went with it, so Windows
     /// Terminal's own find has its chord back), Ctrl+N <c>/rename</c> (Ctrl+Alt+R until then), Ctrl+T <c>/tools</c> (Ctrl+Alt+T until
     /// then) and Ctrl+W <c>/webui browser</c> (the Web UI on this PC, signed in). Ctrl+Alt+P is <c>/prompts</c> (Ctrl+Alt+W until then),
-    /// Ctrl+Alt+T <c>/tools shell allowed</c> (Ctrl+Alt+L until then), Ctrl+Alt+W <c>/webui</c> (its pane), Ctrl+Alt+Y <c>/sessions</c>
+    /// Ctrl+Alt+T <c>/tools shell allowed</c> (Ctrl+Alt+L until then; free since 2026-12-01, with O), Ctrl+Alt+W <c>/webui</c> (its pane), Ctrl+Alt+Y <c>/sessions</c>
     /// (Ctrl+Alt+E until then) and Ctrl+Alt+Z <c>/splash</c> (Ctrl+Alt+P until then); Ctrl+Alt+E, H, L and R are free (E and H taken again
     /// on 2026-11-29, below). Their STX, ACK,
     /// SO, DC4, ETB, DLE, EM and SUB count as no character, and an AltGr key that types one (ż on AltGr+Z, € on AltGr+E) is still that
@@ -254,13 +254,13 @@ public static class Keys
             (ConsoleKey.N, '\0' or '\x0e') => "/new",
             (ConsoleKey.P, '\0' or '\x10') => "/prompts",   // 2026-10-18, the user's pick (Ctrl+Alt+W until then; /splash before)
             (ConsoleKey.Q, '\0' or '\x11') => "/queue clear",
-            (ConsoleKey.T, '\0' or '\x14') => "/tools shell allowed",   // 2026-10-18, the user's pick (Ctrl+Alt+L until then; /tools before)
+            // Ctrl+Alt+T was /tools shell allowed from 2026-10-18 and Ctrl+Alt+O /tools shell police until 2026-12-01 (the user's pick: the
+            // toolbar's shell items land on their rows in Tools › Core › Shell, and /tools shell allowed|police went): both free since.
             (ConsoleKey.S, '\0' or '\x13') => "/skills",
             (ConsoleKey.M, '\0' or '\r') => "/memory",
             (ConsoleKey.D, '\0' or '\x04') => "/mcp",
             (ConsoleKey.E, '\0' or '\x05') => App.SlashCommands.SessionsWord,   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
             (ConsoleKey.H, '\0' or '\x08') => "/theme",   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
-            (ConsoleKey.O, '\0' or '\x0f') => "/tools shell police",
             (ConsoleKey.U, '\0' or '\x15') => "/comfy view",
             (ConsoleKey.V, '\0' or '\x16') => "/camera live",
             (ConsoleKey.W, '\0' or '\x17') => "/webui",   // 2026-10-18, the user's pick (/prompts until then)

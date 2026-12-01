@@ -448,6 +448,14 @@ public enum SlashCommand
     Bench,
 
     /// <summary>
+    /// <c>/shell</c> (2026-12-01, the user's ask and picks): the shell's guards in one command. Bare, the Tools pane on its Shell tab;
+    /// <c>doctor</c>, <c>check [--shell &lt;s&gt;] &lt;line&gt;</c> and <c>env</c> report in the transcript; <c>isolation on|off|purge</c>,
+    /// <c>policy off|ask|yolo</c> and <c>police on|off</c> set (yolo and police off ask first, purge asks too); bare <c>isolation</c>,
+    /// <c>policy</c> and <c>police</c> land on their rows, as the toolbar's items do. Never in the conversation.
+    /// </summary>
+    Shell,
+
+    /// <summary>
     /// <c>/avatar [&lt;emoji&gt;|&lt;words&gt;|clear]</c> (2026-10-10, the user's pick): the profile's avatar — bare, the emoji picker
     /// (<c>/settings</c> › Client › Chat › Model avatar's); an emoji sets it, <c>clear</c> clears it, words open the picker searching for them.
     /// A leading <c>user</c> or <c>model</c> (2026-10-12, the user's ask: <c>/avatar user [clear]</c>, <c>/avatar model [clear]</c>) names whose:
@@ -598,6 +606,7 @@ public static class SlashCommands
             new("/server", "pick or set the LLM server"),
             new("/sessions", "restore, rename, export, purge sessions"),
             new("/settings", "edit, search, export and import settings", "//"),
+            new(Shell.ShellText.Word, Shell.ShellText.HelpSummary),
             new("/shortcut", "put a launch shortcut on the desktop"),
             new("/skills", "manage and install skills"),
             new("/read", "read text, PDF, Word or slides aloud"),
@@ -633,7 +642,7 @@ public static class SlashCommands
     public static readonly IReadOnlySet<string> BasicCommands = new HashSet<string>(StringComparer.Ordinal)
     {
         "/about", "/ask", "/avatar", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/mark", "/memory", "/model", "/msgclear", "/new", "/perfbar", "/profile",
-        "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/skills", "/stt", "/sys", "/terminal", "/theme", "/toolbar",
+        "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/sys", "/terminal", "/theme", "/toolbar",
         "/tools", "/tree", "/tts", "/undo", "/usage",
     };
 
@@ -716,7 +725,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -842,6 +851,7 @@ public static class SlashCommands
             "/claude" => SlashCommand.Claude,
             "/advisor" => SlashCommand.Advisor,
             "/bench" => SlashCommand.Bench,
+            Shell.ShellText.Word => SlashCommand.Shell,
             "/expand" => SlashCommand.Expand,
             "/collapse" => SlashCommand.Collapse,
             "/find" => SlashCommand.Find,
@@ -920,7 +930,7 @@ public static class SlashCommands
         or SlashCommand.Sys
         or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Favorites or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
         or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Browse or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
-        or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench
+        or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench or SlashCommand.Shell
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Ask or SlashCommand.Rewind or SlashCommand.Undo
         or SlashCommand.Log or SlashCommand.Process or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi
         or SlashCommand.Splash or SlashCommand.Pasted   // 2026-10-18: view|thumbs|purge

@@ -54,7 +54,8 @@ public class NeonHelpTests
     [Fact]
     public void MacPurgeForms_NameTheTrashRow_AndAskAgainWithNoTrash()
     {
-        var purges = NeonSidekick.Help.HelpMac.Forms.Where(f => f.Key.EndsWith(" purge", StringComparison.Ordinal)).ToList();
+        // /shell isolation purge (2026-12-01) removes no files: a Mac's isolation keeps no container, and its form says so.
+        var purges = NeonSidekick.Help.HelpMac.Forms.Where(f => f.Key.EndsWith(" purge", StringComparison.Ordinal) && f.Key != "/shell isolation purge").ToList();
         Assert.Equal(7, purges.Count);   // /render purge since 2026-11-28 (#126)
         Assert.All(purges, f =>
         {

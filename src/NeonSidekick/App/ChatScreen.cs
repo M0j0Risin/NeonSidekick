@@ -1796,7 +1796,8 @@ internal sealed partial class ChatScreen
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
             StripToggle = () => _effective().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
             PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️
-            IsolationMark = () => _effective() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e),   // 2026-11-30: 🫧 after 🕶️
+            // 2026-11-30: 🫧 after 🕶️; hidden while Shell command policy is off (2026-12-01, the user's pick: no shell command runs, as 👮 goes dark)
+            IsolationMark = () => _effective() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e) && !Shell.ShellContainment.Holds(e),
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => _effective().EmojiPicker,
             Placeholder = InputPlaceholder,
@@ -1915,6 +1916,9 @@ internal sealed partial class ChatScreen
             // The isolation toggle's grants notice counts as the run's one (2026-11-30, the shell sandboxing plan).
             IsolationTurnedOn = NoteIsolationNoticeShown,
         };
+        // The Shell isolation page's status and purge button (2026-12-01, the /shell item): the screen's, off its thread.
+        _menu.OpenIsolationView = OpenIsolationViewAsync;
+        _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode));
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
@@ -2122,6 +2126,12 @@ internal sealed partial class ChatScreen
     public const string AskToolGlyph = "🙋";
     public const string CmdAskToolGlyph = "🔒";
 
+    /// <summary>
+    /// The policy slot under <c>Shell command policy</c> <c>off</c> (2026-12-01, the user's pick: <see cref="SettingsMenu.PolicyOffButton"/>'s glyph in
+    /// place of the dark lock, drawn bright, so the slot tells off, ask and yolo apart). Pinned.
+    /// </summary>
+    public const string CmdOffToolGlyph = "🚫";
+
     /// <summary>The lock item under <c>Shell command policy</c> <c>yolo</c>: a rocket (🔓 until 2026-11-23, the user's ask: yolo's one emoji everywhere). Pinned.</summary>
     public const string CmdYoloToolGlyph = "🚀";
     public const string PoliceToolGlyph = "👮";
@@ -2133,11 +2143,17 @@ internal sealed partial class ChatScreen
     public const string NinjaToolGlyph = "🥷";
 
     /// <summary>
-    /// The tool switches (2026-10-03, the user's picks): each always drawn, on the off slab while its switch is off
-    /// (<see cref="ToolbarStripFor(IReadOnlySet{string}, AppSettingsData)"/>), its double-click the switch's page
-    /// (<see cref="ToolsText.SwitchLine"/>). The shell is <c>Shell command policy</c>, on the slab under <c>off</c>. Pinned.
+    /// The police item while <c>Shell police</c> and <c>Shell police watch</c> are both on (2026-12-01, the user's pick: the slot's third state, Windows
+    /// only, since the watch has no backend elsewhere). A text-default astral glyph and U+FE0F, as 🖼️ is. Pinned.
     /// </summary>
-    public const string ShellToolGlyph = "🐚";
+    public const string WatchToolGlyph = "🕵️";
+
+    /// <summary>
+    /// The tool switches (2026-10-03, the user's picks): each always drawn, on the off slab while its switch is off
+    /// (<see cref="ToolbarStripFor(IReadOnlySet{string}, AppSettingsData)"/>), its double-click its row in <c>/tools</c> since 2026-12-01
+    /// (<see cref="ToolsText.SwitchLine"/>; the switch's own page until then). 🐚, the shell's, left the strip that day (the user's pick): the
+    /// policy slot and the police are the shell's two items.
+    /// </summary>
     public const string FilesToolGlyph = "📁";
 
     /// <summary>
@@ -2289,15 +2305,22 @@ internal sealed partial class ChatScreen
     /// (the user's ask; on the slab, <see cref="ToolbarItemOff"/>; none from 2026-09-22 until then); every other glyph always, the disk among them
     /// (its Memory switch shows as the slab). Every item checked (not the saved default, which narrowed on 2026-09-29). Pinned.
     /// </summary>
-    public static string ToolbarStripFor(Shell.CommandPolicyMode policy, bool police) =>
-        ToolbarStripFor(ToolbarItems.Names.ToHashSet(StringComparer.Ordinal), policy, police);
+    public static string ToolbarStripFor(Shell.CommandPolicyMode policy, bool police, bool watch = false) =>
+        ToolbarStripFor(ToolbarItems.Names.ToHashSet(StringComparer.Ordinal), policy, police, watch);
 
     /// <summary>
     /// The strip for the items Show toolbar checks (2026-09-29, the user's ask): each checked glyph in strip order, the lock
     /// and the officer (or the ninja, 2026-10-02) where their switches allow them; empty when none is. Pinned.
     /// </summary>
-    public static string ToolbarStripFor(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police) =>
-        ToolbarGlyphs(items, policy, police, static _ => false).Strip;
+    /// <remarks><paramref name="watch"/> (2026-12-01): <c>Shell police watch</c> on where it has a backend, the officer then 🕵️.</remarks>
+    public static string ToolbarStripFor(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, bool watch = false) =>
+        ToolbarGlyphs(items, policy, police, static _ => false, watch: watch).Strip;
+
+    /// <summary>
+    /// Whether the police slot draws 🕵️ for <paramref name="shown"/> (2026-12-01): <c>Shell police watch</c> on and the watch backed here
+    /// (<see cref="Shell.ShellBackends.Here"/>), so a Mac's profile holding <c>true</c> (an import, a hand edit) still draws the officer.
+    /// </summary>
+    private static bool ToolbarWatch(AppSettingsData shown) => shown.ShellPoliceWatch && Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Watch);
 
     /// <summary>
     /// The strip for the items Show toolbar checks under <paramref name="shown"/>, and the glyphs in it drawn on the off slab
@@ -2309,7 +2332,7 @@ internal sealed partial class ChatScreen
     public static (string Strip, IReadOnlyList<int> Off) ToolbarStripFor(IReadOnlySet<string> items, AppSettingsData shown, bool noToolsOffered = false)
     {
         ArgumentNullException.ThrowIfNull(shown);
-        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All);
+        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown));
     }
 
     /// <summary>
@@ -2381,10 +2404,10 @@ internal sealed partial class ChatScreen
             return !(directoryHere ?? OperatingSystem.IsWindows()) || !shown.DirectoryTools;   // a Mac has one since 2026-10-18 (the screen says so)
         }
 
-        if (id is ToolbarItems.CmdList or ToolbarItems.Police)
+        if (id == ToolbarItems.Police)
         {
-            // 2026-11-23, the user's ask: the lock and the officer on the slab under the policy off, as the shell; the police switch itself shows
-            // only as the glyph (👮 or 🥷), never as the slab.
+            // 2026-11-23, the user's ask: the officer on the slab under the policy off; the police switch itself shows only as the glyph
+            // (👮, 🕵️ or 🥷), never as the slab. The policy slot left the slab on 2026-12-01: 🚫 says off itself.
             return ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off;
         }
 
@@ -2408,8 +2431,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     public static string? ToolbarItemOf(string glyph) => glyph switch
     {
-        CmdAskToolGlyph or CmdYoloToolGlyph => ToolbarItems.CmdList,
-        PoliceToolGlyph or NinjaToolGlyph => ToolbarItems.Police,
+        CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
+        PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
         _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Model) && ToolbarItems.Glyph(id) == glyph),
     };
 
@@ -2432,8 +2455,8 @@ internal sealed partial class ChatScreen
         MemoryMode.TryParse(shown.MemoryMode, out var memory);   // a hand-edited word reads as the default, without the turn's warning
         string? state = id switch
         {
-            ToolbarItems.Shell or ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
-            ToolbarItems.Police => shown.ShellPolice ? ToolbarItems.OnWord : ToolbarItems.OffWord,
+            ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
+            ToolbarItems.Police => !shown.ShellPolice ? ToolbarItems.OffWord : ToolbarWatch(shown) ? ToolbarItems.WatchingState : ToolbarItems.OnWord,
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14
@@ -2469,7 +2492,7 @@ internal sealed partial class ChatScreen
     /// The one walk the strips share, over <paramref name="order"/> (the user's, 2026-10-12; <see cref="ToolbarItems.Names"/> when
     /// null): the glyphs drawn and the places of the ones <paramref name="off"/> names.
     /// </summary>
-    private static (string Strip, IReadOnlyList<int> Off) ToolbarGlyphs(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, Func<string, bool> off, IReadOnlyList<string>? order = null)
+    private static (string Strip, IReadOnlyList<int> Off) ToolbarGlyphs(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, Func<string, bool> off, IReadOnlyList<string>? order = null, bool watch = false)
     {
         ArgumentNullException.ThrowIfNull(items);
         var glyphs = new List<string>();
@@ -2481,7 +2504,7 @@ internal sealed partial class ChatScreen
                 continue;
             }
 
-            if (ToolbarGlyph(id, policy, police) is not { } glyph)
+            if (ToolbarGlyph(id, policy, police, watch) is not { } glyph)
             {
                 continue;
             }
@@ -2498,15 +2521,20 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The glyph item <paramref name="id"/> draws: the lock and the officer (or the ninja) as their switches say; null for the path and the name.
-    /// Under the policy <c>off</c> (2026-11-23, the user's ask: they vanished while the shell stayed on the slab) the closed lock (nothing runs
-    /// unasked) and the officer or the ninja still draw, on the off slab (<see cref="ToolbarItemOff"/>), as any item whose tools are off.
+    /// The glyph item <paramref name="id"/> draws: the policy slot and the officer (or the ninja) as their switches say; null for the path and the name.
+    /// Under the policy <c>off</c> the officer or the ninja still draw, on the off slab (<see cref="ToolbarItemOff"/>, 2026-11-23, the user's ask), and the
+    /// policy slot 🚫, bright (2026-12-01, the user's pick; the dark lock until then). 🕵️ for the officer while <paramref name="watch"/> (2026-12-01).
     /// </summary>
-    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police) => id switch
+    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch = false) => id switch
     {
         ToolbarItems.Path or ToolbarItems.Model => null,
-        ToolbarItems.CmdList => policy == Shell.CommandPolicyMode.Yolo ? CmdYoloToolGlyph : CmdAskToolGlyph,
-        ToolbarItems.Police => police ? PoliceToolGlyph : NinjaToolGlyph,
+        ToolbarItems.CmdList => policy switch
+        {
+            Shell.CommandPolicyMode.Yolo => CmdYoloToolGlyph,
+            Shell.CommandPolicyMode.Off => CmdOffToolGlyph,
+            _ => CmdAskToolGlyph,
+        },
+        ToolbarItems.Police => !police ? NinjaToolGlyph : watch ? WatchToolGlyph : PoliceToolGlyph,
         _ => ToolbarItems.Glyph(id),
     };
 
@@ -2788,7 +2816,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
-            _ => ToolbarGlyph(id, policy, shown.ShellPolice) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
+            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
 
         // A divider only between two drawn items of its side (later on 2026-10-13, ItemOrder.ShownDividers).
@@ -2883,6 +2911,19 @@ internal sealed partial class ChatScreen
         return nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// <see cref="SameCommandLine"/> with the Tools pane's rule (2026-12-01, the user's pick): a line that lands on a row over an open Tools pane
+    /// ends there only when the cursor was on that row (<see cref="SamePaneLine"/>); otherwise the pane reopens on the row.
+    /// </summary>
+    private bool SameLineOffPane(string next, string current)
+    {
+        var (nextCommand, nextArgs) = ParseLine(next);
+        var (command, args) = ParseLine(current);
+        return ToolsLanding(nextCommand, nextArgs) is not null && OpensTools(command, args)
+            ? SamePaneLine(nextCommand, nextArgs, command, args)
+            : SameCommandLine(next, current);
+    }
+
     /// <summary>The command a double-click on a toolbar glyph runs (2026-09-21), as the typed word; null for anything else. The officer's is <c>/police</c> since later on 2026-09-22 (nothing until then), and the ninja's the same (2026-10-02); the lock's and theirs are <c>/tools shell allowed|police</c> since 2026-10-09. A tool switch's is its <c>/tools &lt;group&gt;</c> line and a window's its command (2026-10-03): <see cref="TogglesWindow"/> names the window lines, which close an open window. Pinned.</summary>
     public static string? ToolbarWord(string glyph) => glyph switch
     {
@@ -2898,9 +2939,8 @@ internal sealed partial class ChatScreen
         MemoryToolGlyph => SlashCommands.MemoryWord,
         QueueToolGlyph => SlashCommands.QueueWord,   // 2026-10-13: the /queue pane
         AskToolGlyph => ToolsText.SwitchLine(ToolbarItems.Ask),
-        CmdAskToolGlyph or CmdYoloToolGlyph => ToolsText.ShellSubLine(ToolsText.ShellAllowedWord),
-        PoliceToolGlyph or NinjaToolGlyph => ToolsText.ShellSubLine(ToolsText.ShellPoliceWord),
-        ShellToolGlyph => ToolsText.SwitchLine(ToolbarItems.Shell),
+        CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell
+        PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ShellText.PoliceLandingLine,
         FilesToolGlyph => ToolsText.SwitchLine(ToolbarItems.Files),
         ImageToolGlyph => ToolsText.SwitchLine(ToolbarItems.Image),
         WebToolGlyph => ToolsText.SwitchLine(ToolbarItems.Web),
@@ -3391,11 +3431,9 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+L", "start a background learning turn", "/learn"));   // 2026-11-30, the user's ask
         rows.Add(new("Ctrl+Alt+M", mac ? "open the memory pane (in the app's windows; Ctrl+Alt+A in the terminal)" : "open the memory pane", "/memory"));
         rows.Add(new("Ctrl+Alt+N", "start a new conversation, keeping the screen", "/new"));
-        rows.Add(new("Ctrl+Alt+O", "open the shell police setting", ToolsText.ShellSubLine(ToolsText.ShellPoliceWord)));
         rows.Add(new("Ctrl+Alt+P", "open the prompts pane", PromptsCommand.Word));   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
         rows.Add(new("Ctrl+Alt+Q", "clear the message queue", "/queue clear"));
         rows.Add(new("Ctrl+Alt+S", "open the skills pane", "/skills"));
-        rows.Add(new("Ctrl+Alt+T", "open the allowed commands list", ToolsText.ShellSubLine(ToolsText.ShellAllowedWord)));   // 2026-10-18 (Ctrl+Alt+L until then)
         rows.Add(new("Ctrl+Alt+U", "show or hide the ComfyUI picture viewer", "/comfy view"));
         rows.Add(new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"));
         rows.Add(new("Ctrl+Alt+W", "open the Web UI pane", SlashCommands.WebUiWord));   // 2026-10-18, the user's pick
@@ -3900,9 +3938,14 @@ internal sealed partial class ChatScreen
             if (_pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
             {
                 // The upper rule's 🕶️ or 🫧 under the reply (2026-12-01, the user's ask): the clear held for the idle line, as 📌's unpin is;
-                // isolation refused, as its row is under a reply.
+                // 🫧 lands on the Shell isolation row (later on 2026-12-01), the Tools pane over the reply as a toolbar switch's is.
                 if (_queuedClicks.Second(InputLine.UpperRuleMarkPairKey(ruleMark)))
                 {
+                    if (ruleMark == UpperRuleMark.Isolated)
+                    {
+                        return ShellText.IsolationLandingLine;
+                    }
+
                     RuleMarkWatched(ruleMark);
                 }
 
@@ -6085,13 +6128,7 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Tools:
             {
-                // After "shell " its two pages (2026-10-09, /cmdlist and /police folded in); else the group words.
-                string shellHead = ToolbarItems.Shell + " ";
-                if (argText.StartsWith(shellHead, StringComparison.OrdinalIgnoreCase))
-                {
-                    return MentionCompleter.Matches(ToolsText.ShellSubWords.Select(word => new CompletionItem(shellHead + word, ToolsText.DescribeShellSub(word))).ToList(), argText);
-                }
-
+                // The group words (2026-12-01: shell's allowed and police pages went with the straight pages; /shell holds the rest).
                 return MentionCompleter.Matches(ToolsText.SwitchWordsHere.Select(word => new CompletionItem(word, ToolsText.DescribeSwitch(word))).ToList(), argText);
             }
 
@@ -6639,6 +6676,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.Cmd:
                 // --shell, then the shells by name (2026-10-09); the command itself is free text.
                 return CmdChoices(argText);
+
+            case SlashCommand.Shell:
+                // /shell's words, then a setting form's values (2026-12-01); purge only on Windows, where a container can exist.
+                return ShellChoices(argText, OperatingSystem.IsWindows());
 
             case SlashCommand.Advisor:
             {
@@ -16042,7 +16083,7 @@ internal sealed partial class ChatScreen
             }
 
             var (offPane, chord) = TakeOffPane();
-            if (offPane is not { } next || SameCommandLine(next, text))
+            if (offPane is not { } next || SameLineOffPane(next, text))
             {
                 return false;
             }
@@ -16418,6 +16459,11 @@ internal sealed partial class ChatScreen
                 await HandleBenchAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
 
+            case SlashCommand.Shell:
+                // /shell (2026-12-01, the user's ask): a landing's changes applied as /tools <group>'s are; the reports and setting forms say their own lines.
+                await ApplyMenuChangesAsync(await HandleShellAsync(args, _flow, ReplyRun.Idle, cancellationToken).ConfigureAwait(false), null, cancellationToken).ConfigureAwait(false);
+                return false;
+
             case SlashCommand.HomeAssistant:
                 await HandleHomeAssistantAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
@@ -16589,22 +16635,18 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Tools when args.Trim().Length > 0:
-                // /tools <group> (2026-10-03, the toolbar's tool switches): the group's switch straight; /tools shell allowed|police
-                // (2026-10-09, the user's call: /cmdlist and /police folded in) the allowed-commands list or the police page straight.
-                if (ToolsText.ShellSub(args) is { } shellSub)
+                // /tools <group> (2026-10-03, the toolbar's tool switches): lands on the group's switch in the pane since 2026-12-01 (the user's
+                // ask; its own page until then; /tools shell allowed|police, 2026-10-09 to 2026-12-01, went with the straight pages).
+                if (ToolsText.SwitchFieldHere(args) is { } switchField)
                 {
-                    await _toolsMenu.ShowShellSubAsync(shellSub, cancellationToken).ConfigureAwait(false);
-                }
-                else if (ToolsText.SwitchFieldHere(args) is { } switchField)
-                {
-                    // Everything the switch owes (2026-11-27, the last-3 review's #9): a reconnect row's change, and the Advisors page's
-                    // profile switch (2026-11-22), which ApplyMenuChangesAsync carries out as after /profile <name>.
-                    var switched = await _toolsMenu.ShowSwitchAsync(switchField, cancellationToken).ConfigureAwait(false);
+                    // Everything the visit owes (2026-11-27, the last-3 review's #9): a reconnect row's change, and an advisor's profile
+                    // switch (2026-11-22), which ApplyMenuChangesAsync carries out as after /profile <name>.
+                    var switched = await LandAsync(switchField, cancellationToken, ReplyRun.Idle).ConfigureAwait(false);
                     await ApplyMenuChangesAsync(switched, null, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    _transcript.Error(ToolsText.UsageErrorFor(args));
+                    _transcript.Error(ToolsText.SwitchUsageError);
                 }
 
                 return false;
@@ -21058,7 +21100,13 @@ internal sealed partial class ChatScreen
                 break;
             case TurnEvent.ToolResult result when ShellToolNames.Contains(result.Name):
                 // A command's output is the model's to read; the line is the result's header: the exit code, the time, the command (ShellText.Note, 2026-09-21).
+                // An isolation hint rides Shown (2026-12-01, IsolationMiss): a program isolation can't reach, as a warning under it.
                 _transcript.ToolNote(ShellText.Note(result.Text), time);
+                if (result.Shown is { Length: > 0 } hint)
+                {
+                    _transcript.Warning(hint);
+                }
+
                 break;
             case TurnEvent.ToolResult result when string.Equals(result.Name, GenerateImageTool.ToolName, StringComparison.Ordinal):
                 // The picture's line, then — with ComfyUI show prompts on (later still on 2026-09-24) — what was sent, in full.

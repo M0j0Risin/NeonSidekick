@@ -1,0 +1,91 @@
+using NeonSidekick.Shell;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// <see cref="IsolationMiss"/> (2026-12-01, the user's ask after an isolated <c>python</c> read as "not recognized" three times): the shells'
+/// "not recognized" lines parsed into program names, and the hint over fake lookups: a program found outside the container that isolation can't
+/// run gets the sentence, one isolation can run or that isn't installed gets nothing.
+/// </summary>
+public sealed class IsolationMissTests
+{
+    private const string PowerShell51 =
+        "python : The term 'python' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.";
+
+    private const string PowerShell7 =
+        "python3: The term 'python3' is not recognized as a name of a cmdlet, function, script file, or executable program.";
+
+    private const string Cmd = "'node' is not recognized as an internal or external command,";
+
+    [Fact]
+    public void NotFound_ReadsPowerShellAndCmd()
+    {
+        Assert.Equal(["python", "python3", "node"], IsolationMiss.NotFound([PowerShell51, "At line:1 char:1", PowerShell7, Cmd, "operable program or batch file."]));
+    }
+
+    [Fact]
+    public void NotFound_EachNameOnce_IgnoringCase_AtMostThree()
+    {
+        string Term(string name) => $"The term '{name}' is not recognized as the name of a cmdlet";
+
+        Assert.Equal(["python"], IsolationMiss.NotFound([Term("python"), Term("Python")]));
+        Assert.Equal(["a", "b", "c"], IsolationMiss.NotFound([Term("a"), Term("b"), Term("c"), Term("d")]));
+    }
+
+    [Fact]
+    public void NotFound_LeavesOutPaths_AndOtherText()
+    {
+        Assert.Empty(IsolationMiss.NotFound([
+            @"The term 'C:\tools\x.exe' is not recognized as the name of a cmdlet",
+            "The term './run.ps1' is not recognized as the name of a cmdlet",
+            "The term 'my tool' is not recognized as the name of a cmdlet",
+            "error: pathspec 'x' did not match",
+            "something 'node' is not recognized as an internal or external command",   // cmd's line starts with the name
+        ]));
+        Assert.Equal(["node"], IsolationMiss.NotFound(["  'node' is not recognized as an internal or external command"]));
+    }
+
+    [Fact]
+    public void Hint_AProgramIsolationCantRun_GetsTheSentence()
+    {
+        var bad = new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder);
+
+        string? hint = IsolationMiss.Hint([PowerShell51], name => name == "python" ? "C:\\Py\\python.exe" : null, _ => bad);
+
+        Assert.Equal(ShellText.IsolationMissHint("python", "C:\\Py\\python.exe", ShellText.DoctorNeedsFolder, null), hint);
+        Assert.Contains("isolated commands can't reach it", hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hint_TheAdministratorsCommand_IsOnItsOwnLine()
+    {
+        var bad = new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsAdmin, ShellText.OpenToContainersCommand("C:\\Program Files\\nodejs"));
+
+        string? hint = IsolationMiss.Hint([Cmd], _ => "C:\\Program Files\\nodejs\\node.exe", _ => bad);
+
+        Assert.NotNull(hint);
+        Assert.EndsWith("\n" + ShellText.OpenToContainersCommand("C:\\Program Files\\nodejs"), hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hint_NothingForAProgramNotInstalled_OrOneIsolationCanRun()
+    {
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+        int judged = 0;
+
+        Assert.Null(IsolationMiss.Hint([PowerShell51], _ => null, _ => { judged++; return good; }));
+        Assert.Equal(0, judged);
+        Assert.Null(IsolationMiss.Hint([PowerShell51], _ => "C:\\Windows\\python.exe", _ => good));
+        Assert.Null(IsolationMiss.Hint(["all fine"], _ => throw new InvalidOperationException("never asked"), _ => good));
+    }
+
+    [Fact]
+    public void Hint_TwoPrograms_TwoLines()
+    {
+        var bad = new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder);
+
+        string? hint = IsolationMiss.Hint([PowerShell51, Cmd], name => "C:\\x\\" + name + ".exe", _ => bad);
+
+        Assert.Equal(2, hint!.Split('\n').Length);
+    }
+}

@@ -26,11 +26,10 @@ namespace NeonSidekick.App;
 /// <see cref="SettingsChanges.Llm"/> when one saved, so the screen reconnects once the pane closes — <c>/mcp</c>'s shape.
 /// Without the pane the tabs print as plain lines. <c>/tools expand</c> and <c>/tools collapse</c> (2026-09-22) became the
 /// root <c>/expand</c> and <c>/collapse</c> later that day, the user's ask; since 2026-10-03 <c>/tools &lt;group&gt;</c> opens one
-/// group's switch straight (<see cref="ShowSwitchAsync"/>, the toolbar's tool switches).
-/// The Shell tab's allowed-commands row has a door of its own since later on 2026-09-21:
-/// <see cref="ShowAllowedCommandsAsync"/> (the toolbar's lock glyph); its <c>Shell police</c> row since 2026-09-22:
-/// <see cref="ShowPoliceAsync"/> (the toolbar's officer). Their typed words were <c>/cmdlist</c> and <c>/police</c> until
-/// 2026-10-09, <c>/tools shell allowed</c> and <c>/tools shell police</c> since (<see cref="ShowShellSubAsync"/>, the user's call).
+/// group's switch straight (the toolbar's tool switches); since 2026-12-01 (the user's ask) every such door lands on its row in the pane
+/// (<see cref="LandAsync"/>), no edit started, Enter opening the same page. The Shell tab's allowed-commands and police rows had doors of their
+/// own from 2026-09-21 and 2026-09-22 (<c>/cmdlist</c> and <c>/police</c>, then <c>/tools shell allowed|police</c>) until then; <c>/shell</c> holds
+/// the shell's commands since.
 /// The Files and Integrations tabs (2026-10-10, the user's pick: the strip still ran to fourteen; ComfyUI and YouTube came off Media to
 /// Integrations, the user's ask) and the Media and Database tabs (later on 2026-10-09, the user's call: the strip had grown to 22 tabs) hold the menus, every one a
 /// tab of its own until then (<see cref="ToolsText.TabMenus"/>). Until 2026-10-10 each was a row per menu with its switch, Enter opening
@@ -69,6 +68,13 @@ internal sealed class ToolsMenu
 
     /// <summary>Where a notice goes: the pane's status line while the list is open there, else the transcript.</summary>
     private INoticeSink Sink => _pane.IsOpen ? _pane : _transcript;
+
+    /// <summary>
+    /// The settings row the cursor was on when the last visit's tabs closed (2026-12-01, the toolbar landing): null on Offered, on a heading,
+    /// or when the visit ended from a page over the tabs. The screen reads it after a double-click off the pane: a glyph whose landing is this
+    /// row only closes the pane, any other reopens it at its own row.
+    /// </summary>
+    public SettingsField? ClosedOn { get; private set; }
 
     /// <summary>
     /// The tabbed page: the Offered rows under <see cref="ToolsText.OfferedKeys"/>, then the four
@@ -208,9 +214,15 @@ internal sealed class ToolsMenu
     public Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, bool midTurn = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn));
 
     /// <summary>The pane under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): the rows it held back open when it ends, the pane saying so.</summary>
-    public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply)
+    /// <param name="at">
+    /// The row to open on (2026-12-01, the user's ask: every toolbar switch and <c>/tools &lt;group&gt;</c> lands on its row in the pane, and
+    /// <c>/shell</c>'s bare forms on theirs): its tab and menu shown, the cursor on it, no edit run. A row this system's pane doesn't draw opens
+    /// on Offered, as with none.
+    /// </param>
+    public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at = null)
     {
         var changes = SettingsChanges.None;
+        ClosedOn = null;
         if (!_pane.Enabled)
         {
             foreach (var line in Lines(_facts(), _settings.Current, _menu))
@@ -225,6 +237,12 @@ internal sealed class ToolsMenu
         int cursor = -1;
         string filter = "";
         IReadOnlyList<int>? subs = null;   // each group's menu on show (2026-10-10)
+        if (at is { } landing && ToolsText.TabAndSubOf(landing) is { } place)
+        {
+            tab = place.Tab;
+            cursor = place.Row;
+            subs = WithSub(null, place.Tab, place.Sub);
+        }
         _menu.Root = ToolsText.Label;
         // The reply under the settings rows edited here (2026-11-22): the Advisor list's Switch to profile is refused under it.
         var outerReply = _menu.UnderReply(reply);
@@ -246,6 +264,7 @@ internal sealed class ToolsMenu
 
                 if (await _pane.PickAsync(page, cursor, cancellationToken, stale: reply.Stale).ConfigureAwait(false) is not { } pick)
                 {
+                    ClosedOn = _pane.CursorPlace is { Tab: > 0 } closed ? RowField(closed.Tab, closed.Sub, closed.Row) : null;
                     return changes;
                 }
 
@@ -273,14 +292,7 @@ internal sealed class ToolsMenu
                     {
                         tab = moved.Tab;
                         cursor = moved.Row;
-                        var list = (subs ?? []).ToList();
-                        while (list.Count <= tab)
-                        {
-                            list.Add(0);
-                        }
-
-                        list[tab] = moved.Sub;
-                        subs = list;
+                        subs = WithSub(subs, tab, moved.Sub);
                     }
 
                     if (_menu.TakeProfileSwitched())
@@ -341,6 +353,19 @@ internal sealed class ToolsMenu
             _menu.Root = SettingsMenu.Title;
             _pane.Close();
         }
+    }
+
+    /// <summary>Each group tab's menu on show, <paramref name="tab"/>'s set to <paramref name="sub"/>, the others kept (0 for one not shown yet).</summary>
+    private static List<int> WithSub(IReadOnlyList<int>? subs, int tab, int sub)
+    {
+        var list = (subs ?? []).ToList();
+        while (list.Count <= tab)
+        {
+            list.Add(0);
+        }
+
+        list[tab] = sub;
+        return list;
     }
 
     /// <summary>
@@ -454,51 +479,7 @@ internal sealed class ToolsMenu
         }
     }
 
-    /// <summary>
-    /// <c>/tools shell allowed</c> (<c>/cmdlist</c> until 2026-10-09) and the toolbar's lock (later on 2026-09-21, the user's ask): the Shell tab's
-    /// <c>Shell allowed commands</c> row opened straight — the same list under the same crumb,
-    /// <c>Tools › Shell allowed commands</c>, Enter removing a prefix — with nothing of the Tools pane
-    /// around it, so ESC closes the pane rather than landing on the tab (the user's call: a shortcut,
-    /// not a path). Without the pane the list prints (<see cref="AllowedCommandLines"/>). Mid-turn
-    /// as at idle: the row is never refused under a reply (<see cref="ShowAsync"/> edits it there too),
-    /// so there is no flag to carry. The list's title row switches <c>Shell command policy</c> between off, ask and yolo
-    /// (2026-10-02, <see cref="SettingsMenu.CommandPolicyButtons"/>; off since 2026-10-12; one button each again since 2026-11-21), yolo after a yes.
-    /// </summary>
-    public async Task ShowAllowedCommandsAsync(CancellationToken cancellationToken)
-    {
-        if (!_pane.Enabled)
-        {
-            foreach (var line in AllowedCommandLines(_settings.Current, _menu.SessionAllows?.SessionOnly()))
-            {
-                _transcript.Notice(line);
-            }
-
-            return;
-        }
-
-        _menu.Root = ToolsText.Label;
-        try
-        {
-            await _menu.EditAllowedCommandsAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _menu.Root = SettingsMenu.Title;
-            _pane.Close();
-        }
-    }
-
-    /// <summary>
-    /// <c>/tools shell allowed</c> and <c>/tools shell police</c> (2026-10-09, the user's call: <c>/cmdlist</c> and <c>/police</c>
-    /// folded under the shell's switch): <see cref="ShowAllowedCommandsAsync"/> or <see cref="ShowPoliceAsync"/> for a
-    /// <see cref="ToolsText.ShellSubWords"/> word.
-    /// </summary>
-    public Task ShowShellSubAsync(string word, CancellationToken cancellationToken) =>
-        string.Equals(word, ToolsText.ShellPoliceWord, StringComparison.OrdinalIgnoreCase)
-            ? ShowPoliceAsync(cancellationToken)
-            : ShowAllowedCommandsAsync(cancellationToken);
-
-    /// <summary>What <c>/tools shell police</c> (<c>/police</c> until 2026-10-09) prints without the pane: the row's name and its value, <c>Shell police: on</c>. Pinned.</summary>
+    /// <summary>What a landing on <c>Shell police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value, <c>Shell police: on</c>. Pinned.</summary>
     public static string PoliceLine(AppSettingsData saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
@@ -540,73 +521,62 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
-    /// <c>/tools shell police</c> (<c>/police</c> until 2026-10-09) and the toolbar's officer (2026-09-22, the user's ask): the Shell tab's
-    /// <c>Shell police</c> row opened straight — its on/off page under the crumb
-    /// <c>Tools › Shell police</c> — with nothing of the Tools pane around it, so ESC
-    /// closes the pane, as <see cref="ShowAllowedCommandsAsync"/> does for the lock. Picking off asks first
-    /// (<see cref="SettingsMenu.PoliceOffConfirmQuestion"/>, 2026-10-02) and then puts the ninja in the officer's place on
-    /// the toolbar as the pane closes (the strip follows the switch at each draw). The page's strings button (S, 2026-10-03,
-    /// <see cref="SettingsMenu.PoliceButtons"/>) opens the forbidden-strings list and comes back to it.
-    /// Without the pane the value prints (<see cref="PoliceLine"/>), then the forbidden strings (<see cref="ForbiddenStringLines"/>).
-    /// Mid-turn as at idle: the row is never refused under a reply.
+    /// What a landing on <paramref name="field"/> prints without the pane (2026-12-01, the toolbar landing, in place of the straight pages'
+    /// paneless lines): <c>Shell command policy</c> its value then the allowed commands (<see cref="AllowedCommandLines"/>, the session's
+    /// <paramref name="session"/> first), <c>Shell police</c> its value, the watch's and the forbidden strings, any other row its plain
+    /// <c>Name: value</c> line (a group's switch as <see cref="ToolsText.SwitchStateLine"/>). Pure.
     /// </summary>
-    public async Task ShowPoliceAsync(CancellationToken cancellationToken)
+    public static IEnumerable<string> LandingLines(SettingsField field, AppSettingsData saved, string profileDirectory, IReadOnlyList<string>? session = null)
     {
-        if (!_pane.Enabled)
+        ArgumentNullException.ThrowIfNull(saved);
+        switch (field)
         {
-            _transcript.Notice(PoliceLine(_settings.Current));
-            if (WatchLine(_settings.Current, Shell.ShellBackends.Here) is { } watch)
-            {
-                _transcript.Notice(watch);
-            }
+            case SettingsField.ShellCommandPolicy:
+                yield return ToolsText.SwitchStateLine(field, saved);
+                foreach (var line in AllowedCommandLines(saved, session))
+                {
+                    yield return line;
+                }
 
-            foreach (var line in ForbiddenStringLines(_settings.Current))
-            {
-                _transcript.Notice(line);
-            }
+                break;
+            case SettingsField.ShellPolice:
+                yield return PoliceLine(saved);
+                if (WatchLine(saved, Shell.ShellBackends.Here) is { } watch)
+                {
+                    yield return watch;
+                }
 
-            return;
-        }
+                foreach (var line in ForbiddenStringLines(saved))
+                {
+                    yield return line;
+                }
 
-        _menu.Root = ToolsText.Label;
-        try
-        {
-            await _menu.EditToggleAsync(SettingsField.ShellPolice, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _menu.Root = SettingsMenu.Title;
-            _pane.Close();
+                break;
+            default:
+                yield return SettingsMenu.IsToggle(field)
+                    ? ToolsText.SwitchStateLine(field, saved)
+                    : SettingsMenu.FieldName(field) + ": " + SettingsMenu.FieldValue(field, saved, profileDirectory);
+                break;
         }
     }
 
     /// <summary>
-    /// <c>/tools &lt;group&gt;</c> and the toolbar's tool switches (2026-10-03, the user's ask): a group's switch opened straight
-    /// (<see cref="ToolsText.SwitchField"/>), <see cref="ShowPoliceAsync"/>'s shape — a tool group's on/off page, or for
-    /// <c>shell</c> the <c>Shell command policy</c> picker (yolo after a yes), under the crumb <c>Tools › …</c>, nothing of the
-    /// Tools pane around it, so ESC closes the pane. The strip follows the switch at each draw, so the item leaves or takes
-    /// its off slab as the pane closes. Without the pane the value prints (<see cref="ToolsText.SwitchStateLine"/>). Mid-turn
-    /// as at idle: none of these rows is refused under a reply, and each is read at the next turn. The Web page's title row
-    /// switches <c>Web browser mode</c> (2026-10-04, the user's ask: <see cref="SettingsMenu.WebModeButtons"/>, M steps it since later on
-    /// 2026-10-13) and opens the Browser window (O).
+    /// A landing (2026-12-01, the user's ask: the toolbar's switches, <c>/tools &lt;group&gt;</c> and <c>/shell</c>'s bare forms): the pane on
+    /// <paramref name="field"/>'s row, no edit run (<see cref="ShowAsync(CancellationToken, ReplyRun, SettingsField?)"/>), or its lines without
+    /// the pane (<see cref="LandingLines"/>).
     /// </summary>
-    /// <param name="reply">The reply under the pane (2026-11-22): the Advisors page's list refuses its Switch to profile while it runs.</param>
-    /// <returns>
-    /// <see cref="SettingsChanges.Profile"/> when the Advisors page's list switched profiles (2026-11-22); since 2026-11-27 (the last-3 review's
-    /// #9) also what the switch owes, <see cref="SettingsChanges.Llm"/> for a reconnect row that saved, as <see cref="RowAsync"/> says it.
-    /// </returns>
-    public async Task<SettingsChanges> ShowSwitchAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default)
+    public async Task<SettingsChanges> LandAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default)
     {
         if (!_pane.Enabled)
         {
-            // The policy's line alone since 2026-11-23 (the user's ask: the picker lost its allowed and police buttons, so their lines went
-            // too); /tools shell allowed and /tools shell police still print theirs.
-            _transcript.Notice(ToolsText.SwitchStateLine(field, _settings.Current));
+            foreach (var line in LandingLines(field, _settings.Current, _settings.ProfileDirectory, _menu.SessionAllows?.SessionOnly()))
+            {
+                _transcript.Notice(line);
+            }
+
             return SettingsChanges.None;
         }
 
-        // The body shared with /usage's Thinking page since 2026-11-28 (Item #3 of the /usage cleanup): SettingsMenu.ShowFieldAsync.
-        return await _menu.ShowFieldAsync(field, ToolsText.Label, cancellationToken, reply,
-            field == SettingsField.ShellCommandPolicy ? _menu.EditCommandPolicyAsync : null).ConfigureAwait(false);
+        return await ShowAsync(cancellationToken, reply, field).ConfigureAwait(false);
     }
 }

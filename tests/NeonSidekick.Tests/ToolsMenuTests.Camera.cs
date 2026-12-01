@@ -164,9 +164,9 @@ public partial class ToolsMenuTests
     /// comes back, W again stops it, ESC leaves with no "unchanged" over them and the switch untouched; a failure is an error line.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Camera_TheWatchButton_StartsAndStopsWatch()
+    public async Task SwitchPage_Camera_TheWatchButton_StartsAndStopsWatch()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         bool watching = false;
         var asked = new List<bool>();
         settings.CameraWatching = () => watching;
@@ -184,7 +184,7 @@ public partial class ToolsMenuTests
         bool was = _settings.Current.CameraTools;
         Push(Keys.Char('w'), Keys.Char('w'), Keys.Char('w'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.CameraTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.CameraTools, CancellationToken.None);
 
         Assert.Equal([true, false, true], asked);
         Assert.False(watching);
@@ -201,12 +201,12 @@ public partial class ToolsMenuTests
 
     /// <summary>Without a camera layer (no callbacks) the page is the plain on/off page: no button, the plain keys (2026-10-04).</summary>
     [Fact]
-    public async Task ShowSwitch_Camera_WithoutACameraLayer_HasNoButton()
+    public async Task SwitchPage_Camera_WithoutACameraLayer_HasNoButton()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('w'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.CameraTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.CameraTools, CancellationToken.None);
 
         Assert.DoesNotContain(SettingsMenu.CameraWatchButtonTitle, Output);
         Assert.DoesNotContain(SettingsMenu.CameraToggleKeys, Output);
@@ -232,9 +232,9 @@ public partial class ToolsMenuTests
     /// hook closed the pane; no "unchanged" over them.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Camera_LiveTogglesInPlace_SnapClosesThePage()
+    public async Task SwitchPage_Camera_LiveTogglesInPlace_SnapClosesThePage()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         bool live = false;
         var ran = new List<string>();
         settings.CameraWatching = () => false;
@@ -254,7 +254,7 @@ public partial class ToolsMenuTests
         };
         Push(Keys.Char('l'), Keys.Char('s'));
 
-        await menu.ShowSwitchAsync(SettingsField.CameraTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.CameraTools, CancellationToken.None);
 
         Assert.Equal(["/camera live", "/camera snap"], ran);
         Assert.True(live);
@@ -266,9 +266,9 @@ public partial class ToolsMenuTests
     }
 
     [Fact]
-    public async Task ShowSwitch_Camera_TheScreenButton_RunsScreen()
+    public async Task SwitchPage_Camera_TheScreenButton_RunsScreen()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         var ran = new List<string>();
         settings.CameraWatching = () => false;
         settings.SetCameraWatch = _ => (true, "");
@@ -276,7 +276,7 @@ public partial class ToolsMenuTests
         settings.CameraChord = line => { ran.Add(line); return false; };
         Push(Keys.Char('c'));
 
-        await menu.ShowSwitchAsync(SettingsField.CameraTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.CameraTools, CancellationToken.None);
 
         Assert.Equal(["/screen"], ran);
         Assert.DoesNotContain(SettingsMenu.CameraLiveButtonTitle, Output);   // no live viewer: no live button

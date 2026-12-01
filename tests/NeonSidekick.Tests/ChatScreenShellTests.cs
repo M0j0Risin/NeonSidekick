@@ -338,14 +338,14 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The session's allow on <c>/tools shell allowed</c> under This session, and gone after a profile switch (2026-11-23, the user's ask):
+    /// The session's allow on the allowed-commands list (<c>/shell</c>'s landing, the row under it; <c>/tools shell allowed</c> until 2026-12-01) under This session, and gone after a profile switch (2026-11-23, the user's ask):
     /// the list's first draw holds the heading and the prefix, the draw after <c>/profile work</c> neither.
     /// </summary>
     [WindowsFact]
     public async Task RunCommand_AllowSession_ShowsOnTheAllowedList_AndAProfileSwitchClearsIt()
     {
         Profiles.Create(_dir, "work", AppSettings.Copy(_settings.Current));
-        _shellAfter = [Line("/tools shell allowed"), Key(Keys.Escape), Line("/profile work"), Line("/tools shell allowed"), Key(Keys.Escape)];
+        _shellAfter = [Line("/shell"), input => input.Push(Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape), Line("/profile work"), Line("/shell"), input => input.Push(Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape)];
         ShellFixture([Keys.Char('s'), Keys.Enter], "Done.");
 
         string output = await RunAsync();
@@ -358,7 +358,7 @@ public partial class ChatScreenTests
     public async Task RunCommand_AllowSession_ShowsOnTheAllowedList_AndAProfileSwitchClearsIt_Unix()
     {
         Profiles.Create(_dir, "work", AppSettings.Copy(_settings.Current));
-        _shellAfter = [Line("/tools shell allowed"), Key(Keys.Escape), Line("/profile work"), Line("/tools shell allowed"), Key(Keys.Escape)];
+        _shellAfter = [Line("/shell"), input => input.Push(Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape), Line("/profile work"), Line("/shell"), input => input.Push(Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape)];
         ShellFixtureUnix([Keys.Char('s'), Keys.Enter], "Done.");
 
         string output = await RunAsync();
@@ -369,7 +369,9 @@ public partial class ChatScreenTests
     private void AssertSessionAllowThenCleared(string output)
     {
         Assert.Contains("(🔓 allowed for this session: echo)\n", output);
-        int split = output.LastIndexOf("/profile work", StringComparison.Ordinal);
+        // The first time the switch is typed (2026-12-01): the Tools pane closing redraws the transcript, so its last mention is that replay's,
+        // after the second list.
+        int split = output.IndexOf("/profile work", StringComparison.Ordinal);
         Assert.True(split > 0, "the switch typed");
         string before = output[..split];
         string after = output[split..];

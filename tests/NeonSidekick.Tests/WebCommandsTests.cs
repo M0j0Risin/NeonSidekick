@@ -419,4 +419,32 @@ public sealed class WebCommandsTests
         Assert.Equal(WebCommandKind.Refused, verdict.Kind);
         Assert.Equal(ChatScreen.NoArgumentError("/clear"), verdict.Reason);
     }
+
+    /// <summary>
+    /// <c>/shell</c> from the page (2026-12-01, the user's pick): the reports and a usage error run, their blocks reaching the page as the
+    /// transcript's lines; bare <c>/shell</c> and the landings open a pane at the PC, pointed at the forms that work here; purge and the setting
+    /// forms are the PC's alone, so a phone never loosens the shell's guards.
+    /// </summary>
+    [Fact]
+    public void Shell_TheReportsRun_TheLandingsArePanes_AndTheGuardsArePcOnly()
+    {
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/shell doctor", On));
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/shell check git status", On));
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/shell env", On));
+        Assert.Equal(WebCommandVerdict.Run, WebCommands.Check("/shell bogus", On));   // the usage line, said on the page
+
+        Assert.Equal((WebCommandKind.Refused, WebUiText.OpensPane("/shell", Shell.ShellText.WebWorks)), (WebCommands.Check("/shell", On).Kind, WebCommands.Check("/shell", On).Reason));
+        Assert.Equal(WebUiText.OpensPane("/shell policy", Shell.ShellText.WebWorks), WebCommands.Check("/shell policy", On).Reason);
+        Assert.Equal(WebUiText.OpensPane("/shell police", Shell.ShellText.WebWorks), WebCommands.Check("/shell police", On).Reason);
+        Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation", On).Reason);
+
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy yolo", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy off", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell police"), WebCommands.Check("/shell police off", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation on", On).Reason);
+        var purge = WebCommands.Check("/shell isolation purge", On);
+        Assert.Equal((WebCommandKind.Refused, WebUiText.ShellGuardsPcOnly("/shell isolation")), (purge.Kind, purge.Reason));
+        Assert.False(purge.AsText);
+        Assert.Equal(WebUiText.CommandsOff, WebCommands.Check("/shell doctor", On with { Commands = false }).Reason);
+    }
 }

@@ -74,7 +74,7 @@ internal sealed partial class ChatScreen
         var containment = ShellContainment.From(effective, null, _files);
         var want = containment.Backend == ShellBackend.AppContainer ? containment.Isolation : null;
         string? previous = Interlocked.Exchange(ref _isolationProfile, profile);
-        _ = _shellContainer.Loaded(profile, want, previous);
+        _ = _shellContainer.Loaded(profile, want, previous, hold: ShellContainment.Holds(effective));   // the policy off holds (2026-12-01)
     }
 
     private string? _isolationFolderJudged;

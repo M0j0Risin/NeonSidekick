@@ -1,0 +1,112 @@
+using System.Text.RegularExpressions;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>
+/// Why an isolated command couldn't find a program (2026-12-01, the user's ask after a hand run: an isolated <c>run_command</c> of
+/// <c>python hello_world.py</c> answered "not recognized" three times, as <c>python</c>, <c>py</c> and <c>python3</c>, while only
+/// <c>execute_code</c>, whose interpreter is the program the app starts, said the folder was out of reach). The shell itself is allowed, so the
+/// start's program check passes; inside the container its PATH search can't read a folder under your user folder, so the program reads as
+/// missing. After a failed isolated command on Windows the shell's own "not recognized" lines name the programs; each is looked up on the
+/// app's PATH, outside the container, and judged as <c>/shell doctor</c> judges a tool (<see cref="ShellDoctor.JudgeProgram"/>); one that is
+/// there but out of reach gets a sentence with its fix, for the model and the user. Only on a failure, at most <see cref="MaxNames"/> names,
+/// and nothing for a program that isn't installed or that isolation can reach (the failure is something else then). A Mac's Seatbelt leaves
+/// reads open, so a program it can't find really isn't there. Pure over the lookups.
+/// </summary>
+public static partial class IsolationMiss
+{
+    /// <summary>The most programs one result explains.</summary>
+    public const int MaxNames = 3;
+
+    // PowerShell 5.1 and 7: "The term 'python' is not recognized as the name of a cmdlet…" / "…as a name of a cmdlet…".
+    [GeneratedRegex(@"The term '([^'\r\n]+)' is not recognized", RegexOptions.CultureInvariant)]
+    private static partial Regex PowerShellMiss();
+
+    // cmd: "'python' is not recognized as an internal or external command,".
+    [GeneratedRegex(@"^'([^'\r\n]+)' is not recognized as an internal or external command", RegexOptions.CultureInvariant)]
+    private static partial Regex CmdMiss();
+
+    /// <summary>
+    /// The program names the shell said it couldn't find, in order, each once (ignoring case), at most <see cref="MaxNames"/>; a name holding a
+    /// path or a space is left out (a full path that fails isn't a PATH search).
+    /// </summary>
+    public static IReadOnlyList<string> NotFound(IEnumerable<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var names = new List<string>();
+        foreach (string line in lines)
+        {
+            var match = PowerShellMiss().Match(line);
+            if (!match.Success)
+            {
+                match = CmdMiss().Match(line.TrimStart());
+            }
+
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            string name = match.Groups[1].Value.Trim();
+            if (name.Length == 0 || name.IndexOfAny(['\\', '/', ':', ' ']) >= 0 || names.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            names.Add(name);
+            if (names.Count == MaxNames)
+            {
+                break;
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// The hint for <paramref name="lines"/> (a failed isolated command's output): a sentence per program the shell couldn't find that
+    /// <paramref name="find"/> places on the app's PATH and <paramref name="judge"/> says isolation can't run, joined by new lines; null when none.
+    /// </summary>
+    public static string? Hint(IEnumerable<string> lines, Func<string, string?> find, Func<string, ShellProgramVerdict> judge)
+    {
+        ArgumentNullException.ThrowIfNull(find);
+        ArgumentNullException.ThrowIfNull(judge);
+        var sentences = new List<string>();
+        foreach (string name in NotFound(lines))
+        {
+            if (find(name) is not { } path)
+            {
+                continue;   // not installed: the shell was right
+            }
+
+            var verdict = judge(path);
+            if (verdict.Mark == ShellMark.Bad)
+            {
+                sentences.Add(ShellText.IsolationMissHint(name, path, verdict.Note, verdict.Under));
+            }
+        }
+
+        return sentences.Count == 0 ? null : string.Join("\n", sentences);
+    }
+
+    /// <summary>
+    /// The hint for a finished session, or null: only an isolated run on Windows (the AppContainer, whose PATH search is what goes blind) that
+    /// exited nonzero. Programs are found on the app's PATH, skipping the Store's aliases (an alias isn't the program), and judged against the
+    /// launch's own isolation (its read folders and working folder). Used by <c>run_command</c> and <c>/cmd</c>'s foreground and background reports.
+    /// </summary>
+    public static string? For(ProcessSession session, IEnumerable<OutputLine> lines, Interpreters interpreters, ShellHost host)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(interpreters);
+        ArgumentNullException.ThrowIfNull(host);
+        if (!host.Windows || session.Launch.Containment is not { Backend: ShellBackend.AppContainer, Isolation: { } want } || session.ExitCode is null or 0)
+        {
+            return null;
+        }
+
+        return Hint(lines.Select(line => line.Text), name => interpreters.Find(name, InterpreterProbe.IsStoreStub),
+            path => ShellDoctor.JudgeProgram(path, want, ShellContainment.SystemFolders(), ShellContainment.ProgramFilesFolders(), host.FileExists, host.Access,
+                ShellContainment.WindowsPowerShellPath()));
+    }
+}

@@ -316,6 +316,16 @@ internal sealed partial class ChatScreen
             => transfer.Verb == SettingsTransferText.ImportWord && transfer.Path.Length == 0 ? MidTurnClass.Quick : MidTurnClass.Deferred,
         // /advisor list (2026-11-23, the user's ask): the Advisor list over the reply, as /settings is; every other /advisor waits.
         SlashCommand.Advisor when Advisors.AdvisorText.ParseSetup(args, null) is { Kind: Advisors.AdvisorSetupKind.List } => MidTurnClass.Pane,
+        // /shell (2026-12-01, the user's picks): the landings and the forms that ask (yolo, police off) on the watcher over the reply; policy and
+        // police set at once and reach the next command; a usage error at once; the reports, the purge and isolation on|off after the reply
+        // (a banner block can't land inside a streaming reply, and a running isolated command keeps its grants).
+        SlashCommand.Shell => ShellCommand.Parse(args) switch
+        {
+            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand } => MidTurnClass.Pane,
+            { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet, Asks: true } => MidTurnClass.Pane,
+            { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.Usage } => MidTurnClass.Quick,
+            _ => MidTurnClass.Deferred,
+        },
         _ => MidTurnPolicy(command, args.Length > 0),
     };
 
@@ -548,9 +558,9 @@ internal sealed partial class ChatScreen
             }
 
             var (nextCommand, nextArgs) = ParseLine(next);
-            if (nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (SamePaneLine(nextCommand, nextArgs, command, args))
             {
-                return null;   // the pane's own word (the words too since 2026-10-03: /tools web off the Tools pane is another page)
+                return null;   // the pane's own word (the words too since 2026-10-03: /tools web off the Tools pane is another page; a row's landing since 2026-12-01)
             }
 
             if (MidTurnPolicy(nextCommand, nextArgs) != MidTurnClass.Pane)
@@ -609,28 +619,31 @@ internal sealed partial class ChatScreen
                 // The bare /comfy (2026-10-18, the user's ask): /tools comfy's page, as below.
                 {
                     var reply = Reply;
-                    HandOver(reply, await _toolsMenu.ShowSwitchAsync(comfyField, cancellationToken, reply).ConfigureAwait(false));
+                    HandOver(reply, await LandAsync(comfyField, cancellationToken, reply).ConfigureAwait(false));
+                }
+
+                break;
+            case SlashCommand.Shell:
+                // /shell's landings and its asking forms (2026-12-01): the pane over the reply, its changes handed over as /tools <group>'s.
+                {
+                    var reply = Reply;
+                    HandOver(reply, await HandleShellAsync(args, _flow, reply, cancellationToken).ConfigureAwait(false));
                 }
 
                 break;
             case SlashCommand.Tools when args.Trim().Length > 0:
-                // /tools <group> (2026-10-03, the toolbar's tool switches): the switch alone, which /tools edits under a reply already;
-                // a flip is read at the next turn. /tools shell allowed|police (2026-10-09, /cmdlist and /police folded in): those rows
-                // alone the same way. A word that is no group is its error through the flow sink.
-                if (ToolsText.ShellSub(args) is { } shellSub)
+                // /tools <group> (2026-10-03, the toolbar's tool switches): lands on the switch's row (2026-12-01), which /tools edits under a
+                // reply already; a flip is read at the next turn. A word that is no group is its error through the flow sink.
+                if (ToolsText.SwitchFieldHere(args) is { } field)
                 {
-                    await _toolsMenu.ShowShellSubAsync(shellSub, cancellationToken).ConfigureAwait(false);
-                }
-                else if (ToolsText.SwitchFieldHere(args) is { } field)
-                {
-                    // The reply handed in (2026-11-22): the Advisors page's Switch to profile is refused under it, and one made after it
-                    // ended is handed over as the bare /tools' changes are.
+                    // The reply handed in (2026-11-22): an advisor's Switch to profile is refused under it, and one made after it ended is
+                    // handed over as the bare /tools' changes are.
                     var reply = Reply;
-                    HandOver(reply, await _toolsMenu.ShowSwitchAsync(field, cancellationToken, reply).ConfigureAwait(false));
+                    HandOver(reply, await LandAsync(field, cancellationToken, reply).ConfigureAwait(false));
                 }
                 else
                 {
-                    _flow.Error(ToolsText.UsageErrorFor(args));
+                    _flow.Error(ToolsText.SwitchUsageError);
                 }
 
                 break;
@@ -894,6 +907,10 @@ internal sealed partial class ChatScreen
                 break;
             case SlashCommand.Perf:
                 HandlePerf(args);
+                break;
+            case SlashCommand.Shell:
+                // /shell policy off|ask and police on (2026-12-01): saved at once on the turn task, read by the next command; a usage error the same.
+                await HandleShellAsync(args, _flow, Reply, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.HomeBar:
                 HandleHomeBarToggle(args);

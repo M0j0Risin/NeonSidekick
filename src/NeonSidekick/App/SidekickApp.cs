@@ -1308,8 +1308,10 @@ public sealed partial class SidekickApp
         {
             if (_shellContainer is not null)
             {
-                var containment = Shell.ShellContainment.From(EffectiveSettings, null, files);
-                _ = _shellContainer.Loaded(_settings.ProfileDirectory, containment.Backend == Shell.ShellBackend.AppContainer ? containment.Isolation : null);
+                var effective = EffectiveSettings;
+                var containment = Shell.ShellContainment.From(effective, null, files);
+                _ = _shellContainer.Loaded(_settings.ProfileDirectory, containment.Backend == Shell.ShellBackend.AppContainer ? containment.Isolation : null,
+                    hold: Shell.ShellContainment.Holds(effective));   // the policy off holds (2026-12-01), as the screen's
             }
         }
 
@@ -2304,6 +2306,19 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Bench, var testArgs))
                 {
                     await HeadlessBenchAsync(session, testArgs, ForgetConversationAsync, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /shell (2026-12-01, the plan's headless pass): doctor, check and env print their reports; the forms that open or ask need the screen,
+                // and the setting forms name the variable to start with instead. Ahead of the server check: none needs the LLM.
+                if (LineParse(text) is (SlashCommand.Shell, var shellArgs))
+                {
+                    var shellInputs = new ShellReportInputs(EffectiveSettings, Shell.ShellHost.Here, files, interpreters, runner, _shellContainer, _settings.ProfileDirectory, gate);
+                    foreach (string shellLine in await HeadlessShellLinesAsync(shellArgs, shellInputs, cancellationToken).ConfigureAwait(false))
+                    {
+                        await HeadlessNoticeLineAsync(shellLine).ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
@@ -3499,6 +3514,50 @@ public sealed partial class SidekickApp
     /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
     /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
     /// </summary>
+    /// <summary>
+    /// Headless's <c>/shell</c> lines (2026-12-01, the plan's headless pass): <c>doctor</c>, <c>check</c> and <c>env</c> as their plain report lines
+    /// (<c>[notice]</c>, a warning line <c>[warning]</c>; blank lines left out); a usage, a bare form or a landing, the purge and the setting forms as
+    /// one <c>[error]</c> line, the setting forms naming the variable to start with.
+    /// </summary>
+    internal static async Task<IReadOnlyList<string>> HeadlessShellLinesAsync(string args, ShellReportInputs inputs, CancellationToken cancellationToken)
+    {
+        var parsed = Shell.ShellCommand.Parse(args);
+        Shell.ShellReport report;
+        switch (parsed.Verb)
+        {
+            case Shell.ShellVerb.Usage:
+                return ["[error] " + parsed.Value];
+            case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand:
+                return ["[error] " + Shell.ShellText.HeadlessPaneError];
+            case Shell.ShellVerb.Purge:
+                return ["[error] " + Shell.ShellText.HeadlessPurgeError];
+            case Shell.ShellVerb.IsolationSet:
+                return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellIsolationVariable)];
+            case Shell.ShellVerb.PolicySet:
+                return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.CommandPolicyVariable)];
+            case Shell.ShellVerb.PoliceSet:
+                return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellPoliceVariable)];
+            case Shell.ShellVerb.Doctor:
+                report = await ShellReports.DoctorAsync(inputs, NoShellSpinner.Instance, cancellationToken).ConfigureAwait(false);
+                break;
+            case Shell.ShellVerb.Check:
+                if (ShellReports.Check(inputs, parsed.Value, out string? error) is not { } check)
+                {
+                    return ["[error] " + error];
+                }
+
+                report = check;
+                break;
+            default:
+                report = await ShellReports.EnvAsync(inputs, cancellationToken).ConfigureAwait(false);
+                break;
+        }
+
+        var lines = new List<string> { "[notice] " + report.HeadingPlain };
+        lines.AddRange(report.Lines.Where(line => line.Plain.Trim().Length > 0).Select(line => (line.Warning ? "[warning] " : "[notice] ") + line.Plain));
+        return lines;
+    }
+
     private async Task HeadlessBenchAsync(LlmSession session, string args, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
         var history = new Bench.BenchHistory(_settings.ProfileDirectory);

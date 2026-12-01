@@ -18,7 +18,7 @@ Elsewhere:
   - [Integrations](#integrations) · [Admin](#admin) · [Display and windows](#display-and-windows) · [Automation](#automation)
 - [Command details](#command-details)
   - [Plan mode](#plan-mode) · [Ralph loop](#ralph-loop) · [Code audit](#code-audit) · [Project notes](#project-notes) · [Bot conversations](#bot-conversations) · [Claude Code from the chat](#claude-code-from-the-chat)
-  - [Advisor](#advisor) · [Your own shell line](#your-own-shell-line) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Picture favorites](#picture-favorites) · [Camera](#camera)
+  - [Advisor](#advisor) · [Your own shell line](#your-own-shell-line) · [Shell commands](#shell-commands) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Picture favorites](#picture-favorites) · [Camera](#camera)
   - [Screen capture](#screen-capture) · [Profiles](#profiles) · [Moving settings](#moving-settings-to-another-computer) · [Desktop shortcuts](#desktop-shortcuts) · [Custom themes](#custom-themes) · [Voice presets](#voice-presets) · [Updating](#updating)
 - The app's windows, pasting a picture, the folder picker and the file browser: [Using the app](INTERFACE.md).
 
@@ -134,8 +134,12 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/settings export [<path>]` | Writes your settings to a zip in Downloads (or at the path) to carry to another computer. See [Moving settings](#moving-settings-to-another-computer). |
 | `/settings import [<zip>]` | Adds a settings zip's profiles and files, never overwriting; a path counts from Downloads. Bare, it lists the zips there. |
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
-| `/tools <group>` | Opens one group's page: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
-| `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings; without the pane it also prints the watch's state. |
+| `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
+| `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
+| `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell command policy* or *Shell police*. |
+| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police on\|off` | Sets the setting; yolo and police off ask first. |
+| `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
+| `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. |
@@ -555,6 +559,16 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 * **Output** past *Shell output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
 * **The model sees it**, tagged `[I ran in the shell (<shell>)]` and `[shell output]`. Plan mode doesn't stop `/cmd`.
 * **In the background,** `/cmd --bg` gives the chat back at once, with no timeout, up to 16 at a time; Ctrl+K twice in its process window stops it. Closing the app stops it and all it started, even after a crash (on a Mac, see [Shell](TOOLS.md#shell)).
+
+### Shell commands
+
+`/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
+
+* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While isolation is on, three probes run in the container: a write inside, a write outside and a local connection.
+* **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
+* **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
+* **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it.
+* **Under a reply,** `policy` and `police` apply at once; the reports, the purge and `isolation on|off` wait for it to end. The Web UI runs only the three reports.
 
 ### Loops
 

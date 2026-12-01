@@ -50,12 +50,16 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + SettingsMenu.SwitchedNotice("architect"), output);
     }
 
-    /// <summary>The toolbar's 🦉 page (<c>/tools advisors</c>): its advisors button, then the switch, the same way.</summary>
+    /// <summary>
+    /// The toolbar's 🦉 page (<c>/tools advisors</c>, which lands on <c>/settings</c>' Advisors row since 2026-12-01; Enter opens the page): its advisors
+    /// button, then the switch, the same way.
+    /// </summary>
     [Fact]
     public async Task ToolsAdvisors_AnAdvisorsSwitchToProfile_SwitchesAsProfileDoes()
     {
         ArchitectAdvisor();
         PushLine("/tools advisors");
+        _console.Input.PushKey(Keys.Enter);     // the row's page
         _console.Input.PushKey(Keys.Char('a'));
         PushFirstAdvisorAction(SettingsMenu.SwitchToAdvisorChoice);
         _console.Input.PushKey(Keys.Char('y'));
@@ -79,7 +83,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.DoesNotContain(ToolsText.UsageErrorFor("advisors"), output);
+        Assert.DoesNotContain(ToolsText.SwitchUsageError, output);
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
     }
 

@@ -552,7 +552,7 @@ The tools most profiles use, and the pane's own options.
 | Shell police forbidden strings | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Shell police watch | Windows only ([Mac](MAC.md#shell-isolation)). Also reads the programs a command starts and stops it when one breaks the police's rules; a tripwire that may miss. Needs *Shell police*. | off |
 | Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | off |
-| Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `internet` |
+| Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
 | Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. | none |
 | Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
@@ -600,7 +600,7 @@ The tools most profiles use, and the pane's own options.
 
 * **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and the `/claude` command aren't isolated.
 * **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
-* **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. Turn it off before uninstalling or going back to an older version.
+* **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell command policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
 * **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).

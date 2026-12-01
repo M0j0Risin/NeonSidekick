@@ -139,6 +139,7 @@ They need no server unless the row says so.
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
 | `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. |
+| `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
 | `/prompts …`, `/browser save\|list\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and saved links; `list --clear` empties a list without asking. Other `/browser` forms are errors. |
@@ -256,7 +257,7 @@ The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (
 
 - The path police refuses any command, script or `process` write naming a path outside the working directory (`C:\…`, `/…`, `..`, `~`, `$HOME`…).
 - `--no-police` or `NEONSIDEKICK_SHELL_POLICE=off` turns it off for a run, with the forbidden strings, the database checks and the watch; `on` brings it back over a saved `off`. The flag outranks the variable; neither is saved.
-- For a profile that always runs without it, save *Shell police* off there (`/tools shell police`).
+- For a profile that always runs without it, save *Shell police* off there (`/shell police off`).
 
 > **Warning:** `--yolo --no-police` together leave no guard at all: the model can run any command against any path, with your account's rights. Use it only for jobs and machines you would trust with that. *Shell isolation*, when on, still holds (it isn't a police setting), and so do the job limits.
 

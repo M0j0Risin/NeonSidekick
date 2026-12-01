@@ -32,9 +32,9 @@ public static class ToolsText
     public const string OfferedTabTitle = "Offered";
 
     /// <summary>
-    /// <c>/tools &lt;group&gt;</c>'s words (2026-10-03, the user's ask: the toolbar's tool switches): each opens its group's
-    /// switch straight — <c>shell</c> the <c>Shell command policy</c> picker (its allowed-commands and police buttons since
-    /// 2026-10-09, and <see cref="ShellSubWords"/> after it), the others their on/off page. In the toolbar's order; each is also
+    /// <c>/tools &lt;group&gt;</c>'s words (2026-10-03, the user's ask: the toolbar's tool switches): each lands on its group's switch in the
+    /// pane since 2026-12-01 (the user's ask; its own page until then) — <c>shell</c> on <c>Shell command policy</c>, <c>advisors</c> on the
+    /// <c>/settings</c> › Advisors row, which <c>/tools</c> has none of. In the toolbar's order; each is also
     /// its toolbar item's id but <see cref="ShoppingSwitchWord"/>, <see cref="TimersSwitchWord"/>, <see cref="ClockSwitchWord"/>, <see cref="HelpSwitchWord"/>,
     /// <see cref="MonitorsSwitchWord"/>, <see cref="SessionsSwitchWord"/> and <see cref="SkillsSwitchWord"/>, last (<c>sessions</c> is 💾's id too and <c>skills</c> 🎓's,
     /// but they open <c>/sessions</c> and <c>/skills</c> and are no switches: <see cref="ToolbarSwitchField"/>). <c>ask</c> first since 2026-10-09 (the user's ask: 🙋,
@@ -42,7 +42,7 @@ public static class ToolsText
     /// </summary>
     public static readonly string[] SwitchWords =
     [
-        ToolbarItems.Ask, ToolbarItems.Shell, ToolbarItems.Files, ToolbarItems.Image, ToolbarItems.Web, ToolbarItems.Advisors, ToolbarItems.Docker, ToolbarItems.EventLog,
+        ToolbarItems.Ask, ShellSwitchWord, ToolbarItems.Files, ToolbarItems.Image, ToolbarItems.Web, ToolbarItems.Advisors, ToolbarItems.Docker, ToolbarItems.EventLog,
         ToolbarItems.Network, ToolbarItems.Services, ToolbarItems.Tasks, ToolbarItems.Directory, ToolbarItems.Obsidian,
         ToolbarItems.Sql, ToolbarItems.Oracle, ToolbarItems.MySql, ToolbarItems.Sqlite, ToolbarItems.DuckDb, ToolbarItems.Postgres, ToolbarItems.Unc, ToolbarItems.Ha, ToolbarItems.Comfy,
         ToolbarItems.Camera, ToolbarItems.Print, ShoppingSwitchWord, TimersSwitchWord, ClockSwitchWord, HelpSwitchWord, MonitorsSwitchWord, SessionsSwitchWord, SkillsSwitchWord,
@@ -53,6 +53,12 @@ public static class ToolsText
     /// opens the list itself (<see cref="ToolbarItems.ShoppingList"/>, the user's call later that day). Pinned.
     /// </summary>
     public const string ShoppingSwitchWord = "shopping";
+
+    /// <summary>
+    /// <c>/tools shell</c>'s word: lands on <c>Shell command policy</c>. 🐚's id until 2026-12-01, when the item left the strip (the user's pick),
+    /// as <see cref="ShoppingSwitchWord"/> is no item's. Pinned.
+    /// </summary>
+    public const string ShellSwitchWord = "shell";
 
     /// <summary><c>/tools timers</c>' word (later on 2026-10-15): the Timer tools switch; no toolbar item, as <see cref="ShoppingSwitchWord"/>. Pinned.</summary>
     public const string TimersSwitchWord = "timers";
@@ -96,7 +102,7 @@ public static class ToolsText
     public static SettingsField? SwitchField(string word) => word.Trim().ToLowerInvariant() switch
     {
         ToolbarItems.Ask => SettingsField.AskUser,
-        ToolbarItems.Shell => SettingsField.ShellCommandPolicy,
+        ShellSwitchWord => SettingsField.ShellCommandPolicy,
         ToolbarItems.Files => SettingsField.FileTools,
         ToolbarItems.Image => SettingsField.ImageTools,   // 2026-10-10, the picture tools' own switch
         ToolbarItems.Web => SettingsField.WebTools,
@@ -153,51 +159,6 @@ public static class ToolsText
 
     /// <summary><c>/tools</c> given a word that is no group. Pinned.</summary>
     public static readonly string SwitchUsageError = "/tools takes one of " + string.Join(", ", SwitchWordsHere) + ", or nothing for the pane.";   // this system's words since 2026-10-22
-
-    /// <summary>
-    /// <c>/tools shell allowed</c>'s word (2026-10-09, the user's call: <c>/cmdlist</c> folded in): the <c>Shell allowed commands</c>
-    /// list straight, the toolbar lock's and Ctrl+Alt+T's (Ctrl+Alt+L's until 2026-10-18). Pinned.
-    /// </summary>
-    public const string ShellAllowedWord = "allowed";
-
-    /// <summary><c>/tools shell police</c>'s word (2026-10-09, <c>/police</c> folded in): the <c>Shell police</c> page straight, the officer's and Ctrl+Alt+O's. Pinned.</summary>
-    public const string ShellPoliceWord = "police";
-
-    /// <summary>The words after <c>/tools shell</c>, in the order completion offers them. Pinned.</summary>
-    public static readonly string[] ShellSubWords = [ShellAllowedWord, ShellPoliceWord];
-
-    /// <summary>
-    /// The word after <c>shell</c> in <c>/tools</c>' argument (<c>shell police</c> → <c>police</c>, any case and spacing); null for
-    /// anything else, a bare <c>shell</c> among them. Pinned.
-    /// </summary>
-    public static string? ShellSub(string args)
-    {
-        ArgumentNullException.ThrowIfNull(args);
-        var words = args.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length != 2 || !string.Equals(words[0], ToolbarItems.Shell, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return ShellSubWords.FirstOrDefault(word => string.Equals(word, words[1], StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary><c>/tools shell</c>'s completion hint beside a sub-word: the setting it opens. Pinned.</summary>
-    public static string DescribeShellSub(string word) => SettingsMenu.FieldName(string.Equals(word, ShellPoliceWord, StringComparison.OrdinalIgnoreCase) ? SettingsField.ShellPolice : SettingsField.ShellCommandAllowed);
-
-    /// <summary>The typed line that opens a <see cref="ShellSubWords"/> page: <c>/tools shell police</c>. The lock's and the officer's word. Pinned.</summary>
-    public static string ShellSubLine(string word) => SwitchLine(ToolbarItems.Shell) + " " + word;
-
-    /// <summary><c>/tools shell</c> given a word that is neither sub-word. Pinned.</summary>
-    public static readonly string ShellSubUsageError = "/tools shell takes " + string.Join(" or ", ShellSubWords) + ", or nothing for the policy.";
-
-    /// <summary>The error for a <c>/tools</c> argument no form takes: <see cref="ShellSubUsageError"/> after <c>shell</c>, else <see cref="SwitchUsageError"/>.</summary>
-    public static string UsageErrorFor(string args)
-    {
-        ArgumentNullException.ThrowIfNull(args);
-        var words = args.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return words.Length > 1 && string.Equals(words[0], ToolbarItems.Shell, StringComparison.OrdinalIgnoreCase) ? ShellSubUsageError : SwitchUsageError;
-    }
 
     /// <summary>The last tab (second from later on 2026-09-19, the user's ask, until 2026-09-22, the user's ask again): the pane's own settings — the <c>$</c>-mention switch and the two folds — in the <c>/skills</c> Options tab's shape (<see cref="SettingsMenu.ToolsTabFields"/>' last list).</summary>
     public const string OptionsTabTitle = "Options";
@@ -543,7 +504,14 @@ public static class ToolsText
     /// (<see cref="SettingsMenu.SectionedRows"/>); null for a field no shown menu holds (Advisors, Memory mode; Agent skills until 2026-11-30; Services and
     /// Tasks on a Mac). Pure.
     /// </summary>
-    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field, bool windows)
+    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field, bool windows) => TabAndSubOf(field, windows, Shell.ShellBackends.For(windows));
+
+    /// <summary>
+    /// <see cref="TabAndSubOf(SettingsField, bool)"/> over the rows a system with <paramref name="backends"/> shows (2026-12-01, the toolbar
+    /// landing: the pane draws <see cref="Shell.ShellBackends.Here"/>'s rows, which on a system with no isolation backend differ from the
+    /// help's view of a Mac, so a landing counted the help's way would put the cursor one row off).
+    /// </summary>
+    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field, bool windows, Shell.ShellBackends backends)
     {
         for (int m = 0; m < SettingsMenu.ToolsTabFields.Count; m++)
         {
@@ -560,15 +528,15 @@ public static class ToolsText
                 return null;
             }
 
-            int row = SettingsMenu.SectionedRows(ShownFields(m, windows), SettingsMenu.ToolsMenuSections[m]).ToList().IndexOf(field);
+            int row = SettingsMenu.SectionedRows(ShownFields(m, windows, backends), SettingsMenu.ToolsMenuSections[m]).ToList().IndexOf(field);
             return row < 0 ? null : (tab, shown.Count > 1 ? sub : 0, row);
         }
 
         return null;
     }
 
-    /// <summary>Where switch <paramref name="field"/> lives on this system's <c>/tools</c>.</summary>
-    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field) => TabAndSubOf(field, OperatingSystem.IsWindows());
+    /// <summary>Where <paramref name="field"/> lives on this machine's <c>/tools</c>, counted as the pane draws it (<see cref="Shell.ShellBackends.Here"/>).</summary>
+    public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field) => TabAndSubOf(field, OperatingSystem.IsWindows(), Shell.ShellBackends.Here);
 
     /// <summary>The first row of the Offered tab while the setting <c>LLM offer tools</c> is off; every row under it dim. Pinned.</summary>
     public const string OffLine = "LLM offer tools is off (/settings › Servers › Common): nothing is offered; switches here are saved and apply once it is on again.";

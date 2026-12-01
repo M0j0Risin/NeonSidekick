@@ -166,6 +166,14 @@ public static partial class ShellText
     public static string IsolationNeedsFolder(string folder) =>
         $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell isolation read folders on the Shell tab of /tools.";
 
+    /// <summary>
+    /// After a failed isolated command whose shell said <paramref name="name"/> isn't recognized, when the app finds it at <paramref name="path"/>
+    /// outside the container and isolation can't run it (2026-12-01, the user's ask: <c>python</c> read as missing three times): the doctor's short
+    /// note, and the administrator's command on a line of its own when there is one (<see cref="IsolationMiss"/>). For the model and the user. Pinned.
+    /// </summary>
+    public static string IsolationMissHint(string name, string path, string note, string? under) =>
+        $"Isolation: {name} is installed at {path}, but isolated commands can't reach it; {note}" + (under is null ? "" : "\n" + under);
+
     /// <summary>The refusal for a program installed from the Store (an app execution alias). Pinned.</summary>
     public static string IsolationStoreApp(string name) =>
         $"Error: {name} was installed from the Store; isolated commands need the regular installer's copy, or Windows PowerShell, so the command wasn't run.";
@@ -270,13 +278,16 @@ public static partial class ShellText
 
     /// <summary>
     /// A finished command's result as the tool returns it: the text alone, or, when the watch stopped it, the family's unnamed words ahead of the
-    /// text for the model and the 👮 line for the user (<see cref="Llm.Tools.ToolShownResult"/>, as a police refusal returns).
+    /// text for the model and the 👮 line for the user (<see cref="Llm.Tools.ToolShownResult"/>, as a police refusal returns); else, with an
+    /// isolation <paramref name="hint"/> (already in <paramref name="result"/>), the hint as the user's line (<see cref="IsolationMiss"/>).
     /// </summary>
-    public static object Finished(ProcessSession session, string result)
+    public static object Finished(ProcessSession session, string result, string? hint = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(result);
-        return session.WatchHit is { } hit ? new Llm.Tools.ToolShownResult(hit.ModelText + "\n" + result, hit.Shown) : result;
+        return session.WatchHit is { } hit ? new Llm.Tools.ToolShownResult(hit.ModelText + "\n" + result, hit.Shown)
+            : hint is not null ? new Llm.Tools.ToolShownResult(result, hint)
+            : result;
     }
 
     /// <summary>The log line naming a launch's isolation, once per prepared container.</summary>

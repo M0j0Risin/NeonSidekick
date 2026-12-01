@@ -1,0 +1,233 @@
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
+using NeonSidekick.Settings;
+using NeonSidekick.Shell;
+
+namespace NeonSidekick.App;
+
+/// <summary>A wait's label while the work runs: the screen's spinner, or nothing (headless).</summary>
+internal interface IShellSpinner
+{
+    /// <summary>Runs <paramref name="work"/> under <paramref name="label"/>.</summary>
+    Task<T> RunAsync<T>(string label, Func<Task<T>> work);
+}
+
+/// <summary>Headless's spinner: none, the work awaited as it is.</summary>
+internal sealed class NoShellSpinner : IShellSpinner
+{
+    /// <summary>The one instance.</summary>
+    public static readonly NoShellSpinner Instance = new();
+
+    /// <inheritdoc/>
+    public Task<T> RunAsync<T>(string label, Func<Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return work();
+    }
+}
+
+/// <summary>
+/// What <c>/shell</c>'s reports read (2026-12-01): the effective settings, the isolation host, the working folder, the locators, the runner for the
+/// doctor's probes, the container (null off Windows or without one), the profile folder its record lives in, and the gate the check previews.
+/// </summary>
+internal sealed record ShellReportInputs(
+    AppSettingsData Effective,
+    ShellHost Host,
+    WorkingDirectory Files,
+    Interpreters Interpreters,
+    ShellRunner Runner,
+    ShellContainer? Container,
+    string ProfileDirectory,
+    CommandGate Gate);
+
+/// <summary>
+/// <c>/shell doctor</c>, <c>check</c> and <c>env</c>'s facts gathered (2026-12-01, the user's picks), shared by the screen and headless (the plan's
+/// headless pass: the same reports, printed as <c>[notice]</c> lines there). The container's status and size walk run off the caller's thread.
+/// </summary>
+internal static class ShellReports
+{
+    /// <summary>The isolation status off the caller's thread: null on a Mac (Seatbelt keeps none), none without a container object.</summary>
+    public static async Task<ShellIsolationStatus?> StatusAsync(ShellReportInputs inputs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (!inputs.Host.Windows)
+        {
+            return null;
+        }
+
+        if (inputs.Container is not { } container)
+        {
+            return ShellIsolationStatus.None;
+        }
+
+        string profile = inputs.ProfileDirectory;
+        return await Task.Run(() => container.Status(profile), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>/shell doctor</c>'s report: the status and size, the working folder and tools judged as if isolation were on, then the probes while it is on
+    /// (Windows) or always (a Mac: Seatbelt wraps one launch and leaves nothing behind).
+    /// </summary>
+    public static async Task<ShellReport> DoctorAsync(ShellReportInputs inputs, IShellSpinner spinner, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(spinner);
+        var effective = inputs.Effective;
+        var host = inputs.Host;
+        var asIf = AppSettings.Copy(effective);
+        asIf.ShellIsolation = true;
+        var judged = ShellContainment.From(asIf, null, inputs.Files, host);
+        var status = await StatusAsync(inputs, cancellationToken).ConfigureAwait(false);
+        string? size = null;
+        if (status?.ContainerFolder is { } folder)
+        {
+            size = FileText.Size(await spinner.RunAsync(ShellText.MeasuringLabel, () => Task.Run(() => ShellContainer.FolderBytes(folder), cancellationToken)).ConfigureAwait(false));
+        }
+
+        string root = inputs.Files.Root;
+        string? folderReason = judged.Isolation?.Refusal is not null ? ShellContainment.FolderReason(root, host) : null;
+        var kind = ShellKinds.Resolve(effective);
+        var tools = new List<ShellDoctorTool>();
+        void Tool(string label, string? path)
+        {
+            ShellProgramVerdict? verdict = path is not null && host.Windows && judged.Isolation is { } want
+                ? ShellDoctor.JudgeProgram(path, want, ShellContainment.SystemFolders(), ShellContainment.ProgramFilesFolders(), host.FileExists, host.Access,
+                    ShellContainment.WindowsPowerShellPath())
+                : null;
+            tools.Add(new ShellDoctorTool(label, path, verdict));
+        }
+
+        var interpreters = inputs.Interpreters;
+        Tool(ShellKinds.Name(kind), interpreters.Locate(kind));
+        if (host.Windows && kind != ShellKind.Cmd)
+        {
+            Tool(ShellKinds.Name(ShellKind.Cmd), interpreters.Locate(ShellKind.Cmd));
+        }
+
+        Tool("git", interpreters.Find("git"));
+        Tool("dotnet", interpreters.Find("dotnet"));
+        Tool("python", interpreters.Locate(CodeLanguage.Python));
+        Tool("node", interpreters.Locate(CodeLanguage.Node));
+        Tool("npm", interpreters.Find("npm"));
+
+        IReadOnlyList<ShellProbeLine>? probes = null;
+        string? skipped = null;
+        if (!host.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            skipped = ShellText.DoctorProbesNoBackend;
+        }
+        else if (ShellContainment.Holds(effective))
+        {
+            skipped = ShellText.DoctorProbesPolicyOff;   // 2026-12-01: nothing runs, and the probes would grant ahead of the held reconcile
+        }
+        else if (host.Windows && !effective.ShellIsolation)
+        {
+            skipped = ShellText.DoctorProbesSkipped;
+        }
+        else
+        {
+            probes = await ProbesAsync(inputs, asIf, spinner, cancellationToken).ConfigureAwait(false);
+        }
+
+        return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
+            status, size, folderReason, judged.Unavailable, tools, probes, skipped));
+    }
+
+    /// <summary>The doctor's probes: the container prepared as any start's, then three short isolated launches (cmd on Windows, the login shell on a Mac).</summary>
+    private static async Task<IReadOnlyList<ShellProbeLine>> ProbesAsync(ShellReportInputs inputs, AppSettingsData isolated, IShellSpinner spinner, CancellationToken cancellationToken)
+    {
+        var host = inputs.Host;
+        var interpreters = inputs.Interpreters;
+        string root = inputs.Files.Root;
+        var kind = host.Windows ? ShellKind.Cmd : interpreters.Locate(ShellKind.Zsh) is not null ? ShellKind.Zsh : ShellKind.Bash;
+        if (interpreters.Locate(kind) is not { } executable || !Directory.Exists(root))
+        {
+            return [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(Directory.Exists(root) ? ShellKinds.Name(kind) + " " + ShellText.DoctorNotFound : root + " " + ShellText.DoctorNotFound))];
+        }
+
+        var containment = ShellContainment.From(isolated, new CommandRequest(ShellKinds.Name(kind), ShellText.ProbingLabel, []), inputs.Files, host);
+        string? refused = containment.Backend == ShellBackend.AppContainer
+            ? await spinner.RunAsync(ShellText.IsolationPreparing(root), () => ShellContainer.PrepareOrRefuseAsync(inputs.Container, containment, null, cancellationToken)).ConfigureAwait(false)
+            : null;
+        if (refused is not null)
+        {
+            return [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(ShellCheck.StripError(refused).Split('\n')[0]))];
+        }
+
+        return await spinner.RunAsync(ShellText.ProbingLabel, () => ShellDoctor.ProbeAsync(inputs.Runner,
+            line => ShellCommandLine.For(kind, line, executable, root) with { Containment = containment },
+            root, host.UserFolder, host.Windows, host.FileExists, cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>/shell check</c>'s report: the line parsed as <c>/cmd</c> parses it (no <c>--bg</c>), the police judged over the working folder's root (never
+    /// made), the policy previewed (headless's gate has no asker, so an ask reads as refused there), isolation judged for the shell's program. Null,
+    /// with <paramref name="error"/> set, when the line or the shell is wrong. Nothing runs, is saved or counted.
+    /// </summary>
+    public static ShellReport? Check(ShellReportInputs inputs, string rest, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(rest);
+        var effective = inputs.Effective;
+        if (!ChatScreen.TryParseCmd(rest, effective, out var kind, out string command, out bool background, out string? parseError))
+        {
+            error = parseError == ShellText.CmdUsage ? ShellText.CheckUsage : parseError ?? ShellText.CheckUsage;
+            return null;
+        }
+
+        if (background)
+        {
+            error = ShellText.CheckNoBackground;
+            return null;
+        }
+
+        if (inputs.Interpreters.Locate(kind) is not { } executable)
+        {
+            error = ShellText.ShellNotInstalled(kind);
+            return null;
+        }
+
+        error = null;
+        var files = inputs.Files;
+        string options = rest.Trim();
+        options = options.EndsWith(command, StringComparison.Ordinal) ? options[..^command.Length] : "";
+        string? shellGiven = options.Contains(ShellText.CmdShellOption, StringComparison.OrdinalIgnoreCase) ? ShellKinds.Name(kind) : null;
+        var host = inputs.Host;
+        var request = new CommandRequest(ShellKinds.Name(kind), command, CommandPrefix.All(command, kind));
+        var policed = ShellPoliceChecks.Judge(request, command, files.Root, files, effective);
+        var preview = inputs.Gate.Preview(request);
+        string? unavailable = null;
+        string? folderReason = null;
+        string program = Path.GetFileName(executable);
+        ShellProgramVerdict? verdict = null;
+        if (effective.ShellIsolation)
+        {
+            var containment = ShellContainment.From(effective, request, files, host);
+            unavailable = containment.Unavailable;
+            folderReason = containment.Isolation?.Refusal is not null ? ShellContainment.FolderReason(files.Root, host) : null;
+            if (containment.Backend == ShellBackend.AppContainer && containment.Isolation is { } want)
+            {
+                verdict = ShellDoctor.JudgeProgram(executable, want, ShellContainment.SystemFolders(), ShellContainment.ProgramFilesFolders(), host.FileExists, host.Access,
+                    ShellContainment.WindowsPowerShellPath());
+                program = verdict.RunsAs ?? program;
+            }
+        }
+
+        DiagnosticLog.Debug(ShellKinds.Category, "shell check: a dry run of a " + request.Kind + " line");
+        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict));
+    }
+
+    /// <summary><c>/shell env</c>'s report: the withheld names set now, the overrides, and isolation's variables on Windows.</summary>
+    public static async Task<ShellReport> EnvAsync(ShellReportInputs inputs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        var effective = inputs.Effective;
+        var host = inputs.Host;
+        bool isolated = host.Windows && effective.ShellIsolation && host.Backends.HasFlag(ShellBackends.Isolation);
+        string? containerFolder = isolated ? (await StatusAsync(inputs, cancellationToken).ConfigureAwait(false))?.ContainerFolder : null;
+        var containment = isolated ? ShellContainment.From(effective, null, inputs.Files, host) : null;
+        var toolVariables = containment?.Isolation?.ToolVariables ?? new Dictionary<string, string>();
+        var withheld = ChildEnvironment.WithheldForMcp().Keys.ToList();
+        return ShellEnvironmentView.Build(ShellKinds.Name(ShellKinds.Resolve(effective)), withheld, isolated, containerFolder, inputs.Files.Root, toolVariables);
+    }
+}

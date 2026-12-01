@@ -1,0 +1,454 @@
+using System.Globalization;
+using NeonSidekick.UI;
+using Spectre.Console;
+
+namespace NeonSidekick.Shell;
+
+/// <summary>A line's mark in <c>/shell</c>'s reports: ✓ passed, ✗ failed or refused, ? would ask, – skipped or not found.</summary>
+public enum ShellMark
+{
+    Good,
+    Bad,
+    Ask,
+    Skip,
+}
+
+/// <summary>
+/// One line of a <c>/shell</c> report (2026-12-01): its markup for any width, its plain form (the page, headless and the tests), and whether the
+/// page shows it as a warning. An empty <see cref="Plain"/> is a blank line between blocks.
+/// </summary>
+public sealed record ShellReportLine(Func<int, string> MarkupAt, string Plain, bool Warning = false)
+{
+    /// <summary>A blank line between a report's blocks.</summary>
+    public static readonly ShellReportLine Blank = new(_ => "", "");
+
+    /// <summary>Whether this is <see cref="Blank"/>'s kind.</summary>
+    public bool IsBlank => Plain.Length == 0;
+}
+
+/// <summary>
+/// A <c>/shell doctor</c>, <c>check</c> or <c>env</c> block (2026-12-01, the user's ask: concise, in columns, in the app's look): the banner's
+/// twin as a heading (<see cref="TranscriptHeadings.At"/>), its plain form, then the lines. The screen writes it as <c>/bench</c> writes its
+/// heading and results; headless prints the plain forms as notices.
+/// </summary>
+public sealed record ShellReport(Func<int, string> HeadingAt, string HeadingPlain, IReadOnlyList<ShellReportLine> Lines);
+
+/// <summary>
+/// <c>/shell</c>'s words and lines (2026-12-01, the user's ask and picks: the shell's guards in one command). Pinned by <c>ShellCommandTests</c>.
+/// </summary>
+public static partial class ShellText
+{
+    // ── The command ──────────────────────────────────────────────────────────
+
+    /// <summary>The command's word.</summary>
+    public const string Word = "/shell";
+
+    public const string DoctorWord = "doctor";
+    public const string CheckWord = "check";
+    public const string EnvWord = "env";
+    public const string IsolationWord = "isolation";
+    public const string PolicyWord = "policy";
+    public const string PoliceWord = "police";
+    public const string PurgeWord = "purge";
+
+    /// <summary>The words after <c>/shell</c>, in completion's order. Pinned.</summary>
+    public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, PolicyWord, PoliceWord];
+
+    /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
+    public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
+
+    /// <summary><c>/shell police</c>'s words after it.</summary>
+    public static readonly string[] PoliceWords = ["on", "off"];
+
+    /// <summary>Completion's note for each of <see cref="SubWords"/>. Pinned.</summary>
+    public static string DescribeWord(string word) => word switch
+    {
+        DoctorWord => "isolation status, tools and probes",
+        CheckWord => "a dry run through the shell's guards",
+        EnvWord => "what a shell command's environment holds",
+        IsolationWord => "Shell isolation: on, off or purge",
+        PolicyWord => "Shell command policy: off, ask or yolo",
+        PoliceWord => "Shell police: on or off",
+        _ => "",
+    };
+
+    /// <summary>Completion's note for a setting form's value. Pinned.</summary>
+    public static string DescribeValue(string word, string value) => (word, value) switch
+    {
+        (IsolationWord, PurgeWord) => "remove the profile's container and its caches",
+        (PolicyWord, "off") => "no shell commands",
+        (PolicyWord, "ask") => "ask before a command not on the allowed list",
+        (PolicyWord, "yolo") => "run every command unasked",
+        (_, "on") => "turn it on",
+        (_, "off") => "turn it off",
+        _ => "",
+    };
+
+    /// <summary>
+    /// The line the toolbar's policy slot (🚫, 🔒, 🚀) runs on a double-click (2026-12-01, the user's pick): lands on <c>Shell command policy</c> in
+    /// <c>/tools</c> › Core › Shell. Pinned.
+    /// </summary>
+    public const string PolicyLandingLine = Word + " " + PolicyWord;
+
+    /// <summary>The line the police slot (👮, 🕵️, 🥷) runs: lands on <c>Shell police</c>. Pinned.</summary>
+    public const string PoliceLandingLine = Word + " " + PoliceWord;
+
+    /// <summary>The line the upper rule's 🫧 runs on a double-click: lands on <c>Shell isolation</c>. Pinned.</summary>
+    public const string IsolationLandingLine = Word + " " + IsolationWord;
+
+    /// <summary>The help's summary. Pinned (40 cells at most).</summary>
+    public const string HelpSummary = "check and switch the shell's guards";
+
+    /// <summary>What the page may run of <c>/shell</c>, for its pane refusal. Pinned.</summary>
+    public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
+
+    /// <summary>A word no form takes. Pinned.</summary>
+    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], policy [off|ask|yolo] or police [on|off], or nothing for the Shell tab.";
+
+    /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
+    public const string IsolationUsage = "/shell isolation takes on, off or purge, or nothing for its row.";
+
+    /// <summary><c>/shell policy</c> with a word it doesn't take. Pinned.</summary>
+    public const string PolicyUsage = "/shell policy takes off, ask or yolo, or nothing for its row.";
+
+    /// <summary><c>/shell police</c> with a word it doesn't take. Pinned.</summary>
+    public const string PoliceUsage = "/shell police takes on or off, or nothing for its row.";
+
+    /// <summary>A bare <c>/shell check</c>, or one with options and no line. Pinned.</summary>
+    public const string CheckUsage = "/shell check takes a shell line: /shell check [--shell <shell>] <line>.";
+
+    /// <summary><c>/shell check --bg</c>: a dry run starts nothing to send to the background. Pinned.</summary>
+    public const string CheckNoBackground = "/shell check runs nothing, so it takes no --bg.";
+
+    /// <summary>Setting a value a setting already has: <c>Shell isolation is already on.</c> Pinned.</summary>
+    public static string AlreadyNotice(string setting, string value) => $"{setting} is already {value}.";
+
+    /// <summary>Headless, for the forms that need the screen. Pinned.</summary>
+    public const string HeadlessPaneError = "/shell opens the Shell tab, which needs the interactive screen; headless runs /shell doctor, check and env.";
+
+    /// <summary>Headless, for a setting form: the variable to set instead. Pinned.</summary>
+    public static string HeadlessSetError(string variable) =>
+        $"headless can't change the shell's guards; start it with {variable} set, or use the interactive screen.";
+
+    /// <summary>Headless, for <c>/shell isolation purge</c>. Pinned.</summary>
+    public const string HeadlessPurgeError = "/shell isolation purge asks first, which needs the interactive screen.";
+
+    // ── Purge ────────────────────────────────────────────────────────────────
+
+    /// <summary>The purge's question, naming what goes. Pinned.</summary>
+    public static string PurgeQuestion(string size, int grants) =>
+        $"Remove the shell's container and its caches ({size})? Isolated background commands stop, and the grants come out of "
+        + (grants == 1 ? "1 folder." : grants.ToString(CultureInfo.InvariantCulture) + " folders.");
+
+    /// <summary>After a purge. Pinned.</summary>
+    public static string PurgedNotice(string size) => $"Removed the shell's container ({size}). The next isolated command makes a new one.";
+
+    /// <summary>A purge refused (another copy holds the profile's isolation). Pinned.</summary>
+    public static string PurgeRefused(string reason) => "Can't remove the shell's container: " + reason + ".";
+
+    /// <summary>A purge with no container to remove. Pinned.</summary>
+    public const string NothingToPurgeNotice = "No container to remove.";
+
+    /// <summary>A purge declined. Pinned.</summary>
+    public const string PurgeKeptNotice = "Kept the shell's container.";
+
+    /// <summary>A container Windows wouldn't delete twice running (its folder in use). Pinned.</summary>
+    public static string PurgeLeftoverNotice(string name) => $"Windows wouldn't delete {name}; its grants are out, and the log says why.";
+
+    /// <summary>A Mac's purge: Seatbelt keeps nothing between commands. Pinned.</summary>
+    public const string PurgeMacNotice = "A Mac's isolation keeps no container, so there is nothing to remove.";
+
+    /// <summary>A purge where there's no isolation backend. Pinned.</summary>
+    public const string PurgeNoBackendNotice = "This system has no shell isolation, so there is no container to remove.";
+
+    /// <summary>The spinner while the container's size is read. Pinned.</summary>
+    public const string MeasuringLabel = "measuring the shell's container";
+
+    /// <summary>The footer's size before the walk lands. Pinned.</summary>
+    public const string Measuring = "measuring…";
+
+    // ── The status block (the isolation page's footer and the doctor's head) ─
+
+    public const string ContainerLabel = "Container";
+    public const string FolderLabel = "Folder";
+    public const string GrantedLabel = "Granted";
+    public const string HoldersLabel = "Holders";
+    public const string NetworkLabel = "Network";
+    public const string SeatbeltLabel = "Seatbelt";
+
+    /// <summary>No container yet. Pinned.</summary>
+    public const string NoContainerYet = "none yet: one is made at the first isolated command";
+
+    /// <summary>The Mac's one status line. Pinned.</summary>
+    public const string SeatbeltStatus = "the app's home, credential folders and Docker denied";
+
+    /// <summary>The dim hint under a leftover container while isolation is off. Pinned.</summary>
+    public const string PurgeHint = "/shell isolation purge removes the container and its caches";
+
+    /// <summary>A holder that is this copy. Pinned.</summary>
+    public static string ThisCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"this copy (pid {pid})");
+
+    /// <summary>A holder that is another copy. Pinned.</summary>
+    public static string AnotherCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"another copy (pid {pid})");
+
+    /// <summary>A grant's state. Pinned.</summary>
+    public const string GrantOk = "ok";
+
+    /// <summary>A grant's access column: modify on the working folder, read and run on a read folder.</summary>
+    public const string GrantWrite = "write";
+    public const string GrantRead = "read";
+
+    /// <summary>No grants in the record.</summary>
+    public const string NoGrants = "none";
+
+    /// <summary>A grant no one wants, waiting on a running job. Pinned.</summary>
+    public const string GrantPending = "pending removal";
+
+    // ── The doctor ───────────────────────────────────────────────────────────
+
+    /// <summary>The doctor's heading title. Pinned.</summary>
+    public static readonly string DoctorTitle = TranscriptHeadings.Title("SHELL DOCTOR");
+
+    /// <summary>The check's heading title. Pinned.</summary>
+    public static readonly string CheckTitle = TranscriptHeadings.Title("SHELL CHECK");
+
+    /// <summary>The env's heading title. Pinned.</summary>
+    public static readonly string EnvTitle = TranscriptHeadings.Title("SHELL ENV");
+
+    /// <summary>The plain headings' glyph (the page, headless).</summary>
+    public const string ReportGlyph = "🐚";
+
+    /// <summary>The doctor's right part: <c>isolation on · internet</c> or <c>isolation off</c>. Pinned.</summary>
+    public static string DoctorRight(bool isolation, IsolationNetwork network) =>
+        isolation ? "isolation on" + Separator + IsolationNetworks.Name(network) : "isolation off";
+
+    /// <summary>The parts' separator.</summary>
+    public const string Separator = " · ";
+
+    /// <summary>The folder line's pass. Pinned.</summary>
+    public const string DoctorFolderOk = "the working folder can be isolated";
+
+    /// <summary>A tool not found on the PATH. Pinned.</summary>
+    public const string DoctorNotFound = "not found";
+
+    /// <summary>A tool reachable through a read folder. Pinned.</summary>
+    public const string DoctorViaReadFolder = "via a read folder";
+
+    /// <summary>A tool inside the working folder. Pinned.</summary>
+    public const string DoctorViaWorkingFolder = "in the working folder";
+
+    /// <summary>A Store <c>pwsh</c> an isolated command runs as Windows PowerShell 5.1. Pinned.</summary>
+    public const string DoctorStoreFallback = "runs as Windows PowerShell 5.1 isolated";
+
+    /// <summary>The probes' skip while Shell command policy is off (2026-12-01): no shell command runs, so nothing is granted for them. Pinned.</summary>
+    public const string DoctorProbesPolicyOff = "skipped: Shell command policy is off, so no shell command runs";
+
+    /// <summary>The probes' skip on Windows while isolation is off. Pinned.</summary>
+    public const string DoctorProbesSkipped = "skipped: they run in the container, and isolation is off";
+
+    /// <summary>The probes' skip with no backend here. Pinned.</summary>
+    public const string DoctorProbesNoBackend = "skipped: this system has no shell isolation";
+
+    /// <summary>A program whose folder isolated commands can't read: the fix, short.</summary>
+    public const string DoctorNeedsFolder = "add its folder to Shell isolation read folders";
+
+    /// <summary>A program in a Program Files folder with its own permissions: the icacls line goes under it.</summary>
+    public const string DoctorNeedsAdmin = "needs an administrator once:";
+
+    /// <summary>A Store install (an execution alias).</summary>
+    public const string DoctorStoreApp = "installed from the Store: use the regular installer's copy";
+
+    /// <summary>An MSYS2 or Cygwin program (Git Bash and its tools).</summary>
+    public const string DoctorMsys = "runs on MSYS2, which can't start isolated";
+
+    /// <summary>The isolation line of <c>/shell check</c> when the working folder itself is refused.</summary>
+    public static string CheckFolderRefused(string reason) => "the working folder: " + reason;
+
+    /// <summary>The isolation line when isolation is on and can't be had here.</summary>
+    public static string CheckIsolationUnavailable(string why) => "not available here: " + why;
+
+    /// <summary>A program's isolation line when it is refused: <c>node.exe: add its folder …</c>.</summary>
+    public static string CheckProgramRefused(string program, string note) => program + ": " + note;
+
+    /// <summary>The isolation line of <c>/shell check</c> when isolation is off.</summary>
+    public const string CheckIsolationOff = "off: runs with your own permissions";
+
+    public const string ProbesLabel = "probes";
+    public const string CheckFolderLabel = "folder";
+    public const string WriteLabel = "write";
+    public const string LoopbackLabel = "loopback";
+
+    /// <summary>The inside write's pass and failure. Pinned.</summary>
+    public const string ProbeWriteInside = "inside the working folder works";
+    public const string ProbeWriteInsideFailed = "inside the working folder failed";
+
+    /// <summary>The outside write's pass and failure. Pinned.</summary>
+    public const string ProbeWriteOutside = "outside is refused";
+    public const string ProbeWriteOutsideLanded = "outside landed (deleted again)";
+
+    /// <summary>The loopback probe's pass and failure. Pinned.</summary>
+    public const string ProbeLoopbackRefused = "refused";
+    public const string ProbeLoopbackReached = "reached a local listener";
+
+    /// <summary>A probe that couldn't run, and why. Pinned.</summary>
+    public static string ProbeNotRun(string why) => "couldn't run: " + why;
+
+    /// <summary>The spinner while the probes run. Pinned.</summary>
+    public const string ProbingLabel = "probing the container";
+
+    // ── The check ────────────────────────────────────────────────────────────
+
+    public const string CheckPoliceLabel = "police";
+    public const string CheckPolicyLabel = "policy";
+    public const string CheckIsolationLabel = "isolation";
+
+    /// <summary>The check's outcomes, at the heading's right edge. Pinned.</summary>
+    public const string OutcomeRuns = "would run";
+    public const string OutcomeAsks = "would ask you";
+    public const string OutcomeRefused = "refused";
+
+    /// <summary>The police passed. Pinned.</summary>
+    public const string CheckPoliceOk = "no forbidden string, no path outside";
+
+    /// <summary>The police are off. Pinned.</summary>
+    public const string CheckPoliceOff = "off: nothing is checked";
+
+    /// <summary>The policy's lines. Pinned.</summary>
+    public const string CheckPolicyOff = "off: no shell command runs";
+    public const string CheckPolicyYolo = "yolo: runs unasked";
+    public const string CheckPolicyAllowed = "ask: every command is on the allowed list";
+    public static string CheckPolicyAsks(string prefix) => $"ask: \"{prefix}\" isn't on the allowed list";
+    public static string CheckPolicyHeadless(string prefix) => $"ask: \"{prefix}\" isn't on the allowed list, and headless can't ask";
+
+    /// <summary>The isolation line's pass. Pinned.</summary>
+    public static string CheckIsolationOk(string program) => program + " runs isolated";
+
+    // ── The env ──────────────────────────────────────────────────────────────
+
+    public const string WithheldLabel = "Withheld";
+    public const string SetLabel = "Set";
+    public const string IsolatedLabel = "Isolated";
+    public const string KeptLabel = "Kept";
+
+    /// <summary>A withheld variable's value. Pinned.</summary>
+    public const string ValueNeverShown = "value never shown";
+
+    /// <summary>No withheld variable set now. Pinned.</summary>
+    public const string NoneSet = "none set";
+
+    /// <summary>The isolated group before a container exists. Pinned.</summary>
+    public const string SetAtFirstIsolated = "set at the first isolated command";
+
+    /// <summary>A kept tool variable's note. Pinned.</summary>
+    public const string KeptNote = "yours, inside the working folder";
+
+    /// <summary>The env's right part: <c>2 withheld · 13 set · 11 isolated</c>. Pinned.</summary>
+    public static string EnvRight(int withheld, int set, int isolated) =>
+        string.Create(CultureInfo.InvariantCulture, $"{withheld} withheld{Separator}{set} set") + (isolated > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Separator}{isolated} isolated") : "");
+
+    /// <summary>The line spelling out the container's folder once: <c>(…\AC is C:\…\AC)</c>. Pinned.</summary>
+    public static string ContainerFolderNote(string shortForm, string full) => $"({shortForm} is {full})";
+
+    // ── Lines ────────────────────────────────────────────────────────────────
+
+    /// <summary>The report lines' left margin, the banner's.</summary>
+    public const string ReportMargin = "  ";
+
+    /// <summary>A mark's glyph.</summary>
+    public static string MarkGlyph(ShellMark mark) => mark switch
+    {
+        ShellMark.Good => "✓",
+        ShellMark.Bad => "✗",
+        ShellMark.Ask => "?",
+        _ => "–",
+    };
+
+    /// <summary>A mark's style: <c>/bench</c>'s colors (<c>BenchText.MarkStyle</c>), ✓ good, ✗ the warning color, ? and – dim.</summary>
+    public static Style MarkStyle(ShellMark mark) => mark switch
+    {
+        ShellMark.Good => Theme.GoodText,
+        ShellMark.Bad => Theme.WarnText,
+        _ => Theme.DimText,
+    };
+
+    /// <summary>
+    /// A check's line: <c>  ✓ folder      the working folder can be isolated</c>, the label padded to <paramref name="labelCells"/>, the detail
+    /// dim when <paramref name="dimDetail"/> (a skip, a not found). Pure; the colors are taken now.
+    /// </summary>
+    public static ShellReportLine CheckLine(ShellMark mark, string label, int labelCells, string detail, bool dimDetail = false)
+    {
+        string glyph = MarkGlyph(mark);
+        string padded = TextCells.Cell(label, labelCells);
+        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  "
+            + (dimDetail ? Theme.StyleMarkup(Theme.DimText, detail) : Markup.Escape(detail));
+        return new ShellReportLine(_ => markup, ReportMargin + glyph + " " + padded + "  " + detail, mark == ShellMark.Bad);
+    }
+
+    /// <summary>A line under a check's detail, lined up with it (the icacls command under its sentence). Pure.</summary>
+    public static ShellReportLine UnderLine(int labelCells, string text, bool warning = false)
+    {
+        string indent = ReportMargin + new string(' ', 2 + labelCells + 2);
+        string markup = indent + Markup.Escape(text);
+        return new ShellReportLine(_ => markup, indent + text, warning);
+    }
+
+    /// <summary>
+    /// A fact's line: the label padded to <paramref name="labelCells"/> (blank under the first of a group), then the columns, each but the last
+    /// padded to its width; the last dim when <paramref name="dimLast"/>, the line a warning when <paramref name="warning"/>. Pure.
+    /// </summary>
+    public static ShellReportLine FactLine(string label, int labelCells, IReadOnlyList<string> columns, IReadOnlyList<int> widths, bool dimLast = false, bool warning = false)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(widths);
+        var plain = new System.Text.StringBuilder(ReportMargin).Append(TextCells.Cell(label, labelCells));
+        var markup = new System.Text.StringBuilder(ReportMargin).Append(Markup.Escape(TextCells.Cell(label, labelCells)));
+        for (int i = 0; i < columns.Count; i++)
+        {
+            bool last = i == columns.Count - 1;
+            string cell = last || i >= widths.Count ? columns[i] : TextCells.Cell(columns[i], widths[i]);
+            string sep = i == 0 ? "" : "  ";
+            plain.Append(sep).Append(cell);
+            markup.Append(sep).Append(last && dimLast ? Theme.StyleMarkup(Theme.DimText, cell)
+                : last && warning ? Theme.StyleMarkup(Theme.WarnText, cell)
+                : Markup.Escape(cell));
+        }
+
+        string text = plain.ToString().TrimEnd();
+        string marked = markup.ToString();
+        return new ShellReportLine(_ => marked, text, warning);
+    }
+
+    /// <summary>
+    /// A tool's line in the doctor: <c>  ✓ python      C:\…\python.exe      via a read folder</c>, the path cut in the middle to
+    /// <paramref name="pathCells"/>, the note dim, or in the warning color for ✗. Pure.
+    /// </summary>
+    public static ShellReportLine ToolLine(ShellMark mark, string label, int labelCells, string path, int pathCells, string note)
+    {
+        string glyph = MarkGlyph(mark);
+        string padded = TextCells.Cell(label, labelCells);
+        string shown = note.Length == 0 ? ShortPath(path, pathCells) : TextCells.Cell(ShortPath(path, pathCells), pathCells);
+        var noteStyle = mark == ShellMark.Bad ? Theme.WarnText : Theme.DimText;
+        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  "
+            + (mark == ShellMark.Skip ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown))
+            + (note.Length == 0 ? "" : "  " + Theme.StyleMarkup(noteStyle, note));
+        string plain = (ReportMargin + glyph + " " + padded + "  " + shown + (note.Length == 0 ? "" : "  " + note)).TrimEnd();
+        return new ShellReportLine(_ => markup, plain, mark == ShellMark.Bad);
+    }
+
+    /// <summary>A dim line at the facts' value column (the purge hint, the container folder's note). Pure.</summary>
+    public static ShellReportLine DimFactLine(int labelCells, string text)
+    {
+        string indent = ReportMargin + new string(' ', labelCells);
+        string markup = indent + Theme.StyleMarkup(Theme.DimText, text);
+        return new ShellReportLine(_ => markup, indent + text);
+    }
+
+    /// <summary>The plain heading: <c>🐚 Shell doctor · powershell · D:\repo · isolation on · internet</c>.</summary>
+    public static string PlainHeading(string name, params string[] parts) =>
+        ReportGlyph + " " + name + string.Concat(parts.Where(part => part.Length > 0).Select(part => Separator + part));
+
+    /// <summary>
+    /// <paramref name="path"/> in at most <paramref name="cells"/> cells, cut in the middle as the isolation page cuts it. Pure.
+    /// </summary>
+    public static string ShortPath(string path, int cells) => TextCells.Width(path) <= cells ? path : App.UsageText.CutMiddle(path, cells);
+}

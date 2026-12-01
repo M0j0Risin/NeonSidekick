@@ -303,7 +303,7 @@ public partial class ChatScreenTests
     public async Task ToolsEventLog_TheOfferedButton_OpensTheComputersChecklist_LocalFirst()
     {
         EventLogFixture();
-        StepsWhenIdle(Line("/tools eventlog"), Key(Keys.Char('o')), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/tools eventlog"), Key(Keys.Enter), Key(Keys.Char('o')), Key(Keys.Escape), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));   // the landing on the row since 2026-12-01: Enter, the page
 
         string output = await RunAsync();
 

@@ -1401,7 +1401,7 @@ public enum SettingsField
 
     /// <summary>
     /// <see cref="Settings.AppSettingsData.ShellPoliceWatch"/> (2026-11-30, the shell sandboxing plan's §2): the descendant watch, a tripwire over
-    /// the programs a command starts. <c>/tools</c> › Shell › Guards, under the forbidden strings. Windows only (<see cref="ToolsText.ShownFields"/>).
+    /// the programs a command starts. <c>/tools</c> › Shell › Police, under the forbidden strings. Windows only (<see cref="ToolsText.ShownFields"/>).
     /// </summary>
     ShellPoliceWatch,
 
@@ -4155,6 +4155,21 @@ internal sealed partial class SettingsMenu
     public static IReadOnlyList<MenuButton> PoliceButtons(int count) => [new(PoliceStringsTitle(count), PoliceStringsKey, count > 0)];
 
     /// <summary>
+    /// The <i>Shell isolation</i> page's button (2026-12-01, the user's pick, the police's shape): removes the profile's container after a yes,
+    /// shown only while there is one. Pinned.
+    /// </summary>
+    public const string IsolationPurgeButton = "purge";
+
+    /// <summary>The key that is <see cref="IsolationPurgeButton"/>.</summary>
+    public const char IsolationPurgeKey = 'p';
+
+    /// <summary>The isolation page's hint with the purge button. Pinned.</summary>
+    public const string IsolationToggleKeys = "Enter = choose · p = purge · Esc = back";
+
+    /// <summary>The isolation page's footer rows: the status block's longest shape (container, folder, a few grants, holders, network).</summary>
+    public const int IsolationFooterRows = 8;
+
+    /// <summary>
     /// The offered button of the ComfyUI, SQL, Oracle, MySQL, SQLite, PostgreSQL and UNC tool pages (2026-10-05, the user's ask:
     /// the police page's strings button for the "… offered" checklists): the checklist, opened from wherever that page opens —
     /// the toolbar's 🎨 🛢️ 🔮 🐬 🪶 🐘 and UNC item, <c>/tools &lt;group&gt;</c>, the tab's switch row. Two spaces after the glyph
@@ -4666,7 +4681,11 @@ internal sealed partial class SettingsMenu
     /// rows refused while it runs open when it ends, the pane saying so (<see cref="ReplyEndedNotice"/>), and the changes come back for the
     /// screen to carry out as at the idle line.
     /// </summary>
-    public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? open = null, string? words = null, bool only = false)
+    /// <param name="at">
+    /// The row to open on with no edit run (2026-12-01, the toolbar landing: 🦉 and <c>/tools advisors</c> land on <c>/settings</c> › Advisors,
+    /// which <c>/tools</c> has no row for); a row the pane doesn't hold opens as with none.
+    /// </param>
+    public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? open = null, string? words = null, bool only = false, SettingsField? at = null)
     {
         if (!CanShowMenus())
         {
@@ -4694,6 +4713,12 @@ internal sealed partial class SettingsMenu
                     ? await ChangedAsync(cancellationToken).ConfigureAwait(false)
                     : await SearchAsync(words.Trim(), cancellationToken).ConfigureAwait(false);
                 return ReferenceEquals(Theme.Current, themeBefore) ? changes : changes | SettingsChanges.Theme;
+            }
+
+            if (at is { } landing && _pane.Enabled && Locate(landing, _settings.Current) is var (_, landedPage, landedRow, _, _))
+            {
+                tab = TabOf(landedPage);
+                cursor = landedRow;
             }
 
             while (true)
@@ -8573,8 +8598,8 @@ internal sealed partial class SettingsMenu
     /// interrupt with it (<see cref="ChatScreen.InterruptOffWithWakeNotice"/>).
     /// </summary>
     /// <summary>
-    /// A toggle's on/off page opened straight, over the saved values (2026-09-22, for <see cref="ToolsMenu.ShowPoliceAsync"/>:
-    /// <c>/tools shell police</c>, the toolbar's officer) — the page its row's Enter opens, under whatever <see cref="Root"/> the caller set.
+    /// A toggle's on/off page opened straight, over the saved values (2026-09-22, for the police's straight page, <c>/tools shell police</c> and
+    /// the toolbar's officer until 2026-12-01, when they landed on the row) — the page its row's Enter opens, under whatever <see cref="Root"/> the caller set.
     /// Police going off asks <see cref="PoliceOffConfirmQuestion"/> on the same pane first (2026-10-02). The police's page carries
     /// <see cref="PoliceButtons"/> (2026-10-03): S opens the forbidden-strings list, ESC there comes back here. The Web tools page
     /// carries <see cref="WebModeButtons"/> (2026-10-04, the user's ask): M steps <c>Web browser mode</c> at once (later on 2026-10-13), and O opens the Browser window, wherever
@@ -8585,7 +8610,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// One setting's page opened straight under <paramref name="root"/>, nothing of its pane around it, so Esc closes the pane
-    /// (2026-11-28, Item #3 of the /usage cleanup: <see cref="ToolsMenu.ShowSwitchAsync"/>'s body, shared with <see cref="ShowToggleAsync"/>).
+    /// (2026-11-28, Item #3 of the /usage cleanup: the straight switch pages' body until 2026-12-01, shared with <see cref="ShowToggleAsync"/>).
     /// <paramref name="edit"/> is the page (<see cref="EditToggleAsync"/> unless given); the reply under the pane is set for the visit, a
     /// profile switch left from another visit dropped. Returns <see cref="SettingsChanges.Llm"/> for an LLM field that changed, with
     /// <see cref="SettingsChanges.Profile"/> when a page switched profiles. The caller handles the no-pane case.
@@ -8678,6 +8703,51 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
+    /// <summary>
+    /// A shell guard set from <c>/shell</c> (2026-12-01, the user's ask: <c>/shell isolation on|off</c>, <c>/shell policy off|ask|yolo</c>,
+    /// <c>/shell police on|off</c>), through the rows' own steps: yolo and police off asked first through <paramref name="confirm"/> (the pane, or
+    /// the typed confirmation without one); the save, its notice and the override reminder (<see cref="Apply"/>); isolation on says what a grant
+    /// does once and tells the screen. The value it already has is said, nothing saved, the override still warned; compared as the allowed list's
+    /// lit button compares, the saved word trimmed and exact, so a hand-edited word is replaced. True when it saved.
+    /// </summary>
+    internal async Task<bool> SetFromCommandAsync(SettingsField field, string value, Func<string, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(confirm);
+        var saved = _settings.Current;
+        string current = field == SettingsField.ShellCommandPolicy ? (saved.ShellCommandPolicy ?? "").Trim() : IsOn(field, saved) ? "on" : "off";
+        if (string.Equals(current, value, StringComparison.Ordinal))
+        {
+            Sink.Notice(Shell.ShellText.AlreadyNotice(FieldName(field), value));
+            WarnIfOverridden(field);
+            return false;
+        }
+
+        string? question = field == SettingsField.ShellCommandPolicy && value == "yolo" ? YoloConfirmQuestion
+            : field == SettingsField.ShellPolice && value == "off" ? PoliceOffConfirmQuestion
+            : null;
+        if (question is not null && !await confirm(question, cancellationToken).ConfigureAwait(false))
+        {
+            return Unchanged();
+        }
+
+        if (field == SettingsField.ShellCommandPolicy)
+        {
+            Apply(field, data => data.ShellCommandPolicy = value);
+            return true;
+        }
+
+        bool on = value == "on";
+        Apply(field, data => SetToggle(field, data, on));
+        if (field == SettingsField.ShellIsolation && on)
+        {
+            Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
+            IsolationTurnedOn?.Invoke();
+        }
+
+        return true;
+    }
+
     private async Task<bool> PickToggleAsync(SettingsField field, AppSettingsData saved, CancellationToken cancellationToken)
     {
         // The interrupt is the wake phrase during a reply: it needs the wake word on, and goes off with it.
@@ -8704,6 +8774,32 @@ internal sealed partial class SettingsMenu
                 {
                     cursor = button.Row;
                     await EditForbiddenStringsAsync(cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                picked = pressed?.Row;
+                break;
+            }
+        }
+        else if (field == SettingsField.ShellIsolation && OpenIsolationView is { } openView && _pane.Enabled)
+        {
+            // The isolation page's status under on/off and its purge button (2026-12-01, the user's picks): the status read when the page opens,
+            // the size landing in the footer when its walk ends, the button only while there is a container; a purge reads the status again.
+            int cursor = was ? 0 : 1;
+            while (true)
+            {
+                var view = await openView().ConfigureAwait(false);
+                var page = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], view.CanPurge ? IsolationToggleKeys : PickKeys)
+                {
+                    Footer = (_, _) => new MenuFooter(string.Join('\n', view.Lines())) { KeepLines = true },
+                    FooterRows = IsolationFooterRows,
+                };
+                IReadOnlyList<MenuButton>? buttons = view.CanPurge && PurgeIsolation is not null ? [new MenuButton(IsolationPurgeButton, IsolationPurgeKey)] : null;
+                var pressed = await PickChecklistAsync(page, cursor, cancellationToken, buttons).ConfigureAwait(false);
+                if (pressed is { Button: >= 0 } button && PurgeIsolation is { } purge)
+                {
+                    cursor = button.Row;
+                    await purge(AskOnPaneAsync, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -8964,6 +9060,25 @@ internal sealed partial class SettingsMenu
 
     /// <summary>Told when <c>Shell isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run.</summary>
     public Action? IsolationTurnedOn { get; set; }
+
+    /// <summary>
+    /// The <i>Shell isolation</i> page's status (2026-12-01, the screen's: the status read off its thread, the size walked in the background);
+    /// null for a plain on/off page (tests, headless).
+    /// </summary>
+    public Func<Task<Shell.ShellIsolationView>>? OpenIsolationView { get; set; }
+
+    /// <summary>
+    /// The purge the isolation page's button runs (2026-12-01, the screen's, shared with <c>/shell isolation purge</c>): asks through the
+    /// question it is handed, then removes the container off the screen's thread and says what happened.
+    /// </summary>
+    public Func<Func<string, CancellationToken, Task<bool>>, CancellationToken, Task>? PurgeIsolation { get; set; }
+
+    /// <summary>A yes/no question on the open pane, the page staying (the police-off and yolo questions' shape).</summary>
+    private async Task<bool> AskOnPaneAsync(string question, CancellationToken cancellationToken)
+    {
+        var page = new MenuPage(question, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
+        return await PickAsync(page, 0, cancellationToken).ConfigureAwait(false) == 1;
+    }
 
     /// <summary>The value of an on/off setting; false for a field that is not one. The one reader, so <see cref="FieldValue"/> and the picker's cursor agree. Pinned.</summary>
     public static bool IsOn(SettingsField field, AppSettingsData data)
@@ -9834,8 +9949,8 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The command-policy picker opened straight, over the saved values (2026-10-03, for <see cref="ToolsMenu.ShowSwitchAsync"/>:
-    /// <c>/tools shell</c>, the toolbar's shell), under whatever <see cref="Root"/> the caller set. True when the value saved.
+    /// The command-policy picker opened straight, over the saved values (2026-10-03, for <c>/tools shell</c> and the toolbar's shell, which land
+    /// on the row since 2026-12-01), under whatever <see cref="Root"/> the caller set. True when the value saved.
     /// </summary>
     internal Task<bool> EditCommandPolicyAsync(CancellationToken cancellationToken) =>
         PickCommandPolicyAsync(_settings.Current, cancellationToken);
@@ -9899,7 +10014,7 @@ internal sealed partial class SettingsMenu
     /// session holds none. Enter on a session row forgets it after <see cref="ForgetSessionAllowQuestion"/>, which changes no setting; a
     /// saved prefix's remove forgets the session's copy too, so it asks again. Without the pane the headings are no choices, so each
     /// session row carries <see cref="SessionRowTag"/>. True when a saved prefix was removed or the policy changed.
-    /// Internal since later on 2026-09-21 for <see cref="ToolsMenu.ShowAllowedCommandsAsync"/>,
+    /// Internal since later on 2026-09-21 for the Tools pane's straight allowed-commands page (until 2026-12-01),
     /// which opens it straight under the Tools crumb (<c>/tools shell allowed</c>, <c>/cmdlist</c> until 2026-10-09; the toolbar lock). Since 2026-10-02 (the user's ask) its
     /// title row carries <see cref="CommandPolicyButtons"/>: since 2026-11-21 (the user's ask) one button a <c>Shell command policy</c>, the saved
     /// one lit (one button stepping off → ask → yolo from later on 2026-10-13), <c>off</c> and <c>ask</c> saved at once, <c>yolo</c> after a yes to

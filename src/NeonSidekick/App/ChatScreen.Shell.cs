@@ -1,0 +1,251 @@
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Settings;
+using NeonSidekick.Shell;
+using NeonSidekick.UI;
+
+namespace NeonSidekick.App;
+
+/// <summary>
+/// <c>/shell</c> (2026-12-01, the user's ask and picks: the shell's guards in one command) and the landings it shares with the toolbar: the
+/// dispatch, the transcript reports (<c>doctor</c>, <c>check</c>, <c>env</c>, written as <c>/bench</c> writes its block), the setting forms through
+/// <see cref="SettingsMenu.SetFromCommandAsync"/>, and the purge, shared with the <i>Shell isolation</i> page's button. The container's status,
+/// purge and size walk run off the screen's thread.
+/// </summary>
+internal sealed partial class ChatScreen
+{
+    /// <summary>
+    /// A landing (2026-12-01, the user's ask: the toolbar's switches, <c>/tools &lt;group&gt;</c> and <c>/shell</c>'s bare forms): the Tools pane on
+    /// <paramref name="field"/>'s row, no edit started; a field with no <c>/tools</c> row (Advisors) on its <c>/settings</c> row instead, or its
+    /// line without the pane.
+    /// </summary>
+    private async Task<SettingsChanges> LandAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply)
+    {
+        if (ToolsText.TabAndSubOf(field) is not null)
+        {
+            return await _toolsMenu.LandAsync(field, cancellationToken, reply).ConfigureAwait(false);
+        }
+
+        if (!_pane.Enabled)
+        {
+            _flow.Notice(ToolsText.SwitchStateLine(field, _settings.Current));
+            return SettingsChanges.None;
+        }
+
+        return await _menu.ShowAsync(cancellationToken, reply, at: field).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The field a line lands on in the Tools pane (<c>/tools &lt;group&gt;</c>, the bare <c>/comfy</c>, <c>/shell</c>'s bare forms), or null: what a
+    /// glyph double-clicked over an open Tools pane is compared by (<see cref="SamePaneLine"/>).
+    /// </summary>
+    private static SettingsField? ToolsLanding(SlashCommand command, string args)
+    {
+        SettingsField? field = command switch
+        {
+            SlashCommand.Tools when args.Trim().Length > 0 => ToolsText.SwitchFieldHere(args),
+            SlashCommand.Comfy when args.Trim().Length == 0 => ToolsText.SwitchField(ToolbarItems.Comfy),
+            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand } landing => landing.Field,
+            _ => null,
+        };
+        return field is { } landed && ToolsText.TabAndSubOf(landed) is not null ? landed : null;
+    }
+
+    /// <summary>Whether <paramref name="command"/> with <paramref name="args"/> opens the Tools pane.</summary>
+    private static bool OpensTools(SlashCommand command, string args) =>
+        (command == SlashCommand.Tools && args.Trim().Length == 0) || ToolsLanding(command, args) is not null;
+
+    /// <summary>
+    /// Whether the line off a pane ends there (<see cref="SameCommandLine"/>), with the Tools pane's rule (2026-12-01, the user's pick): over an
+    /// open Tools pane, a line that lands on a row closes the pane when the cursor was on that row, and otherwise reopens it there.
+    /// </summary>
+    private bool SamePaneLine(SlashCommand nextCommand, string nextArgs, SlashCommand command, string args)
+    {
+        if (ToolsLanding(nextCommand, nextArgs) is { } field && OpensTools(command, args))
+        {
+            return _toolsMenu.ClosedOn == field;
+        }
+
+        return nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// <c>/shell</c>'s dispatch: the landings return their changes (the caller applies them at idle or hands them over under a reply); the
+    /// setting forms save through the rows' steps; the reports and the purge run at the idle line (the mid-turn policy defers them).
+    /// </summary>
+    private async Task<SettingsChanges> HandleShellAsync(string args, INoticeSink sink, ReplyRun reply, CancellationToken cancellationToken)
+    {
+        var parsed = ShellCommand.Parse(args);
+        switch (parsed.Verb)
+        {
+            case ShellVerb.Usage:
+                sink.Error(parsed.Value);
+                return SettingsChanges.None;
+            case ShellVerb.Tab when !_pane.Enabled:
+                sink.Notice(ShellText.Usage);
+                return SettingsChanges.None;
+            case ShellVerb.IsolationLand or ShellVerb.IsolationSet when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
+                sink.Error(ShellText.PurgeNoBackendNotice);
+                return SettingsChanges.None;
+            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand:
+                return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
+            case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet:
+                await _menu.SetFromCommandAsync(parsed.Field!.Value, parsed.Value, ConfirmAsync, cancellationToken).ConfigureAwait(false);
+                return SettingsChanges.None;
+            case ShellVerb.Purge:
+                await PurgeIsolationAsync(ConfirmAsync, sink, spinner: true, cancellationToken).ConfigureAwait(false);
+                return SettingsChanges.None;
+            case ShellVerb.Doctor:
+                WriteShellReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
+                return SettingsChanges.None;
+            case ShellVerb.Check:
+                if (ShellCheckReport(parsed.Value, sink) is { } check)
+                {
+                    WriteShellReport(check);
+                }
+
+                return SettingsChanges.None;
+            default:
+                WriteShellReport(await ShellEnvAsync(cancellationToken).ConfigureAwait(false));
+                return SettingsChanges.None;
+        }
+    }
+
+    /// <summary>
+    /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
+    /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure.
+    /// </summary>
+    internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge)
+    {
+        ArgumentNullException.ThrowIfNull(argText);
+        int space = argText.IndexOf(' ', StringComparison.Ordinal);
+        if (space < 0)
+        {
+            return MentionCompleter.Matches(ShellText.SubWords.Select(word => new CompletionItem(word, ShellText.DescribeWord(word))).ToList(), argText);
+        }
+
+        string word = argText[..space].ToLowerInvariant();
+        string head = argText[..(space + 1)];
+        string rest = argText[(space + 1)..];
+        if (word == ShellText.CheckWord)
+        {
+            return CmdChoices(rest).Where(item => !item.Text.Contains(ShellText.CmdBgOption, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item with { Text = head + item.Text }).ToList();
+        }
+
+        string[] values = word switch
+        {
+            ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off"],
+            ShellText.PolicyWord => ShellCommand.PolicyWords,
+            ShellText.PoliceWord => ShellText.PoliceWords,
+            _ => [],
+        };
+        return rest.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(values.Select(value => new CompletionItem(head + value, ShellText.DescribeValue(word, value))).ToList(), argText);
+    }
+
+    /// <summary>A report in the transcript: the heading and its rule, then a line each, one batch, as <c>/bench</c> writes its block.</summary>
+    private void WriteShellReport(ShellReport report)
+    {
+        using (_pane.Batch())
+        {
+            _transcript.Heading(report.HeadingAt, report.HeadingPlain);
+            foreach (var line in report.Lines)
+            {
+                _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain);
+            }
+        }
+    }
+
+    /// <summary>What the reports read, now (<see cref="ShellReports"/>, shared with headless).</summary>
+    private ShellReportInputs ShellInputs() =>
+        new(_effective(), IsolationHost, _files, _interpreters, _runner, _shellContainer, _settings.ProfileDirectory, _gate);
+
+    /// <summary>The screen's spinner for the reports' waits.</summary>
+    private sealed class TranscriptSpinner(TranscriptRenderer transcript) : IShellSpinner
+    {
+        public Task<T> RunAsync<T>(string label, Func<Task<T>> work) => transcript.WithSpinnerAsync(label, work);
+    }
+
+    /// <summary>The isolation status off the screen's thread: null on a Mac (Seatbelt keeps none), none without a container object.</summary>
+    private Task<ShellIsolationStatus?> IsolationStatusAsync(CancellationToken cancellationToken) => ShellReports.StatusAsync(ShellInputs(), cancellationToken);
+
+    /// <summary>The <i>Shell isolation</i> page's status (<see cref="SettingsMenu.OpenIsolationView"/>): read off the thread, the size walked behind.</summary>
+    private async Task<ShellIsolationView> OpenIsolationViewAsync()
+    {
+        var effective = _effective();
+        var status = await IsolationStatusAsync(CancellationToken.None).ConfigureAwait(false);
+        return new ShellIsolationView(status, effective.ShellIsolation, IsolationNetworks.Resolve(effective), ShellContainer.FolderBytes);
+    }
+
+    /// <summary>
+    /// <c>/shell isolation purge</c> and the page's <b>p</b> (2026-12-01, the user's ask): nothing to remove said as such; the size walked (under a
+    /// spinner from the command); the question naming what goes; then <see cref="ShellContainer.Purge"/> off the thread and its outcome. A Mac
+    /// and a system without isolation say there is no container.
+    /// </summary>
+    private async Task PurgeIsolationAsync(Func<string, CancellationToken, Task<bool>> confirm, INoticeSink sink, bool spinner, CancellationToken cancellationToken)
+    {
+        if (!IsolationHost.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            sink.Notice(ShellText.PurgeNoBackendNotice);
+            return;
+        }
+
+        if (!IsolationHost.Windows || _shellContainer is not { } container)
+        {
+            sink.Notice(ShellText.PurgeMacNotice);
+            return;
+        }
+
+        var status = await IsolationStatusAsync(cancellationToken).ConfigureAwait(false) ?? ShellIsolationStatus.None;
+        if (status.ContainerName is null)
+        {
+            sink.Notice(ShellText.NothingToPurgeNotice);
+            return;
+        }
+
+        string? folder = status.ContainerFolder;
+        Task<long> walk() => Task.Run(() => ShellContainer.FolderBytes(folder), cancellationToken);
+        long bytes = spinner
+            ? await _transcript.WithSpinnerAsync(ShellText.MeasuringLabel, walk).ConfigureAwait(false)
+            : await walk().ConfigureAwait(false);
+        string size = Files.FileText.Size(bytes);
+        if (!await confirm(ShellText.PurgeQuestion(size, status.Grants.Count), cancellationToken).ConfigureAwait(false))
+        {
+            sink.Notice(ShellText.PurgeKeptNotice);
+            return;
+        }
+
+        string profile = _settings.ProfileDirectory;
+        var result = await Task.Run(() => container.Purge(profile), CancellationToken.None).ConfigureAwait(false);
+        if (result.Refusal is { } refusal)
+        {
+            sink.Warning(ShellText.PurgeRefused(refusal));
+        }
+        else if (result.Leftover is { } leftover)
+        {
+            sink.Warning(ShellText.PurgeLeftoverNotice(leftover));
+        }
+        else
+        {
+            sink.Notice(result.Removed ? ShellText.PurgedNotice(size) : ShellText.NothingToPurgeNotice);
+        }
+    }
+
+    /// <summary><c>/shell doctor</c>'s report (<see cref="ShellReports.DoctorAsync"/>), its waits under the spinner.</summary>
+    private Task<ShellReport> ShellDoctorAsync(CancellationToken cancellationToken) =>
+        ShellReports.DoctorAsync(ShellInputs(), new TranscriptSpinner(_transcript), cancellationToken);
+
+    /// <summary><c>/shell check</c>'s report (<see cref="ShellReports.Check"/>); null, with the error said, when the line or the shell is wrong.</summary>
+    private ShellReport? ShellCheckReport(string rest, INoticeSink sink)
+    {
+        var report = ShellReports.Check(ShellInputs(), rest, out string? error);
+        if (error is not null)
+        {
+            sink.Error(error);
+        }
+
+        return report;
+    }
+
+    /// <summary><c>/shell env</c>'s report (<see cref="ShellReports.EnvAsync"/>).</summary>
+    private Task<ShellReport> ShellEnvAsync(CancellationToken cancellationToken) => ShellReports.EnvAsync(ShellInputs(), cancellationToken);
+}

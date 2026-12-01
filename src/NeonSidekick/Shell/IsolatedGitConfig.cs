@@ -34,6 +34,24 @@ public static class IsolatedGitConfig
     public static IReadOnlyList<string> ReadKeys => [.. Keys, ExcludesKey];
 
     /// <summary>
+    /// The two variables <see cref="Mirror"/> sets, without writing anything (2026-12-01, <c>/shell env</c>): <see cref="GlobalVariable"/> at the
+    /// small config, <see cref="XdgVariable"/> at its empty folder. Nothing with no container folder. Pure.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Paths(string containerFolder)
+    {
+        ArgumentNullException.ThrowIfNull(containerFolder);
+        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (containerFolder.Length > 0)
+        {
+            string root = Path.Combine(containerFolder, "git");
+            variables[GlobalVariable] = Path.Combine(root, "gitconfig");
+            variables[XdgVariable] = Path.Combine(root, "xdg");
+        }
+
+        return variables;
+    }
+
+    /// <summary>
     /// Writes the small config (and the ignore file's copy) under <paramref name="containerFolder"/><c>\git</c> and returns the variables that point
     /// git at them. <paramref name="global"/> is your global git settings by key (the app's read; the tests' table); with no container folder,
     /// nothing.

@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Shell;
 
 namespace NeonSidekick.Tests;
 
@@ -389,6 +390,7 @@ public class SlashCommandsTests
             SlashCommand.ProjectInit,   // 2026-11-23: /project-init [<focus> ...]
             SlashCommand.Private,   // 2026-11-25: /private [on|off] (new until 2026-11-30)
             SlashCommand.Favorites,   // 2026-11-29: /favorites list|attach|… (the picture favorites plan)
+            SlashCommand.Shell,   // 2026-12-01: /shell doctor|check|env|isolation|policy|police
             // /webui [on|off|copy|reset] 2026-10-14; /advisor 2026-10-10; /cmd <command> 2026-10-09; /find [words] 2026-10-07; /process [id] 2026-10-05; /settings <words> | changed 2026-10-04; /pdf later on 2026-10-03; /tools <group> 2026-10-03; /log [--file] later on 2026-10-02; /camera and /docker 2026-10-02; /header [on|off] later still on 2026-10-01; /toolbar [on|off] later on 2026-09-30; /rewind [n] 2026-09-30; /perfbar later on 2026-09-29; /print 2026-09-28; /ha 2026-09-28; /bench 2026-09-28; /claude 2026-09-27; /skills add 2026-09-26; /plan 2026-09-26; /botchat 2026-09-24; 2026-09-21 (/queue clear later that day; /skills with edit <name> from then until 2026-09-23); /tools off the list later on 2026-09-22, its expand and collapse root words
         ];
         foreach (var command in Enum.GetValues<SlashCommand>())
@@ -424,25 +426,38 @@ public class SlashCommandsTests
         Assert.DoesNotContain(items, i => i.Text is "//" or "///" or "////");   // the alias is never a row (nor the two that came and went on 2026-09-21)
         Assert.Contains(items, i => i.Text == "/loop");   // 2026-09-21
         Assert.All(SlashCommands.HelpEntries, e => Assert.Contains(new NeonSidekick.UI.CompletionItem(e.Command, e.Summary), items));
-        Assert.Equal(["/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/sys"], items.Where(i => i.Text.StartsWith("/s", StringComparison.Ordinal)).Select(i => i.Text));
+        Assert.Equal(["/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shell", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/sys"], items.Where(i => i.Text.StartsWith("/s", StringComparison.Ordinal)).Select(i => i.Text));
         Assert.Equal(["/tasks", "/terminal", "/theme", "/timer", "/toolbar", "/tools", "/tree", "/tts"], items.Where(i => i.Text.StartsWith("/t", StringComparison.Ordinal)).Select(i => i.Text));   // /tools among them since 2026-09-19
     }
 
+    /// <summary>
+    /// <c>/shell</c> (2026-12-01, the user's picks; <c>/tools shell allowed|police</c> from 2026-10-09 until then): bare the Shell tab, the
+    /// three settings bare to land on their rows or with a value to set, the reports, and each wrong word its own usage line. Words ignore case.
+    /// </summary>
     [Fact]
-    public void ToolsShell_TakesItsTwoPages_ByWord()
+    public void Shell_TakesItsForms_ByWord()
     {
-        // /tools shell allowed|police (2026-10-09, the user's call: /cmdlist and /police folded under the shell's switch).
-        Assert.Equal((SlashCommand.Tools, "shell police"), SlashCommands.Parse("/tools shell police"));
-        Assert.Equal("allowed", ToolsText.ShellSub("shell allowed"));
-        Assert.Equal("police", ToolsText.ShellSub("  SHELL   Police "));
-        Assert.Null(ToolsText.ShellSub("shell"));
-        Assert.Null(ToolsText.ShellSub("shell strings"));
-        Assert.Null(ToolsText.ShellSub("web police"));
-        Assert.Null(ToolsText.ShellSub("shell police now"));
-        Assert.Equal("/tools shell police", ToolsText.ShellSubLine(ToolsText.ShellPoliceWord));
-        Assert.Equal(ToolsText.ShellSubUsageError, ToolsText.UsageErrorFor("shell strings"));
-        Assert.Equal(ToolsText.SwitchUsageError, ToolsText.UsageErrorFor("nothing"));
-        Assert.Equal("/tools shell takes allowed or police, or nothing for the policy.", ToolsText.ShellSubUsageError);
+        Assert.Equal((SlashCommand.Shell, "police"), SlashCommands.Parse("/shell police"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Tab), ShellCommand.Parse("  "));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.PoliceLand), ShellCommand.Parse("  POLICE "));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.PoliceSet, "off"), ShellCommand.Parse("police Off"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.PolicyLand), ShellCommand.Parse("policy"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.PolicySet, "yolo"), ShellCommand.Parse("policy YOLO"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.IsolationLand), ShellCommand.Parse("isolation"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Purge), ShellCommand.Parse("isolation purge"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Check, "git status"), ShellCommand.Parse("check git status"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Doctor), ShellCommand.Parse("doctor"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.Usage), ShellCommand.Parse("allowed"));   // /tools shell allowed's word is no form
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.Usage), ShellCommand.Parse("doctor now"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.PoliceUsage), ShellCommand.Parse("police strings"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.PolicyUsage), ShellCommand.Parse("policy maybe"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.IsolationUsage), ShellCommand.Parse("isolation now"));
+        Assert.Equal(new ShellCommandArgs(ShellVerb.Usage, ShellText.CheckUsage), ShellCommand.Parse("check"));
+        Assert.Equal(SettingsField.ShellPolice, ShellCommand.Parse("police on").Field);
+        Assert.True(ShellCommand.Parse("police off").Asks);
+        Assert.False(ShellCommand.Parse("police on").Asks);
+        Assert.True(ShellCommand.Parse("env").Reads);
+        Assert.Equal("/shell police", ShellText.PoliceLandingLine);
     }
 
     [Fact]
@@ -620,7 +635,7 @@ public class SlashCommandsTests
     public void BasicCommands_AreRealCommands_AndTheTabTitlesArePinned()
     {
         // The basic tab's list (later on 2026-09-27, the user's): a rename or a typo would drop a row silently.
-        Assert.Equal(39, SlashCommands.BasicCommands.Count);   // /ask 2026-11-29   // /private 2026-11-25   // /remember left 2026-11-20 (folded into /memory)   // /usage 2026-11-07 (the user's pick)   // /commands 2026-10-30 (the custom commands plan)   // /undo 2026-10-28 (the checkpoints plan)   // /mark and /theme 2026-10-25   // /prompts 2026-10-13   // /avatar 2026-10-11   // /msgclear 2026-10-10   // /wake gone 2026-10-09 (into /stt)   // /rename 2026-10-05   // /terminal later on 2026-10-03; /about, /explore, /perfbar, /stt, /toolbar, /tts and /wake 2026-10-03; /rewind 2026-09-30, the user's picks
+        Assert.Equal(40, SlashCommands.BasicCommands.Count);   // /shell 2026-12-01   // /ask 2026-11-29   // /private 2026-11-25   // /remember left 2026-11-20 (folded into /memory)   // /usage 2026-11-07 (the user's pick)   // /commands 2026-10-30 (the custom commands plan)   // /undo 2026-10-28 (the checkpoints plan)   // /mark and /theme 2026-10-25   // /prompts 2026-10-13   // /avatar 2026-10-11   // /msgclear 2026-10-10   // /wake gone 2026-10-09 (into /stt)   // /rename 2026-10-05   // /terminal later on 2026-10-03; /about, /explore, /perfbar, /stt, /toolbar, /tts and /wake 2026-10-03; /rewind 2026-09-30, the user's picks
         Assert.All(SlashCommands.BasicCommands, c => Assert.Contains(SlashCommands.HelpEntries, e => e.Command == c));
         Assert.Equal("Basic", SlashCommands.BasicTabTitle);
         Assert.Equal("Advanced", SlashCommands.AdvancedTabTitle);
@@ -631,13 +646,13 @@ public class SlashCommandsTests
     {
         // One list, A to Z by the command (ordinal), no groups (2026-09-27, the user's call: the Commands tab had grown
         // cramped; nine hand-ordered groups until then — their history is in git).
-        Assert.Equal(95, SlashCommands.HelpEntries.Count);   // /ask 2026-11-29 (the line-undo plan, §6)   // /favorites 2026-11-29 (the picture favorites plan)   // /render 2026-11-27 (the render folder)   // /private 2026-11-25 (the private-conversations plan)   // /project-init 2026-11-23 (the project-init plan)   // /remember left 2026-11-20 (folded into /memory)   // /video 2026-11-12 (the video-files plan)   // /midi 2026-11-12 (the MIDI plan)   // /commands 2026-10-30 (the custom commands plan)   // /docx 2026-10-29 (the Office writing plan)   // /undo 2026-10-28 (the checkpoints plan)   // /monitor 2026-10-23 (the monitors plan)   // /pasted later still on 2026-10-18   // /mark later still on 2026-10-18   // /code-audit 2026-10-18   // /ad, /net, /services and /tasks later still on 2026-10-15 (the admin-tools plan)   // /eventlog 2026-10-15   // /webui 2026-10-14   // /prompts 2026-10-13   // /browser 2026-10-13   // /homebar 2026-10-12   // /shopping 2026-10-11   // /avatar later on 2026-10-10   // /advisor 2026-10-10   // /wake and /interrupt gone 2026-10-09 (into /stt)   // /open and /browse 2026-10-09   // /persona, /operata and /vocalia gone 2026-10-09 (into /sys)     // /cmdlist and /police gone 2026-10-09 (into /tools shell)   // /cmd 2026-10-09   // /cmdcopy, /keycopy and /srvcopy gone 2026-10-09 (into /profile push|pull)   // /shortcut later still on 2026-10-07   // /find later on 2026-10-07   // /srvcopy 2026-10-07   // /youtube later still on 2026-10-05   // /rename later on 2026-10-05   // /process 2026-10-05   // /thumbs later still on 2026-10-04, folded into /view --thumbs after it   // /keycheck later on 2026-10-04   // /screen 2026-10-04   // /terminal later on 2026-10-03   // /pdf 2026-10-03   // /log in every run later on 2026-10-02   // /camera and /docker 2026-10-02   // /header later still on 2026-10-01   // /emptytrash went 2026-10-01   // /toolbar later on 2026-09-30   // /rewind 2026-09-30   // /keycopy, then /sampling, then /bench, then /ha, then /print, since 2026-09-28; /perfbar later on 2026-09-29
+        Assert.Equal(96, SlashCommands.HelpEntries.Count);   // /shell 2026-12-01 (the shell sandboxing plan)   // /ask 2026-11-29 (the line-undo plan, §6)   // /favorites 2026-11-29 (the picture favorites plan)   // /render 2026-11-27 (the render folder)   // /private 2026-11-25 (the private-conversations plan)   // /project-init 2026-11-23 (the project-init plan)   // /remember left 2026-11-20 (folded into /memory)   // /video 2026-11-12 (the video-files plan)   // /midi 2026-11-12 (the MIDI plan)   // /commands 2026-10-30 (the custom commands plan)   // /docx 2026-10-29 (the Office writing plan)   // /undo 2026-10-28 (the checkpoints plan)   // /monitor 2026-10-23 (the monitors plan)   // /pasted later still on 2026-10-18   // /mark later still on 2026-10-18   // /code-audit 2026-10-18   // /ad, /net, /services and /tasks later still on 2026-10-15 (the admin-tools plan)   // /eventlog 2026-10-15   // /webui 2026-10-14   // /prompts 2026-10-13   // /browser 2026-10-13   // /homebar 2026-10-12   // /shopping 2026-10-11   // /avatar later on 2026-10-10   // /advisor 2026-10-10   // /wake and /interrupt gone 2026-10-09 (into /stt)   // /open and /browse 2026-10-09   // /persona, /operata and /vocalia gone 2026-10-09 (into /sys)     // /cmdlist and /police gone 2026-10-09 (into /tools shell)   // /cmd 2026-10-09   // /cmdcopy, /keycopy and /srvcopy gone 2026-10-09 (into /profile push|pull)   // /shortcut later still on 2026-10-07   // /find later on 2026-10-07   // /srvcopy 2026-10-07   // /youtube later still on 2026-10-05   // /rename later on 2026-10-05   // /process 2026-10-05   // /thumbs later still on 2026-10-04, folded into /view --thumbs after it   // /keycheck later on 2026-10-04   // /screen 2026-10-04   // /terminal later on 2026-10-03   // /pdf 2026-10-03   // /log in every run later on 2026-10-02   // /camera and /docker 2026-10-02   // /header later still on 2026-10-01   // /emptytrash went 2026-10-01   // /toolbar later on 2026-09-30   // /rewind 2026-09-30   // /keycopy, then /sampling, then /bench, then /ha, then /print, since 2026-09-28; /perfbar later on 2026-09-29
         Assert.Equal(
         [
             "/about", "/ad", "/advisor", "/ask", "/avatar", "/bench", "/botchat", "/browse", "/browser", "/camera", "/claude", "/clear", "/cmd", "/code-audit", "/collapse", "/comfy", "/commands", "/compact", "/copy", "/cwd",
             "/docker", "/docx", "/draft", "/echo", "/eventlog", "/exit", "/expand", "/explore", "/favorites", "/find", "/gituser", "/ha", "/header", "/help", "/homebar", "/imagine", "/keycheck", "/learn", "/log",
             "/loop", "/mark", "/mcp", "/memory", "/midi", "/model", "/monitor", "/msgclear", "/net", "/new", "/open", "/pasted", "/pdf", "/perfbar", "/plan", "/print", "/private", "/process", "/profile", "/project-init", "/prompts", "/queue", "/read", "/reasoning",
-            "/rename", "/render", "/rewind", "/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/sys", "/tasks", "/terminal", "/theme", "/timer", "/toolbar", "/tools",
+            "/rename", "/render", "/rewind", "/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shell", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/sys", "/tasks", "/terminal", "/theme", "/timer", "/toolbar", "/tools",
             "/tree", "/tts", "/undo", "/update", "/usage", "/vault", "/video", "/view", "/webui", "/window", "/youtube",
         ], SlashCommands.HelpEntries.Select(e => e.Command));
         Assert.Equal(SlashCommands.HelpEntries.Select(e => e.Command).OrderBy(c => c, StringComparer.Ordinal), SlashCommands.HelpEntries.Select(e => e.Command));

@@ -1446,9 +1446,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(HintsBarMode.Off, SettingsMenu.FieldValue(SettingsField.HintsBar, new AppSettingsData { HintsBar = " OFF " }, _settings.ProfileDirectory));
         Assert.Equal(HintsBarMode.Auto, SettingsMenu.FieldValue(SettingsField.HintsBar, new AppSettingsData { HintsBar = "nonsense" }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.HintsBar) || SettingsMenu.IsLlmField(SettingsField.HintsBar));
-        Assert.Equal("19 of 50", SettingsMenu.FieldValue(SettingsField.ToolbarItems, data, _settings.ProfileDirectory));   // the defaults (of 49 until 💖, 2026-11-29; 17 until 2026-11-23, the neon profile's since; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; 📱 since 2026-10-17; 📣 since 2026-10-14; ⏳ since 2026-10-13, of 40 with it; 🌄 since 2026-10-10): 5 of 13 from later on 2026-09-29, 3 from 2026-10-02; of 30 and 7 from 2026-10-03; 10 since 2026-10-05; of 39 with Model name, 2026-10-12
+        Assert.Equal("18 of 49", SettingsMenu.FieldValue(SettingsField.ToolbarItems, data, _settings.ProfileDirectory));   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until 2026-11-23, the neon profile's since; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; 📱 since 2026-10-17; 📣 since 2026-10-14; ⏳ since 2026-10-13, of 40 with it; 🌄 since 2026-10-10): 5 of 13 from later on 2026-09-29, 3 from 2026-10-02; of 30 and 7 from 2026-10-03; 10 since 2026-10-05; of 39 with Model name, 2026-10-12
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = [] }, _settings.ProfileDirectory));
-        Assert.Equal("3 of 50", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = ["usage", "PATH", " tools ", "nonsense"] }, _settings.ProfileDirectory));   // of 49 until 💖 (2026-11-29); of 49 until 🎭 went (2026-11-07)
+        Assert.Equal("3 of 49", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = ["usage", "PATH", " tools ", "nonsense"] }, _settings.ProfileDirectory));   // of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 49 until 🎭 went (2026-11-07)
         Assert.Equal("all", SettingsMenu.FieldValue(SettingsField.ToolbarItems, new AppSettingsData { ToolbarItems = [.. ToolbarItems.Names] }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.ToolbarItems) || SettingsMenu.IsLlmField(SettingsField.ToolbarItems) || SettingsMenu.IsTtsField(SettingsField.ToolbarItems) || SettingsMenu.IsVoiceField(SettingsField.ToolbarItems));
         // Welcome splash (2026-09-18): the General tab's row before Show working directory (the user's order), no reconnect; a picker since 2026-09-24.
@@ -3826,7 +3826,7 @@ public partial class SettingsMenuTests : IDisposable
         // page may do under Guardrails and which tabs it shows under Tabs ("The page" held both until then); the connection details off since then; the bot check control on under them since 2026-10-17; the reach local since 2026-11-08.
         AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
         // The Toolbars tab (2026-11-21, the user's ask and headings): Chat's Tool bars run as it was, Bars then Order, padded to Performance bar (15) and the gap.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         19 of 50\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar         off\n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         18 of 49\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar         off\n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM one local model       on\n" + MenuLayout.Heading("How it answers", 120) + "\n  LLM reasoning             none\n  LLM show thinking         on\n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
@@ -5202,7 +5202,7 @@ public partial class SettingsMenuTests : IDisposable
 
     /// <summary>
     /// Show toolbar is a checklist (2026-09-29, the user's ask; a switch at row 105 until then): the defaults checked at
-    /// first (Settings, Tools, Skills, Memory, the lock, the officer, Shell, Files, Web and the path since 2026-10-05), Enter or Space flipping one and saving at once in strip
+    /// first (Settings, Tools, Skills, Memory, the lock, the officer, Files, Web and the path since 2026-10-05; Shell too until 2026-12-01), Enter or Space flipping one and saving at once in strip
     /// order, ESC back; the row reads how many are checked.
     /// </summary>
     [Fact]
@@ -5220,7 +5220,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Equal(["profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "shell", "files", "web", "advisors"], _settings.Current.ToolbarItems);   // the neon profile's defaults since 2026-11-23; 📱 a default since 2026-10-17; 🪄 📊 🙋 from 2026-11-07
+        Assert.Equal(["profile", "themes", "webui", "tools", "skills", "commands", "sessions", "usage", "memory", "prompts", "queue", "cmdlist", "police", "files", "web", "advisors"], _settings.Current.ToolbarItems);   // the neon profile's defaults since 2026-11-23 ("shell" after "police" until 🐚 went, 2026-12-01); 📱 a default since 2026-10-17; 🪄 📊 🙋 from 2026-11-07
         Assert.Contains("[x] ⚙️  Settings", Output);
         Assert.Contains("[ ] ⚙️  Settings", Output);
         Assert.Contains("[x] 📂  Working directory path", Output);
@@ -5229,8 +5229,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("[x] 🪪  Profile", Output);   // a default since 2026-11-23
         Assert.Contains("[ ] 🙋  Ask", Output);   // a default from 2026-11-07 until 2026-11-23
         Assert.DoesNotContain("📈  Performance", Output);   // retired (2026-10-14)
-        Assert.Contains("  · Tool bar: 18 of 50", Output);   // of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
-        Assert.Contains("  · Tool bar: 17 of 50", Output);   // of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
+        Assert.Contains("  · Tool bar: 17 of 49", Output);   // 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
+        Assert.Contains("  · Tool bar: 16 of 49", Output);   // 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
         pane.Dispose();
     }
 
@@ -5715,7 +5715,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["usage", "memory"], _settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 2 of 50", Output);   // of 49 until 💖 (2026-11-29)
+        Assert.Contains("  · Tool bar: 2 of 49", Output);   // of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29)
         pane.Dispose();
     }
 
@@ -5966,7 +5966,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Null(_settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 19 of 50", Output);   // of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
+        Assert.Contains("  · Tool bar: 18 of 49", Output);   // 19 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
         pane.Dispose();
     }
 
@@ -6209,7 +6209,7 @@ public partial class SettingsMenuTests : IDisposable
         // A few by name.
         Assert.Equal(["Questions", "Limits"], SettingsMenu.ToolsMenuSections[0].Select(s => s.Title));
         Assert.Equal(["Web", "Browser", "Search", "Metasearch", "SearXNG (external)", "Downloads"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.WebTabTitle)].Select(s => s.Title));
-        Assert.Equal(["Policy", "Guards", "Isolation", "Commands", "Scripts"], SettingsMenu.ToolsMenuSections[2].Select(s => s.Title));
+        Assert.Equal(["Policy", "Police", "Isolation", "Commands", "Scripts"], SettingsMenu.ToolsMenuSections[2].Select(s => s.Title));
         Assert.Equal(["Access", "Connections", "Queries"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SqlTabTitle)].Select(s => s.Title));
         Assert.Equal(["Connection", "Search", "Playing"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].Select(s => s.Title));
         Assert.Equal(["Mentions", "Folding", "Diffs"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OptionsTabTitle)].Select(s => s.Title));

@@ -869,25 +869,14 @@ internal sealed partial class ChatScreen
     private int _privateClearOnIdle;
 
     /// <summary>
-    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does, 🫧 switches
-    /// <c>Shell isolation</c> as its row's Space does (the mark is drawn only while it is on, so off). True when the clear's dispatch ended the screen.
+    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does; 🫧 lands on
+    /// the <c>Shell isolation</c> row in Tools › Core › Shell (later on 2026-12-01, the user's pick, in place of switching it off), through
+    /// <c>/shell isolation</c>'s dispatch. True when the dispatch ended the screen.
     /// </summary>
-    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken)
-    {
-        if (mark == UpperRuleMark.Private)
-        {
-            return await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (_menu.OverriddenNow(SettingsField.ShellIsolation) is { } by)
-        {
-            _transcript.Warning(SettingsMenu.OverrideNotice(by));   // a flag or variable holds it this launch
-            return false;
-        }
-
-        await _menu.FlipAsync(SettingsField.ShellIsolation, cancellationToken).ConfigureAwait(false);
-        return false;
-    }
+    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken) =>
+        mark == UpperRuleMark.Private
+            ? await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false)
+            : await HandleAsync(NeonSidekick.Shell.ShellText.IsolationLandingLine, [], cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// 🕶️'s clear (2026-12-01, the user's ask: <c>/clear</c> from the mark, with its confirmation): a yes/no first, unless <c>/clear</c>'s own pictures
@@ -918,18 +907,12 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A mark's double-click under a reply (2026-12-01): 🕶️'s clear held for the idle line, said once (a second does nothing), so it never stops the
-    /// reply as a typed <c>/clear</c> would; 🫧 refused, as its row is while a reply runs. Notices go through the queue the camera's click uses.
+    /// 🕶️'s double-click under a reply (2026-12-01): the clear held for the idle line, said once (a second does nothing), so it never stops the
+    /// reply as a typed <c>/clear</c> would. 🫧's lands on its row instead (the watcher returns its line). Notices go through the queue the camera's click uses.
     /// </summary>
     private void RuleMarkWatched(UpperRuleMark mark)
     {
-        if (mark == UpperRuleMark.Isolated)
-        {
-            _learnNotices.Enqueue(SettingsMenu.NotWhileReplyRunsNotice);
-            SignalAlert();
-            return;
-        }
-
+        _ = mark;
         if (Interlocked.CompareExchange(ref _privateClearOnIdle, 1, 0) == 0)
         {
             _learnNotices.Enqueue(MidTurnDeferredNotice(PrivateClearLine));

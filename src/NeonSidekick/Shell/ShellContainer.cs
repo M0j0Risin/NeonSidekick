@@ -74,6 +74,25 @@ public sealed record ShellContainerOptions
 /// (a lock file, not a <c>Local\</c> mutex, which is per logon session), in <c>Task.Run</c>, up to <see cref="LockWait"/>.</item>
 /// </list>
 /// </summary>
+/// <summary>A granted folder as the status shows it: the path (absolute), modify or read, and whether its removal waits on a running job.</summary>
+public sealed record ShellStatusGrant(string Folder, bool Modify, bool Pending);
+
+/// <summary>A live copy holding the profile's isolation: its pid and whether it is this copy.</summary>
+public sealed record ShellStatusHolder(int Pid, bool Self);
+
+/// <summary>
+/// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item: the isolation page's footer and <c>/shell doctor</c>'s head): the
+/// container (null for none yet), its folder when known, the grants and the live holders. Read from the record without the lock file.
+/// </summary>
+public sealed record ShellIsolationStatus(string? ContainerName, string? ContainerFolder, IReadOnlyList<ShellStatusGrant> Grants, IReadOnlyList<ShellStatusHolder> Holders)
+{
+    /// <summary>No record, or one naming no container.</summary>
+    public static readonly ShellIsolationStatus None = new(null, null, [], []);
+}
+
+/// <summary><see cref="ShellContainer.Purge"/>'s outcome: the refusal (another copy holds it), whether a container was there, and a leftover's name.</summary>
+public sealed record ShellPurgeResult(string? Refusal, bool Removed, string? Leftover);
+
 public sealed class ShellContainer : IDisposable
 {
     /// <summary>The container name's prefix; the profile's id follows (names are at most 64 characters of <c>[-_. A-Za-z0-9]</c>).</summary>
@@ -95,7 +114,7 @@ public sealed class ShellContainer : IDisposable
     private readonly Dictionary<string, (string Sid, string Folder)> _containers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ShellPrepared> _prepared = new(StringComparer.OrdinalIgnoreCase);
     private Task _worker = Task.CompletedTask;
-    private (string Profile, ShellIsolationWant? Want)? _loaded;
+    private (string Profile, ShellIsolationWant? Want, bool Hold)? _loaded;
     private bool _disposed;
 
     public ShellContainer(IShellContainerSystem system, ShellContainerOptions? options = null)
@@ -309,14 +328,16 @@ public sealed class ShellContainer : IDisposable
     /// <summary>
     /// Records the loaded profile and what isolation wants there (null while it is off), and queues its reconcile: the screen's and headless's
     /// call at start and on every settings change (an <c>AppSettings.Changed</c> handler, which only queues). A switch passes the old profile too,
-    /// which is reconciled for this copy's leaving.
+    /// which is reconciled for this copy's leaving. <paramref name="hold"/> (2026-12-01, the user's pick: <i>Shell command policy</i> off, when no
+    /// shell command can run) leaves the loaded profile's record as it is: nothing granted ahead, nothing taken out, so an off-and-on of the
+    /// policy never walks the tree twice; the reconcile after the policy comes back on catches up.
     /// </summary>
-    public Task Loaded(string profileFolder, ShellIsolationWant? want, string? previousProfile = null)
+    public Task Loaded(string profileFolder, ShellIsolationWant? want, string? previousProfile = null, bool hold = false)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         lock (_state)
         {
-            _loaded = (profileFolder, want);
+            _loaded = (profileFolder, want, hold);
             foreach (string stale in _prepared.Keys.ToList())
             {
                 _prepared.Remove(stale);
@@ -328,7 +349,7 @@ public sealed class ShellContainer : IDisposable
             _ = Queue(previousProfile, null);
         }
 
-        return Queue(profileFolder, want);
+        return hold ? Queue(profileFolder, want, hold: true) : Queue(profileFolder, want);
     }
 
     /// <summary>
@@ -337,20 +358,25 @@ public sealed class ShellContainer : IDisposable
     /// </summary>
     public Task ReconcileProfileAsync(string profileFolder) => Queue(profileFolder, null);
 
-    private Task Queue(string profileFolder, ShellIsolationWant? want)
+    private Task Queue(string profileFolder, ShellIsolationWant? want, bool hold = false)
     {
         lock (_state)
         {
-            _worker = _worker.ContinueWith(_ => ReconcileNow(profileFolder, want), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _worker = _worker.ContinueWith(_ => ReconcileNow(profileFolder, want, hold), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
             return _worker;
         }
     }
 
     /// <summary>The worker's step: one profile's reconcile under its lock; every failure logged, never thrown.</summary>
-    private void ReconcileNow(string profileFolder, ShellIsolationWant? want)
+    private void ReconcileNow(string profileFolder, ShellIsolationWant? want, bool hold)
     {
-        if (_disposed || !File.Exists(RecordPath(profileFolder)) && want is null)
+        if (_disposed || hold || !File.Exists(RecordPath(profileFolder)) && want is null)
         {
+            if (hold && !_disposed)
+            {
+                DiagnosticLog.Debug(ShellKinds.Category, "isolation: held for " + profileFolder + " (Shell command policy is off)");
+            }
+
             return;
         }
 
@@ -467,12 +493,22 @@ public sealed class ShellContainer : IDisposable
     /// then a logged leftover). With another live copy holding it, nothing is deleted and <see cref="ShellText.IsolationProfileInUse"/> is
     /// returned for the caller to refuse the delete. Synchronous: the record goes with the folder.
     /// </summary>
-    public string? ForgetProfile(string profileFolder)
+    public string? ForgetProfile(string profileFolder) => Forget(profileFolder, writeBack: false).Refusal;
+
+    /// <summary>
+    /// <c>/shell isolation purge</c> (2026-12-01, the user's ask): <see cref="ForgetProfile"/>'s steps (refused while another live copy holds the
+    /// profile; this copy's isolated jobs ended, every grant revoked, the container deleted with one retry), then the record written back with
+    /// no container and no grants, the holders kept, and the prepared cache cleared, so the next isolated command makes a new container and
+    /// grants again. Synchronous and slow (the grants' walks): callers run it off the screen's thread.
+    /// </summary>
+    public ShellPurgeResult Purge(string profileFolder) => Forget(profileFolder, writeBack: true);
+
+    private ShellPurgeResult Forget(string profileFolder, bool writeBack)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         if (!File.Exists(RecordPath(profileFolder)))
         {
-            return null;
+            return new ShellPurgeResult(null, false, null);
         }
 
         _gate.Wait();
@@ -483,12 +519,12 @@ public sealed class ShellContainer : IDisposable
             var self = _options.Self();
             if (record.Holders.Any(holder => (holder.Pid != self.Pid || holder.Started != self.Started) && _options.IsAlive(holder.Pid, holder.Started)))
             {
-                return ShellText.IsolationProfileInUse;
+                return new ShellPurgeResult(ShellText.IsolationProfileInUse, false, null);
             }
 
             if (record.ContainerId is not { } id)
             {
-                return null;
+                return new ShellPurgeResult(null, false, null);
             }
 
             _options.TerminateJobs(id);
@@ -498,27 +534,112 @@ public sealed class ShellContainer : IDisposable
             }
 
             string name = NamePrefix + id;
+            string? leftover = null;
             if (_system.Delete(name) is not null && _system.Delete(name) is { } error)
             {
                 DiagnosticLog.Warn(ShellKinds.Category, $"isolation: container {name} left behind: {error}");
+                leftover = name;
             }
 
             lock (_state)
             {
                 _containers.Remove(id);
+                foreach (string key in _prepared.Keys.Where(key => key.StartsWith(Full(profileFolder) + "|", StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    _prepared.Remove(key);
+                }
             }
 
-            return null;
+            if (writeBack)
+            {
+                // A grant that couldn't come out stays on disk under the old SID, logged and noticed by Revoke; the record forgets it with the container.
+                record.ContainerId = null;
+                record.Grants.Clear();
+                Write(profileFolder, record);
+                DiagnosticLog.Info(ShellKinds.Category, $"isolation: purged container {name} of {profileFolder}");
+            }
+
+            return new ShellPurgeResult(null, true, leftover);
         }
         catch (Exception ex) when (ex is ShellStartException or IOException or UnauthorizedAccessException or JsonException)
         {
-            DiagnosticLog.Warn(ShellKinds.Category, "isolation: forgetting " + profileFolder + " failed: " + ex.Message);
-            return null;
+            DiagnosticLog.Warn(ShellKinds.Category, (writeBack ? "isolation: purging " : "isolation: forgetting ") + profileFolder + " failed: " + ex.Message);
+            return new ShellPurgeResult(null, false, null);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item): read from the record without the lock file (written atomically),
+    /// so the page never waits on another copy's grant; the container's folder from the cache, else found by name (the record says it exists);
+    /// only live holders. Callers run it off the screen's thread, as the folder's lookup may call into Windows.
+    /// </summary>
+    public ShellIsolationStatus Status(string profileFolder)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        var record = Read(profileFolder);
+        if (record.ContainerId is not { } id)
+        {
+            return ShellIsolationStatus.None;
+        }
+
+        string? folder = null;
+        try
+        {
+            folder = Container(id).Folder;
+        }
+        catch (ShellStartException ex)
+        {
+            DiagnosticLog.Debug(ShellKinds.Category, "isolation: the status couldn't read the container's folder: " + ex.Message);
+        }
+
+        var self = _options.Self();
+        var grants = record.Grants
+            .Select(entry => new ShellStatusGrant(entry.Relative ? Path.GetFullPath(Path.Combine(profileFolder, entry.Folder)) : entry.Folder, entry.Modify, entry.Pending))
+            .ToList();
+        var holders = record.Holders
+            .Where(holder => _options.IsAlive(holder.Pid, holder.Started))
+            .Select(holder => new ShellStatusHolder(holder.Pid, holder.Pid == self.Pid && holder.Started == self.Started))
+            .ToList();
+        return new ShellIsolationStatus(NamePrefix + id, folder, grants, holders);
+    }
+
+    /// <summary>
+    /// The bytes under <paramref name="folder"/>, best effort (a file or folder that can't be read counts nothing): the container's caches can be
+    /// gigabytes, so callers walk it in the background (2026-12-01, the <c>/shell</c> item). Zero for a missing folder.
+    /// </summary>
+    public static long FolderBytes(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+        {
+            return 0;
+        }
+
+        long total = 0;
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        try
+        {
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", options))
+            {
+                try
+                {
+                    total += file.Length;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // gone or unreadable mid-walk: counts nothing
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Debug(ShellKinds.Category, "isolation: the container's size walk stopped: " + ex.Message);
+        }
+
+        return total;
     }
 
     /// <summary>Waits for the queued reconciles (the tests', and an exit that wants them done).</summary>
@@ -538,15 +659,16 @@ public sealed class ShellContainer : IDisposable
         }
 
         ShellIsolationWant? want = null;
+        bool hold = false;
         lock (_state)
         {
             if (_loaded is { } loaded && string.Equals(Full(loaded.Profile), Full(profileFolder), StringComparison.OrdinalIgnoreCase))
             {
-                want = loaded.Want;
+                (want, hold) = (loaded.Want, loaded.Hold);
             }
         }
 
-        _ = Queue(profileFolder, want);
+        _ = Queue(profileFolder, want, hold);
     }
 
     public void Dispose()

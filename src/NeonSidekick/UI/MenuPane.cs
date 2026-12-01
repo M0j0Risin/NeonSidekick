@@ -975,6 +975,14 @@ public sealed class MenuPane : INoticeSink
     public IReadOnlyList<int> ShownSubs => _page?.Tabs?.Select(t => t.Sub).ToList() ?? [];
 
     /// <summary>
+    /// The tab, its sub-tab and the cursor's row on the page on show, while a visit is open (2026-12-01, the toolbar landing: a glyph
+    /// double-clicked over <c>/tools</c> closes it when the cursor is already on the glyph's row); null otherwise. Read before
+    /// <see cref="Close"/>, on the screen's thread.
+    /// </summary>
+    public (int Tab, int Sub, int Row)? CursorPlace =>
+        _open && _page is { } page ? (page.Tab, page.Tabs is { } tabs && page.Tab < tabs.Count ? tabs[page.Tab].Sub : page.Sub, _cursor) : null;
+
+    /// <summary>
     /// Shows <paramref name="page"/> with the cursor on row <paramref name="cursor"/> and reads
     /// keys until Enter (the tab shown and the row's index within it) or ESC, the token or no
     /// keyboard (null). The pane stays open either way: the caller shows the next page or calls

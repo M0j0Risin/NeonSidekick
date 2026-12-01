@@ -59,13 +59,13 @@ public partial class ToolsMenuTests
     [InlineData(SettingsField.ObsidianTools)]
     [InlineData(SettingsField.YouTubeTools)]
     [InlineData(SettingsField.Advisors)]
-    public async Task ShowSwitch_AGroupWithSettings_HasItsSettingButtons(SettingsField toolSwitch)
+    public async Task SwitchPage_AGroupWithSettings_HasItsSettingButtons(SettingsField toolSwitch)
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         bool was = SettingsMenu.IsOn(toolSwitch, _settings.Current);
         Push(Keys.Escape);
 
-        await menu.ShowSwitchAsync(toolSwitch, CancellationToken.None);
+        await SwitchPageAsync(settings, toolSwitch, CancellationToken.None);
 
         var buttons = SettingsMenu.SettingButtonsFor(toolSwitch)!;
         string titles = string.Join(" · ", SettingsMenu.SettingButtons(buttons, _settings.Current, _settings.ProfileDirectory).Select(b => b.Title));
@@ -78,12 +78,12 @@ public partial class ToolsMenuTests
 
     /// <summary>B opens File browser/tree mode's picker; a pick saves, the page comes back with the new value lit, and no "unchanged" follows.</summary>
     [Fact]
-    public async Task ShowSwitch_Files_TheBrowserButton_PicksTheMode_AndThePageComesBack()
+    public async Task SwitchPage_Files_TheBrowserButton_PicksTheMode_AndThePageComesBack()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('b'), Keys.Down, Keys.Enter, Keys.Escape);   // the button, show-hidden picked, back on the page, out
 
-        await menu.ShowSwitchAsync(SettingsField.FileTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.FileTools, CancellationToken.None);
 
         Assert.Equal("show-hidden", _settings.Current.FileBrowserMode);
         string before = "\n" + Titled(ToolsText.Label + " › File tools │ ≡ browser (hide-hidden) ") + "\n";
@@ -99,14 +99,14 @@ public partial class ToolsMenuTests
 
     /// <summary>M on the YouTube page is a typed value under its own row; the count saves and the button shows it.</summary>
     [Fact]
-    public async Task ShowSwitch_YouTube_TheMaxButton_TypesTheCount()
+    public async Task SwitchPage_YouTube_TheMaxButton_TypesTheCount()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('m'), Keys.Ctrl(ConsoleKey.A), Keys.Backspace);
         _console.Input.PushText("12");
         Push(Keys.Enter, Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.YouTubeTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.YouTubeTools, CancellationToken.None);
 
         Assert.Equal(12, _settings.Current.YouTubeSearchMaxResults);
         Assert.Contains(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.YouTubeSearchMaxResults), Output);   // its own one-row page
@@ -117,13 +117,13 @@ public partial class ToolsMenuTests
 
     /// <summary>P on the Screen capture page is Screen capture preview's own on/off page; ESC there and on the page leaves both unchanged.</summary>
     [Fact]
-    public async Task ShowSwitch_Screen_ThePreviewButton_OpensItsOnOffPage()
+    public async Task SwitchPage_Screen_ThePreviewButton_OpensItsOnOffPage()
     {
         _settings.Update(d => d.ScreenPreview = true);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('p'), Keys.Down, Keys.Enter, Keys.Escape);   // the button, off picked, back on the page, out
 
-        await menu.ShowSwitchAsync(SettingsField.ScreenTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ScreenTools, CancellationToken.None);
 
         Assert.False(_settings.Current.ScreenPreview);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.ScreenPreview)) + "\n", Output);
@@ -134,15 +134,15 @@ public partial class ToolsMenuTests
 
     /// <summary>V on the Obsidian page opens the vault's folder picker; the folder picked is saved when it holds .obsidian.</summary>
     [Fact]
-    public async Task ShowSwitch_Obsidian_TheVaultButton_OpensTheFolderPicker()
+    public async Task SwitchPage_Obsidian_TheVaultButton_OpensTheFolderPicker()
     {
         string vault = Path.Combine(_settings.ProfileDirectory, "MyVault");
         Directory.CreateDirectory(Path.Combine(vault, ".obsidian"));
         string? openedOn = null;
-        var (menu, pane, _) = PaneMenu(browseVault: (on, _) => { openedOn = on; return Task.FromResult<string?>(vault); });
+        var (_, pane, settings) = PaneMenu(browseVault: (on, _) => { openedOn = on; return Task.FromResult<string?>(vault); });
         Push(Keys.Char('v'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.ObsidianTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ObsidianTools, CancellationToken.None);
 
         Assert.Equal("", openedOn);
         Assert.Equal(vault, _settings.Current.ObsidianVault);
@@ -156,13 +156,13 @@ public partial class ToolsMenuTests
     /// the list's own pane under its name, ESC there back to the page, the switch as it was.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Advisors_TheAdvisorsButton_OpensTheAdvisorList()
+    public async Task SwitchPage_Advisors_TheAdvisorsButton_OpensTheAdvisorList()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         bool was = _settings.Current.Advisors;
         Push(Keys.Char('a'), Keys.Escape, Keys.Escape);   // the button, out of the list, out of the page
 
-        await menu.ShowSwitchAsync(SettingsField.Advisors, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.Advisors, CancellationToken.None);
 
         int page = Output.IndexOf(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.Advisors) + " │ ≡ advisors (none) ", StringComparison.Ordinal);
         int list = Output.IndexOf(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.AdvisorList), StringComparison.Ordinal);
@@ -176,12 +176,12 @@ public partial class ToolsMenuTests
 
     /// <summary>A switch with neither checklist nor settings keeps the plain on/off page.</summary>
     [Fact]
-    public async Task ShowSwitch_ATool_WithoutSettings_HasNoSettingButtons()
+    public async Task SwitchPage_ATool_WithoutSettings_HasNoSettingButtons()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.DockerTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.DockerTools, CancellationToken.None);
 
         Assert.DoesNotContain(SettingsMenu.SettingButtonGlyph + " ", Output);
         pane.Dispose();
@@ -189,14 +189,14 @@ public partial class ToolsMenuTests
 
     /// <summary><c>/tools ask</c> (2026-10-09, the user's ask: 🙋 on the toolbar): Ask user's on/off page under the Tools crumb, a pick saving.</summary>
     [Fact]
-    public async Task ShowSwitch_Ask_IsAskUsersOnOffPage_PickingSaves()
+    public async Task SwitchPage_Ask_IsAskUsersOnOffPage_PickingSaves()
     {
         Assert.Equal(SettingsField.AskUser, ToolsText.SwitchField("ask"));
         Assert.Equal("Ask user", ToolsText.DescribeSwitch("ask"));
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Down, Keys.Enter);   // off is the row below
 
-        await menu.ShowSwitchAsync(SettingsField.AskUser, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.AskUser, CancellationToken.None);
 
         Assert.False(_settings.Current.AskUser);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Ask user") + "\n", Output);

@@ -98,6 +98,7 @@ public static class WebCommands
         SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
         SlashCommand.Rename, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
+        SlashCommand.Shell,   // 2026-12-01: doctor, check and env alone; the forms that change the guards are the PC's
         SlashCommand.MsgClear, SlashCommand.Mark,   // /mark (2026-10-18): the PC's rules, set from the page too
         SlashCommand.Private,   // 2026-11-25: the private-conversations plan, its yes and its pictures question raced on the page and the PC
         SlashCommand.Custom,   // 2026-10-30: the user's own commands, a message once expanded
@@ -184,6 +185,15 @@ public static class WebCommands
             // 2026-11-23: /advisor list opens the Advisor list, a pane at the PC; the page is pointed at the bare /advisor, which lists here.
             SlashCommand.Advisor when Advisors.AdvisorText.ParseSetup(args, settings.AdvisorTemplateIds) is { Kind: Advisors.AdvisorSetupKind.List } =>
                 Pane(word + " " + Advisors.AdvisorText.ListWord, Advisors.AdvisorText.Word),
+            // /shell (2026-12-01, the user's pick): the reports run, their blocks reaching the page as the transcript's lines; the landings open a
+            // pane at the PC; purge and the setting forms never run from the page, so a phone never loosens the shell's guards.
+            SlashCommand.Shell => Shell.ShellCommand.Parse(args) switch
+            {
+                { Reads: true } or { Verb: Shell.ShellVerb.Usage } => WebCommandVerdict.Run,
+                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand } =>
+                    Pane(text.Length == 0 ? word : word + " " + FirstWord(text), Shell.ShellText.WebWorks),
+                _ => Refused(WebUiText.ShellGuardsPcOnly(word + " " + FirstWord(text))),
+            },
             SlashCommand.Clear or SlashCommand.New or SlashCommand.Splash or SlashCommand.Compact or SlashCommand.Timer or SlashCommand.Mark or SlashCommand.Private
                 or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Bench or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Imagine => WebCommandVerdict.Run,
             // 2026-10-16, the user's ask: the page shares the message history now, so it may clear it; the yes is asked on the page and the PC.

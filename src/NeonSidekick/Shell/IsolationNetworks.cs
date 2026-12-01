@@ -26,8 +26,8 @@ public enum IsolationNetwork
 /// </summary>
 public static class IsolationNetworks
 {
-    /// <summary>The default: the internet but not the local network.</summary>
-    public const string Default = "internet";
+    /// <summary>The default: no network (2026-12-01, the user's call; was <c>internet</c>). A saved profile keeps its own word.</summary>
+    public const string Default = "none";
 
     /// <summary>The words, in the picker's order.</summary>
     public static readonly IReadOnlyList<string> Names = ["none", "internet", "lan", "both"];

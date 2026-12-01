@@ -80,7 +80,7 @@ public sealed class ShellContainmentTests : IDisposable
         var containment = ShellContainment.From(Settings(isolation: true), null, Files(root), Host(windows: true));
         Assert.Equal(ShellBackend.AppContainer, containment.Backend);
         Assert.Null(containment.Isolation!.Refusal);
-        Assert.Equal(IsolationNetwork.Internet, containment.Isolation.Network);
+        Assert.Equal(IsolationNetwork.None, containment.Isolation.Network);
         Assert.Equal(_profile, containment.Isolation.ProfileFolder);
         Assert.True(containment.Limits!.UiLimits);
         Assert.Null(containment.Isolation.DockerSockets);

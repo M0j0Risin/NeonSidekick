@@ -1,0 +1,119 @@
+namespace NeonSidekick.Shell;
+
+/// <summary>What a <c>/shell</c> line asks for (2026-12-01, the user's picks).</summary>
+public enum ShellVerb
+{
+    /// <summary>Bare <c>/shell</c>: the Tools pane on its Shell tab.</summary>
+    Tab,
+
+    /// <summary><c>/shell doctor</c>.</summary>
+    Doctor,
+
+    /// <summary><c>/shell check [--shell &lt;s&gt;] &lt;line&gt;</c>; the line in <see cref="ShellCommandArgs.Value"/>.</summary>
+    Check,
+
+    /// <summary><c>/shell env</c>.</summary>
+    Env,
+
+    /// <summary>Bare <c>/shell isolation</c>: lands on <i>Shell isolation</i>'s row.</summary>
+    IsolationLand,
+
+    /// <summary><c>/shell isolation on|off</c>.</summary>
+    IsolationSet,
+
+    /// <summary><c>/shell isolation purge</c>.</summary>
+    Purge,
+
+    /// <summary>Bare <c>/shell policy</c>: lands on <i>Shell command policy</i>'s row.</summary>
+    PolicyLand,
+
+    /// <summary><c>/shell policy off|ask|yolo</c>.</summary>
+    PolicySet,
+
+    /// <summary>Bare <c>/shell police</c>: lands on <i>Shell police</i>'s row.</summary>
+    PoliceLand,
+
+    /// <summary><c>/shell police on|off</c>.</summary>
+    PoliceSet,
+
+    /// <summary>A word <c>/shell</c> doesn't know: <see cref="ShellCommandArgs.Value"/> is the usage line to print.</summary>
+    Usage,
+}
+
+/// <summary>A parsed <c>/shell</c> line: the verb and its value (the setting's word, the line to check, or the usage line).</summary>
+public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "")
+{
+    /// <summary>The setting a set or landing form is about; null for the others.</summary>
+    public App.SettingsField? Field => Verb switch
+    {
+        ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PolicySet => App.SettingsField.ShellCommandPolicy,
+        ShellVerb.PoliceLand or ShellVerb.PoliceSet => App.SettingsField.ShellPolice,
+        ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.Purge => App.SettingsField.ShellIsolation,
+        _ => null,
+    };
+
+    /// <summary>Whether the form only reads (the transcript reports): the Web UI runs these, headless prints them.</summary>
+    public bool Reads => Verb is ShellVerb.Doctor or ShellVerb.Check or ShellVerb.Env;
+
+    /// <summary>Whether the form asks a yes/no first (yolo, police off, purge), so it needs a pane or a typed answer.</summary>
+    public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb == ShellVerb.Purge;
+}
+
+/// <summary>
+/// <c>/shell</c>'s parser (2026-12-01, the user's picks): bare, the Shell tab; <c>doctor</c>, <c>check &lt;line&gt;</c>, <c>env</c>; <c>isolation</c>,
+/// <c>policy</c> and <c>police</c>, bare to land on their rows or with a value to set; anything else the usage line that names the forms. Words
+/// ignore case. Pure.
+/// </summary>
+public static class ShellCommand
+{
+    /// <summary>The policy's words, in the picker's order.</summary>
+    public static readonly string[] PolicyWords = ["off", "ask", "yolo"];
+
+    /// <summary>Parses <paramref name="args"/> (the text after <c>/shell</c>).</summary>
+    public static ShellCommandArgs Parse(string args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        string text = args.Trim();
+        if (text.Length == 0)
+        {
+            return new ShellCommandArgs(ShellVerb.Tab);
+        }
+
+        int space = text.IndexOfAny([' ', '\t']);
+        string word = (space < 0 ? text : text[..space]).ToLowerInvariant();
+        string rest = space < 0 ? "" : text[(space + 1)..].Trim();
+        string value = rest.ToLowerInvariant();
+        switch (word)
+        {
+            case ShellText.DoctorWord:
+                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.Doctor) : Usage(ShellText.Usage);
+            case ShellText.EnvWord:
+                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.Env) : Usage(ShellText.Usage);
+            case ShellText.CheckWord:
+                return rest.Length == 0 ? Usage(ShellText.CheckUsage) : new ShellCommandArgs(ShellVerb.Check, rest);
+            case ShellText.IsolationWord:
+                return value switch
+                {
+                    "" => new ShellCommandArgs(ShellVerb.IsolationLand),
+                    "on" or "off" => new ShellCommandArgs(ShellVerb.IsolationSet, value),
+                    ShellText.PurgeWord => new ShellCommandArgs(ShellVerb.Purge),
+                    _ => Usage(ShellText.IsolationUsage),
+                };
+            case ShellText.PolicyWord:
+                return value.Length == 0 ? new ShellCommandArgs(ShellVerb.PolicyLand)
+                    : PolicyWords.Contains(value, StringComparer.Ordinal) ? new ShellCommandArgs(ShellVerb.PolicySet, value)
+                    : Usage(ShellText.PolicyUsage);
+            case ShellText.PoliceWord:
+                return value switch
+                {
+                    "" => new ShellCommandArgs(ShellVerb.PoliceLand),
+                    "on" or "off" => new ShellCommandArgs(ShellVerb.PoliceSet, value),
+                    _ => Usage(ShellText.PoliceUsage),
+                };
+            default:
+                return Usage(ShellText.Usage);
+        }
+    }
+
+    private static ShellCommandArgs Usage(string line) => new(ShellVerb.Usage, line);
+}

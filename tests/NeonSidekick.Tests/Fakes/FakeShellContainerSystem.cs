@@ -1,0 +1,79 @@
+using NeonSidekick.Shell;
+
+namespace NeonSidekick.Tests.Fakes;
+
+/// <summary>
+/// <see cref="IShellContainerSystem"/> in memory (2026-12-01, the <c>/shell</c> item's verification, and the first unit tests of
+/// <see cref="ShellContainer"/>'s prepare and purge, gap review 8's pass 7): containers by name with a made-up SID and a folder under
+/// <paramref name="packages"/>, every grant and revoke recorded, deletes that can be made to fail, and every folder local and closed to containers.
+/// </summary>
+internal sealed class FakeShellContainerSystem(string packages) : IShellContainerSystem
+{
+    private readonly Dictionary<string, string> _containers = new(StringComparer.Ordinal);
+    private int _made;
+
+    /// <summary>The containers that exist now, by name.</summary>
+    public IReadOnlyCollection<string> Containers => _containers.Keys;
+
+    /// <summary>Every name a create or find was asked for, in order.</summary>
+    public List<string> Created { get; } = [];
+
+    /// <summary>Every delete asked for, in order.</summary>
+    public List<string> Deleted { get; } = [];
+
+    /// <summary>Every grant: folder, SID, modify.</summary>
+    public List<(string Folder, string Sid, bool Modify)> Grants { get; } = [];
+
+    /// <summary>Every revoke: folder, SID.</summary>
+    public List<(string Folder, string Sid)> Revokes { get; } = [];
+
+    /// <summary>How many deletes fail before one works (every one when negative).</summary>
+    public int FailDeletes { get; set; }
+
+    public (string? Sid, string Error) CreateOrFind(string name)
+    {
+        Created.Add(name);
+        if (!_containers.TryGetValue(name, out string? sid))
+        {
+            sid = "S-1-15-2-" + (++_made).ToString(System.Globalization.CultureInfo.InvariantCulture);   // never reused, even after a delete
+            _containers[name] = sid;
+        }
+
+        return (sid, "");
+    }
+
+    public string? Delete(string name)
+    {
+        Deleted.Add(name);
+        if (FailDeletes != 0)
+        {
+            FailDeletes = FailDeletes > 0 ? FailDeletes - 1 : FailDeletes;
+            return "in use";
+        }
+
+        _containers.Remove(name);
+        return null;
+    }
+
+    public (string? Folder, string Error) FolderOf(string sid)
+    {
+        string? name = _containers.FirstOrDefault(pair => pair.Value == sid).Key;
+        return name is null ? (null, "no such container") : (Path.Combine(packages, name.ToLowerInvariant(), "AC"), "");
+    }
+
+    public TreeResult Grant(string folder, string sid, bool modify)
+    {
+        Grants.Add((folder, sid, modify));
+        return TreeResult.Done;
+    }
+
+    public TreeResult Revoke(string folder, string sid)
+    {
+        Revokes.Add((folder, sid));
+        return TreeResult.Done;
+    }
+
+    public ShellVolume Volume(string folder) => ShellVolume.Local;
+
+    public ShellFolderAccess Access(string folder) => new(AppPackagesRead: false, CanChangePermissions: true);
+}

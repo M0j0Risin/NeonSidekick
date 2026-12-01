@@ -104,6 +104,23 @@ public partial class ToolsMenuTests : IDisposable
         return (menu, pane, settings);
     }
 
+    /// <summary>
+    /// A switch's straight page, as Enter on its row in the Tools pane opens it (2026-12-01: the toolbar's switches and <c>/tools &lt;group&gt;</c>
+    /// land on the row since, <see cref="ToolsMenu.LandAsync"/>, so the page tests drive the body the old <c>ToolsMenu.ShowSwitchAsync</c>
+    /// ran): <see cref="SettingsMenu.ShowFieldAsync"/> under the Tools crumb, the policy's picker for the shell's switch, the pane closed after.
+    /// </summary>
+    private static Task<SettingsChanges> SwitchPageAsync(SettingsMenu settings, SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default) =>
+        settings.ShowFieldAsync(field, ToolsText.Label, cancellationToken, reply,
+            field == SettingsField.ShellCommandPolicy ? settings.EditCommandPolicyAsync : null);
+
+    /// <summary>The police's on/off page straight under the Tools crumb (the old <c>ToolsMenu.ShowPoliceAsync</c>'s pane body, 2026-12-01).</summary>
+    private static Task<SettingsChanges> PolicePageAsync(SettingsMenu settings, CancellationToken cancellationToken) =>
+        settings.ShowFieldAsync(SettingsField.ShellPolice, ToolsText.Label, cancellationToken, ReplyRun.Idle);
+
+    /// <summary>The allowed-commands list straight under the Tools crumb (the old <c>ToolsMenu.ShowAllowedCommandsAsync</c>'s pane body, 2026-12-01).</summary>
+    private static Task<SettingsChanges> AllowedPageAsync(SettingsMenu settings, CancellationToken cancellationToken) =>
+        settings.ShowFieldAsync(SettingsField.ShellCommandPolicy, ToolsText.Label, cancellationToken, ReplyRun.Idle, settings.EditAllowedCommandsAsync);
+
     /// <summary><see cref="PaneMenu"/> over a scripted source that carries clicks, the overlay's first row at buffer row <paramref name="cursorTop"/> (the strip; the spacer under it, the rows from +2).</summary>
     private (ToolsMenu Menu, ScreenPane Pane, ScriptedInput Input) ClickablePaneMenu(int cursorTop)
     {
@@ -178,7 +195,7 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>A heading row as the pane prints it (2026-10-03): <paramref name="text"/> (<c>── Clock · 3</c>), a space and the rule to the fixture's width.</summary>
     /// <summary>The crumb a picker opened from a Core menu (Web, Shell, Clock, Timers, Ask, Help, Options) is titled under since later on 2026-10-10: <c>🛠️ Tools › Core</c> (Standard until later that day).</summary>
-    private static string CoreCrumb => ToolsMenu.GroupCrumb(TabIndex(ToolsText.CoreTabTitle));
+    internal static string CoreCrumb => ToolsMenu.GroupCrumb(TabIndex(ToolsText.CoreTabTitle));
 
     private string Heading(string text) => text + " " + Rule(_console.Profile.Width - TextCells.Width(text) - 1);
 
@@ -1570,7 +1587,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("cmd", _settings.Current.ShellDefault);
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
@@ -1603,7 +1620,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("bash", _settings.Current.ShellDefault);   // the second of the Mac's three
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
@@ -1632,7 +1649,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell isolation read folders    none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
+        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
         pane.Dispose();
     }
 
@@ -1654,21 +1671,21 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
+        Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
         pane.Dispose();
     }
 
     /// <summary>
-    /// <c>/police</c>'s page (2026-10-02, the user's ask): off asks <see cref="SettingsMenu.PoliceOffConfirmQuestion"/> on the
+    /// The police's page (2026-10-02, the user's ask; <c>/police</c>'s then, Enter on its row since 2026-12-01): off asks <see cref="SettingsMenu.PoliceOffConfirmQuestion"/> on the
     /// same pane first; No (or ESC) leaves the police on.
     /// </summary>
     [Fact]
-    public async Task ShowPolice_OffRefused_KeepsItOn()
+    public async Task PolicePage_OffRefused_KeepsItOn()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Down, Keys.Enter, Keys.Enter);   // off picked; Enter on No
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await PolicePageAsync(settings, CancellationToken.None);
 
         Assert.True(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
@@ -1678,12 +1695,12 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowPolice_OffConfirmed_Saves()
+    public async Task PolicePage_OffConfirmed_Saves()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // off picked; yes
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await PolicePageAsync(settings, CancellationToken.None);
 
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains(SettingsMenu.PoliceOffConfirmQuestion, Output);
@@ -1693,13 +1710,13 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>Back on never asks (2026-10-02).</summary>
     [Fact]
-    public async Task ShowPolice_OnAsksNothing()
+    public async Task PolicePage_OnAsksNothing()
     {
         _settings.Update(d => d.ShellPolice = false);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Up, Keys.Enter);   // on is the row above
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await PolicePageAsync(settings, CancellationToken.None);
 
         Assert.True(_settings.Current.ShellPolice);
         Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, Output);
@@ -1708,17 +1725,44 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// <c>/tools &lt;group&gt;</c> (2026-10-03, the toolbar's tool switches): a group's on/off page straight under the Tools
-    /// crumb, the save on the status line, ESC closing the pane — never the tabs.
+    /// A landing with the pane (2026-12-01, the user's ask: the toolbar's switches, <c>/tools &lt;group&gt;</c> and <c>/shell</c>'s bare forms): the
+    /// Tools pane on the switch's row, no page opened and nothing saved, Esc closing it there (<see cref="ToolsMenu.ClosedOn"/>); Enter on the
+    /// row opens the page the switch's door opened until then.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_ATool_IsItsOnOffPage_PickingSaves()
+    public async Task Land_OnThePane_IsTheRow_EnterOpensItsPage()
     {
         _settings.Update(d => d.DockerTools = false);
         var (menu, pane, _) = PaneMenu();
+        Push(Keys.Escape);
+
+        await menu.LandAsync(SettingsField.DockerTools, CancellationToken.None);
+
+        Assert.Equal(SettingsField.DockerTools, menu.ClosedOn);
+        Assert.False(_settings.Current.DockerTools);
+        Assert.DoesNotContain("Docker tools: on", Output);
+
+        Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Escape);   // the row's page, on picked; back on the row, Esc
+        await menu.LandAsync(SettingsField.DockerTools, CancellationToken.None);
+
+        Assert.True(_settings.Current.DockerTools);
+        Assert.Equal(SettingsField.DockerTools, menu.ClosedOn);
+        Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// A group's on/off page (2026-10-03, the toolbar's tool switches; straight from <c>/tools &lt;group&gt;</c> until 2026-12-01, Enter on its row
+    /// since) under the Tools crumb, the save on the status line, ESC closing the pane — never the tabs.
+    /// </summary>
+    [Fact]
+    public async Task SwitchPage_ATool_IsItsOnOffPage_PickingSaves()
+    {
+        _settings.Update(d => d.DockerTools = false);
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Up, Keys.Enter);   // on is the row above
 
-        await menu.ShowSwitchAsync(SettingsField.DockerTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.DockerTools, CancellationToken.None);
 
         Assert.True(_settings.Current.DockerTools);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.DockerTools)) + "\n", Output);
@@ -1733,12 +1777,12 @@ public partial class ToolsMenuTests : IDisposable
     /// ESC leaves with no "unchanged" over it, the switch untouched. No open-browser button without a Browser window.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Web_TheModeButton_StepsTheBrowserMode()
+    public async Task SwitchPage_Web_TheModeButton_StepsTheBrowserMode()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('m'), Keys.Char('m'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.WebTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.WebTools, CancellationToken.None);
 
         Assert.Equal("browser", _settings.Current.WebBrowserMode);
         Assert.True(_settings.Current.WebTools);
@@ -1757,13 +1801,13 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>A mode and the switch both change in one visit (2026-10-04); browser steps back round to auto (later on 2026-10-13).</summary>
     [Fact]
-    public async Task ShowSwitch_Web_TheModeButtonWraps_AndTheSwitchStillWorks()
+    public async Task SwitchPage_Web_TheModeButtonWraps_AndTheSwitchStillWorks()
     {
         _settings.Update(d => d.WebBrowserMode = "browser");
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('m'), Keys.Down, Keys.Enter);  // auto, then off
 
-        await menu.ShowSwitchAsync(SettingsField.WebTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.WebTools, CancellationToken.None);
 
         Assert.Equal("auto", _settings.Current.WebBrowserMode);
         Assert.False(_settings.Current.WebTools);
@@ -1777,14 +1821,14 @@ public partial class ToolsMenuTests : IDisposable
     /// line says so, nothing is saved and the page stays; the hint names the key.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Web_TheOpenBrowserButton_OpensTheWindow_AndThePageStays()
+    public async Task SwitchPage_Web_TheOpenBrowserButton_OpensTheWindow_AndThePageStays()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         int opened = 0;
         settings.OpenBrowser = () => opened++;
         Push(Keys.Char('o'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.WebTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.WebTools, CancellationToken.None);
 
         Assert.Equal(1, opened);
         Assert.Equal("auto", _settings.Current.WebBrowserMode);
@@ -1819,23 +1863,23 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>The shell's is the policy picker (2026-10-03): a move into yolo asks first, No keeps the policy; off asks nothing.</summary>
     [Fact]
-    public async Task ShowSwitch_TheShell_IsThePolicyPicker_YoloAsksFirst()
+    public async Task SwitchPage_TheShell_IsThePolicyPicker_YoloAsksFirst()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Down, Keys.Enter, Keys.Enter);   // yolo picked; Enter on No
 
-        await menu.ShowSwitchAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ShellCommandPolicy, CancellationToken.None);
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.Contains("\n" + Titled(SettingsMenu.YoloConfirmQuestion) + "\n", Output);
 
         Push(Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // yolo picked; yes
-        await menu.ShowSwitchAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ShellCommandPolicy, CancellationToken.None);
         Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
 
         int mark = Output.Length;
         Push(Keys.Up, Keys.Up, Keys.Enter);   // off: nothing asked
-        await menu.ShowSwitchAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ShellCommandPolicy, CancellationToken.None);
         Assert.Equal("off", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output[mark..]);
         Assert.False(pane.OverlayOpen);
@@ -2438,18 +2482,18 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// The allowed-commands list straight (later still on 2026-09-21, /cmdlist — /tools shell allowed since 2026-10-09 — and the toolbar's lock):
+    /// The allowed-commands list straight (later still on 2026-09-21, /cmdlist — /tools shell allowed from 2026-10-09 until 2026-12-01 — and the toolbar's lock):
     /// the same list under the same crumb as the Shell tab's row, Enter removing, ESC closing the
     /// pane with the crumb's root put back — the Tools tabs never drawn.
     /// </summary>
     [Fact]
-    public async Task ShowAllowedCommands_OpensTheListUnderTheToolsCrumb_EnterRemoves_EscClosesThePane()
+    public async Task AllowedPage_OpensTheListUnderTheToolsCrumb_EnterRemoves_EscClosesThePane()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // dotnet build removed (Yes, asked since 2026-10-07), then the pane closed
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
@@ -2465,13 +2509,13 @@ public partial class ToolsMenuTests : IDisposable
     /// 2026-11-21, the user's ask): Y is yolo, which asks on the same pane before it saves, the save on the list's status line.
     /// </summary>
     [Fact]
-    public async Task ShowAllowedCommands_YoloAsksFirst()
+    public async Task AllowedPage_YoloAsksFirst()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // the yolo button, yes to the question; close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
@@ -2489,13 +2533,13 @@ public partial class ToolsMenuTests : IDisposable
     [InlineData("yolo", SettingsMenu.PolicyAskKey, "ask")]
     [InlineData("off", SettingsMenu.PolicyAskKey, "ask")]
     [InlineData("ask", SettingsMenu.PolicyOffKey, "off")]
-    public async Task ShowAllowedCommands_OffAndAsk_SaveAtOnce(string from, char key, string saved)
+    public async Task AllowedPage_OffAndAsk_SaveAtOnce(string from, char key, string saved)
     {
         _settings.Update(d => { d.ShellCommandPolicy = from; d.ShellCommandAllowed = ["git push"]; });
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(key), Keys.Escape);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(saved, _settings.Current.ShellCommandPolicy);
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
@@ -2508,12 +2552,12 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>The lit button's press changes nothing and says nothing (2026-11-21): the list closes unchanged.</summary>
     [Fact]
-    public async Task ShowAllowedCommands_TheLitButton_DoesNothing()
+    public async Task AllowedPage_TheLitButton_DoesNothing()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(SettingsMenu.PolicyAskKey), Keys.Escape);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain("Shell command policy: ask\n", Output);   // no save, no status line
@@ -2523,14 +2567,14 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>A no to yolo keeps the policy as it was (2026-11-21, the user's ask; it moved on to off from later on 2026-10-13), Esc or Enter on No alike.</summary>
     [Fact]
-    public async Task ShowAllowedCommands_YoloRefused_KeepsThePolicy()
+    public async Task AllowedPage_YoloRefused_KeepsThePolicy()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Escape);                                        // yolo, Esc: ask kept
         Push(Keys.Char(SettingsMenu.PolicyOffKey), Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Enter);   // off, then yolo, Enter on No: off kept
         Push(Keys.Escape);                                                                              // close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("off", _settings.Current.ShellCommandPolicy);
         Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);   // the buttons work on the empty list
@@ -2543,13 +2587,13 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowAllowedCommands_FromOff_YoloAsksToo()
+    public async Task AllowedPage_FromOff_YoloAsksToo()
     {
         _settings.Update(d => d.ShellCommandPolicy = "off");
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // yolo, yes; close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
         Assert.Contains(SettingsMenu.YoloConfirmQuestion, Output);
@@ -2566,13 +2610,13 @@ public partial class ToolsMenuTests : IDisposable
     [InlineData("", SettingsMenu.PolicyOffKey, "off")]
     [InlineData(" ASK ", SettingsMenu.PolicyAskKey, "ask")]
     [InlineData("never", SettingsMenu.PolicyAskKey, "ask")]
-    public async Task ShowAllowedCommands_AHandEditedPolicy_LightsTheOneInForce_APressSavesItsWord(string handEdited, char key, string saved)
+    public async Task AllowedPage_AHandEditedPolicy_LightsTheOneInForce_APressSavesItsWord(string handEdited, char key, string saved)
     {
         _settings.Update(d => d.ShellCommandPolicy = handEdited);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char(key), Keys.Escape);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(saved, _settings.Current.ShellCommandPolicy);
         Assert.Contains(" │ " + PolicyStrip + " ", Output);
@@ -2589,12 +2633,12 @@ public partial class ToolsMenuTests : IDisposable
     [Theory]
     [InlineData(EnvironmentOverrides.CommandPolicyVariable)]
     [InlineData(SidekickOptions.YoloFlag)]
-    public async Task ShowAllowedCommands_UnderAnOverride_TheLitPress_Warns(string by)
+    public async Task AllowedPage_UnderAnOverride_TheLitPress_Warns(string by)
     {
-        var (menu, pane, _) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
+        var (_, pane, settings) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
         Push(Keys.Char(SettingsMenu.PolicyAskKey), Keys.Escape);   // the lit ask: nothing saved; close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain("Shell command policy: ask\n", Output);   // no save
@@ -2607,13 +2651,13 @@ public partial class ToolsMenuTests : IDisposable
     [Theory]
     [InlineData(EnvironmentOverrides.CommandPolicyVariable)]
     [InlineData(SidekickOptions.YoloFlag)]
-    public async Task ShowAllowedCommands_UnderAnOverride_ADeclinedYolo_NamesTheParsedPolicy_AndWarns(string by)
+    public async Task AllowedPage_UnderAnOverride_ADeclinedYolo_NamesTheParsedPolicy_AndWarns(string by)
     {
         _settings.Update(d => d.ShellCommandPolicy = " Ask ");
-        var (menu, pane, _) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
+        var (_, pane, settings) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
         Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Escape, Keys.Escape);   // yolo, no; close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(" Ask ", _settings.Current.ShellCommandPolicy);
         Assert.Contains("  · " + SettingsMenu.YoloDeclinedNotice("ask") + "\n", Output);
@@ -2624,13 +2668,13 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>A filter under way takes every letter (2026-11-21): the policy keys go on it, and the hint drops their piece.</summary>
     [Fact]
-    public async Task ShowAllowedCommands_WhileFiltering_ThePolicyKeysGoOnTheFilter()
+    public async Task AllowedPage_WhileFiltering_ThePolicyKeysGoOnTheFilter()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('g'), Keys.Char('y'), Keys.Escape, Keys.Escape);   // "gy": no match; Esc clears the filter, Esc closes
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output);
@@ -2640,8 +2684,12 @@ public partial class ToolsMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>
+    /// The shell's landing without the pane (2026-12-01, in place of the allowed-commands door's paneless lines): the policy's line, then the
+    /// list (<see cref="ToolsMenu.LandingLines"/>).
+    /// </summary>
     [Fact]
-    public async Task ShowAllowedCommands_WithoutThePane_PrintsTheListAsLines()
+    public async Task LandOnThePolicy_WithoutThePane_PrintsThePolicyAndTheListAsLines()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
         _paneOn = false;
@@ -2651,11 +2699,11 @@ public partial class ToolsMenuTests : IDisposable
         var settings = new SettingsMenu(_console, _settings, _ => null, new InputLine(_console, keys), new TranscriptRenderer(_console), _speech, menuPane, _ => FakeBrowserPath);
         var menu = new ToolsMenu(Facts, _settings, settings, new TranscriptRenderer(_console), menuPane);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await menu.LandAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
         _settings.Update(d => d.ShellCommandAllowed = []);
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await menu.LandAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
 
-        Assert.Contains("  · Shell allowed commands\n  ·   dotnet build\n  ·   git push\n", Output);
+        Assert.Contains("  · Shell command policy: ask\n  · Shell allowed commands\n  ·   dotnet build\n  ·   git push\n", Output);
         Assert.Contains("  · Shell allowed commands\n  ·   " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
         Assert.Equal(["Shell allowed commands", "  dotnet build", "  git push"], ToolsMenu.AllowedCommandLines(new AppSettingsData { ShellCommandAllowed = ["git push", "dotnet build"] }));
         Assert.Equal(["Shell allowed commands", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.AllowedCommandLines(new AppSettingsData()));
@@ -2676,14 +2724,14 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowAllowedCommands_TheSessionsAllows_ComeFirstUnderTheirHeading_DownSkipsTheAlwaysHeading_EachKindHasItsFooter()
+    public async Task AllowedPage_TheSessionsAllows_ComeFirstUnderTheirHeading_DownSkipsTheAlwaysHeading_EachKindHasItsFooter()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git log"]);
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         SessionAllows(settings, "dotnet test", "git log");   // git log is saved too: under Always alone
         Push(Keys.Down, Keys.Escape);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n" + Heading("── " + SettingsMenu.SessionAllowsHeading + " · 1") + "\n▸ dotnet test\n" + Heading("── " + SettingsMenu.SavedAllowsHeading + " · 1") + "\n  git log\n", Output);
         Assert.Contains("\n" + Heading("── Always · 1") + "\n▸ git log\n", Output);   // one Down, past the heading
@@ -2736,17 +2784,17 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowAllowedCommands_AFilter_CountsBothGroups_AndDropsAGroupWithNoMatch()
+    public async Task AllowedPage_AFilter_CountsBothGroups_AndDropsAGroupWithNoMatch()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["dotnet build"]);
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         SessionAllows(settings, "dotnet test", "zip");
         Push([.. "dotnet".Select(Keys.Char)]);
         Push(Keys.Escape);                           // the filter cleared
         Push([.. "build".Select(Keys.Char)]);
         Push(Keys.Escape, Keys.Escape);              // cleared, closed
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Contains(MenuFilter.CaptionOrNull("dotnet", 2, 3)!, Output);
         Assert.Contains(MenuFilter.CaptionOrNull("build", 1, 3)!, Output);
@@ -2761,13 +2809,13 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowAllowedCommands_OnlySessionAllows_TheAlwaysHeadingSaysNoneSaved_AndTheListStillRemoves()
+    public async Task AllowedPage_OnlySessionAllows_TheAlwaysHeadingSaysNoneSaved_AndTheListStillRemoves()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         SessionAllows(settings, "dotnet test", "make [x]");
         Push(Keys.End, Keys.Escape);
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Contains("\n" + Heading("── This session · 2") + "\n▸ dotnet test\n  make [x]\n" + Heading("── Always · 0 ── " + SettingsMenu.SavedAllowsEmptyNote) + "\n", Output);   // the prefix drawn literally
         Assert.Contains("\n  dotnet test\n▸ make [x]\n" + Heading("── Always · 0 ── none saved") + "\n", Output);   // End stays on the last session row
@@ -2778,15 +2826,15 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowAllowedCommands_RemovingASavedPrefix_ForgetsTheSessionsCopyToo_SoItAsksAgain()
+    public async Task AllowedPage_RemovingASavedPrefix_ForgetsTheSessionsCopyToo_SoItAsksAgain()
     {
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         var list = SessionAllows(settings);
         list.AllowPermanently(["python"]);
         Assert.Equal(["python"], _settings.Current.ShellCommandAllowed);
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // remove? yes; close
 
-        await menu.ShowAllowedCommandsAsync(CancellationToken.None);
+        await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Empty(_settings.Current.ShellCommandAllowed);
         Assert.False(list.IsAllowed("python"));
@@ -2894,13 +2942,13 @@ public partial class ToolsMenuTests : IDisposable
     /// <see cref="SettingsMenu.PickKeys"/>; c and p open nothing, and Esc closes the pane with the policy and the police unchanged.
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_ThePolicyPicker_HasNoButtons_CAndPOpenNothing_EscCloses()
+    public async Task SwitchPage_ThePolicyPicker_HasNoButtons_CAndPOpenNothing_EscCloses()
     {
         _settings.Update(d => { d.ShellCommandPolicy = "ask"; d.ShellCommandAllowed = ["git push"]; });
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('c'), Keys.Char('p'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.ShellCommandPolicy, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ShellCommandPolicy, CancellationToken.None);
 
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell command policy") + "\n", Output);
         Assert.All(SettingsMenu.ChecklistButtons, b => Assert.DoesNotContain(b.Title, Output));
@@ -2922,14 +2970,14 @@ public partial class ToolsMenuTests : IDisposable
     public async Task OnThePane_TheForbiddenStringsList_RestoreDefaults_AsksFirst_ReplacesTheList_SaysWhenAlreadyThere()
     {
         _settings.Update(d => d.ShellPoliceForbiddenStrings = ["rm -rf"]);
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('s'));                        // /police' strings button: the list
         Push(Keys.Char('r'), Keys.Char('n'), Keys.Enter);   // asked, No: kept
         Push(Keys.Char('r'), Keys.Char('y'), Keys.Enter);   // asked, Yes: the defaults
         Push(Keys.Char('r'));                        // already the defaults: nothing asked
         Push(Keys.Escape, Keys.Escape);              // the list, then the police page
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await PolicePageAsync(settings, CancellationToken.None);
 
         var defaults = NeonSidekick.Shell.ForbiddenStrings.Defaults;
         Assert.Equal(defaults, _settings.Current.ShellPoliceForbiddenStrings);
@@ -2959,7 +3007,7 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// <c>/police</c>' strings button (2026-10-03, the user's pick): S opens the forbidden-strings list over the police page, ESC
+    /// The police page's strings button (2026-10-03, the user's pick): S opens the forbidden-strings list over the police page, ESC
     /// there comes back to the page, the switch untouched.
     /// </summary>
     /// <summary>The strings button counts the list and is lit while it holds any (2026-10-04, the user's ask), dim while empty.</summary>
@@ -2974,15 +3022,15 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task ShowPolice_TheStringsButton_OpensTheList_AndComesBack()
+    public async Task PolicePage_TheStringsButton_OpensTheList_AndComesBack()
     {
         _settings.Update(d => d.ShellPoliceForbiddenStrings = []);   // from empty: a fresh profile has the starter list since 2026-10-08
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('s'), Keys.Enter);
         Push(Typed("shutdown"));
         Push(Keys.Escape, Keys.Escape);   // the list, then the police page
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await PolicePageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["shutdown"], _settings.Current.ShellPoliceForbiddenStrings);
         Assert.True(_settings.Current.ShellPolice);
@@ -2998,8 +3046,9 @@ public partial class ToolsMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>The police's landing without the pane (2026-12-01, the old police door's paneless lines): the switch, the watch's line, the strings.</summary>
     [Fact]
-    public async Task ShowPolice_WithoutThePane_PrintsTheSwitchAndTheStrings()
+    public async Task LandOnThePolice_WithoutThePane_PrintsTheSwitchAndTheStrings()
     {
         _settings.Update(d => d.ShellPoliceForbiddenStrings = ["rm -rf", "Format"]);
         _paneOn = false;
@@ -3009,7 +3058,7 @@ public partial class ToolsMenuTests : IDisposable
         var settings = new SettingsMenu(_console, _settings, _ => null, new InputLine(_console, keys), new TranscriptRenderer(_console), _speech, menuPane, _ => FakeBrowserPath);
         var menu = new ToolsMenu(Facts, _settings, settings, new TranscriptRenderer(_console), menuPane);
 
-        await menu.ShowPoliceAsync(CancellationToken.None);
+        await menu.LandAsync(SettingsField.ShellPolice, CancellationToken.None);
 
         Assert.Contains("  · Shell police: on\n" + (OperatingSystem.IsWindows() ? "  · Shell police watch: off\n" : "") + "  · Shell police forbidden strings\n  ·   Format\n  ·   rm -rf\n", Output);   // the watch's line only where it exists (2026-11-30)
         Assert.Equal(["Shell police forbidden strings", "  " + SettingsMenu.NoAllowedCommandsRow], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = [] }));

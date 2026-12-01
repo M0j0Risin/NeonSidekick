@@ -371,7 +371,11 @@ public sealed class RunCommandTool : AIFunction
             string body = ShellText.Body(lines, dropped);
             string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, session.Id, body, Spilled) : null;
             DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, exited ? ShellText.EndOutcome(session) : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated), body.Length));
-            return ShellText.Finished(session, ShellText.Result(header, lines, maxChars, spill, dropped));
+            // A program the isolated shell couldn't find that is installed where isolation can't reach (2026-12-01, the user's ask): the fix
+            // after the output, for the model, and as the user's warning line (ToolShownResult.Shown).
+            string result = ShellText.Result(header, lines, maxChars, spill, dropped);
+            string? hint = IsolationMiss.For(session, lines, _interpreters, ShellHost.Here);
+            return ShellText.Finished(session, hint is null ? result : result + "\n\n" + hint, hint);
         }
     }
 

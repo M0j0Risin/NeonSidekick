@@ -162,7 +162,10 @@ public partial class ChatScreenTests
         Assert.Contains(BotCheckText.Opened("https://start.example/"), output);
     }
 
-    /// <summary>The Web tools page's open-browser button (later on 2026-10-13, the user's ask): O opens the window on the home page, the page staying.</summary>
+    /// <summary>
+    /// The Web tools page's open-browser button (later on 2026-10-13, the user's ask): O opens the window on the home page, the page staying.
+    /// <c>/tools web</c> lands on the row since 2026-12-01; Enter opens the page.
+    /// </summary>
     [Fact]
     public async Task WebToolsPage_OpenBrowser_OpensTheWindowOnTheHomePage_AndThePageStays()
     {
@@ -172,8 +175,8 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
         StepsWhenIdle(
             Line("/tools web"),
-            input => input.Push(Keys.Char('o')),
-            input => input.Push(Keys.Escape),
+            input => input.Push(Keys.Enter, Keys.Char('o')),
+            input => input.Push(Keys.Escape, Keys.Escape),
             Line("/exit"));
 
         string output = await RunAsync();

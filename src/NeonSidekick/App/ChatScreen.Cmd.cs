@@ -375,11 +375,19 @@ internal sealed partial class ChatScreen
                 _transcript.PoliceNote(hit.Shown);
             }
 
+            // A program isolation can't reach (2026-12-01, IsolationMiss): the fix as a warning, and in the text the model sees.
+            string? hint = cancelled ? null : IsolationMiss.For(session, lines, _interpreters, ShellHost.Here);
+            if (hint is not null)
+            {
+                _transcript.Warning(hint);
+            }
+
             string outcome = cancelled ? ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated)
                 : exited ? ShellText.EndOutcome(session)
                 : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated);
             DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, outcome, body.Length));
-            return new CmdRun(ShellText.Result(header, lines, maxChars, spill, dropped), body.Length, cancelled);
+            string result = ShellText.Result(header, lines, maxChars, spill, dropped);
+            return new CmdRun(hint is null ? result : result + "\n\n" + hint, body.Length, cancelled);
         }
     }
 
@@ -500,6 +508,12 @@ internal sealed partial class ChatScreen
                 _transcript.ShellOutput(lines[i].Text, lines[i].IsError);
             }
 
+            string? hint = IsolationMiss.For(session, lines, _interpreters, ShellHost.Here);
+            if (hint is not null)
+            {
+                _transcript.Warning(hint);
+            }
+
             string outcome = ShellText.Tagged(
                 (alert.StoppedBy == ShellStop.Watch ? ShellText.StoppedByPoliceWords + " after " + ShellText.Elapsed(alert.Elapsed)
                 : alert.Killed ? "stopped by the user after " + ShellText.Elapsed(alert.Elapsed)
@@ -513,7 +527,8 @@ internal sealed partial class ChatScreen
             }
 
             string line = $"{ShellText.CmdWord} {ShellText.CmdBgOption} {ShellText.CmdShellOption} {alert.Kind} {alert.Label}";
-            KeepCmdRun(line, alert.Kind, alert.Label, background: true, new CmdRun(ShellText.Result(header, lines, maxChars, spill, dropped), body.Length, Cancelled: false), effective);
+            string result = ShellText.Result(header, lines, maxChars, spill, dropped);
+            KeepCmdRun(line, alert.Kind, alert.Label, background: true, new CmdRun(hint is null ? result : result + "\n\n" + hint, body.Length, Cancelled: false), effective);
         }
     }
 

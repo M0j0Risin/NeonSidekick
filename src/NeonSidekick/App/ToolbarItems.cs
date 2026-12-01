@@ -52,10 +52,10 @@ public static class ToolbarItems
     public const string CmdList = "cmdlist";
     public const string Police = "police";
 
-    // The tool switches (2026-10-03, the user's ask): each opens its group's switch on a pane (/tools <group>), and is drawn
-    // on the off slab while the switch is off; Shell is the command policy, off/ask/yolo, on the slab under off. Each id is
-    // the group's /tools word (ToolsText.SwitchWords).
-    public const string Shell = "shell";
+    // The tool switches (2026-10-03, the user's ask): each lands on its group's switch in /tools (/tools <group>; its own page until
+    // 2026-12-01), and is drawn on the off slab while the switch is off. Each id is the group's /tools word (ToolsText.SwitchWords).
+    // Shell (🐚, the command policy) left the strip on 2026-12-01 (the user's pick): the policy slot, CmdList, says off, ask and yolo; a
+    // saved "shell" is dropped by Resolve.
     public const string Files = "files";
     public const string Image = "image";     // 2026-10-10, the user's ask: the Image tools switch (/tools image), after the folder; 🌄 until 2026-10-27, 🖼️ since (the user's ask)
     public const string Web = "web";
@@ -106,7 +106,7 @@ public static class ToolbarItems
     public static readonly string[] Names =
     [
         Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police,
-        Shell, Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
+        Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
         Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Model,
     ];
 
@@ -121,7 +121,7 @@ public static class ToolbarItems
     /// 2026-09-29, every item before; a profile that saved the defaults as null follows. In <see cref="Names"/> order, which
     /// <see cref="Save"/> compares by. Pinned.
     /// </summary>
-    public static readonly string[] Defaults = [Settings, Profile, Themes, WebUi, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, CmdList, Police, Shell, Files, Web, Advisors, Path];
+    public static readonly string[] Defaults = [Settings, Profile, Themes, WebUi, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, CmdList, Police, Files, Web, Advisors, Path];
 
     /// <summary>
     /// The glyph an item draws on the checklist (the lock's closed one for <see cref="CmdList"/>; the folder for the path
@@ -145,7 +145,6 @@ public static class ToolbarItems
         Ask => ChatScreen.AskToolGlyph,
         CmdList => ChatScreen.CmdAskToolGlyph,
         Police => ChatScreen.PoliceToolGlyph,
-        Shell => ChatScreen.ShellToolGlyph,
         Files => ChatScreen.FilesToolGlyph,
         Image => ChatScreen.ImageToolGlyph,
         Web => ChatScreen.WebToolGlyph,
@@ -198,9 +197,8 @@ public static class ToolbarItems
         Memory => "Memory",
         Queue => "Queue",
         Ask => "Ask",
-        CmdList => "Shell allowed commands",
+        CmdList => "Shell command policy",   // "Shell allowed commands" until 2026-12-01: the slot is the policy's, 🚫/🔒/🚀
         Police => "Shell police",
-        Shell => "Shell",
         Files => "Files",
         Image => "Image",
         Web => "Web",
@@ -256,8 +254,8 @@ public static class ToolbarItems
         Usage => "/usage",
         Memory => "/memory",
         Queue => SlashCommands.QueueWord,
-        CmdList => ToolsText.ShellSubLine(ToolsText.ShellAllowedWord),
-        Police => ToolsText.ShellSubLine(ToolsText.ShellPoliceWord),
+        CmdList => Shell.ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell (/tools shell allowed|police until then)
+        Police => Shell.ShellText.PoliceLandingLine,
         Log => ChatScreen.LogToolLine,
         Process => Viewer.ProcessWindowText.Word,
         ComfyView => ChatScreen.ComfyViewToolLine,
@@ -369,7 +367,7 @@ public static class ToolbarItems
         [Memory, Skills, Advisors],
         [Commands, Prompts, Queue],
         [Files, Web, WebUi],
-        [CmdList, Police, Shell],
+        [CmdList, Police],
         [Process, Log],
         [Comfy, ComfyView, ComfyThumbs, Favorites],
         [Midi, Camera, Print],
@@ -417,6 +415,9 @@ public static class ToolbarItems
     public const string OnWord = "on";
 
     public const string OffWord = "off";
+
+    /// <summary>The police slot's state while the watch is on too (2026-12-01, 🕵️): its one-click note says so. Pinned.</summary>
+    public const string WatchingState = "on, watch on";
 
     /// <summary><c>/toolbar edit</c> (2026-10-12, the user's ask, as <c>/homebar edit</c>): the <c>Toolbar</c> row's checklist. Pinned.</summary>
     public const string EditWord = "edit";

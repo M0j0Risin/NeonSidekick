@@ -33,13 +33,13 @@ public partial class ToolsMenuTests
     [InlineData(SettingsField.SqliteTools, SettingsField.SqliteDatabasesOffered)]
     [InlineData(SettingsField.PostgresTools, SettingsField.PostgresConnectionsOffered)]
     [InlineData(SettingsField.UncTools, SettingsField.UncSharesOffered)]
-    public async Task ShowSwitch_AnOfferedGroup_HasTheOfferedButton_AndComesBack(SettingsField toolSwitch, SettingsField offered)
+    public async Task SwitchPage_AnOfferedGroup_HasTheOfferedButton_AndComesBack(SettingsField toolSwitch, SettingsField offered)
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         bool was = SettingsMenu.FieldValue(toolSwitch, _settings.Current, _settings.ProfileDirectory) == "on";
         Push(Keys.Char('o'), Keys.Escape, Keys.Escape);
 
-        await menu.ShowSwitchAsync(toolSwitch, CancellationToken.None);
+        await SwitchPageAsync(settings, toolSwitch, CancellationToken.None);
 
         string row = SettingsMenu.FieldValue(offered, _settings.Current, _settings.ProfileDirectory);
         Assert.EndsWith(SettingsMenu.OfferedSuffix, row, StringComparison.Ordinal);   // "none of 0 offered"; the button takes the count alone
@@ -60,12 +60,12 @@ public partial class ToolsMenuTests
     /// error), and Esc comes back to the page; the button reads the count without the row's "offered".
     /// </summary>
     [Fact]
-    public async Task ShowSwitch_Comfy_TheOfferedButton_OpensTheWorkflowList_AndComesBack()
+    public async Task SwitchPage_Comfy_TheOfferedButton_OpensTheWorkflowList_AndComesBack()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('o'), Keys.Escape, Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.ComfyTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.ComfyTools, CancellationToken.None);
 
         string page = "\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.ComfyTools) + " │ " + SettingsMenu.OfferedTitle("none of 0") + " ") + "\n";
         int first = Output.IndexOf(page, StringComparison.Ordinal);
@@ -79,15 +79,15 @@ public partial class ToolsMenuTests
 
     /// <summary>O opens the checklist, a tick saves, ESC comes back to the page with the count lit, and no "unchanged" follows.</summary>
     [Fact]
-    public async Task ShowSwitch_Sql_TheOfferedButton_TicksAConnection_AndTheCountFollows()
+    public async Task SwitchPage_Sql_TheOfferedButton_TicksAConnection_AndTheCountFollows()
     {
         string path = NeonSidekick.Sql.SqlConfigFile.ProfilePath(_settings.ProfileDirectory);
         Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
         File.WriteAllText(path, """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" }, "prod": { "server": "y", "database": "db", "auth": "windows" } } }""");
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('o'), Keys.Char(' '), Keys.Escape, Keys.Escape);   // the button, aw ticked (Space, 2026-11-27), back to the page, out
 
-        await menu.ShowSwitchAsync(SettingsField.SqlTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.SqlTools, CancellationToken.None);
 
         Assert.Equal(["aw"], _settings.Current.SqlConnectionsOffered);
         string before = "\n" + Titled(ToolsText.Label + " › SQL tools │ ☑  offered (none of 2) ") + "\n";
@@ -102,12 +102,12 @@ public partial class ToolsMenuTests
 
     /// <summary>A switch with no offered checklist keeps the plain on/off page.</summary>
     [Fact]
-    public async Task ShowSwitch_ATool_WithoutAChecklist_HasNoOfferedButton()
+    public async Task SwitchPage_ATool_WithoutAChecklist_HasNoOfferedButton()
     {
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         Push(Keys.Char('o'), Keys.Escape);
 
-        await menu.ShowSwitchAsync(SettingsField.DockerTools, CancellationToken.None);
+        await SwitchPageAsync(settings, SettingsField.DockerTools, CancellationToken.None);
 
         Assert.DoesNotContain(SettingsMenu.OfferedButton, Output);
         pane.Dispose();

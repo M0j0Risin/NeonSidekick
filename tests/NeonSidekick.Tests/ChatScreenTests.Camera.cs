@@ -332,8 +332,8 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The Camera tool page's live and snap buttons (2026-10-05, the user's ask), from the toolbar's 📸: L opens the live window
-    /// with the page kept, L again closes it, S closes the page and the photo lands on the line.
+    /// The Camera tool page's live and snap buttons (2026-10-05, the user's ask), from the toolbar's 📸 (its landing on the Camera row since
+    /// 2026-12-01, Enter opening the page): L opens the live window with the page kept, L again closes it, S closes the pane and the photo lands on the line.
     /// </summary>
     [Fact]
     public async Task TheCameraToolPage_LiveTogglesTheWindow_SnapClosesThePane_AndSnaps()
@@ -355,8 +355,8 @@ public partial class ChatScreenTests
             return view;
         };
         StepsWhenIdle(
-            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 📸: the Camera tool page
-            input => input.Push(Keys.Char('l'), Keys.Char('l'), Keys.Char('s')),   // live on, off, then snap
+            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 📸: the Tools pane on the Camera row (its page straight until 2026-12-01)
+            input => input.Push(Keys.Enter, Keys.Char('l'), Keys.Char('l'), Keys.Char('s')),   // the page; live on, off, then snap
             input => input.Push(Keys.Escape),                                      // the photo's draft cleared
             Line("/exit"));
 
@@ -366,7 +366,7 @@ public partial class ChatScreenTests
         Assert.True(view.Disposed);
         Assert.Contains(CameraText.LiveOff, output);
         string strip = " │ " + SettingsMenu.CameraWatchButtonTitle + " · " + SettingsMenu.CameraLiveButtonTitle + " · " + SettingsMenu.CameraSnapButtonTitle + " ";
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.CameraTools) + strip) + "\n", output);
+        Assert.Contains(" › " + SettingsMenu.FieldName(SettingsField.CameraTools) + strip, output);   // under the tab's crumb since 2026-12-01
         string file = Assert.Single(CameraFiles());
         Assert.Contains(CameraText.Attached(file), output);
         Assert.Empty(_chat.Requests);
@@ -828,7 +828,8 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The toolbar's 📸 opens the Camera tool page with the watch button (2026-10-04, the user's ask): W starts /camera watch at
+    /// The toolbar's 📸 lands on the Camera row (2026-12-01; the page straight until then), whose Enter opens the page with the watch button
+    /// (2026-10-04, the user's ask): W starts /camera watch at
     /// the setting's interval, its line on the pane, and the typed /camera watch off then finds it running.
     /// </summary>
     [Fact]
@@ -840,15 +841,15 @@ public partial class ChatScreenTests
         _console.Profile.Width = 200;
         _geometry = new ScreenGeometry(() => null, () => 100);   // the toolbar at 103: 📸 at 0
         StepsWhenIdle(
-            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 📸: the Camera tool page
-            input => input.Push(Keys.Char('w'), Keys.Escape),                  // watch on, the page left
+            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 📸: the Tools pane on the Camera row
+            input => input.Push(Keys.Enter, Keys.Char('w'), Keys.Escape, Keys.Escape),   // the page; watch on, the page left, the pane closed
             Line("/camera watch off"),
             Line("/exit"));
 
         string output = await RunAsync();
 
         var saved = _settings.Current;
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.CameraTools) + " │ " + SettingsMenu.CameraWatchButtonTitle + " · " + SettingsMenu.CameraSnapButtonTitle + " ") + "\n", output);
+        Assert.Contains(" › " + SettingsMenu.FieldName(SettingsField.CameraTools) + " │ " + SettingsMenu.CameraWatchButtonTitle + " · " + SettingsMenu.CameraSnapButtonTitle + " ", output);   // under the tab's crumb since 2026-12-01
         Assert.Contains(CameraText.WatchOn(saved.CameraWatchSeconds, saved.CameraWatchThreshold, saved.CameraWatchUnprompted), output);
         Assert.Contains(CameraText.WatchOff, output);
         Assert.DoesNotContain(CameraText.WatchNotOn, output);

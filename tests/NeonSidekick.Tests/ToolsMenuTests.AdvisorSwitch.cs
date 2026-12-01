@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// An advisor's Switch to profile reached through <c>/tools advisors</c> (2026-11-22, the toolbar's 🦉 page): the switch ends the page
+/// An advisor's Switch to profile on the Advisors page (2026-11-22, the toolbar's 🦉 page; reached by Enter on its row since 2026-12-01, when <c>/tools advisors</c> landed there): the switch ends the page
 /// with <see cref="SettingsChanges.Profile"/>, and under a running reply it is refused, the reply put back after the visit.
 /// </summary>
 public partial class ToolsMenuTests
@@ -27,14 +27,14 @@ public partial class ToolsMenuTests
     }
 
     [Fact]
-    public async Task ShowSwitch_Advisors_SwitchToProfile_EndsThePage_WithProfile()
+    public async Task SwitchPage_Advisors_SwitchToProfile_EndsThePage_WithProfile()
     {
         ListOneAdvisor();
-        var (menu, pane, _) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         AdvisorsButtonThenSwitch();
         Push(Keys.Char('y'), Keys.Enter);
 
-        var changes = await menu.ShowSwitchAsync(SettingsField.Advisors, CancellationToken.None);
+        var changes = await SwitchPageAsync(settings, SettingsField.Advisors, CancellationToken.None);
 
         Assert.Equal(SettingsChanges.Profile, changes);
         Assert.Equal("architect", _settings.ProfileName);
@@ -44,14 +44,14 @@ public partial class ToolsMenuTests
 
     /// <summary>Under a running reply (the mid-turn <c>/tools advisors</c>), refused with no question; the reply the menu held is put back.</summary>
     [Fact]
-    public async Task ShowSwitch_Advisors_UnderAReply_RefusesTheSwitch_AndPutsTheReplyBack()
+    public async Task SwitchPage_Advisors_UnderAReply_RefusesTheSwitch_AndPutsTheReplyBack()
     {
         ListOneAdvisor();
-        var (menu, pane, settings) = PaneMenu();
+        var (_, pane, settings) = PaneMenu();
         AdvisorsButtonThenSwitch();
         Push(Keys.Escape, Keys.Escape);         // the list, the page
 
-        var changes = await menu.ShowSwitchAsync(SettingsField.Advisors, CancellationToken.None, ReplyRun.Held);
+        var changes = await SwitchPageAsync(settings, SettingsField.Advisors, CancellationToken.None, ReplyRun.Held);
 
         Assert.Equal(SettingsChanges.None, changes);
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
