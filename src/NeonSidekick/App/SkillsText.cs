@@ -71,8 +71,62 @@ public static class SkillsText
     /// <summary>The second tab (later on 2026-09-19, the user's ask): the reflection's rows, the Options tab's tail until then (<see cref="SettingsMenu.SkillsTabFields"/>'s second list).</summary>
     public const string ReflectionTabTitle = "Reflection";
 
-    /// <summary>The first line of every tab while the setting is off. Pinned.</summary>
-    public const string OffLine = "Agent skills is off (the Options tab of /skills): no skill is listed, no skill tool offered, and the project notes are not read.";
+    /// <summary>The Offered tab's Skills group line while the setting is off; its place <c>/tools</c> › Core › Skills since 2026-11-30, the project notes their own since. Pinned.</summary>
+    public const string OffLine = "Agent skills is off (/tools › Core › Skills): no skill is listed and no skill tool offered.";
+
+    /// <summary>Where Agent skills, Skill editor and Reflection auto-run are (2026-11-30, the Skills menu on <c>/tools</c> › Core).</summary>
+    public const string MovedPlace = "/tools › Core › Skills";
+
+    /// <summary><c>/skills</c>' Options tab's caption (2026-11-30): where the moved rows are, or that no skills reach the model.</summary>
+    public static string OptionsCaption(bool agentSkills) => agentSkills
+        ? "Agent skills, Skill editor and Reflection auto-run: " + MovedPlace
+        : "Agent skills is off (" + MovedPlace + "): no skills reach the model.";
+
+    /// <summary><c>/skills</c>' Reflection tab's caption (2026-11-30): whether reflection runs on its own, and where that's set.</summary>
+    public static string ReflectionCaption(bool autoRun) =>
+        "Reflection auto-run is " + (autoRun ? "on" : "off") + " (" + MovedPlace + "); /learn runs one any time.";
+
+    /// <summary>
+    /// The dim note after <c>Skill editor</c>'s and <c>Reflection auto-run</c>'s values on <c>/tools</c> › Core › Skills (2026-11-30, the user's pick):
+    /// who writes skills now, read from <paramref name="effective"/>: off with Agent skills or LLM offer tools; held back while private without
+    /// Private learning (<paramref name="heldBack"/>); else what the switch means. Null for any other field. Pure.
+    /// </summary>
+    public static string? WhoWritesNote(SettingsField field, Settings.AppSettingsData effective, bool heldBack)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        if (field is not (SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn))
+        {
+            return null;
+        }
+
+        if (!effective.AgentSkills)
+        {
+            return "off with Agent skills";
+        }
+
+        if (field == SettingsField.SkillEditor && !effective.LlmOfferTools)
+        {
+            return "off with LLM offer tools";
+        }
+
+        if (heldBack)
+        {
+            return "held back while private";
+        }
+
+        if (field == SettingsField.SkillEditor)
+        {
+            return SettingsMenu.IsOn(field, effective) ? "the model writes skills as it works" : "the model reads skills only";
+        }
+
+        if (!effective.ReflectionAutoLearn)
+        {
+            return "only on /learn";
+        }
+
+        return ReflectionConfirmMode.TryParse(effective.ReflectionConfirmMode, out var scope) && scope == ReflectionConfirmScope.None
+            ? "after enough tool calls; writes without asking" : "after enough tool calls; asks first";
+    }
 
     public const string NoneLine = "(no skills installed: add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
 

@@ -372,6 +372,18 @@ internal sealed partial class SettingsMenu
     internal bool ResetToDefault(SettingsField field)
     {
         var current = _settings.Current;
+        // Skill editor is a row over ToolsDisabled (2026-11-30): its default is skill_editor off that list, the other switched-off tools kept.
+        if (field == SettingsField.SkillEditor)
+        {
+            if (IsOn(field, current))
+            {
+                return Unchanged();
+            }
+
+            Apply(field, data => SetToggle(field, data, on: true));
+            return true;
+        }
+
         var properties = DefaultingProperties(field, current, _settings.ProfileDirectory);
         if (properties.Count == 0)
         {

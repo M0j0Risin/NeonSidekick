@@ -122,7 +122,7 @@ public static class HomeBarText
     public const string MonitorsNotHere = "not on this PC";
 
     /// <summary>The 🖥️ chip's click note: fixed, no DDC/CI read for a click. Pinned.</summary>
-    public const string MonitorsNote = "Monitors — right-click to switch an input or the layout";
+    public const string MonitorsNote = "Monitors — right-click for setups, inputs and the layout";
 
     /// <summary>A divider's name on the picker's bar tab (2026-10-13, the user's ask: a divider on the home bar). Pinned.</summary>
     public const string DividerName = "Divider";

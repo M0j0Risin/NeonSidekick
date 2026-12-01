@@ -55,7 +55,11 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.DockerTabTitle, ToolsText.MenuTitles[menu]);
         Assert.Equal(SettingsField.DockerTools, SettingsMenu.SectionedField(SettingsMenu.ToolsTabFields[menu], SettingsMenu.ToolsMenuSections[menu], docker.Value.Row));
         Assert.Null(ToolsText.TabAndSubOf(SettingsField.MemoryMode, windows: true));
-        Assert.Null(ToolsText.TabAndSubOf(SettingsField.AgentSkills, windows: true));
+        // Agent skills has a menu since 2026-11-30 (Core › Skills): Enter on the Offered tab's Skills heading jumps there.
+        var skills = ToolsText.TabAndSubOf(SettingsField.AgentSkills, windows: true);
+        Assert.NotNull(skills);
+        Assert.Equal(ToolsText.CoreTabTitle, ToolsText.TabTitles[skills.Value.Tab]);
+        Assert.Equal(ToolsText.SkillsMenuTitle, ToolsText.MenuTitles[ToolsText.ShownMenus(skills.Value.Tab, windows: true)[skills.Value.Sub]]);
     }
 
     [Fact]

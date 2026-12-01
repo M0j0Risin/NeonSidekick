@@ -220,7 +220,7 @@ public static class SkillInstallText
 
     public const string CancelledNotice = "(nothing installed)";
 
-    public const string SkillsOffWarning = "Agent skills is off: the model is offered no skill until it is switched on (the Options tab of /skills)";
+    public const string SkillsOffWarning = "Agent skills is off: the model is offered no skill until it is switched on (/tools › Core › Skills)";   // its place since 2026-11-30
 
     private const string ChatScreenGlyph = "🎓";
 

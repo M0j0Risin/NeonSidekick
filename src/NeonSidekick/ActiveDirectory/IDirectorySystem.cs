@@ -130,6 +130,12 @@ public static class DirectoryLimits
     /// </summary>
     public const int MaxScanFrom = 20 * RedactedScan;
 
+    /// <summary>
+    /// The most words a name search takes (2026-11-30, the name search by its start): each word is a term of four, so a pasted paragraph
+    /// can't build a giant filter.
+    /// </summary>
+    public const int MaxNameWords = 8;
+
     /// <summary>The time one search may take, on the server and on the client.</summary>
     public static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(30);
 

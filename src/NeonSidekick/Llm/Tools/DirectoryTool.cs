@@ -131,7 +131,7 @@ public sealed class AdUserTool(DirectoryAccess access, bool forceRedacted = fals
         {
           "type": "object",
           "properties": {
-            "name": { "type": "string", "description": "The account name, UPN, display name, cn or mail." },
+            "name": { "type": "string", "description": "The account name, UPN, display name, cn or mail. With no exact match, close matches by name start are listed." },
             "domain": { "type": "string", "description": "Which domain, by its ticked name or its DNS name; leave out for this PC's (or the only one)." }
           },
           "required": ["name"]
@@ -227,7 +227,7 @@ public sealed class AdMemberOfTool(DirectoryAccess access, bool forceRedacted = 
         {
           "type": "object",
           "properties": {
-            "name": { "type": "string", "description": "The account: a user's account name, UPN, display name or mail; a group's or computer's name." },
+            "name": { "type": "string", "description": "The account: a user's account name, UPN, display name or mail; a group's or computer's name. With no exact match, close matches by name start are listed." },
             "compare": { "type": "string", "description": "Another account to compare with: the groups only name is in, only this one is in, and both, each with how it is in." },
             "nested": { "type": "boolean", "description": "Every group at any depth, through the groups it is in, each with the group it comes through (default false: its direct groups and its primary group)." },
             "type": { "type": "string", "enum": ["user", "group", "computer", "service"], "description": "Which kind of account the name is, and compare's too (service is a managed service account); leave out to try users, then groups, then computers and service accounts by their exact names." },
@@ -317,6 +317,7 @@ public sealed class AdFindTool(DirectoryAccess access, bool forceRedacted = fals
     public const string FieldArgument = "field";
     public const string OuArgument = "ou";
     public const string ScanFromArgument = "scan_from";
+    public const string MatchArgument = "match";
 
     private static readonly JsonElement Schema = ToolSchema.Parse(
         """
@@ -325,12 +326,13 @@ public sealed class AdFindTool(DirectoryAccess access, bool forceRedacted = fals
           "properties": {
             "kind": { "type": "string", "enum": ["locked", "password_expiring", "disabled", "stale_users", "stale_computers", "name", "field", "os", "password_never_expires", "account_expiring", "created", "privileged", "empty_groups"] },
             "days": { "type": "integer", "description": "password_expiring: within this many days (default 14); account_expiring and created: 30; stale_users and stale_computers: not signed in for this many days (90)." },
-            "words": { "type": "string", "description": "name: text the account name, display name, cn, mail, UPN or description holds; field: text the field holds; os: text the operating system holds." },
+            "words": { "type": "string", "description": "name: words that start a first, last, display or account name (each must match; match: contains searches inside names, cn, mail, UPN and descriptions); field: text the field holds (a name field: its start); os: text the operating system holds." },
+            "match": { "type": "string", "enum": ["starts", "contains"], "description": "How words match a name or a name field: starts (default; fast, uses the directory's indexes) or contains (anywhere in the text; reads every object, slow on a large domain)." },
             "type": { "type": "string", "enum": ["user", "group", "computer", "ou", "contact", "service"], "description": "name and created: only this type (name without it searches users, groups and computers); field: the type whose field is searched (default user). service is a managed service account." },
-            "field": { "type": "string", "enum": ["department", "title", "company", "office", "description"], "description": "field: which one. A user or contact has all five; a group, computer, OU or service account only description." },
+            "field": { "type": "string", "enum": ["department", "title", "company", "office", "description", "first_name", "last_name", "initials", "middle_name"], "description": "field: which one. A user or contact has all nine; a group, computer, OU or service account only description. The four name fields match by their start: first_name and last_name use the directory's indexes; middle_name and initials read every user, which is slower on a large domain." },
             "ou": { "type": "string", "description": "Only inside this OU (every kind but privileged): a path such as Neon/Engineering, a DN, or a name." },
             "limit": { "type": "integer", "description": "The most to list, 1 to 1000 (default 50)." },
-            "scan_from": { "type": "integer", "description": "name and field on a redacted domain: go on matching descriptions from this object (an answer's next: gives it)." },
+            "scan_from": { "type": "integer", "description": "name under match: contains, and a free-text field, on a redacted domain: go on matching descriptions from this object (an answer's next: gives it)." },
             "to": { "type": "string", "description": "Save every result (up to 10,000) as a CSV: a .csv path in the working directory, or a folder there. Needs File tools; never over an existing file." },
             "domain": { "type": "string", "description": "Which domain, by its ticked name or its DNS name; leave out for this PC's (or the only one)." }
           },
@@ -340,7 +342,7 @@ public sealed class AdFindTool(DirectoryAccess access, bool forceRedacted = fals
 
     public override string Name => ToolName;
 
-    public override string Description => "Finds Active Directory objects: by name (users, groups, computers, OUs, contacts or service accounts), by a field (department, title, company, office, description) or OS; locked users, passwords and accounts about to expire, passwords that never expire, disabled users, stale users or computers, new objects, privileged accounts, empty groups; optionally inside one OU.";
+    public override string Description => "Finds Active Directory objects: by the start of a name (users, groups, computers, OUs, contacts or service accounts), by a field (department, title, company, office, description, first_name, last_name, initials, middle_name) or OS; locked users, passwords and accounts about to expire, passwords that never expire, disabled users, stale users or computers, new objects, privileged accounts, empty groups; optionally inside one OU.";
 
     public override JsonElement JsonSchema => Schema;
 
@@ -361,7 +363,8 @@ public sealed class AdFindTool(DirectoryAccess access, bool forceRedacted = fals
         // The domain's own detail, not only the tool's (2026-10-23, the admin review's R5: office on a redacted domain bound and searched for the ou
         // before it was refused); read from the catalog, no password resolved.
         bool redacted = ForceRedacted || Access.Catalog().Find(Optional(arguments, DomainArgument)).Domain is not { Config.Full: true };
-        if (DirectoryQueries.FindProblem(kind, Given(arguments, DaysArgument), words, type, field, ou, redacted) is { } problem)
+        string? match = Optional(arguments, MatchArgument)?.Trim().ToLowerInvariant();   // 2026-11-30: starts (the default) or contains
+        if (DirectoryQueries.FindProblem(kind, Given(arguments, DaysArgument), words, type, field, ou, redacted, match, Given(arguments, ScanFromArgument)) is { } problem)
         {
             return problem;
         }
@@ -374,9 +377,10 @@ public sealed class AdFindTool(DirectoryAccess access, bool forceRedacted = fals
             return error;
         }
 
-        string question = "find " + kind + (type is null ? "" : " " + type) + (field is null ? "" : " " + field) + (words is null ? "" : " " + words);
+        bool contains = match == "contains";
+        string question = "find " + kind + (type is null ? "" : " " + type) + (field is null ? "" : " " + field) + (words is null ? "" : " " + words) + (contains ? " contains" : "");
         return await AskListAsync(arguments, question, (session, source, deadline, cap, canSave) =>
-            DirectoryQueries.FindAnswer(session, source, new FindOptions(kind, days, words, limit, type, ou, field, cap, canSave, scanFrom), Access.Time.GetUtcNow(), Zone, deadline), cancellationToken).ConfigureAwait(false);
+            DirectoryQueries.FindAnswer(session, source, new FindOptions(kind, days, words, limit, type, ou, field, cap, canSave, scanFrom, contains), Access.Time.GetUtcNow(), Zone, deadline), cancellationToken).ConfigureAwait(false);
     }
 }
 

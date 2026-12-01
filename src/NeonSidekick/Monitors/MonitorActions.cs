@@ -261,6 +261,72 @@ public sealed class MonitorActions
         _ => "unknown",
     } + (showing.Basis is { } basis ? " (" + basis.ToString().ToLowerInvariant() + ")" : "");
 
+    private MonitorSetup? _undo;
+
+    /// <summary>
+    /// The monitors as they were before the last setup or <c>back</c> ran (2026-11-30, saved setups; in memory, one level), captured as a setup;
+    /// null for none. It lives here, not on the board, so the screen (its board's actions) and headless (one actions a run) both have it.
+    /// </summary>
+    public MonitorSetup? UndoRecord => Volatile.Read(ref _undo);
+
+    /// <summary>The undo record taken (cleared), or null: <c>/monitor undo</c> applies it once.</summary>
+    public MonitorSetup? TakeUndo() => Interlocked.Exchange(ref _undo, null);
+
+    /// <summary>
+    /// A setup's steps (<see cref="MonitorSetups.Steps"/>, <see cref="MonitorSetups.Back"/>) in one <see cref="MonitorCalls.Foreground"/> scope, each
+    /// through <see cref="ApplyAsync"/> (no question: the caller asked first when the plan leaves no screen); a layout step is checked again against a
+    /// fresh read and skipped when it would change nothing now (the primary after an Extend). A refused step is in the outcomes and the rest still run.
+    /// <paramref name="undo"/>, when given, becomes <see cref="UndoRecord"/> before the first step; <c>/monitor undo</c> passes none.
+    /// </summary>
+    public async Task<IReadOnlyList<MonitorOutcome>> ApplySetupAsync(MonitorSetupPlan plan, MonitorWords words, MonitorSetup? undo, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(words);
+        using var foreground = Calls.Foreground();
+        if (undo is not null)
+        {
+            Volatile.Write(ref _undo, undo);
+        }
+
+        var outcomes = new List<MonitorOutcome>();
+        foreach (var step in plan.Steps)
+        {
+            if (step.Layout is not null)
+            {
+                MonitorSnapshot now;
+                try
+                {
+                    now = await QueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (MonitorException e)
+                {
+                    outcomes.Add(MonitorOutcome.Refused(e.Message));
+                    continue;
+                }
+
+                var fresh = step.Monitor is { } chosen ? now.ByTarget(chosen.Target) : null;
+                if (step.Monitor is not null && fresh is null)
+                {
+                    outcomes.Add(MonitorOutcome.Refused(MonitorText.NoSuchTarget));
+                    continue;
+                }
+
+                if (!WouldChange(step with { Monitor = fresh ?? step.Monitor }, now))
+                {
+                    continue;
+                }
+            }
+
+            // A refusal names its monitor (a switch's own refusal is the system's sentence alone), so the one line says which step it was.
+            var outcome = await ApplyAsync(step, words, cancellationToken).ConfigureAwait(false);
+            outcomes.Add(outcome.Failed && step.Monitor is { } monitor && !outcome.Text.Contains(monitor.Label, StringComparison.Ordinal)
+                ? outcome with { Text = MonitorText.StepRefused(monitor.Label, outcome.Text) }
+                : outcome);
+        }
+
+        return outcomes;
+    }
+
     /// <summary>Applies <paramref name="change"/> (no question: the caller asked first) and says what came of it.</summary>
     public async Task<MonitorOutcome> ApplyAsync(MonitorChange change, MonitorWords words, CancellationToken cancellationToken)
     {

@@ -10885,7 +10885,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("  · Shell allowed commands", output);
         Assert.DoesNotContain("  · Shell police", output);
         // Windows' words pinned on every system, and the message built from this system's (2026-10-22: a Mac leaves out services and tasks).
-        Assert.Equal("/tools takes one of ask, shell, files, image, web, advisors, docker, eventlog, network, services, tasks, directory, obsidian, sql, oracle, mysql, sqlite, duckdb, postgres, unc, ha, comfy, camera, print, shopping, timers, clock, help, monitors, sessions, or nothing for the pane.", "/tools takes one of " + string.Join(", ", ToolsText.SwitchWordsFor(windows: true)) + ", or nothing for the pane.");
+        Assert.Equal("/tools takes one of ask, shell, files, image, web, advisors, docker, eventlog, network, services, tasks, directory, obsidian, sql, oracle, mysql, sqlite, duckdb, postgres, unc, ha, comfy, camera, print, shopping, timers, clock, help, monitors, sessions, skills, or nothing for the pane.", "/tools takes one of " + string.Join(", ", ToolsText.SwitchWordsFor(windows: true)) + ", or nothing for the pane.");
         Assert.Equal("/tools takes one of " + string.Join(", ", ToolsText.SwitchWordsHere) + ", or nothing for the pane.", ToolsText.SwitchUsageError);
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Tools, hasArgs: true));   // as /police: the rows are never refused under a reply
         Assert.Equal(SettingsField.HomeAssistantTools, ToolsText.SwitchField(" HA "));
@@ -10922,7 +10922,7 @@ public partial class ChatScreenTests : IDisposable
         (strip, off) = ChatScreen.ToolbarStripFor(ToolbarItems.Resolve(["usage", "memory"]), new AppSettingsData { MemoryMode = "off" });
         Assert.Equal("📊 💾", strip);
         Assert.Equal([1], off);
-        Assert.All(ToolsText.SwitchWords.Where(w => w is not ("shell" or "ask" or "timers" or "clock" or "help" or "sessions")), word => Assert.True(ChatScreen.ToolbarItemOff(word, new AppSettingsData())));   // every group off by default; timers on (later on 2026-10-15), the clock and help on (2026-10-18); sessions 💾's id, never a switch (2026-11-21)
+        Assert.All(ToolsText.SwitchWords.Where(w => w is not ("shell" or "ask" or "timers" or "clock" or "help" or "sessions" or "skills")), word => Assert.True(ChatScreen.ToolbarItemOff(word, new AppSettingsData())));   // every group off by default; timers on (later on 2026-10-15), the clock and help on (2026-10-18); sessions 💾's id, never a switch (2026-11-21)
         // 🙋 (2026-10-09, the user's ask): Ask user is on by default, on the slab while it is off.
         Assert.False(ChatScreen.ToolbarItemOff("ask", new AppSettingsData()));
         Assert.True(ChatScreen.ToolbarItemOff("ask", new AppSettingsData { AskUser = false }));
@@ -12902,7 +12902,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(ChatScreen.ProcessToolGlyph + " Process", ProcessMenu.Title);
         Assert.Equal(NeonSidekick.Viewer.ViewerText.StripButton, ChatScreen.ComfyViewToolGlyph);   // the upper rule's, one source
         Assert.Equal(NeonSidekick.Docker.DockerText.Glyph, ChatScreen.DockerToolGlyph);
-        Assert.All(ToolsText.SwitchWords.Where(w => w is not (ToolsText.ShoppingSwitchWord or ToolsText.TimersSwitchWord or ToolsText.ClockSwitchWord or ToolsText.HelpSwitchWord or ToolsText.MonitorsSwitchWord or ToolsText.SessionsSwitchWord)), word => Assert.Equal(ToolsText.SwitchLine(word), ChatScreen.ToolbarWord(ToolbarItems.Glyph(word))));   // 💾 opens /sessions (2026-11-21)   // shopping has no switch glyph: 🛒 opens the list (2026-10-11)
+        Assert.All(ToolsText.SwitchWords.Where(w => w is not (ToolsText.ShoppingSwitchWord or ToolsText.TimersSwitchWord or ToolsText.ClockSwitchWord or ToolsText.HelpSwitchWord or ToolsText.MonitorsSwitchWord or ToolsText.SessionsSwitchWord or ToolsText.SkillsSwitchWord)), word => Assert.Equal(ToolsText.SwitchLine(word), ChatScreen.ToolbarWord(ToolbarItems.Glyph(word))));   // 💾 opens /sessions (2026-11-21), 🎓 /skills (2026-11-30)   // shopping has no switch glyph: 🛒 opens the list (2026-10-11)
         Assert.True(ChatScreen.TogglesWindow("/log") && ChatScreen.TogglesWindow("/comfy view") && ChatScreen.TogglesWindow("/comfy thumbs"));
         Assert.False(ChatScreen.TogglesWindow("/tools web") || ChatScreen.TogglesWindow("/log file") || ChatScreen.TogglesWindow(null));
         Assert.Null(ChatScreen.ToolbarWord("📂"));
@@ -23159,8 +23159,9 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task Turn_AgentSkillsOff_OffersNoSkillTool_NoCatalog_NoNotes()
+    public async Task Turn_AgentSkillsOff_OffersNoSkillTool_NoCatalog_KeepsTheNotes()
     {
+        // The project notes follow Project file alone since 2026-11-30 (the user's ask): Agent skills off drops only the skills.
         _settings.Update(d => { d.TtsOutput = false; d.AgentSkills = false; });
         PutSkill(ProfileSkills, "haiku");
         string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
@@ -23173,7 +23174,27 @@ public partial class ChatScreenTests : IDisposable
         await RunAsync();
 
         Assert.Equal((string[])[.. StandingAndFileTools, SessionManagerTool.ToolName], _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray());
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, project: new ProjectNotes("NEON.md", "Project notes.")), _chat.Requests[0][0].Text);
+    }
+
+    /// <summary>Agent skills and Project file both off (2026-11-30): neither the notes nor the skills reach the model.</summary>
+    [Fact]
+    public async Task Turn_AgentSkillsOff_ProjectFileOff_NoNotes()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.AgentSkills = false; d.ProjectFile = false; });
+        PutSkill(ProfileSkills, "haiku");
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        File.WriteAllText(Path.Combine(files, "NEON.md"), "Project notes.");
+        _chat.EnqueueText("Hi.");
+        PushLine("hi");
+        PushLine("/exit");
+
+        await RunAsync();
+
         Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true), _chat.Requests[0][0].Text);
+        Assert.DoesNotContain("Project notes.", _chat.Requests[0][0].Text);
+        _settings.Update(d => d.ProjectFile = true);
     }
 
     [Fact]
@@ -23304,8 +23325,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
-        Assert.Contains("  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
+        Assert.Contains("  · Reflection\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23325,8 +23346,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Input.PushKey(Keys.Tab);   // Options (the settings rows, 2026-09-19; last since 2026-09-22)
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(Keys.Down);
-        _console.Input.PushKey(Keys.Down);
-        _console.Input.PushKey(Keys.Down);    // Project file (its own Project tab until 2026-10-01; third since Global skills, 2026-10-13; fourth since Project skills, 2026-11-23)
+        _console.Input.PushKey(Keys.Down);    // Project file (its own Project tab until 2026-10-01; third since Global skills, 2026-10-13; fourth since Project skills, 2026-11-23; third again since Agent skills went to Core › Skills, 2026-11-30)
         _console.Input.PushKey(Keys.Enter);   // its page
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(Keys.Enter);   // off
@@ -23338,8 +23358,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SkillsText.Label + " │ Offered · Reflection · Options ", output);
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
-        Assert.Contains("\n▸ Reflection auto-run               off\n  Reflection tool-call threshold    4 tool calls\n", output);   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
-        Assert.Contains("\n▸ Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  Project file                      on\n", output);   // the Options tab, the rows padded to its own column
+        Assert.Contains("\n" + SkillsText.ReflectionCaption(autoRun: false) + "\n", output);   // Reflection auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
+        Assert.Contains("\n▸ Reflection tool-call threshold    4 tool calls\n", output);   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.Contains("\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n", output);   // Agent skills on Core › Skills since 2026-11-30
+        Assert.Contains("\n  Project file                      on\n", output);   // under its Project notes heading   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
         Assert.Matches(@"\n▸ haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n", output);
         Assert.Contains("\n" + SkillsMenu.LoadedKeys, output);   // the trailer follows on the hint row
@@ -23413,7 +23435,7 @@ public partial class ChatScreenTests : IDisposable
     public void TheLearnRefusals_ArePinned()
     {
         // /skill <name>'s until later on 2026-09-18; /learn's still.
-        Assert.Equal("Agent skills is off (the Options tab of /skills).", ChatScreen.SkillsOffError);
+        Assert.Equal("Agent skills is off (/tools › Core › Skills).", ChatScreen.SkillsOffError);   // its place since 2026-11-30
         Assert.Equal("LLM offer tools is off (/settings › Servers › Common): a skill rides a tool result, so none can be loaded.", ChatScreen.SkillsNeedToolsError);
     }
 
@@ -23603,6 +23625,42 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(3, _chat.Requests.Count);
         Assert.Equal(SkillLearner.Request(null), _chat.Requests[1][^1].Text);
         Assert.Equal("draft", _chat.Requests[2].Last(m => m.Role == ChatRole.User).Text);
+    }
+
+    /// <summary>
+    /// Skill editor off (2026-11-30, its row on /tools › Core › Skills) takes <c>skill_editor</c> from the turns only: <c>/learn</c>'s
+    /// reflection has its own and still writes, as the row's note says.
+    /// </summary>
+    [Fact]
+    public async Task Learn_WithSkillEditorOff_StillWrites()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ToolsDisabled = [SkillEditorTool.ToolName]; });
+        _chat.EnqueueText("Hello.");
+        _chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, CreateSkillArgs("greeting")));
+        var input = Scripted();
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0: step++; PushLine(input, "hi"); break;
+                case 1: step++; PushLine(input, "/learn keep the greeting"); break;
+                case 2:
+                    if (_session.Learning is { IsCompleted: true } && Output.Contains("(🧠 learned: created skill 'greeting'", StringComparison.Ordinal))
+                    {
+                        step++;
+                        PushLine(input, "/exit");
+                    }
+
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(SkillEditorTool.ToolName, _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name));   // the turn: not offered
+        Assert.Contains("  · (🧠 learned: created skill 'greeting' (profile, ", output);
+        Assert.True(File.Exists(Path.Combine(ProfileSkills, "greeting", SkillCatalog.FileName)));
     }
 
     [Fact]
@@ -26816,7 +26874,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("settings: neon → gonzo", ChatScreen.ProfileCopyNote(ChatScreen.ProfileSettingsSubject, "neon", "gonzo"));   // 2026-10-10
         Assert.Equal("settings: neon ← larry", ChatScreen.ProfilePullNote(ChatScreen.ProfileSettingsSubject, "larry", "neon"));   // 2026-10-16: a pull reads into the loaded profile
         Assert.Equal(
-            ["API keys", "server settings", "Home Assistant settings", "toolbar setup", "performance bar setup", "Status bar setup", "bar order", "allowed commands", "message history", "memory", "prompts", "MCP servers", "saved links", "saved videos", "MIDI bindings", "monitor input settings", "skills", "custom commands", "forbidden strings", "persona.md", "operata.md", "vocalia.md", "user avatar", "model avatar"],
+            ["API keys", "server settings", "Home Assistant settings", "toolbar setup", "performance bar setup", "Status bar setup", "bar order", "allowed commands", "message history", "memory", "prompts", "MCP servers", "saved links", "saved videos", "MIDI bindings", "monitor settings and setups", "skills", "custom commands", "forbidden strings", "persona.md", "operata.md", "vocalia.md", "user avatar", "model avatar"],
             ChatScreen.ProfileSectionWords.Select(item => ChatScreen.ProfileSectionSubject(item.Section)));
         Assert.Equal("delete it", ChatScreen.ProfileDeleteNote);
         Assert.Equal("rename it", ChatScreen.ProfileRenameNote);

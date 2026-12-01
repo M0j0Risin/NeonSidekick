@@ -147,7 +147,7 @@ The LLM connection and every kind of server it can use.
 | LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
 | LLM turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
 | LLM context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
-| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live, marked `~`) or `last-known` (the last finished request's). | `last-known` |
+| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live, marked `~`) or `last-known` (the last finished request's). | `estimate` |
 | LLM max turns | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
 | LLM auto compact (%) | How full the context may get before the next message compacts it (1–100; 0 is off). It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
 | LLM compact mode | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
@@ -407,13 +407,13 @@ The bars under the input line, under **Bars**, and their order, under **Order**.
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
 | Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; Model and Working directory pinned right |
 | Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell allowed commands, Shell police, Shell, Files, Web, Advisors, path (19 of 50), with five dividers |
-| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, `led` |
+| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
 
 ## Skills settings (`/skills`)
 
-Skills are folders of instructions the model can load ([Skills](TOOLS.md#skills)).
+Skills are folders of instructions the model can load ([Skills](TOOLS.md#skills)). *Agent skills*, *Skill editor* and *Reflection auto-run* are on [`/tools` › Core › Skills](#skills).
 
 ### Offered
 
@@ -429,7 +429,6 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Reflection auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
 | Reflection tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
 | Reflection cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
 | Reflection cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
@@ -447,11 +446,10 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 | Setting | What it does | Default |
 |---|---|---|
-| Agent skills | Lists the skills in the prompt and offers `load_skill` and `skill_editor`. Off also turns off *Project file*. | on |
 | Global skills | Reads the home folder's `skills` folder, shared by every profile. Off, this profile sees and writes only its own; `/skills add --global` is refused. | on |
 | External skills (.agents\skills) | Also reads `%USERPROFILE%\.agents\skills` (`~/.agents/skills` on a Mac), read-only. | off |
 | Project skills | Reads a repo's own `.agents/skills` and `.claude/skills` folders once you trust them ([Project skills and trust](#project-skills-and-trust)). Off, none are read; saved trust is kept. Needs *Agent skills*. | on |
-| Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Needs *Agent skills*. | on |
+| Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Works whatever *Agent skills* says. | on |
 | Skill compact mode | `protected` keeps a loaded skill's instructions through a prune; `unprotected` prunes them like any tool result. | `protected` |
 | #-mention enabled | `#` and part of a name lists the skills; a pick writes `#name`. | on |
 ### Installing skills
@@ -608,6 +606,16 @@ The tools most profiles use, and the pane's own options.
 | Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
 | Timer command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
 | Timer loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. | loop-wait |
+
+#### Skills
+
+Who writes skills. The rest of reflection, installing and trust is on [`/skills`](#skills-settings-skills).
+
+| Setting | What it does | Default |
+|---|---|---|
+| Agent skills | Lists the skills in the prompt and offers `load_skill` and `skill_editor`. Off, no skill reaches the model. `/tools skills` opens its on/off page. | on |
+| Skill editor | Lets the model create and update skills during a turn; off, it only reads them. Reflection and `/learn` still write. | on |
+| Reflection auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/project-init`) never feed one. | on |
 
 #### Sessions
 
@@ -936,9 +944,10 @@ Windows only.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Monitor tools | Offers the [monitor tools](TOOLS.md#monitors) (`monitor_list`, `monitor_input`, `monitor_layout`); changes ask first, and only with the pane. `/monitor` works either way. | off |
+| Monitor tools | Offers the [monitor tools](TOOLS.md#monitors) (`monitor_list`, `monitor_input`, `monitor_layout`, `monitor_setup`); changes ask first, and only with the pane. `/monitor` works either way. | off |
+| Profile monitor setup | The saved monitor setup applied when this profile loads, at start or on a switch; `none` leaves the monitors alone. Works whatever *Monitor tools* says. | none |
 
-Each monitor's input names, hidden inputs and *This PC's input* are set per profile on the [monitors pane](INTERFACE.md#the-monitors-pane) (*Input names…*, *This PC's input…*); a plain `/profile reset` keeps them.
+Each monitor's input names, hidden inputs, *This PC's input* and the saved setups are set per profile on the [monitors pane](INTERFACE.md#the-monitors-pane); a plain `/profile reset` keeps them, and `/settings import` drops the PC's input picks and the setups.
 
 #### Print
 

@@ -67,7 +67,7 @@ public static class CheckpointTools
         "service_control", "service_start_type", "task_control",
         "youtube_play", "youtube_control", "youtube_save", "play_video", "video_control",
         "shopping_add", "shopping_check", "shopping_remove", "shopping_clear", "shopping_place", "shopping_layout",
-        "monitor_input", "monitor_layout",
+        "monitor_input", "monitor_layout", "monitor_setup",
     };
 
     /// <summary>The untracked kinds among <paramref name="tools"/> (an MCP tool's <c>__</c> name counts as <see cref="UntrackedKind.Mcp"/>), each once, in enum order.</summary>

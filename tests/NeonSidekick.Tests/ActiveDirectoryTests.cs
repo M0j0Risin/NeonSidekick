@@ -181,8 +181,9 @@ public sealed partial class ActiveDirectoryTests
     public void Command_TheCardsTitleAndTheAskDraft_InPlainWords()
     {
         string Words(string args) => DirectoryCommand.Describe(DirectoryCommand.Parse(args).Args!);
-        Assert.Equal("the accounts whose names hold \"carol\"", Words("find name carol"));
-        Assert.Equal("the accounts whose names hold \"carol\"", Words("carol"));
+        Assert.Equal("the accounts whose names start with \"carol\"", Words("find name carol"));
+        Assert.Equal("the accounts whose names start with \"carol\"", Words("carol"));
+        Assert.Equal("the accounts whose names hold \"carol\"", Words("carol match:contains"));
         Assert.Equal("the users not signed in for 30 days", Words("find stale_users 30"));
         Assert.Equal("the group Staff and its nested members", Words("group Staff nested"));
         Assert.Equal("Look up the user carol in Active Directory, domain lab (lab.neon.test), and explain what you find", DirectoryCommand.AskDraft("the user carol", "lab", "lab.neon.test"));

@@ -36,7 +36,55 @@ public sealed partial class SidekickApp
             if (line.Verb == MonitorVerb.List)
             {
                 var all = await actions.ReadAllAsync(cancellationToken).ConfigureAwait(false);
-                return (MonitorText.ListLines(all, MonitorsMenu.WordsFor(effective, all.Topology)), false);
+                var listWords = MonitorsMenu.WordsFor(effective, all.Topology);
+                return ([.. MonitorText.ListLines(all, listWords), .. MonitorSetups.Table(effective.MonitorSetups, all, listWords, effective.MonitorProfileSetup, MonitorSetupRun.PlainWidth)], false);
+            }
+
+            // The saved setups (2026-11-30): as the screen runs them, asking nothing (headless never does); undo uses this run's one actions' record.
+            if (line.Verb is MonitorVerb.Rename or MonitorVerb.Delete or MonitorVerb.Profile)
+            {
+                var edit = line.Verb switch
+                {
+                    MonitorVerb.Rename => MonitorSetupRun.Rename(line.Setup!, line.NewName!, effective),
+                    MonitorVerb.Delete => MonitorSetupRun.Delete(line.Setup!, effective),
+                    _ => MonitorSetupRun.Profile(line.Setup, effective),
+                };
+                if (edit.Apply is { } apply)
+                {
+                    update(apply);
+                }
+
+                return ([edit.Line], edit.Failed);
+            }
+
+            if (line.Verb is MonitorVerb.Use or MonitorVerb.Back or MonitorVerb.Save or MonitorVerb.Undo)
+            {
+                var read = await actions.ReadAllAsync(cancellationToken).ConfigureAwait(false);
+                var setupWords = MonitorsMenu.WordsFor(effective, read.Topology);
+                if (line.Verb == MonitorVerb.Save)
+                {
+                    var saved = MonitorSetupRun.Save(line.Setup!, effective, read, setupWords);
+                    if (saved.Apply is { } apply)
+                    {
+                        update(apply);
+                    }
+
+                    return ([saved.Line], saved.Failed);
+                }
+
+                if (line.Verb == MonitorVerb.Use && line.Setup is null)
+                {
+                    return (MonitorSetups.Table(effective.MonitorSetups, read, setupWords, effective.MonitorProfileSetup, MonitorSetupRun.PlainWidth), false);
+                }
+
+                var (name, plan, back, refusal) = MonitorSetupRun.PlanFor(line, effective, actions, read, setupWords);
+                if (plan is null)
+                {
+                    return ([refusal!], true);
+                }
+
+                var (said, failed, _) = await MonitorSetupRun.RunAsync(actions, name, plan, read, setupWords, recordUndo: line.Verb != MonitorVerb.Undo, back, null, cancellationToken).ConfigureAwait(false);
+                return ([said], failed);
             }
 
             var snapshot = await actions.QueryAsync(cancellationToken).ConfigureAwait(false);

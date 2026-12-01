@@ -6,7 +6,7 @@ namespace NeonSidekick.Monitors;
 /// The monitors' words (2026-10-23, the monitors plan): the system's refusals, the outcomes, the pane's notes and rows, <c>/monitor</c>'s
 /// usage and the tools' results. American spelling; hints in the house's <c>key = what</c> form and within a 120-column window's Hints bar.
 /// </summary>
-public static class MonitorText
+public static partial class MonitorText
 {
     /// <summary>The 🖥️ the pane's title, the home bar item and the picker lead with.</summary>
     public const string Glyph = "🖥️";
@@ -144,7 +144,8 @@ public static class MonitorText
 
     // ----- /monitor -----
 
-    public const string Usage = "/monitor takes nothing (the pane), list, extend, duplicate, or a monitor's number or name, then input <input>, pc <input>|now|auto, only or primary; quote a name with spaces.";
+    // The setup verbs since 2026-11-30: each form named bare (its arguments are in /help), so the line still fits a transcript row.
+    public const string Usage = "/monitor takes nothing (the pane), list, extend, duplicate, use, back, save, rename, delete, undo, profile, or a monitor's number or name, then input, pc, only or primary.";
 
     public static string NoSuchMonitor(string typed, IReadOnlyList<int> numbers) =>
         "There is no monitor " + typed + (numbers.Count == 0 ? "." : "; the numbers are " + string.Join(", ", numbers.Select(n => n.ToString(CultureInfo.InvariantCulture))) + ".");
@@ -172,6 +173,14 @@ public static class MonitorText
         MonitorCommand.PcWord => "set which of its inputs is this PC's",
         MonitorCommand.NowWord => "this PC's input is the one it shows now",
         MonitorCommand.AutoWord => "no pick: guess from the cable",
+        MonitorCommand.UseWord => "apply a saved setup; alone, list them",
+        MonitorCommand.BackWord => "switch every monitor back to this PC",
+        MonitorCommand.SaveWord => "save the monitors as they are as a setup",
+        MonitorCommand.RenameWord => "rename a saved setup",
+        MonitorCommand.DeleteWord => "delete a saved setup",
+        MonitorCommand.UndoWord => "put the monitors back as before the last setup",
+        MonitorCommand.ProfileWord => "the setup applied when this profile loads",
+        MonitorCommand.NoneWord => "leave the monitors as they are",
         _ => "",
     };
 

@@ -52,6 +52,7 @@ public class ConsistencyPassTests
         PlanText.ApprovalKeys, RalphText.CheckpointKeys, RalphText.ByHandKeys, RalphText.Hint,   // the approval pane with its Ralph row, the loop's checkpoint and its hint (later on 2026-10-18)
         NeonSidekick.Monitors.MonitorText.Keys, NeonSidekick.Monitors.MonitorText.NamesKeys, NeonSidekick.Monitors.MonitorText.EditKeys,   // the monitors pane (2026-10-23)
         NeonSidekick.Monitors.MonitorText.PcKeys,   // its This PC's input… list (later on 2026-10-23)
+        NeonSidekick.Monitors.MonitorText.SetupsKeys, NeonSidekick.Monitors.MonitorText.SetupEditKeys,   // its Setups tab and a setup's edit page (2026-11-30)
         SettingsMenu.WizardSchemaKeys,   // the Oracle and PostgreSQL wizards' Schemas page, with its move keys (2026-11-15)
         SettingsMenu.AdvisorListKeys, SettingsMenu.AdvisorTemplateKeys,   // the advisor list and its template pages (2026-11-22)
         SettingsMenu.AdvisorListCloseKeys,   // the advisor list under /advisor list (2026-11-23)
@@ -69,6 +70,7 @@ public class ConsistencyPassTests
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
         InfoPane.StopsHint(UsageText.BenchSessionStopKeysWithDeleteAll),   // a biggest session's stop (2026-11-29)
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
+        PrivateText.PicturesHint, PrivateText.EndHint, PrivateText.ClearHint,   // the private pictures question and the end's and /clear's three rows (2026-11-30)
         NeonSidekick.ProjectInit.ProjectInitText.QuestionKeys, NeonSidekick.ProjectInit.ProjectInitText.NotesKeys, NeonSidekick.ProjectInit.ProjectInitText.FeedbackKeys,   // /project-init's questions, Write pane and Revise slot (2026-11-23)
         .. new[] { SettingsField.FileTools, SettingsField.ImageTools, SettingsField.PrintTools, SettingsField.ScreenTools, SettingsField.ObsidianTools, SettingsField.YouTubeTools }
             .Select(field => SettingsMenu.SettingButtonKeys(SettingsMenu.SettingButtonsFor(field)!)),   // the setting buttons' pages (2026-10-09)

@@ -292,6 +292,9 @@ public sealed class FakeDirectorySystem : IDirectorySystem
 
     public List<string> Filters { get; } = [];
 
+    /// <summary>The attributes each search asked for, beside <see cref="Filters"/> (2026-11-30: a name search reads no memberOf).</summary>
+    public List<IReadOnlyList<string>> AttributeLists { get; } = [];
+
     /// <summary>Each search's time limit, in order (null: the default).</summary>
     public List<TimeSpan?> TimeLimits { get; } = [];
 
@@ -385,6 +388,7 @@ public sealed class FakeDirectorySystem : IDirectorySystem
         {
             owner.OnSearch?.Invoke(filter);
             owner.Filters.Add(filter);
+            owner.AttributeLists.Add(attributes);
             owner.TimeLimits.Add(timeLimit);
             if (owner.TimesOut?.Invoke(filter) == true)
             {
@@ -589,6 +593,13 @@ public sealed class FakeDirectorySystem : IDirectorySystem
             {
                 string inner = Unescape(value[1..^1]);
                 return values.Any(v => System.Text.Encoding.UTF8.GetString(v).Contains(inner, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (value.EndsWith('*') && value.Length > 1)
+            {
+                // An initial substring (2026-11-30, the name search by its start): w*, an escaped * being \2a.
+                string start = Unescape(value[..^1]);
+                return values.Any(v => System.Text.Encoding.UTF8.GetString(v).StartsWith(start, StringComparison.OrdinalIgnoreCase));
             }
 
             string wanted = Unescape(value);

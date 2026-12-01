@@ -163,7 +163,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Files.MentionFolderMode.Names"/>: what applying a folder from the line's @-mention list does (<see cref="Settings.AppSettingsData.FileMentionFolderMode"/>). The Files tab's last row (2026-09-17; General's row under Image thumbnail size before); no reconnect (read at each idle read).</summary>
     FileMentionFolderMode,
 
-    /// <summary>A toggle: whether the model gets the skills, the two skill tools and the working directory's <c>NEON.md</c> / <c>AGENTS.md</c> / <c>CLAUDE.md</c> (<see cref="Settings.AppSettingsData.AgentSkills"/>). The Options tab of <c>/skills</c>' first row (2026-09-16); no reconnect (read at each turn).</summary>
+    /// <summary>A toggle: whether the model gets the skills and the two skill tools (<see cref="Settings.AppSettingsData.AgentSkills"/>); the project notes follow <see cref="ProjectFile"/> alone since 2026-11-30. The Options tab of <c>/skills</c>' first row (2026-09-16) until 2026-11-30, <c>/tools</c> › Core › Skills' since (the user's pick); no reconnect (read at each turn).</summary>
     AgentSkills,
 
     /// <summary>A toggle: whether <c>%USERPROFILE%\.agents\skills</c> is scanned too (<see cref="Settings.AppSettingsData.ExternalSkills"/>), read only while <see cref="AgentSkills"/> is on. The Options tab of <c>/skills</c>' second row (2026-09-16); no reconnect.</summary>
@@ -1382,9 +1382,22 @@ public enum SettingsField
     /// <summary>
     /// A picker over <see cref="Timers.TimerLoopPriority.Names"/>: whether a timer's prompt waits for a run or pauses it
     /// (<see cref="Settings.AppSettingsData.TimerLoopPriority"/>, 2026-11-29, the user's pick). After <see cref="TimerCommandPriority"/>; no
-    /// reconnect. Last in the enum, as every newcomer.
+    /// reconnect.
     /// </summary>
     TimerLoopPriority,
+
+    /// <summary>
+    /// A picker over the saved monitor setups (<see cref="Settings.AppSettingsData.MonitorProfileSetup"/>, 2026-11-30, saved setups): the one applied
+    /// when this profile loads, <c>none</c> first. On <c>/tools</c> › Devices › Monitors under its own heading.
+    /// </summary>
+    MonitorProfileSetup,
+
+    /// <summary>
+    /// A toggle over <see cref="Settings.AppSettingsData.ToolsDisabled"/> (2026-11-30, the user's pick: who writes skills, all on one menu): on while
+    /// <c>skill_editor</c> isn't switched off there, the same switch as its Space on the Offered tab; no property of its own. <c>/tools</c> › Core › Skills,
+    /// under <see cref="AgentSkills"/>. Reflection and <c>/learn</c> write through their own editor whatever it says. Last in the enum, as every newcomer.
+    /// </summary>
+    SkillEditor,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1946,6 +1959,9 @@ internal sealed partial class SettingsMenu
     ];
 
     /// <summary>
+    /// Since 2026-11-30 (the user's pick: who writes skills, all on <c>/tools</c> › Core › Skills) the Options tab starts at <see cref="SettingsField.GlobalSkills"/>
+    /// and the Reflection tab at <see cref="SettingsField.ReflectionMinToolCalls"/>: <see cref="SettingsField.AgentSkills"/> and
+    /// <see cref="SettingsField.ReflectionAutoLearn"/> moved to <see cref="ToolsTabFields"/>' Skills menu.
     /// The rows of <c>/skills</c>' Options tab (2026-09-19, moved off <c>/settings</c> — its Skills tab, third since 2026-09-18, last from
     /// 2026-09-16 until then — the user's call, right after the Ask, Files and Web move), two lists since later on 2026-09-19 (the user's
     /// ask), indexed by <c>SkillsMenu</c>'s tab one down: the Options tab — the skills switch, the external-folder and project-file switches
@@ -1959,9 +1975,9 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> SkillsTabFields =
     [
-        [SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
+        [SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
         // Regrouped 2026-11-28 (Item #13 of the /usage cleanup, the user's pick): when it runs, what it reads, its effort, what it may change.
-        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
+        [SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
     ];
 
     /// <summary>
@@ -2025,14 +2041,18 @@ internal sealed partial class SettingsMenu
         // The standing groups' own switches (2026-10-18, the user's asks): Clock on Core after Shell, Help on Core after Ask.
         [SettingsField.ClockTools],
         [SettingsField.HelpTools],
-        // The monitors (2026-10-23, the monitors plan): on Home after Shopping, Windows only (ToolsText.WindowsOnlyMenus).
-        [SettingsField.MonitorTools],
+        // The monitors (2026-10-23, the monitors plan): on Home after Shopping, Windows only (ToolsText.WindowsOnlyMenus); the profile's saved setup
+        // under it since 2026-11-30.
+        [SettingsField.MonitorTools, SettingsField.MonitorProfileSetup],
         // DuckDB (2026-10-25, the DuckDB plan): on Databases after SQLite, SQLite's rows over duckdb.json.
         [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
         // Video (2026-11-12, the video-files plan): on Files after Image, the video tools' switch and where a file plays.
         [SettingsField.VideoTools, SettingsField.VideoFilesPlayIn],
         // Sessions (2026-11-21, the user's ask): on Core between Timers and Ask, the switch and the search cap off /settings' Sessions tab.
         [SettingsField.SessionTool, SettingsField.SessionSearchMaxResults],
+        // Skills (2026-11-30, the user's pick: who writes skills, all here): on Core between Timers and Sessions, Agent skills off /skills' Options tab,
+        // the Skill editor switch (skill_editor in ToolsDisabled) and Reflection auto-run off its Reflection tab.
+        [SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.ReflectionAutoLearn],
     ];
 
     /// <summary>
@@ -2175,6 +2195,12 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The effective settings (saved plus this launch's overrides), set by the screen; the saved ones when unset. What the embedded rows resolve the backend under.</summary>
     public Func<AppSettingsData>? Effective { get; set; }
+
+    /// <summary>
+    /// Whether a private conversation holds the model's learning back now (2026-11-30): private without <c>Private learning</c>, so <c>skill_editor</c>
+    /// is withheld and automatic reflection skips. The Skills menu's notes say so; null (the tests) is never.
+    /// </summary>
+    public Func<bool>? HoldsLearningBack { get; set; }
 
     /// <summary>
     /// The screen's shell allow list (2026-11-23, the user's ask), set by the screen: the allowed-commands list shows its session-only
@@ -2485,7 +2511,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
-            or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn
+            or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
             or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
@@ -2804,6 +2830,8 @@ internal sealed partial class SettingsMenu
         SettingsField.TimerTone => "Timer tone",
         SettingsField.TimerCommandPriority => "Timer command priority",
         SettingsField.TimerLoopPriority => "Timer loop priority",
+        SettingsField.MonitorProfileSetup => "Profile monitor setup",
+        SettingsField.SkillEditor => "Skill editor",
         SettingsField.FileDeletesToRecycleBin => "File deletes to " + Files.FileText.RecycleBinName,
         SettingsField.FileCheckpoints => "File checkpoints",
         SettingsField.FileCheckpointKeepDays => "File checkpoints keep (days)",
@@ -3240,6 +3268,9 @@ internal sealed partial class SettingsMenu
             SettingsField.TimerTone => Timers.TimerTones.Normalize(data.TimerTone),
             SettingsField.TimerCommandPriority => Timers.TimerCommandPriority.Normalize(data.TimerCommandPriority),
             SettingsField.TimerLoopPriority => Timers.TimerLoopPriority.Normalize(data.TimerLoopPriority),
+            // The setup's name, or none; never the setups list (a value that moved with it would mark none changed, and R would wipe the setups).
+            SettingsField.MonitorProfileSetup => string.IsNullOrWhiteSpace(data.MonitorProfileSetup) ? Monitors.MonitorCommand.NoneWord : data.MonitorProfileSetup.Trim(),
+            SettingsField.SkillEditor => OnOff(IsOn(SettingsField.SkillEditor, data)),
             SettingsField.FileDeletesToRecycleBin => OnOff(data.FileDeletesToRecycleBin),
             SettingsField.FileCheckpoints => OnOff(data.FileCheckpoints),
             SettingsField.FileCheckpointKeepDays => Days(data.FileCheckpointKeepDays),
@@ -4983,6 +5014,18 @@ internal sealed partial class SettingsMenu
         return new MenuTab(title, rows) { Headings = headings, SpaceToggles = true, Badge = badge };
     }
 
+    /// <summary>
+    /// A dim note after a row's value on the pane (2026-11-30), never part of <see cref="FieldValue"/>, so <see cref="IsChanged"/> and R never read it:
+    /// <c>Profile monitor setup</c> with nothing saved says where a setup is made; <c>Skill editor</c> and <c>Reflection auto-run</c> say who writes
+    /// skills now (<see cref="SkillsText.WhoWritesNote"/>). Null for none.
+    /// </summary>
+    private string? LiveNote(SettingsField field, AppSettingsData saved) => field switch
+    {
+        SettingsField.MonitorProfileSetup when (Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups) is not { Count: > 0 } => Monitors.MonitorText.SaveOneNote,
+        SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn => SkillsText.WhoWritesNote(field, Effective?.Invoke() ?? saved, HoldsLearningBack?.Invoke() == true),
+        _ => null,
+    };
+
     /// <summary>A row as a plain line, for a console without the pane: <c>Web browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
         FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null));
@@ -4996,7 +5039,8 @@ internal sealed partial class SettingsMenu
     {
         if (EmbeddedValue(field, saved) is not { } embedded)
         {
-            return FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
+            string label = FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
+            return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + Markup.Escape(note)) : label;
         }
 
         string row = Markup.Escape((name ?? FieldName(field)).PadRight(width)) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(embedded));
@@ -6195,6 +6239,11 @@ internal sealed partial class SettingsMenu
         if (field is SettingsField.TimerCommandPriority or SettingsField.TimerLoopPriority)
         {
             return await PickTimerPriorityAsync(field, saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.MonitorProfileSetup)
+        {
+            return await PickMonitorProfileSetupAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.YouTubeVoice)
@@ -8060,6 +8109,45 @@ internal sealed partial class SettingsMenu
     /// Windows default marked), the saved one under the cursor; a saved printer no longer installed stays as a row of its own, so
     /// the picker never drops it silently.
     /// </summary>
+    /// <summary>
+    /// <c>Profile monitor setup</c>'s picker (2026-11-30, saved setups): <c>none</c> first, then each saved setup with its layout as the note; a saved
+    /// value no longer saved keeps its own row; with nothing saved, a dim line saying where one is made. Nothing on the monitors changes here.
+    /// </summary>
+    private async Task<bool> PickMonitorProfileSetupAsync(AppSettingsData saved, CancellationToken cancellationToken)
+    {
+        var setups = Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups ?? [];
+        var names = new List<string?> { null };
+        names.AddRange(setups.Select(s => s.Name));
+        string? current = string.IsNullOrWhiteSpace(saved.MonitorProfileSetup) ? null : saved.MonitorProfileSetup.Trim();
+        if (current is not null && !names.Contains(current, StringComparer.OrdinalIgnoreCase))
+        {
+            names.Add(current);
+        }
+
+        var rows = names.Select(n => n is null
+            ? Markup.Escape(Monitors.MonitorCommand.NoneWord) + Theme.DimMarkup("  " + Markup.Escape(Monitors.MonitorText.ProfileNoneNote))
+            : Markup.Escape(n) + Theme.DimMarkup("  " + Markup.Escape(setups.FirstOrDefault(s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase)) is { } setup
+                ? Monitors.MonitorSetups.LayoutCell(setup, Monitors.MonitorSnapshot.Empty) : Monitors.MonitorText.NotSavedNote))).ToList();
+        var headings = new HashSet<int>();
+        if (setups.Count == 0)
+        {
+            headings.Add(rows.Count);
+            rows.Add(Theme.DimMarkup(Markup.Escape(Monitors.MonitorText.NoSetupsForProfile)));
+        }
+
+        var page = new MenuPage(Crumb(FieldName(SettingsField.MonitorProfileSetup)), rows, PickKeys) { Headings = headings.Count > 0 ? headings : null };
+        int at = Math.Max(0, names.FindIndex(n => string.Equals(n, current, StringComparison.OrdinalIgnoreCase)));
+        int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
+        if (picked is not { } index || index >= names.Count)
+        {
+            return Unchanged();
+        }
+
+        string? chosen = names[index];
+        Apply(SettingsField.MonitorProfileSetup, d => d.MonitorProfileSetup = chosen);
+        return true;
+    }
+
     private async Task<bool> PickDefaultPrinterAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var printers = _printers();
@@ -8952,6 +9040,7 @@ internal sealed partial class SettingsMenu
             SettingsField.PrivateAtStart => data.PrivateAtStart,
             SettingsField.PrivateLearning => data.PrivateLearning,
             SettingsField.SessionTool => data.SessionTool,
+            SettingsField.SkillEditor => data.ToolsDisabled?.Contains(Llm.Tools.SkillEditorTool.ToolName, StringComparer.Ordinal) != true,   // 2026-11-30
             SettingsField.ShellPolice => data.ShellPolice,
             SettingsField.ShellPreferNative => data.ShellPreferNative,
             _ => false,
@@ -9107,6 +9196,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.PrivateAtStart: data.PrivateAtStart = on; break;
             case SettingsField.PrivateLearning: data.PrivateLearning = on; break;
             case SettingsField.SessionTool: data.SessionTool = on; break;
+            case SettingsField.SkillEditor: data.ToolsDisabled = ToolsText.SetOff(data.ToolsDisabled ?? [], Llm.Tools.SkillEditorTool.ToolName, !on); break;   // sets, never flips (2026-11-30)
             case SettingsField.ShellPolice: data.ShellPolice = on; break;
             case SettingsField.ShellPreferNative: data.ShellPreferNative = on; break;
         }
@@ -9225,7 +9315,7 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatMultiEmbeddedKill => on ? "the extra servers stop when the botchat ends" : "extra servers stay up for later botchats until /botchat --kill or exit",
         SettingsField.SqlPercentMention => on ? "% and part of a name lists the SQL connections on the line" : "% is ordinary text",
         SettingsField.LlmCompactShowSummary => on ? "the summary or the pruned results, then how many messages were kept" : "just the one compact notice",
-        SettingsField.AgentSkills => on ? "the skills catalog, load_skill and skill_editor are offered" : "no skills, no project notes",
+        SettingsField.AgentSkills => on ? "the skills catalog, load_skill and skill_editor are offered" : "no skills reach the model",   // the notes their own since 2026-11-30
         SettingsField.GlobalSkills => on ? "every profile's global skills are read too" : "only this profile's skills; the global ones are hidden and left alone",
         SettingsField.GlobalCommands => on ? "every profile's global commands are read too" : "only this profile's commands; the global ones are hidden and left alone",
         SettingsField.WebUi => on ? "web server enabled" : "web server disabled",   // the user's wording, 2026-10-14
@@ -9267,6 +9357,7 @@ internal sealed partial class SettingsMenu
         SettingsField.PrivateAtStart => on ? "every conversation starts private: nothing of it is saved" : "conversations are saved as Session logging says",
         SettingsField.PrivateLearning => on ? "a private conversation may learn skills and save memories" : "a private conversation learns nothing and saves no memory",
         SettingsField.SessionTool => on ? "the model can search, list and read this profile's earlier sessions" : "the model never sees an earlier session",
+        SettingsField.SkillEditor => on ? "the model may create and update skills during a turn" : "the model reads skills only; reflection and /learn still write",
         SettingsField.ShellPolice => on ? "shell police enabled" : "shell police disabled",   // the user's wording, 2026-10-03
         SettingsField.ShellPreferNative => on ? "a command a native tool covers is sent back to that tool first" : "the shell runs whatever it is given",
         _ => "",
@@ -10177,7 +10268,7 @@ internal sealed partial class SettingsMenu
     /// The performance bar's page under the settings list (2026-09-30, the user's ask: the toolbar's checklist): one
     /// <see cref="PerfBarItems.Label"/> row per meter, Enter or Space flipping it and saving at once, nothing checked no bar; on
     /// the title row the checklists' select all and select none, and default (2026-10-02, the user's ask: CPU, RAM, GPU and
-    /// VRAM). The looks were radio buttons after default until 2026-10-12 (the user's call); <c>/perfbar &lt;look&gt;</c> sets
+    /// VRAM; CTX too since 2026-11-30). The looks were radio buttons after default until 2026-10-12 (the user's call); <c>/perfbar &lt;look&gt;</c> sets
     /// the look. The list is re-shown until ESC, the bar redrawing under it. Since 2026-10-12 (the user's ask, the home bar picker's move keys) the rows are the bar's order
     /// (<see cref="PerfBarItems.Order"/>): Shift+↑↓ moves the cursor's meter a place, Shift+Home/End to the top or the bottom;
     /// Delete unchecks it; default puts the order back with the checks (the look stays). Later on 2026-10-13 (the user's ask: the home

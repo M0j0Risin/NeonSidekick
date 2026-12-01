@@ -102,10 +102,10 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "ctx", "proc"], _settings.Current.PerformanceBarOrder);
-        Assert.Equal(["ram", "gpu", "vram"], _settings.Current.PerformanceBarItems);
+        Assert.Equal(["ram", "gpu", "vram", "ctx"], _settings.Current.PerformanceBarItems);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.PerfBarToggleKeys, Output);
-        Assert.Contains("  · Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + " · gauge", Output);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
+        Assert.Contains("  · Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", Output);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -439,7 +439,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.PinnedLeftHeading, Output);
         Assert.Contains(SettingsMenu.PinnedCenterHeading, Output);
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
-        Assert.Contains("  · Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", RAM · ", Output);
+        Assert.Contains("  · Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", CTX, RAM · ", Output);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();

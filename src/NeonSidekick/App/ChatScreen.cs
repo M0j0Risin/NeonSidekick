@@ -1733,7 +1733,7 @@ internal sealed partial class ChatScreen
             // The tally on the busy row too (2026-09-25, the user's ask), as LLM mid-turn usage says: re-read on every
             // tick, so the estimate moves with the stream and a flipped setting shows at once. TryParse, not Resolve: the
             // draw must not warn on a hand-edited word, the turn's start does. None under a /botchat turn — not tallied.
-            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : UsageText.BusyHintPart(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsage.LastKnown, _session.Meter.Read()) ?? "",
+            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : UsageText.BusyHintPart(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read()) ?? "",
             // A ComfyUI generation's label leaves the busy row (2026-11-27, the user's call): its time is on the lower rule's left
             // (PendingPictures.RuleText); after the tally from 2026-09-25 until then.
             HideLabel = ComfyText.IsGeneratingLabel,
@@ -1963,6 +1963,7 @@ internal sealed partial class ChatScreen
         _menu.TestDirectoryDomain = TestDirectoryDomainAsync;
         _menu.JoinedDomain = () => _directory.Joined;
         _menu.Effective = _effective;
+        _menu.HoldsLearningBack = () => !LearnsNow(_effective());   // the Skills menu's notes (2026-11-30)
         _menu.SessionAllows = _allowList;   // the allowed-commands list's This session group (2026-11-23)
         // The shopping stores' manager (2026-10-11): /tools › Home › Shopping's row and the /shopping pane's store button.
         _menu.Shopping = _shopping;
@@ -2514,7 +2515,7 @@ internal sealed partial class ChatScreen
         // CTX (2026-11-21, the user's ask): counted as the Status bar counts it, from the same figures on the same thread; unlike BusyUsage it
         // stays through a connect and a /botchat turn (the main chat's figure; a bot's assistant has no meter).
         int? context = items.Contains(PerfBarItems.Ctx)
-            ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(shown.LlmMidTurnUsage, out var mode) ? mode : MidTurnUsage.LastKnown, _session.Meter.Read())
+            ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(shown.LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())
             : null;
         var sides = PerfBarItems.Sides(shown.PerformanceBarOrder, shown.PerformanceBarLeft, shown.PerformanceBarRight);   // the groups, later on 2026-10-13
         return PerfBar.Render(PerfBarMode.Parse(shown.PerformanceBarLook), items, latest, cells, processes, sides.All,
@@ -3725,7 +3726,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>The refusal for <c>/learn</c> while the setting <c>Agent skills</c> is off (<c>/skill &lt;name&gt;</c>'s too, until later on 2026-09-18). Pinned.</summary>
-    public const string SkillsOffError = "Agent skills is off (the Options tab of /skills).";
+    public const string SkillsOffError = "Agent skills is off (/tools › Core › Skills).";   // its place since 2026-11-30
 
     /// <summary>The refusal for <c>/learn</c> while the setting <c>LLM offer tools</c> is off: nothing could carry the skill. Pinned.</summary>
     public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Servers › Common): a skill rides a tool result, so none can be loaded.";
@@ -5229,7 +5230,7 @@ internal sealed partial class ChatScreen
             filesOffered,   // the turn's own rule: every file tool off on /tools reads as the switch off
             effective.AgentSkills,
             Catalog(effective),
-            effective.AgentSkills && effective.ProjectFile ? _project.ReadNotes() : null,
+            effective.ProjectFile ? _project.ReadNotes() : null,   // Project file alone since 2026-11-30
             effective.TranscriptMarkdown,
             _pane.Enabled,
             disabled,
@@ -5832,7 +5833,7 @@ internal sealed partial class ChatScreen
         ProfileSection.Links => "saved links",
         ProfileSection.YouTube => "saved videos",
         ProfileSection.Midi => "MIDI bindings",
-        ProfileSection.Monitors => "monitor input settings",
+        ProfileSection.Monitors => "monitor settings and setups",   // the setups since 2026-11-30
         ProfileSection.Skills => "skills",
         ProfileSection.CustomCommands => "custom commands",
         ProfileSection.HomeAssistant => "Home Assistant settings",
@@ -6066,12 +6067,13 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(ToolbarItems.Words.Select(word => new CompletionItem(word, ToolbarItems.DescribeWord(word))).ToList(), argText);
 
             case SlashCommand.Private:
-                // new and off (2026-11-30, the user noticed neither completed): one word, nothing after it.
+                // on and off (2026-11-30, the user noticed the words didn't complete; then /private [on|off] with a bare toggle, the /tts shape): one
+                // word, nothing after it.
                 return argText.Contains(' ', StringComparison.Ordinal)
                     ? []
                     : MentionCompleter.Matches(
                     [
-                        new CompletionItem(PrivateText.NewWord, PrivateText.NewWordNote),
+                        new CompletionItem(PrivateText.OnWord, PrivateText.OnWordNote),
                         new CompletionItem(PrivateText.OffWord, PrivateText.OffWordNote),
                     ], argText);
 
@@ -8679,13 +8681,18 @@ internal sealed partial class ChatScreen
         IReadOnlyList<AIFunction> skillTools = [];
         IReadOnlyList<Skill>? catalog = null;
         bool globalSkills = true;
+        if (skills is not null)
+        {
+            // The project notes follow Project file alone (2026-11-30, the user's ask): prompt text, not a skill, so Agent skills has no say.
+            project = skills.ProjectFile ? skills.Project.ReadNotes() : null;
+        }
+
         if (skills is { Enabled: true })
         {
             // The turn's scan reads the project part again (2026-11-23): the kept one serves the completions between turns.
             skills.Catalog.Scan(new SkillScan(skills.External, skills.ProjectSource));
             // The scan's own reading of the profile's Global skills switch (2026-10-13): the editor sentence never disagrees with the list.
             globalSkills = skills.Catalog.GlobalEnabled;
-            project = skills.ProjectFile ? skills.Project.ReadNotes() : null;
             catalog = skills.Catalog.Skills;
             skillTools = SkillToolsUnscanned(skills);
         }
@@ -9873,23 +9880,37 @@ internal sealed partial class ChatScreen
     public static string ProfilePoliceStringsCopiedNotice(int added, int duplicates, string profile, bool overwrite, bool pull = false) =>
         ListSectionNotice(ForbiddenStringCount(added), duplicates, "forbidden strings", profile, overwrite, pull);
 
-    // The monitor settings (2026-10-25): input names, hidden inputs and PC inputs, counted together as entries.
-    private static string MonitorSettingCount(int count) => count == 1 ? "1 monitor input setting" : $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} monitor input settings";
+    // The monitor settings (2026-10-25): input names, hidden inputs and PC inputs, counted together as entries; the saved setups (2026-11-30) apart.
+    private static string MonitorSettingCount(int count, int setups = 0)
+    {
+        var parts = new List<string>();
+        if (count > 0 || setups == 0)
+        {
+            parts.Add(count == 1 ? "1 monitor input setting" : $"{count.ToString(System.Globalization.CultureInfo.InvariantCulture)} monitor input settings");
+        }
 
-    /// <summary><c>monitors</c> with nothing to copy: <c>(nothing to copy: this profile has no monitor input settings)</c>, or <c>"work"</c> on a pull.</summary>
-    public static string ProfileMonitorsNothingNotice(string profile, bool pull = false) => $"(nothing to copy: {SourceName(profile, pull)} has no monitor input settings)";
+        if (setups > 0)
+        {
+            parts.Add(setups == 1 ? "1 setup" : $"{setups.ToString(System.Globalization.CultureInfo.InvariantCulture)} setups");
+        }
 
-    /// <summary>The question before a <c>monitors</c> copy (<see cref="ListSectionPrompt"/>).</summary>
-    public static string ProfileMonitorsPrompt(int count, string profile, bool overwrite, bool pull = false) =>
-        ListSectionPrompt(MonitorSettingCount(count), "monitor input settings", profile, overwrite, pull);
+        return string.Join(" and ", parts);
+    }
+
+    /// <summary><c>monitors</c> with nothing to copy: <c>(nothing to copy: this profile has no monitor input settings or setups)</c>, or <c>"work"</c> on a pull.</summary>
+    public static string ProfileMonitorsNothingNotice(string profile, bool pull = false) => $"(nothing to copy: {SourceName(profile, pull)} has no monitor input settings or setups)";
+
+    /// <summary>The question before a <c>monitors</c> copy (<see cref="ListSectionPrompt"/>); the saved setups named apart (2026-11-30).</summary>
+    public static string ProfileMonitorsPrompt(int count, string profile, bool overwrite, bool pull = false, int setups = 0) =>
+        ListSectionPrompt(MonitorSettingCount(count, setups), "monitor settings and setups", profile, overwrite, pull);
 
     /// <summary>
     /// A <c>monitors</c> copy done (<see cref="ListSectionNotice"/>), with <paramref name="kept"/> entries the target kept its own of (its name
     /// for an input, its PC input, a name another input has): <c>(2 monitor input settings copied into "work", 1 kept as "work" has it)</c>.
     /// </summary>
-    public static string ProfileMonitorsCopiedNotice(int added, int duplicates, int kept, string profile, bool overwrite, bool pull = false)
+    public static string ProfileMonitorsCopiedNotice(int added, int duplicates, int kept, string profile, bool overwrite, bool pull = false, int setups = 0)
     {
-        string notice = ListSectionNotice(MonitorSettingCount(added), duplicates, "monitor input settings", profile, overwrite, pull);
+        string notice = ListSectionNotice(MonitorSettingCount(added, setups), duplicates, "monitor settings and setups", profile, overwrite, pull);
         return kept == 0 ? notice : notice[..^1] + $", {kept.ToString(System.Globalization.CultureInfo.InvariantCulture)} kept as {(pull ? "this profile" : $"\"{profile}\"")} has {(kept == 1 ? "it" : "them")})";
     }
 
@@ -10203,23 +10224,31 @@ internal sealed partial class ChatScreen
                 // a pull reconnects nothing: the words are read live (MonitorWords.For).
                 var source = new Monitors.MonitorSettings(from.MonitorInputNames, from.MonitorInputsHidden, from.MonitorPcInputs);
                 int count = Monitors.MonitorWords.Count(source);
-                if (count == 0)
+                // The saved setups too (2026-11-30): merged by name, a same-named one replaced under overwrite, else kept; the profile setup copied
+                // when the target has none (or under overwrite) and it is there after the merge.
+                int setupCount = from.MonitorSetups?.Count ?? 0;
+                if (count == 0 && setupCount == 0)
                 {
                     return new(ProfileMonitorsNothingNotice(profile, pull), "", _ => { }, (_, _) => "");
                 }
 
                 var merge = Monitors.MonitorWords.Merge(source, new(to.MonitorInputNames, to.MonitorInputsHidden, to.MonitorPcInputs), overwrite);
+                var setupMerge = Monitors.MonitorSetups.Merge(from.MonitorSetups, from.MonitorProfileSetup, to.MonitorSetups, to.MonitorProfileSetup, overwrite);
                 return new(
                     null,
-                    ProfileMonitorsPrompt(count, profile, overwrite, pull),
+                    ProfileMonitorsPrompt(count, profile, overwrite, pull, setupCount),
                     target =>
                     {
                         var made = Monitors.MonitorWords.Merge(source, new(target.MonitorInputNames, target.MonitorInputsHidden, target.MonitorPcInputs), overwrite).Settings;
                         target.MonitorInputNames = made.Names;
                         target.MonitorInputsHidden = made.Hidden;
                         target.MonitorPcInputs = made.PcInputs;
+                        var setups = Monitors.MonitorSetups.Merge(from.MonitorSetups, from.MonitorProfileSetup, target.MonitorSetups, target.MonitorProfileSetup, overwrite);
+                        target.MonitorSetups = setups.Setups;
+                        target.MonitorProfileSetup = setups.Profile;
                     },
-                    (_, _) => ProfileMonitorsCopiedNotice(merge.Added, merge.Duplicates, merge.Kept, profile, overwrite, pull));
+                    (_, _) => ProfileMonitorsCopiedNotice(merge.Added, merge.Duplicates, merge.Kept + setupMerge.Kept.Count, profile, overwrite, pull,
+                        setupMerge.Added + setupMerge.Replaced));
             }
 
             case ProfileSection when IsSettingGroupSection(section):
@@ -12776,7 +12805,7 @@ internal sealed partial class ChatScreen
         ("links", ProfileSection.Links, "the Browser window's saved links, added (or replaced with overwrite)"),
         ("youtube", ProfileSection.YouTube, "the saved YouTube videos and playlists, added (or replaced with overwrite)"),
         ("midi", ProfileSection.Midi, "the MIDI bindings, added (or replaced with overwrite)"),   // 2026-11-12
-        ("monitors", ProfileSection.Monitors, "the monitor input names, hidden inputs and PC inputs, added (or replaced with overwrite)"),
+        ("monitors", ProfileSection.Monitors, "the monitor input names, hidden inputs, PC inputs and setups, added (or replaced with overwrite)"),
         ("skills", ProfileSection.Skills, "the profile's skills, copied (one the target has is skipped)"),
         ("commands", ProfileSection.CustomCommands, "the profile's custom commands, copied (same-named files replaced with overwrite)"),   // 2026-10-30
         ("policestrings", ProfileSection.PoliceStrings, "Shell police forbidden strings, added (or replaced with overwrite)"),
@@ -13165,6 +13194,8 @@ internal sealed partial class ChatScreen
 
             // --session at the full screen (2026-11-30, the user's ask): pended as a typed /sessions <id>, the idle loop's first line.
             PendStartSession();
+            // The profile's monitor setup (2026-11-30): applied once the screen is idle, after the connects.
+            NoteMonitorProfileSetup();
 
             while (!cancellationToken.IsCancellationRequested)
             {
@@ -13180,6 +13211,8 @@ internal sealed partial class ChatScreen
                 // The Web UI's notices (a sign-in, the server's start) and, as a backstop, its server as the settings now say (2026-10-14).
                 PrintWebNotices();
                 PrintMcpNotices();   // a server's drop, reconnect or changed tools (2026-11-19)
+                PrintMonitorNotices();   // the profile monitor setup's line (2026-11-30)
+                await ApplyProfileSetupAsync(cancellationToken).ConfigureAwait(false);
                 PrintUpdateLines();   // the update's lines (2026-11-04, self-update), at the idle line alone
                 ShowHomeCameras(idle: true);   // the camera chips' stills (2026-10-27)
                 ReconcileWebUi();
@@ -13769,7 +13802,8 @@ internal sealed partial class ChatScreen
 
         Volatile.Write(ref _alertSignal, alert);
         if (_timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
-            || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null)
+            || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
+            || !_monitorNotices.IsEmpty)   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
         {
             // Queued between the loop's drain and this arm: the read returns at once.
             alert.Cancel();
@@ -16032,7 +16066,7 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.New:
-                // While private, /new wipes as /clear does (2026-11-25): the private conversation's screen goes with it.
+                // While private, /new wipes as /clear does (2026-11-25): the private conversation's screen goes with it, and it stays private (2026-11-30).
                 await EndPrivateForResetAsync(cancellationToken, StartNewConversation).ConfigureAwait(false);
                 return false;
 
@@ -16063,9 +16097,12 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Splash:
                 // The startup view over a fresh conversation (later on 2026-09-19, the user's ask):
-                // /clear's wipe and forgetting, then the picture whatever Welcome splash says.
-                await EndPrivateForResetAsync(cancellationToken, ClearAndRefresh).ConfigureAwait(false);
-                ShowSplash(force: true);
+                // /clear's wipe and forgetting, then the picture whatever Welcome splash says; a private chat's Cancel draws none (2026-11-30).
+                if (await EndPrivateForResetAsync(cancellationToken, ClearAndRefresh).ConfigureAwait(false))
+                {
+                    ShowSplash(force: true);
+                }
+
                 return false;
 
             case SlashCommand.Theme:
@@ -17210,6 +17247,12 @@ internal sealed partial class ChatScreen
         ReconcileWebUi();
         ReportTimers();
         RefitSplash(Head);
+        if (switched)
+        {
+            // The new profile's monitor setup (2026-11-30), at the idle loop's top; a reset or pull of this profile loads none.
+            NoteMonitorProfileSetup();
+        }
+
         if (connectPage && _session.Endpoint is null)
         {
             // Connect a model when the new profile has nothing to connect to (2026-10-21, the user's ask: as the start offers it), last (2026-10-22, a

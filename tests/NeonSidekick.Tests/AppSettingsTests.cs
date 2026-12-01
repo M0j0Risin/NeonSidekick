@@ -24,9 +24,15 @@ public class AppSettingsTests : IDisposable
         map is null ? "null" : string.Join(";", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p =>
             p.Key + "=" + string.Join(",", NeonSidekick.Llm.SamplingField.All.Select(f => f.Wire + ":" + f.Get(p.Value))) + SamplingText.ExtraJson(p.Value.Extra)));
 
+    /// <summary>The saved monitor setups flattened for a comparison (2026-11-30): a record's input list compares by reference.</summary>
+    private static string Setups(List<NeonSidekick.Monitors.MonitorSetup>? setups) =>
+        setups is null ? "null" : string.Join(";", setups.Select(s => s.Name + "=" + s.Layout + ":" + string.Join(",", s.Inputs)));
+
     private static AppSettingsData FullyNonDefault() => new()
     {
         SchemaVersion = 7,
+        MonitorSetups = [new("desk", new("extend", Primary: "gsm7768-uid4353"), [new("ausaa34-uid4355", "XG27UQDMS", "0f")]), new("couch", null, [])],   // 2026-11-30
+        MonitorProfileSetup = "desk",
         ShortcutOffered = true,
         ModelAvatar = "🦊",
         UserAvatar = "🦉",
@@ -47,7 +53,7 @@ public class AppSettingsTests : IDisposable
         ImageThumbnailSize = "large",
         Theme = "noir",
         BotChatLlmMode = "multi",
-        LlmMidTurnUsage = "estimate",   // last-known is the default since later on 2026-09-25
+        LlmMidTurnUsage = "last-known",   // estimate is the default again since 2026-11-30 (last-known from later on 2026-09-25 until then)
         BotChatLimitedComfyWorkflows = ["flux", "flux-edit"],
         BotChatImageMode = "automatic",   // autonomous is the default since 2026-11-20
         BotChatImg2ImgMode = "chat-history",
@@ -209,6 +215,8 @@ public class AppSettingsTests : IDisposable
             (actual.WebUi, actual.WebUiPort, actual.WebUiReach, actual.WebUiCommands, actual.WebUiConnectionDetails, actual.WebUiHomeControls, actual.WebUiProfileTheme, actual.WebUiToken));
         Assert.Equal((expected.WebUiChatControls, expected.WebUiShoppingControls, expected.WebUiYouTubeControls), (actual.WebUiChatControls, actual.WebUiShoppingControls, actual.WebUiYouTubeControls));
         Assert.Equal(expected.SchemaVersion, actual.SchemaVersion);
+        Assert.Equal(Setups(expected.MonitorSetups), Setups(actual.MonitorSetups));
+        Assert.Equal(expected.MonitorProfileSetup, actual.MonitorProfileSetup);
         Assert.Equal(expected.ModelAvatar, actual.ModelAvatar);
         Assert.Equal(expected.UserAvatar, actual.UserAvatar);
         Assert.Equal(expected.CommandTypoIntercept, actual.CommandTypoIntercept);
@@ -416,6 +424,8 @@ public class AppSettingsTests : IDisposable
         settings.Update(d =>
         {
             d.SchemaVersion = full.SchemaVersion;
+            d.MonitorSetups = full.MonitorSetups;   // 2026-11-30
+            d.MonitorProfileSetup = full.MonitorProfileSetup;
             d.ShortcutOffered = full.ShortcutOffered;
             d.ModelAvatar = full.ModelAvatar;
             d.UserAvatar = full.UserAvatar;
@@ -581,6 +591,8 @@ public class AppSettingsTests : IDisposable
             settings.Update(d =>
             {
                 d.SchemaVersion = full.SchemaVersion;
+                d.MonitorSetups = full.MonitorSetups;   // 2026-11-30
+                d.MonitorProfileSetup = full.MonitorProfileSetup;
                 d.ShortcutOffered = full.ShortcutOffered;
                 d.ModelAvatar = full.ModelAvatar;
                 d.UserAvatar = full.UserAvatar;
@@ -1841,7 +1853,7 @@ public class AppSettingsTests : IDisposable
         Assert.True(s.ShowHeader);   // 2026-10-01, the user's ask
         Assert.Null(s.ToolbarItems);   // 2026-09-21 as a switch, on; every item since the checklist, 2026-09-29
         Assert.Null(s.ToolbarLastItems);   // what a bare /toolbar brings back: the defaults until it hides a list (later on 2026-09-30)
-        Assert.Null(s.PerformanceBarItems);   // the performance bar (2026-09-29): off, the user's call; no meter checked since the checklist, 2026-09-30; null the four since 2026-10-02, the user's ask
+        Assert.Null(s.PerformanceBarItems);   // the performance bar (2026-09-29): off, the user's call; no meter checked since the checklist, 2026-09-30; null the defaults since 2026-10-02, the user's ask (CTX among them since 2026-11-30)
         Assert.Null(s.PerformanceBarLastItems);   // what a bare /perfbar brings back: CPU, RAM, GPU and VRAM until it hides one (2026-09-30)
         Assert.Equal("led", s.PerformanceBarLook);   // the look (later on 2026-09-29); led since 2026-10-02, the user's ask (text before)
         Assert.Equal(89, s.EmbeddedVramBudget);       // 89 since 2026-11-12 (the user's call; 92 from 2026-11-06, 91 from 2026-09-30, off from later on 2026-09-29)

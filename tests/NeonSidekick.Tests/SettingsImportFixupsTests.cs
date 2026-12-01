@@ -231,6 +231,25 @@ public sealed class SettingsImportFixupsTests
         Assert.True(result.Changed);
     }
 
+    /// <summary>
+    /// The saved monitor setups go too (2026-11-30): they say which input shows the old PC, so on this one they could switch its own screen away;
+    /// reported, as the user's own, the profile setup with them; empty ones go unreported.
+    /// </summary>
+    [Fact]
+    public void TheMonitorSetups_Go_AndAreReported_WhenTheyHeldSomething()
+    {
+        var (root, reset) = Apply("""{ "MonitorSetups": [ { "Name": "desk", "Inputs": [] } ], "MonitorProfileSetup": "desk", "MonitorInputNames": { "a": "PC" } }""", Context());
+        Assert.False(root.ContainsKey("MonitorSetups"));
+        Assert.False(root.ContainsKey("MonitorProfileSetup"));
+        Assert.True(root.ContainsKey("MonitorInputNames"));
+        Assert.Equal(["MonitorSetups", "MonitorProfileSetup"], reset);
+
+        var (empty, none) = Apply("""{ "MonitorSetups": [], "MonitorProfileSetup": " " }""", Context());
+        Assert.False(empty.ContainsKey("MonitorSetups"));
+        Assert.False(empty.ContainsKey("MonitorProfileSetup"));
+        Assert.Empty(none);
+    }
+
     [Fact]
     public void NothingToFix_IsNotAChange()
     {

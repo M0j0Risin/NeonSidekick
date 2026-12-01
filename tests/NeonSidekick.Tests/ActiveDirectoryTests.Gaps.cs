@@ -342,11 +342,25 @@ public sealed partial class ActiveDirectoryTests
     public void Find_GroupsByNameAndDescription()
     {
         Gaps();
-        var answer = FindOf(new FindOptions("name", 0, "mail list", 50, Type: "group"));
+        var answer = FindOf(new FindOptions("name", 0, "mail list", 50, Type: "group", Contains: true));   // inside the text: the description too
         string text = Model(answer);
         Assert.StartsWith("groups whose names or descriptions hold \"mail list\" in lab.example: 1\n", text);
         Assert.Contains("\n  ⟪All-Hands⟫  ⟪All-Hands⟫  distribution universal  ⟪Company-wide mail list⟫\n", text);
         Assert.Equal([DirectoryText.ColAccount, DirectoryText.ColName, DirectoryText.ColType, DirectoryText.ColDescription], answer.Tables[0].Columns.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void Find_GroupsByTheStartOfTheirNames_NotTheirDescriptions()
+    {
+        Gaps();
+        var answer = FindOf(new FindOptions("name", 0, "all", 50, Type: "group"));
+        string text = Model(answer);
+        Assert.StartsWith("groups whose names start with \"all\" in lab.example: 1\n", text);
+        Assert.Contains("\n  ⟪All-Hands⟫  ⟪All-Hands⟫  distribution universal  ⟪Company-wide mail list⟫\n", text);
+        Assert.Equal([DirectoryText.ColAccount, DirectoryText.ColName, DirectoryText.ColType, DirectoryText.ColDescription], answer.Tables[0].Columns.Select(c => c.Name));
+        string mail = Model(FindOf(new FindOptions("name", 0, "mail list", 50, Type: "group")));
+        Assert.DoesNotContain("All-Hands", mail);   // the description holds it; no name starts with it
+        Assert.Contains(DirectoryText.NothingStarts("mail list"), mail);
     }
 
     [Fact]
@@ -382,7 +396,7 @@ public sealed partial class ActiveDirectoryTests
         Assert.Contains("\n  ⟪Vendor Rep⟫  ⟪Our vendor's contact⟫\n", contacts);   // a contact has no account: the name alone
         string services = Model(FindOf(new FindOptions("name", 0, "svc", 50, Type: "service")));
         Assert.Contains("\n  ⟪svc_web$⟫  ⟪svc_web⟫  ⟪The web pool's account⟫\n", services);
-        Assert.Contains("contacts whose names or descriptions hold", contacts);
+        Assert.Contains("contacts whose names start with", contacts);
     }
 
     [Fact]
@@ -424,6 +438,7 @@ public sealed partial class ActiveDirectoryTests
         Assert.Equal(DirectoryQueries.FindKinds, Enum(find, "kind"));
         Assert.Equal(DirectoryQueries.FindTypes, Enum(find, "type"));
         Assert.Equal(DirectoryQueries.FieldNames, Enum(find, "field"));
+        Assert.Equal(DirectoryQueries.MatchChoices, Enum(find, "match"));
         Assert.Equal(DirectoryQueries.MemberChoices, Enum(new AdGroupTool(Access()), "members"));
         Assert.Equal("Error: kind 'x' is not " + DirectoryText.Join(DirectoryQueries.FindKinds) + ".", DirectoryText.BadKind("x"));
         Assert.Contains("find " + string.Join('|', DirectoryQueries.FindKinds) + " ", DirectoryCommand.Usage);
@@ -619,7 +634,8 @@ public sealed partial class ActiveDirectoryTests
         Assert.Equal(("ou", ""), (Parse("ou").Verb, Parse("ou").Argument));
         Assert.Equal(DirectoryCommand.KeyNotTaken("members", "user"), DirectoryCommand.Parse("user bob members:users").Error);
         Assert.Equal("the users in Staff at any depth", DirectoryCommand.Describe(Parse("group Staff nested members:users")));
-        Assert.Equal("the groups whose names hold \"vpn\"", DirectoryCommand.Describe(Parse("find name vpn type:group")));
+        Assert.Equal("the groups whose names start with \"vpn\"", DirectoryCommand.Describe(Parse("find name vpn type:group")));
+        Assert.Equal("the groups whose names hold \"vpn\"", DirectoryCommand.Describe(Parse("find name vpn type:group match:contains")));
         Assert.Equal("the OU Neon/Engineering", DirectoryCommand.Describe(Parse("ou Neon/Engineering")));
         Assert.Equal("the privileged accounts", DirectoryCommand.Describe(Parse("find privileged")));
         Assert.Equal("the group Staff", DirectoryCommand.Describe(Parse("group Staff to:x.csv")));   // to is left out

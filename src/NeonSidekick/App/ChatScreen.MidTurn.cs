@@ -248,8 +248,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     public static MidTurnClass MidTurnPolicy(SlashCommand command, string args) => command switch
     {
-        // 2026-11-25 (the private-conversations plan): /private new stops the reply as /new does; the bare word and off wait for it, as does a word it can't read.
-        SlashCommand.Private when string.Equals(args.Trim(), PrivateText.NewWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Cancel,
+        // 2026-11-25 (the private-conversations plan): /private waits for the reply. Since 2026-11-30 (on|off, bare toggles, new gone) every form does,
+        // so a toggle never cuts a reply short.
         SlashCommand.Private => MidTurnClass.Deferred,
         SlashCommand.Usage when UsageText.IsSysprompt(args) => MidTurnClass.Deferred,
         // 2026-11-04, review P7-1: it hashes for seconds under a pane Esc can close, and a Quick command runs through Post, which isn't built to read a pane's keys.
@@ -304,8 +304,9 @@ internal sealed partial class ChatScreen
         SlashCommand.WebUi when args.Trim().Length == 0 => MidTurnClass.Pane,
         SlashCommand.WebUi when string.Equals(args.Trim(), "copy", StringComparison.OrdinalIgnoreCase) => MidTurnClass.Quick,
         SlashCommand.WebUi when WebUiBrowserArgs(args) is not null => MidTurnClass.Quick,   // later on 2026-10-15: /webui browser opens at once
-        // /monitor (2026-10-23): the list at once; the pane and the changes on the watcher (the last screen's yes/no needs a pane).
-        SlashCommand.Monitor => Monitors.MonitorCommand.Parse(args) is { Verb: Monitors.MonitorVerb.List } ? MidTurnClass.Quick : MidTurnClass.Pane,
+        // /monitor (2026-10-23): the list at once; the pane and the changes on the watcher (the last screen's yes/no needs a pane). Bare use and
+        // bare profile (2026-11-30, saved setups) only read, so at once too.
+        SlashCommand.Monitor => Monitors.MonitorCommand.Parse(args) is { ReadsOnly: true } ? MidTurnClass.Quick : MidTurnClass.Pane,
         // /midi (2026-11-12, the MIDI plan): the pane and the learn over the reply; list, on, off, forget and a usage error at once (on and off
         // only flip the setting: the board opens and closes on its own thread, so a slow driver never holds the reply).
         SlashCommand.Midi => Midi.MidiCommand.Parse(args) is { Verb: Midi.MidiVerb.Pane or Midi.MidiVerb.Learn } ? MidTurnClass.Pane : MidTurnClass.Quick,
@@ -880,8 +881,8 @@ internal sealed partial class ChatScreen
                 await HandleCommandsAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Monitor:
-                // /monitor list (2026-10-23): the reads on the board's worker, the lines through the flow sink.
-                await PrintMonitorListAsync(_flow, cancellationToken).ConfigureAwait(false);
+                // /monitor list (2026-10-23), bare use and bare profile (2026-11-30): the reads on the board's worker, the lines through the flow sink.
+                await HandleMonitorAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Settings:
                 // A bare /settings import (2026-11-13, the review's #94): Downloads read on the pool, the list through the flow sink.
@@ -1187,6 +1188,7 @@ internal sealed partial class ChatScreen
         // The Web UI's notices under a reply (2026-10-14): printed by the turn task, the transcript's one writer.
         PrintWebNotices();
         PrintMcpNotices();   // a server that dropped under the reply (2026-11-19): a notice, as the page's
+        PrintMonitorNotices();   // the profile's monitor setup, finished under a reply (2026-11-30)
         ShowHomeCameras(idle: false);   // the camera chips' notices and windows; a transcript picture waits for the idle line (2026-10-27)
         while (_acts.TryDequeue(out var act))
         {

@@ -157,6 +157,48 @@ public static class LdapFilter
         };
     }
 
+    /// <summary>
+    /// A name search's words (2026-11-30): split on spaces and commas, the empties dropped, so "Smith, John" and "John Smith" are the same
+    /// two words. One split for the filter, the refusal and the close matches.
+    /// </summary>
+    public static string[] NameWords(string? words) =>
+        (words ?? "").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// Each word starting a first, last, display or account name, the words ANDed (2026-11-30, the user's ask: a last-name search bogged down a
+    /// large domain). All four attributes carry an index in AD, and an initial substring (<c>w*</c>) uses it, so the DC reads only the matches;
+    /// a medial one (<c>*w*</c>, <see cref="NameContains"/>) walks every object in scope. With two or more words the whole phrase as typed
+    /// may also start a display or account name, so "Domain Admins" and "Smith, John" still match. Throws on no words (a filter of none
+    /// would match every object); <c>FindProblem</c> refuses those first.
+    /// </summary>
+    public static string NameStartsTerms(string words)
+    {
+        var parts = NameWords(words);
+        if (parts.Length == 0)
+        {
+            throw new ArgumentException("A name search needs a word.", nameof(words));
+        }
+
+        string each = string.Concat(parts.Select(w =>
+        {
+            string v = Escape(w) + "*";
+            return "(|(givenName=" + v + ")(sn=" + v + ")(displayName=" + v + ")(sAMAccountName=" + v + "))";
+        }));
+        if (parts.Length == 1)
+        {
+            return each;
+        }
+
+        string phrase = Escape(words.Trim()) + "*";
+        return "(|(&" + each + ")(displayName=" + phrase + ")(sAMAccountName=" + phrase + "))";
+    }
+
+    /// <summary>
+    /// The default name search (2026-11-30): <see cref="NameStartsTerms"/> inside <see cref="KindTerm"/> (users, groups and computers, or the one
+    /// type). An OU's search stays <see cref="NameContains"/>: OUs have none of the four.
+    /// </summary>
+    public static string NameStarts(string words, string? type = null) => "(&" + KindTerm(type) + NameStartsTerms(words) + ")";
+
     /// <summary>The objects a name search reads: one type's, or users, groups and computers when none is given.</summary>
     public static string KindTerm(string? type) => type is null ? "(|(&" + Users + ")" + Groups + Computers + ")" : TypeTerm(type);
 
@@ -175,6 +217,13 @@ public static class LdapFilter
     /// <summary>Objects of <paramref name="type"/> whose <paramref name="attribute"/> holds the words.</summary>
     public static string FieldContains(string type, string attribute, string words) =>
         "(&" + TypeTerm(type) + "(" + attribute + "=*" + Escape(words.Trim()) + "*))";
+
+    /// <summary>
+    /// Objects of <paramref name="type"/> whose <paramref name="attribute"/> starts with the words (2026-11-30): the name fields' default, an
+    /// initial substring the server can answer from an index where the attribute has one.
+    /// </summary>
+    public static string FieldStarts(string type, string attribute, string words) =>
+        "(&" + TypeTerm(type) + "(" + attribute + "=" + Escape(words.Trim()) + "*))";
 
     /// <summary>Computers whose operating system holds the words.</summary>
     public static string OsContains(string words) => "(&" + Computers + "(operatingSystem=*" + Escape(words.Trim()) + "*))";

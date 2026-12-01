@@ -516,8 +516,8 @@ public sealed class AppSettingsData
     /// the switch and the look; that key is retired, so a profile saved with it shows no bar until a meter is checked): the
     /// ids of <see cref="App.PerfBarItems.Names"/> — CPU, RAM, GPU, VRAM, the network's NET, NET↓ and NET↑, CTX (the context window
     /// in use, 2026-11-21) and PROC — in that order.
-    /// Null (the default) is <see cref="App.PerfBarItems.Defaults"/>, CPU, RAM, GPU and VRAM (2026-10-02, the user's ask: the
-    /// bar shown by default; none until then, so a profile that saved null shows the four from then on); an empty list is
+    /// Null (the default) is <see cref="App.PerfBarItems.Defaults"/>, CPU, RAM, GPU, VRAM and, since 2026-11-30 (the user's ask), CTX (2026-10-02,
+    /// the user's ask: the bar shown by default; none until then, so a profile that saved null shows them from then on); an empty list is
     /// none: no row, nothing sampled. The GPU meters read NVIDIA's NVML where an NVIDIA GPU answers, else
     /// Windows' own counters (PDH) for the adapter with the most dedicated memory (DXGI); the network's, .NET's own counters of
     /// the adapters with a gateway. A meter the machine cannot read is left out. Read on every pane tick, so a change shows at
@@ -528,7 +528,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// The meters a bare <c>/perfbar</c> (or Ctrl+F until 2026-10-18) brings back after it hid the bar (2026-09-30): what was checked when
-    /// it hid it; null until then, when <see cref="App.PerfBarItems.Defaults"/> (CPU, RAM, GPU and VRAM) come back. No settings
+    /// it hid it; null until then, when <see cref="App.PerfBarItems.Defaults"/> (CPU, RAM, GPU, VRAM and CTX) come back. No settings
     /// row, no variable.
     /// </summary>
     public List<string>? PerformanceBarLastItems { get; set; }
@@ -851,9 +851,9 @@ public sealed class AppSettingsData
     /// <summary>
     /// What the busy row's token tally shows while a turn runs (2026-09-25, the user's ask: the tally used to vanish under
     /// the spinner): one of <see cref="App.MidTurnUsageMode.Names"/> — <c>estimate</c> (the context and tok/s
-    /// tick with the stream, marked <c>~</c>, the streamed chunks counted as tokens until the server's report lands) or
-    /// <c>last-known</c> (the default since later on 2026-09-25, the user's call: the server's figures as of the last
-    /// completed request). Read on every draw. The Common tab of
+    /// tick with the stream, marked <c>~</c>, the streamed chunks counted as tokens until the server's report lands; the default again
+    /// since 2026-11-30, the user's call) or <c>last-known</c> (the default from later on 2026-09-25 until then: the server's figures as
+    /// of the last completed request). Read on every draw. The Common tab of
     /// <c>/settings</c>, under <see cref="LlmContextLength"/>. No variable.
     /// </summary>
     public string LlmMidTurnUsage { get; set; } = App.MidTurnUsageMode.Default;
@@ -1594,8 +1594,8 @@ public sealed class AppSettingsData
     /// <summary>
     /// Whether the working directory's <c>NEON.md</c> (else <c>AGENTS.md</c>, else <c>CLAUDE.md</c> since 2026-10-18, the user's ask)
     /// is read into the system prompt (later on 2026-09-19, the user's ask; always, under <see cref="AgentSkills"/>,
-    /// until then). Off = the file is left alone whatever it holds; nothing either way while
-    /// <see cref="AgentSkills"/> is off. Read at each turn, no reconnect, no conversation clear.
+    /// until then). Off = the file is left alone whatever it holds. Independent of
+    /// <see cref="AgentSkills"/> since 2026-11-30 (the user's ask; nothing either way while it was off until then). Read at each turn, no reconnect, no conversation clear.
     /// The <c>Project file</c> row of <c>/skills</c>' Options tab since 2026-10-01 (the user's ask,
     /// <c>SettingsField.ProjectFile</c>); the one row of a Project tab of its own, flipped in place,
     /// from later on 2026-09-19 until then. No variable.
@@ -2197,6 +2197,23 @@ public sealed class AppSettingsData
     /// row, no variable.
     /// </summary>
     public List<string>? MonitorInputsSeen { get; set; }
+
+    /// <summary>
+    /// The saved monitor setups (2026-11-30, feature idea #55, the user's design): each a name, an optional layout and some monitors' inputs, applied
+    /// by <c>/monitor use &lt;setup&gt;</c>, the 🖥️ pane's Setups tab and <c>monitor_setup</c>; saved by <c>/monitor save</c> and the pane, edited on the
+    /// pane, renamed and deleted by <c>/monitor rename|delete</c>. Keys as <see cref="MonitorInputNames"/> keys them, codes in <c>x2</c> hex. This PC's
+    /// cabling: kept by a plain <c>/profile reset</c>, dropped by <c>/settings import</c> (a setup says which input shows the old PC), carried by
+    /// <c>/profile push|pull monitors</c>. Null or empty is none. No settings row, no variable.
+    /// </summary>
+    public List<Monitors.MonitorSetup>? MonitorSetups { get; set; }
+
+    /// <summary>
+    /// The saved setup applied when this profile loads (2026-11-30, the user's design: none by default, so nothing changes the monitors unless asked):
+    /// at start and on a switch to this profile, once the screen is idle, asking first only when it would leave no screen showing this PC. Set by
+    /// <c>/monitor profile &lt;setup&gt;|none</c>, the pane's <c>p</c> and <c>/tools</c> › Devices › Monitors › <c>Profile monitor setup</c>; a setup
+    /// renamed carries it, one deleted clears it. Works whatever <see cref="MonitorTools"/> says; never headless. Null (the default) is none.
+    /// </summary>
+    public string? MonitorProfileSetup { get; set; }
 
     /// <summary>
     /// The quality <c>image_edit</c> writes a JPEG, JPEG XL or HEIF at when the call gives none (2026-10-04, the user's pick, with the

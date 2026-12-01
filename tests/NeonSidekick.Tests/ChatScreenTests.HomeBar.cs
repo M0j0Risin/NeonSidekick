@@ -123,7 +123,10 @@ public partial class ChatScreenTests
         bool there = false;
         CameraStages(
             (() => true, input => { PushLine(input, "/private"); PushLine(input, "/homebar tap Porch Camera"); }),
-            (() => Viewed() == 1, input => { there = Directory.GetFiles(HomeCameraFolder).Length == 1; PushLine(input, "/private off"); PushLine(input, "/exit"); }));
+            (() => Viewed() == 1, input => { there = Directory.GetFiles(HomeCameraFolder).Length == 1; PushLine(input, "/private off"); }),
+            (() => true, input => input.Push(Keys.Down)),   // the end's yes/no (2026-11-30): a key a wait, as the pane reads them
+            (() => true, input => input.Push(Keys.Enter)),
+            (() => true, input => PushLine(input, "/exit")));
 
         try
         {

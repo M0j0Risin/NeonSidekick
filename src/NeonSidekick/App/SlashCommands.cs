@@ -91,7 +91,7 @@ public enum SlashCommand
     /// <summary>
     /// <c>/perfbar [off|text|gauge|led]</c> (2026-09-29, the user's ask): bare, the performance bar hidden, or shown again
     /// with the meters it last had (<see cref="Settings.AppSettingsData.PerformanceBarLastItems"/>; CPU, RAM, GPU and VRAM the
-    /// first time, 2026-09-30); <c>off</c> hides it; a look sets it and shows the bar. Display only, so it runs at once under a
+    /// first time, 2026-09-30, and CTX with them since 2026-11-30); <c>off</c> hides it; a look sets it and shows the bar. Display only, so it runs at once under a
     /// reply; Ctrl+F's word until 2026-10-18 (the toolbar's 📈 too until 2026-10-14), typed alone since.
     /// </summary>
     Perf,
@@ -182,9 +182,9 @@ public enum SlashCommand
     Favorites,
 
     /// <summary>
-    /// <c>/private [new|off]</c> (2026-11-25, the private-conversations plan): the conversation on screen goes private (nothing of it saved; a saved row and
-    /// its input lines deleted after a yes), <c>new</c> ends it as <c>/clear</c> does and starts a private one, <c>off</c> ends the private one. Headless,
-    /// an error naming <c>--private</c>.
+    /// <c>/private [on|off]</c> (2026-11-25, the private-conversations plan; on|off with a bare toggle since 2026-11-30): on makes the conversation on screen
+    /// private (nothing of it saved; a saved row and its input lines deleted after a yes), off ends the private one after a question, and alone it toggles.
+    /// Headless, an error naming <c>--private</c>.
     /// </summary>
     Private,
 
@@ -557,7 +557,7 @@ public static class SlashCommands
             new("/services", OperatingSystem.IsMacOS() ? "none on a Mac (Windows services)" : "list, start and stop Windows services"),   // the Mac's words since 2026-10-22; lower-case first, 40 cells at most, later that day
             new("/tasks", OperatingSystem.IsMacOS() ? "none on a Mac (Windows' scheduled tasks)" : "list and run scheduled tasks"),
             new("/ad", "look up Active Directory accounts"),
-            new(Monitors.MonitorCommand.Word, OperatingSystem.IsWindows() ? "switch a monitor's input or the layout" : "this PC's monitors (Windows only)"),
+            new(Monitors.MonitorCommand.Word, OperatingSystem.IsWindows() ? "monitor inputs, the layout and setups" : "this PC's monitors (Windows only)"),
             new(Midi.MidiCommand.Word, "run commands from a MIDI pedal or pad"),
             new("/exit", "exit the app"),
             new("/expand", "unfold every item in the transcript"),

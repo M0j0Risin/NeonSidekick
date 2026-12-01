@@ -244,11 +244,11 @@ internal static class HelpToolCatalog
         T(TaskInfoTool.ToolName, ToolsText.TasksMenuTitle, SettingsField.TaskTools, "Reads one scheduled task in full: its triggers in words, what it runs, who it runs as, its last result.", setup: TaskSetup),
         T(TaskControlTool.ToolName, ToolsText.TasksMenuTitle, SettingsField.TaskTools, "Runs, ends, enables or disables a scheduled task, as the computer's agreed actions allow.", headless: false, pane: true, needs: [SettingsField.TaskWrites], setup: TaskWriteSetup),
         // Directory
-        T(AdUserTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Reads an Active Directory user: enabled, locked, password expiry, last sign-in, groups, manager and OU.", setup: DirectorySetup),
+        T(AdUserTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Reads an Active Directory user: enabled, locked, password expiry, last sign-in, groups, manager and OU; a name it doesn't know lists close matches.", setup: DirectorySetup),
         T(AdGroupTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Lists an Active Directory group's members, direct or nested, and the groups it is in.", setup: DirectorySetup + "; a list's `to` writes a CSV only with *File tools* on and not in plan mode"),
         T(AdMemberOfTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Lists every group an Active Directory account is in, direct or nested at any depth, with the group each comes through; with `compare`, the groups only it, only another account, or both are in.", setup: DirectorySetup + "; a list's `to` writes a CSV only with *File tools* on and not in plan mode"),
         T(AdComputerTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Reads an Active Directory computer or service account: its system, state, last sign-in, OU and groups.", setup: DirectorySetup),
-        T(AdFindTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Finds Active Directory objects by name, by a field, or by a state such as locked, disabled or stale.", setup: DirectorySetup + "; a list's `to` writes a CSV only with *File tools* on and not in plan mode"),
+        T(AdFindTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Finds Active Directory objects by the start of a name, by a field, or by a state such as locked, disabled or stale.", setup: DirectorySetup + "; a list's `to` writes a CSV only with *File tools* on and not in plan mode"),
         T(AdOuTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Lists Active Directory's OUs as a tree, or one OU's owner, linked GPOs and the objects in it.", setup: DirectorySetup),
         T(AdDomainTool.ToolName, ToolsText.DirectoryMenuTitle, SettingsField.DirectoryTools, "Reads an Active Directory domain: its controllers, levels, password and lockout policy, and its role holders.", setup: DirectorySetup),
         // ComfyUI
@@ -296,6 +296,7 @@ internal static class HelpToolCatalog
         T(MonitorListTool.ToolName, ToolsText.MonitorsMenuTitle, SettingsField.MonitorTools, "Lists the user's monitors: name, connector, mode, input and the layout.", headless: false, pane: true),
         T(MonitorInputTool.ToolName, ToolsText.MonitorsMenuTitle, SettingsField.MonitorTools, "Switches a monitor's input, after asking the user.", headless: false, pane: true),
         T(MonitorLayoutTool.ToolName, ToolsText.MonitorsMenuTitle, SettingsField.MonitorTools, "Changes the monitors' layout (extend, duplicate, one monitor, primary), after asking the user.", headless: false, pane: true),
+        T(MonitorSetupTool.ToolName, ToolsText.MonitorsMenuTitle, SettingsField.MonitorTools, "Lists the user's saved monitor setups, or applies one (layout and inputs), after asking the user.", headless: false, pane: true),
         // Advisors
         T(NeonAdvisorTool.ToolName, ToolsText.AdvisorsGroupTitle, SettingsField.Advisors, "Asks one of the user's advisors, another profile with its own model, for its view.", setup: AdvisorSetup),
         // Web

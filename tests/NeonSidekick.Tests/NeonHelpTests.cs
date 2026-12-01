@@ -168,7 +168,7 @@ public class NeonHelpTests
         var windowsOnly = ToolsText.WindowsOnlyMenus.SelectMany(title => SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(title)]).ToHashSet();
         var mac = HelpLocation.RowsFor(windows: false);
 
-        Assert.Equal(7, windowsOnly.Count);   // three rows each for Services and Tasks (their add/edit and file rows went, 2026-11-27), Monitors' one (2026-10-23)
+        Assert.Equal(8, windowsOnly.Count);   // three rows each for Services and Tasks (their add/edit and file rows went, 2026-11-27), Monitors' two (2026-10-23; the profile's setup 2026-11-30)
         Assert.Equal(HelpLocation.RowsFor(windows: true).Where(r => !windowsOnly.Contains(r.Field)), mac);
         Assert.DoesNotContain(mac, r => r.Field == SettingsField.ServiceTools || r.Field == SettingsField.TaskTools);
     }
@@ -213,7 +213,10 @@ public class NeonHelpTests
         Assert.Equal("/settings › Client › Chat › Profile", HelpLocation.Of(SettingsField.Profile).Path);   // General's until later on 2026-10-10
         Assert.Equal("/settings › Client › Botchat › Botchat camera", HelpLocation.Of(SettingsField.BotChatCamera).Path);
         Assert.Equal("/settings › Advisors › Advisor list", HelpLocation.Of(SettingsField.AdvisorList).Path);   // a plain tab names no menu
-        Assert.Equal("/skills › Reflection", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Pane + HelpText.PathSeparator + HelpLocation.Of(SettingsField.ReflectionAutoLearn).Tab);
+        Assert.Equal("/tools › Core › Skills › Reflection auto-run", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Path);   // /skills › Reflection until 2026-11-30 (the Skills menu on Core)
+        Assert.Equal("/tools › Core › Skills › Skill editor", HelpLocation.Of(SettingsField.SkillEditor).Path);
+        Assert.Equal("/tools › Core › Skills › Agent skills", HelpLocation.Of(SettingsField.AgentSkills).Path);   // /skills › Options until 2026-11-30
+        Assert.Equal("/skills › Reflection", HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Pane + HelpText.PathSeparator + HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Tab);
         Assert.Equal("/mcp › Options › MCP servers enabled", HelpLocation.Of(SettingsField.McpServers).Path);
         Assert.Equal("10", HelpLocation.Default(SettingsField.CameraWatchSeconds));   // the unit is the label's, (s)
         Assert.Equal(HelpText.WorkingDirectoryDefault, HelpLocation.Default(SettingsField.WorkingDirectory));
@@ -383,7 +386,7 @@ public class NeonHelpTests
         Assert.Contains("\n- Oracle: Oracle tools, ", text);
         Assert.EndsWith("\nAsk for one menu (/tools sql) for its rows' defaults and what each does.", text, StringComparison.Ordinal);
         Assert.Equal("the menus Print, Camera (a second row of tabs under the tab; ←/→ step through them)", HelpText.MenusTab(["Print", "Camera"]));
-        Assert.Equal([(ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File"), (ToolsText.FilesTabTitle, ToolsText.ImageMenuTitle)], HelpLocation.Menus("/tools").Take(10));   // Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
+        Assert.Equal([(ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
         Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "Botchat"), (SettingsMenu.ServersTabTitle, "Common"), (SettingsMenu.ServersTabTitle, "Http")], HelpLocation.Menus("/settings").Take(6));   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the LLM tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
     }
 

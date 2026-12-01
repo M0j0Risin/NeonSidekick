@@ -11,7 +11,7 @@ public enum PrivateReason
     /// <summary>Not private.</summary>
     None,
 
-    /// <summary><c>/private</c> or <c>/private new</c>.</summary>
+    /// <summary><c>/private</c> or <c>/private on</c> (and a fresh stretch after <c>/clear</c> in one, 2026-11-30).</summary>
     Command,
 
     /// <summary><c>--private</c>: every conversation of the run, <c>/private off</c> refused.</summary>

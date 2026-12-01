@@ -459,7 +459,8 @@ public static partial class HelpSettings
         SettingsField.ScreenPreview => "Opens the picture viewer on each screenshot taken, so you see exactly what was sent.",
         SettingsField.ScreenOutputFolder => "The folder under the profile's images folder where screenshots are saved. Empty uses the images folder itself.",
         SettingsField.ScreenKeepInSessions => "Keeps screenshots in saved sessions. Off, a saved session keeps only a line naming the file, since a screenshot can hold anything that was on the screen.",
-        SettingsField.MonitorTools => "Gives the model tools to list monitors, switch a monitor's input and change the layout. Each change asks you first.",
+        SettingsField.MonitorTools => "Gives the model tools to list monitors, switch a monitor's input, change the layout and apply a saved setup. Each change asks you first.",
+        SettingsField.MonitorProfileSetup => "The saved monitor setup applied when this profile loads, at start or on a switch; none leaves the monitors alone. Works whatever Monitor tools says.",
         SettingsField.PrintTools => "Gives the model list_printers and print_file. /print works either way.",
         SettingsField.PrintActionPolicy => "Printing by the model: off lists printers but never prints; ask waits for your yes on each print; allow prints without asking.",
         SettingsField.PrintDefaultPrinter => "The printer a print goes to when none is named.",
@@ -479,12 +480,13 @@ public static partial class HelpSettings
         SettingsField.ShoppingStores => "Opens the stores manager: add, rename or remove stores, pick the one the list is ordered for, and edit its layout.",
 
         // /skills › Options
-        SettingsField.AgentSkills => "Lists the skills in the prompt and gives the model load_skill and skill_editor. Off also turns off Project file.",
+        SettingsField.AgentSkills => "Lists the skills in the prompt and gives the model load_skill and skill_editor. Off, no skill reaches the model.",
+        SettingsField.SkillEditor => "Lets the model create and update skills with skill_editor during a turn. Off, it only reads them; reflection and /learn still write.",
         SettingsField.GlobalSkills => "Also reads the global skills every profile shares. Off, this profile sees only its own. Needs Agent skills.",
         SettingsField.GlobalCommands => "Also reads the global custom commands every profile shares. Off, this profile sees and writes only its own.",
         SettingsField.ExternalSkills => "Also reads, read-only, the skills in the .agents folder in your user folder.",
         SettingsField.ProjectSkills => "Reads a repo's own skills once you trust its folder.",
-        SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes. Needs Agent skills.",
+        SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes, whatever Agent skills says.",
         SettingsField.SkillCompactMode => "protected keeps a loaded skill's instructions through a prune; unprotected prunes them like any tool result.",
         SettingsField.SkillHashMention => "Typing # and part of a name on the input line lists the loaded skills; a pick writes #name.",
 

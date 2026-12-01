@@ -45,7 +45,7 @@ public static partial class SystemPromptSummary
 
     /// <summary>Whether the file is there and on, yet nothing was read from it (#25): blank, or unreadable.</summary>
     private static bool ProjectBlank(ProjectTabFacts facts) =>
-        facts.Present && facts.Prompt.SkillsEnabled && facts.Prompt.ProjectFile && facts.Prompt.Project is null;
+        facts.Present && facts.Prompt.ProjectFile && facts.Prompt.Project is null;
 
     /// <summary>
     /// The heading's note: the section's status, and its tokens while it sends notes; a blank file's own note (#25). The section is read once
@@ -67,7 +67,7 @@ public static partial class SystemPromptSummary
     private static List<string> ProjectDimLines(ProjectTabFacts facts)
     {
         var lines = new List<string>();
-        if (!facts.Prompt.SkillsEnabled || !facts.Prompt.ProjectFile)
+        if (!facts.Prompt.ProjectFile)
         {
             return lines;
         }

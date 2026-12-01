@@ -104,7 +104,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// <c>/perfbar</c> (later on 2026-09-29, the user's ask; the checklist's since 2026-09-30): bare it shows the bar (CPU, RAM,
-    /// GPU and VRAM the first time) and hides it again, keeping its meters for the next show; a look sets it; anything else is
+    /// GPU, VRAM and, since 2026-11-30, CTX the first time) and hides it again, keeping its meters for the next show; a look sets it; anything else is
     /// the usage error. Never a turn.
     /// </summary>
     [Fact]
@@ -127,13 +127,13 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(["CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · led", "CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · gauge", "off", "CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · gauge"], shown);
+        Assert.Equal(["CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led", "CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", "off", "CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge"], shown);
         Assert.Contains(PerfText.BarNotice("led"), output);   // the default look, led since 2026-10-02
         Assert.Contains(PerfText.BarNotice("off"), output);
         Assert.Contains(PerfText.BarNotice("gauge"), output);
         Assert.Contains(PerfText.UsageError, output);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
-        Assert.Equal(["cpu", "ram", "gpu", "vram"], _settings.Current.PerformanceBarItems);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], _settings.Current.PerformanceBarItems);
         Assert.Empty(_chat.Requests);
     }
 

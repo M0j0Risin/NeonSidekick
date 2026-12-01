@@ -322,6 +322,13 @@ public sealed class MonitorWords
         return codes.Order().ToList();
     }
 
+    /// <summary>
+    /// The words for <paramref name="code"/> under <paramref name="key"/> with no monitor connected (2026-11-30, a saved setup's column of a monitor that
+    /// isn't connected): the name given under that key, else the standard name, else the code.
+    /// </summary>
+    public string DescribeByKey(string key, byte code) =>
+        new MonitorInputRow(code, Mccs.StandardName(code), _names.TryGetValue(Entry(key, code), out string? name) && name.Trim().Length > 0 ? name.Trim() : null, false, false, false).Words;
+
     /// <summary>The words for <paramref name="code"/> on <paramref name="monitor"/> (<see cref="MonitorInputRow.Words"/>).</summary>
     public string Describe(MonitorInfo monitor, byte code) => new MonitorInputRow(code, Mccs.StandardName(code), Given(monitor, code), false, false, false).Words;
 

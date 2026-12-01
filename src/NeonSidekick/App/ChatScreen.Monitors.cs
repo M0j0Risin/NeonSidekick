@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.AI;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Monitors;
@@ -19,6 +20,15 @@ internal sealed partial class ChatScreen
     /// <summary>The last pane opened (the tests wait on its change through <see cref="MonitorsMenu.Running"/>).</summary>
     internal MonitorsMenu? LastMonitorsMenu { get; private set; }
 
+    /// <summary>Set at start and on a profile switch when the profile names a monitor setup (2026-11-30): the idle loop's top applies it once.</summary>
+    private bool _monitorProfileSetupDue;
+
+    /// <summary>The profile setup's lines from its run behind the line, printed at the idle loop's top (<see cref="PrintMonitorNotices"/>).</summary>
+    private readonly ConcurrentQueue<(string Text, bool Error)> _monitorNotices = new();
+
+    /// <summary>The profile setup's run behind the line, when the tests want to wait for it; null when none ran.</summary>
+    internal Task? ProfileSetupRun { get; private set; }
+
     /// <summary>The monitor tools over <paramref name="board"/> (2026-10-23): empty without one.</summary>
     public static IReadOnlyList<AIFunction> MonitorTools(MonitorBoard? board, Func<AppSettingsData> effective, Func<string, CancellationToken, Task<bool?>>? confirm)
     {
@@ -28,7 +38,7 @@ internal sealed partial class ChatScreen
         }
 
         var hooks = new MonitorToolHooks(board, effective, confirm);
-        return [new MonitorListTool(hooks), new MonitorInputTool(hooks), new MonitorLayoutTool(hooks)];
+        return [new MonitorListTool(hooks), new MonitorInputTool(hooks), new MonitorLayoutTool(hooks), new MonitorSetupTool(hooks)];
     }
 
     /// <summary>
@@ -73,7 +83,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var menu = new MonitorsMenu(board, _menuPane, _input, _settings, _effective, ConfirmAsync, _pane.Flash);
+        var menu = new MonitorsMenu(board, _menuPane, _input, _settings, _effective, ConfirmAsync, _pane.Flash, () => _pane.Profile.Width - 4);
         LastMonitorsMenu = menu;
         try
         {
@@ -99,6 +109,197 @@ internal sealed partial class ChatScreen
         foreach (string line in MonitorText.ListLines(board.State, MonitorWordsFor(board.State.Topology)))
         {
             sink.Notice(line);
+        }
+
+        // The saved setups after the monitors (2026-11-30).
+        foreach (string line in SetupLines(board))
+        {
+            sink.Notice(line);
+        }
+    }
+
+    /// <summary>The Setups block over the board's state as it stands, at the screen's width.</summary>
+    private IReadOnlyList<string> SetupLines(MonitorBoard board)
+    {
+        var effective = _effective();
+        return MonitorSetups.Table(effective.MonitorSetups, board.State, MonitorWordsFor(board.State.Topology), effective.MonitorProfileSetup, Math.Max(40, _pane.Profile.Width - 1));
+    }
+
+    /// <summary>
+    /// The setup verbs (2026-11-30, saved setups): <c>use [&lt;setup&gt;]</c>, <c>back</c>, <c>undo</c> (read, plan, the question when the plan leaves no
+    /// screen showing this PC, then the run), <c>save</c>, <c>rename</c>, <c>delete</c> (asks first) and <c>profile</c>, the settings saved as each says.
+    /// </summary>
+    private async Task HandleMonitorSetupAsync(MonitorArgs line, MonitorBoard board, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        var effective = _effective();
+        if (line.Verb == MonitorVerb.Use && line.Setup is null)
+        {
+            await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
+            await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
+            foreach (string setupLine in SetupLines(board))
+            {
+                sink.Notice(setupLine);
+            }
+
+            return;
+        }
+
+        MonitorSetupEdit? edit = line.Verb switch
+        {
+            MonitorVerb.Rename => MonitorSetupRun.Rename(line.Setup!, line.NewName!, effective),
+            MonitorVerb.Delete => MonitorSetupRun.Delete(line.Setup!, effective),
+            MonitorVerb.Profile => MonitorSetupRun.Profile(line.Setup, effective),
+            _ => null,
+        };
+        if (line.Verb == MonitorVerb.Save)
+        {
+            await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
+            await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
+            edit = MonitorSetupRun.Save(line.Setup!, effective, board.State, MonitorWordsFor(board.State.Topology));
+        }
+
+        if (edit is not null)
+        {
+            if (edit.Question is { } question && !edit.Failed && !await ConfirmAsync(question, cancellationToken).ConfigureAwait(false))
+            {
+                sink.Notice(MonitorText.Declined);
+                return;
+            }
+
+            if (edit.Apply is { } apply)
+            {
+                _settings.Update(apply);
+            }
+
+            Say(sink, edit.Line, edit.Failed);
+            return;
+        }
+
+        await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
+        var state = board.State;
+        var words = MonitorWordsFor(state.Topology);
+        var (name, plan, back, error) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
+        if (plan is null)
+        {
+            sink.Error(error!);
+            return;
+        }
+
+        var (said, failed, _) = await MonitorSetupRun.RunAsync(board.Actions, name, plan, state, words, recordUndo: line.Verb != MonitorVerb.Undo, back,
+            back ? null : ConfirmAsync, cancellationToken).ConfigureAwait(false);
+        board.NoteAway();
+        Say(sink, said, failed);
+    }
+
+    private static void Say(INoticeSink sink, string text, bool error)
+    {
+        if (error)
+        {
+            sink.Error(text);
+        }
+        else
+        {
+            sink.Notice(text);
+        }
+    }
+
+    /// <summary>
+    /// Marks the profile's monitor setup due (2026-11-30): at start and on a switch to a profile, when it names one and this PC has monitors (null off
+    /// Windows, so a profile carried to a Mac never tries). A reset or a pull of the loaded profile loads none, so neither marks it.
+    /// </summary>
+    private void NoteMonitorProfileSetup() =>
+        _monitorProfileSetupDue = _monitors is not null && !string.IsNullOrWhiteSpace(_effective().MonitorProfileSetup);
+
+    /// <summary>
+    /// The profile's monitor setup, once, at the idle loop's top (2026-11-30): the monitors read, the plan made, the question asked only when it would
+    /// leave no screen showing this PC (a no is <see cref="MonitorText.SetupNotApplied"/>), then the switches run behind the line, their line queued
+    /// for <see cref="PrintMonitorNotices"/> and flashed. A setup no longer saved says so; one already showing says nothing.
+    /// </summary>
+    private async Task ApplyProfileSetupAsync(CancellationToken cancellationToken)
+    {
+        if (!_monitorProfileSetupDue || _monitors is not { } board)
+        {
+            return;
+        }
+
+        _monitorProfileSetupDue = false;
+        var effective = _effective();
+        if (effective.MonitorProfileSetup is not { } named || named.Trim().Length == 0)
+        {
+            return;
+        }
+
+        if (MonitorSetups.Find(effective.MonitorSetups, named) is not { } setup)
+        {
+            _transcript.Notice(MonitorText.ProfileSetupMissing(named));
+            return;
+        }
+
+        MonitorState state;
+        MonitorWords words;
+        MonitorSetupPlan plan;
+        try
+        {
+            await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
+            await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
+            state = board.State;
+            words = MonitorWordsFor(state.Topology);
+            plan = MonitorSetups.Steps(setup, state, words);
+        }
+        catch (MonitorException e)
+        {
+            _transcript.Error(e.Message);
+            return;
+        }
+
+        if (plan.Steps.Count == 0)
+        {
+            if (plan.Missing.Count > 0)
+            {
+                _transcript.Notice(MonitorText.SetupApplied(setup.Name, [], plan.Missing));
+            }
+
+            return;
+        }
+
+        if (plan.LeavesNoScreen && !await ConfirmAsync(MonitorText.SetupLeavesNoScreen(setup.Name), cancellationToken).ConfigureAwait(false))
+        {
+            _transcript.Notice(MonitorText.SetupNotApplied(setup.Name));
+            return;
+        }
+
+        ProfileSetupRun = Task.Run(async () =>
+        {
+            try
+            {
+                var (said, failed, _) = await MonitorSetupRun.RunAsync(board.Actions, setup.Name, plan, state, words, recordUndo: true, back: false, confirm: null,
+                    CancellationToken.None).ConfigureAwait(false);
+                board.NoteAway();
+                _monitorNotices.Enqueue((said, failed));
+                _pane.Flash(said);
+                WebNudge();   // the idle read ends and prints it, or a reply's wait drains it, as the MCP notices are
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                Diagnostics.DiagnosticLog.Debug("Monitors", "profile setup failed: " + e.Message);
+            }
+        }, CancellationToken.None);
+    }
+
+    /// <summary>The profile setup's queued lines, at the idle loop's top and a reply's act drain (woken by <see cref="WebNudge"/>).</summary>
+    private void PrintMonitorNotices()
+    {
+        while (_monitorNotices.TryDequeue(out var notice))
+        {
+            if (notice.Error)
+            {
+                _transcript.Error(notice.Text);
+            }
+            else
+            {
+                _transcript.Notice(notice.Text);
+            }
         }
     }
 
@@ -129,6 +330,9 @@ internal sealed partial class ChatScreen
                 return;
             case MonitorVerb.List:
                 await PrintMonitorListAsync(sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case MonitorVerb.Use or MonitorVerb.Back or MonitorVerb.Save or MonitorVerb.Rename or MonitorVerb.Delete or MonitorVerb.Undo or MonitorVerb.Profile:
+                await HandleMonitorSetupAsync(line, board, sink, cancellationToken).ConfigureAwait(false);
                 return;
         }
 
@@ -229,5 +433,5 @@ internal sealed partial class ChatScreen
 
     /// <summary><c>/monitor</c>'s completion (2026-10-23, <see cref="MonitorCommand.Complete"/>): from the board's snapshot only.</summary>
     private IReadOnlyList<CompletionItem> MonitorChoices(string argText) =>
-        _monitors is { } board ? MonitorCommand.Complete(argText, board.State, MonitorWordsFor(board.State.Topology)) : [];
+        _monitors is { } board ? MonitorCommand.Complete(argText, board.State, MonitorWordsFor(board.State.Topology), _effective().MonitorSetups) : [];
 }

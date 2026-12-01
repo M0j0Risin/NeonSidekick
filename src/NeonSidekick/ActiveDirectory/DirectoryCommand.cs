@@ -10,7 +10,7 @@ namespace NeonSidekick.ActiveDirectory;
 /// (2026-10-15, the AD gaps plan) a group's <c>members:</c>, a find's <c>type:</c>, <c>ou:</c> and <c>field:</c>, and <c>to:</c>.
 /// </summary>
 public sealed record DirectoryCommandArgs(string Verb, string Argument, string? Domain, bool Nested, int Days, string? Members = null, string? Type = null, string? Ou = null,
-    string? Field = null, string? To = null, string? Compare = null);
+    string? Field = null, string? To = null, string? Compare = null, bool Contains = false);
 
 /// <summary>
 /// What a <c>/ad</c> line came to: the answer (the card's; null on a refusal before any read), its lines without the pane (the card unbounded, or
@@ -32,7 +32,7 @@ public static class DirectoryCommand
     public static readonly IReadOnlyList<string> Verbs = ["user", "group", "memberof", "computer", "find", "ou", "domain"];
 
     /// <summary>The key words lifted from anywhere on the line (only these: a name with another colon stays a name). Pinned.</summary>
-    public static readonly IReadOnlyList<string> Keys = ["domain", "type", "ou", "field", "members", "to", "compare"];
+    public static readonly IReadOnlyList<string> Keys = ["domain", "type", "ou", "field", "members", "to", "compare", "match"];   // match 2026-11-30 (the name search by its start)
 
     /// <summary>
     /// The <c>type:</c> values a verb takes, null for a verb that takes none (2026-11-12, the code review's 36: one list per verb for the parse,
@@ -51,7 +51,7 @@ public static class DirectoryCommand
         "domain" => true,
         "members" => verb == "group",
         "type" => TypesFor(verb) is not null,
-        "field" or "ou" => verb == "find",
+        "field" or "ou" or "match" => verb == "find",
         "to" => verb is "group" or "memberof" or "find" or "ou",
         "compare" => verb == "memberof",   // 2026-11-16, #16: another account's groups beside this one's
         _ => false,
@@ -105,11 +105,24 @@ public static class DirectoryCommand
         // A verb only as the usage writes it, lower case, and domain only alone (2026-10-23, the admin review's P2: /ad Domain Admins showed the
         // domain card and /ad Group Policy Creator Owners looked up "Policy Creator Owners"); anything else is a name.
         string verb = words[0].ToLowerInvariant();
+        string? match = Key("match")?.ToLowerInvariant();
+        if (match is not null && !DirectoryQueries.MatchChoices.Contains(match))
+        {
+            return (null, Bare(DirectoryText.BadChoice("match", match, DirectoryQueries.MatchChoices)));
+        }
+
         if (!Verbs.Contains(verb) || !string.Equals(words[0], verb, StringComparison.Ordinal) || (verb == "domain" && words.Count > 1))
         {
-            return keys.Keys.FirstOrDefault(k => k != "domain") is { } stray
-                ? (null, KeyNotTaken(stray, "<name>"))
-                : (new DirectoryCommandArgs("name", string.Join(' ', words), domain, false, 0), null);
+            // match: on bare words too (2026-11-30): /ad smi match:contains is the old search inside names and descriptions.
+            string bare = string.Join(' ', words);
+            if (keys.Keys.FirstOrDefault(k => k is not ("domain" or "match")) is { } stray)
+            {
+                return (null, KeyNotTaken(stray, "<name>"));
+            }
+
+            return DirectoryQueries.FindProblem("name", false, bare, null, null, null, redacted: false, match) is { } nameProblem
+                ? (null, Bare(nameProblem))
+                : (new DirectoryCommandArgs("name", bare, domain, false, 0, Contains: match == "contains"), null);
         }
 
         if (keys.Keys.FirstOrDefault(k => !Takes(verb, k)) is { } refused)
@@ -163,12 +176,12 @@ public static class DirectoryCommand
             string? type = Key("type")?.ToLowerInvariant();
             string? field = Key("field")?.ToLowerInvariant();
             string? ou = Key("ou");
-            if (DirectoryQueries.FindProblem(kind, daysGiven, findWords, type, field, ou, redacted: false) is { } problem)
+            if (DirectoryQueries.FindProblem(kind, daysGiven, findWords, type, field, ou, redacted: false, match) is { } problem)
             {
                 return (null, Bare(problem));
             }
 
-            return (new DirectoryCommandArgs("find:" + kind, findWords ?? "", domain, false, days, Type: type, Ou: ou, Field: field, To: to), null);
+            return (new DirectoryCommandArgs("find:" + kind, findWords ?? "", domain, false, days, Type: type, Ou: ou, Field: field, To: to, Contains: match == "contains"), null);
         }
 
         if (verb == "memberof")
@@ -196,9 +209,9 @@ public static class DirectoryCommand
 
     /// <summary>The usage line: the kinds from <see cref="DirectoryQueries.FindKinds"/>, so it can never name one the tool lacks. Pinned.</summary>
     public static string Usage =>
-        "Usage: /ad <name> · user <name> · group <name> [nested] [members:users|computers|groups] · memberof <name> [nested] [type:"
+        "Usage: /ad <name> [match:contains] · user <name> · group <name> [nested] [members:users|computers|groups] · memberof <name> [nested] [type:"
         + string.Join('|', DirectoryQueries.MemberOfTypes) + "] [compare:<name>] · computer <name> · ou [<path>] · find "
-        + string.Join('|', DirectoryQueries.FindKinds) + " [days] [words] [type:<type>] [field:<field>] [ou:<path>] · domain · domain:<name> and to:<file-or-folder> (a .csv file or a folder); the key words ("
+        + string.Join('|', DirectoryQueries.FindKinds) + " [days] [words] [type:<type>] [field:<field>] [match:contains] [ou:<path>] · domain · domain:<name> and to:<file-or-folder> (a .csv file or a folder); the key words ("
         + string.Join(", ", Keys.Select(k => k + ":")) + ") may stand anywhere";
 
     private static string Bare(string error) => error.Replace("Error: ", "", StringComparison.Ordinal);
@@ -212,7 +225,8 @@ public static class DirectoryCommand
             "group" => "group " + line.Argument + (line.Nested ? " nested" : "") + (line.Members is { } m ? " " + m : ""),
             "memberof" => MemberOfQuestion(line.Argument, line.Nested, line.Type, line.Compare),
             "ou" => "ou " + (line.Argument.Length > 0 ? line.Argument : "tree"),
-            _ when line.Verb.StartsWith("find:", StringComparison.Ordinal) => "find " + line.Verb[5..] + (line.Type is { } t ? " " + t : "") + (line.Argument.Length > 0 ? " " + line.Argument : ""),
+            _ when line.Verb.StartsWith("find:", StringComparison.Ordinal) => "find " + line.Verb[5..] + (line.Type is { } t ? " " + t : "") + (line.Argument.Length > 0 ? " " + line.Argument : "") + (line.Contains ? " contains" : ""),
+            "name" when line.Contains => "name " + line.Argument + " contains",
             _ => line.Verb + " " + line.Argument,
         };
     }
@@ -267,8 +281,8 @@ public static class DirectoryCommand
             "computer" => DirectoryQueries.ComputerAnswer(session, source, line.Argument, zone, deadline: deadline),
             "domain" => DirectoryQueries.DomainAnswer(session, source, deadline, zone),
             "ou" => DirectoryQueries.OuAnswer(session, source, line.Argument.Length > 0 ? line.Argument : null, DirectoryLimits.MaxEntries, deadline, cap: cap, zone: zone),
-            "name" => DirectoryQueries.FindAnswer(session, source, new FindOptions("name", 0, line.Argument, DirectoryLimits.MaxEntries, Cap: cap), now, zone, deadline),
-            _ => DirectoryQueries.FindAnswer(session, source, new FindOptions(line.Verb[5..], line.Days, line.Argument.Length > 0 ? line.Argument : null, DirectoryLimits.MaxEntries, line.Type, line.Ou, line.Field, cap), now, zone, deadline),
+            "name" => DirectoryQueries.FindAnswer(session, source, new FindOptions("name", 0, line.Argument, DirectoryLimits.MaxEntries, Cap: cap, Contains: line.Contains), now, zone, deadline),
+            _ => DirectoryQueries.FindAnswer(session, source, new FindOptions(line.Verb[5..], line.Days, line.Argument.Length > 0 ? line.Argument : null, DirectoryLimits.MaxEntries, line.Type, line.Ou, line.Field, cap, Contains: line.Contains), now, zone, deadline),
         }, Describe(line), cancellationToken, line.Verb != "memberof" ? null
             : line.Compare is { } compared ? a => DirectoryText.DescribeCompare(line.Argument, compared, line.Nested, a.AccountType, a.OtherAccountType)
             : a => DescribeMemberOf(line.Argument, line.Nested, a.AccountType)).ConfigureAwait(false);
@@ -409,6 +423,7 @@ public static class DirectoryCommand
                 "type" => (before.Count > 0 && TypesFor(before[0]) is { } types ? types : DirectoryQueries.FindTypes).Select(t => "type:" + t),
                 "field" => DirectoryQueries.FieldNames.Select(f => "field:" + f),
                 "members" => DirectoryQueries.MemberChoices.Select(m => "members:" + m),
+                "match" => DirectoryQueries.MatchChoices.Select(m => "match:" + m),
                 _ => [],
             };
         }
@@ -422,7 +437,7 @@ public static class DirectoryCommand
             pool = verb switch
             {
                 "find" when before.Count == 1 => DirectoryQueries.FindKinds,
-                "find" => ["type:", "field:", "ou:", "to:"],
+                "find" => ["type:", "field:", "match:", "ou:", "to:"],
                 "group" => ["nested", "members:", "to:"],
                 "memberof" => ["nested", "type:", "compare:", "to:"],
                 "ou" => ["to:"],
@@ -453,9 +468,11 @@ public static class DirectoryCommand
             "computer" => "the computer " + line.Argument,
             "domain" => "the domain",
             "ou" => line.Argument.Length > 0 ? "the OU " + line.Argument : "the OU tree",
-            "name" => "the accounts whose names hold \"" + line.Argument + "\"",
-            "find:name" => line.Type is { } t ? "the " + DirectoryQueries.Plural(t) + " whose names hold \"" + line.Argument + "\"" : "the accounts whose names hold \"" + line.Argument + "\"",
-            "find:field" => "the " + DirectoryQueries.Plural(line.Type ?? "user") + " whose " + (line.Field ?? "description") + " holds \"" + line.Argument + "\"",
+            // By the start since 2026-11-30; "hold" under match:contains and for OUs (whose search stays inside the text).
+            "name" => "the accounts whose names " + (line.Contains ? "hold" : "start with") + " \"" + line.Argument + "\"",
+            "find:name" => "the " + (line.Type is { } t ? DirectoryQueries.Plural(t) : "accounts") + " whose names " + (line.Contains || line.Type == "ou" ? "hold" : "start with") + " \"" + line.Argument + "\"",
+            "find:field" => "the " + DirectoryQueries.Plural(line.Type ?? "user") + " whose " + (line.Field ?? "description")
+                + (line.Field is { } f && AdAttributes.NameFields.Contains(f) && !line.Contains ? " starts with" : " holds") + " \"" + line.Argument + "\"",
             "find:os" => "the computers whose OS holds \"" + line.Argument + "\"",
             "find:locked" => "the locked users",
             "find:password_expiring" => "the passwords ending within " + days + " days",

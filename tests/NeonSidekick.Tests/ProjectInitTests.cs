@@ -249,13 +249,12 @@ public sealed class ProjectInitTests : IDisposable
         var start = new ProjectInitStart(_box.Root, ProjectFile.PrimaryFileName, ProjectInitMode.CreateBeside, "s", Hidden: ProjectFile.TertiaryFileName, InPlayMasked: true);
         var draft = PresentProjectNotesTool.Draft(_box.Files, ProjectFile.PrimaryFileName, Draft);
 
-        var lines = ProjectInitText.CaptionLines(draft, start, "Agent skills and Project file");
+        var lines = ProjectInitText.CaptionLines(draft, start, "Project file");   // the one setting since 2026-11-30
 
         Assert.Equal("Write creates NEON.md; /undo takes it back.", lines[0]);
         Assert.Contains("NEON.md will hide CLAUDE.md from NeonSidekick's prompt; other tools still read CLAUDE.md.", lines);
         Assert.Contains("Values in CLAUDE.md were hidden from the model as <redacted>.", lines);   // the file in play (review #98)
-        Assert.Equal("Agent skills and Project file are off: NeonSidekick won't read this until they're on.", lines[^1]);
-        Assert.Equal("Project file is off: NeonSidekick won't read this until it's on.", ProjectInitText.CaptionLines(draft, start, "Project file")[^1]);
+        Assert.Equal("Project file is off: NeonSidekick won't read this until it's on.", lines[^1]);
     }
 
     [Fact]
@@ -559,21 +558,34 @@ public sealed class ProjectInitTests : IDisposable
         Assert.Contains("/p:Configuration=Release", masked);
     }
 
-    /// <summary>The captions (review #66, #90, #98): an unchanged draft, both settings off, and NEON.md beside a long, masked AGENTS.md.</summary>
+    /// <summary>The captions (review #66, #90, #98): an unchanged draft, Project file off (the one setting since 2026-11-30), and NEON.md beside a long, masked AGENTS.md.</summary>
     [Fact]
-    public void CaptionLines_Unchanged_BothOff_AndBesideALongFile()
+    public void CaptionLines_Unchanged_ProjectFileOff_AndBesideALongFile()
     {
         _box.Write(ProjectFile.PrimaryFileName, Draft);
         var same = PresentProjectNotesTool.Draft(_box.Files, ProjectFile.PrimaryFileName, Draft);
         var improve = new ProjectInitStart(_box.Root, ProjectFile.PrimaryFileName, ProjectInitMode.Improve, "s");
         Assert.Equal(ProjectInitText.NoChanges(ProjectFile.PrimaryFileName), ProjectInitText.CaptionLines(same, improve, null)[0]);
-        Assert.Contains(" are off:", ProjectInitText.CaptionLines(same, improve, ProjectInitText.BothOff)[^1], StringComparison.Ordinal);
+        Assert.StartsWith(ProjectInitText.ProjectFileSetting + " is off:", ProjectInitText.CaptionLines(same, improve, ProjectInitText.ProjectFileSetting)[^1], StringComparison.Ordinal);
 
         var beside = new ProjectInitStart(_box.Root, ProjectFile.PrimaryFileName, ProjectInitMode.CreateBeside, "s", Hidden: ProjectFile.SecondaryFileName,
             InPlayLength: 20_000, InPlayMasked: true);
         var lines = ProjectInitText.CaptionLines(same, beside, null);
         Assert.Contains(ProjectInitText.LongCaption(ProjectFile.SecondaryFileName, 20_000, beside: true), lines);
         Assert.Contains($"Values in {ProjectFile.SecondaryFileName} were hidden from the model as {ToolRedaction.Placeholder}.", lines);
+    }
+
+    /// <summary>
+    /// What Write and turn on turns on (2026-11-30): Project file alone, the one setting the notes need; Agent skills off is left off,
+    /// since the notes no longer need it.
+    /// </summary>
+    [Fact]
+    public void NotesOff_IsProjectFileAlone()
+    {
+        Assert.Null(ChatScreen.NotesOff(new NeonSidekick.Settings.AppSettingsData { AgentSkills = false }));
+        Assert.Empty(ChatScreen.NotesOffFields(new NeonSidekick.Settings.AppSettingsData { AgentSkills = false }));
+        Assert.Equal(ProjectInitText.ProjectFileSetting, ChatScreen.NotesOff(new NeonSidekick.Settings.AppSettingsData { ProjectFile = false }));
+        Assert.Equal([SettingsField.ProjectFile], ChatScreen.NotesOffFields(new NeonSidekick.Settings.AppSettingsData { AgentSkills = false, ProjectFile = false }));
     }
 
     /// <summary>The reply floor counts the file in play only up to the notes' cap (review #48).</summary>

@@ -450,6 +450,8 @@ public class ProfilesTests : IDisposable
             MonitorInputsHidden = ["ausaa34-uid4355/12"],
             MonitorPcInputs = ["ausaa34-uid4355/0f"],
             MonitorInputsSeen = ["ausaa34-uid4355/0f", "ausaa34-uid4355/11"],
+            MonitorSetups = [new("desk", new("extend"), [new("ausaa34-uid4355", "XG27UQDMS", "0f")])],
+            MonitorProfileSetup = "desk",
             TtsOutput = !new AppSettingsData().TtsOutput,
             WorkingDirectory = @"C:\elsewhere",
         };
@@ -478,7 +480,9 @@ public class ProfilesTests : IDisposable
         Assert.Equal(["ausaa34-uid4355/12"], kept.MonitorInputsHidden);
         Assert.Equal(["ausaa34-uid4355/0f"], kept.MonitorPcInputs);   // this PC's inputs, the same cabling (later on 2026-10-23)
         Assert.Equal(["ausaa34-uid4355/0f", "ausaa34-uid4355/11"], kept.MonitorInputsSeen);   // what the monitors last reported (2026-10-27)
-        Assert.Equal(24, Profiles.ResetKeptSettings.Length);   // the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07
+        Assert.Equal("desk", Assert.Single(kept.MonitorSetups!).Name);   // this PC's saved monitor setups (2026-11-30); the profile's pick among them is a plain setting
+        Assert.Null(kept.MonitorProfileSetup);
+        Assert.Equal(25, Profiles.ResetKeptSettings.Length);   // the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchEngines), Profiles.ResetKeptSettings);   // nothing hard to re-enter: a reset turns all five back on (2026-11-06, the user's call)
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchSafeSearch), Profiles.ResetKeptSettings);   // and returns it to off
 

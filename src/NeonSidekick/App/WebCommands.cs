@@ -263,8 +263,16 @@ public static class WebCommands
             SlashCommand.Browser => BrowserCommand.Parse(args).Verb is BrowserVerb.Save or BrowserVerb.Unsave ? WebCommandVerdict.Run : Pane(word, "/browser save [<url> [<name>]]|unsave <n>"),
             SlashCommand.Camera => Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List ? WebCommandVerdict.List : Pane(word, "/camera list"),
             SlashCommand.Screen => Is(text, "list") ? WebCommandVerdict.List : Pane(word, "/screen list"),
-            // 2026-10-23, the monitors plan: the list as a card; the pane and every change are the PC's (a switch away could take the PC's own screen).
-            SlashCommand.Monitor => Is(text, Monitors.MonitorCommand.ListWord) ? WebCommandVerdict.List : Pane(word, Monitors.MonitorCommand.Word + " " + Monitors.MonitorCommand.ListWord),
+            // 2026-10-23, the monitors plan: the list as a card; the pane and the single-monitor changes are the PC's (a switch away could take the
+            // PC's own screen). 2026-11-30, saved setups: bare use and bare profile print as a card too, and the setup verbs run from the page — a setup
+            // that would leave this PC with no screen asks first, on the page and the PC (ConfirmAsync), and back only switches toward this PC.
+            SlashCommand.Monitor => Monitors.MonitorCommand.Parse(args) switch
+            {
+                { ReadsOnly: true } => WebCommandVerdict.List,
+                { Verb: Monitors.MonitorVerb.Use or Monitors.MonitorVerb.Back or Monitors.MonitorVerb.Undo or Monitors.MonitorVerb.Profile
+                    or Monitors.MonitorVerb.Save or Monitors.MonitorVerb.Rename or Monitors.MonitorVerb.Delete } => WebCommandVerdict.Run,
+                _ => Pane(word, Monitors.MonitorText.PageForms),
+            },
             SlashCommand.Tree => settings.FileTools ? WebCommandVerdict.List : Refused(WebUiText.Needs(word, "File tools")),
             SlashCommand.Vault => settings.ObsidianTools ? WebCommandVerdict.List : Refused(WebUiText.Needs(word, "Obsidian tools")),
             SlashCommand.Process => text.Length == 0 ? WebCommandVerdict.List : Pane(word, "/process"),

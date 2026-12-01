@@ -74,7 +74,7 @@ Elsewhere:
 | `/sessions here` | Lists only this folder's sessions, marked `this folder` on the full list. A session saved without a folder isn't listed. |
 | `/sessions purge <id>\|all`, `/sessions purge older <age>` | Deletes one stored session, all, or those older than an age (`30` days, `12h`, `1d 6h`), with their file checkpoints: those turns can't be undone. |
 | `/sessions title [<text>]`, `/rename [<name>]` | Renames the current session; alone, opens a box with its name. |
-| `/private`, `/private new`, `/private off` | Makes this conversation [private](INTERFACE.md#private-conversations) (a saved one's session is deleted after a yes), starts a private one, or ends it. |
+| `/private [on\|off]` | Turns [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session after a yes; ending asks first. |
 | `/sessions export [<id>] [md\|html]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, or one HTML page in your theme, with each turn's sources. |
 | `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. A memory for one folder is marked; another folder's shows dim. |
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |
@@ -134,7 +134,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/settings export [<path>]` | Writes your settings to a zip in Downloads (or at the path) to carry to another computer. See [Moving settings](#moving-settings-to-another-computer). |
 | `/settings import [<zip>]` | Adds a settings zip's profiles and files, never overwriting; a path counts from Downloads. Bare, it lists the zips there. |
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
-| `/tools <group>` | Opens one group's page: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `clock` or `help`. |
+| `/tools <group>` | Opens one group's page: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/tools shell allowed`, `/tools shell police` | Opens *Shell allowed commands* (which also sets *Shell command policy*), or *Shell police* and its forbidden strings. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
@@ -318,13 +318,13 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/eventlog <log>\|<evtx-file> [<term>…] [<words>]` | A log (`app`, `sys`, `sec`, `setup`, `ps`) or an `.evtx` in the working directory, narrowed by `computer:`, `level:`, `id:`, `provider:`, `field:<Name>=<value>`, `since:`, `until:`, `audit:` and words. On a Mac: `system`, `crashes`, `install` or a `.logarchive`, with `level:`, `process:`, `subsystem:`, `category:`, `pid:`, `exclude:`, `since:`, `until:` ([on a Mac](TOOLS.md#event-logs-on-a-mac)). |
 | `/services [computer:<name>] [state:running\|stopped\|failed\|all] [<words>]` | A computer's services, a tab per state. Each opens with **copy**, **ask** and, on a `readwrite` computer, the actions `controlActions` allow, each asking; every [check](TOOLS.md#services) but *Service writes* applies. |
 | `/tasks [computer:<name>] [folder:<path>] [state:ready\|running\|disabled\|all] [microsoft] [<words>]` | A computer's scheduled tasks, a tab per state (`microsoft` adds Windows' own). Each opens with its triggers, actions, account and last result, **copy**, **ask**, **history** (with Task Scheduler's log on) and the allowed actions, each asking; privileged tasks are guarded. |
-| `/ad <name> [domain:<name>]` | Looks a name up in Active Directory (account, display name, cn, mail, UPN or description) and opens the matches as a card with **copy** and **ask**. Read-only. See [Active Directory](TOOLS.md#active-directory). |
+| `/ad <name> [match:contains] [domain:<name>]` | Finds users, groups and computers whose names start with each word, as a card with **copy** and **ask**; `match:contains` searches inside them (slower). Read-only. See [Active Directory](TOOLS.md#active-directory). |
 | `/ad user <name>` | A user's card: enabled, locked and when (**Search 4740** when the PDC emulator is an offered event-log computer), bad passwords, password expiry, last sign-in, groups, manager, direct reports, title, department and OU. |
 | `/ad group <name> [nested] [members:users\|computers\|groups] [to:<file-or-folder>]` | A group's card and members, direct or nested (each with the group it comes through). |
 | `/ad memberof <name> [nested] [type:user\|group\|computer\|service] [compare:<name>] [to:<file-or-folder>]` | The groups an account is in, direct or nested, each with the group it comes through; **n** on the card switches. `compare:` lists the groups only one of two accounts is in and those both are (quote a name with spaces). |
 | `/ad computer <name>` | A computer's card, or a managed service account's. |
 | `/ad ou [<path>] [to:<file-or-folder>]` | The OU tree, or one OU (`Neon/Engineering`, a DN or a name): its owner, linked GPOs and objects. |
-| `/ad find <kind> [<days>] [<words>] [type:<type>] [field:<field>] [ou:<path>] [to:<file-or-folder>]` | The kinds of `ad_find`: `locked`, `password_expiring`, `disabled`, `stale_users`, `stale_computers`, `name`, `field`, `os`, `password_never_expires`, `account_expiring`, `created`, `privileged`, `empty_groups`. |
+| `/ad find <kind> [<days>] [<words>] [type:<type>] [field:<field>] [match:contains] [ou:<path>] [to:<file-or-folder>]` | The kinds of `ad_find`: `locked`, `password_expiring`, `disabled`, `stale_users`, `stale_computers`, `name`, `field`, `os`, `password_never_expires`, `account_expiring`, `created`, `privileged`, `empty_groups`. |
 | `/ad domain` | The domain controllers, functional levels, password and lockout policy, fine-grained policies, and the role holders. |
 | `domain:<name>`, `to:<file-or-folder>` | Anywhere on an `/ad` line: the domain (an offered name or its DNS name), and a CSV of the list saved in the working directory (never over a file). Quote a value with spaces: `to:"my list.csv"`. |
 
@@ -343,11 +343,18 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/homebar [on\|off]`, `/homebar edit` | Hides or shows the [home bar](INTERFACE.md#the-home-bar), or opens its picker. |
 | `/homebar tap <item>`, `/homebar show <item>` | Does what a double-click or a right-click on a chip does; unlocking and opening ask first. Any camera's still: [`/ha camera`](#integrations). |
 | `/homebar name <item> = <alias>`, `/homebar emoji <item> = <emoji>` | Gives a chip your own name or emoji (nothing after `=` shows the emoji alone); `default` puts its own back. |
-| `/monitor`, `/monitor <monitor>` | Opens the [monitors pane](INTERFACE.md#the-monitors-pane), on its Layout tab or that monitor's. Without the pane, prints the list. Windows only ([MAC.md](MAC.md#what-works)). |
+| `/monitor`, `/monitor <monitor>` | Opens the [monitors pane](INTERFACE.md#the-monitors-pane), on its Setups tab or that monitor's. Without the pane, prints the list. Windows only ([MAC.md](MAC.md#what-works)). |
 | `/monitor list` | Prints the monitors: number, name, connector, mode, primary, the current input and the inputs; the first line names any monitor showing another input. |
 | `/monitor <monitor> input <input>` | Switches the monitor's input: a name you gave it, a standard name (`hdmi-1`) or a code in hex (`0x1B`). Off the desktop it needs an NVIDIA card, and this PC's input adds the monitor back with [Extend all](TOOLS.md#monitors). |
 | `/monitor <monitor> pc <input>\|now\|auto` | Says which input is this PC's: an input, `now` (the one it shows now) or `auto` (no pick: the cable guesses). Bare, says what is set. Nothing switches. |
 | `/monitor <monitor> only\|primary`, `/monitor extend\|duplicate` | Changes the layout as Win+P does: one monitor alone, the primary, every monitor extended, or all showing the same. |
+| `/monitor use [<setup>]` | Applies a saved setup: its layout and the inputs it holds, the rest left alone. Asks first only when no screen would show this PC. Alone, prints the setups. |
+| `/monitor back` | Switches every monitor on another input back to this PC's input. |
+| `/monitor save <name>` | Saves the layout and each monitor's input as they are now as a setup (one word of letters, digits, `-` or `_`). |
+| `/monitor rename <setup> <new-name>` | Renames a saved setup; *Profile monitor setup* follows it. |
+| `/monitor delete <setup>` | Deletes a saved setup after a yes. |
+| `/monitor undo` | Puts the monitors back as they were before the last setup or `back`. |
+| `/monitor profile [<setup>\|none]` | Sets [*Profile monitor setup*](SETTINGS.md#monitors), applied when this profile loads. Alone, says what is set. |
 | `/midi` | Opens the [MIDI pane](INTERFACE.md#the-midi-pane): your MIDI bindings and inputs. Without the pane, prints the bindings. |
 | `/midi learn [<command>]` | Press a pedal, pad or button, then pick the command it runs (or name it here) and add its words. Turns *MIDI input* on. |
 | `/midi list` | Prints the bindings, numbered. |
@@ -500,7 +507,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 * **The survey:** the app reads the folder first: its files, build files and CI workflows, the README, other assistants' rule files, recent commits and project skills. Secret-looking files are skipped and values that look like secrets are masked.
 * **One turn:** the model gets only the file and git reads and `ask_user`, never your memories. It starts a new conversation when one is under way; the last one stays in `/sessions`.
 * **The pane:** Write, View (the draft rendered, with a Source tab), Revise (with your words) or Cancel ([keys](INTERFACE.md#pane-keys)), on the Web UI too. It flags lines that look like secrets and links the rendering hides.
-  * With *Project file* or *Agent skills* off, a **Write and turn on** row turns them on as it writes.
+  * With *Project file* off, a **Write and turn on** row turns it on as it writes.
 * **Taking it back:** `/undo` or `/rewind` removes or restores the file; a setting turned on stays on.
 * Needs *LLM offer tools*, `read_file` and the bottom pane; refused in plan mode, during a pass or `/botchat`, and headless.
 

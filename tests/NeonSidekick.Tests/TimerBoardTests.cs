@@ -306,6 +306,29 @@ public class TimerBoardTests : IDisposable
         Assert.Null(new[] { alert, other }.Single(t => t.Name == "a").Prompt);
     }
 
+    /// <summary><c>/clear</c> in a private chat (2026-11-30): a stretch's prompts move to the next one, on the timers and on an alert already queued.</summary>
+    [Fact]
+    public void MovePrompts_RetagsThatStretchsTimers_AndQueuedAlerts()
+    {
+        _board.Start("rang", TimeSpan.FromMinutes(1), new TimerPrompt("x", "neon", "s1"));
+        _board.Start("a", TenMinutes, new TimerPrompt("y", "neon", "s1"));
+        _board.Start("b", TenMinutes, new TimerPrompt("z", "neon", "s2"));
+        _time.Advance(TimeSpan.FromMinutes(1));   // "rang" ends: its alert is queued, the timer removed
+
+        Assert.Equal(0, _board.MovePrompts("", "s3"));
+        Assert.Equal(0, _board.MovePrompts("s1", "s1"));
+        Assert.Equal(2, _board.MovePrompts("s1", "s3"));
+
+        Assert.True(_board.TryTakeAlert(out var rang));
+        Assert.Equal("s3", rang.Prompt!.PrivateStretch);
+        _time.Advance(TenMinutes);
+        Assert.True(_board.TryTakeAlert(out var first));
+        Assert.True(_board.TryTakeAlert(out var second));
+        var alerts = new[] { first, second };
+        Assert.Equal("s3", alerts.Single(t => t.Name == "a").Prompt!.PrivateStretch);
+        Assert.Equal("s2", alerts.Single(t => t.Name == "b").Prompt!.PrivateStretch);
+    }
+
     [Fact]
     public void APromptTimer_LogsThatItHasOne_NeverItsText()
     {

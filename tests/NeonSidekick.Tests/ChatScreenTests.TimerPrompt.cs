@@ -164,6 +164,8 @@ public partial class ChatScreenTests
             Line("/private"),
             Line("/timer 10m pasta -- " + PastaPrompt),
             Line("/private off"),
+            Key(Keys.Down),
+            Key(Keys.Enter),
             AdvanceBy(TimeSpan.FromMinutes(10)),
             Line("/exit"));
 
@@ -175,6 +177,40 @@ public partial class ChatScreenTests
             Assert.Contains("pasta timer done (10 minutes)", output);
             Assert.DoesNotContain("sending:", output);
             Assert.Empty(_chat.Requests);
+        }
+        finally
+        {
+            PrivateMode.Active = false;
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
+    /// <summary>
+    /// A prompt set in a private conversation survives <c>/clear</c> there (2026-11-30, the user's call: private stays on, and a timer set in a normal
+    /// conversation survives <c>/clear</c> too): it is sent into the fresh private conversation, and nothing is saved.
+    /// </summary>
+    [Fact]
+    public async Task TimerPrompt_SetInAPrivateConversation_SurvivesClear_AndIsSent()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Drained.");
+        StepsWhenIdle(
+            Line("/private"),
+            Line("/timer 10m pasta -- " + PastaPrompt),
+            Line("/clear"),
+            AdvanceBy(TimeSpan.FromMinutes(10)),
+            Line("/exit"));
+
+        try
+        {
+            string output = await RunAsync();
+
+            Assert.Contains("sending:", output);
+            Assert.Equal(PastaPrompt, LastUserText(Assert.Single(_chat.Requests)));
+            Assert.DoesNotContain(TimerText.PromptsDroppedLine(1), output);
+            using var store = OpenSessions();
+            Assert.Equal(0, store.Count);
         }
         finally
         {

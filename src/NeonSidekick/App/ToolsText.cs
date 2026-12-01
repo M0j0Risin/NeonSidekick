@@ -35,15 +35,16 @@ public static class ToolsText
     /// switch straight — <c>shell</c> the <c>Shell command policy</c> picker (its allowed-commands and police buttons since
     /// 2026-10-09, and <see cref="ShellSubWords"/> after it), the others their on/off page. In the toolbar's order; each is also
     /// its toolbar item's id but <see cref="ShoppingSwitchWord"/>, <see cref="TimersSwitchWord"/>, <see cref="ClockSwitchWord"/>, <see cref="HelpSwitchWord"/>,
-    /// <see cref="MonitorsSwitchWord"/> and <see cref="SessionsSwitchWord"/>, last (<c>sessions</c> is 💾's id too, but 💾 opens <c>/sessions</c> and is no switch:
-    /// <see cref="ToolbarSwitchField"/>). <c>ask</c> first since 2026-10-09 (the user's ask: 🙋, <c>Ask user</c>, before the lock). Pinned.
+    /// <see cref="MonitorsSwitchWord"/>, <see cref="SessionsSwitchWord"/> and <see cref="SkillsSwitchWord"/>, last (<c>sessions</c> is 💾's id too and <c>skills</c> 🎓's,
+    /// but they open <c>/sessions</c> and <c>/skills</c> and are no switches: <see cref="ToolbarSwitchField"/>). <c>ask</c> first since 2026-10-09 (the user's ask: 🙋,
+    /// <c>Ask user</c>, before the lock). Pinned.
     /// </summary>
     public static readonly string[] SwitchWords =
     [
         ToolbarItems.Ask, ToolbarItems.Shell, ToolbarItems.Files, ToolbarItems.Image, ToolbarItems.Web, ToolbarItems.Advisors, ToolbarItems.Docker, ToolbarItems.EventLog,
         ToolbarItems.Network, ToolbarItems.Services, ToolbarItems.Tasks, ToolbarItems.Directory, ToolbarItems.Obsidian,
         ToolbarItems.Sql, ToolbarItems.Oracle, ToolbarItems.MySql, ToolbarItems.Sqlite, ToolbarItems.DuckDb, ToolbarItems.Postgres, ToolbarItems.Unc, ToolbarItems.Ha, ToolbarItems.Comfy,
-        ToolbarItems.Camera, ToolbarItems.Print, ShoppingSwitchWord, TimersSwitchWord, ClockSwitchWord, HelpSwitchWord, MonitorsSwitchWord, SessionsSwitchWord,
+        ToolbarItems.Camera, ToolbarItems.Print, ShoppingSwitchWord, TimersSwitchWord, ClockSwitchWord, HelpSwitchWord, MonitorsSwitchWord, SessionsSwitchWord, SkillsSwitchWord,
     ];
 
     /// <summary>
@@ -66,6 +67,12 @@ public static class ToolsText
     /// same word as 💾's id (<see cref="ToolbarItems.Sessions"/>), which opens <c>/sessions</c> and is no switch (<see cref="ToolbarSwitchField"/>). Pinned.
     /// </summary>
     public const string SessionsSwitchWord = "sessions";
+
+    /// <summary>
+    /// <c>/tools skills</c>' word (2026-11-30, the user's pick: the Skills menu on Core): the Agent skills switch. The same word as 🎓's id
+    /// (<see cref="ToolbarItems.Skills"/>), which opens <c>/skills</c> and is no switch (<see cref="ToolbarSwitchField"/>). Pinned.
+    /// </summary>
+    public const string SkillsSwitchWord = "skills";
 
     /// <summary>
     /// <see cref="SwitchWords"/> as <c>/tools</c> takes them on a system (2026-10-22, the user's ask): off Windows less the words of the
@@ -117,15 +124,17 @@ public static class ToolsText
         HelpSwitchWord => SettingsField.HelpTools,   // 2026-10-18, neon_help's switch
         MonitorsSwitchWord => SettingsField.MonitorTools,   // 2026-10-23, the monitors plan
         SessionsSwitchWord => SettingsField.SessionTool,   // 2026-11-21, the Sessions menu on Core
+        SkillsSwitchWord => SettingsField.AgentSkills,   // 2026-11-30, the Skills menu on Core
         _ => null,
     };
 
     /// <summary>
     /// The switch a toolbar item stands for (2026-11-21): <see cref="SwitchField"/> of its id, but none for 💾 (<see cref="ToolbarItems.Sessions"/>),
     /// whose id is also <see cref="SessionsSwitchWord"/> while the item opens <c>/sessions</c>, so it never dims with Session tools, nor reads on or
-    /// off, nor names the switch in <c>neon_help</c>. The toolbar's and the help's toolbar answers read this; <c>/tools</c>' words read <see cref="SwitchField"/>. Pure.
+    /// off, nor names the switch in <c>neon_help</c>; none for 🎓 (<see cref="ToolbarItems.Skills"/>) either since 2026-11-30, which opens <c>/skills</c>
+    /// (its dimming its own, with Agent skills). The toolbar's and the help's toolbar answers read this; <c>/tools</c>' words read <see cref="SwitchField"/>. Pure.
     /// </summary>
-    public static SettingsField? ToolbarSwitchField(string id) => id == ToolbarItems.Sessions ? null : SwitchField(id);
+    public static SettingsField? ToolbarSwitchField(string id) => id is ToolbarItems.Sessions or ToolbarItems.Skills ? null : SwitchField(id);
 
     /// <summary>The typed line that opens <paramref name="word"/>'s switch: <c>/tools web</c>. The toolbar item's double-click and its checklist note. Pinned.</summary>
     public static string SwitchLine(string word) => SlashCommands.ToolsWord + " " + word;
@@ -307,7 +316,7 @@ public static class ToolsText
     /// <summary>The print tools' tab and group (2026-09-28), after UNC, before Camera, since 2026-10-03 (the user's order; after Claude, before Obsidian, from later on 2026-10-01; after Home Assistant until then); Devices' last, after Screen, since 2026-10-16 (the user's order).</summary>
     public const string PrintTabTitle = "Print";
 
-    /// <summary>The tab that holds the Ask, Web, Shell and Options menus (2026-10-10, the user's ask): after Offered, before Files, each a tab of its own until then (Options the strip's last). "Standard" until later that day (the user's call). Web, Shell, Timers, Ask, Options since 2026-10-16 (the user's order; Network to Admin); Web, Shell, Clock, Timers, Ask, Help, Options since 2026-10-18 (the user's asks: the standing groups' switches); Sessions between Timers and Ask since 2026-11-21 (the user's ask). Pinned.</summary>
+    /// <summary>The tab that holds the Ask, Web, Shell and Options menus (2026-10-10, the user's ask): after Offered, before Files, each a tab of its own until then (Options the strip's last). "Standard" until later that day (the user's call). Web, Shell, Timers, Ask, Options since 2026-10-16 (the user's order; Network to Admin); Web, Shell, Clock, Timers, Ask, Help, Options since 2026-10-18 (the user's asks: the standing groups' switches); Sessions between Timers and Ask since 2026-11-21 (the user's ask); Skills between Timers and Sessions since 2026-11-30 (the user's pick). Pinned.</summary>
     public const string CoreTabTitle = "Core";
 
     /// <summary>The tab that holds the database menus (2026-10-09, the user's call): SQL, MySQL, SQLite, Postgres and Oracle, each a tab of its own until then; DuckDB after SQLite since 2026-10-25. SQL, MySQL, PostgreSQL, Oracle, SQLite, DuckDB since 2026-10-29 (the user's order).</summary>
@@ -328,7 +337,13 @@ public static class ToolsText
     /// The settings menus in <see cref="SettingsMenu.ToolsTabFields"/>' order, each list's title (2026-10-09): every one was a tab of its own
     /// until then, and the constants above stay its name — the Offered tab's group heading and <c>/usage</c>' group too. Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle];
+    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle];
+
+    /// <summary>The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills, Skill editor, Reflection auto-run. Pinned.</summary>
+    public const string SkillsMenuTitle = "Skills";
+
+    /// <summary>The Skills menu's caption (2026-11-30): where the rest of the skills' settings are.</summary>
+    public const string SkillsMenuCaption = "The rest of reflection, installing and trust: /skills";
 
     /// <summary>The tabs in strip order — Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Screen (2026-10-04), Obsidian, SQL, MySQL, Oracle, ClaudeCLI, Docker, HA, ComfyUI, GitLib, Options, the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04); before it (Camera after Ask since 2026-10-02; Docker after UNC since 2026-10-02; Home Assistant second to last, before Options, since later on 2026-10-01, the user's ask, and Print after Claude with it; Home Assistant after Claude from 2026-09-28 and Print after it later that day; Oracle after SQL, MySQL after Oracle and UNC after MySQL since 2026-09-30): Offered, Web, Files, Shell, Ask, Claude, Obsidian, ComfyUI, SQL, Oracle, Git (native), Options — the user's order since 2026-09-27 (Ask, Git (native), Obsidian, SQL, ComfyUI, Claude before); Options last since later on 2026-09-22 (the user's ask; second, after Offered, before); alphabetical before 2026-09-21; the last ten index <see cref="SettingsMenu.ToolsTabFields"/> one down until 2026-10-09.
     /// Since then (the user's call) the five database tabs are menus on one Database tab, where SQL stood, and Print, Camera, Screen,
@@ -347,7 +362,8 @@ public static class ToolsText
     /// Apps' last menu, after YouTube (Files' last until then): Files File, Image, UNC, GitLib; Apps Docker, ComfyUI, YouTube, Obsidian. Since
     /// 2026-10-23 (the monitors plan) Home is HomeAssistant, Shopping, Monitors (Monitors Windows only); later that day (the user's ask)
     /// Monitors is on Devices between Screen and Print (Camera, Screen, Monitors, Print), Home back to HomeAssistant, Shopping. Since
-    /// 2026-11-21 (the user's ask) Core is Web, Shell, Clock, Timers, Sessions, Ask, Help, Options.</summary>
+    /// 2026-11-21 (the user's ask) Core is Web, Shell, Clock, Timers, Sessions, Ask, Help, Options; since 2026-11-30 (the user's pick) Web, Shell, Clock,
+    /// Timers, Skills, Sessions, Ask, Help, Options.</summary>
     public static readonly IReadOnlyList<string> TabTitles = [OfferedTabTitle, CoreTabTitle, FilesTabTitle, AppsTabTitle, AdminTabTitle, DatabaseTabTitle, DevicesTabTitle, HomeTabTitle];
 
     /// <summary>
@@ -355,7 +371,7 @@ public static class ToolsText
     /// one for a plain tab, its rows the tab's; more for a group tab — <see cref="CoreTabTitle"/> (later on 2026-10-10), <see cref="FilesTabTitle"/>, <see cref="AppsTabTitle"/> (2026-10-10),
     /// <see cref="DatabaseTabTitle"/>, <see cref="DevicesTabTitle"/> and <see cref="HomeTabTitle"/> (2026-10-11) — whose menus are sub-tabs on a second strip (<see cref="ToolsMenu"/>). Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[1, 2, 28, 23, 33, 0, 29, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
+    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[1, 2, 28, 23, 34, 33, 0, 29, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
 
     /// <summary>
     /// The menus whose family only Windows has (2026-10-22, the user's ask): Services and Tasks — a Mac has no Service Control Manager or
@@ -496,7 +512,7 @@ public static class ToolsText
     /// <summary>
     /// Where switch <paramref name="field"/> lives on <c>/tools</c> (2026-11-29, Enter on an Offered heading): the tab (a <see cref="TabTitles"/>
     /// index), the menu's sub-tab on a group tab (0 on a plain one) and the field's row there, headings counted
-    /// (<see cref="SettingsMenu.SectionedRows"/>); null for a field no shown menu holds (Advisors, Agent skills, Memory mode; Services and
+    /// (<see cref="SettingsMenu.SectionedRows"/>); null for a field no shown menu holds (Advisors, Memory mode; Agent skills until 2026-11-30; Services and
     /// Tasks on a Mac). Pure.
     /// </summary>
     public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field, bool windows)
@@ -702,6 +718,29 @@ public static class ToolsText
         if (!set.Remove(tool))
         {
             set.Add(tool);
+        }
+
+        var list = set.ToList();
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+
+    /// <summary>
+    /// The saved list with <paramref name="tool"/> set off or on (2026-11-30, the Skill editor row): added when <paramref name="off"/>, removed when not,
+    /// whatever it was; sorted ordinal, no duplicates, as <see cref="Flip"/> keeps it. A setter, so writing the state a row already has changes nothing.
+    /// </summary>
+    public static List<string> SetOff(IReadOnlyList<string> saved, string tool, bool off)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        ArgumentNullException.ThrowIfNull(tool);
+        var set = new HashSet<string>(saved, StringComparer.Ordinal);
+        if (off)
+        {
+            set.Add(tool);
+        }
+        else
+        {
+            set.Remove(tool);
         }
 
         var list = set.ToList();

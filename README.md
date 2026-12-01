@@ -243,7 +243,7 @@ On a Mac, Ctrl+D picks the model (a Mac terminal sends Ctrl+M as Enter). `/help`
 * **[Hints bar](docs/INTERFACE.md#the-hints-bar)** (under the input line): the keys that apply now.
 * **[Status bar](docs/INTERFACE.md#the-status-bar):** the model and the context used; double-click the model to switch. What runs in the background shows on the lower rule.
 * **[Toolbar](docs/INTERFACE.md#the-toolbar):** an icon per pane and tool group; click to see what it is, double-click to open it; `/toolbar` hides it.
-* **[Performance bar](docs/INTERFACE.md#the-performance-bar):** CPU, RAM, GPU and VRAM once a second; `/perfbar` hides it.
+* **[Performance bar](docs/INTERFACE.md#the-performance-bar):** CPU, RAM, GPU, VRAM and the context window in use (CTX), once a second; `/perfbar` hides it.
 
 ### Panes
 

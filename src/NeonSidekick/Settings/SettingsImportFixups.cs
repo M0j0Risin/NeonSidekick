@@ -62,6 +62,8 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.ShortcutOffered),
         nameof(AppSettingsData.MonitorPcInputs),
         nameof(AppSettingsData.MonitorInputsSeen),
+        nameof(AppSettingsData.MonitorSetups),
+        nameof(AppSettingsData.MonitorProfileSetup),
         nameof(AppSettingsData.ShellDefault),
         nameof(AppSettingsData.DockerEnginePipe),
         nameof(AppSettingsData.ImageEditor),
@@ -144,6 +146,22 @@ public static class SettingsImportFixups
         changed |= Remove(root, nameof(AppSettingsData.ShortcutOffered));
         changed |= Remove(root, nameof(AppSettingsData.MonitorPcInputs));
         changed |= Remove(root, nameof(AppSettingsData.MonitorInputsSeen));
+
+        // The saved monitor setups (2026-11-30) say which input shows the old PC: on another PC with the same monitors the moved-cable match would find
+        // them, and "the LG on HDMI-2" could switch this PC's own screen away. Reported, as they were the user's own; the profile setup goes with them.
+        foreach (string monitors in new[] { nameof(AppSettingsData.MonitorSetups), nameof(AppSettingsData.MonitorProfileSetup) })
+        {
+            if (Key(root, monitors) is { } monitorsKey)
+            {
+                bool held = root[monitorsKey] is JsonArray { Count: > 0 } || (root[monitorsKey] is JsonValue v && v.TryGetValue(out string? s) && s.Trim().Length > 0);
+                root.Remove(monitorsKey);
+                changed = true;
+                if (held)
+                {
+                    reset.Add(monitors);
+                }
+            }
+        }
 
         if (crossOs)
         {

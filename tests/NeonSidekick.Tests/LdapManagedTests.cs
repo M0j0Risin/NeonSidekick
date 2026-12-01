@@ -130,10 +130,23 @@ public sealed class LdapManagedTests
             LdapFilter.NameContains(hostile, "user"), LdapFilter.OsContains(hostile), LdapFilter.OuNamed(hostile), LdapFilter.ByDns(["CN=x,DC=a", "CN=" + hostile]),
             LdapFilter.BySids([[1, 2, 3]]), LdapFilter.PrimaryGroupIn(null, [513, 1104]), LdapFilter.AccountExpiresBetween(1, 2),
             LdapFilter.CreatedSince(null, DateTimeOffset.UnixEpoch), LdapFilter.ByDn(LdapFilter.Groups, "CN=" + hostile),
+            LdapFilter.NameStarts(hostile), LdapFilter.NameStarts(hostile + " " + hostile, "contact"), LdapFilter.FieldStarts("user", "sn", hostile),   // 2026-11-30
         })
         {
             Assert.NotEmpty(LdapFilterCodec.Encode(built));
         }
+    }
+
+    /// <summary>A name search by its start (2026-11-30) goes out as initial substrings: tag 0 in the SubstringFilter, never any (tag 1).</summary>
+    [Fact]
+    public void NameStarts_EncodesInitialSubstrings_NoAny()
+    {
+        byte[] encoded = LdapFilterCodec.Encode(LdapFilter.NameStarts("o'brien jo"));
+        Assert.Equal(LdapFilterCodec.Encode("(&" + LdapFilter.KindTerm(null) + "(|(&" + string.Concat(new[] { "o'brien", "jo" }.Select(w =>
+            "(|(givenName=" + w + "*)(sn=" + w + "*)(displayName=" + w + "*)(sAMAccountName=" + w + "*))")) + ")(displayName=o'brien jo*)(sAMAccountName=o'brien jo*)))"), encoded);
+        byte[] initial = LdapFilterCodec.Encode("(sn=jo*)");
+        Assert.Contains((byte)0x80, initial);   // [0] initial
+        Assert.DoesNotContain((byte)0x81, initial);   // no [1] any
     }
 
     // ── The messages ─────────────────────────────────────────────────────────

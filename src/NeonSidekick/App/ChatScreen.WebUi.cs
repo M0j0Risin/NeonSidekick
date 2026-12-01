@@ -859,7 +859,7 @@ internal sealed partial class ChatScreen
         var parts = busy is null
             ? UsageText.HintParts(_session.Usage, _session.ContextLength)
             : _botTurnRunning ? null
-            : UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsage.LastKnown, _session.Meter.Read());
+            : UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read());
         // The reflection's 🧠 (2026-10-17, the user's ask): the PC's strip shows it while one runs, so the page does too.
         bool learning = _session.IsLearning;
         // A Ralph loop's place (2026-10-18): one volatile string the screen's task publishes, read here off a request's thread.

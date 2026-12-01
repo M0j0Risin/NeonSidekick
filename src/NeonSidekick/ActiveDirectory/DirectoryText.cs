@@ -55,6 +55,11 @@ public static class DirectoryText
             parts.Add("ou=\"" + Llm.Tools.UntrustedText.OneLine(ou).Replace("\"", "'", StringComparison.Ordinal) + "\"");
         }
 
+        if (o.Contains)
+        {
+            parts.Add("match=contains");   // 2026-11-30: a name scan runs only under it, so its next call says so
+        }
+
         parts.Add("scan_from=" + from.ToString(CultureInfo.InvariantCulture));
         return "ad_find(" + string.Join(", ", parts) + ")";
     }
@@ -250,6 +255,34 @@ public static class DirectoryText
     }
 
     public static string NotFound(string what, string name, string domain) => $"Error: no {what} named '{name}' in {domain}.";
+
+    // ── The name search by its start (2026-11-30, the user's ask) ───────────
+
+    /// <summary>A starts-with name search that found nothing: the slower way named, in the answer's notes.</summary>
+    public static string NothingStarts(string words) =>
+        $"Nothing starts with '{Llm.Tools.UntrustedText.OneLine(words)}'. match:contains finds it inside names and descriptions, but reads every object (slower).";
+
+    /// <summary>A name with no exact match but some whose names start with its words: the error's first line, then the candidates.</summary>
+    public static string NotFoundNear(string what, string name, string domain, IReadOnlyList<string> candidates, bool more) =>
+        $"Error: no {what} named '{name}' in {domain}; close matches by name start{(more ? " (the first " + candidates.Count.ToString(CultureInfo.InvariantCulture) + " listed)" : "")}:\n  " + string.Join("\n  ", candidates);
+
+    /// <summary>The card's title over the close matches.</summary>
+    public static string NearTitle(string name, int count) =>
+        $"No '{name}'; {count.ToString(CultureInfo.InvariantCulture)} close match{(count == 1 ? "" : "es")}";
+
+    /// <summary>The user card's line of name parts (first, middle, initials, last).</summary>
+    public const string NamePartsLabel = "name parts";
+
+    /// <summary>A name search of more words than a filter takes.</summary>
+    public static string TooManyWords(int max) => $"Error: a name search takes at most {max.ToString(CultureInfo.InvariantCulture)} words.";
+
+    /// <summary>scan_from on a search that scans nothing: names are matched on the server by their start.</summary>
+    public const string ScanFromNeedsContains =
+        "Error: scan_from goes on a redacted scan, and a name search by its start scans nothing; use match: contains to scan descriptions.";
+
+    /// <summary>A find's head for a name search by its start: "names starting with …", or "users whose names start with …".</summary>
+    public static string NamesStarting(string? plural, string words) =>
+        plural is null ? $"names starting with \"{words}\"" : $"{plural} whose names start with \"{words}\"";
 
     /// <summary>A clicked object that has gone since (2026-10-15, the AD gaps plan): by the row's name, never the DN. Pinned.</summary>
     public static string Gone(string name, string domain) => $"'{name}' is no longer in {domain}.";

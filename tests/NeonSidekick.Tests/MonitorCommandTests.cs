@@ -46,6 +46,64 @@ public sealed class MonitorCommandTests
     [InlineData("\"\" only")]
     public void Parse_AnyOtherForm_IsTheUsage(string args) => Assert.Null(MonitorCommand.Parse(args));
 
+    /// <summary>The saved setups' forms (2026-11-30): a verb wins over a monitor of that name, which the quoted form still reaches.</summary>
+    [Theory]
+    [InlineData("use", MonitorVerb.Use, null, null)]
+    [InlineData("use desk", MonitorVerb.Use, "desk", null)]
+    [InlineData("USE back", MonitorVerb.Back, null, null)]   // use back is back
+    [InlineData("back", MonitorVerb.Back, null, null)]
+    [InlineData("undo", MonitorVerb.Undo, null, null)]
+    [InlineData("save desk", MonitorVerb.Save, "desk", null)]
+    [InlineData("rename desk work", MonitorVerb.Rename, "desk", "work")]
+    [InlineData("delete desk", MonitorVerb.Delete, "desk", null)]
+    [InlineData("profile", MonitorVerb.Profile, null, null)]
+    [InlineData("profile none", MonitorVerb.Profile, "none", null)]
+    public void Parse_TheSetupForms(string args, MonitorVerb verb, string? setup, string? newName) =>
+        Assert.Equal(new MonitorArgs(verb, Setup: setup, NewName: newName), MonitorCommand.Parse(args));
+
+    [Theory]
+    [InlineData("back now")]
+    [InlineData("undo 2")]
+    [InlineData("save")]
+    [InlineData("save my desk")]
+    [InlineData("rename desk")]
+    [InlineData("delete")]
+    [InlineData("use a b")]
+    [InlineData("profile a b")]
+    public void Parse_ASetupFormMissingOrOverItsWords_IsTheUsage(string args) => Assert.Null(MonitorCommand.Parse(args));
+
+    [Fact]
+    public void Parse_AQuotedVerb_IsAMonitor_AndOnlyTheReadingFormsReadOnly()
+    {
+        Assert.Equal(new MonitorArgs(MonitorVerb.Show, "use"), MonitorCommand.Parse("\"use\""));
+        Assert.True(MonitorCommand.Parse("list")!.ReadsOnly);
+        Assert.True(MonitorCommand.Parse("use")!.ReadsOnly);
+        Assert.True(MonitorCommand.Parse("profile")!.ReadsOnly);
+        Assert.False(MonitorCommand.Parse("use desk")!.ReadsOnly);
+        Assert.False(MonitorCommand.Parse("profile desk")!.ReadsOnly);
+        Assert.False(MonitorCommand.Parse("back")!.ReadsOnly);
+        Assert.False(MonitorCommand.Parse("save desk")!.ReadsOnly);
+    }
+
+    [Fact]
+    public async Task Complete_TheSetupNames_AfterTheirVerbs_NoneForProfile_AndBackForUse()
+    {
+        var fake = new FakeMonitorSystem();
+        using var board = new MonitorBoard(fake, quick: true);
+        await board.OpenAsync(CancellationToken.None);
+        var words = new MonitorWords(null, null, board.State.Topology.Monitors, []);
+        MonitorSetup[] setups = [new("desk", new MonitorSetupLayout(MonitorSetups.DuplicateKind), []), new("couch", null, [])];
+        IReadOnlyList<string> Texts(string typed) => MonitorCommand.Complete(typed, board.State, words, setups).Select(i => i.Text).ToList();
+
+        Assert.Equal(["use desk", "use couch", "use back"], Texts("use "));
+        Assert.Equal(["profile none", "profile desk", "profile couch"], Texts("profile "));
+        Assert.Equal(["rename desk"], Texts("rename d"));
+        Assert.Equal(["delete couch"], Texts("delete c"));
+        Assert.Empty(Texts("save "));   // a new name: nothing to offer
+        Assert.Equal(MonitorText.DuplicatedCell, MonitorCommand.Complete("use d", board.State, words, setups).Single().Note);
+        Assert.Equal(["use back"], MonitorCommand.Complete("use ", board.State, words).Select(i => i.Text));   // none saved
+    }
+
     [Fact]
     public void Changes_AreTheFormsThatChangeSomething()
     {
@@ -98,7 +156,7 @@ public sealed class MonitorCommandTests
         var items = (string typed) => MonitorCommand.Complete(typed, board.State, words);
         IReadOnlyList<string> Texts(string typed) => items(typed).Select(i => i.Text).ToList();
 
-        Assert.Equal(["list", "extend", "duplicate", "1", "\"LG ULTRAWIDE\"", "2", "XG27UQDMS"], Texts(""));
+        Assert.Equal(["list", "extend", "duplicate", "use", "back", "save", "rename", "delete", "undo", "profile", "1", "\"LG ULTRAWIDE\"", "2", "XG27UQDMS"], Texts(""));
         Assert.Equal(["2 input", "2 pc", "2 only", "2 primary"], Texts("2 "));
         Assert.Equal(["2 input DisplayPort-1", "2 input Work laptop", "2 input HDMI-2"], Texts("2 input "));
         Assert.Equal(["2 input Work laptop"], Texts("2 input W"));
@@ -144,11 +202,12 @@ public sealed class MonitorCommandTests
         var tools = ChatScreen.MonitorTools(board, () => new AppSettingsData(), null);
         var on = ChatScreen.ComposeTurnTools(new TurnToolInputs { Standing = [], Monitors = tools, MonitorsEnabled = true });
         var off = ChatScreen.ComposeTurnTools(new TurnToolInputs { Standing = [], Monitors = tools, MonitorsEnabled = false });
-        Assert.Equal(["monitor_list", "monitor_input", "monitor_layout"], on.Tools.Select(t => t.Name));
+        Assert.Equal(["monitor_list", "monitor_input", "monitor_layout", "monitor_setup"], on.Tools.Select(t => t.Name));
         Assert.Equal(AdminRules.Monitors, on.Rules.Admin & AdminRules.Monitors);
         Assert.Empty(off.Tools);
         var planned = ChatScreen.ComposeTurnTools(new TurnToolInputs { Standing = [], Monitors = tools, MonitorsEnabled = true, PlanReadOnly = true });
-        Assert.Equal(["monitor_list"], planned.Tools.Select(t => t.Name));
+        Assert.Equal(["monitor_list", "monitor_setup"], planned.Tools.Select(t => t.Name));   // the setup tool as its list-only twin (2026-11-30)
+        Assert.NotSame(tools.Single(t => t.Name == "monitor_setup"), planned.Tools.Single(t => t.Name == "monitor_setup"));
     }
 
     [Fact]

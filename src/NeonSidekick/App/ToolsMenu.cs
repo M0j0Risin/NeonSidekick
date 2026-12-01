@@ -138,6 +138,7 @@ internal sealed class ToolsMenu
             {
                 Footer = row => SettingsMenu.SectionedField(fields, sections, row) is { } field ? menu.FieldFooter(field, saved) : null,
                 Off = switches[i] == false,
+                Caption = ToolsText.MenuTitles[m] == ToolsText.SkillsMenuTitle ? ToolsText.SkillsMenuCaption : null,   // 2026-11-30
             };
         }).ToList();
         var known = switches.OfType<bool>().ToList();

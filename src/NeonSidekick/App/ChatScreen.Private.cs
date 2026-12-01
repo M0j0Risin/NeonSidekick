@@ -8,9 +8,9 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// Private conversations (2026-11-25, the private-conversations plan, the user's ask): a conversation that leaves no trace in session history, at the PC
-/// and on the page. <c>/private</c> switches the one on screen (its saved row and input lines deleted after a yes), <c>/private new</c> ends it as
-/// <c>/clear</c> does and starts a private one, <c>/private off</c> ends it. <c>--private</c>, <c>NEONSIDEKICK_PRIVATE</c> and <c>Private at start</c> start
-/// every conversation private. The state and the lists are <see cref="PrivateConversation"/>'s, shared with headless; this part holds the command, the
+/// and on the page. <c>/private [on|off]</c> (2026-11-30, the user's ask: a switch like <c>/tts</c>, bare toggles): on switches the one on screen (its
+/// saved row and input lines deleted after a yes), off ends it after a question. <c>/clear</c> and <c>/new</c> clean a private conversation up and keep it
+/// private (2026-11-30). <c>--private</c>, <c>NEONSIDEKICK_PRIVATE</c> and <c>Private at start</c> start every conversation private. The state and the lists are <see cref="PrivateConversation"/>'s, shared with headless; this part holds the command, the
 /// asks and the end (<see cref="EndPrivateAsync"/>), which runs before <see cref="ClearAndRefresh"/>, <see cref="RestoreSession"/> or a profile switch.
 /// </summary>
 internal sealed partial class ChatScreen
@@ -144,23 +144,26 @@ internal sealed partial class ChatScreen
     /// <summary>Raised on every switch in or out, for the page's Sessions tag.</summary>
     private int _privateVersion;
 
-    /// <summary><c>/private [new|off]</c>.</summary>
+    /// <summary>
+    /// <c>/private [on|off]</c> (2026-11-30, the user's ask, the <c>/tts</c> shape): on goes private, off ends it, and alone it toggles. Any other word
+    /// (<c>new</c> included, gone since <c>/clear</c> keeps a private conversation private) is the usage line. The bare toggle off keeps every guard of
+    /// <c>/private off</c>.
+    /// </summary>
     private async Task HandlePrivateAsync(string args, CancellationToken cancellationToken)
     {
-        switch (args.Trim().ToLowerInvariant())
+        if (!TryParseSwitch(args, out bool? on))
         {
-            case "":
-                await GoPrivateAsync(cancellationToken).ConfigureAwait(false);
-                break;
-            case PrivateText.NewWord:
-                await NewPrivateAsync(cancellationToken).ConfigureAwait(false);
-                break;
-            case PrivateText.OffWord:
-                await PrivateOffAsync(cancellationToken).ConfigureAwait(false);
-                break;
-            default:
-                _transcript.Error(PrivateText.Usage);
-                break;
+            _transcript.Error(PrivateText.Usage);
+            return;
+        }
+
+        if (on ?? !_private.IsPrivate)
+        {
+            await GoPrivateAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await PrivateOffAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -271,27 +274,10 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/private new</c>: the conversation on screen ends as <c>/clear</c> ends it (a saved one stays saved; a private one goes with its end steps), then a
-    /// private one starts. A reflection still running from a saved conversation finishes there, its log lines read as <c>[private]</c> under
-    /// <c>Private log text</c> <c>hide</c> meanwhile (2026-11-26, the review's #21: the hide is process-wide).
+    /// <c>/private off</c> (and bare <c>/private</c> while private): the private conversation ends as <c>/clear</c> ends it, and a normal one starts;
+    /// refused under the flag or variable, a loop or a bot chat. It asks first (<see cref="AskPrivateEndAsync"/>, 2026-11-30, the user's answer: a way
+    /// back out), and Stay or Esc leaves everything as it was.
     /// </summary>
-    private async Task NewPrivateAsync(CancellationToken cancellationToken)
-    {
-        if (PrivateRefusal() is { } refused)
-        {
-            _transcript.Error(refused);
-            return;
-        }
-
-        var after = await EndPrivateAsync(cancellationToken).ConfigureAwait(false);
-        ClearAndRefresh();
-        _private.Reset();
-        EnterPrivate(StartReason() is PrivateReason.Flag or PrivateReason.Variable ? StartReason() : PrivateReason.Command);
-        PrintAfterEnd(after);
-        SayPrivateStart(fresh: true);
-    }
-
-    /// <summary><c>/private off</c>: the private conversation ends as <c>/clear</c> ends it, and a normal one starts; refused under the flag or variable.</summary>
     private async Task PrivateOffAsync(CancellationToken cancellationToken)
     {
         if (!_private.IsPrivate)
@@ -312,7 +298,14 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var after = await EndPrivateAsync(cancellationToken).ConfigureAwait(false);
+        var choice = await AskPrivateEndAsync(PrivateEndKind.Off, cancellationToken).ConfigureAwait(false);
+        if (choice == PrivateEndChoice.Stay)
+        {
+            _transcript.Notice(PrivateText.StayedNotice);
+            return;
+        }
+
+        var after = await EndPrivateAsync(cancellationToken, deleteChosen: choice == PrivateEndChoice.Delete).ConfigureAwait(false);
         ClearAndRefresh();
         _private.Reset();
         PrintAfterEnd(after);
@@ -320,13 +313,32 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/new</c>, <c>/clear</c> and <c>/splash</c> (the dispatch's): a private conversation's end first; <c>/new</c> then wipes as <c>/clear</c> does while
-    /// it was private. Afterwards the flag, variable or setting starts the next one private. Returns whether it was private.
+    /// <c>/new</c>, <c>/clear</c>, <c>/splash</c> and <c>/bench</c> (the dispatch's): a private conversation's stretch ends first (its end steps; timed
+    /// prompts and a bot chat's resume carried over) and a fresh private one starts with the same reason (2026-11-30, the user's ask: only
+    /// <c>/private off</c> or the exit ends private mode). <c>/new</c> wipes as <c>/clear</c> does while it was private. Outside one, the flag, variable or
+    /// setting starts the next one private. In a private chat the pictures question under <c>ask</c> has a Cancel row (<see cref="AskPrivateEndAsync"/>);
+    /// a Cancel leaves everything as it was, though a reply the typed <c>/clear</c> stopped stays stopped and its queue stays emptied. Returns false when a
+    /// private chat's Cancel kept it.
     /// </summary>
     private async Task<bool> EndPrivateForResetAsync(CancellationToken cancellationToken, Action reset, bool wipeWhenPrivate = true)
     {
         bool was = _private.IsPrivate;
-        var after = await EndPrivateAsync(cancellationToken).ConfigureAwait(false);
+        bool? deleteChosen = null;
+        if (was)
+        {
+            var choice = await AskPrivateEndAsync(PrivateEndKind.Clear, cancellationToken).ConfigureAwait(false);
+            if (choice == PrivateEndChoice.Stay)
+            {
+                _transcript.Notice(PrivateText.NotClearedNotice);
+                return false;
+            }
+
+            deleteChosen = choice == PrivateEndChoice.Delete;
+        }
+
+        var reason = _private.Reason;
+        string oldStretch = _private.StretchId;
+        var after = await EndPrivateAsync(cancellationToken, deleteChosen: deleteChosen, carryOn: was).ConfigureAwait(false);
         if (was && wipeWhenPrivate)
         {
             ClearAndRefresh();
@@ -338,12 +350,118 @@ internal sealed partial class ChatScreen
 
         _private.Reset();
         PrintAfterEnd(after);
-        if (StartPrivateIfSet())
+        if (was)
+        {
+            EnterPrivate(reason);
+            Guard(() => MovePrivateTimerPrompts(oldStretch, _private.StretchId), 0);
+            // The bot chat's resume carries over too, re-tagged as the new stretch's (a private one is resumed only while private).
+            if (Volatile.Read(ref _lastBotChat) is { Private.Length: > 0 } chat)
+            {
+                Interlocked.CompareExchange(ref _lastBotChat, chat with { Private = _private.StretchId }, chat);
+            }
+
+            SayPrivateStart(fresh: true);
+        }
+        else if (StartPrivateIfSet())
         {
             SayPrivateStart(fresh: true);
         }
 
-        return was;
+        return true;
+    }
+
+    /// <summary>Which end <see cref="AskPrivateEndAsync"/> asks about (2026-11-30): <c>/private off</c>, or <c>/clear</c> and its kin in a private chat.</summary>
+    private enum PrivateEndKind
+    {
+        Off,
+        Clear,
+    }
+
+    /// <summary>The answer: stay private (or not cleared), or go ahead keeping or deleting the pictures.</summary>
+    private enum PrivateEndChoice
+    {
+        Stay,
+        Keep,
+        Delete,
+    }
+
+    /// <summary>
+    /// The question before a private conversation's end (2026-11-30, the user's answers: ending asks first, and Esc means stay private). Under <c>ask</c>
+    /// with a file listed: one three-row page (Stay private / End, keep / End, delete, or Cancel / Clear, keep / Clear, delete), the cursor on the first.
+    /// Otherwise <see cref="PrivateEndKind.Off"/> asks the yes/no (a caption naming the files under <c>delete</c>), and <see cref="PrivateEndKind.Clear"/>
+    /// asks nothing. Without a pane: the typed yes/no for off, pictures kept and logged as before. Anything that can't answer is Stay.
+    /// </summary>
+    private async Task<PrivateEndChoice> AskPrivateEndAsync(PrivateEndKind kind, CancellationToken cancellationToken)
+    {
+        var (pictures, pdfs) = Guard(() => _private.CountFiles(), (0, 0));
+        int total = pictures + pdfs;
+        var setting = _private.Pictures == PrivatePicturesMode.Delete ? PrivateEndChoice.Delete : PrivateEndChoice.Keep;
+        if (_private.Pictures == PrivatePicturesMode.Ask && total > 0)
+        {
+            if (!FromWebNow && !_menu.CanShowMenus())
+            {
+                if (kind == PrivateEndKind.Off && !await ConfirmAsync(PrivateText.EndQuestion, cancellationToken).ConfigureAwait(false))
+                {
+                    return PrivateEndChoice.Stay;
+                }
+
+                DiagnosticLog.Info(PrivateText.Category, PrivateText.KeptUnaskedLogLine(pictures, pdfs));
+                return PrivateEndChoice.Keep;
+            }
+
+            int picked = await AskPrivateEndPageAsync(kind, pictures, pdfs, cancellationToken).ConfigureAwait(false);
+            return picked switch
+            {
+                1 => PrivateEndChoice.Keep,
+                2 => PrivateEndChoice.Delete,
+                _ => PrivateEndChoice.Stay,
+            };
+        }
+
+        if (kind == PrivateEndKind.Clear)
+        {
+            return setting;
+        }
+
+        string question = setting == PrivateEndChoice.Delete && total > 0 ? PrivateText.EndQuestion + "\n" + PrivateText.EndDeleteCaption(pictures, pdfs) : PrivateText.EndQuestion;
+        return await ConfirmAsync(question, cancellationToken).ConfigureAwait(false) ? setting : PrivateEndChoice.Stay;
+    }
+
+    /// <summary>
+    /// The three-row page, on the page and the PC when the page asked (as <see cref="AskPrivatePicturesAsync"/>), else the pane: 0 is Stay or Cancel (Esc,
+    /// a close, an unknown or missing answer), 1 keep, 2 delete.
+    /// </summary>
+    private async Task<int> AskPrivateEndPageAsync(PrivateEndKind kind, int pictures, int pdfs, CancellationToken cancellationToken)
+    {
+        bool off = kind == PrivateEndKind.Off;
+        int total = pictures + pdfs;
+        string question = off ? PrivateText.EndPicturesQuestion(pictures, pdfs) : PrivateText.ClearPicturesQuestion(pictures, pdfs);
+        string caption = PrivateText.PicturesCaption(total);
+        string[] rows = off
+            ? [PrivateText.StayRow, PrivateText.EndKeepRow(total), PrivateText.EndDeleteRow(total)]
+            : [PrivateText.CancelRow, PrivateText.ClearKeepRow(total), PrivateText.ClearDeleteRow(total)];
+        var page = new MenuPage(question, rows, off ? PrivateText.EndHint : PrivateText.ClearHint)
+        {
+            Caption = caption,
+            Hotkeys = new Dictionary<char, int> { [off ? 's' : 'c'] = 0, ['k'] = 1, ['d'] = 2 },
+        };
+
+        if (FromWebNow)
+        {
+            var spec = new WebUi.WebAskSpec("confirm", question,
+                [new WebUi.WebChoice(off ? "stay" : "cancel", rows[0]), new WebUi.WebChoice("keep", rows[1]), new WebUi.WebChoice("delete", rows[2])], Body: caption);
+            var outcome = await RaceAsync<int?>(spec, token => _menu.ChooseAsync(page, token), a => a.Choice switch { "keep" => 1, "delete" => 2, _ => 0 }, "", cancellationToken, noticeAnswer: false).ConfigureAwait(false);
+            return outcome.NeverAsked ? 0 : outcome.Value ?? 0;
+        }
+
+        try
+        {
+            return await _menu.ChooseAsync(page, cancellationToken).ConfigureAwait(false) ?? 0;
+        }
+        catch (OperationCanceledException)
+        {
+            return 0;
+        }
     }
 
     /// <summary>What the end has to say once the wipe is done.</summary>
@@ -367,7 +485,13 @@ internal sealed partial class ChatScreen
     /// (after the leave: a line before it was never stored and is tagged, one after it stored and untagged); the log's hide let go. Each step is guarded
     /// on its own and safe to run twice. Null when the conversation wasn't private; otherwise the lines to print after the wipe.
     /// </summary>
-    private async Task<PrivateEndLines?> EndPrivateAsync(CancellationToken cancellationToken, bool canAsk = true)
+    /// <param name="cancellationToken">The pictures question's token.</param>
+    /// <param name="canAsk">False where nothing may ask (the pictures kept, logged).</param>
+    /// <param name="deleteChosen">The answer asked before the end (<see cref="AskPrivateEndAsync"/>, 2026-11-30): its own question skipped, and the stop's
+    /// late pictures deleted with the rest when it says delete.</param>
+    /// <param name="carryOn">2026-11-30: <c>/clear</c> and its kin in a private chat; the timed prompts and the bot chat's resume are left for the next
+    /// private stretch.</param>
+    private async Task<PrivateEndLines?> EndPrivateAsync(CancellationToken cancellationToken, bool canAsk = true, bool? deleteChosen = null, bool carryOn = false)
     {
         if (!_private.IsPrivate)
         {
@@ -375,11 +499,11 @@ internal sealed partial class ChatScreen
         }
 
         var lines = new List<string>();
-        var deletedNow = new System.Runtime.CompilerServices.StrongBox<bool>();
+        var deletedNow = new System.Runtime.CompilerServices.StrongBox<bool>(deleteChosen == true);
         await StopPicturesAsync(deletedNow).ConfigureAwait(false);
-        bool delete = _private.Pictures == PrivatePicturesMode.Delete;
+        bool delete = deleteChosen ?? _private.Pictures == PrivatePicturesMode.Delete;
         var (pictures, pdfs) = Guard(() => _private.CountFiles(), (0, 0));
-        if (_private.Pictures == PrivatePicturesMode.Ask && pictures + pdfs > 0)
+        if (deleteChosen is null && _private.Pictures == PrivatePicturesMode.Ask && pictures + pdfs > 0)
         {
             bool? choice = canAsk ? await AskPrivatePicturesAsync(pictures, pdfs, cancellationToken).ConfigureAwait(false) : null;
             if (choice is null)
@@ -406,15 +530,16 @@ internal sealed partial class ChatScreen
         Guard(() => { RemovePrivateCheckpoints(profile); return 0; }, 0);
         Guard(() => _input.Pastes.BlankFrom(_privatePasteMark), 0);
         _privateClaudeThread.Clear();
-        // A private bot chat is never carried on after its conversation: --resume would begin a row and save every line.
-        if (Volatile.Read(ref _lastBotChat) is { Private.Length: > 0 })
+        // A private bot chat is never carried on after its conversation: --resume would begin a row and save every line. /clear's carry-on keeps it for
+        // the next private stretch (2026-11-30).
+        if (!carryOn && Volatile.Read(ref _lastBotChat) is { Private.Length: > 0 })
         {
             Volatile.Write(ref _lastBotChat, null);
         }
         Guard(() => { DiagnosticBuffer.Attached?.DropAll(new DiagnosticEvent(DateTime.UtcNow, DiagnosticLevel.Info, PrivateText.Category, PrivateText.LogDroppedLine, null)); return 0; }, 0);
         Guard(() => { _sessions.RetryPrivateTidy(); return 0; }, 0);
         // A prompt typed here never fires into a later, saved conversation (2026-11-29): the stretch's timers ring without it.
-        int droppedPrompts = Guard(() => DropPrivateTimerPrompts(_private.StretchId), 0);
+        int droppedPrompts = carryOn ? 0 : Guard(() => DropPrivateTimerPrompts(_private.StretchId), 0);
         if (droppedPrompts > 0)
         {
             lines.Add(Timers.TimerText.PromptsDroppedLine(droppedPrompts));

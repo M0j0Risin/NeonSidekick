@@ -241,3 +241,108 @@ public sealed class MonitorLayoutTool(MonitorToolHooks hooks) : MonitorTool(hook
         return await ChangeAsync(MonitorChange.Arrange(layout, monitor), cancellationToken).ConfigureAwait(false);
     }
 }
+
+/// <summary>
+/// <c>monitor_setup(action, setup?)</c> (2026-11-30, saved setups): <c>list</c> the Setups block; <c>use</c> a saved setup (or <c>back</c>, every monitor to
+/// this PC) after the user's yes, one question for the whole setup naming it and the no-screen warning when it applies, an audit line a step. Plan mode
+/// offers its list-only twin (<see cref="IListOnlyTwin"/>), so a <c>use</c> there is refused with nothing changed.
+/// </summary>
+public sealed class MonitorSetupTool(MonitorToolHooks hooks, bool listOnly = false) : MonitorTool(hooks), IListOnlyTwin
+{
+    public const string ToolName = "monitor_setup";
+
+    private static readonly System.Text.Json.JsonElement Schema = ToolSchema.Parse("""
+        {
+          "type": "object",
+          "properties": {
+            "action": { "type": "string", "enum": ["list", "use"] },
+            "setup": { "type": "string", "description": "For use: a saved setup's name from list, or back." }
+          },
+          "required": ["action"]
+        }
+        """);
+
+    public override string Name => ToolName;
+
+    public override string Description => MonitorText.SetupToolDescription;
+
+    public override System.Text.Json.JsonElement JsonSchema => Schema;
+
+    public AIFunction AsListOnly() => listOnly ? this : new MonitorSetupTool(Hooks, listOnly: true);
+
+    public string? Refusal(IDictionary<string, object?>? arguments) =>
+        listOnly && !Plans.PlanTools.IsListForm(ToolName, arguments) ? Plans.PlanText.ListOnlyRefusal(ToolName, Plans.PlanText.ActionListForm) : null;
+
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        if (Refusal(arguments) is { } refused)
+        {
+            return refused;
+        }
+
+        string action = ToolArguments.Has(arguments, "action") ? ToolArguments.ReadString(arguments, "action").Trim().ToLowerInvariant() : "";
+        if (action is not ("list" or "use"))
+        {
+            return MonitorText.MissingArgument("action");
+        }
+
+        var board = Hooks.Board;
+        await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
+        var state = board.State;
+        var words = Words(state.Topology);
+        var effective = Hooks.Effective();
+        if (action == "list")
+        {
+            return string.Join('\n', MonitorSetups.Table(effective.MonitorSetups, state, words, effective.MonitorProfileSetup, MonitorSetupRun.PlainWidth));
+        }
+
+        string typed = ToolArguments.Has(arguments, "setup") ? ToolArguments.ReadString(arguments, "setup").Trim() : "";
+        if (typed.Length == 0)
+        {
+            return MonitorText.SetupToolNeedsName;
+        }
+
+        var line = string.Equals(typed, MonitorCommand.BackWord, StringComparison.OrdinalIgnoreCase)
+            ? new MonitorArgs(MonitorVerb.Back) : new MonitorArgs(MonitorVerb.Use, Setup: typed);
+        var (name, plan, back, error) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
+        if (plan is null)
+        {
+            return "Error: " + error;
+        }
+
+        if (plan.Steps.Count == 0)
+        {
+            return (await MonitorSetupRun.RunAsync(board.Actions, name, plan, state, words, recordUndo: false, back, null, cancellationToken).ConfigureAwait(false)).Line;
+        }
+
+        if (Hooks.Confirm is not { } confirm)
+        {
+            DiagnosticLog.Audit("Monitors", Name + ": " + name + " — refused, nobody to ask");
+            return MonitorText.NoPaneToAsk;
+        }
+
+        bool? yes = await confirm(MonitorText.SetupToolQuestion(name, plan.LeavesNoScreen), cancellationToken).ConfigureAwait(false);
+        if (yes is null)
+        {
+            DiagnosticLog.Audit("Monitors", Name + ": " + name + " — refused, nobody to ask");
+            return MonitorText.NoPaneToAsk;
+        }
+
+        if (yes == false)
+        {
+            DiagnosticLog.Audit("Monitors", Name + ": " + name + " — declined");
+            return MonitorText.ToolDeclined;
+        }
+
+        foreach (var step in plan.Steps)
+        {
+            DiagnosticLog.Audit("Monitors", Name + ": " + name + ", " + step.Describe(words) + " — yes");
+        }
+
+        var (said, failed, _) = await MonitorSetupRun.RunAsync(board.Actions, name, plan, state, words, recordUndo: true, back, null, cancellationToken).ConfigureAwait(false);
+        board.NoteAway();
+        DiagnosticLog.Audit("Monitors", Name + ": " + name + " — " + (failed ? "failed: " : "") + said);
+        return failed ? "Error: " + said : said;
+    }
+}

@@ -282,6 +282,7 @@ public partial class ChatScreenTests
         var fake = MonitorsFixture(pane: true);
         GatedSteps(
             Now(Line("/monitor")),
+            Shown(MonitorText.SaveSetupRow, input => input.Push(Keys.Right)),   // the pane opens on Setups since 2026-11-30
             Shown(MonitorText.LayoutNow(MonitorArrangement.Extended), input => input.Push(Keys.Down, Keys.Down, Keys.Enter)),   // Duplicate, Only 1, Only 2
             Now(input =>
             {
@@ -412,13 +413,13 @@ public partial class ChatScreenTests
                 queriesAtNote = fake.Count("query");
                 input.PushClick(59, 103, MouseButton.Right);
             }),
-            Shown(MonitorText.LayoutNow(MonitorArrangement.Extended), input => input.Push(Keys.Escape)),
+            Shown(MonitorText.SaveSetupRow, input => input.Push(Keys.Escape)),   // on the Setups tab since 2026-11-30
             Now(Line("/exit")));
 
         string output = await RunAsync();
 
         Assert.Equal(0, queriesAtNote);   // drawn and clicked: nothing read
-        Assert.Contains(MonitorText.LayoutNow(MonitorArrangement.Extended), output);
+        Assert.Contains(MonitorText.SaveSetupRow, output);
         Assert.True(fake.Count("query") > 0);
     }
 

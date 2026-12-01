@@ -387,7 +387,7 @@ public class SlashCommandsTests
             SlashCommand.Commands, SlashCommand.Custom,   // 2026-10-30: /commands new|save <name>, and a custom command's text
             SlashCommand.Usage,   // 2026-11-01: /usage context, the pane on its Context tab
             SlashCommand.ProjectInit,   // 2026-11-23: /project-init [<focus> ...]
-            SlashCommand.Private,   // 2026-11-25: /private [new|off]
+            SlashCommand.Private,   // 2026-11-25: /private [on|off] (new until 2026-11-30)
             SlashCommand.Favorites,   // 2026-11-29: /favorites list|attach|… (the picture favorites plan)
             // /webui [on|off|copy|reset] 2026-10-14; /advisor 2026-10-10; /cmd <command> 2026-10-09; /find [words] 2026-10-07; /process [id] 2026-10-05; /settings <words> | changed 2026-10-04; /pdf later on 2026-10-03; /tools <group> 2026-10-03; /log [--file] later on 2026-10-02; /camera and /docker 2026-10-02; /header [on|off] later still on 2026-10-01; /toolbar [on|off] later on 2026-09-30; /rewind [n] 2026-09-30; /perfbar later on 2026-09-29; /print 2026-09-28; /ha 2026-09-28; /bench 2026-09-28; /claude 2026-09-27; /skills add 2026-09-26; /plan 2026-09-26; /botchat 2026-09-24; 2026-09-21 (/queue clear later that day; /skills with edit <name> from then until 2026-09-23); /tools off the list later on 2026-09-22, its expand and collapse root words
         ];

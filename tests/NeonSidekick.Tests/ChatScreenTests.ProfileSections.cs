@@ -421,6 +421,32 @@ public sealed partial class ChatScreenTests
         Assert.Contains(ChatScreen.ProfileMonitorsNothingNotice("empty", pull: true), output);
     }
 
+    /// <summary>
+    /// The saved monitor setups go with the section (2026-11-30): merged by name, a same-named one kept and the profile setup copied only into a
+    /// profile that has none; a profile with setups alone has something to copy.
+    /// </summary>
+    [Fact]
+    public async Task ProfilePushMonitors_TheSetups_MergedByName_AndTheProfileSetupWhenTheTargetHasNone()
+    {
+        var mine = new NeonSidekick.Monitors.MonitorSetup("desk", null, [new("key-a", "LG", "0f")]);
+        var theirs = new NeonSidekick.Monitors.MonitorSetup("desk", null, [new("key-a", "LG", "11")]);
+        var couch = new NeonSidekick.Monitors.MonitorSetup("couch", new("duplicate"), []);
+        Profiles.Create(_dir, "work", new AppSettingsData { MonitorSetups = [theirs] });
+        _settings.Update(d => { d.MonitorSetups = [mine, couch]; d.MonitorProfileSetup = "couch"; });
+        PushLine("/profile push monitors work");
+        PickYes();
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(ChatScreen.ProfileMonitorsPrompt(0, "work", overwrite: false, setups: 2), output);
+        Assert.Contains(ChatScreen.ProfileMonitorsCopiedNotice(0, 0, 1, "work", overwrite: false, setups: 1), output);
+        var work = Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "work"));
+        Assert.Equal(["desk", "couch"], work.MonitorSetups!.Select(s => s.Name));
+        Assert.Equal("11", work.MonitorSetups![0].Inputs[0].Code);   // theirs kept without overwrite
+        Assert.Equal("couch", work.MonitorProfileSetup);
+    }
+
     // ── skills ───────────────────────────────────────────────────────────────
 
     private static string WriteSkill(string root, string folder, string name)

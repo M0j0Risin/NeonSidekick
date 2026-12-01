@@ -19,6 +19,7 @@ public static class AdAttributes
         "lockoutTime", "badPwdCount", "badPasswordTime", "pwdLastSet", "msDS-UserPasswordExpiryTimeComputed", "lastLogonTimestamp",
         "accountExpires", "manager", "title", "department", "company", "description", "whenCreated", "whenChanged", "objectSid",
         "msDS-ResultantPSO", "memberOf", "directReports", "primaryGroupID", "objectClass",
+        "givenName", "middleName", "initials", "sn",
         "telephoneNumber", "mobile", "homePhone", "ipPhone", "facsimileTelephoneNumber", "pager", "streetAddress", "l", "st", "postalCode",
         "co", "physicalDeliveryOfficeName", "employeeID", "employeeNumber", "homeDirectory", "homeDrive", "scriptPath",
     ];
@@ -77,6 +78,15 @@ public static class AdAttributes
         "description", "groupType", "whenCreated", "accountExpires", "adminCount", "memberOf", "operatingSystemVersion", "objectSid", "mail",
     ];
 
+    /// <summary>
+    /// What a name search's rows read (2026-11-30, the name search by its start): the names, the kind (a row's Opens) and a group's type and
+    /// description. No <c>memberOf</c> and no constructed attribute: <see cref="Find"/>'s cost per entry is what bogged a large domain down.
+    /// </summary>
+    public static readonly IReadOnlyList<string> NameRow =
+    [
+        "sAMAccountName", "displayName", "cn", "objectClass", "groupType", "description",
+    ];
+
     /// <summary>An OU's own (2026-10-15, the AD gaps plan): its names, path, description, owner, linked GPOs and whether the admin tools hide it.</summary>
     public static readonly IReadOnlyList<string> Ou =
     [
@@ -103,7 +113,17 @@ public static class AdAttributes
         ["company"] = "company",
         ["office"] = "physicalDeliveryOfficeName",
         ["description"] = "description",
+        ["first_name"] = "givenName",
+        ["last_name"] = "sn",
+        ["initials"] = "initials",
+        ["middle_name"] = "middleName",
     };
+
+    /// <summary>
+    /// The name fields (2026-11-30): matched by their start on the server, redacted or not (names are no free text). <c>first_name</c> and
+    /// <c>last_name</c> carry an index in AD; <c>middle_name</c> and <c>initials</c> don't, so those read every user in scope.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NameFields = new HashSet<string>(StringComparer.Ordinal) { "first_name", "last_name", "initials", "middle_name" };
 
     public static readonly IReadOnlyList<string> DomainHead =
     [

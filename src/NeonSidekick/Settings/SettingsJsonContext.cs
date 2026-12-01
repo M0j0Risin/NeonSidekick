@@ -12,4 +12,5 @@ namespace NeonSidekick.Settings;
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AppSettingsData))]
 [JsonSerializable(typeof(SettingsArchiveManifest))]
+[JsonSerializable(typeof(Monitors.MonitorSetup))]
 public sealed partial class SettingsJsonContext : JsonSerializerContext;

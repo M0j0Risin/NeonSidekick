@@ -109,6 +109,15 @@ public sealed class ModelStatsTests : IDisposable
         Assert.Equal("short", UsageText.CutMiddle("short", 9));
     }
 
+    /// <summary>While private the note says so, under the 🕶️ (2026-11-30, the user's ask), on the table and the Context tab's copy alike.</summary>
+    [Fact]
+    public void WhilePrivate_TheNoteCarriesTheGlyph()
+    {
+        Assert.Equal([UsageText.ModelsEmpty, PrivateText.UsageNote], UsageText.ModelsRows([], logging: true, 120, isPrivate: true).Select(r => r.Text));
+        Assert.StartsWith(PrivateText.Glyph, PrivateText.UsageNote, StringComparison.Ordinal);
+        Assert.Contains(UsageText.ModelLines(new UsageText.ModelsFacts([], Logging: true, IsPrivate: true, Current: "m"), 120), l => l.TrimStart() == PrivateText.UsageNote);
+    }
+
     /// <summary>
     /// The columns follow the figures (2026-11-22, the review's #94): 100,000 turns stay in line; and at 60 cells (#65) every line fits, the caption
     /// and notes wrapped, the right-most columns dropped so the model column keeps its narrowest.

@@ -19,8 +19,8 @@ namespace NeonSidekick.App;
 /// default order, which <c>⊡ default</c> puts back with the checks. Later on 2026-10-13 (the user's ask: the home bar's pinning) each
 /// meter is pinned left, center or right (<see cref="Sides"/>), center by default, so a bar never pinned is centred as it always was.
 /// CTX (2026-11-21, the user's ask) sits between NET↑ and PROC: the share of the model's context window in use, counted as the Status bar counts it,
-/// passed in by the screen as PROC's count is, so no reader samples it either; off by default. A saved order without it gets it after NET↑
-/// (<see cref="ItemOrder.Resolve"/> puts a new id beside its neighbour).
+/// passed in by the screen as PROC's count is, so no reader samples it either; off by default until 2026-11-30, then among <see cref="Defaults"/> (the
+/// user's ask). A saved order without it gets it after NET↑ (<see cref="ItemOrder.Resolve"/> puts a new id beside its neighbour).
 /// </summary>
 public static class PerfBarItems
 {
@@ -39,11 +39,11 @@ public static class PerfBarItems
 
     /// <summary>
     /// The default meters: what a bare <c>/perfbar</c> (or Ctrl+F until 2026-10-18) shows when nothing was ever picked — the bar as it
-    /// was before the checklist, CPU, RAM, GPU and VRAM — and, since 2026-10-02 (the user's ask, Show toolbar's shape), what
-    /// the checklist's <c>⊡ default</c> button checks. <c>Restored</c> until then. What a profile that never chose shows since
-    /// later that day (null). Pinned.
+    /// was before the checklist, CPU, RAM, GPU and VRAM, with CTX since 2026-11-30 (the user's ask) — and, since 2026-10-02 (the user's ask, Show
+    /// toolbar's shape), what the checklist's <c>⊡ default</c> button checks. <c>Restored</c> until then. What a profile that never chose shows since
+    /// later that day (null). In <see cref="Names"/> order, as <see cref="Save"/> writes. Pinned.
     /// </summary>
-    public static readonly string[] Defaults = [Cpu, Ram, Gpu, Vram];
+    public static readonly string[] Defaults = [Cpu, Ram, Gpu, Vram, Ctx];
 
     /// <summary>The meter's label, the bar's own. Pinned.</summary>
     public static string Title(string id) => id switch

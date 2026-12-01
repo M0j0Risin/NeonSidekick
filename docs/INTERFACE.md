@@ -226,7 +226,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/homebar edit` | **On the bar**: [Bar checklists](#bar-checklists); Enter for rename and emoji · other tabs: Space or Enter adds or removes, type to filter |
 | A room's pane on the home bar | Space switches a device · Enter its actions |
 | **Monitors** | |
-| The monitors pane (`/monitor`, the 🖥️ chip) | ←/→ a monitor's tab · Enter switches an input or applies a layout row · Esc closes |
+| The monitors pane (`/monitor`, the 🖥️ chip) | ←/→ a tab · Enter switches an input or applies a layout row or setup · on Setups: `e` edit · `p` this profile's · `r` rename · Del delete · Shift+↑/↓ move · Esc closes |
 | A monitor's *Input names…* | Enter renames · `h` hides or shows · Del clears the name · Esc back to the monitor's tab |
 | A monitor's *This PC's input…* | Enter picks · Esc back to the monitor's tab |
 | **MIDI** | |
@@ -256,6 +256,8 @@ Windows only.
 
 Windows only. `/monitor` or a right-click on the home bar's 🖥️.
 
+* **Setups tab** (first): *+ Save the current setup…*, `back` (every monitor to this PC) and your saved setups in columns. Enter applies one; it asks first only when no screen would show this PC.
+* **A setup's edit page** (`e`): its Layout and a row a monitor. Enter picks, Space keeps or leaves out, `f` takes it from now, Del drops a monitor that isn't connected.
 * **Layout tab** (with two or more monitors): Extend all, Duplicate, Only *n* and Make *n* primary, leaving out a row that would change nothing. Its caption names a monitor showing another input.
 * **A tab per monitor:** its inputs (● current, ↩ the one the app switched it away from, `this PC` your pick), then Only this monitor, Make primary, *This PC's input…*, *Enter a code…* and *Input names…*.
 * **This PC's input…** picks which input this PC is on: the one shown now, one by name, or none (the cable guesses: an HDMI input on a DisplayPort cable, or the reverse, is another input). An adapter cable can fool the guess; a pick fixes it.
@@ -450,7 +452,7 @@ Chips for Home Assistant rooms and devices, the shopping list and this PC's moni
 * **Chips:** a light wears its own color, a room counts its lights on (`2/5`), sensors show values, thermostats current → target, players ▸ or ‖. Off is dim.
 * **Alerts:** an open door, a leak, a jammed lock or a low battery turns amber or red. Every chip goes dim while Home Assistant is unreachable.
 * **🛒 n** counts the shopping lines still to get and opens `/shopping`; it needs no Home Assistant.
-* **🖥️** (Windows only, the glyph alone) is this PC's monitors: a double-click or right-click opens [the monitors pane](#the-monitors-pane).
+* **🖥️** (Windows only, the glyph alone) is this PC's monitors: a double-click or right-click opens [the monitors pane](#the-monitors-pane) on its Setups tab.
 * **📹** is a camera: a double-click or right-click shows its still in [the picture viewer](#the-picture-viewer) (else the transcript), kept in `home-cameras` in the profile's `images` folder. `…` while it comes, `!` if none came.
 * **A click** shows a chip's state. **A double-click** toggles a light, switch or fan, turns a room's lights off (or on), runs a scene, plays or pauses, or moves a cover.
 * **A right-click** opens the chip's actions (a room's: its devices). A chip shows `…` until a change is reported, `!` after six seconds without.
@@ -631,12 +633,15 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 
 ## Private conversations
 
-A private conversation leaves nothing in the session history. `/private` makes the one on screen private, `/private new` starts a fresh one, and `/private off` ends it. 🕶️ on the upper rule marks it.
+A private conversation leaves nothing in the session history. `/private on` makes the one on screen private, `/private off` ends it, and `/private` alone toggles. 🕶️ on the upper rule marks it.
 
 * **Going private:** a saved conversation asks first, then its session and its input lines are deleted from `sessions.db`, with its file checkpoints. An unsaved one with file checkpoints asks too.
-* **Every conversation:** `--private`, `NEONSIDEKICK_PRIVATE` or [Private at start](SETTINGS.md#sessions). Under the flag or variable `/private off` is refused; `/new` starts a fresh private one.
-* **It ends** with `/private off`, `/new`, `/clear`, `/splash`, `/bench`, a profile switch, restoring a session (it asks first) or the exit.
-* **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, the shell's cut-output logs in `.neon/shell`, and its file checkpoints (`/undo` of a private turn works only until then).
+* **Every conversation:** `--private`, `NEONSIDEKICK_PRIVATE` or [Private at start](SETTINGS.md#sessions). Under the flag or variable `/private off` is refused.
+* **It ends** with `/private off`, a profile switch, restoring a session (it asks first) or the exit.
+* **Ending asks first:** yes/no, or Stay private / End, keep them / End, delete them when there are pictures. Esc stays private.
+* `/new`, `/clear`, `/splash` and `/bench` clean up this conversation as an end does, then start a fresh private one. Timed prompts (`/timer … -- <prompt>`) and `/botchat --resume` carry over.
+* **Clearing:** `/clear`'s pictures question has Cancel, which keeps the conversation. A reply it stopped stays stopped.
+* **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, timed prompts (the timers still ring), the shell's cut-output logs in `.neon/shell`, and its file checkpoints (`/undo` of a private turn works only until then).
 * **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent. Favorites are always kept, and counted.
 * **Under the flag,** restoring a session opens a private copy: the stored session isn't changed.
 * **Headless,** `--private` covers the whole run ([HEADLESS.md](HEADLESS.md#carrying-on-a-session)).

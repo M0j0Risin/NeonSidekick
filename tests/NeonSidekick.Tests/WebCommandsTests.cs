@@ -136,6 +136,13 @@ public sealed class WebCommandsTests
     [InlineData("/camera list", WebCommandKind.List)]
     [InlineData("/screen list", WebCommandKind.List)]
     [InlineData("/monitor list", WebCommandKind.List)]   // 2026-10-23, the monitors plan: the list alone from the page
+    [InlineData("/monitor use", WebCommandKind.List)]   // 2026-11-30, the saved setups: the reading forms print as a card
+    [InlineData("/monitor profile", WebCommandKind.List)]
+    [InlineData("/monitor use desk", WebCommandKind.Run)]   // a setup that would leave no screen asks on the page and the PC
+    [InlineData("/monitor back", WebCommandKind.Run)]
+    [InlineData("/monitor undo", WebCommandKind.Run)]
+    [InlineData("/monitor save desk", WebCommandKind.Run)]
+    [InlineData("/monitor delete desk", WebCommandKind.Run)]
     [InlineData("/tree", WebCommandKind.List)]
     [InlineData("/vault", WebCommandKind.List)]
     [InlineData("/process", WebCommandKind.List)]

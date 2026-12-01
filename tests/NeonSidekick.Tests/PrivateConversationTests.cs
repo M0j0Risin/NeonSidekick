@@ -251,6 +251,21 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Null(PrivateText.LeftAtExitLine([], []));
     }
 
+    /// <summary>The end's and <c>/clear</c>'s rows say "it" for one file and "them" for more; their questions count each kind (2026-11-30).</summary>
+    [Fact]
+    public void TheEndRows_SayItOrThem_AndTheQuestionsCount()
+    {
+        foreach (var row in new Func<int, string>[] { PrivateText.EndKeepRow, PrivateText.EndDeleteRow, PrivateText.ClearKeepRow, PrivateText.ClearDeleteRow })
+        {
+            Assert.EndsWith(" it", row(1), StringComparison.Ordinal);
+            Assert.EndsWith(" them", row(2), StringComparison.Ordinal);
+        }
+
+        Assert.Contains(PrivateText.Count(3, 2), PrivateText.EndPicturesQuestion(3, 2), StringComparison.Ordinal);
+        Assert.Contains(PrivateText.Count(3, 2), PrivateText.ClearPicturesQuestion(3, 2), StringComparison.Ordinal);
+        Assert.StartsWith(PrivateText.Glyph, PrivateText.UsageNote, StringComparison.Ordinal);
+    }
+
     /// <summary>Count names each kind by its own form (2026-11-26, the review's #79); without "the" it counts both.</summary>
     [Fact]
     public void Count_NamesEachSideByItsOwnForm()

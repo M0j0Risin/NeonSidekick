@@ -91,7 +91,9 @@ public partial class ChatScreenTests
         Assert.Equal("Session tools", ToolsText.DescribeSwitch(ToolsText.SessionsSwitchWord));
         Assert.Equal(ToolbarItems.Sessions, ToolsText.SessionsSwitchWord);
         Assert.Null(ToolsText.ToolbarSwitchField(ToolbarItems.Sessions));
-        Assert.All(ToolbarItems.Names.Where(id => id != ToolbarItems.Sessions), id => Assert.Equal(ToolsText.SwitchField(id), ToolsText.ToolbarSwitchField(id)));
+        Assert.Null(ToolsText.ToolbarSwitchField(ToolbarItems.Skills));   // 🎓 opens /skills, no switch, though /tools skills is one since 2026-11-30
+        Assert.Equal(SettingsField.AgentSkills, ToolsText.SwitchField(ToolsText.SkillsSwitchWord));
+        Assert.All(ToolbarItems.Names.Where(id => id != ToolbarItems.Sessions && id != ToolbarItems.Skills), id => Assert.Equal(ToolsText.SwitchField(id), ToolsText.ToolbarSwitchField(id)));
         var off = new AppSettingsData { SessionTool = false };
         Assert.False(ChatScreen.ToolbarItemOff(ToolbarItems.Sessions, off));
         Assert.Equal("/sessions", ToolbarItems.Describe(ToolbarItems.Sessions));   // its double-click

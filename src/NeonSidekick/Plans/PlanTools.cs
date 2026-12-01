@@ -155,6 +155,7 @@ public static class PlanTools
     {
         Llm.Tools.ServiceControlTool.ToolName, Llm.Tools.ServiceStartTypeTool.ToolName, Llm.Tools.TaskControlTool.ToolName,
         Llm.Tools.MonitorInputTool.ToolName, Llm.Tools.MonitorLayoutTool.ToolName,   // the monitors' changes ask too (2026-10-23)
+        Llm.Tools.MonitorSetupTool.ToolName,   // a saved setup's use asks too (2026-11-30)
         Llm.Tools.FavoriteCopyTool.ToolName,   // the favorites' copy asks every call (2026-11-29, G11)
         // The database changes ask on their pane too (2026-10-24, the database review's H2: an unattended pass kept them, so a session allow
         // committed with nobody watching, or the pane stalled the loop).
@@ -201,11 +202,12 @@ public static class PlanTools
 
     /// <summary>
     /// The tools whose list form reads and whose other forms change something (2026-11-15, #7, #106): <c>gitlib_tag</c> without a name,
-    /// <c>gitlib_branch</c> and <c>gitlib_stash</c> with <c>action: list</c>. Plan mode offers their list-only twins.
+    /// <c>gitlib_branch</c> and <c>gitlib_stash</c> with <c>action: list</c>; since 2026-11-30 <c>monitor_setup</c> with <c>action: list</c> too (the same
+    /// argument and word). Plan mode offers their list-only twins.
     /// </summary>
     public static readonly IReadOnlySet<string> ReadForms = new HashSet<string>(StringComparer.Ordinal)
     {
-        Llm.Tools.GitTagTool.ToolName, Llm.Tools.GitBranchTool.ToolName, Llm.Tools.GitStashTool.ToolName,
+        Llm.Tools.GitTagTool.ToolName, Llm.Tools.GitBranchTool.ToolName, Llm.Tools.GitStashTool.ToolName, Llm.Tools.MonitorSetupTool.ToolName,
     };
 
     /// <summary>Whether plan mode keeps <paramref name="tool"/> whole: <see cref="ReadOnly"/>. The advisors' list reads this, never the twins.</summary>

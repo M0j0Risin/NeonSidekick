@@ -238,10 +238,10 @@ public partial class SkillsMenuTests : IDisposable
     private static string ShadowedHead(int count) => "  \n" + Head(SkillsText.ShadowedTitle + " · " + count + " ── " + SkillsText.ShadowedNote);
 
     /// <summary>The Options tab's six rows at their defaults, padded to the tab's own column (38: the external-skills label), as the pane prints them; Project file third since 2026-10-01, Global skills second since 2026-10-13. Pinned.</summary>
-    private static readonly string OptionsRows = Head("Sources") + "\n▸ Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  Project file                      on\n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
+    private static readonly string OptionsRows = Head("Sources") + "\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n" + Head("Project notes") + "\n  Project file                      on\n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
 
     /// <summary>The Reflection tab's rows at their defaults (the confirm mode since 2026-10-12) (later on 2026-09-19), padded to its own column (33: the downloaded skills label since 2026-10-12). Pinned.</summary>
-    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection auto-run               on\n  Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n" + Head("Effort") + "\n  Reflection reasoning              profile\n  Reflection max requests           4 requests\n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n  Reflection edit installed skills  allow-and-mark\n";   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
+    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n" + Head("Effort") + "\n  Reflection reasoning              profile\n  Reflection max requests           4 requests\n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n  Reflection edit installed skills  allow-and-mark\n";   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
 
     /// <summary>A row as the menu prints it at width 100: whole when it fits, else cut to 99 cells and an ellipsis (FittedMarkup; the temp roots are long).</summary>
     private static string Fitted(string row) => row.Length <= 100 ? row : row[..99] + "…";
@@ -1114,14 +1114,14 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Global, "haiku", "The global one.");
         var (menu, pane) = PaneMenu();
         int flow = pane.FlowRow;
-        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Char(' '));   // Options (the strip wrapped), Project file (third since Global skills, 2026-10-13; fourth since Project skills, 2026-11-23): Space flips it off (2026-10-04; nothing until then)
+        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Char(' '));   // Options (the strip wrapped), Project file (third since Global skills, 2026-10-13; fourth since Project skills, 2026-11-23; third again since Agent skills left, 2026-11-30): Space flips it off (2026-10-04; nothing until then)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
         AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + ScreenPane.Fit(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
         Assert.DoesNotContain("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);   // no page: Space saved at once
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Project file: off\n" + Head("Sources") + "\n  Agent skills                      on\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n▸ Project file                      off\n", Output);   // the flip on the status line, the row re-read, the cursor kept
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SkillsText.OptionsCaption(agentSkills: true) + "\n  · Project file: off\n" + Head("Sources") + "\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n" + Head("Project notes") + "\n▸ Project file                      off\n", Output);   // the flip on the status line, the row re-read, the cursor kept
         Assert.False(_settings.Current.ProjectFile);
         Assert.DoesNotContain("Project    ", Output);   // no Project tab in the strip
         Assert.DoesNotContain("Roots", Output);
@@ -1278,7 +1278,7 @@ public partial class SkillsMenuTests : IDisposable
     public async Task OnThePane_TheProjectFileRow_SavesOff_MidTurnToo()
     {
         var (menu, pane) = PaneMenu();
-        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Options (the strip wrapped), Project file (third since 2026-10-13, fourth since 2026-11-23): off
+        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Options (the strip wrapped), Project file (third since 2026-10-13, fourth since 2026-11-23, third again since 2026-11-30): off
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
@@ -1822,7 +1822,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // In the strip's order: Offered, Reflection, Options last (2026-09-22; Options second from 2026-09-19, Reflection later that day), every row as `label: value`; the Project file row among the Options since 2026-10-01 (a Project section of its own until then), no Roots section.
-        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection auto-run: on\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n  ·   Agent skills: on\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
+        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
         Assert.DoesNotContain("Roots", Output);
     }
 
@@ -1835,23 +1835,22 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Left);                                        // the strip wraps: Offered → Options
-        Push(Keys.Enter, Keys.Down, Keys.Enter);                // Agent skills: the page, off picked
+        Push(Keys.Enter, Keys.Down, Keys.Enter);                // Global skills (Agent skills on Core › Skills since 2026-11-30): the page, off picked
         Push(Keys.Left);                                        // Reflection
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Reflection include sessions (the seventh row, under the window, since 2026-11-28; under the max requests from 2026-10-10) (the last row until Reflection yield to turns on 2026-09-24; Reflection verbose there until later still on 2026-09-19): the page (the cursor on the saved on row), off picked under it
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Reflection include sessions (the sixth row since auto-run went to Core › Skills, 2026-11-30; the seventh row, under the window, since 2026-11-28; under the max requests from 2026-10-10) (the last row until Reflection yield to turns on 2026-09-24; Reflection verbose there until later still on 2026-09-19): the page (the cursor on the saved on row), off picked under it
         Push(Keys.Left);                                        // Offered (the off line now)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.False(_settings.Current.AgentSkills);
+        Assert.False(_settings.Current.GlobalSkills);
         Assert.False(_settings.Current.ReflectionIncludesSessions);
-        AssertPadded("\n" + Titled(Strip) + "\n \n" + OptionsRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");
-        AssertPadded("\n" + Titled(Strip) + "\n \n" + ReflectionRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");   // the flip's notice dropped by the tab switch (2026-09-20)
-        Assert.DoesNotContain("\n  · Agent skills: off\n" + ReflectionRows, Output);
+        AssertPadded("\n" + Titled(Strip) + "\n" + SkillsText.OptionsCaption(agentSkills: true) + "\n \n" + OptionsRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");   // each tab's caption under the strip names where the moved rows went (2026-11-30)
+        AssertPadded("\n" + Titled(Strip) + "\n" + SkillsText.ReflectionCaption(autoRun: true) + "\n \n" + ReflectionRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");   // the flip's notice dropped by the tab switch (2026-09-20)
+        Assert.DoesNotContain("\n  · Global skills: off\n" + ReflectionRows, Output);
         Assert.Contains("\n" + Titled(SkillsText.Label + " › Reflection include sessions") + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Reflection include sessions: off\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Agent skills: off\n" + Head("Sources") + "\n▸ Agent skills                      off\n", Output);
-        Assert.Contains("\n" + Fitted("▸ " + SkillsText.OffLine) + "\n", Output);   // the tabs re-read after the flip
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SkillsText.ReflectionCaption(autoRun: true) + "\n  · Reflection include sessions: off\n", Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n" + SkillsText.OptionsCaption(agentSkills: true) + "\n  · Global skills: off\n" + Head("Sources") + "\n▸ Global skills                     off\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1862,7 +1861,7 @@ public partial class SkillsMenuTests : IDisposable
     {
         var (menu, pane, settings) = PaneMenuWithSettings();
         Push(Keys.Left);                                        // Options, the strip wrapped
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Skill compact mode (under Project file since 2026-10-01; one further down since Global skills, 2026-10-13, and Project skills, 2026-11-23): the picker
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Skill compact mode (under Project file since 2026-10-01; one further down since Global skills, 2026-10-13, and Project skills, 2026-11-23; one up since Agent skills left, 2026-11-30): the picker
         Push(Keys.Down, Keys.Enter);                            // unprotected
         Push(Keys.Escape);
 
@@ -1883,7 +1882,7 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                       // haiku: the scope page refused
-        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);    // Options (the strip wrapped), #-mention enabled (fifth since 2026-10-01, sixth since Global skills on 2026-10-13, seventh since Project skills on 2026-11-23): the page (the cursor on the saved on row, the default), off picked — Allow skill delete, the row this used until it went on 2026-09-23
+        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);    // Options (the strip wrapped), #-mention enabled (fifth since 2026-10-01, sixth since Global skills on 2026-10-13, seventh since Project skills on 2026-11-23, sixth since Agent skills left on 2026-11-30): the page (the cursor on the saved on row, the default), off picked — Allow skill delete, the row this used until it went on 2026-09-23
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
@@ -1930,7 +1929,7 @@ public partial class SkillsMenuTests : IDisposable
         var (menu, pane) = PaneMenu();
         Push(Keys.Right, Keys.Right);                    // the global sub-tab
         Push(Keys.Left, Keys.Left, Keys.Left);           // back past profile and all, the strip wrapping to Options
-        Push(Keys.Down, Keys.Char(' '));                 // Global skills: off
+        Push(Keys.Char(' '));                            // Global skills: off (the first row since Agent skills left, 2026-11-30)
         Push(Keys.Right);                                // Offered again (the strip wraps)
         Push(Keys.Escape);
 

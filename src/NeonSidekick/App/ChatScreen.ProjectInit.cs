@@ -367,11 +367,6 @@ internal sealed partial class ChatScreen
             var fields = NotesOffFields(effective).ToList();
             _settings.Update(d =>
             {
-                if (fields.Contains(SettingsField.AgentSkills))
-                {
-                    d.AgentSkills = true;
-                }
-
                 if (fields.Contains(SettingsField.ProjectFile))
                 {
                     d.ProjectFile = true;
@@ -399,22 +394,11 @@ internal sealed partial class ChatScreen
         return _info.ShowAsync(label, tabs, 0, cancellationToken);
     }
 
-    /// <summary>What keeps NeonSidekick from reading the notes: <c>Agent skills</c>, <c>Project file</c>, both, or null.</summary>
-    private static string? NotesOff(AppSettingsData effective) => (effective.AgentSkills, effective.ProjectFile) switch
-    {
-        (false, false) => ProjectInitText.BothOff,
-        (false, true) => ProjectInitText.AgentSkillsSetting,
-        (true, false) => ProjectInitText.ProjectFileSetting,
-        _ => null,
-    };
+    /// <summary>What keeps NeonSidekick from reading the notes: <c>Project file</c>, or null (Agent skills too until 2026-11-30, when the notes stopped needing it).</summary>
+    internal static string? NotesOff(AppSettingsData effective) => effective.ProjectFile ? null : ProjectInitText.ProjectFileSetting;
 
-    private static IEnumerable<SettingsField> NotesOffFields(AppSettingsData effective)
+    internal static IEnumerable<SettingsField> NotesOffFields(AppSettingsData effective)
     {
-        if (!effective.AgentSkills)
-        {
-            yield return SettingsField.AgentSkills;
-        }
-
         if (!effective.ProjectFile)
         {
             yield return SettingsField.ProjectFile;

@@ -197,6 +197,33 @@ public sealed class LiveAdminTests : IDisposable
         return new DirectoryAccess(DirectorySystem(), () => DirectoryConfigFile.LoadCatalog(_root, null, null), () => ["lab"], () => null, TimeProvider.System);
     }
 
+    /// <summary>
+    /// The name search by its start on a real server (2026-11-30): the seeded given names and surnames are matched by their start, a misspelled
+    /// user lists close matches, and the card shows the name parts. The surnames are read from the cards, so any seed with alice and bob serves
+    /// (the container's differ from docs/TESTCONTAINERS.md's recipe). Samba indexes differently, so only results count.
+    /// </summary>
+    [LiveDirectoryFact]
+    public async Task Directory_NamesByTheirStart_AndCloseMatches()
+    {
+        var access = DirectoryFromScratchHome();
+        var find = new AdFindTool(access);
+        static string Last(string card) => System.Text.RegularExpressions.Regex.Match(card, "· last ⟪([^⟫]+)⟫").Groups[1].Value;
+        string aliceCard = await Call(new AdUserTool(access), ("name", "alice"));
+        Assert.Contains(DirectoryText.NamePartsLabel + ": first ⟪Alice⟫ · ", aliceCard);
+        string alice = Last(aliceCard), bob = Last(await Call(new AdUserTool(access), ("name", "bob")));
+        Assert.True(alice.Length >= 4 && bob.Length >= 3, alice + " / " + bob);
+        Assert.Contains("alice", await Call(find, ("kind", "name"), ("words", alice[..3])));   // by her surname
+        Assert.Contains("alice", await Call(find, ("kind", "name"), ("words", "alice " + alice[..3])));
+        string none = await Call(find, ("kind", "name"), ("words", "bob " + alice[..3]));
+        Assert.DoesNotContain("alice", none);
+        Assert.Contains("match:contains", none);
+        Assert.Contains("bob", await Call(find, ("kind", "field"), ("field", "last_name"), ("words", bob[..3])));
+        Assert.Contains("alice", await Call(find, ("kind", "name"), ("words", alice[1..4]), ("match", "contains")));
+        string near = await Call(new AdUserTool(access), ("name", "bo"));
+        Assert.StartsWith("Error: no user named 'bo' in ", near);
+        Assert.Contains("bob", near);
+    }
+
     [LiveDirectoryFact]
     public async Task Directory_TheFiveQuestions()
     {
@@ -257,7 +284,8 @@ public sealed class LiveAdminTests : IDisposable
         Func<Files.SaveRoot> root = () => new Files.SaveRoot(new Files.WorkingDirectory(() => _root, TimeProvider.System), null);
         var find = new AdFindTool(access, saveRoot: root);
         Assert.Contains("⟪Neon/Engineering⟫", await Call(find, ("kind", "name"), ("words", "eng"), ("type", "ou")));
-        Assert.Contains("⟪Company-wide mail list⟫", await Call(find, ("kind", "name"), ("words", "mail list"), ("type", "group")));
+        Assert.Contains("⟪Company-wide mail list⟫", await Call(find, ("kind", "name"), ("words", "mail list"), ("type", "group"), ("match", "contains")));   // a description: inside the text
+        Assert.Contains("⟪Company-wide mail list⟫", await Call(find, ("kind", "name"), ("words", "all"), ("type", "group")));   // All-Hands, by its start
         string staff = await Call(new AdGroupTool(access), ("name", "Staff"), ("nested", true), ("members", "users"));
         Assert.Contains("(user ⟪bob⟫) via ⟪Engineers⟫", staff);
         Assert.Contains("(user ⟪carol⟫) direct", staff);

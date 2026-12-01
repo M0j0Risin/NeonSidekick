@@ -1161,13 +1161,16 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.GlobalCommands,   // 2026-11-29, /commands' Options tab
                 SettingsField.TimerCommandPriority,   // 2026-11-29, a timer's prompt and the queue
                 SettingsField.TimerLoopPriority,   // 2026-11-29, a timer's prompt during a run
+                SettingsField.MonitorProfileSetup,   // 2026-11-30, the saved monitor setup applied when the profile loads
+                SettingsField.SkillEditor,   // 2026-11-30, skill_editor's switch on /tools › Core › Skills
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the LLM tab after the context length but no reconnect; the type a picker, the two others typed.
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmCompactType));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmCompactKeepRecent));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmAutoCompactPercent));
-        // The mid-turn usage picker (2026-09-25): under the context length, no reconnect, last-known by default (estimate until later that day).
+        // The mid-turn usage picker (2026-09-25): under the context length, no reconnect; estimate by default again since 2026-11-30 (last-known from
+        // later on 2026-09-25 until then), so the pre-flip data here reads last-known.
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmMidTurnUsage));
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmMidTurnUsage));
         Assert.Equal("LLM mid-turn usage", SettingsMenu.FieldName(SettingsField.LlmMidTurnUsage));
@@ -1257,8 +1260,8 @@ public partial class SettingsMenuTests : IDisposable
         // The pane's tabs (five since 2026-09-19: Ask, Files and Web are /tools' tabs, Skills is /skills' Options tab): General, Sessions, LLM in their own order, TTS / STT the enum order of their session's fields; every field on exactly one tab of the three panes.
         Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT", "Toolbars"], SettingsMenu.TabTitles);   // Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // Sessions right after General (2026-09-18); Web last until 2026-09-19, Skills third until later that day
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
-        Assert.Equal([SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
-        Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
+        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
+        Assert.Equal([SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
         // Reflection tool-call threshold (2026-09-17): the tab's last row and the enum's last member, typed 3–20; the error door stays one recovered error.
         Assert.False(SettingsMenu.IsToggle(SettingsField.ReflectionMinToolCalls));
         Assert.Equal("Reflection tool-call threshold", SettingsMenu.FieldName(SettingsField.ReflectionMinToolCalls));   // "Reflection min tool calls" until 2026-11-28
@@ -1357,14 +1360,14 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("protected   [#9A8BB8]loaded skills are kept through a prune, during a reply too[/]", SettingsMenu.SkillCompactModeLabel("protected"));
         Assert.Equal("unprotected [#9A8BB8]loaded skills prune like any tool result[/]", SettingsMenu.SkillCompactModeLabel("unprotected"));
         Assert.Equal(15, SettingsMenu.TabFields.Count);   // Toolbars since 2026-11-21; Automation since 2026-10-21; Web UI since 2026-10-14; the LLM tab two (Common and Http) and Advisors since 2026-10-10; Claude and OpenAI since 2026-10-03; Docker since 2026-10-02; the Claude (API) tab went to /tools' Claude tab on 2026-09-29; Embedded LLM since 2026-09-29; Claude (API) since later on 2026-09-27; Claude on 2026-09-27 until later that day (to /tools); Botchat since 2026-09-25; 9 until 2026-09-19, when Ask, Files and Web moved to /tools (ToolsTabFields) and, later that day, Skills to /skills (SkillsTabFields)
-        Assert.Equal(34, SettingsMenu.ToolsTabFields.Count);   // Sessions 2026-11-21; Video 2026-11-12; DuckDB 2026-10-25; Monitors 2026-10-23; Clock and Help 2026-10-18; Network, Services, Tasks and Directory later still on 2026-10-15; Timers later on 2026-10-15; EventLog 2026-10-15; Shopping 2026-10-11; ClaudeCode gone later on 2026-10-10; Image 2026-10-10; YouTube 2026-10-05; Screen, SQLite and Postgres 2026-10-04; Camera and Docker 2026-10-02; UNC later still on 2026-09-30; MySQL and Oracle since 2026-09-30; Print since later on 2026-09-28; Home Assistant since 2026-09-28; Claude since 2026-09-27; Images since 2026-09-24; SQL since 2026-09-23; Obsidian since 2026-09-22 and Options last later that day (first since later on 2026-09-19); Git between Files and Web since 2026-09-20; Shell between Git and Web since 2026-09-21
+        Assert.Equal(35, SettingsMenu.ToolsTabFields.Count);   // Skills 2026-11-30; Sessions 2026-11-21; Video 2026-11-12; DuckDB 2026-10-25; Monitors 2026-10-23; Clock and Help 2026-10-18; Network, Services, Tasks and Directory later still on 2026-10-15; Timers later on 2026-10-15; EventLog 2026-10-15; Shopping 2026-10-11; ClaudeCode gone later on 2026-10-10; Image 2026-10-10; YouTube 2026-10-05; Screen, SQLite and Postgres 2026-10-04; Camera and Docker 2026-10-02; UNC later still on 2026-09-30; MySQL and Oracle since 2026-09-30; Print since later on 2026-09-28; Home Assistant since 2026-09-28; Claude since 2026-09-27; Images since 2026-09-24; SQL since 2026-09-23; Obsidian since 2026-09-22 and Options last later that day (first since later on 2026-09-19); Git between Files and Web since 2026-09-20; Shell between Git and Web since 2026-09-21
         Assert.Equal(2, SettingsMenu.SkillsTabFields.Count);   // Options and Reflection, since later on 2026-09-19 (one list of 11, then 14, before)
-        Assert.Equal(20, SettingsMenu.SkillsTabFields.Sum(t => t.Count));   // 19 until Project skills came on 2026-11-23; 18 until Reflection writes came on 2026-10-16; 17 until Global skills came on 2026-10-13; 16 until Reflection confirm mode came on 2026-10-12; 15 until Reflection downloaded skills (then Reflection installed skills) came on 2026-10-02; 14 until Project file came off the Project tab on 2026-10-01; 13 until Reflection edit supporting files came on 2026-09-27; 12 until Reflection yield to turns came on 2026-09-24; 13 until Allow skill delete went on 2026-09-23; 14 until Reflection verbose went later still on 2026-09-19
+        Assert.Equal(18, SettingsMenu.SkillsTabFields.Sum(t => t.Count));   // Agent skills and Reflection auto-run to /tools › Core › Skills on 2026-11-30; 20 until then; 19 until Project skills came on 2026-11-23; 18 until Reflection writes came on 2026-10-16; 17 until Global skills came on 2026-10-13; 16 until Reflection confirm mode came on 2026-10-12; 15 until Reflection downloaded skills (then Reflection installed skills) came on 2026-10-02; 14 until Project file came off the Project tab on 2026-10-01; 13 until Reflection edit supporting files came on 2026-09-27; 12 until Reflection yield to turns came on 2026-09-24; 13 until Allow skill delete went on 2026-09-23; 14 until Reflection verbose went later still on 2026-09-19
         Assert.Equal(new[] { SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode, SettingsField.ModelAvatar, SettingsField.UserAvatar, SettingsField.CheckForUpdatesAtStart, SettingsField.QueueMode, SettingsField.QueueCancelMode, SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.EmojiPicker, SettingsField.MidiInput, SettingsField.TranscriptMarkdown, SettingsField.PastePreviewLines, SettingsField.ShowImageThumbnails, SettingsField.ImageThumbnailSize, SettingsField.CopyUserPrompt, SettingsField.UserLineStyle, SettingsField.ReplyFooter, SettingsField.WebFooter, SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash, SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight, SettingsField.DraftEditor, SettingsField.ImageEditor }, SettingsMenu.TabFields[(int)SettingsTab.Chat]);   // Web footer under Reply footer and the Tool bars run the Toolbars tab, 2026-11-21; Reply footer under User line style, later on 2026-11-01; Gradient rules under Themed external windows, 2026-11-01; the four bars a run of their own after Menus max height, Tool bars, later on 2026-10-12; Toolbar order under Show home bar and Show home bar under Show performance bar, 2026-10-12; Themed external windows under Themed background (the last row before), later on 2026-10-03; Themed background under Theme, 2026-10-03; five runs since 2026-10-01 (the user's call): who and where, the input line, the transcript, the screen, the outside apps; before that: Menus max height under Theme, 2026-10-01; Image editor under Draft editor, later on 2026-09-24; Keep message history under the typo intercept, 2026-09-25; Theme under Show toolbar and Themed image viewer last, later on 2026-09-27; Show performance bar under Show toolbar, 2026-09-29
         // Show performance bar (2026-09-29): a picker of five looks, off by default, no reconnect; the four in led by default since 2026-10-02 (the user's ask).
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShowPerformanceBar));
         Assert.Equal("Performance bar", SettingsMenu.FieldName(SettingsField.ShowPerformanceBar));   // "Show performance bar" until 2026-10-12, the user's name
-        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · led", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, data, _settings.ProfileDirectory));
+        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, new AppSettingsData { PerformanceBarItems = [] }, _settings.ProfileDirectory));
         // A checklist since 2026-09-30: the checked meters and the look.
         Assert.Equal("CPU, NET↑ · gauge", SettingsMenu.FieldValue(SettingsField.ShowPerformanceBar, new AppSettingsData { PerformanceBarItems = ["netup", "cpu"], PerformanceBarLook = "gauge" }, _settings.ProfileDirectory));
@@ -1824,8 +1827,8 @@ public partial class SettingsMenuTests : IDisposable
         // The Ask tab (2026-09-15; /tools' first settings tab since 2026-09-19): the question tool's switch and its two caps, none a reconnect.
         Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "Common", "Http", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Automation", "TTS", "STT", "Toolbars"], SettingsMenu.TabTitles);   // Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // five since 2026-09-19
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
-        Assert.Equal([SettingsField.AgentSkills, SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
-        Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
+        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
+        Assert.Equal([SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills], SettingsMenu.SkillsTabFields[1]);   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
         // Reflection tool-call threshold (2026-09-17): the tab's last row and the enum's last member, typed 3–20; the error door stays one recovered error.
         Assert.False(SettingsMenu.IsToggle(SettingsField.ReflectionMinToolCalls));
         Assert.Equal("Reflection tool-call threshold", SettingsMenu.FieldName(SettingsField.ReflectionMinToolCalls));   // "Reflection min tool calls" until 2026-11-28
@@ -3819,7 +3822,7 @@ public partial class SettingsMenuTests : IDisposable
         // page may do under Guardrails and which tabs it shows under Tabs ("The page" held both until then); the connection details off since then; the bot check control on under them since 2026-10-17; the reach local since 2026-11-08.
         AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
         // The Toolbars tab (2026-11-21, the user's ask and headings): Chat's Tool bars run as it was, Bars then Order, padded to Performance bar (15) and the gap.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         19 of 50\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · led\n  Home bar         off\n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         19 of 50\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar         off\n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM one local model       on\n" + MenuLayout.Heading("How it answers", 120) + "\n  LLM reasoning             none\n  LLM show thinking         on\n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
@@ -5339,11 +5342,11 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// Show performance bar's default button (2026-10-02, the user's ask, as Show toolbar has): D checks CPU, RAM, GPU and
-    /// VRAM alone, saved as the list; pressed again it saves nothing, and the look is left be.
+    /// Show performance bar's default button (2026-10-02, the user's ask, as Show toolbar has): D checks the defaults alone (CPU, RAM, GPU,
+    /// VRAM and, since 2026-11-30, CTX), saved as the list; pressed again it saves nothing, and the look is left be.
     /// </summary>
     [Fact]
-    public async Task OnThePane_ShowPerformanceBar_Default_ChecksCpuRamGpuVram()
+    public async Task OnThePane_ShowPerformanceBar_Default_ChecksTheDefaults()
     {
         _settings.Update(d =>
         {
@@ -5363,7 +5366,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(PerfBarItems.Defaults, _settings.Current.PerformanceBarItems);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
-        Assert.Contains("  · Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · gauge", Output);
+        Assert.Contains("  · Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", Output);
         pane.Dispose();
     }
 
@@ -6205,14 +6208,16 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Access", "Connections", "Queries"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SqlTabTitle)].Select(s => s.Title));
         Assert.Equal(["Connection", "Search", "Playing"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].Select(s => s.Title));
         Assert.Equal(["Mentions", "Folding", "Diffs"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OptionsTabTitle)].Select(s => s.Title));
-        Assert.Equal(["Sources", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));
+        Assert.Equal(["Sources", "Project notes", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));   // Project notes since 2026-11-30 (Project file no skill source)
+        Assert.Equal(["Skills", "Who writes skills"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)].Select(s => s.Title));   // Core › Skills, 2026-11-30
+        Assert.Equal([SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.ReflectionAutoLearn], SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)]);
         Assert.Equal(["When it runs", "What it reads", "Effort", "What it may change"], SettingsMenu.SkillsMenuSections[1].Select(s => s.Title));   // 2026-11-28 (Learning, What it reads, Pace, What it may change from 2026-10-10)
         Assert.Equal(["Servers", "Pictures"], SettingsMenu.McpMenuSections[0].Select(s => s.Title));
         Assert.Equal(["Sources"], SettingsMenu.CommandsMenuSections[0].Select(s => s.Title));   // /commands' Options (2026-11-29)
 
         // The rows moved to sit under their headings: YouTube's playing pair after the search rows, the reflection's sessions switch under What it reads.
         Assert.Equal([SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice], SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].TakeLast(3));
-        Assert.Equal([SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions], SettingsMenu.SkillsTabFields[1].Skip(5).Take(2));   // What it reads since 2026-11-28 (after the max requests from 2026-10-10)
+        Assert.Equal([SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions], SettingsMenu.SkillsTabFields[1].Skip(4).Take(2));   // Reflection auto-run to Core › Skills on 2026-11-30; What it reads since 2026-11-28 (after the max requests from 2026-10-10)
 
         // A row back to its field: a heading and past the rows are null.
         var ask = SettingsMenu.ToolsTabFields[0];
@@ -6290,6 +6295,51 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(menu.ResetToDefault(SettingsField.TtsSpeed));   // already there: unchanged
         Assert.Equal(SettingsMenu.FieldFooter(SettingsField.TtsSpeed).Last + SettingsMenu.ChangedNote, menu.FieldFooter(SettingsField.TtsSpeed, new AppSettingsData { TtsSpeed = 1.5 }).Last);
         Assert.Equal(SettingsMenu.FieldFooter(SettingsField.TtsSpeed), menu.FieldFooter(SettingsField.TtsSpeed, new AppSettingsData()));
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// <c>Profile monitor setup</c> (2026-11-30): its value is the setup's name or none, never the setups list, so a saved setup doesn't mark it
+    /// changed, and R puts back only the pick, the setups kept.
+    /// </summary>
+    [Fact]
+    public void ProfileMonitorSetup_IsChangedOnlyByThePick_AndRKeepsTheSetups()
+    {
+        var (menu, pane) = PaneMenu();
+        string dir = _settings.ProfileDirectory;
+        _settings.Update(d => d.MonitorSetups = [new("desk", null, [])]);
+        Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.MonitorProfileSetup, _settings.Current, dir));
+        Assert.False(SettingsMenu.IsChanged(SettingsField.MonitorProfileSetup, _settings.Current, dir));
+
+        _settings.Update(d => d.MonitorProfileSetup = " desk ");
+        Assert.Equal("desk", SettingsMenu.FieldValue(SettingsField.MonitorProfileSetup, _settings.Current, dir));
+        Assert.True(SettingsMenu.IsChanged(SettingsField.MonitorProfileSetup, _settings.Current, dir));
+        Assert.Equal(["MonitorProfileSetup"], SettingsMenu.DefaultingProperties(SettingsField.MonitorProfileSetup, _settings.Current, dir).Select(p => p.Name));
+
+        Assert.True(menu.ResetToDefault(SettingsField.MonitorProfileSetup));
+        Assert.Null(_settings.Current.MonitorProfileSetup);
+        Assert.Equal("desk", Assert.Single(_settings.Current.MonitorSetups!).Name);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Skill editor (2026-11-30) is a row over <c>ToolsDisabled</c>, no property of its own: R takes only <c>skill_editor</c> off the list,
+    /// every other switched-off tool staying off.
+    /// </summary>
+    [Fact]
+    public void ResetSkillEditor_LeavesTheOtherSwitchedOffTools()
+    {
+        var (menu, pane) = PaneMenu();
+        string dir = _settings.ProfileDirectory;
+        _settings.Update(d => d.ToolsDisabled = [NeonSidekick.Llm.Tools.SkillEditorTool.ToolName, "web_fetch"]);
+        Assert.False(SettingsMenu.IsOn(SettingsField.SkillEditor, _settings.Current));
+        Assert.True(SettingsMenu.IsChanged(SettingsField.SkillEditor, _settings.Current, dir));
+
+        Assert.True(menu.ResetToDefault(SettingsField.SkillEditor));
+        Assert.Equal(["web_fetch"], _settings.Current.ToolsDisabled);
+        Assert.True(SettingsMenu.IsOn(SettingsField.SkillEditor, _settings.Current));
+        Assert.False(menu.ResetToDefault(SettingsField.SkillEditor));   // already on: unchanged
+        Assert.Equal(["web_fetch"], _settings.Current.ToolsDisabled);
         pane.Dispose();
     }
 

@@ -19,9 +19,11 @@ public sealed record AdAccountState(bool Locked, DateTimeOffset? LockedAt, DateT
 /// <summary>
 /// One <c>ad_find</c> (2026-10-15, the AD gaps plan): the kind, its days and words, the type (user, group, computer, ou, contact, service), the
 /// field, the OU it is held to, how many to list, how many to read at most (<see cref="DirectoryLimits.MaxEntries"/>, or
-/// <see cref="DirectoryLimits.MaxCounted"/> for a <c>to</c>) and whether the cap's note may offer a save.
+/// <see cref="DirectoryLimits.MaxCounted"/> for a <c>to</c>) and whether the cap's note may offer a save. <paramref name="Contains"/>
+/// (2026-11-30): <c>match: contains</c>, the name and name-field search inside the text (the old way, which walks); by their start without it.
 /// </summary>
-public sealed record FindOptions(string Kind, int Days, string? Words, int Limit, string? Type = null, string? Ou = null, string? Field = null, int Cap = DirectoryLimits.MaxEntries, bool CanSave = false, int ScanFrom = 0);
+public sealed record FindOptions(string Kind, int Days, string? Words, int Limit, string? Type = null, string? Ou = null, string? Field = null, int Cap = DirectoryLimits.MaxEntries, bool CanSave = false, int ScanFrom = 0,
+    bool Contains = false);
 
 /// <summary>
 /// The questions the directory tools answer (2026-10-15, the admin-tools plan, and the AD gaps plan the same day): a user's card, a group's
@@ -47,7 +49,13 @@ public static class DirectoryQueries
 
     public static readonly IReadOnlyList<string> FindTypes = ["user", "group", "computer", "ou", "contact", "service"];
 
-    public static readonly IReadOnlyList<string> FieldNames = ["department", "title", "company", "office", "description"];
+    public static readonly IReadOnlyList<string> FieldNames = ["department", "title", "company", "office", "description", "first_name", "last_name", "initials", "middle_name"];   // the name fields since 2026-11-30
+
+    /// <summary>How a name or a name field's words match (2026-11-30): by their start (the default, from the indexes) or inside the text.</summary>
+    public static readonly IReadOnlyList<string> MatchChoices = ["starts", "contains"];
+
+    /// <summary>The kinds <c>match</c> applies to.</summary>
+    public static readonly IReadOnlyList<string> MatchKinds = ["name", "field"];
 
     public static readonly IReadOnlyList<string> MemberChoices = ["all", "users", "computers", "groups"];
 
@@ -72,14 +80,17 @@ public static class DirectoryQueries
         _ => 90,
     };
 
-    /// <summary>The fields a type has: a user and a contact all five; a group, a computer, an OU and a service account a description alone.</summary>
+    /// <summary>The fields a type has: a user and a contact all nine (the four name fields since 2026-11-30); a group, a computer, an OU and a service account a description alone.</summary>
     public static IReadOnlyList<string> FieldsFor(string type) => type is "user" or "contact" ? FieldNames : ["description"];
 
     /// <summary>
     /// Why a find cannot be asked as given, before anything is read; null when it can (2026-10-15, the AD gaps plan): a kind it is not, an argument
     /// the kind takes not (naming the kinds that do), words missing, a type or field it is not, a field the type has not, <c>office</c> redacted.
+    /// Since 2026-11-30: a <c>match</c> that is neither starts nor contains, or on a kind that takes none; a name search of no words (a comma
+    /// alone would match every object) or of more than <see cref="DirectoryLimits.MaxNameWords"/>; and <c>scan_from</c> on a search by the
+    /// start, which scans nothing.
     /// </summary>
-    public static string? FindProblem(string kind, bool daysGiven, string? words, string? type, string? field, string? ou, bool redacted)
+    public static string? FindProblem(string kind, bool daysGiven, string? words, string? type, string? field, string? ou, bool redacted, string? match = null, bool scanFromGiven = false)
     {
         if (!FindKinds.Contains(kind))
         {
@@ -145,6 +156,41 @@ public static class DirectoryQueries
             }
         }
 
+        if (match is not null)
+        {
+            if (!MatchChoices.Contains(match))
+            {
+                return DirectoryText.BadChoice("match", match, MatchChoices);
+            }
+
+            if (!MatchKinds.Contains(kind))
+            {
+                return DirectoryText.NotTaken("match", kind, MatchKinds);
+            }
+        }
+
+        bool contains = match == "contains";
+        bool byName = kind == "name" && type != "ou";
+        bool byNameField = kind == "field" && field is not null && AdAttributes.NameFields.Contains(field);
+        if ((byName || byNameField) && words is not null)
+        {
+            int count = LdapFilter.NameWords(words).Length;
+            if (count == 0)
+            {
+                return DirectoryText.WordsNeeded(kind);
+            }
+
+            if (count > DirectoryLimits.MaxNameWords && !contains)
+            {
+                return DirectoryText.TooManyWords(DirectoryLimits.MaxNameWords);
+            }
+        }
+
+        if (scanFromGiven && ((byName && !contains) || byNameField))
+        {
+            return DirectoryText.ScanFromNeedsContains;
+        }
+
         return null;
     }
 
@@ -182,17 +228,63 @@ public static class DirectoryQueries
     {
         bool more = candidates.Count > MaxCandidates;
         var shown = candidates.Take(MaxCandidates).ToList();
+        return new DirectoryAnswer
+        {
+            Error = DirectoryText.Ambiguous(name, shown.Select(CandidateLine).ToList(), more),
+            Candidates = CandidatesTable(shown),
+            CandidatesTitle = DirectoryText.AmbiguousTitle(name, shown.Count),
+        };
+    }
+
+    /// <summary>The candidates as the card lists them, each row opening its object.</summary>
+    private static DirectoryTable CandidatesTable(IReadOnlyList<DirectoryEntry> shown)
+    {
         var table = new DirectoryTable([new(DirectoryText.ColAccount), new(DirectoryText.ColName, Flexible: true), new(DirectoryText.ColOu, Flexible: true)]);
         foreach (var e in shown)
         {
             table.Rows.Add(new DirectoryRow(CandidateLine(e), [e.Text("sAMAccountName"), Display(e), AdValues.Parent(e.Dn)], e.Dn, Display(e), Opens: true));
         }
 
+        return table;
+    }
+
+    /// <summary>
+    /// A name nothing matched exactly (2026-11-30, the user's ask): the objects of <paramref name="kindTerm"/> whose names start with its words,
+    /// read as <see cref="OneOf"/> reads (<see cref="MaxCandidates"/> + 1, the call's time), listed as the error and a table the card opens; the
+    /// plain <c>NotFound</c> when none start so, the name was an exact form (<c>DOMAIN\name</c>, a UPN), has no words or too many, or the
+    /// extra search timed out or failed.
+    /// </summary>
+    private static DirectoryAnswer NotFoundOrNear(IDirectorySession session, string baseDn, string kindTerm, string what, string name, string where, DirectoryDeadline deadline)
+    {
+        var notFound = DirectoryAnswer.Refused(DirectoryText.NotFound(what, name, where));
+        int words = LdapFilter.NameWords(name).Length;
+        if (name.Contains('\\', StringComparison.Ordinal) || name.Contains('@', StringComparison.Ordinal) || words == 0 || words > DirectoryLimits.MaxNameWords || !deadline.CanStart)
+        {
+            return notFound;
+        }
+
+        DirectoryResults read;
+        try
+        {
+            read = session.Search(baseDn, DirectoryScope.Subtree, "(&" + kindTerm + LdapFilter.NameStartsTerms(name) + ")", AdAttributes.NameRow, MaxCandidates + 1, paged: false, deadline.Limit);
+        }
+        catch (DirectoryException)
+        {
+            return notFound;
+        }
+
+        if (read.TimedOut || read.Entries.Count == 0)
+        {
+            return notFound;
+        }
+
+        bool more = read.Entries.Count > MaxCandidates;
+        var shown = read.Entries.Take(MaxCandidates).ToList();
         return new DirectoryAnswer
         {
-            Error = DirectoryText.Ambiguous(name, shown.Select(CandidateLine).ToList(), more),
-            Candidates = table,
-            CandidatesTitle = DirectoryText.AmbiguousTitle(name, shown.Count),
+            Error = DirectoryText.NotFoundNear(what, name, where, shown.Select(CandidateLine).ToList(), more),
+            Candidates = CandidatesTable(shown),
+            CandidatesTitle = DirectoryText.NearTitle(name, shown.Count),
         };
     }
 
@@ -473,7 +565,9 @@ public static class DirectoryQueries
         var (user, candidates) = OneOf(session, baseDn, dn is null ? LdapFilter.UserByName(name, source.Domain.DomainName) : LdapFilter.ByDn("(&" + LdapFilter.Users + ")", dn), AdAttributes.User, deadline.Limit);
         if (user is null)
         {
-            return candidates.Count > 0 ? Ambiguous(name, candidates) : DirectoryAnswer.Refused(dn is null ? DirectoryText.NotFound("user", name, source.Where) : DirectoryText.Gone(name, source.Where));
+            return candidates.Count > 0 ? Ambiguous(name, candidates)
+                : dn is null ? NotFoundOrNear(session, baseDn, "(&" + LdapFilter.Users + ")", "user", name, source.Where, deadline)   // close matches since 2026-11-30
+                : DirectoryAnswer.Refused(DirectoryText.Gone(name, source.Where));
         }
 
         string head = HeadOf(session, source.Domain);
@@ -487,6 +581,21 @@ public static class DirectoryQueries
         bool expired = AdValues.FileTime(user.Text("accountExpires")) is { } accountEnds && accountEnds <= now;
         answer.Head = $"User {Plain(account)} in {source.Where}: " + ((uac & AdValues.AccountDisable) != 0 ? "disabled" : "enabled") + (expired ? ", " + DirectoryText.AccountExpiredWord : "") + (state.Locked ? ", locked" : "");
         Add(answer, "name", Fence(user.Text("displayName") ?? user.Text("cn") ?? "") + (user.Text("userPrincipalName") is { } upn ? " · upn " + Fence(upn) : "") + (user.Text("mail") is { } mail ? " · mail " + Fence(mail) : ""));
+        // The name's parts (2026-11-30, the name search by first and last name): only those set; none for most service accounts.
+        var nameParts = new List<string>();
+        foreach (var (word, attribute) in (ReadOnlySpan<(string, string)>)[("first", "givenName"), ("middle", "middleName"), ("initials", "initials"), ("last", "sn")])
+        {
+            if (user.Text(attribute) is { Length: > 0 } part)
+            {
+                nameParts.Add(word + " " + Fence(part));
+            }
+        }
+
+        if (nameParts.Count > 0)
+        {
+            Add(answer, DirectoryText.NamePartsLabel, string.Join(" · ", nameParts));
+        }
+
         Add(answer, "dn", Fence(user.Dn));
         if (state.Locked)
         {
@@ -1002,7 +1111,8 @@ public static class DirectoryQueries
 
             if (account is null)
             {
-                return (null, [], DirectoryAnswer.Refused(DirectoryText.NotFound(type is null ? "account" : DirectoryText.KindWord(type), name, source.Where)));
+                // Close matches by name start since 2026-11-30 (a compare's mistyped name too).
+                return (null, [], NotFoundOrNear(session, baseDn, type is null ? LdapFilter.MemberOfKinds : LdapFilter.TypeTerm(type), type is null ? "account" : DirectoryText.KindWord(type), name, source.Where, deadline));
             }
         }
 
@@ -1935,6 +2045,25 @@ public static class DirectoryQueries
                 break;
             }
 
+            case "name" when !o.Contains && o.Type != "ou":
+            {
+                // By the start of a first, last, display or account name (2026-11-30, the user's ask): the indexes answer it, the rows read
+                // only their names, and no description is scanned (a redacted domain's names are matched on the server: names are no free text).
+                what = DirectoryText.NamesStarting(o.Type is null ? null : Plural(o.Type), o.Words ?? "");
+                var entries = Search(LdapFilter.NameStarts(o.Words ?? "", o.Type), AdAttributes.NameRow, cap).Entries;
+                foreach (var e in entries)
+                {
+                    main.Rows.Add(NameRow(e, o.Type, source.Redacted));
+                }
+
+                if (entries.Count == 0 && !timed)
+                {
+                    answer.Notes.Add(DirectoryText.NothingStarts(o.Words ?? ""));
+                }
+
+                break;
+            }
+
             case "name":
             {
                 what = o.Type is null ? "names holding \"" + (o.Words ?? "") + "\"" : Plural(o.Type) + " whose names or descriptions hold \"" + (o.Words ?? "") + "\"";
@@ -1960,14 +2089,7 @@ public static class DirectoryQueries
 
                 foreach (var e in entries)
                 {
-                    main.Rows.Add(o.Type switch
-                    {
-                        null => Row(Acct(e) + "  " + KindOf(e) + "  " + Fence(Display(e)), e, [e.Text("sAMAccountName"), KindOf(e), Display(e)]),
-                        "ou" => OuRow(e, source.Redacted, baseDn),
-                        "group" => Row(Acct(e) + "  " + Fence(Display(e)) + "  " + GroupType(e) + Described(e, source.Redacted), e, [e.Text("sAMAccountName"), Display(e), GroupType(e), Free(e.Text("description"), source.Redacted)]),
-                        "contact" => Row(Fence(Display(e)) + Described(e, source.Redacted), e, [null, Display(e), Free(e.Text("description"), source.Redacted)]),
-                        _ => Row(Acct(e) + "  " + Fence(Display(e)) + Described(e, source.Redacted), e, [e.Text("sAMAccountName"), Display(e), Free(e.Text("description"), source.Redacted)]),
-                    });
+                    main.Rows.Add(o.Type == "ou" ? OuRow(e, source.Redacted, baseDn) : NameRow(e, o.Type, source.Redacted));
                 }
 
                 break;
@@ -1978,10 +2100,17 @@ public static class DirectoryQueries
                 string type = o.Type ?? "user";
                 string field = o.Field ?? "description";
                 string attribute = AdAttributes.Fields[field];
-                what = Plural(type) + " whose " + field + " holds \"" + (o.Words ?? "") + "\"";
-                IReadOnlyList<string> attributes = type == "ou" ? AdAttributes.Ou : [.. AdAttributes.Find, attribute];
+                // A name field (2026-11-30): matched on the server, redacted or not, by its start unless match: contains; its rows read only names.
+                bool nameField = AdAttributes.NameFields.Contains(field);
+                bool starts = nameField && !o.Contains;
+                what = Plural(type) + " whose " + field + (starts ? " starts with" : " holds") + " \"" + (o.Words ?? "") + "\"";
+                IReadOnlyList<string> attributes = type == "ou" ? AdAttributes.Ou : nameField ? [.. AdAttributes.NameRow, attribute] : [.. AdAttributes.Find, attribute];
                 IReadOnlyList<DirectoryEntry> entries;
-                if (source.Redacted)
+                if (nameField)
+                {
+                    entries = Search(starts ? LdapFilter.FieldStarts(type, attribute, o.Words ?? "") : LdapFilter.FieldContains(type, attribute, o.Words ?? ""), attributes, cap).Entries;
+                }
+                else if (source.Redacted)
                 {
                     // A free-text field matched here, on its redacted value, never on the server (E2, DA5; C3 redacts the four alike).
                     var scan = ScanRedacted(ScanSearch, "(&" + LdapFilter.TypeTerm(type) + "(" + attribute + "=*))", attributes, attribute, o.Words ?? "", o.ScanFrom, cap);
@@ -1996,8 +2125,9 @@ public static class DirectoryQueries
 
                 foreach (var e in entries)
                 {
+                    string? value = nameField ? e.Text(attribute) : Free(e.Text(attribute), source.Redacted);
                     main.Rows.Add(type == "ou" ? OuRow(e, source.Redacted, baseDn)
-                        : Row((type == "contact" ? "" : Acct(e) + "  ") + Fence(Display(e)) + "  " + Fence(Free(e.Text(attribute), source.Redacted) ?? ""), e, [e.Text("sAMAccountName"), Display(e), Free(e.Text(attribute), source.Redacted)]));
+                        : Row((type == "contact" ? "" : Acct(e) + "  ") + Fence(Display(e)) + "  " + Fence(value ?? ""), e, [e.Text("sAMAccountName"), Display(e), value]));
                 }
 
                 break;
@@ -2722,6 +2852,15 @@ public static class DirectoryQueries
     private static string GroupType(DirectoryEntry e) => AdValues.Integer(e.Text("groupType")) is { } type ? AdValues.GroupKind(type) : "group";
 
     private static string Described(DirectoryEntry e, bool redacted) => Free(e.Text("description"), redacted) is { } description ? "  " + Fence(description) : "";
+
+    /// <summary>A name search's row, by the type asked (none: users, groups and computers with their kind); an OU's is <c>OuRow</c>.</summary>
+    private static DirectoryRow NameRow(DirectoryEntry e, string? type, bool redacted) => type switch
+    {
+        null => Row(Acct(e) + "  " + KindOf(e) + "  " + Fence(Display(e)), e, [e.Text("sAMAccountName"), KindOf(e), Display(e)]),
+        "group" => Row(Acct(e) + "  " + Fence(Display(e)) + "  " + GroupType(e) + Described(e, redacted), e, [e.Text("sAMAccountName"), Display(e), GroupType(e), Free(e.Text("description"), redacted)]),
+        "contact" => Row(Fence(Display(e)) + Described(e, redacted), e, [null, Display(e), Free(e.Text("description"), redacted)]),
+        _ => Row(Acct(e) + "  " + Fence(Display(e)) + Described(e, redacted), e, [e.Text("sAMAccountName"), Display(e), Free(e.Text("description"), redacted)]),
+    };
 
     /// <summary>
     /// The objects <paramref name="filter"/> finds, read page by page from the <paramref name="from"/>th up to

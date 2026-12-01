@@ -40,6 +40,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
   - SQLite and DuckDB files, and DuckDB's data files, in the working directory need not be offered.
 - **In `profile.json`** the lists are `SqlConnectionsOffered`, `OracleConnectionsOffered`, `MySqlConnectionsOffered`, `PostgresConnectionsOffered`, `SqliteDatabasesOffered`, `DuckDbDatabasesOffered`, `UncSharesOffered` and `ComfyWorkflowsOffered`.
 - **`delete` follows *File deletes to Recycle bin*** (on by default), moving files to the Recycle bin (the Trash on a Mac) as in the TUI.
+- **The profile's monitor setup isn't applied** at the start of a headless run; `/monitor use` applies one.
 - **Tools that need the screen are never offered:** the database write tools (`sqlite_execute`, `duckdb_execute`, `sql_execute`, `oracle_execute`, `mysql_execute`, `postgres_execute`), `camera_capture`, `screen_capture`, `screen_list`, `ask_user`, the timer tools, the YouTube playing tools, the video tools and the monitor tools.
 - **Calls that would ask you first are refused** unless `--allow` names them ([below](#flags-in-headless-runs); service and task changes aren't offered):
   - the model's Docker changes, `print_file` under *Print action policy* `ask`, `neon_advisor` under *Advisor confirm*;
@@ -129,7 +130,7 @@ They need no server unless the row says so.
 | `/eventlog …` | Prints a log's events, newest first, in full text, with the [event-log tools](TOOLS.md#event-logs)' filter words; offered computers only. A Mac's logs: [`/eventlog`](COMMANDS.md#admin). |
 | `/net …` | Prints a [network](TOOLS.md#network) check; ignores *Network tools reach*, the host lists and the per-turn budget, with a line when the model's own call would be refused. |
 | `/services …`, `/tasks …` | Print an offered computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
-| `/monitor list`, `/monitor <monitor> input\|pc\|only\|primary …`, `/monitor extend\|duplicate` | Prints the [monitors](TOOLS.md#monitors), sets this PC's input, or changes an input or the layout without asking. Bare `/monitor` needs the screen. Windows only. |
+| `/monitor list`, `/monitor <monitor> input\|pc\|only\|primary …`, `/monitor extend\|duplicate`, `/monitor use\|back\|save\|rename\|delete\|undo\|profile …` | Prints the [monitors](TOOLS.md#monitors) and their saved setups, sets this PC's input, or changes an input, the layout or a setup without asking. Bare `/monitor` needs the screen. Windows only. |
 | `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; offered domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
 | `/shopping …` | The [shopping list](TOOLS.md#shopping-list); bare, it prints it. `clear all` and `store remove` act without asking. |
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print action policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |

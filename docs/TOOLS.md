@@ -9,14 +9,14 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 ## Contents
 
 - [Where tools are offered](#where-tools-are-offered)
-- [Core](#core): [Web](#web), [Shell](#shell), [Clock](#clock), [Timers](#timers), [Sessions](#sessions), [Ask](#ask), [Help](#help)
+- [Core](#core): [Web](#web), [Shell](#shell), [Clock](#clock), [Timers](#timers), [Skills](#skills), [Sessions](#sessions), [Ask](#ask), [Help](#help)
 - [Files](#files): [File](#file), [Image](#image), [Video](#video), [UNC shares and outside folders](#unc-shares-and-outside-folders), [GitLib](#gitlib)
 - [Apps](#apps): [Docker](#docker), [ComfyUI](#comfyui), [YouTube](#youtube), [Obsidian](#obsidian)
 - [Admin](#admin): [Network](#network), [Event logs](#event-logs), [Services](#services), [Scheduled tasks](#scheduled-tasks), [Active Directory](#active-directory)
 - [Databases](#databases): [How the database tools work](#how-the-database-tools-work), [SQL Server](#sql-server), [MySQL and MariaDB](#mysql-and-mariadb), [PostgreSQL](#postgresql), [Oracle](#oracle), [SQLite](#sqlite), [DuckDB](#duckdb)
 - [Devices](#devices): [Camera](#camera), [Screen](#screen), [Monitors](#monitors), [Printing](#printing)
 - [Home](#home): [Home Assistant](#home-assistant), [Shopping list](#shopping-list)
-- [Set elsewhere](#set-elsewhere): [Memory](#memory), [Skills](#skills), [Advisors](#advisors), [Plan](#plan), [Ralph loop](#ralph-loop)
+- [Set elsewhere](#set-elsewhere): [Memory](#memory), [Advisors](#advisors), [Plan](#plan), [Ralph loop](#ralph-loop)
 - [MCP servers](#mcp-servers)
 - [Known issues](#known-issues)
 
@@ -105,6 +105,21 @@ Under *Timer tools* (off by default); not offered headless. A timer going off ri
 | `start_timer` | `name?, hours?, minutes?, seconds?` | Starts a named countdown that alerts you when it ends; several can run at once. |
 | `stop_timer` | `name` | Stops a running timer or stopwatch, or silences one that has gone off. |
 | `list_timers` | — | Every running timer and its time left (with the prompt it sends, if any), and every stopwatch and its time so far. |
+
+### Skills
+
+Under *Agent skills*.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `load_skill` | `name, file?` | Loads a skill's instructions or one of its files, up to 64,000 characters; never one you [disabled](SETTINGS.md#disabling-a-skill), nor a [project skill](SETTINGS.md#project-skills-and-trust) not trusted or changed since. |
+| `skill_editor` | `action, scope?, name, description?, instructions?, path?, content?, old_text?, new_text?, replace_all?, summary?` | Creates or updates a skill in `profile` (default) or `global` scope (*Global skills*); `write_file` and `edit_file` change a supporting file, `edit_file` on `SKILL.md` part of its instructions. |
+
+* `skill_editor` never deletes, and never touches an external or project skill or one you [locked](SETTINGS.md#locking-a-skill) or disabled.
+* *Skill editor* off leaves the model reading skills; reflection and `/learn` still write, as *Reflection confirm mode* says.
+* **Writes need their text:** `skill_editor`'s `write_file`, `write_file`, `unc_write` and `vault_write` refuse a call with no `content`; `edit_file`, `patch_file` and `unc_patch` one with no `new_text`, as does each item of `patch_file`'s and `unc_patch`'s `edits`. An empty `""` is allowed; a pruned stub copied from the history is not.
+* **A cut result isn't written back:** a write, command or MCP tool whose arguments hold a cut result's marker is refused; reads and searches pass it. A cut `read_file` no longer counts as read, so `write_file` without a mode won't replace that file.
+* **A skill's files by full path:** the file tools refuse a path inside a skill folder and name `load_skill` instead.
 
 ### Sessions
 
@@ -715,7 +730,7 @@ Under *Directory tools*. **Read-only:** the app's directory client holds no call
 | `ad_group` | `name, nested?, members?, limit?, to?, domain?` | A group's card (type, owner, mail, created, its own groups) and its members, direct or `nested`; `members` is `all`, `users`, `computers` or `groups`. |
 | `ad_memberof` | `name, nested?, type?, compare?, limit?, to?, domain?` | Every group an account is in, direct or `nested` at any depth, each with the group it comes through. `compare` names a second account: the groups only one is in, and those both are. |
 | `ad_computer` | `name, domain?` | A computer's or managed service account's card: OS, enabled, domain controller or not, last sign-in, machine password, OU, owner, groups. |
-| `ad_find` | `kind, days?, words?, type?, field?, ou?, limit?, scan_from?, to?, domain?` | A structured search; the kinds are below. |
+| `ad_find` | `kind, days?, words?, type?, field?, match?, ou?, limit?, scan_from?, to?, domain?` | A structured search; the kinds are below. |
 | `ad_ou` | `ou?, limit?, to?, domain?` | The OU tree with descriptions, or one OU: owner, linked GPOs, and the objects directly in it, counted by kind. |
 | `ad_domain` | `domain?` | Its domain controllers, functional levels, role holders, password and lockout policy, and the fine-grained policies this account may see. |
 
@@ -723,8 +738,8 @@ Under *Directory tools*. **Read-only:** the app's directory client holds no call
 
 | kind | What it finds | Takes |
 |---|---|---|
-| `name` | names (account, display name, cn, mail, UPN) or descriptions holding `words`; users, groups and computers, or the one `type` | `words`, `type`, `ou` |
-| `field` | a `type`'s (user by default) `field` holding `words`: `department`, `title`, `company`, `office` or `description` | `words`, `field`, `type`, `ou` |
+| `name` | names (first, last, display or account) starting with each of `words`; users, groups and computers, or the one `type`. `match: contains` searches inside names, cn, mail, UPN and descriptions, slowly | `words`, `type`, `match`, `ou` |
+| `field` | a `type`'s (user by default) `field` holding `words`: `department`, `title`, `company`, `office`, `description`; or starting with them: `first_name`, `last_name`, `middle_name`, `initials` | `words`, `field`, `type`, `match`, `ou` |
 | `os` | computers whose operating system holds `words` | `words`, `ou` |
 | `locked`, `disabled`, `password_never_expires` | users in that state | `ou` |
 | `password_expiring` | passwords ending within `days` (14) | `days`, `ou` |
@@ -735,16 +750,19 @@ Under *Directory tools*. **Read-only:** the app's directory client holds no call
 | `empty_groups` | groups with no members that are nobody's primary group and aren't system groups | `ou` |
 
 * **Arguments:**
-  * **`type`**: `user`, `group`, `computer`, `ou`, `contact` or `service` (a managed service account); a bare `name` search leaves the last three out, and all but users have only the `description` field. `ad_memberof` takes `user`, `group`, `computer` or `service`; without it, users are tried first, then groups, then computers and service accounts (by their exact names), and a note names any other kind that shares the name.
+  * **`type`**: `user`, `group`, `computer`, `ou`, `contact` or `service` (a managed service account); a bare `name` search leaves the last three out. Users and contacts have every field, the rest only `description`. `ad_memberof` takes `user`, `group`, `computer` or `service`; without it, users are tried first, then groups, then computers and service accounts (by their exact names), and a note names any other kind that shares the name.
   * **`ou`**: a path (`Neon/Engineering`; a `/` in a name as `\/`, a `\` as `\\`), a DN or a name; one several OUs share is refused with their paths.
   * **Groups (`ad_memberof`):** direct is the account's `memberOf`, read whole past the server's 1,500-value range, plus its primary group. `nested` walks up through every group's own `memberOf`, distribution groups too, each with the group it comes through (`via`). A group in another domain is listed but not walked further, and a universal group held in another domain shows only when the DC is a global catalog. The user card's `groups` line stays the first 200 (nested security groups and direct distribution groups) and points here when it is cut or nested; a computer card with groups points here too. Groups are read under the domain itself, even when `baseDn` is an OU.
   * **Members:** `nested` lists members at any depth with the group they come through (`via`), primary-group members too, but not nested groups' members in another domain. Contacts, service accounts, foreign principals and unreadable ones show only under `members: all`.
+  * **Not found:** `ad_user` and `ad_memberof` list close matches by how names start; open one from the card.
+  * **Speed:** names and `first_name`/`last_name` match by start through the directory's indexes. `middle_name`, `initials` and `match: contains` read every object in scope, which is slow on a large domain.
   * **`to`** saves the whole list as a UTF-8 CSV at a new `.csv` path or folder in the working directory (named from the question, `ad-group-staff.csv`), formula-like cells guarded. Needs *File tools*, never in plan mode.
 * **`privileged`**: Domain, Schema, Enterprise, Key and Enterprise Key Admins, Administrators, and the Account, Server, Print and Backup Operators and Replicator groups. Listed apart: objects marked `adminCount=1` that no protected group reaches now.
 * **Caps:** a search stops at 1,000 entries (10,000 for a group's members, an account's groups and `to`), a call at 40 seconds, and says which cut it. Last sign-in can be about 14 days stale.
 * **Never read:** passwords and their hashes, LAPS and BitLocker recovery values, managed and key credentials, certificates and photos.
 * **`redacted`** (the default) also leaves out phones, addresses, employee numbers and home folders, and refuses `office`; `full` is the main chat's alone.
-  * Its free-text fields are redacted and matched here, never on the server: a search reads up to 5,000 objects and says how many, with a `next:` (`scan_from`) to go on.
+  * Names and the four name fields are matched on the server; names aren't free text.
+  * Its free-text fields are redacted and matched here, never on the server. A free-text field or a `match: contains` name search reads up to 5,000 objects and says how many, with a `next:` (`scan_from`) to go on.
 
 **Domains:** `domain` takes an offered entry's name or its DNS name; left out, `current` when offered, else the only one. **`current`** is the domain the app's computer is joined to, if any (built in, as you, Kerberos). Other domains go in `ad.json`:
 
@@ -1081,6 +1099,7 @@ Under *Monitor tools*. Windows only ([MAC.md](MAC.md#what-works)): the layout th
 | `monitor_list` | — | The layout and any monitor on another input, then each monitor: number, name, connector, on the desktop or not, primary, mode, current input and inputs. |
 | `monitor_input` | `monitor, input` | Switches a monitor's input: a name, a standard name (`HDMI-1`) or a code in hex. A code the monitor doesn't list is still sent, and the result says so. |
 | `monitor_layout` | `action, monitor?` | `extend`, `duplicate`, `only` or `primary`; the last two need `monitor`. |
+| `monitor_setup` | `action, setup?` | `list` the saved setups, or `use` one (or `back`, every monitor to this PC), asking first. Plan mode only lists. |
 
 ### Printing
 
@@ -1166,20 +1185,6 @@ Under *Memory mode*.
 |---|---|---|
 | `save_memory` | `text`, `here` | Saves one lasting fact about you, known in every later session; `here` keeps a fact about the project to this folder. A fact kept for another folder, saved without `here`, then applies everywhere. Not offered while *Memory mode* is `read-only`. |
 | `recall_memory` | — | Everything remembered, oldest first: the memories for everywhere and this folder's, not another folder's or those turned off on the `/memory` pane. Called at the start of every conversation. |
-
-### Skills
-
-Under *Agent skills*.
-
-| Tool | Arguments | What it does |
-|---|---|---|
-| `load_skill` | `name, file?` | Loads a skill's instructions or one of its files, up to 64,000 characters; never one you [disabled](SETTINGS.md#disabling-a-skill), nor a [project skill](SETTINGS.md#project-skills-and-trust) not trusted or changed since. |
-| `skill_editor` | `action, scope?, name, description?, instructions?, path?, content?, old_text?, new_text?, replace_all?, summary?` | Creates or updates a skill in `profile` (default) or `global` scope (*Global skills*); `write_file` and `edit_file` change a supporting file, `edit_file` on `SKILL.md` part of its instructions. |
-
-* `skill_editor` never deletes, and never touches an external or project skill or one you [locked](SETTINGS.md#locking-a-skill) or disabled.
-* **Writes need their text:** `skill_editor`'s `write_file`, `write_file`, `unc_write` and `vault_write` refuse a call with no `content`; `edit_file`, `patch_file` and `unc_patch` one with no `new_text`, as does each item of `patch_file`'s and `unc_patch`'s `edits`. An empty `""` is allowed; a pruned stub copied from the history is not.
-* **A cut result isn't written back:** a write, command or MCP tool whose arguments hold a cut result's marker is refused; reads and searches pass it. A cut `read_file` no longer counts as read, so `write_file` without a mode won't replace that file.
-* **A skill's files by full path:** the file tools refuse a path inside a skill folder and name `load_skill` instead.
 
 ### Advisors
 

@@ -510,7 +510,7 @@ internal sealed partial class ChatScreen
             Services: ServiceChoices,
             Tasks: TaskChoices,
             Ad: AdChoices,
-            Monitor: MonitorChoices,
+            Monitor: argText => MonitorChoices(argText).Where(c => Monitors.MonitorText.PageRuns(c.Text)).ToList(),   // 2026-11-30: only what the page runs
             Audits: () => audits,
             AuditCommits: () => commits,
             PlanState: PlanCompletionNow(web: true),   // 2026-10-20: only the /plan verbs that run, and no edit (the page refuses it)

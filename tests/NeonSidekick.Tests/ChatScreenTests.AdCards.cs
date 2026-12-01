@@ -223,6 +223,21 @@ public partial class ChatScreenTests
         Assert.Contains(_directorySystem!.Filters, f => f == "(distinguishedName=" + LdapFilter.Escape(AdJohn2) + ")");
     }
 
+    /// <summary>A user nothing names exactly (2026-11-30): the card lists the close matches by name start, and a double-click opens one.</summary>
+    [Fact]
+    public async Task Ad_AMisspelledUser_IsACardOfCloseMatches_ADoubleClickOpensOne()
+    {
+        AdFixture();
+        int second = AdRow(AdCard((s, src) => DirectoryQueries.UserAnswer(s, src, "jsmit", _time.GetUtcNow(), _time.LocalTimeZone)), AdJohn2);
+        StepsWhenIdle(Line("/ad user jsmit"), AdDoubleClick(second), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(DirectoryText.Glyph + " Directory · " + DirectoryText.NearTitle("jsmit", 2), output);
+        Assert.Contains("User jsmith2 in lab.example: enabled", output);
+        Assert.Contains(_directorySystem!.Filters, f => f == "(distinguishedName=" + LdapFilter.Escape(AdJohn2) + ")");
+    }
+
     [Fact]
     public async Task Ad_FindStaleUsers_OnThePane_ColumnsUnderAHeader()
     {

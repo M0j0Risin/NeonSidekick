@@ -29,7 +29,8 @@ public readonly record struct TimerSnapshot(string Name, TimeSpan Duration, Time
 /// <summary>
 /// What a timer sends when it ends (2026-11-29, the user's ask: <c>/timer 20m pasta -- tell me how to drain it</c>): the line's
 /// <see cref="Text"/>, the profile it was set under (<see cref="Profile"/>: another profile loaded when it ends ⇒ not sent), the private
-/// stretch it was set in (<see cref="PrivateStretch"/>, empty when not private: the stretch's end drops it), and the screen's own
+/// stretch it was set in (<see cref="PrivateStretch"/>, empty when not private: the stretch's end drops it, while <c>/clear</c> and <c>/new</c>
+/// move it to the next private stretch, 2026-11-30), and the screen's own
 /// <see cref="Origin"/> (where the line came from: the PC or a page), opaque to the board.
 /// </summary>
 public sealed record TimerPrompt(string Text, string Profile, string PrivateStretch, object? Origin = null);
@@ -312,6 +313,49 @@ public sealed class TimerBoard : IDisposable
                 {
                     entry.Prompt = null;
                     count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// <c>/clear</c> or <c>/new</c> in a private conversation (2026-11-30, the user's ask: private stays on): the ended stretch's prompts move to the
+    /// fresh private stretch, on the timers and on the alerts already queued (re-queued in order, under the lock the clock queues under, so one that
+    /// rang during the end's awaits isn't refused as another stretch's later). Returns how many; 0 when <paramref name="from"/> is empty or equals
+    /// <paramref name="to"/>.
+    /// </summary>
+    public int MovePrompts(string from, string to)
+    {
+        if (string.IsNullOrEmpty(from) || from == to)
+        {
+            return 0;
+        }
+
+        lock (_lock)
+        {
+            int count = 0;
+            foreach (var entry in _entries)
+            {
+                if (entry.Prompt is { } prompt && prompt.PrivateStretch == from)
+                {
+                    entry.Prompt = prompt with { PrivateStretch = to };
+                    count++;
+                }
+            }
+
+            int queued = _alerts.Count;
+            for (int i = 0; i < queued && _alerts.TryDequeue(out var alert); i++)
+            {
+                if (alert.Prompt is { } prompt && prompt.PrivateStretch == from)
+                {
+                    _alerts.Enqueue(alert with { Prompt = prompt with { PrivateStretch = to } });
+                    count++;
+                }
+                else
+                {
+                    _alerts.Enqueue(alert);
                 }
             }
 

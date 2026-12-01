@@ -1236,6 +1236,8 @@ public sealed class AppSettings : IDisposable
         MonitorInputsHidden = source.MonitorInputsHidden is null ? null : [.. source.MonitorInputsHidden],
         MonitorPcInputs = source.MonitorPcInputs is null ? null : [.. source.MonitorPcInputs],
         MonitorInputsSeen = source.MonitorInputsSeen is null ? null : [.. source.MonitorInputsSeen],
+        MonitorSetups = source.MonitorSetups is null ? null : [.. source.MonitorSetups],
+        MonitorProfileSetup = source.MonitorProfileSetup,
         ImageEditQuality = source.ImageEditQuality,
         ImageEditMetadata = source.ImageEditMetadata,
         ImageEditMode = source.ImageEditMode,

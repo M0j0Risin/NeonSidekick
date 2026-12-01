@@ -169,4 +169,31 @@ internal sealed partial class ChatScreen
 
         return dropped;
     }
+
+    /// <summary>
+    /// <c>/clear</c> or <c>/new</c> in a private conversation (2026-11-30, the user's call): a timer's prompt set there carries over to the fresh private
+    /// stretch, as one set in a normal conversation survives <c>/clear</c>. The next conversation is private too, so nothing leaks. Returns how many.
+    /// </summary>
+    private int MovePrivateTimerPrompts(string from, string to)
+    {
+        if (from.Length == 0 || from == to)
+        {
+            return 0;
+        }
+
+        int moved = _timers.MovePrompts(from, to);
+        int held = _heldTimerPrompts.Count;
+        for (int i = 0; i < held && _heldTimerPrompts.TryDequeue(out var alert); i++)
+        {
+            if (alert.Prompt is { } prompt && prompt.PrivateStretch == from)
+            {
+                alert = alert with { Prompt = prompt with { PrivateStretch = to } };
+                moved++;
+            }
+
+            _heldTimerPrompts.Enqueue(alert);
+        }
+
+        return moved;
+    }
 }

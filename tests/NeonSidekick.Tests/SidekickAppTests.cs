@@ -1230,12 +1230,16 @@ public partial class SidekickAppTests : IDisposable
         Assert.True(ConversationHistory.IsSkillResult(Assert.Single(_chat.Requests[1][^1].Contents.OfType<FunctionResultContent>())));
         Assert.Contains("Old pond.", output);
 
-        // Agent skills off: none of it.
+        // Agent skills off: no skill, the notes kept (Project file alone since 2026-11-30); Project file off too: no notes.
         _settings.Update(d => d.AgentSkills = false);
         _chat.EnqueueText("Hi.");
         await Headless("hello\n");
         Assert.DoesNotContain("skill_editor", _chat.Options[2]!.Tools!.Cast<AIFunction>().Select(t => t.Name));
-        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, timers: false, git: true, shell: true, native: true, help: true, save: false), _chat.Requests[2][0].Text);
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, project: new ProjectNotes("AGENTS.md", "The notes."), sessions: true, timers: false, git: true, shell: true, native: true, help: true, save: false), _chat.Requests[2][0].Text);
+        _settings.Update(d => d.ProjectFile = false);
+        _chat.EnqueueText("Hi.");
+        await Headless("hello\n");
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, timers: false, git: true, shell: true, native: true, help: true, save: false), _chat.Requests[3][0].Text);
     }
 
     [Fact]

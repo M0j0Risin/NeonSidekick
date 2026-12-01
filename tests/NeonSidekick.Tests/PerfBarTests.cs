@@ -13,7 +13,8 @@ public class PerfBarTests
     // ── The setting ─────────────────────────────────────────────────────────
 
     /// <summary>The four meters of the bar before the checklist (2026-09-30), what the looks' tests draw.</summary>
-    private static readonly IReadOnlySet<string> Four = PerfBarItems.Defaults.ToHashSet(StringComparer.Ordinal);
+    /// <summary>The four meters of the bar before the checklist, which the looks' tests draw (no longer <see cref="PerfBarItems.Defaults"/>: CTX joined it 2026-11-30).</summary>
+    private static readonly IReadOnlySet<string> Four = new HashSet<string>(["cpu", "ram", "gpu", "vram"], StringComparer.Ordinal);
 
     private static IReadOnlySet<string> Only(params string[] ids) => ids.ToHashSet(StringComparer.Ordinal);
 
@@ -43,22 +44,22 @@ public class PerfBarTests
     }
 
     [Fact]
-    public void TheMeters_ArePinned_TheFourByDefault()
+    public void TheMeters_ArePinned_TheDefaultsWithCtx()
     {
         Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21
         Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
-        Assert.Equal(["cpu", "ram", "gpu", "vram"], PerfBarItems.Defaults);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], PerfBarItems.Defaults);   // CTX since 2026-11-30, the user's ask
         Assert.Null(new AppSettingsData().PerformanceBarItems);
-        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Names.Where(PerfBarItems.Resolve(null).Contains));   // null: the four (2026-10-02; none before)
+        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Names.Where(PerfBarItems.Resolve(null).Contains));   // null: the defaults (2026-10-02; none before)
         Assert.Empty(PerfBarItems.Resolve([]));                                                               // empty: no bar
         var resolved = PerfBarItems.Resolve([" NETUP ", "Ram", "bogus"]);
         Assert.Equal(["ram", "netup"], PerfBarItems.Names.Where(resolved.Contains));
         Assert.Equal(["cpu"], PerfBarItems.Names.Where(PerfBarItems.Resolve(["cpu", null!]).Contains));   // a hand-edited null: skipped
         Assert.Empty(PerfBarItems.Save(Only()));   // none saves as the empty list, never null (the four since 2026-10-02)
-        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Save(Only("vram", "gpu", "ram", "cpu")));   // the four as the list
+        Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Save(Only("ctx", "vram", "gpu", "ram", "cpu")));   // the defaults as the list
         Assert.Equal(["cpu", "netdown"], PerfBarItems.Save(Only("netdown", "cpu")));   // the bar's order
         Assert.Equal("off", PerfBarItems.Value([], "gauge"));
-        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + " · gauge", PerfBarItems.Value(null, "gauge"));
+        Assert.Equal("CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · gauge", PerfBarItems.Value(null, "gauge"));
         Assert.Equal("CPU, RAM, NET↓ · gauge", PerfBarItems.Value(["netdown", "ram", "cpu"], "gauge"));
         Assert.Equal("all · led", PerfBarItems.Value([.. PerfBarItems.Names], "bars"));   // an unknown look reads as the default, led since 2026-10-02
         Assert.Equal("[[x]] CPU     " + Theme.DimMarkup("processor load"), PerfBarItems.Label("cpu", true));   // markup: the brackets escaped
@@ -86,11 +87,11 @@ public class PerfBarTests
         // Never picked: the four show (2026-10-02, the user's ask), so a bare /perfbar hides them and keeps them to come back.
         var never = PerfBarMode.Toggle("", null, null, "text")!;
         Assert.Empty(never.Items!);
-        Assert.Equal(["cpu", "ram", "gpu", "vram"], never.LastItems);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], never.LastItems);
 
         // Hidden with nothing to bring back: the bar as it was before the checklist; a hand-edited look reads as the default (led since 2026-10-02).
         var first = PerfBarMode.Toggle("", [], null, "bogus")!;
-        Assert.Equal(["cpu", "ram", "gpu", "vram"], first.Items);
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], first.Items);
         Assert.Equal("led", first.Look);
     }
 
@@ -354,7 +355,7 @@ public class PerfBarTests
         Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("ctx")));
         Assert.Equal(PerfBarItems.NetUp, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ctx) - 1]);
         Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ctx) + 1]);
-        Assert.DoesNotContain(PerfBarItems.Ctx, PerfBarItems.Defaults);
+        Assert.Contains(PerfBarItems.Ctx, PerfBarItems.Defaults);   // among the defaults since 2026-11-30 (off by default until then)
 
         var text = PerfBar.Render(PerfBarStyle.Text, Only("cpu", "ctx", "proc"), Reading, 120, processes: 1, context: 87)!;
         Assert.Equal(Centered("CPU  34% · " + PerfText.CtxLabel + "  87% · PROC    1", 120), text.Text);

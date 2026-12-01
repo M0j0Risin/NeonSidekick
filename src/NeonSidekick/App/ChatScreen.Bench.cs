@@ -71,8 +71,13 @@ internal sealed partial class ChatScreen
         }
 
         // The clean slate (2026-09-30): the screen, the conversation, the session and the hint row's figures, as /clear leaves them; a private
-        // conversation ends first, as /clear ends it (2026-11-26, the review's #103).
-        await EndPrivateForResetAsync(cancellationToken, ClearAndRefresh).ConfigureAwait(false);
+        // conversation is cleaned up and stays private, and its Cancel stops the run (2026-11-30). EnsureLlmAsync may already have connected by then,
+        // which is harmless.
+        if (!await EndPrivateForResetAsync(cancellationToken, ClearAndRefresh).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var context = new BenchContext(_session.ContextLength?.Tokens);
         bool claudeApi = ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);

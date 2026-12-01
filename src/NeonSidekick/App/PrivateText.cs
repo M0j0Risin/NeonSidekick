@@ -14,26 +14,77 @@ public static class PrivateText
     /// <summary>The command's word.</summary>
     public const string Command = "/private";
 
-    /// <summary><c>/private new</c>'s word.</summary>
-    public const string NewWord = "new";
+    /// <summary><c>/private on</c>'s word (2026-11-30, the user's ask: <c>/private [on|off]</c>, bare toggles; <c>new</c> gone).</summary>
+    public const string OnWord = "on";
 
     /// <summary><c>/private off</c>'s word.</summary>
     public const string OffWord = "off";
 
-    /// <summary><see cref="NewWord"/>'s completion note (2026-11-30: the two words weren't offered until the user noticed).</summary>
-    public const string NewWordNote = "end this conversation and start a private one";
+    /// <summary><see cref="OnWord"/>'s completion note.</summary>
+    public const string OnWordNote = "make this conversation private; nothing of it is saved from here";
 
     /// <summary><see cref="OffWord"/>'s completion note.</summary>
     public const string OffWordNote = "end the private conversation; the next one is saved";
 
-    /// <summary>The usage line for a word <c>/private</c> doesn't take.</summary>
-    public const string Usage = "Usage: /private, /private new or /private off.";
+    /// <summary>The usage line for a word <c>/private</c> doesn't take (2026-11-30, in <c>/tts</c>' wording).</summary>
+    public const string Usage = "/private takes on or off, or nothing to toggle.";
 
-    /// <summary>The conversation went private.</summary>
+    /// <summary>The conversation went private: <c>/private</c> or <c>/private on</c>.</summary>
     public const string EnteredNotice = Glyph + " This conversation is private from here: nothing of it is saved.";
 
-    /// <summary>A fresh private conversation (<c>/private new</c>, or a start or <c>/new</c> under the flag, variable or setting).</summary>
+    /// <summary>
+    /// A fresh private conversation: after a start under the flag, variable or setting, and after <c>/clear</c>, <c>/new</c>, <c>/splash</c> or
+    /// <c>/bench</c> in a private chat (2026-11-30).
+    /// </summary>
     public const string NewNotice = Glyph + " A private conversation: nothing of it is saved.";
+
+    /// <summary>The end's yes/no (2026-11-30, the user's answer: ending asks first, Esc stays private).</summary>
+    public const string EndQuestion = "End the private conversation? The next one is saved.";
+
+    /// <summary>The yes/no's caption under <c>Private pictures</c> <c>delete</c> with files listed.</summary>
+    public static string EndDeleteCaption(int pictures, int pdfs)
+    {
+        string what = Count(pictures, pdfs);
+        return char.ToUpperInvariant(what[0]) + what[1..] + (pictures + pdfs == 1 ? " it made is" : " it made are") + " deleted for good.";
+    }
+
+    /// <summary>The end's three-row question under <c>ask</c> with files listed.</summary>
+    public static string EndPicturesQuestion(int pictures, int pdfs) => $"{Glyph} End the private conversation? Keep {Count(pictures, pdfs)} it made (before it went private too)?";
+
+    /// <summary><c>/clear</c>'s three-row question in a private chat under <c>ask</c> with files listed.</summary>
+    public static string ClearPicturesQuestion(int pictures, int pdfs) => $"{Glyph} Clear this private conversation? Keep {Count(pictures, pdfs)} it made (before it went private too)?";
+
+    /// <summary>The end's first row: nothing touched.</summary>
+    public const string StayRow = "Stay private";
+
+    /// <summary>The end's keep row: "them", or "it" for one file.</summary>
+    public static string EndKeepRow(int total) => "End, keep " + Them(total);
+
+    /// <summary>The end's delete row.</summary>
+    public static string EndDeleteRow(int total) => "End, delete " + Them(total);
+
+    /// <summary><c>/clear</c>'s first row: nothing touched.</summary>
+    public const string CancelRow = "Cancel";
+
+    /// <summary><c>/clear</c>'s keep row.</summary>
+    public static string ClearKeepRow(int total) => "Clear, keep " + Them(total);
+
+    /// <summary><c>/clear</c>'s delete row.</summary>
+    public static string ClearDeleteRow(int total) => "Clear, delete " + Them(total);
+
+    private static string Them(int total) => total == 1 ? "it" : "them";
+
+    /// <summary>The end's hint (in <c>ConsistencyPassTests.Hints</c>).</summary>
+    public const string EndHint = "s / k / d = pick · Enter = choose · Esc = stay private";
+
+    /// <summary><c>/clear</c>'s hint (in <c>ConsistencyPassTests.Hints</c>).</summary>
+    public const string ClearHint = "c / k / d = pick · Enter = choose · Esc = cancel";
+
+    /// <summary>Stay private, Esc or a no at the end's question.</summary>
+    public const string StayedNotice = "(" + Glyph + " still private)";
+
+    /// <summary>Cancel or Esc at <c>/clear</c>'s question in a private chat.</summary>
+    public const string NotClearedNotice = "(" + Glyph + " not cleared)";
 
     /// <summary><c>/private</c> while private.</summary>
     public const string AlreadyNotice = "This conversation is already private.";
@@ -99,8 +150,8 @@ public static class PrivateText
     /// <summary><c>/tools</c>' reason for the two tools left out (its rows' note, and Enter on one, which doesn't flip it).</summary>
     public const string ToolsNote = "not offered in a private conversation (Private learning is off)";
 
-    /// <summary><c>/usage</c> › Models while private.</summary>
-    public const string UsageNote = "Private turns aren't counted here.";
+    /// <summary><c>/usage</c> › Models while private (the glyph since 2026-11-30, the user's ask).</summary>
+    public const string UsageNote = Glyph + " Private turns aren't counted here.";
 
     /// <summary>A file checkpoint's message excerpt for a private turn.</summary>
     public const string CheckpointExcerpt = "private turn";
@@ -134,7 +185,7 @@ public static class PrivateText
     /// <summary>The Delete row.</summary>
     public const string DeleteRow = "Delete";
 
-    /// <summary>The question's hint. Pinned by the hint tests.</summary>
+    /// <summary>The question's hint (in <c>ConsistencyPassTests.Hints</c>).</summary>
     public const string PicturesHint = "k / d = pick · Enter = choose · Esc = keep";
 
     /// <summary>

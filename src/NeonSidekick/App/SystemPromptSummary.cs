@@ -27,9 +27,9 @@ namespace NeonSidekick.App;
 /// <param name="SpeechReady">Whether the TTS server answered: the directive goes in only when both are true.</param>
 /// <param name="ToolsEnabled">The setting <c>LLM offer tools</c>: off means no tool offered, no opening call, and the tool-free defaults.</param>
 /// <param name="FilesEnabled">The setting <c>File tools</c>: off means no file tool offered, no opening working-directory call, and the default rules without <see cref="Assistant.FileRule"/>.</param>
-/// <param name="SkillsEnabled">The setting <c>Agent skills</c> (2026-09-16): off means no skills block, no project notes and no skill tool.</param>
+/// <param name="SkillsEnabled">The setting <c>Agent skills</c> (2026-09-16): off means no skills block and no skill tool; the project notes follow <c>Project file</c> alone since 2026-11-30.</param>
 /// <param name="Skills">The catalog as of the last scan (empty when off or none installed).</param>
-/// <param name="Project">The working directory's <c>NEON.md</c> / <c>AGENTS.md</c> / <c>CLAUDE.md</c> notes (the third since 2026-10-18), or null when none is there (or skills or the project file are off).</param>
+/// <param name="Project">The working directory's <c>NEON.md</c> / <c>AGENTS.md</c> / <c>CLAUDE.md</c> notes (the third since 2026-10-18), or null when none is there (or the project file is off; Agent skills has no say since 2026-11-30).</param>
 /// <param name="DisabledTools">The tools switched off one by one on <c>/tools</c> (2026-09-19, <c>ToolsDisabled</c>): an opening call whose tool is here is not sent, and <c>recall_memory</c> here puts the list back into the prompt.</param>
 /// <param name="ProjectFile">The setting <c>Project file</c> (later on 2026-09-19, the Project tab of <c>/skills</c>; its Options tab since 2026-10-01): off means the notes are not read, whatever the working directory holds.</param>
 /// <param name="McpEnabled">The setting <c>MCP servers</c> (2026-09-20, the Options tab of <c>/mcp</c>): off means no server is started and no MCP tool offered.</param>
@@ -393,7 +393,7 @@ public static partial class SystemPromptSummary
     /// <summary>The tail of the Questions group while the bottom pane is off (<c>ask_user</c> has nowhere to draw, 2026-09-15). Pinned.</summary>
     public const string NoPaneSuffix = "no pane";
 
-    /// <summary>The tail of the Skills group, the skills section and the project notes while the setting <c>Agent skills</c> is off (2026-09-16). Pinned.</summary>
+    /// <summary>The tail of the Skills group and the skills section while the setting <c>Agent skills</c> is off (2026-09-16; the project notes too until 2026-11-30). Pinned.</summary>
     public const string SkillsOffSuffix = "agent skills is off";
 
     /// <summary>The Skills section's status note while the profile has <c>Global skills</c> off (2026-10-13), beside the external count. Pinned.</summary>
@@ -507,6 +507,9 @@ public static partial class SystemPromptSummary
     /// <summary>The note on a tool switched off by name on <c>/tools</c> (2026-09-19). Pinned.</summary>
     public const string DisabledSuffix = "switched off in /tools";
 
+    /// <summary><c>skill_editor</c>'s note while it is switched off (2026-11-30): the row that switches it, not the generic suffix.</summary>
+    public const string SkillEditorOffSuffix = "Skill editor is off on /tools › Core › Skills";
+
     /// <summary>The note on an MCP tool switched off by name on <c>/mcp</c>' Tools tab (2026-09-20). Pinned.</summary>
     public const string McpDisabledSuffix = "switched off in /mcp";
 
@@ -551,12 +554,8 @@ public static partial class SystemPromptSummary
             customRules ? $"{OperataFile.FileName} ({rules.Length.ToString(CultureInfo.InvariantCulture)} chars)" : defaultLabel,
             rules));
 
-        // The project notes (2026-09-16): after the rules, tools or not, while Agent skills is on.
-        if (!facts.SkillsEnabled)
-        {
-            sections.Add(new(ProjectNotesLabel, $"off ({SkillsOffSuffix})", ""));
-        }
-        else if (!facts.ProjectFile)
+        // The project notes (2026-09-16): after the rules, tools or not, while Project file is on (independent of Agent skills since 2026-11-30).
+        if (!facts.ProjectFile)
         {
             sections.Add(new(ProjectNotesLabel, $"off ({ProjectFileOffSuffix})", ""));
         }
@@ -681,7 +680,7 @@ public static partial class SystemPromptSummary
             ask: facts.ToolsEnabled ? facts.Ask : null,
             sessions: facts.Sessions,
             download: facts.Download,
-            project: facts.SkillsEnabled ? facts.Project : null,
+            project: facts.ProjectFile ? facts.Project : null,
             skills: facts.SkillsEnabled ? facts.Skills ?? [] : null,
             markdown: facts.Markdown,
             recall: facts.Recall,
@@ -1217,6 +1216,12 @@ public static partial class SystemPromptSummary
             // The skill tools (2026-09-16): after the memory tool, offered while the setting Agent skills says so; load_skill only with a skill to load.
             string skillsNote = !skillsEnabled ? NotOffered(SkillsOffSuffix) : standing;
             var notes = !skillInstalled && skills.Any(t => t is LoadSkillTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [LoadSkillTool.ToolName] = NotOffered(NoSkillSuffix) } : null;
+            // skill_editor switched off names its row (2026-11-30, the Skills menu on Core); a private chat's withholding still says so after (Withheld).
+            if (disabled?.Contains(SkillEditorTool.ToolName) == true && skills.Any(t => t.Name == SkillEditorTool.ToolName))
+            {
+                (notes ??= new Dictionary<string, string>(StringComparer.Ordinal))[SkillEditorTool.ToolName] = NotOffered(SkillEditorOffSuffix);
+            }
+
             groups.Add(Group("Skills", skills, skillsNote, skillsEnabled && toolsEnabled, SettingsField.AgentSkills, disabled, notes));
         }
 

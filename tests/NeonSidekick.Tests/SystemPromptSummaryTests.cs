@@ -99,19 +99,19 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("Skills — on, 1 skill", Headings(Facts(catalog: [haiku]))[4]);
         Assert.Equal(Assistant.SystemPrompt(false, [], project: notes, skills: [haiku, shared]), SystemPromptSummary.SystemPrompt(Facts(catalog: [haiku, shared], project: notes)));
 
-        // Agent skills off: neither goes in, and both headings say so; the tools off keeps the notes (plain context) and drops the skills.
+        // Agent skills off: only the skills go (the notes follow Project file alone since 2026-11-30); the tools off keeps the notes (plain context) and drops the skills.
         var off = SystemPromptSummary.PromptSections(Facts(skills: false, catalog: [haiku], project: notes));
-        Assert.Equal("Project notes — off (agent skills is off)", off[2].Heading);
-        Assert.Equal("", off[2].Body);
+        Assert.Equal("Project notes — NEON.md (31 chars)", off[2].Heading);
+        Assert.Equal(Assistant.ProjectNotesSection(notes), off[2].Body);
         Assert.Equal("Skills — off (agent skills is off)", off[4].Heading);
         Assert.Equal("", off[4].Body);
-        Assert.Equal(Assistant.SystemPrompt(false, []), SystemPromptSummary.SystemPrompt(Facts(skills: false, catalog: [haiku], project: notes)));
+        Assert.Equal(Assistant.SystemPrompt(false, [], project: notes), SystemPromptSummary.SystemPrompt(Facts(skills: false, catalog: [haiku], project: notes)));
         // The Project file toggle off (later on 2026-09-19): the row says why, the skills stand.
         var fileOff = SystemPromptSummary.PromptSections(Facts(catalog: [haiku], projectFile: false));
         Assert.Equal("Project notes — off (Project file is off on the Options tab of /skills)", fileOff[2].Heading);
         Assert.Equal("", fileOff[2].Body);
         Assert.Equal("Skills — on, 1 skill", fileOff[4].Heading);
-        Assert.Equal("Project notes — off (agent skills is off)", Headings(Facts(skills: false, projectFile: false))[2]);   // the skills switch first
+        Assert.Equal("Project notes — off (" + SystemPromptSummary.ProjectFileOffSuffix + ")", Headings(Facts(skills: false, projectFile: false))[2]);   // Project file's own reason (the skills switch's until 2026-11-30)
         var noTools = SystemPromptSummary.PromptSections(Facts(tools: false, catalog: [haiku], project: notes));
         Assert.Equal("Project notes — NEON.md (31 chars)", noTools[2].Heading);
         Assert.Equal("Skills — not included (LLM offer tools is off)", noTools[4].Heading);
@@ -1363,8 +1363,9 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.Equal("  " + SystemPromptSummary.NoProjectNotesLine(Path.Combine("C:", "repo")), none[1]);
         Assert.Equal(2, none.Length);
 
-        var off = SystemPromptSummary.ProjectLines(ProjectFacts(Facts(skills: false))).ToArray();
-        Assert.Equal(["Project notes — off (" + SystemPromptSummary.SkillsOffSuffix + ")"], off);
+        var off = SystemPromptSummary.ProjectLines(ProjectFacts(Facts(projectFile: false))).ToArray();
+        Assert.Equal(["Project notes — off (" + SystemPromptSummary.ProjectFileOffSuffix + ")"], off);
+        Assert.Equal(none, SystemPromptSummary.ProjectLines(ProjectFacts(Facts(skills: false))).ToArray());   // Agent skills off: the notes still read (2026-11-30)
     }
 
     /// <summary>

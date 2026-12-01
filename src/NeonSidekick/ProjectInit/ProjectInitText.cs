@@ -202,9 +202,6 @@ public static class ProjectInitText
     public const string ProjectFileSetting = "Project file";
     public const string AgentSkillsSetting = "Agent skills";
 
-    /// <summary>Both settings off (2026-11-23, review #90).</summary>
-    public const string BothOff = AgentSkillsSetting + " and " + ProjectFileSetting;
-
     /// <summary>The caption and the View with nothing to change (2026-11-23, review #66: the View said it inline).</summary>
     public static string NoChanges(string file) => $"No changes to {file}.";
 
@@ -267,8 +264,7 @@ public static class ProjectInitText
 
         if (off is { Length: > 0 })
         {
-            bool both = string.Equals(off, BothOff, StringComparison.Ordinal);
-            lines.Add($"{off} {(both ? "are" : "is")} off: NeonSidekick won't read this until {(both ? "they're" : "it's")} on.");
+            lines.Add($"{off} is off: NeonSidekick won't read this until it's on.");   // one setting since 2026-11-30 (Agent skills and Project file both until then)
         }
 
         return lines;

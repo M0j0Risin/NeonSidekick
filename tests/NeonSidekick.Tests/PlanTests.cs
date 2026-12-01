@@ -184,7 +184,7 @@ public class PlanTests : IDisposable
     [Fact]
     public void TheReadForms_AreClassedByTheCall_TheirListFormAReadAndTheRestAChange()
     {
-        Assert.Equal([GitBranchTool.ToolName, GitStashTool.ToolName, GitTagTool.ToolName], PlanTools.ReadForms.Order(StringComparer.Ordinal));
+        Assert.Equal([GitBranchTool.ToolName, GitStashTool.ToolName, GitTagTool.ToolName, MonitorSetupTool.ToolName], PlanTools.ReadForms.Order(StringComparer.Ordinal));
 
         Assert.True(PlanTools.Allowed(Call(GitTagTool.ToolName)));
         Assert.True(PlanTools.Allowed(Call(GitTagTool.ToolName, ("name", "  "), ("path", "sub"))));

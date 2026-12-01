@@ -29,20 +29,50 @@ public enum MonitorVerb
 
     /// <summary><c>/monitor &lt;n|name&gt; pc [&lt;input&gt;|now|auto]</c> (later on 2026-10-23): which input is this PC's; bare, what is set.</summary>
     Pc,
+
+    /// <summary><c>/monitor use [&lt;setup&gt;]</c> (2026-11-30, saved setups): apply a saved setup; bare, the Setups block.</summary>
+    Use,
+
+    /// <summary><c>/monitor back</c> (and <c>use back</c>): every monitor on another input switched to this PC's.</summary>
+    Back,
+
+    /// <summary><c>/monitor save &lt;name&gt;</c>: the monitors as they are, saved as a setup.</summary>
+    Save,
+
+    /// <summary><c>/monitor rename &lt;setup&gt; &lt;new-name&gt;</c>.</summary>
+    Rename,
+
+    /// <summary><c>/monitor delete &lt;setup&gt;</c>.</summary>
+    Delete,
+
+    /// <summary><c>/monitor undo</c>: the monitors put back as they were before the last setup or <c>back</c>.</summary>
+    Undo,
+
+    /// <summary><c>/monitor profile [&lt;setup&gt;|none]</c>: the setup applied when this profile loads; bare, what is set.</summary>
+    Profile,
 }
 
-/// <summary>A parsed <c>/monitor</c> line: the verb, the monitor as typed (a number or a name), and the input as typed (the rest of the line after <c>input</c>).</summary>
-public sealed record MonitorArgs(MonitorVerb Verb, string? Monitor = null, string? Input = null)
+/// <summary>
+/// A parsed <c>/monitor</c> line: the verb, the monitor as typed (a number or a name), the input as typed (the rest of the line after <c>input</c>),
+/// and, for the setup verbs (2026-11-30), the setup as typed and a rename's new name.
+/// </summary>
+public sealed record MonitorArgs(MonitorVerb Verb, string? Monitor = null, string? Input = null, string? Setup = null, string? NewName = null)
 {
     /// <summary>Whether it changes something (an input or a layout), so a page's line is refused and the screen's asks where it must.</summary>
-    public bool Changes => Verb is MonitorVerb.Input or MonitorVerb.Only or MonitorVerb.Primary or MonitorVerb.Extend or MonitorVerb.Duplicate;
+    public bool Changes => Verb is MonitorVerb.Input or MonitorVerb.Only or MonitorVerb.Primary or MonitorVerb.Extend or MonitorVerb.Duplicate
+        or MonitorVerb.Back or MonitorVerb.Undo || (Verb == MonitorVerb.Use && Setup is not null);
+
+    /// <summary>Whether it only reads (2026-11-30): <c>list</c>, bare <c>use</c> and bare <c>profile</c>, which run while a reply streams and print as a card on a page.</summary>
+    public bool ReadsOnly => Verb == MonitorVerb.List || (Verb is MonitorVerb.Use or MonitorVerb.Profile && Setup is null);
 }
 
 /// <summary>
 /// <c>/monitor</c> (2026-10-23, the monitors plan): bare the pane, <c>list</c> the lines, <c>&lt;n|name&gt;</c> the pane on that monitor's tab,
 /// <c>&lt;n|name&gt; input &lt;input&gt;</c>, <c>&lt;n|name&gt; pc [&lt;input&gt;|now|auto]</c> (later that day: which input is this PC's; <c>now</c> the
 /// one it shows now, <c>auto</c> no pick — the words win over an input given that name, which its standard name or code still reaches),
-/// <c>&lt;n|name&gt; only|primary</c>, <c>extend</c>, <c>duplicate</c>. The verbs win over a monitor of
+/// <c>&lt;n|name&gt; only|primary</c>, <c>extend</c>, <c>duplicate</c>, and since 2026-11-30 the saved setups' <c>use [&lt;setup&gt;]</c>, <c>back</c>,
+/// <c>save &lt;name&gt;</c>, <c>rename &lt;setup&gt; &lt;new-name&gt;</c>, <c>delete &lt;setup&gt;</c>, <c>undo</c> and <c>profile [&lt;setup&gt;|none]</c>
+/// (<c>use back</c> is <c>back</c>). The verbs win over a monitor of
 /// that name, which is reached by its number or quoted (<c>/monitor "list"</c>); after <c>input</c> or <c>pc</c> the rest of the line is the input, so a given
 /// name with spaces needs no quotes (<c>/monitor 2 input Work laptop</c>); a monitor name with spaces is quoted (<c>/monitor "LG ULTRAWIDE" only</c>)
 /// or given by number. A name matches whole or by prefix, any case (<see cref="Find"/>). Pure.
@@ -59,9 +89,20 @@ public static class MonitorCommand
     public const string PcWord = "pc";
     public const string NowWord = "now";
     public const string AutoWord = "auto";
+    public const string UseWord = "use";
+    public const string BackWord = "back";
+    public const string SaveWord = "save";
+    public const string RenameWord = "rename";
+    public const string DeleteWord = "delete";
+    public const string UndoWord = "undo";
+    public const string ProfileWord = "profile";
+    public const string NoneWord = "none";
 
     /// <summary>The verbs completion offers first.</summary>
-    public static readonly IReadOnlyList<string> Verbs = [ListWord, ExtendWord, DuplicateWord];
+    public static readonly IReadOnlyList<string> Verbs = [ListWord, ExtendWord, DuplicateWord, UseWord, BackWord, SaveWord, RenameWord, DeleteWord, UndoWord, ProfileWord];
+
+    /// <summary>The verbs followed by a setup's name, as completion offers them.</summary>
+    public static readonly IReadOnlyList<string> SetupVerbs = [UseWord, RenameWord, DeleteWord, ProfileWord];
 
     /// <summary>The words after a monitor.</summary>
     public static readonly IReadOnlyList<string> MonitorVerbs = [InputWord, PcWord, OnlyWord, PrimaryWord];
@@ -100,6 +141,11 @@ public static class MonitorCommand
             int space = text.IndexOf(' ', StringComparison.Ordinal);
             monitor = space < 0 ? text : text[..space];
             rest = space < 0 ? "" : text[(space + 1)..].Trim();
+            if (SetupLine(monitor, rest) is { } setupLine)
+            {
+                return setupLine.Verb == MonitorVerb.Pane ? null : setupLine;
+            }
+
             if (rest.Length == 0)
             {
                 if (Is(monitor, ListWord))
@@ -151,6 +197,50 @@ public static class MonitorCommand
             : null;
     }
 
+    // A setup verb's line (2026-11-30): the parsed line, Pane for one of those verbs in a form it doesn't take (the usage), or null for no setup verb.
+    private static MonitorArgs? SetupLine(string verb, string rest)
+    {
+        string[] words = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var bad = new MonitorArgs(MonitorVerb.Pane);
+        if (Is(verb, BackWord) || Is(verb, UndoWord))
+        {
+            return words.Length > 0 ? bad : new MonitorArgs(Is(verb, BackWord) ? MonitorVerb.Back : MonitorVerb.Undo);
+        }
+
+        if (Is(verb, UseWord))
+        {
+            return words.Length switch
+            {
+                0 => new MonitorArgs(MonitorVerb.Use),
+                1 when Is(words[0], BackWord) => new MonitorArgs(MonitorVerb.Back),
+                1 => new MonitorArgs(MonitorVerb.Use, Setup: words[0]),
+                _ => bad,
+            };
+        }
+
+        if (Is(verb, ProfileWord))
+        {
+            return words.Length switch
+            {
+                0 => new MonitorArgs(MonitorVerb.Profile),
+                1 => new MonitorArgs(MonitorVerb.Profile, Setup: words[0]),
+                _ => bad,
+            };
+        }
+
+        if (Is(verb, SaveWord) || Is(verb, DeleteWord))
+        {
+            return words.Length == 1 ? new MonitorArgs(Is(verb, SaveWord) ? MonitorVerb.Save : MonitorVerb.Delete, Setup: words[0]) : bad;
+        }
+
+        if (Is(verb, RenameWord))
+        {
+            return words.Length == 2 ? new MonitorArgs(MonitorVerb.Rename, Setup: words[0], NewName: words[1]) : bad;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// The monitor <paramref name="text"/> names in <paramref name="snapshot"/>: a number, else a name (with its <c> #2</c>) whole, else by
     /// prefix, any case; null with the refusal's sentence in <paramref name="error"/> (no such number, no such name, two matches).
@@ -194,15 +284,31 @@ public static class MonitorCommand
     /// <summary>
     /// <c>/monitor</c>'s completion (2026-10-23): whole lines, one word further than <paramref name="argText"/> — the verbs, each monitor's
     /// number and name (quoted when it holds a space), then a monitor's <c>input</c>, <c>pc</c>, <c>only</c> and <c>primary</c>, then its inputs as the
-    /// tab shows them (and, after <c>pc</c>, <c>now</c> and <c>auto</c>) — all from <paramref name="state"/>, the board's snapshot, never a DDC/CI read while typing. Pure.
+    /// tab shows them (and, after <c>pc</c>, <c>now</c> and <c>auto</c>) — all from <paramref name="state"/>, the board's snapshot, never a DDC/CI read while typing.
+    /// Since 2026-11-30 the setup verbs too, and after <c>use</c>, <c>rename</c>, <c>delete</c> and <c>profile</c> the names in <paramref name="setups"/>,
+    /// each with its layout as the hint (<c>profile</c> offers <c>none</c> first, <c>use</c> <c>back</c> last). Pure.
     /// </summary>
-    public static IReadOnlyList<UI.CompletionItem> Complete(string argText, MonitorState state, MonitorWords words)
+    public static IReadOnlyList<UI.CompletionItem> Complete(string argText, MonitorState state, MonitorWords words, IReadOnlyList<MonitorSetup>? setups = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(words);
         var all = new List<UI.CompletionItem>();
         all.AddRange(Verbs.Select(v => new UI.CompletionItem(v, MonitorText.VerbHint(v))));
+        foreach (string verb in SetupVerbs)
+        {
+            if (verb == ProfileWord)
+            {
+                all.Add(new UI.CompletionItem(verb + " " + NoneWord, MonitorText.VerbHint(NoneWord)));
+            }
+
+            all.AddRange((setups ?? []).Select(s => new UI.CompletionItem(verb + " " + s.Name, MonitorSetups.LayoutCell(s, state.Topology))));
+            if (verb == UseWord)
+            {
+                all.Add(new UI.CompletionItem(verb + " " + BackWord, MonitorText.VerbHint(BackWord)));
+            }
+        }
+
         foreach (var m in state.Topology.Monitors)
         {
             var inputs = state.InputsOf(m);
