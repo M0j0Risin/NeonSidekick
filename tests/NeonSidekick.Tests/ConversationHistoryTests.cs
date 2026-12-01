@@ -7,6 +7,29 @@ namespace NeonSidekick.Tests;
 public class ConversationHistoryTests
 {
     [Fact]
+    public void TakePictureOut_ReplacesThatPictureAlone_AndIsFalseOnceItIsGone()
+    {
+        // Space on a picture's row in /usage' Pictures (2026-12-01, the user's ask).
+        var history = new ConversationHistory("s");
+        var cat = new DataContent(new byte[] { 1 }, "image/png") { AdditionalProperties = new AdditionalPropertiesDictionary { [ConversationHistory.PathKey] = "cat.png" } };
+        var dog = new DataContent(new byte[] { 2 }, "image/png") { AdditionalProperties = new AdditionalPropertiesDictionary { [ConversationHistory.PathKey] = "dog.png" } };
+        history.AddMessage(new ChatMessage(ChatRole.User, [new TextContent("look"), cat, dog]));
+        var before = history.Messages[^1];
+
+        Assert.True(history.TakePictureOut(cat));
+
+        var after = history.Messages[^1];
+        Assert.NotSame(before, after);
+        Assert.Equal(3, before.Contents.Count);                                                  // the old message untouched
+        Assert.Same(cat, before.Contents[1]);
+        Assert.Equal("look", Assert.IsType<TextContent>(after.Contents[0]).Text);
+        Assert.Equal(PictureBudget.LeftOutFor(cat), Assert.IsType<TextContent>(after.Contents[1]).Text);
+        Assert.Same(dog, after.Contents[2]);
+        Assert.False(history.TakePictureOut(cat));
+        Assert.False(history.TakePictureOut(new DataContent(new byte[] { 1 }, "image/png")));    // by identity, not by bytes
+    }
+
+    [Fact]
     public void BuildRequest_PutsTheSystemPromptFirst_ThenTheTranscript()
     {
         var history = new ConversationHistory("be brief");

@@ -10,7 +10,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 
 - [Where tools are offered](#where-tools-are-offered)
 - [Core](#core): [Web](#web), [Shell](#shell), [Clock](#clock), [Timers](#timers), [Skills](#skills), [Sessions](#sessions), [Ask](#ask), [Help](#help)
-- [Files](#files): [File](#file), [Image](#image), [Video](#video), [UNC shares and outside folders](#unc-shares-and-outside-folders), [GitLib](#gitlib)
+- [Files](#files): [File](#file), [Image](#image), [Video](#video), [UNC shares and outside folders](#unc-shares-and-outside-folders), [Git](#git)
 - [Apps](#apps): [Docker](#docker), [ComfyUI](#comfyui), [YouTube](#youtube), [Obsidian](#obsidian)
 - [Admin](#admin): [Network](#network), [Event logs](#event-logs), [Services](#services), [Scheduled tasks](#scheduled-tasks), [Active Directory](#active-directory)
 - [Databases](#databases): [How the database tools work](#how-the-database-tools-work), [SQL Server](#sql-server), [MySQL and MariaDB](#mysql-and-mariadb), [PostgreSQL](#postgresql), [Oracle](#oracle), [SQLite](#sqlite), [DuckDB](#duckdb)
@@ -358,7 +358,7 @@ Under *UNC tools*. They reach named network shares (`\\server\share`, or a folde
 * **While mounted, anything you run can read the share.** Only the shell police keeps the model's shell off it, and it reads only the paths written in a command.
 * **Signing in:** as you, your Kerberos ticket or a Keychain password Finder saved; `runas` mounts as the account (`name@REALM` or `DOMAIN\name`) with its stored password. A share already mounted is used as you only when it's your own mount, signed in as you.
 
-### GitLib
+### Git
 
 Under *GitLib tools*: git inside the app, for when the model should never run `git`. Local only (no `fetch`, `pull`, `push` or `clone`), on a repository at or under the working directory; `path` picks it.
 

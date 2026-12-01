@@ -25,6 +25,42 @@ public sealed partial class ChatScreenTests
         Assert.Equal("(/favorites unpin runs when the reply ends)", ChatScreen.MidTurnDeferredNotice(FavoritesCommand.UnpinLine));
     }
 
+    /// <summary>
+    /// Space on <c>/usage</c>' 📌 row under the System prompt unpins (2026-12-01, the user's ask), the pane staying open; the next request
+    /// carries no picture.
+    /// </summary>
+    [Fact]
+    public async Task UsagePane_SpaceOnThePinnedRow_Unpins()
+    {
+        UsagePane();
+        TwoPets();
+        _chat.EnqueueText("Plain.");
+        PushLine("/favorites pin pets");
+        PushLine("/usage");
+        _console.Input.PushKey(Keys.Up);
+        _console.Input.PushKey(Keys.Up);     // Tools, then System prompt
+        _console.Input.PushKey(Keys.Enter);   // open it
+        for (int i = 0; i < PinnedRowDowns; i++)
+        {
+            _console.Input.PushKey(Keys.Down);
+        }
+
+        _console.Input.PushKey(Keys.Char(' '));
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("hi");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(CursorOnPlain(FavoritesText.UsagePinned("pets", 2)), output, StringComparison.Ordinal);
+        Assert.Contains(InfoPane.StopsHint(UsageText.KeyUnpin + " · " + UsageText.KeyCollapseAll), output, StringComparison.Ordinal);
+        Assert.Contains(FavoritesText.Unpinned("pets"), output);
+        Assert.Equal(0, PicturesIn(_chat.Requests[0]));
+    }
+
+    /// <summary>From the open System prompt to its 📌 row in this rig (the parts largest first).</summary>
+    private const int PinnedRowDowns = 1;
+
     [Fact]
     public async Task ADoubleClickOnThePin_AtTheIdleLine_Unpins()
     {

@@ -338,7 +338,7 @@ public class NeonHelpTests
     [Fact]
     public void ATabByItsStartOrItsLongName_IsFound()
     {
-        Assert.StartsWith("Tab /tools › Files › GitLib:", Invoke("/tools git"), StringComparison.Ordinal);
+        Assert.StartsWith("Tab /tools › Files › Git:", Invoke("/tools git"), StringComparison.Ordinal);
         Assert.StartsWith("Tab /tools › Home › HomeAssistant:", Invoke("/tools home assistant"), StringComparison.Ordinal);   // on Home since 2026-10-11
         Assert.StartsWith("Tab /tools › Home: " + HelpText.MenusTab(["HomeAssistant", "Shopping"]), Invoke("/tools home"), StringComparison.Ordinal);   // Monitors here on 2026-10-23 until later that day (Devices)
         Assert.StartsWith("Tab /tools › Devices: " + HelpText.MenusTab(OperatingSystem.IsWindows() ? ["Camera", "Screen", "Monitors", "Print"] : ["Camera", "Screen", "Print"]), Invoke("/tools devices"), StringComparison.Ordinal);   // Monitors between Screen and Print later on 2026-10-23, Windows only   // the tab said whole wins over HomeAssistant
@@ -362,7 +362,7 @@ public class NeonHelpTests
     {
         Assert.StartsWith("Tab /tools › Files › File:", Invoke("/tools file"), StringComparison.Ordinal);
         string group = Invoke("/tools files");
-        Assert.StartsWith("Tab /tools › Files: " + HelpText.MenusTab(["File", "Image", "Video", "UNC", "GitLib"]), group, StringComparison.Ordinal);   // Video 2026-11-12; Obsidian on Apps since 2026-10-17
+        Assert.StartsWith("Tab /tools › Files: " + HelpText.MenusTab(["File", "Image", "Video", "UNC", "Git"]), group, StringComparison.Ordinal);   // Video 2026-11-12; Obsidian on Apps since 2026-10-17
         Assert.EndsWith("\nAsk for one menu (/tools file) for its rows' defaults and what each does.", group, StringComparison.Ordinal);
         Assert.StartsWith("Tab /tools › Files › File:", Invoke("file tab"), StringComparison.Ordinal);
         Assert.DoesNotContain("Tab /tools › Files:", Invoke("file tab"));

@@ -34,9 +34,11 @@ internal sealed partial class ChatScreen
         var promptFacts = SystemPromptFacts(effective, disabled);
         var prompt = PromptParts(promptFacts);
         // The pinned favorites set (2026-11-29, S3): its own row, so its tokens aren't spread over the others when they're scaled.
+        string? pinnedRow = null;
         if (_pinned is { } pinnedSet && PinnedPartsQuiet().Parts is { } pinnedParts)   // review #12: no warning from a look
         {
-            prompt.Add((Favorites.FavoritesText.UsagePinned(pinnedSet.Category, pinnedSet.Paths.Count), Assistant.PinnedTokens(pinnedParts)));
+            pinnedRow = Favorites.FavoritesText.UsagePinned(pinnedSet.Category, pinnedSet.Paths.Count);
+            prompt.Add((pinnedRow, Assistant.PinnedTokens(pinnedParts)));
         }
         var tools = UsageToolLists(effective);
         var groups = ToolGroups(effective, disabled).Select(g => UsageGroup(g, tools)).ToList();
@@ -75,6 +77,8 @@ internal sealed partial class ChatScreen
             HistoryTools = parts?.Tools,
             HistoryCallTools = parts?.CallTools,
             HistoryTurns = parts?.Turns,
+            HistoryPictures = parts?.Pictures,
+            PinnedRow = pinnedRow,
             HistoryOpening = parts?.Opening ?? false,
             HistoryCalls = parts?.Calls ?? 0,
             HistoryResults = parts?.Results ?? 0,
@@ -256,6 +260,9 @@ internal sealed partial class ChatScreen
     {
         /// <summary>The tool calls by tool (2026-11-30, the user's pick: Tool calls opens by tool too).</summary>
         public IReadOnlyList<ContextHistoryTool> CallTools { get; init; } = [];
+
+        /// <summary>The pictures, oldest first (2026-12-01, the user's ask: Pictures opens into each one).</summary>
+        public IReadOnlyList<ContextPicture> Pictures { get; init; } = [];
     }
 
     /// <summary>
@@ -282,7 +289,47 @@ internal sealed partial class ChatScreen
         var callTools = ConversationCompactor.CallsByTool(list)
             .Select(t => new ContextHistoryTool(t.Tool, t.Calls, t.Chars / ConversationCompactor.CharsPerToken))
             .ToList();
-        return new UsageHistoryParts(tools, turns, spans.Count > 0 && spans[0].Start > 0, calls, results, frees) { CallTools = callTools };
+        return new UsageHistoryParts(tools, turns, spans.Count > 0 && spans[0].Start > 0, calls, results, frees)
+        {
+            CallTools = callTools,
+            Pictures = UsagePictures(list, spans, effective.LlmCompactKeepRecent),
+        };
+    }
+
+    /// <summary>
+    /// Each picture in the history, oldest first (2026-12-01, the user's ask): its name, its turn by <paramref name="spans"/> (<c>/rewind</c>'s
+    /// numbers), the tool a carrier credits (null for your own), a picture's tokens as the estimate counts them, and whether it sits in the
+    /// last <paramref name="keepRecent"/> turns, which a prune keeps. An attached PDF isn't a picture here, as the estimate doesn't count it.
+    /// </summary>
+    internal static List<ContextPicture> UsagePictures(IReadOnlyList<ChatMessage> list, IReadOnlyList<(int Start, int End, RewindTurn? Turn)> spans, int keepRecent)
+    {
+        int recentFrom = ConversationCompactor.RecentFrom(list, keepRecent);
+        var pictures = new List<ContextPicture>();
+        for (int i = 0; i < list.Count; i++)
+        {
+            string? source = ConversationHistory.IsImageCarrier(list[i]) ? ConversationHistory.CarrierSource(list[i]) ?? Llm.Tools.ViewImageTool.ToolName : null;
+            int turn = 0;
+            foreach (var span in spans)
+            {
+                if (i >= span.Start && i < span.End)
+                {
+                    turn = span.Turn?.Number ?? 0;
+                    break;
+                }
+            }
+
+            foreach (var content in list[i].Contents)
+            {
+                if (ConversationCompactor.IsPicture(content))
+                {
+                    var part = (DataContent)content;
+                    pictures.Add(new ContextPicture(UsageText.PictureName(part), turn, source ?? (ConversationHistory.McpLabel(part) is not null ? UsageText.McpPictureSource : null),
+                        ConversationCompactor.PictureTokens, i >= recentFrom, part));
+                }
+            }
+        }
+
+        return pictures;
     }
 
     private static List<ContextSkill> UsageSkillParts(SystemPromptFacts facts)

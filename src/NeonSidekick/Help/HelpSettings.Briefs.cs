@@ -316,7 +316,7 @@ public static partial class HelpSettings
         SettingsField.UncSharesOffered => "Your shares from both unc.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
 
-        // /tools › Files › GitLib
+        // /tools › Files › Git
         SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the repository in the working directory. They run inside the app, with no git program.",
         SettingsField.GitLibDiffMaxLines => "Where a gitlib_diff patch is cut (20–5000 lines).",
         SettingsField.GitLibLogMaxCommits => "The commits gitlib_log returns unless the call asks otherwise (1–200).",

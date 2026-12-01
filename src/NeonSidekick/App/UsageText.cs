@@ -739,7 +739,8 @@ public static partial class UsageText
                 bool skillsOpen = skills && facts.Expanded.Contains(SkillsSectionKey);
                 rows.Add(new(label, Approx(S(tokens)), Note(S(tokens), ""), ContextPiece.Prompt, Sub: true, Tokens: S(tokens))
                 {
-                    Kind = ContextRowKind.Section,
+                    // The pinned favorites' row (2026-12-01, the user's ask): Space unpins; it isn't a section the Prompt tab shows.
+                    Kind = label == facts.PinnedRow ? ContextRowKind.Pinned : ContextRowKind.Section,
                     Depth = 1,
                     Parent = PromptLabel,
                     Expandable = skills,
@@ -893,7 +894,19 @@ public static partial class UsageText
             if (history.Pictures > 0)
             {
                 long pictures = S(history.PictureTokenCount);
-                rows.Add(new(PicturesLabel, Approx(pictures), Note(pictures, Plural(history.Pictures, "picture", "pictures")), ContextPiece.Pictures, Tokens: pictures) { Kind = ContextRowKind.Pictures });
+                // Pictures opens into each picture (2026-12-01, the user's ask), as History does into its parts; read at idle only.
+                bool canOpen = facts.HistoryPictures is { Count: > 0 };
+                bool picturesOpen = canOpen && facts.Expanded.Contains(PicturesKey);
+                rows.Add(new(PicturesLabel, Approx(pictures), Note(pictures, Plural(history.Pictures, "picture", "pictures")), ContextPiece.Pictures, Tokens: pictures)
+                {
+                    Kind = ContextRowKind.Pictures,
+                    Expandable = canOpen,
+                    Expanded = picturesOpen,
+                });
+                if (picturesOpen)
+                {
+                    PictureRows(facts.HistoryPictures!, pictures);
+                }
             }
 
             string thinking = !facts.PreserveThinking ? ThinkingNotSent : facts.InFlightOnly ? ThinkingInFlightOnly : ThinkingSent;
@@ -906,14 +919,33 @@ public static partial class UsageText
             rows.Add(new(HistoryLabel, Approx(historyTokens), Note(historyTokens, MidReply(HistoryFromCount, facts.ReplyRunning)), ContextPiece.History, Tokens: historyTokens) { Kind = ContextRowKind.History });
         }
 
-        // History's parts (2026-11-29, the user's ask and picks): compact, then messages, tool calls, tool results (by tool) and documents
+        // Each picture under Pictures (2026-12-01, the user's ask), oldest first: its name, its share, its turn and where it came from, and
+        // "recent" on the ones in the turns a prune keeps (Space on Pictures leaves those). The last row takes what rounding leaves.
+        void PictureRows(IReadOnlyList<ContextPicture> list, long total)
+        {
+            var each = list.Select(p => S(p.Tokens)).ToList();
+            each[^1] = Math.Max(0, total - each.Take(each.Count - 1).Sum());
+            for (int i = 0; i < list.Count; i++)
+            {
+                var picture = list[i];
+                string detail = PictureDetail(picture);
+                rows.Add(new(CutMiddle(picture.Label, Math.Max(8, LabelCap - 2 * SubIndent)), Approx(each[i]), Note(each[i], detail), ContextPiece.Pictures, Sub: true, Tokens: each[i])
+                {
+                    Kind = ContextRowKind.Picture,
+                    Depth = 1,
+                    Parent = PicturesLabel,
+                    Picture = picture,
+                });
+            }
+        }
+
+        // History's parts (2026-11-29, the user's ask and picks): messages, tool calls, tool results (by tool) and documents
         // summing to History, then the turns, each its own figure, summing to it too. Each remainder row is taken after the scale.
         void HistoryRows(ConversationCompactor.TokenEstimate history, long total)
         {
             ContextRow Part(string label, long tokens, string detail, HistoryPartKind part, int depth = 1, string parent = HistoryLabel) =>
                 new(label, Approx(tokens), Note(tokens, detail), ContextPiece.History, Sub: true, Tokens: tokens) { Kind = ContextRowKind.HistoryPart, Part = part, Depth = depth, Parent = parent };
 
-            rows.Add(new(CompactRow, "", CompactModeNote(facts.CompactMode), ContextPiece.History, Sub: true) { Kind = ContextRowKind.HistoryAction, Depth = 1, Parent = HistoryLabel });
             long calls = S(history.ToolCallChars / ConversationCompactor.CharsPerToken);
             long results = S(history.ToolResultChars / ConversationCompactor.CharsPerToken);
             long documents = S(history.DocumentChars / ConversationCompactor.CharsPerToken);
@@ -1065,6 +1097,9 @@ public static partial class UsageText
     /// <summary>The hint's word on Tool calls, Tool results and their tool rows (2026-11-29; Space alone since 2026-11-30, the user's ask). Pinned.</summary>
     public const string KeyPrune = "Space = prune";
 
+    /// <summary>The hint's word on the pinned favorites' row (2026-12-01, the user's ask). Pinned.</summary>
+    public const string KeyUnpin = "Space = unpin";
+
     /// <summary>A skill row's expansion key (2026-11-29, Item #17): under the section's, so a skill named like a group or section can't clash.</summary>
     internal static string SkillKey(string name) => SkillsSectionKey + "/" + name;
 
@@ -1078,9 +1113,73 @@ public static partial class UsageText
 
     internal const string HistoryResultsKey = "\u0001history/results";
 
-    /// <summary>History's rows (2026-11-29, the user's ask and picks). Pinned.</summary>
-    public const string CompactRow = "compact";
+    /// <summary>Pictures' expansion key (2026-12-01, the user's ask: Pictures opens into each picture).</summary>
+    internal const string PicturesKey = "\u0001pictures";
 
+    /// <summary>A picture row's details (2026-12-01): its turn, where it came from (you or the tool), and <c>recent</c> where a prune keeps it. Pinned.</summary>
+    public static string PictureDetail(ContextPicture picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        var parts = new List<string>(3);
+        if (picture.Turn > 0)
+        {
+            parts.Add("turn " + picture.Turn.ToString(CultureInfo.InvariantCulture));
+        }
+
+        parts.Add("from " + (picture.Source ?? ConversationCompactor.UserPictureEntry));
+        if (picture.Recent)
+        {
+            parts.Add(PictureRecentNote);
+        }
+
+        return string.Join(Sep, parts);
+    }
+
+    /// <summary>The note on a picture in the turns a prune keeps (2026-12-01): Space on Pictures leaves it; its own row's Space doesn't. Pinned.</summary>
+    public const string PictureRecentNote = "recent";
+
+    /// <summary>
+    /// A picture row's name (2026-12-01): a PDF page's file and page, else its file's name, else a camera photo's or a screenshot's file,
+    /// else an MCP picture's label, else <see cref="PictureLabel"/>. Pure.
+    /// </summary>
+    public static string PictureName(Microsoft.Extensions.AI.DataContent part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        static string FileOr(string path, string fallback) => System.IO.Path.GetFileName(path) is { Length: > 0 } name ? name : path.Length > 0 ? path : fallback;
+        return ConversationHistory.PdfPage(part) is { } page ? PdfPagePictureLabel(page.File, page.Page)
+            : ConversationHistory.PicturePath(part) is { } path ? FileOr(path, PictureLabel)
+            : ConversationHistory.CameraPath(part) is { } camera ? FileOr(camera, CameraPictureLabel)
+            : ConversationHistory.ScreenPath(part) is { } screen ? FileOr(screen, ScreenPictureLabel)
+            : ConversationHistory.McpLabel(part) ?? PictureLabel;
+    }
+
+    /// <summary>Where an MCP tool's picture came from, on its row (2026-12-01). Pinned.</summary>
+    public const string McpPictureSource = "an MCP tool";
+
+    /// <summary>A picture row's name (2026-12-01): its file's name, else what it is. Pinned.</summary>
+    public const string CameraPictureLabel = "camera photo";
+
+    public const string ScreenPictureLabel = "screenshot";
+
+    public const string PictureLabel = "picture";
+
+    /// <summary>A PDF page's picture: <c>report.pdf p. 3</c>. Pinned.</summary>
+    public static string PdfPagePictureLabel(string file, int page) =>
+        System.IO.Path.GetFileName(file) + (page > 0 ? " p. " + page.ToString(CultureInfo.InvariantCulture) : "");
+
+    /// <summary>The question Space on one picture's row asks (2026-12-01): its name and its tokens. Pinned.</summary>
+    public static string TakeOutPictureQuestion(string label, long tokens) =>
+        "Take " + label + " out of the conversation? About " + EstimateMark + CompactNumber(tokens) + " freed.";
+
+    public const string TakeOutPictureCaption = "It becomes one line naming the file, which view_image can open again; nothing else changes.";
+
+    /// <summary>After it (2026-12-01). Pinned.</summary>
+    public static string PictureTakenOutNotice(string label) => "(" + label + " taken out of the conversation)";
+
+    /// <summary>When the picture is gone already (a compact or rewind since the tab was read). Pinned.</summary>
+    public const string PictureGoneNotice = "(that picture isn't in the conversation any more)";
+
+    /// <summary>History's rows (2026-11-29, the user's ask and picks; the compact row went on 2026-12-01 for Space on History). Pinned.</summary>
     public const string MessagesLabel = "Messages";
 
     public const string ToolCallsLabel = "Tool calls";
@@ -1103,8 +1202,11 @@ public static partial class UsageText
 
     public const string ByToolAfterReplyNote = "by tool after the reply";
 
-    /// <summary>The compact row's note: what <c>/compact</c> does now, by *LLM compact mode*. Pinned.</summary>
-    public static string CompactModeNote(CompactMode mode) => CompactType.Name(mode) + ", as LLM compact mode says";
+    /// <summary>
+    /// The compact question's caption (2026-12-01, the user's ask: Space on History compacts, the compact row gone): what <c>/compact</c>
+    /// does now, by *LLM compact mode*, which that row's note said. Pinned.
+    /// </summary>
+    public static string CompactModeCaption(CompactMode mode) => "It runs as LLM compact mode says: " + CompactType.Name(mode) + ".";
 
     /// <summary>
     /// The prune's question (2026-11-29, the user's pick: Enter or Space on Tool calls, Tool results or a tool's row; one whole prune until
@@ -1120,6 +1222,11 @@ public static partial class UsageText
     public static string PruneScopeWords(PruneScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        if (scope.Target == PruneTarget.Pictures)
+        {
+            return "the pictures";   // 2026-12-01, the Pictures row
+        }
+
         string what = scope.Target == PruneTarget.Results ? "results" : "long arguments";
         return scope.Tool switch
         {
@@ -1133,7 +1240,7 @@ public static partial class UsageText
     public static string NothingToPruneNotice(PruneScope scope, int keep)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        string what = scope.Target == PruneTarget.Results ? "a bulky result" : "a long argument";
+        string what = scope.Target switch { PruneTarget.Results => "a bulky result", PruneTarget.Pictures => "a picture", _ => "a long argument" };
         string whose = scope.Tool switch
         {
             null => "",
@@ -1793,9 +1900,6 @@ public enum ContextRowKind
     /// <summary>A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="ContextSkillFile.Path"/> null) or a file.</summary>
     SkillFile,
 
-    /// <summary>History's compact row (2026-11-29, Item #31).</summary>
-    HistoryAction,
-
     /// <summary>One of History's parts (<see cref="ContextRow.Part"/>).</summary>
     HistoryPart,
 
@@ -1804,6 +1908,12 @@ public enum ContextRowKind
 
     /// <summary>A turn under Turns (<see cref="ContextRow.RewindBack"/> null on the summary and opening rows).</summary>
     HistoryTurn,
+
+    /// <summary>One picture under Pictures (2026-12-01, the user's ask; <see cref="ContextRow.Picture"/>).</summary>
+    Picture,
+
+    /// <summary>The pinned favorites' row under the System prompt (2026-12-01, the user's ask: Space unpins; <see cref="ContextFacts.PinnedRow"/>).</summary>
+    Pinned,
 }
 
 /// <summary>History's parts (2026-11-29, Item #31).</summary>
@@ -1821,6 +1931,13 @@ public enum HistoryPartKind
 /// tool's calls (<see cref="Count"/> was <c>Results</c>, shared by both lists).
 /// </summary>
 public sealed record ContextHistoryTool(string Tool, int Count, long Tokens);
+
+/// <summary>
+/// A picture in the history (2026-12-01, the user's ask: Pictures opens into each one): its name, the turn it came in (<c>/rewind</c>'s
+/// number, 0 before the first), the tool it came from (null: you), its tokens, whether it is in the turns a prune keeps, and the part itself,
+/// which its row's Space takes out (<see cref="Llm.ConversationHistory.TakePictureOut"/>).
+/// </summary>
+public sealed record ContextPicture(string Label, int Turn, string? Source, long Tokens, bool Recent, Microsoft.Extensions.AI.DataContent Part);
 
 /// <summary>A turn of the history (2026-11-29): the turn <c>/rewind</c> offers (null for a compact's summary) and its tokens.</summary>
 public sealed record ContextTurn(RewindTurn? Turn, long Tokens);
@@ -1916,6 +2033,9 @@ public sealed record ContextRow(string Label, string Value, string Note, Context
     /// </summary>
     public string? HistoryToolName { get; init; }
 
+    /// <summary>A picture row's picture (2026-12-01).</summary>
+    public ContextPicture? Picture { get; init; }
+
     /// <summary>
     /// The row's share of the window (<c>21%</c>, <c>&lt;1%</c>), the start of <see cref="Note"/>, drawn in a column of its own since
     /// 2026-11-29 (the user's ask and pick: column headers on the tree); null without a window, at 0 tokens or on an off row.
@@ -1976,6 +2096,12 @@ public sealed record ContextFacts(
 
     /// <summary>History's turns, oldest first (2026-11-29); null mid-reply.</summary>
     public IReadOnlyList<ContextTurn>? HistoryTurns { get; init; }
+
+    /// <summary>The history's pictures, oldest first (2026-12-01); null mid-reply.</summary>
+    public IReadOnlyList<ContextPicture>? HistoryPictures { get; init; }
+
+    /// <summary>The pinned favorites' label among <see cref="PromptParts"/> (2026-12-01), null with no pin: its row is <see cref="ContextRowKind.Pinned"/>.</summary>
+    public string? PinnedRow { get; init; }
 
     /// <summary>Whether messages sit before the first turn (an opening pair, 2026-11-29): its row takes the rounding.</summary>
     public bool HistoryOpening { get; init; }

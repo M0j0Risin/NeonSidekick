@@ -30,7 +30,7 @@ public static partial class UsageText
         /// <summary>Thinking: <c>LLM preserve thinking</c> flips.</summary>
         Thinking,
 
-        /// <summary>A row Space has nothing to do on (the System prompt, a section, Tools, History, Pictures, the Off row).</summary>
+        /// <summary>A row Space has nothing to do on (the System prompt, a section, Tools, the Off row).</summary>
         None,
 
         /// <summary>A group with no switch of its own (<see cref="NoSwitchNotice"/>, /tools).</summary>
@@ -58,10 +58,17 @@ public static partial class UsageText
         SkillNoSwitch,
 
         /// <summary>
-        /// History's Tool calls, Tool results or a tool's row (2026-11-29, Item #31, the user's pick): the prune's question. After Thinking, so the
-        /// hint names it as <see cref="KeyPrune"/>, not as a switch.
+        /// History's Tool calls, Tool results or a tool's row (2026-11-29, Item #31, the user's pick): the prune's question; since 2026-12-01
+        /// Pictures (the older turns' pictures) and a picture's row (that one). After Thinking, so the hint names it as <see cref="KeyPrune"/>,
+        /// not as a switch.
         /// </summary>
         Prune,
+
+        /// <summary>History (2026-12-01, the user's ask: the compact row gone): <c>/compact</c>'s yes/no, a yes under a reply deferred.</summary>
+        Compact,
+
+        /// <summary>The pinned favorites' row (2026-12-01, the user's ask): <c>/favorites unpin</c>, under a reply at its end.</summary>
+        Unpin,
     }
 
     /// <summary>
@@ -76,10 +83,16 @@ public static partial class UsageText
         {
             case ContextRowKind.Thinking:
                 return replyRunning && SettingsMenu.RefusedMidTurn(SettingsField.LlmPreserveThinking) ? ContextSpace.NotNow : ContextSpace.Thinking;
+            case ContextRowKind.History:
+                return ContextSpace.Compact;
+            case ContextRowKind.Pinned:
+                return ContextSpace.Unpin;
             case ContextRowKind.Tool when row.Tool is { } tool:
                 return tool.Withheld ? ContextSpace.Withheld : !tool.Switchable ? ContextSpace.ToolNoSwitch : ContextSpace.ToolFlip;
             case ContextRowKind.HistoryTool:
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
+            case ContextRowKind.Pictures:
+            case ContextRowKind.Picture:
                 // A prune isn't deferred under a reply (the list may change by then): refused (2026-11-29, Item #31).
                 return replyRunning ? ContextSpace.NotNow : ContextSpace.Prune;
             case ContextRowKind.Skill when row.Skill is { } skill:
@@ -138,7 +151,7 @@ public static partial class UsageText
     public const string KeyCollapse = "Enter = collapse";
     public const string KeyRead = "Enter = read";
     public const string KeyToolsTab = "Enter = Tools tab";
-    public const string KeyCompact = "Enter = compact";
+    public const string KeyCompact = "Space = compact";   // History's Space since 2026-12-01 (Enter on the compact row until then)
     public const string KeyChoose = "Enter = choose";
 
     /// <summary>The collapse-all key's hint part (2026-11-28), shown while something is open and the whole hint still fits.</summary>
@@ -168,6 +181,11 @@ public static partial class UsageText
             // Space alone prunes since 2026-11-30 (the user's ask), Enter opening by tool; its words go where a reply refuses it.
             parts.Add(KeyPrune);
         }
+        else if (space is ContextSpace.Compact or ContextSpace.Unpin)
+        {
+            // Under a reply too: both wait for its end (2026-12-01).
+            parts.Add(space == ContextSpace.Compact ? KeyCompact : KeyUnpin);
+        }
 
         // A group, the System prompt and the Off row by whether they open (2026-11-29, the review's #5): what Enter checks.
         string? enter = row.Kind switch
@@ -178,11 +196,12 @@ public static partial class UsageText
             ContextRowKind.Skill => row.Expandable ? row.Expanded ? KeyCollapse : KeyExpand : KeyRead,
             ContextRowKind.SkillFile => row.File is { Path: null, More: false } ? KeyRead : KeyCollapse,
             ContextRowKind.Tools => KeyToolsTab,
-            ContextRowKind.History => row.Expandable ? row.Expanded ? KeyCollapse : KeyExpand : KeyCompact,
-            ContextRowKind.HistoryAction => KeyCompact,
+            ContextRowKind.History => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.HistoryPart when row.Part is HistoryPartKind.Turns => row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.HistoryTool => KeyCollapse,
+            ContextRowKind.Pictures => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
+            ContextRowKind.Picture => KeyCollapse,
             ContextRowKind.HistoryTurn => row.RewindBack is null ? null : KeyRewind,
             ContextRowKind.Thinking => KeyChoose,
             _ => null,

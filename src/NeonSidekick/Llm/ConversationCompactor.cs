@@ -580,16 +580,7 @@ public static partial class ConversationCompactor
     {
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentOutOfRangeException.ThrowIfNegative(keepRecent);
-        var users = new List<int>();
-        for (int i = 0; i < messages.Count; i++)
-        {
-            if (ConversationHistory.IsTurnStart(messages[i]))
-            {
-                users.Add(i);
-            }
-        }
-
-        int cut = keepRecent == 0 ? messages.Count : users.Count < keepRecent ? 0 : users[^keepRecent];
+        int cut = RecentFrom(messages, keepRecent);
         var older = new List<ChatMessage>(cut);
         var opening = new List<ChatMessage>(4);
         for (int i = 0; i < cut; i++)
@@ -610,6 +601,26 @@ public static partial class ConversationCompactor
         }
 
         return new Plan(older, opening, recent);
+    }
+
+    /// <summary>
+    /// Where <see cref="Split"/> cuts (2026-12-01, lifted out for <c>/usage</c>' Pictures rows): the first message of the last
+    /// <paramref name="keepRecent"/> turns, <c>messages.Count</c> for zero, 0 when the history has fewer turns. Pure.
+    /// </summary>
+    public static int RecentFrom(IReadOnlyList<ChatMessage> messages, int keepRecent)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentOutOfRangeException.ThrowIfNegative(keepRecent);
+        var users = new List<int>();
+        for (int i = 0; i < messages.Count; i++)
+        {
+            if (ConversationHistory.IsTurnStart(messages[i]))
+            {
+                users.Add(i);
+            }
+        }
+
+        return keepRecent == 0 ? messages.Count : users.Count < keepRecent ? 0 : users[^keepRecent];
     }
 
     /// <summary>
@@ -640,8 +651,9 @@ public static partial class ConversationCompactor
     /// <see cref="PruneOlderTurns"/> held to one <paramref name="scope"/> (2026-11-30, the user's ask: Space on a <c>/usage</c> › Context row
     /// under History prunes what that row counts): only the older turns' tool results (<see cref="PruneTarget.Results"/>) or long call
     /// arguments (<see cref="PruneTarget.Arguments"/>), of one tool or of every tool, by the same rules (the thresholds, the opening calls,
-    /// a protected skill, <see cref="KeepsArguments"/>). Pictures, thinking and the other target are copied as they are. The recent turns
-    /// stay whole.
+    /// a protected skill, <see cref="KeepsArguments"/>), or since 2026-12-01 their pictures (<see cref="PruneTarget.Pictures"/>: a carrier's
+    /// stubbed, a user message's each its line, an attached PDF kept). Thinking and the other targets are copied as they are. The recent
+    /// turns stay whole.
     /// </summary>
     public static (List<ChatMessage> Messages, int Pruned, int Arguments, List<PrunedEntry> Entries) PruneScoped(Plan plan, PruneScope scope, bool protectSkills)
     {
@@ -789,7 +801,8 @@ public static partial class ConversationCompactor
     /// With <paramref name="userPictures"/> (the older turns' prune, 2026-10-03) a user message's own pictures go too, each
     /// <see cref="PictureBudget.LeftOut"/>, counted; never in the turn in flight, whose pictures the user just gave.
     /// With a <paramref name="scope"/> (<see cref="PruneScoped"/>, 2026-11-30) only its target is stubbed, of its tool alone when it names
-    /// one; carriers and the rest are copied as they are.
+    /// one; carriers and the rest are copied as they are, but under <see cref="PruneTarget.Pictures"/> (2026-12-01), where the carriers and
+    /// a user message's pictures are all it stubs (an attached PDF kept, as it isn't a picture).
     /// </summary>
     private static (int Results, int Arguments) Stub(IReadOnlyList<ChatMessage> messages, int from, int to, List<ChatMessage> into, bool protectSkills, List<PrunedEntry>? entries, IReadOnlyDictionary<string, string>? names, bool dropThinking = false, bool userPictures = false, int keepCallsFrom = int.MaxValue, PruneScope? scope = null)
     {
@@ -798,7 +811,8 @@ public static partial class ConversationCompactor
         for (int index = from; index < to; index++)
         {
             var message = messages[index];
-            if (scope is not null && message.Role != ChatRole.Tool && (message.Role != ChatRole.Assistant || scope.Target != PruneTarget.Arguments))
+            bool pictureScope = scope is { Target: PruneTarget.Pictures };
+            if (scope is not null && !pictureScope && message.Role != ChatRole.Tool && (message.Role != ChatRole.Assistant || scope.Target != PruneTarget.Arguments))
             {
                 into.Add(message);
                 continue;
@@ -829,6 +843,26 @@ public static partial class ConversationCompactor
                 into.Add(kept);
                 pruned += pictures;
                 entries?.Add(new PrunedEntry(UserPictureEntry, 0, pictures));
+                continue;
+            }
+
+            if (pictureScope)
+            {
+                // Pictures alone (2026-12-01): a user message's own, not its attached PDFs, which Pictures doesn't count; nothing else.
+                int pictures = message.Role == ChatRole.User ? message.Contents.Count(IsPicture) : 0;
+                if (pictures > 0)
+                {
+                    var kept = message.Clone();
+                    kept.Contents = message.Contents.Select(c => IsPicture(c) ? PictureBudget.LeftOutPart((DataContent)c) : c).ToList();
+                    into.Add(kept);
+                    pruned += pictures;
+                    entries?.Add(new PrunedEntry(UserPictureEntry, 0, pictures));
+                }
+                else
+                {
+                    into.Add(message);
+                }
+
                 continue;
             }
 
@@ -885,6 +919,9 @@ public static partial class ConversationCompactor
 
         return (pruned, arguments);
     }
+
+    /// <summary>A picture part, as <see cref="Estimate"/> counts one: a <see cref="DataContent"/> that is no attached PDF (2026-12-01).</summary>
+    public static bool IsPicture(AIContent content) => content is DataContent data && ConversationHistory.DocumentText(data) is null;
 
     /// <summary>
     /// A carrier with its <paramref name="pictures"/> pictures stubbed by a prune (<see cref="Stub"/>; the cut keeps the file names since

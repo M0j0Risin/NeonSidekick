@@ -1982,4 +1982,77 @@ public class ConversationCompactorTests
         var (_, unchanged, tally2) = Build(ScopedTurns());
         Assert.Null(await ConversationCompactor.RunAsync(unchanged, tally2, CompactMode.Prune, keepRecent: 1, focus: null, CancellationToken.None, scope: none));
     }
+
+    // ── The Pictures row's prune (2026-12-01, the user's ask: Space on /usage' Pictures prunes the older turns' pictures) ──
+
+    private static DataContent PictureAt(string path) =>
+        new(new byte[] { 1, 2, 3 }, "image/png") { AdditionalProperties = new AdditionalPropertiesDictionary { [ConversationHistory.PathKey] = path } };
+
+    private static DataContent Document(string text) =>
+        new(new byte[] { 4, 5 }, NeonSidekick.Files.PdfFile.MediaType) { AdditionalProperties = new AdditionalPropertiesDictionary { [ConversationHistory.DocumentTextKey] = text } };
+
+    /// <summary>An older turn with your picture and a PDF, a long result and a carrier of two; a recent turn with your picture and a carrier.</summary>
+    private static List<ChatMessage> PictureTurns() =>
+    [
+        new(ChatRole.User, [new TextContent("look at this"), PictureAt(@"C:\pics\cat.png"), Document("the report's text")]),
+        CallWith("r1", "run_command", ("command", "dir")), Result("r1", Long(600)),
+        Carrier(2, "screenshot"),
+        Assistant("reply one"),
+        new(ChatRole.User, [new TextContent("and this"), PictureAt(@"C:\pics\dog.png")]),
+        Carrier(1, "view_image"),
+        Assistant("reply two"),
+    ];
+
+    [Fact]
+    public void PruneScoped_Pictures_TakesTheOlderTurnsPictures_AndNothingElse()
+    {
+        var plan = ConversationCompactor.Split(PictureTurns(), keepRecent: 1);
+        var (after, pruned, arguments, entries) = ConversationCompactor.PruneScoped(plan, new PruneScope(PruneTarget.Pictures, null), protectSkills: true);
+
+        Assert.Equal((3, 0), (pruned, arguments));
+        Assert.Equal([(ConversationCompactor.UserPictureEntry, 1), ("screenshot", 2)], entries.Select(e => (e.Tool, e.Pictures)));
+        var mine = after[0].Contents;
+        Assert.Equal("look at this", Assert.IsType<TextContent>(mine[0]).Text);
+        Assert.Equal(PictureBudget.LeftOutFor(PictureAt(@"C:\pics\cat.png")), Assert.IsType<TextContent>(mine[1]).Text);
+        Assert.True(ConversationHistory.IsDocument(mine[2]));                                   // the PDF isn't a picture
+        Assert.Equal(Long(600), ResultIn(after, "r1"));                                          // results untouched
+        Assert.DoesNotContain(after[3].Contents, c => c is DataContent);                         // the carrier stubbed
+        Assert.Contains(after[5].Contents, ConversationCompactor.IsPicture);                     // the recent turn whole
+        Assert.Contains(after[6].Contents, ConversationCompactor.IsPicture);
+
+        // What the question offers: three pictures, less the lines left in their place.
+        long frees = ConversationCompactor.PruneFrees(PictureTurns(), 1, true, new PruneScope(PruneTarget.Pictures, null));
+        Assert.InRange(frees, 3 * ConversationCompactor.PictureTokens - 100, 3 * ConversationCompactor.PictureTokens);
+    }
+
+    [Fact]
+    public void PruneScoped_OtherTargets_LeaveEveryPicture()
+    {
+        var plan = ConversationCompactor.Split(PictureTurns(), keepRecent: 1);
+        foreach (var target in (PruneTarget[])[PruneTarget.Results, PruneTarget.Arguments])
+        {
+            var (after, _, _, _) = ConversationCompactor.PruneScoped(plan, new PruneScope(target, null), protectSkills: true);
+            Assert.Equal(5, after.SelectMany(m => m.Contents).Count(ConversationCompactor.IsPicture));
+        }
+    }
+
+    [Fact]
+    public void IsPicture_LeavesOutAnAttachedPdf_AndText()
+    {
+        Assert.True(ConversationCompactor.IsPicture(PictureAt("x.png")));
+        Assert.False(ConversationCompactor.IsPicture(Document("text")));
+        Assert.False(ConversationCompactor.IsPicture(new TextContent("x")));
+    }
+
+    [Theory]
+    [InlineData(0, 8)]
+    [InlineData(1, 5)]
+    [InlineData(2, 0)]
+    [InlineData(5, 0)]
+    public void RecentFrom_IsWhereSplitCuts(int keepRecent, int expected)
+    {
+        var messages = PictureTurns();
+        Assert.Equal(expected, ConversationCompactor.RecentFrom(messages, keepRecent));
+        Assert.Equal(expected, ConversationCompactor.Split(messages, keepRecent).Older.Count);
+    }
 }

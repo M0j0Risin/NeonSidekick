@@ -175,7 +175,7 @@ internal sealed partial class ChatScreen
                 at = rows.FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == part);
             }
 
-            if (at < 0 && back.Kind is ContextRowKind.HistoryTool or ContextRowKind.HistoryPart or ContextRowKind.HistoryAction)
+            if (at < 0 && back.Kind is ContextRowKind.HistoryTool or ContextRowKind.HistoryPart)
             {
                 at = rows.FindIndex(r => r.Kind == ContextRowKind.History);
             }
@@ -206,9 +206,9 @@ internal sealed partial class ChatScreen
                 null => null,
                 { UnderOff: true } or { Kind: ContextRowKind.OffGroups } => (ContextRowKind.OffGroups, UsageText.OffLabel),
                 { Kind: ContextRowKind.Tool, Parent: { } group } => (ContextRowKind.Group, group),
-                { Kind: ContextRowKind.Section or ContextRowKind.Skill or ContextRowKind.SkillFile } => (ContextRowKind.Prompt, UsageText.PromptLabel),
-                { Kind: ContextRowKind.HistoryAction or ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistoryTurn }
-                    => (ContextRowKind.History, UsageText.HistoryLabel),
+                { Kind: ContextRowKind.Section or ContextRowKind.Skill or ContextRowKind.SkillFile or ContextRowKind.Pinned } => (ContextRowKind.Prompt, UsageText.PromptLabel),
+                { Kind: ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistoryTurn } => (ContextRowKind.History, UsageText.HistoryLabel),
+                { Kind: ContextRowKind.Picture } => (ContextRowKind.Pictures, UsageText.PicturesLabel),
                 _ => (at.Kind, at.Label),
             };
             _usageExpanded.Clear();
@@ -390,7 +390,9 @@ internal sealed partial class ChatScreen
         }
 
         // Space on a prune row asks, so the pane closes for the question (2026-11-29, Item #31); under a turn it goes on to the refusal.
-        if (!_turnRunning && UsageText.SpaceFor(row, reply.Running) == UsageText.ContextSpace.Prune)
+        // History's compact asks too (2026-12-01), under a turn as well, since a yes then waits for the reply's end.
+        var space = UsageText.SpaceFor(row, reply.Running);
+        if ((!_turnRunning && space == UsageText.ContextSpace.Prune) || space == UsageText.ContextSpace.Compact)
         {
             return InfoStopResult.Close;
         }
@@ -445,6 +447,16 @@ internal sealed partial class ChatScreen
                 // Prune reaches here only while a turn holds the pane (a reply that ended, its pane phase still on): refused as under one.
                 sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
                 return false;
+            case UsageText.ContextSpace.Unpin:
+                // The pinned row (2026-12-01, the user's ask): unpinned now, or at the reply's end as 📌's double-click does it.
+                if (_turnRunning)
+                {
+                    HoldUnpin();
+                    return false;
+                }
+
+                UnpinFavorites(lines);
+                return true;
             case UsageText.ContextSpace.SkillFlip when row.Skill is { } skill:
                 return await UsageFlipSkillAsync(skill, sink, lines, cancellationToken).ConfigureAwait(false);
             case UsageText.ContextSpace.SkillNoSwitch when row.Skill is { } external:
@@ -636,7 +648,7 @@ internal sealed partial class ChatScreen
                     _ => InfoStopResult.ShowTab(UsageText.PromptTabIndex, SectionRule.Lead + " " + row.Label),
                 };
             case ContextRowKind.History when row.Expandable:
-                // History opens into its parts (2026-11-29, Item #31, the user's pick); compact is a row under it now.
+                // History opens into its parts (2026-11-29, Item #31, the user's pick); its Space compacts (2026-12-01, the compact row gone).
                 UsageToggle(UsageText.HistoryKey);
                 return InfoStopResult.Stay;
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.Turns:
@@ -657,10 +669,19 @@ internal sealed partial class ChatScreen
                 _usageFacts = null;
                 int partAt = UsageStopsOf(UsageFactsNow()).FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == part);
                 return partAt >= 0 ? InfoStopResult.StayAt(partAt) : InfoStopResult.Stay;
-            case ContextRowKind.HistoryAction:
+            case ContextRowKind.Pictures when row.Expandable:
+                // Pictures opens into each picture (2026-12-01, the user's ask); Space prunes.
+                UsageToggle(UsageText.PicturesKey);
+                return InfoStopResult.Stay;
+            case ContextRowKind.Picture:
+                // A picture's row closes Pictures, the cursor on it, as a tool row closes its group.
+                _usageExpanded.Remove(UsageText.PicturesKey);
+                _usageFacts = null;
+                int picturesAt = UsageStopsOf(UsageFactsNow()).FindIndex(r => r.Kind == ContextRowKind.Pictures);
+                return picturesAt >= 0 ? InfoStopResult.StayAt(picturesAt) : InfoStopResult.Stay;
             case ContextRowKind.HistoryTurn when row.RewindBack is not null:
                 return InfoStopResult.Close;
-            case ContextRowKind.Tools or ContextRowKind.History or ContextRowKind.Thinking:
+            case ContextRowKind.Tools or ContextRowKind.Thinking:
                 return InfoStopResult.Close;
             default:
                 return InfoStopResult.Stay;
@@ -806,7 +827,8 @@ internal sealed partial class ChatScreen
         // History's rows by kind first (2026-11-29, Item #31): a tool's row may be named like a fixed row.
         switch (row.Kind)
         {
-            case ContextRowKind.HistoryAction:
+            case ContextRowKind.History:
+                // Space on History (2026-12-01, the user's ask), the only way it closes the pane.
                 return await UsageCompactJumpAsync(cancellationToken).ConfigureAwait(false);
             case ContextRowKind.HistoryTool:
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
@@ -815,6 +837,13 @@ internal sealed partial class ChatScreen
             case ContextRowKind.HistoryTurn when row.RewindBack is { } back:
                 UsageRewindTo(back);
                 return null;
+            case ContextRowKind.Pictures:
+                // The older turns' pictures (2026-12-01, the user's pick: the recent turns kept, as the prune keeps them).
+                await UsagePruneAsync(reply, new PruneScope(PruneTarget.Pictures, null), cancellationToken).ConfigureAwait(false);
+                return UsageText.ContextTabIndex;
+            case ContextRowKind.Picture when row.Picture is { } picture:
+                await UsageTakePictureOutAsync(reply, picture, cancellationToken).ConfigureAwait(false);
+                return UsageText.ContextTabIndex;
             case ContextRowKind.HistoryPart or ContextRowKind.HistoryTurn:
                 return UsageText.ContextTabIndex;
         }
@@ -823,8 +852,6 @@ internal sealed partial class ChatScreen
         {
             case UsageText.ToolsLabel:
                 return UsageText.ToolsTabIndex;
-            case UsageText.HistoryLabel:
-                return await UsageCompactJumpAsync(cancellationToken).ConfigureAwait(false);
             case UsageText.ThinkingLabel:
                 // The setting's own page since 2026-11-28 (Item #3 of the /usage cleanup, the user's ask), not /settings searched for it;
                 // through UsageAfterJumpAsync still (2026-11-27, the last-3 review's #28).
@@ -836,12 +863,14 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The compact row's Enter (2026-11-29, Item #31; History's own Enter until then, and still where History has no parts): the yes/no, a
-    /// yes under a reply deferred as a typed <c>/compact</c> is (<see cref="MidTurnClass.Deferred"/>), else compacted at once.
+    /// History's Space (since 2026-12-01, the user's ask; the compact row's Enter from 2026-11-29, History's Enter before): the yes/no, its
+    /// caption the compact mode, a yes under a reply deferred as a typed <c>/compact</c> is (<see cref="MidTurnClass.Deferred"/>), else
+    /// compacted at once.
     /// </summary>
     private async Task<int?> UsageCompactJumpAsync(CancellationToken cancellationToken)
     {
-        if (await ConfirmAsync(UsageText.CompactQuestion, cancellationToken).ConfigureAwait(false))
+        string question = UsageText.CompactQuestion + "\n" + UsageText.CompactModeCaption(CompactType.Resolve(_effective()));
+        if (await ConfirmAsync(question, cancellationToken).ConfigureAwait(false))
         {
             if (_turnRunning)
             {
@@ -903,6 +932,35 @@ internal sealed partial class ChatScreen
         {
             await CompactAsync(null, null, cancellationToken, mode: CompactMode.Prune, scope: scope).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Space on one picture's row (2026-12-01, the user's ask): refused while a turn holds the pane, as the prune is; else the yes/no with its
+    /// tokens, then that picture alone out of the history (recent or not), its line naming the file, and the session saved.
+    /// </summary>
+    private async Task UsageTakePictureOutAsync(ReplyRun reply, ContextPicture picture, CancellationToken cancellationToken)
+    {
+        var lines = UsageSink(reply);
+        if (_turnRunning)
+        {
+            lines.Notice(SettingsMenu.NotWhileReplyRunsNotice);
+            return;
+        }
+
+        if (!await ConfirmAsync(UsageText.TakeOutPictureQuestion(picture.Label, picture.Tokens) + "\n" + UsageText.TakeOutPictureCaption, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (!_session.History.TakePictureOut(picture.Part))
+        {
+            lines.Notice(UsageText.PictureGoneNotice);
+            return;
+        }
+
+        lines.Notice(UsageText.PictureTakenOutNotice(picture.Label));
+        _lastTrace = null;
+        SaveSessionHistory();
     }
 
     /// <summary>

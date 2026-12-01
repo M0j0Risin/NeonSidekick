@@ -244,7 +244,7 @@ public static class ToolsText
     /// <summary>The app's manual's menu (2026-10-18, the user's ask): on Core after Ask, before Options; the Offered group's heading is <see cref="Help.HelpText.GroupTitle"/>, the same word. Pinned.</summary>
     public const string HelpMenuTitle = "Help";
     /// <summary><c>Git</c> until 2026-09-21, when the user asked for <c>Git (native)</c> (the in-process LibGit2Sharp tools as against git through the shell), and <c>Git</c> again since 2026-09-29, the user's call: the tab and the Offered heading, the rows keep their <c>Git native …</c> labels. <c>GitLib</c> since 2026-09-30 (the user's ask), the tab, the heading, the rows and the tools' names (<c>gitlib_status</c> …) alike.</summary>
-    public const string GitTabTitle = "GitLib";
+    public const string GitTabTitle = "Git";   // GitLib 2026-09-30 to 2026-12-01 (the user's call: the tab holds the identity shell git uses too; the rows and the gitlib_* tools keep GitLib)
     public const string ShellTabTitle = "Shell";
     public const string WebTabTitle = "Web";
 

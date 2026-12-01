@@ -11276,12 +11276,12 @@ internal sealed partial class ChatScreen
         };
     }
 
-    /// <summary>Which of the two settings is empty: <c>GitLib email and GitLib name are not set; set them on the GitLib tab of /tools.</c>, or the one. Pinned.</summary>
+    /// <summary>Which of the two settings is empty: <c>GitLib email and GitLib name are not set; set them on the Git tab of /tools.</c>, or the one. Pinned.</summary>
     public static string GitIdentityUnsetError(bool email, bool name) =>
-        (email && name ? "GitLib user email and GitLib user name are" : email ? "GitLib user email is" : "GitLib user name is") + " not set; set " + (email && name ? "them" : "it") + " on the GitLib tab of /tools.";
+        (email && name ? "GitLib user email and GitLib user name are" : email ? "GitLib user email is" : "GitLib user name is") + " not set; set " + (email && name ? "them" : "it") + " on the Git tab of /tools.";
 
     /// <summary>The setting <c>GitLib tools</c> is off (later on 2026-09-21, the user's call; <c>Git native tools</c> until 2026-09-30): <c>/gituser</c> writes nothing and says why. Pinned.</summary>
-    public const string GitLibToolsOffError = "GitLib tools is off; /gituser does nothing until it is on (the GitLib tab of /tools).";
+    public const string GitLibToolsOffError = "GitLib tools is off; /gituser does nothing until it is on (the Git tab of /tools).";
 
     public static string GitIdentityWrittenNotice(string name, string email) => $"({NoticeGlyphs.Git}git user set for this repository: {name} <{email}>)";
 

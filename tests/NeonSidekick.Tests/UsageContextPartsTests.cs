@@ -195,9 +195,148 @@ public class UsageContextPartsTests
         };
     }
 
+    // ---- The pinned favorites' row (2026-12-01, the user's ask: Space unpins) ----
+
+    [Fact]
+    public void ThePinnedRow_SpaceUnpins_AndIsNoSection()
+    {
+        const string pinned = "📌 pets · 2 pictures";
+        var facts = HistoryFacts(open: false) with { PromptParts = [("Rules", 400), (pinned, 900)], Expanded = new HashSet<string> { UsageText.PromptLabel }, PinnedRow = pinned };
+        var rows = UsageText.ContextRows(facts);
+        var row = rows.Single(r => r.Label == pinned);
+        Assert.Equal((ContextRowKind.Pinned, UsageText.PromptLabel), (row.Kind, row.Parent));
+        Assert.Equal(ContextRowKind.Section, rows.Single(r => r.Label == "Rules").Kind);
+        Assert.Equal(UsageText.ContextSpace.Unpin, UsageText.SpaceFor(row, replyRunning: false));
+        Assert.Equal(UsageText.ContextSpace.Unpin, UsageText.SpaceFor(row, replyRunning: true));   // at the reply's end
+        Assert.Equal(UsageText.KeyUnpin, UsageText.StopKeysFor(row, false, anyOpen: false));
+
+        // No pin, no such row: a section of the same name stays one.
+        Assert.Equal(ContextRowKind.Section, UsageText.ContextRows(facts with { PinnedRow = null }).Single(r => r.Label == pinned).Kind);
+    }
+
+    // ---- Pictures' rows (2026-12-01, the user's ask: Pictures opens into each one, Space prunes) ----
+
+    private static Microsoft.Extensions.AI.DataContent Png(string? path = null)
+    {
+        var part = new Microsoft.Extensions.AI.DataContent(new byte[] { 1 }, "image/png");
+        if (path is not null)
+        {
+            part.AdditionalProperties = new() { [ConversationHistory.PathKey] = path };
+        }
+
+        return part;
+    }
+
+    private static readonly ContextPicture Cat = new("cat.png", 1, null, ConversationCompactor.PictureTokens, false, Png("cat.png"));
+    private static readonly ContextPicture Shot = new("picture", 1, "screenshot", ConversationCompactor.PictureTokens, false, Png());
+    private static readonly ContextPicture Dog = new("dog.png", 2, null, ConversationCompactor.PictureTokens, true, Png("dog.png"));
+
+    private static ContextFacts PictureFacts(bool open, bool idle = true)
+    {
+        var facts = HistoryFacts(open: false);
+        return facts with
+        {
+            History = facts.History!.Value with { Pictures = 3 },
+            Expanded = open ? new HashSet<string> { UsageText.PicturesKey } : new HashSet<string>(),
+            HistoryPictures = idle ? [Cat, Shot, Dog] : null,
+        };
+    }
+
+    [Fact]
+    public void Pictures_Closed_OpensIntoEachPicture_AtIdle()
+    {
+        var closed = UsageText.ContextRows(PictureFacts(open: false));
+        var row = closed.Single(r => r.Kind == ContextRowKind.Pictures);
+        Assert.True(row.Expandable);
+        Assert.False(row.Expanded);
+        Assert.DoesNotContain(closed, r => r.Kind == ContextRowKind.Picture);
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyExpand, UsageText.StopKeysFor(row, false, anyOpen: false));
+
+        var rows = UsageText.ContextRows(PictureFacts(open: true));
+        var pictures = rows.Single(r => r.Kind == ContextRowKind.Pictures);
+        var each = rows.Where(r => r.Kind == ContextRowKind.Picture).ToList();
+        Assert.True(pictures.Expanded);
+        Assert.Equal(["cat.png", "picture", "dog.png"], each.Select(r => r.Label));
+        Assert.All(each, r => Assert.Equal((1, UsageText.PicturesLabel), (r.Depth, r.Parent)));
+        Assert.Equal(pictures.Tokens, each.Sum(r => r.Tokens));
+        Assert.Same(Dog, each[2].Picture);
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyCollapse, UsageText.StopKeysFor(pictures, false, anyOpen: false));
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyCollapse, UsageText.StopKeysFor(each[0], false, anyOpen: false));
+        Assert.Equal(UsageText.KeyCollapse, UsageText.StopKeysFor(each[0], true, anyOpen: false));
+        foreach (var r in (ContextRow[])[pictures, each[0]])
+        {
+            Assert.Equal(UsageText.ContextSpace.Prune, UsageText.SpaceFor(r, replyRunning: false));
+            Assert.Equal(UsageText.ContextSpace.NotNow, UsageText.SpaceFor(r, replyRunning: true));
+        }
+
+        // Mid-reply the list isn't read, so the row doesn't open, open key or not.
+        var busy = UsageText.ContextRows(PictureFacts(open: true, idle: false));
+        Assert.False(busy.Single(r => r.Kind == ContextRowKind.Pictures).Expandable);
+        Assert.DoesNotContain(busy, r => r.Kind == ContextRowKind.Picture);
+        Assert.Equal("", UsageText.StopKeysFor(busy.Single(r => r.Kind == ContextRowKind.Pictures), true, anyOpen: false));
+    }
+
+    [Fact]
+    public void ThePicturesWords_ArePinned()
+    {
+        var scope = new PruneScope(PruneTarget.Pictures, null);
+        Assert.Equal("Prune the pictures in the older turns? About ~3.0k freed; the last 2 turns stay as they are.", UsageText.PruneQuestion(scope, 3_000, 2));
+        Assert.Equal("(nothing to prune: no older turn holds a picture; the last 1 turn stays whole)", UsageText.NothingToPruneNotice(scope, 1));
+        Assert.Equal("turn 1 · from you", UsageText.PictureDetail(Cat));
+        Assert.Equal("turn 1 · from screenshot", UsageText.PictureDetail(Shot));
+        Assert.Equal("turn 2 · from you · recent", UsageText.PictureDetail(Dog));
+        Assert.Equal("from an MCP tool", UsageText.PictureDetail(Cat with { Turn = 0, Source = UsageText.McpPictureSource }));
+        Assert.Equal("Take cat.png out of the conversation? About ~1.0k freed.", UsageText.TakeOutPictureQuestion("cat.png", 1_000));
+        Assert.Equal("It becomes one line naming the file, which view_image can open again; nothing else changes.", UsageText.TakeOutPictureCaption);
+        Assert.Equal("(cat.png taken out of the conversation)", UsageText.PictureTakenOutNotice("cat.png"));
+        Assert.Equal("(that picture isn't in the conversation any more)", UsageText.PictureGoneNotice);
+    }
+
+    [Fact]
+    public void PictureName_IsThePageOrTheFile_ElseWhatItIs()
+    {
+        static Microsoft.Extensions.AI.DataContent With(string key, string value) =>
+            new(new byte[] { 1 }, "image/png") { AdditionalProperties = new() { [key] = value } };
+
+        Assert.Equal("report.pdf p. 3", UsageText.PictureName(With(ConversationHistory.PdfPageKey, Path.Combine("docs", "report.pdf") + "#3")));
+        Assert.Equal("cat.png", UsageText.PictureName(Png(Path.Combine("pics", "cat.png"))));
+        Assert.Equal("photo1.jpg", UsageText.PictureName(With(ConversationHistory.CameraKey, Path.Combine("cam", "photo1.jpg"))));
+        Assert.Equal("camera photo", UsageText.PictureName(With(ConversationHistory.CameraKey, "")));
+        Assert.Equal("screenshot", UsageText.PictureName(With(ConversationHistory.ScreenKey, "")));
+        Assert.Equal("files: chart", UsageText.PictureName(With(ConversationHistory.McpKey, "files: chart")));
+        Assert.Equal("picture", UsageText.PictureName(Png()));
+    }
+
+    [Fact]
+    public void UsagePictures_ReadsEachPictureWithItsTurnAndSource()
+    {
+        var carrier = new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, [new Microsoft.Extensions.AI.TextContent("pictures"), Png(), Png()])
+        {
+            AdditionalProperties = new() { [ConversationHistory.CarrierKey] = true, [ConversationHistory.SourceKey] = "screenshot" },
+        };
+        var pdf = new Microsoft.Extensions.AI.DataContent(new byte[] { 2 }, NeonSidekick.Files.PdfFile.MediaType) { AdditionalProperties = new() { [ConversationHistory.DocumentTextKey] = "text" } };
+        var mcp = new Microsoft.Extensions.AI.DataContent(new byte[] { 3 }, "image/png") { AdditionalProperties = new() { [ConversationHistory.McpKey] = "files: chart" } };
+        List<Microsoft.Extensions.AI.ChatMessage> list =
+        [
+            new(Microsoft.Extensions.AI.ChatRole.User, [new Microsoft.Extensions.AI.TextContent("one"), Png("cat.png"), pdf]),
+            carrier,
+            new(Microsoft.Extensions.AI.ChatRole.Assistant, "reply"),
+            new(Microsoft.Extensions.AI.ChatRole.User, [new Microsoft.Extensions.AI.TextContent("two"), Png("dog.png")]),
+            new(Microsoft.Extensions.AI.ChatRole.Tool, [mcp]),
+        ];
+
+        var pictures = ChatScreen.UsagePictures(list, [(0, 3, First), (3, 5, Second)], keepRecent: 1);
+
+        Assert.Equal(
+            [("cat.png", 1, (string?)null, false), ("picture", 1, "screenshot", false), ("picture", 1, "screenshot", false), ("dog.png", 2, null, true), ("files: chart", 2, UsageText.McpPictureSource, true)],
+            pictures.Select(p => (p.Label, p.Turn, p.Source, p.Recent)));
+        Assert.All(pictures, p => Assert.Equal(ConversationCompactor.PictureTokens, p.Tokens));
+        Assert.Same(mcp, pictures[^1].Part);
+    }
+
     private static List<ContextRow> UnderHistory(ContextFacts facts) =>
         UsageText.ContextRows(facts).SkipWhile(r => r.Kind != ContextRowKind.History).Skip(1)
-            .TakeWhile(r => r.Kind is ContextRowKind.HistoryAction or ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistoryTurn).ToList();
+            .TakeWhile(r => r.Kind is ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistoryTurn).ToList();
 
     [Fact]
     public void History_Closed_ShowsNoParts_ButOpens()
@@ -207,14 +346,16 @@ public class UsageContextPartsTests
         Assert.True(history.Expandable);
         Assert.False(history.Expanded);
         Assert.Empty(UnderHistory(HistoryFacts(open: false)));
-        Assert.Equal(UsageText.KeyExpand, UsageText.StopKeysFor(history, false, anyOpen: false));
+        Assert.Equal(UsageText.KeyCompact + " · " + UsageText.KeyExpand, UsageText.StopKeysFor(history, false, anyOpen: false));
+        Assert.Equal(UsageText.ContextSpace.Compact, UsageText.SpaceFor(history, replyRunning: false));
+        Assert.Equal(UsageText.ContextSpace.Compact, UsageText.SpaceFor(history, replyRunning: true));   // a yes waits for the reply's end
     }
 
     [Fact]
     public void History_Open_ToolCallsAndResultsClosedAndExpandable_NoToolRows()
     {
         var under = UnderHistory(HistoryFacts());
-        Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, UsageText.TurnsLabel],
+        Assert.Equal([UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, UsageText.TurnsLabel],
             under.Select(r => r.Label));
         foreach (var part in under.Where(r => r.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults))
         {
@@ -228,7 +369,7 @@ public class UsageContextPartsTests
     {
         var facts = HistoryFacts(callsOpen: true);
         var under = UnderHistory(facts);
-        Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, "web_fetch", "read_file", UsageText.ToolResultsLabel, UsageText.TurnsLabel],
+        Assert.Equal([UsageText.MessagesLabel, UsageText.ToolCallsLabel, "web_fetch", "read_file", UsageText.ToolResultsLabel, UsageText.TurnsLabel],
             under.Select(r => r.Label));
         var calls = under.Single(r => r.Part == HistoryPartKind.ToolCalls);
         Assert.True(calls.Expanded);
@@ -240,14 +381,13 @@ public class UsageContextPartsTests
     }
 
     [Fact]
-    public void History_Open_ListsCompactThenTheParts_TheToolsLargestFirst_SummingExactly()
+    public void History_Open_ListsTheParts_TheToolsLargestFirst_SummingExactly()
     {
         var facts = HistoryFacts(resultsOpen: true);
         var history = UsageText.ContextRows(facts).Single(r => r.Kind == ContextRowKind.History);
         var under = UnderHistory(facts);
-        Assert.Equal([UsageText.CompactRow, UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, "web_fetch", "read_file", UsageText.TurnsLabel],
+        Assert.Equal([UsageText.MessagesLabel, UsageText.ToolCallsLabel, UsageText.ToolResultsLabel, "web_fetch", "read_file", UsageText.TurnsLabel],
             under.Select(r => r.Label));
-        Assert.Equal(UsageText.CompactModeNote(CompactMode.Summary), under[0].Note);
 
         var parts = under.Where(r => r.Kind == ContextRowKind.HistoryPart && r.Part is not HistoryPartKind.Turns).ToList();
         Assert.Equal(history.Tokens, parts.Sum(r => r.Tokens));
@@ -323,7 +463,7 @@ public class UsageContextPartsTests
     }
 
     [Fact]
-    public void HistoryFromTheCountAlone_IsNotExpandable_AndEnterCompacts()
+    public void HistoryFromTheCountAlone_IsNotExpandable_AndSpaceCompacts()
     {
         var history = UsageText.ContextRows(UsageContextTests.Facts(Window, running: true)).Single(r => r.Kind == ContextRowKind.History);
         Assert.False(history.Expandable);
@@ -354,7 +494,6 @@ public class UsageContextPartsTests
         var messages = under.Single(r => r.Part == HistoryPartKind.Messages);
         Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(messages, replyRunning: false));
         Assert.Equal("", UsageText.StopKeysFor(messages, false, anyOpen: false));
-        Assert.Equal(UsageText.KeyCompact, UsageText.StopKeysFor(under[0], false, anyOpen: false));
     }
 
     [Fact]
@@ -378,7 +517,9 @@ public class UsageContextPartsTests
         Assert.Equal("(nothing to prune: no older turn holds a long argument; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(allArguments, 2));
         Assert.Equal("(nothing to prune: no older turn holds a bulky result with no call; the last 2 turns stay whole)", UsageText.NothingToPruneNotice(noCall, 2));
         Assert.Equal("(nothing to prune: loaded skills are kept while Skill compact mode is protected)", UsageText.PruneSkillsKeptNotice);
-        Assert.Equal("summary, as LLM compact mode says", UsageText.CompactModeNote(CompactMode.Summary));
+        Assert.Equal("It runs as LLM compact mode says: summary.", UsageText.CompactModeCaption(CompactMode.Summary));
+        Assert.Equal("Space = compact", UsageText.KeyCompact);
+        Assert.Equal("Space = unpin", UsageText.KeyUnpin);
     }
 
     private static List<string> Drawn(Spectre.Console.Rendering.IRenderable content, int width)

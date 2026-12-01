@@ -4193,7 +4193,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.DoesNotMatch(GroupHeading("Questions"), output);   // not offered: left out of the tab (2026-09-26)
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);
-        Assert.Matches(ToolsHeading("GitLib (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
+        Assert.Matches(ToolsHeading("Git (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
         Assert.Matches(ToolsHeading("Web (6)", null, "web_search"), output);
         Assert.Matches(ToolsHeading("Sessions (1)", null, "session_manager"), output);   // 2026-09-18, ahead of the questions
         Assert.Contains("── " + SystemPromptSummary.OperataLabel + " ── default ─", output);
@@ -4215,7 +4215,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.DoesNotMatch(GroupHeading("Questions"), output);   // not offered: left out of the tab (2026-09-26)
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass)
-        Assert.Matches(ToolsHeading("GitLib (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
+        Assert.Matches(ToolsHeading("Git (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
         Assert.Matches(ToolsHeading("Web (6)", null, "web_search"), output);
         Assert.Matches(ToolsHeading("Sessions (1)", null, "session_manager"), output);   // 2026-09-18, ahead of the questions
         Assert.Contains("── " + SystemPromptSummary.OperataLabel + " ── default ─", output);
@@ -5013,7 +5013,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Identity") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
+        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
         Assert.Contains("\n▸ Shell command policy            ask\n  Shell allowed commands          none\n" + HeadingRow("── Guards") + "\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n  Shell isolation read folders    none\n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
@@ -5073,7 +5073,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Identity") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
+        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
         Assert.Contains("\n▸ Shell command policy            ask\n  Shell allowed commands          none\n" + HeadingRow("── Guards") + "\n  Shell police                    on\n  Shell police forbidden strings  none\n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         internet\n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
@@ -7761,10 +7761,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void GitLabels_ArePinned()
     {
-        Assert.Equal("GitLib user email and GitLib user name are not set; set them on the GitLib tab of /tools.", ChatScreen.GitIdentityUnsetError(true, true));
-        Assert.Equal("GitLib user email is not set; set it on the GitLib tab of /tools.", ChatScreen.GitIdentityUnsetError(true, false));
-        Assert.Equal("GitLib user name is not set; set it on the GitLib tab of /tools.", ChatScreen.GitIdentityUnsetError(false, true));
-        Assert.Equal("GitLib tools is off; /gituser does nothing until it is on (the GitLib tab of /tools).", ChatScreen.GitLibToolsOffError);
+        Assert.Equal("GitLib user email and GitLib user name are not set; set them on the Git tab of /tools.", ChatScreen.GitIdentityUnsetError(true, true));
+        Assert.Equal("GitLib user email is not set; set it on the Git tab of /tools.", ChatScreen.GitIdentityUnsetError(true, false));
+        Assert.Equal("GitLib user name is not set; set it on the Git tab of /tools.", ChatScreen.GitIdentityUnsetError(false, true));
+        Assert.Equal("GitLib tools is off; /gituser does nothing until it is on (the Git tab of /tools).", ChatScreen.GitLibToolsOffError);
         Assert.Equal("(🛠️ git user set for this repository: Some User <user@email.com>)", ChatScreen.GitIdentityWrittenNotice("Some User", "user@email.com"));   // the tools' glyph since 2026-09-22
         Assert.Equal("Git repository already has a [user] section: Old <old@x>; /gituser force replaces it.", ChatScreen.GitIdentityPresentError("Old", "old@x"));   // an error since 2026-09-22
         Assert.Equal(@"'D:\x' is not inside a git repository; /cwd into one first.", ChatScreen.GitNoRepositoryError(@"D:\x"));
@@ -11870,7 +11870,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(ToolsHeading("Clock (3)", null, "get_current_time"), output);
         Assert.Matches(ToolsHeading("Timers (3)", null, "start_timer"), output);
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);
-        Assert.Matches(ToolsHeading("GitLib (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
+        Assert.Matches(ToolsHeading("Git (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
         Assert.Matches(ToolsHeading("Web (6)", null, "web_search"), output);
         Assert.Matches(ToolsHeading("Memory (2)", null, "save_memory"), output);
         Assert.Matches(ToolsHeading("Sessions (1)", null, "session_manager"), output);   // 2026-09-18, between the skills and the questions
@@ -11918,7 +11918,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(ToolsHeading("Clock (3)", null, "get_current_time"), output);
         Assert.Matches(ToolsHeading("Timers (3)", null, "start_timer"), output);
         Assert.Matches(ToolsHeading("Files (19)", null, "get_working_directory"), output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass)
-        Assert.Matches(ToolsHeading("GitLib (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
+        Assert.Matches(ToolsHeading("Git (13)", null, "gitlib_status"), output);   // between Files and Web (2026-09-20; the fixture opts every tool on; the tab's word since 2026-09-21)
         Assert.Matches(ToolsHeading("Web (6)", null, "web_search"), output);
         Assert.Matches(ToolsHeading("Memory (2)", null, "save_memory"), output);
         Assert.Matches(ToolsHeading("Sessions (1)", null, "session_manager"), output);   // 2026-09-18, between the skills and the questions
@@ -26421,7 +26421,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(SkilledPrompt(false, [], web: true, ask: AskLimits.Default, markdown: true, git: false), _chat.Requests[0][0].Text);   // the pane on: the Markdown and ask rules ride
         Assert.DoesNotContain(Assistant.GitRule, _chat.Requests[0][0].Text!, StringComparison.Ordinal);
         Assert.DoesNotContain("GitLib tools — ", output);   // no Git heading on the Prompt tab since 2026-09-26
-        Assert.DoesNotMatch(GroupHeading("GitLib"), output);   // not offered: left out of the tab (2026-09-26)
+        Assert.DoesNotMatch(GroupHeading(ToolsText.GitTabTitle), output);   // not offered: left out of the tab (2026-09-26)
     }
 
     [Fact]

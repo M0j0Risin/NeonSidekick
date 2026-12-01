@@ -52,6 +52,18 @@ public class CompactionTextTests
     }
 
     [Fact]
+    public void Notice_APicturesPrune_CountsPictures()
+    {
+        // /usage' Pictures row (2026-12-01): every entry a picture's says pictures; one result among them keeps "tool results".
+        var pictures = new ConversationCompactor.Result(9, 9, 3, null) { Entries = [new("you", 0, 1), new("screenshot", 0, 2)] };
+        Assert.Equal("(✂️ compacted · 3 pictures pruned)", CompactionText.Notice(pictures, null));
+        var one = new ConversationCompactor.Result(9, 9, 1, null) { Entries = [new("you", 0, 1)] };
+        Assert.Equal("(✂️ compacted · 1 picture pruned)", CompactionText.Notice(one, null));
+        var mixed = new ConversationCompactor.Result(9, 9, 3, null) { Entries = [new("read_file", 4_000), new("screenshot", 0, 2)] };
+        Assert.Equal("(✂️ compacted · 3 tool results pruned)", CompactionText.Notice(mixed, null));
+    }
+
+    [Fact]
     public void SummaryLines_SplitsAtBreaks_TrimsEach_DropsTheBlanks()
     {
         Assert.Equal(["The user asked for a haiku.", "It was written."], CompactionText.SummaryLines("  The user asked for a haiku.\n\n\r\n It was written. \n"));

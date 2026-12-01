@@ -81,7 +81,10 @@ public static class CompactionText
     private static string Line(ConversationCompactor.Result result, string head)
     {
         string glyph = result.Summarised ? CompactGlyph : Assistant.PruneGlyph;
-        string pruned = (result.ArgumentsPruned == 0 ? UsageText.Plural(result.Pruned, "tool result", "tool results") : TurnText.PrunedWords(result.Pruned, result.ArgumentsPruned)) + " pruned";
+        // Pictures alone (2026-12-01, /usage' Pictures row) say so; a prune of results counts a carrier's pictures as results, as it always has.
+        bool picturesOnly = result.ArgumentsPruned == 0 && result.Entries.Count > 0 && result.Entries.All(e => e.Pictures > 0);
+        string pruned = (picturesOnly ? UsageText.Plural(result.Pruned, "picture", "pictures")
+            : result.ArgumentsPruned == 0 ? UsageText.Plural(result.Pruned, "tool result", "tool results") : TurnText.PrunedWords(result.Pruned, result.ArgumentsPruned)) + " pruned";
         string body;
         if (!result.Summarised)
         {

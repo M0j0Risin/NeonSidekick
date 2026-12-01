@@ -8,6 +8,12 @@ public enum PruneTarget
 
     /// <summary>Call arguments over <see cref="ConversationCompactor.ArgumentPruneThreshold"/>.</summary>
     Arguments,
+
+    /// <summary>
+    /// Pictures (2026-12-01, the user's ask: Space on <c>/usage</c>' Pictures row): a tool's pictures become its stub, your own each its line
+    /// naming the file; an attached PDF stays. <see cref="PruneScope.Tool"/> is null.
+    /// </summary>
+    Pictures,
 }
 
 /// <summary>

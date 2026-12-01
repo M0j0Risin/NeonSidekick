@@ -127,7 +127,7 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 *Shell isolation* runs the shell under a macOS sandbox profile instead of Windows' container. It needs `/usr/bin/sandbox-exec`, which macOS ships.
 
 * **Blocked:** writes outside the working directory and the temp folders, the app's home, the credential folders (`~/.ssh`, `~/.aws`, `~/.kube`, the Keychains…), local servers, Docker, `open` and AppleScript.
-* **Still readable:** your other files, which a command can send out unless *Shell isolation network* is `none`. Remote git over SSH needs isolation off.
+* **Still readable:** your other files (git reads your own git settings, with no fallback to *GitLib user name* and *email*), which a command can send out unless *Shell isolation network* is `none`. Remote git over SSH needs isolation off.
 * **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart.
 * **A denylist:** it blocks what it names, so a determined program may find another way out.
 * **Not on a Mac:** the job limits, the watch, the admin drop and *Shell isolation read folders*. A command's process group is still stopped whole.

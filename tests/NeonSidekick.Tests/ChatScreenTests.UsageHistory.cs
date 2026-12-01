@@ -22,8 +22,8 @@ public partial class ChatScreenTests
         ReplyWithUsage();
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // onto History
-        // Open it; compact, Messages, then Tool calls; Space there.
-        steps.AddRange([Key(Keys.Enter), Key(Keys.Down), Key(Keys.Down), Key(Keys.Down), Key(Keys.Char(' ')), Key(Keys.Escape), Line("/exit")]);
+        // Open it; Messages, then Tool calls (the compact row went on 2026-12-01); Space there.
+        steps.AddRange([Key(Keys.Enter), Key(Keys.Down), Key(Keys.Down), Key(Keys.Char(' ')), Key(Keys.Escape), Line("/exit")]);
         StepsWhenIdle([.. steps]);
 
         string output = await RunAsync();
@@ -43,8 +43,8 @@ public partial class ChatScreenTests
         ReplyWithUsage();
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // onto History
-        // Open it; compact, Messages, Tool calls, Tool results (closed since 2026-11-30), then Turns; open Turns, onto #1 and Enter.
-        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 5), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter)]);   // past the opening's dim row
+        // Open it; Messages, Tool calls, Tool results (closed since 2026-11-30), then Turns; open Turns, onto #1 and Enter.
+        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 4), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter)]);   // past the opening's dim row
         steps.AddRange([Key(Keys.Escape), Line("/exit")]);   // Esc leaves the picker, nothing rewound
         StepsWhenIdle([.. steps]);
 
@@ -69,8 +69,8 @@ public partial class ChatScreenTests
         ReplyWithUsage();
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // onto History
-        // Open it; compact, Messages, Tool calls, Tool results; open it, onto its first tool, Enter closes it.
-        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 4), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
+        // Open it; Messages, Tool calls, Tool results; open it, onto its first tool, Enter closes it.
+        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 3), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
         StepsWhenIdle([.. steps]);
 
         string output = await RunAsync();
@@ -155,8 +155,8 @@ public partial class ChatScreenTests
         long id = SeedToolSession();
         var steps = new List<Action<ScriptedInput>> { Line("/sessions " + id), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // onto History
-        // Open it; compact, Messages, Tool calls, Tool results; open it, onto run_command (the largest), Space, yes.
-        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 4), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Char(' ')), Key(Keys.Char('y')), Key(Keys.Enter)]);
+        // Open it; Messages, Tool calls, Tool results; open it, onto run_command (the largest), Space, yes.
+        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 3), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Char(' ')), Key(Keys.Char('y')), Key(Keys.Enter)]);
         steps.AddRange([Key(Keys.Escape), Line("/exit")]);
         StepsWhenIdle([.. steps]);
 
@@ -176,7 +176,7 @@ public partial class ChatScreenTests
         long id = SeedToolSession();
         var steps = new List<Action<ScriptedInput>> { Line("/sessions " + id), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));
-        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 3), Key(Keys.Char(' ')), Key(Keys.Escape), Line("/exit")]);
+        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 2), Key(Keys.Char(' ')), Key(Keys.Escape), Line("/exit")]);   // Tool calls
         StepsWhenIdle([.. steps]);
 
         string output = await RunAsync();

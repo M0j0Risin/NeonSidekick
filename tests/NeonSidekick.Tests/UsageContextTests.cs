@@ -816,7 +816,7 @@ public class UsageContextTests
         Assert.Equal(UsageText.ContextSpace.ToolFlip, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("read_file", 10, false, true)), false));
         Assert.Equal(UsageText.ContextSpace.Withheld, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("read_file", 10, false, true, Withheld: true)), false));
         Assert.Equal(UsageText.ContextSpace.ToolNoSwitch, UsageText.SpaceFor(KindRow(ContextRowKind.Tool, tool: new("ralph_step", 10, false, false)), false));
-        Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.History), false));
+        Assert.Equal(UsageText.ContextSpace.Compact, UsageText.SpaceFor(KindRow(ContextRowKind.History), false));   // since 2026-12-01
         Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(KindRow(ContextRowKind.Prompt), false));
 
         // The rows the review of 48472034 added (2026-11-29, #13, #31, #61): a mode's own group, an emptied MCP group, a D3 group under Off.
@@ -847,7 +847,7 @@ public class UsageContextTests
         Assert.Equal(UsageText.KeyToolsTab, UsageText.StopKeysFor(KindRow(ContextRowKind.Tools), false, false));
         Assert.Equal(UsageText.KeyCompact, UsageText.StopKeysFor(KindRow(ContextRowKind.History), false, false));
         Assert.Equal(S + sep + UsageText.KeyChoose, UsageText.StopKeysFor(KindRow(ContextRowKind.Thinking), false, false));
-        Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Pictures), false, false));
+        Assert.Equal(UsageText.KeyPrune, UsageText.StopKeysFor(KindRow(ContextRowKind.Pictures), false, false));   // Space prunes since 2026-12-01; mid-reply it does not open
         // Enter by whether the row opens (2026-11-29, the review's #5): an emptied group switched off from the tab opens, a prompt with no parts doesn't.
         Assert.Equal(S + sep + UsageText.KeyExpand, UsageText.StopKeysFor(GroupRow(SettingsField.FileTools, off: true, emptied: true), false, false));
         Assert.Equal("", UsageText.StopKeysFor(KindRow(ContextRowKind.Prompt, expandable: false), false, false));

@@ -643,7 +643,7 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task UsagePane_EnterOnHistory_OpensIt_AndEnterOnCompact_AsksToCompact_AndAYesCompacts()
+    public async Task UsagePane_EnterOnHistory_OpensIt_AndSpaceOnIt_AsksToCompact_AndAYesCompacts()
     {
         UsagePane();
         _settings.Update(d => d.LlmCompactKeepRecent = 1);
@@ -652,15 +652,15 @@ public partial class ChatScreenTests
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // from Files past the groups and the Off row onto History
-        // History opens (2026-11-29, Item #31), the compact row first under it; y moves to Yes, Enter picks it.
-        steps.AddRange([Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
+        // History opens (2026-11-29, Item #31); its Space compacts (2026-12-01, the compact row gone); y moves to Yes, Enter picks it.
+        steps.AddRange([Key(Keys.Enter), Key(Keys.Char(' ')), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
         StepsWhenIdle([.. steps]);
 
         string output = await RunAsync();
 
         Assert.Contains(UsageText.HistoryLabel + " " + UsageText.ExpandedMark, output, StringComparison.Ordinal);   // opened in place
-        Assert.Contains(UsageText.CompactModeNote(CompactMode.Summary), output, StringComparison.Ordinal);   // the compact row under it
         Assert.Contains(UsageText.CompactQuestion, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.CompactModeCaption(CompactMode.Summary), output, StringComparison.Ordinal);   // the old row's note, as the caption
         Assert.Contains("🗜️ compacted", output, StringComparison.Ordinal);
     }
 
@@ -909,15 +909,15 @@ public partial class ChatScreenTests
         Assert.Contains("three.", output, StringComparison.Ordinal);   // the reply went on
     }
 
-    /// <summary>Under a reply, Enter on History's compact row and a yes queue <c>/compact</c>, which runs once the reply ends.</summary>
+    /// <summary>Under a reply, Space on History and a yes queue <c>/compact</c>, which runs once the reply ends.</summary>
     [Fact]
-    public async Task MidTurn_UsagePane_TheCompactRow_AndAYes_CompactsOnceTheReplyEnds()
+    public async Task MidTurn_UsagePane_SpaceOnHistory_AndAYes_CompactsOnceTheReplyEnds()
     {
         _settings.Update(d => d.LlmCompactKeepRecent = 0);
         MidTurnHeldFixture(async ct =>
         {
             Scripted().Push(Keys.CtrlU);
-            Scripted().Push([.. Enumerable.Repeat(Keys.Down, HistoryDownsMidTurn), Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]);
+            Scripted().Push([.. Enumerable.Repeat(Keys.Down, HistoryDownsMidTurn), Keys.Char(' '), Keys.Char('y'), Keys.Enter, Keys.Escape]);
             await UntilAsync(() => Scripted().Queued == 0, ct);
         });
         _chat.Enqueue(FakeChatClient.Text("A summary."), FakeChatClient.Usage(30, 4));   // the compact, after the reply

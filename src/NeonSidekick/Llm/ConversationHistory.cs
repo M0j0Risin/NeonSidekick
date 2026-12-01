@@ -685,6 +685,39 @@ public sealed class ConversationHistory
     /// </summary>
     public PictureTrim TakeEveryPictureOut() => Swap(PictureBudget.TakeOut(_messages, 0, 0, newestToo: true));
 
+    /// <summary>
+    /// One picture out of the transcript (2026-12-01, the user's ask: Space on a picture's row in <c>/usage</c>' Pictures), wherever it is:
+    /// its message a clone with <see cref="PictureBudget.LeftOutPart"/> in its place, the other parts and the tags as they were. False when the
+    /// part is no longer there (a compact or rewind since).
+    /// </summary>
+    public bool TakePictureOut(DataContent picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        for (int i = 0; i < _messages.Count; i++)
+        {
+            var contents = _messages[i].Contents;
+            int at = -1;
+            for (int j = 0; j < contents.Count && at < 0; j++)
+            {
+                at = ReferenceEquals(contents[j], picture) ? j : -1;
+            }
+
+            if (at < 0)
+            {
+                continue;
+            }
+
+            var rebuilt = _messages[i].Clone();
+            var parts = new List<AIContent>(contents);
+            parts[at] = PictureBudget.LeftOutPart(picture);
+            rebuilt.Contents = parts;
+            _messages[i] = rebuilt;
+            return true;
+        }
+
+        return false;
+    }
+
     private PictureTrim Swap(PictureTrim trim)
     {
         if (trim.Pictures > 0)

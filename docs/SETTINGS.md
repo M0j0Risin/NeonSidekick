@@ -718,15 +718,15 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 | UNC shares | As *SQL connections*, over `unc.json`; Edit's test lists the root under its account. | empty |
 | UNC *-mention enabled | `*` and part of a name lists the offered shares; a pick writes `*name`. | on |
 
-#### GitLib
+#### Git
 
 | Setting | What it does | Default |
 |---|---|---|
 | GitLib tools | Offers the built-in git tools (status, log, diff, stage, commit…) over the working directory's repository; off, git goes through the shell. The Ralph loop and `/code-audit` still read it, never write. | off |
 | GitLib diff max lines | Where a `gitlib_diff` patch is cut (20–5000). | 500 |
 | GitLib log max commits | Commits `gitlib_log` returns by default (1–200). | 20 |
-| GitLib user email | The `user.email` `/gituser` writes into the repository's config. | empty |
-| GitLib user name | The `user.name` `/gituser` writes beside it. | empty |
+| GitLib user email | The `user.email` `/gituser` writes into the repository's config. Isolated git also uses it when your git settings set none, GitLib tools on or off; Windows only ([Mac](MAC.md#shell-isolation)). | empty |
+| GitLib user name | The `user.name` `/gituser` writes beside it, and isolated git's fallback as for the email. | empty |
 
 ### Apps
 
