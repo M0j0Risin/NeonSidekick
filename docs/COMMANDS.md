@@ -564,7 +564,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While isolation is on, three probes run in the container: a write inside, a write outside and a local connection.
+* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While isolation is on, three probes run in the container: a write inside, a write outside and a local connection. ⧉ (or a right-click) on a row copies its full path or the fix's command.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it.

@@ -38,7 +38,14 @@ internal sealed record ShellReportInputs(
     ShellRunner Runner,
     ShellContainer? Container,
     string ProfileDirectory,
-    CommandGate Gate);
+    CommandGate Gate)
+{
+    /// <summary>
+    /// Whether the doctor draws a ⧉ after each path (2026-12-01, plan purrfect-sleeping-plum item #5): the screen's doctor with the pane on,
+    /// where a click can land; never headless, check or env.
+    /// </summary>
+    public bool CopyGlyphs { get; init; }
+}
 
 /// <summary>
 /// <c>/shell doctor</c>, <c>check</c> and <c>env</c>'s facts gathered (2026-12-01, the user's picks), shared by the screen and headless (the plan's
@@ -130,7 +137,7 @@ internal static class ShellReports
         }
 
         return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
-            status, size, folderReason, judged.Unavailable, tools, probes, skipped));
+            status, size, folderReason, judged.Unavailable, tools, probes, skipped), inputs.CopyGlyphs);
     }
 
     /// <summary>The doctor's probes: the container prepared as any start's, then three short isolated launches (cmd on Windows, the login shell on a Mac).</summary>

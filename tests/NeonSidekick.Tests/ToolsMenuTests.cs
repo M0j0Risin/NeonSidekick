@@ -149,8 +149,11 @@ public partial class ToolsMenuTests : IDisposable
             ? row
             : row + new string(' ', _console.Profile.Width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
-    /// <summary>The allowed-commands list's three policy buttons as the title row draws them (2026-11-21, a radio group again): " · " between.</summary>
-    internal static string PolicyStrip => string.Join(" · ", SettingsMenu.CommandPolicyButtons("ask").Select(b => b.Title));
+    /// <summary>The allowed-commands list's title-row button while it holds anything (2026-12-01: clear all; the three policy buttons until then).</summary>
+    internal static string AllowedStrip => QueueMenu.ClearAllButton;
+
+    /// <summary>The allowed-commands list's add row and the bare rule under it, as the pane draws them over saved prefixes alone (2026-12-01), as a regex.</summary>
+    internal static string AddRowAndRule => Regex.Escape("  " + SettingsMenu.AddAllowedCommandRow + "\n") + "─+ *\n";
 
     /// <summary>The strip as the pane prints it: the label, then every tab title with a space either side, two spaces between. Pinned.</summary>
     private const string Strip = ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ";   // Home (HomeAssistant and Shopping) and Apps (Integrations until then) since 2026-10-11 (the user's asks); Standard (Ask, Web, Shell, Options) and Databases (Database until then) since later on 2026-10-10 (the user's asks); Media and Database since 2026-10-09 (the user's call: the five media and five database tabs as menus on one tab each); the user's order since 2026-10-03; before it Camera after Ask and Docker after UNC since 2026-10-02; HA second to last since later on 2026-10-01 (the user's ask); Print since later on 2026-09-28, Home Assistant since 2026-09-28, Images since 2026-09-24, SQL since 2026-09-23, Obsidian since 2026-09-22, Options last since later that day (second from later on 2026-09-19); the user's order (Web, Files, Shell, Ask, Git (native)) since later on 2026-09-21, alphabetical before
@@ -1590,8 +1593,8 @@ public partial class ToolsMenuTests : IDisposable
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
-        Assert.Contains("  · Shell allowed commands: dotnet build removed\n▸ git push\n", Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell default shell") + "\n \n▸ powershell pwsh when installed, else Windows PowerShell 5.1\n  cmd        cmd.exe: batch syntax\n  bash       Git Bash, when bash.exe is found\n", Output);
         Assert.Contains("  · Shell default shell: cmd\n", Output);
         Assert.Contains("Shell default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
@@ -1623,8 +1626,8 @@ public partial class ToolsMenuTests : IDisposable
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell command policy            ask\n  Shell allowed commands          2 prefixes\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell command policy") + "\n \n  off  no shell or script tool is offered\n▸ ask  you approve each command not on the allow list\n  yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell command policy: yolo\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
-        Assert.Contains("  · Shell allowed commands: dotnet build removed\n▸ git push\n", Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell default shell") + "\n \n▸ zsh        the macOS shell\n  bash       bash from the PATH, else /bin/bash\n  powershell pwsh, when installed\n", Output);
         Assert.Contains("  · Shell default shell: bash\n", Output);
         Assert.Contains("Shell default timeout (s) must be 1 to 3600 seconds; keeping 180.", Output);
@@ -1647,7 +1650,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
         Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
         pane.Dispose();
@@ -1669,7 +1672,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
-        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police │ ≡ strings (none) ") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
+        Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n▸ on  shell police enabled\n  off shell police disabled\n", Output);
         Assert.Contains("  · Shell police: off", Output);
         Assert.Contains("\n▸ Shell police                    off\n  Shell police forbidden strings  none\n" + Heading("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
         pane.Dispose();
@@ -2484,7 +2487,7 @@ public partial class ToolsMenuTests : IDisposable
     /// <summary>
     /// The allowed-commands list straight (later still on 2026-09-21, /cmdlist — /tools shell allowed from 2026-10-09 until 2026-12-01 — and the toolbar's lock):
     /// the same list under the same crumb as the Shell tab's row, Enter removing, ESC closing the
-    /// pane with the crumb's root put back — the Tools tabs never drawn.
+    /// pane with the crumb's root put back — the Tools tabs never drawn. The add row and its rule on top since 2026-12-01, the cursor on the first prefix.
     /// </summary>
     [Fact]
     public async Task AllowedPage_OpensTheListUnderTheToolsCrumb_EnterRemoves_EscClosesThePane()
@@ -2496,191 +2499,318 @@ public partial class ToolsMenuTests : IDisposable
         await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n▸ dotnet build\n  git push\n", Output);
-        Assert.Contains("  · Shell allowed commands: dotnet build removed\n▸ git push\n", Output);
+        Assert.Matches(Regex.Escape("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
+        Assert.Matches(Regex.Escape("  · Shell allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
         Assert.DoesNotContain(Strip, Output);
         Assert.Equal(SettingsMenu.Title, settings.Root);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
 
-    /// <summary>
-    /// The list's policy buttons (2026-10-02, the user's ask, as three; one cycling button on P from later on 2026-10-13; three again since
-    /// 2026-11-21, the user's ask): Y is yolo, which asks on the same pane before it saves, the save on the list's status line.
-    /// </summary>
+    // ── Clear all (2026-12-01, the user's ask: the policy buttons out, clear all in) ───────
+
+    /// <summary>C asks with the whole list's counts, then empties the saved list and forgets the session's allows; the page stays open on the add row alone.</summary>
     [Fact]
-    public async Task AllowedPage_YoloAsksFirst()
-    {
-        _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // the yolo button, yes to the question; close
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
-        Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "", letteredButtons: true), Output);   // type to filter since 2026-10-07; Shift+letter since 2026-10-13
-        Assert.Contains("\n" + Titled(SettingsMenu.YoloConfirmQuestion) + "\n", Output);
-        Assert.DoesNotContain(SettingsMenu.RemovePrefixQuestion("git push"), Output);   // the button's key never reaches the remove
-        Assert.Contains("  · Shell command policy: yolo\n▸ git push\n", Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>O and A save at once with nothing asked, from any policy (2026-10-02; off since 2026-10-12), and never ask to remove the highlighted prefix.</summary>
-    [Theory]
-    [InlineData("yolo", SettingsMenu.PolicyOffKey, "off")]
-    [InlineData("yolo", SettingsMenu.PolicyAskKey, "ask")]
-    [InlineData("off", SettingsMenu.PolicyAskKey, "ask")]
-    [InlineData("ask", SettingsMenu.PolicyOffKey, "off")]
-    public async Task AllowedPage_OffAndAsk_SaveAtOnce(string from, char key, string saved)
-    {
-        _settings.Update(d => { d.ShellCommandPolicy = from; d.ShellCommandAllowed = ["git push"]; });
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(key), Keys.Escape);
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal(saved, _settings.Current.ShellCommandPolicy);
-        Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output);
-        Assert.DoesNotContain(SettingsMenu.RemovePrefixQuestion("git push"), Output);
-        Assert.Contains("  · Shell command policy: " + saved + "\n", Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>The lit button's press changes nothing and says nothing (2026-11-21): the list closes unchanged.</summary>
-    [Fact]
-    public async Task AllowedPage_TheLitButton_DoesNothing()
-    {
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(SettingsMenu.PolicyAskKey), Keys.Escape);
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
-        Assert.DoesNotContain("Shell command policy: ask\n", Output);   // no save, no status line
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>A no to yolo keeps the policy as it was (2026-11-21, the user's ask; it moved on to off from later on 2026-10-13), Esc or Enter on No alike.</summary>
-    [Fact]
-    public async Task AllowedPage_YoloRefused_KeepsThePolicy()
-    {
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Escape);                                        // yolo, Esc: ask kept
-        Push(Keys.Char(SettingsMenu.PolicyOffKey), Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Enter);   // off, then yolo, Enter on No: off kept
-        Push(Keys.Escape);                                                                              // close
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal("off", _settings.Current.ShellCommandPolicy);
-        Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);   // the buttons work on the empty list
-        Assert.Contains(SettingsMenu.YoloConfirmQuestion, Output);
-        Assert.Contains("  · " + SettingsMenu.YoloDeclinedNotice("ask") + "\n", Output);
-        Assert.Contains("  · " + SettingsMenu.YoloDeclinedNotice("off") + "\n", Output);
-        Assert.DoesNotContain("Shell command policy: yolo", Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task AllowedPage_FromOff_YoloAsksToo()
-    {
-        _settings.Update(d => d.ShellCommandPolicy = "off");
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Char('y'), Keys.Enter, Keys.Escape);   // yolo, yes; close
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
-        Assert.Contains(SettingsMenu.YoloConfirmQuestion, Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>
-    /// A hand-edited policy lights off, the one in force for it (a review, 2026-11-21; none until then, and a ? from later on 2026-10-13), and
-    /// a press saves its own word: the lit off over "never" or a blank, the lit ask over " ASK ", or another button.
-    /// </summary>
-    [Theory]
-    [InlineData("never", SettingsMenu.PolicyOffKey, "off")]
-    [InlineData("", SettingsMenu.PolicyOffKey, "off")]
-    [InlineData(" ASK ", SettingsMenu.PolicyAskKey, "ask")]
-    [InlineData("never", SettingsMenu.PolicyAskKey, "ask")]
-    public async Task AllowedPage_AHandEditedPolicy_LightsTheOneInForce_APressSavesItsWord(string handEdited, char key, string saved)
-    {
-        _settings.Update(d => d.ShellCommandPolicy = handEdited);
-        var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char(key), Keys.Escape);
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal(saved, _settings.Current.ShellCommandPolicy);
-        Assert.Contains(" │ " + PolicyStrip + " ", Output);
-        Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output);
-        Assert.Contains("  · Shell command policy: " + saved + "\n", Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>
-    /// While a flag or variable overrides the policy (a review, 2026-11-21): the lit button's press saves nothing but says what overrides it,
-    /// and a declined yolo names the policy kept as parsed, then the same reminder.
-    /// </summary>
-    [Theory]
-    [InlineData(EnvironmentOverrides.CommandPolicyVariable)]
-    [InlineData(SidekickOptions.YoloFlag)]
-    public async Task AllowedPage_UnderAnOverride_TheLitPress_Warns(string by)
-    {
-        var (_, pane, settings) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
-        Push(Keys.Char(SettingsMenu.PolicyAskKey), Keys.Escape);   // the lit ask: nothing saved; close
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
-        Assert.DoesNotContain("Shell command policy: ask\n", Output);   // no save
-        Assert.Contains(SettingsMenu.OverrideNotice(by), Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>A declined yolo under an override (a review, 2026-11-21): the policy kept, named as parsed (not " Ask " as typed), then the reminder.</summary>
-    [Theory]
-    [InlineData(EnvironmentOverrides.CommandPolicyVariable)]
-    [InlineData(SidekickOptions.YoloFlag)]
-    public async Task AllowedPage_UnderAnOverride_ADeclinedYolo_NamesTheParsedPolicy_AndWarns(string by)
-    {
-        _settings.Update(d => d.ShellCommandPolicy = " Ask ");
-        var (_, pane, settings) = PaneMenu(overriddenBy: f => f == SettingsField.ShellCommandPolicy ? by : null);
-        Push(Keys.Char(SettingsMenu.PolicyYoloKey), Keys.Escape, Keys.Escape);   // yolo, no; close
-
-        await AllowedPageAsync(settings, CancellationToken.None);
-
-        Assert.Equal(" Ask ", _settings.Current.ShellCommandPolicy);
-        Assert.Contains("  · " + SettingsMenu.YoloDeclinedNotice("ask") + "\n", Output);
-        Assert.Contains(SettingsMenu.OverrideNotice(by), Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    /// <summary>A filter under way takes every letter (2026-11-21): the policy keys go on it, and the hint drops their piece.</summary>
-    [Fact]
-    public async Task AllowedPage_WhileFiltering_ThePolicyKeysGoOnTheFilter()
+    public async Task AllowedPage_ClearAll_AsksThenEmptiesTheListAndForgetsTheSession()
     {
         _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
         var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char('g'), Keys.Char('y'), Keys.Escape, Keys.Escape);   // "gy": no match; Esc clears the filter, Esc closes
+        var list = SessionAllows(settings, "dotnet test");
+        Push(Keys.Char(QueueMenu.ClearAllKey), Keys.Down, Keys.Enter, Keys.Escape);   // clear all, Yes; close
+
+        bool changed = await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.True(changed);
+        Assert.Empty(_settings.Current.ShellCommandAllowed);
+        Assert.False(list.IsAllowed("dotnet test"));
+        Assert.Empty(list.SessionOnly());
+        Assert.Contains(SettingsMenu.ClearAllowedQuestion(3, 1), Output);
+        Assert.Equal("Clear all 3 allowed commands (1 for this session)? Each will ask again.", SettingsMenu.ClearAllowedQuestion(3, 1));
+        Assert.Equal("Clear all 1 allowed command? Each will ask again.", SettingsMenu.ClearAllowedQuestion(1, 0));
+        Assert.Contains("  · " + SettingsMenu.AllowedClearedNotice(3) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);   // the add row alone
+        Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);
+        Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
+        pane.Dispose();
+    }
+
+    /// <summary>Shift+Del clears too while a filter is typed (the letters go to the filter), and the question counts the whole list, not the matches.</summary>
+    [Fact]
+    public async Task AllowedPage_ShiftDelete_ClearsTheWholeList_EvenWhileFiltering()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push", "git log", "dotnet build"]);
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Char('g'), Keys.Char('i'), Keys.Char('t'));
+        Push(Keys.Shift(ConsoleKey.Delete), Keys.Down, Keys.Enter, Keys.Escape);   // clear all, Yes; close
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Empty(_settings.Current.ShellCommandAllowed);
+        Assert.Contains(SettingsMenu.ClearAllowedQuestion(3, 0), Output);
+        Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
+    /// <summary>A no (or Esc) to clear all keeps every prefix, with the kept notice.</summary>
+    [Fact]
+    public async Task AllowedPage_ClearAll_No_KeepsEveryPrefix()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Char(QueueMenu.ClearAllKey), Keys.Enter);    // Enter on No
+        Push(Keys.Shift(ConsoleKey.Delete), Keys.Escape);     // Esc
+        Push(Keys.Escape);
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
+        Assert.Equal(2, Regex.Matches(Output, Regex.Escape("  · " + ChatScreen.KeptNotice + "\n")).Count);
+        Assert.DoesNotContain(SettingsMenu.RemovePrefixQuestion("git push"), Output);   // the button never reaches the row remove
+        pane.Dispose();
+    }
+
+    /// <summary>The old policy letters change no policy now (2026-12-01): on a list with rows they start a filter, and the hint has no policy piece.</summary>
+    [Fact]
+    public async Task AllowedPage_TheOldPolicyLetters_StartAFilter()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Char('y'), Keys.Escape, Keys.Char('o'), Keys.Escape, Keys.Escape);   // "y", cleared; "o", cleared; close
 
         await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
         Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, Output);
-        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "g"), Output);
-        Assert.DoesNotContain("= policy", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "g"));
+        Assert.Contains(MenuFilter.CaptionOrNull("y", 0, 2)!, Output);
+        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true), Output);
+        Assert.DoesNotContain("= policy", Output);
+        pane.Dispose();
+    }
+
+    /// <summary>A filter under way takes every letter (2026-11-21): <c>c</c> goes on it, and the hint drops its piece.</summary>
+    [Fact]
+    public async Task AllowedPage_WhileFiltering_TheClearKeyGoesOnTheFilter()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push", "dotnet build"]);
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Char('g'), Keys.Char('c'), Keys.Escape, Keys.Escape);   // "gc": no match; Esc clears the filter, Esc closes
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["dotnet build", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(SettingsMenu.ClearAllowedQuestion(2, 0), Output);
+        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "g"), Output);
+        Assert.DoesNotContain("c = clear all", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "g"));
         Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
+    // ── The add row (2026-12-01, the user's ask: like the forbidden strings') ───────
+
+    /// <summary>A typed command saves the prefixes the reader makes from it, not the line: <c>git push origin main</c> saves <c>git push</c>.</summary>
+    [Fact]
+    public async Task AllowedPage_TheAddRow_SavesThePrefix_TheReaderMakes()
+    {
+        _settings.Update(d => { d.ShellCommandAllowed = ["dotnet build"]; d.ShellDefault = "powershell"; });
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Up, Keys.Enter);   // up to the add row; the slot
+        Push(Typed("git push origin main"));
+        Push(Keys.Enter);
+        Push(Typed("Get-ChildItem -Recurse"));
+        Push(Keys.Escape);
+
+        bool changed = await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.True(changed);
+        Assert.Equal(["dotnet build", "get-childitem", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git push"], []) + "\n", Output);
+        Assert.Equal("Shell allowed commands: git push added", SettingsMenu.AllowedAddedNotice(["git push"], []));
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["get-childitem"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);   // the cursor stays on the add row
+        Assert.Contains(SettingsMenu.AddAllowedCommandNote, Output);
+        Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
+        pane.Dispose();
+    }
+
+    /// <summary>Several commands on one line: each prefix saved, one notice naming them; one already there is named after a semicolon.</summary>
+    [Fact]
+    public async Task AllowedPage_TheAddRow_SeveralPrefixes_OneNotice_TheOnesAlreadyThereNamed()
+    {
+        _settings.Update(d => { d.ShellCommandAllowed = ["git add"]; d.ShellDefault = "powershell"; });
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Up, Keys.Enter);
+        Push(Typed("git add . && git commit -m x"));
+        Push(Keys.Escape);
+
+        await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.Equal(["git add", "git commit"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]) + "\n", Output);
+        Assert.Equal("Shell allowed commands: git add, git commit added", SettingsMenu.AllowedAddedNotice(["git add", "git commit"], []));
+        Assert.Equal("Shell allowed commands: git commit added; git add is already in the list", SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]));
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Every prefix already in the list: the duplicate notice, nothing saved, and leaving says unchanged (from the Shell tab, whose row the
+    /// notice lands under when the list closes).
+    /// </summary>
+    [Fact]
+    public async Task AllowedPage_TheAddRow_ADuplicate_SavesNothing_LeavingSaysUnchanged()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
+        var (menu, pane, _) = PaneMenu();
+        Push(ToTab(ToolsText.ShellTabTitle));
+        Push(Keys.Down, Keys.Enter);          // Shell allowed commands: the list, on git push
+        Push(Keys.Up, Keys.Enter);            // the add row: the slot
+        Push(Typed("git push --force"));
+        Push(Keys.Escape, Keys.Escape);       // the list closed, then the pane
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
+        Assert.Contains("  · " + SettingsMenu.AllowedDuplicateNotice(["git push"]) + "\n", Output);
+        Assert.Contains("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        pane.Dispose();
+    }
+
+    /// <summary>A line with nothing that can be saved (an assignment, a script, an unreadable runner) is refused with the line named; nothing saved.</summary>
+    [Theory]
+    [InlineData("$x = 1")]
+    [InlineData("code:python")]
+    [InlineData("sudo rm x")]
+    public async Task AllowedPage_TheAddRow_ALineWithNoHoldablePrefix_IsRefused(string typed)
+    {
+        _settings.Update(d => d.ShellDefault = "powershell");
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Enter);   // the empty list opens on its add row
+        Push(Typed(typed));
+        Push(Keys.Escape);
+
+        bool changed = await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.False(changed);
+        Assert.Empty(_settings.Current.ShellCommandAllowed);
+        Assert.Contains("  · " + SettingsMenu.AllowedRefusedNotice(typed) + "\n", Output);   // false above: only a refused add leaves it "unchanged"
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// The empty list (2026-12-01): the add row alone (no (none)), the cursor on it, the empty hint and no button; Enter opens the slot and
+    /// the page stays open (its pick was "back" until then); Esc in the slot is back on the list with nothing saved.
+    /// </summary>
+    [Fact]
+    public async Task AllowedPage_TheEmptyList_IsTheAddRowAlone_EnterOpensTheSlot_EscInItIsBack()
+    {
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Enter, Keys.Escape);   // the slot, Esc: back on the list
+        Push(Keys.Enter);               // the slot again
+        Push(Typed("make"));
+        Push(Keys.Escape);
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["make"], _settings.Current.ShellCommandAllowed);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands") + "\n \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        Assert.DoesNotContain("\n  " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
+        Assert.DoesNotContain("\n▸ " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
+        Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);
+        Assert.Equal("Enter = add · Esc = back", SettingsMenu.AllowedCommandsEmptyKeys);
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["make"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        pane.Dispose();
+    }
+
+    /// <summary>Del on the add row does nothing; Del on a prefix still asks and removes.</summary>
+    [Fact]
+    public async Task AllowedPage_DeleteOnTheAddRow_IsNothing_OnAPrefix_Removes()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["git push"]);
+        var (_, pane, settings) = PaneMenu();
+        Push(Keys.Up, Keys.Delete);                   // the add row: nothing
+        Push(Keys.Down, Keys.Delete, Keys.Down, Keys.Enter);   // git push: removed (Yes)
+        Push(Keys.Escape);
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Empty(_settings.Current.ShellCommandAllowed);
+        Assert.Contains(SettingsMenu.RemovePrefixQuestion("git push"), Output);
+        Assert.DoesNotContain(SettingsMenu.EditKeys, Output);   // no slot opened on the add row
+        pane.Dispose();
+    }
+
+    /// <summary>A filter (2026-12-01): the cursor lands on the first match, not the add row, so Enter or Del on a found prefix needs no ↓.</summary>
+    [Fact]
+    public async Task AllowedPage_AFilter_PutsTheCursorOnTheFirstMatch()
+    {
+        _settings.Update(d => d.ShellCommandAllowed = ["dotnet build", "git log"]);
+        var (_, pane, settings) = PaneMenu();
+        Push([.. "git".Select(Keys.Char)]);
+        Push(Keys.Escape, Keys.Escape);        // the filter cleared; close
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        string filtered = Output[Output.IndexOf(MenuFilter.CaptionOrNull("git", 1, 2)!, StringComparison.Ordinal)..];
+        Assert.Matches(Regex.Escape("\n") + AddRowAndRule + Regex.Escape("▸ git log\n"), filtered);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// A filter that matches nothing (2026-12-01): the add row stays first, the no-match row under its rule, and Enter on it opens the slot
+    /// holding the filter's text, so a prefix filtered for and not found can be added; the filter stays, and the new prefix shows under it.
+    /// </summary>
+    [Fact]
+    public async Task AllowedPage_AFilterWithNoMatch_TheAddRowTakesItsText()
+    {
+        _settings.Update(d => { d.ShellCommandAllowed = ["dotnet build", "git log"]; d.ShellDefault = "powershell"; });
+        var (_, pane, settings) = PaneMenu();
+        Push([.. "git pu".Select(Keys.Char)]);   // no match
+        Push(Keys.Enter);                       // the add row: the slot holds "git pu"
+        Push(Typed("sh"));                      // "git push"
+        Push(Keys.Escape, Keys.Escape);         // the filter cleared; close
+
+        await AllowedPageAsync(settings, CancellationToken.None);
+
+        Assert.Equal(["dotnet build", "git log", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
+        string none = Output[Output.IndexOf(MenuFilter.CaptionOrNull("git pu", 0, 2)!, StringComparison.Ordinal)..];
+        Assert.Matches(Regex.Escape("\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n") + "─+ *\n" + Regex.Escape("  " + MenuFilter.NoMatchNameLine("git pu")), none);
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git push"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        Assert.Contains(MenuFilter.CaptionOrNull("git pu", 1, 3)!, Output);   // the filter kept, the new prefix under it
+        pane.Dispose();
+    }
+
+    /// <summary>A prefix shown only under This session is not saved yet: the add row saves it and it moves to Always, the notice saying added.</summary>
+    [Fact]
+    public async Task AllowedPage_TheAddRow_ASessionRowsPrefix_IsSaved_AndMovesToAlways()
+    {
+        _settings.Update(d => d.ShellDefault = "powershell");
+        var (_, pane, settings) = PaneMenu();
+        var list = SessionAllows(settings, "dotnet test");
+        Push(Keys.Up, Keys.Enter);
+        Push(Typed("dotnet test --no-build"));
+        Push(Keys.Escape);
+
+        await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.Equal(["dotnet test"], _settings.Current.ShellCommandAllowed);
+        Assert.Empty(list.SessionOnly());
+        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["dotnet test"], []) + "\n", Output);
+        pane.Dispose();
+    }
+
+    /// <summary>A saved add allows the commands it starts: the gate's allow list holds the reader's prefix.</summary>
+    [Fact]
+    public async Task AllowedPage_TheAddRow_TheSavedPrefix_AllowsTheCommand()
+    {
+        _settings.Update(d => d.ShellDefault = "powershell");
+        var (_, pane, settings) = PaneMenu();
+        var list = SessionAllows(settings);
+        Push(Keys.Enter);
+        Push(Typed("dotnet test --no-build"));
+        Push(Keys.Escape);
+
+        await settings.EditAllowedCommandsAsync(CancellationToken.None);
+
+        Assert.Equal(["dotnet test"], _settings.Current.ShellCommandAllowed);
+        Assert.True(list.IsAllowed("dotnet test"));
+        Assert.True(new NeonSidekick.Shell.CommandAllowList(() => _settings.Current.ShellCommandAllowed, _ => { }).IsAllowed("dotnet test"));   // a fresh list: the saved one alone
         pane.Dispose();
     }
 
@@ -2733,7 +2863,8 @@ public partial class ToolsMenuTests : IDisposable
 
         await AllowedPageAsync(settings, CancellationToken.None);
 
-        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + PolicyStrip + " ") + "\n \n" + Heading("── " + SettingsMenu.SessionAllowsHeading + " · 1") + "\n▸ dotnet test\n" + Heading("── " + SettingsMenu.SavedAllowsHeading + " · 1") + "\n  git log\n", Output);
+        // The add row on top, the This session heading its rule (2026-12-01: never two rules in a row).
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n  " + SettingsMenu.AddAllowedCommandRow + "\n" + Heading("── " + SettingsMenu.SessionAllowsHeading + " · 1") + "\n▸ dotnet test\n" + Heading("── " + SettingsMenu.SavedAllowsHeading + " · 1") + "\n  git log\n", Output);
         Assert.Contains("\n" + Heading("── Always · 1") + "\n▸ git log\n", Output);   // one Down, past the heading
         Assert.Contains(SettingsMenu.SessionAllowedNote, Output);
         Assert.Contains(SettingsMenu.AllowedCommandNote, Output);
@@ -2759,7 +2890,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(["git log"], _settings.Current.ShellCommandAllowed);
         Assert.Contains(SettingsMenu.ForgetSessionAllowQuestion("dotnet test"), Output);
         Assert.Contains("  · " + ChatScreen.KeptNotice + "\n", Output);
-        Assert.Contains("  · " + SettingsMenu.SessionForgottenNotice("dotnet test") + "\n▸ git log\n", Output);   // no headings left
+        Assert.Matches(Regex.Escape("  · " + SettingsMenu.SessionForgottenNotice("dotnet test") + "\n") + AddRowAndRule + Regex.Escape("▸ git log\n"), Output);   // no headings left: the bare rule under the add row
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
         pane.Dispose();
     }
@@ -2779,7 +2910,7 @@ public partial class ToolsMenuTests : IDisposable
 
         await settings.EditAllowedCommandsAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + SettingsMenu.SessionForgottenNotice("s") + "\n▸ a\n  b\n", Output);
+        Assert.Matches(Regex.Escape("  · " + SettingsMenu.SessionForgottenNotice("s") + "\n") + AddRowAndRule + Regex.Escape("▸ a\n  b\n"), Output);
         pane.Dispose();
     }
 
@@ -2820,7 +2951,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Heading("── This session · 2") + "\n▸ dotnet test\n  make [x]\n" + Heading("── Always · 0 ── " + SettingsMenu.SavedAllowsEmptyNote) + "\n", Output);   // the prefix drawn literally
         Assert.Contains("\n  dotnet test\n▸ make [x]\n" + Heading("── Always · 0 ── none saved") + "\n", Output);   // End stays on the last session row
         Assert.DoesNotContain("\n  " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
-        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "", letteredButtons: true), Output);
+        Assert.Contains(MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true), Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -2971,13 +3102,12 @@ public partial class ToolsMenuTests : IDisposable
     {
         _settings.Update(d => d.ShellPoliceForbiddenStrings = ["rm -rf"]);
         var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char('s'));                        // /police' strings button: the list
         Push(Keys.Char('r'), Keys.Char('n'), Keys.Enter);   // asked, No: kept
         Push(Keys.Char('r'), Keys.Char('y'), Keys.Enter);   // asked, Yes: the defaults
         Push(Keys.Char('r'));                        // already the defaults: nothing asked
-        Push(Keys.Escape, Keys.Escape);              // the list, then the police page
+        Push(Keys.Escape);                           // the list closed
 
-        await PolicePageAsync(settings, CancellationToken.None);
+        await settings.ShowFieldAsync(SettingsField.ShellPoliceForbiddenStrings, ToolsText.Label, CancellationToken.None, ReplyRun.Idle, settings.EditForbiddenStringsAsync);
 
         var defaults = NeonSidekick.Shell.ForbiddenStrings.Defaults;
         Assert.Equal(defaults, _settings.Current.ShellPoliceForbiddenStrings);
@@ -3007,42 +3137,23 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// The police page's strings button (2026-10-03, the user's pick): S opens the forbidden-strings list over the police page, ESC
-    /// there comes back to the page, the switch untouched.
+    /// The police page is a plain on/off since 2026-12-01 (the user's ask; it carried the forbidden-strings button from 2026-10-03): the plain
+    /// crumb with no button, the plain hint, <c>s</c> nothing; picking off still asks first, and a no keeps it on.
     /// </summary>
-    /// <summary>The strings button counts the list and is lit while it holds any (2026-10-04, the user's ask), dim while empty.</summary>
     [Fact]
-    public void PoliceButtons_CountTheStrings_LitWhenThereAreAny()
+    public async Task PolicePage_IsAPlainOnOff_SDoesNothing_OffStillAsks()
     {
-        Assert.Equal("≡ strings (none)", SettingsMenu.PoliceStringsTitle(0));
-        Assert.Equal("≡ strings (1)", SettingsMenu.PoliceStringsTitle(1));
-        Assert.Equal("≡ strings (12)", SettingsMenu.PoliceStringsTitle(12));
-        Assert.Equal([new MenuButton("≡ strings (none)", 's', false)], SettingsMenu.PoliceButtons(0));
-        Assert.Equal([new MenuButton("≡ strings (3)", 's', true)], SettingsMenu.PoliceButtons(3));
-    }
-
-    [Fact]
-    public async Task PolicePage_TheStringsButton_OpensTheList_AndComesBack()
-    {
-        _settings.Update(d => d.ShellPoliceForbiddenStrings = []);   // from empty: a fresh profile has the starter list since 2026-10-08
         var (_, pane, settings) = PaneMenu();
-        Push(Keys.Char('s'), Keys.Enter);
-        Push(Typed("shutdown"));
-        Push(Keys.Escape, Keys.Escape);   // the list, then the police page
+        Push(Keys.Char('s'), Keys.Down, Keys.Enter, Keys.Enter);   // s: nothing; off; Enter on No
 
         await PolicePageAsync(settings, CancellationToken.None);
 
-        Assert.Equal(["shutdown"], _settings.Current.ShellPoliceForbiddenStrings);
         Assert.True(_settings.Current.ShellPolice);
-        // The button counts the strings (2026-10-04): none before, one when the page comes back.
-        string police = "\n" + Titled(ToolsText.Label + " › Shell police │ ≡ strings (none) ") + "\n";
-        string policeAfter = "\n" + Titled(ToolsText.Label + " › Shell police │ ≡ strings (1) ") + "\n";
-        string list = "\n" + Titled(ForbiddenListTitle) + "\n";
-        Assert.Contains(SettingsMenu.PoliceToggleKeys, Output);
-        Assert.True(Output.IndexOf(police, StringComparison.Ordinal) < Output.IndexOf(list, StringComparison.Ordinal), Output);
-        Assert.True(Output.IndexOf(list, StringComparison.Ordinal) < Output.LastIndexOf(policeAfter, StringComparison.Ordinal), Output);   // back on the page
-        Assert.Contains("  · " + SettingsMenu.ForbiddenAddedNotice("shutdown") + "\n", Output);
-        Assert.False(pane.OverlayOpen);
+        Assert.Contains("\n" + Titled(ToolsText.Label + " › Shell police") + "\n", Output);
+        Assert.DoesNotContain("Shell police │", Output);
+        Assert.Contains(SettingsMenu.PickKeys, Output);
+        Assert.DoesNotContain(ForbiddenListTitle, Output);
+        Assert.Contains(SettingsMenu.PoliceOffConfirmQuestion, Output);
         pane.Dispose();
     }
 

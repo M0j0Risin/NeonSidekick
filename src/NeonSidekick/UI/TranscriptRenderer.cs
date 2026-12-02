@@ -438,15 +438,21 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>
     /// A line of its own laid out per width with no notice glyph (2026-11-29, <c>/bench</c>'s group and result lines): the steps a notice's
     /// line takes (the tool run ended, streamed text broken), a resize laying it out again. The page gets <paramref name="plain"/> as
-    /// <paramref name="kind"/>, so a fail still reads as a warning there.
+    /// <paramref name="kind"/>, so a fail still reads as a warning there. A <paramref name="copy"/> (2026-12-01, <c>/shell doctor</c>'s rows)
+    /// marks the line in the pane's store, for its ⧉ and a right-click on it.
     /// </summary>
-    public void MarkupLine(Func<int, string> markup, WebUi.FeedKind kind, string plain)
+    public void MarkupLine(Func<int, string> markup, WebUi.FeedKind kind, string plain, string? copy = null)
     {
         ArgumentNullException.ThrowIfNull(markup);
         Feed?.Add(kind, plain);
         EndRun();
         BreakIfMidText();
         _console.Write(new WidthMarkup(markup));
+        if (copy is not null)
+        {
+            _pane?.MarkLastLineRowCopy(copy);
+        }
+
         _state = LineState.AtLineStart;
     }
 

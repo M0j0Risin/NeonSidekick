@@ -354,6 +354,18 @@ public sealed partial class InputLine
     public static string CopiedFlash(int characters) =>
         "copied " + characters.ToString(System.Globalization.CultureInfo.InvariantCulture) + (characters == 1 ? " character" : " characters");
 
+    /// <summary>
+    /// The hint row's flash after a row's copy (2026-12-01, <c>/shell doctor</c>'s ⧉ and right-click): <c>copied</c> and the text itself, cut in
+    /// the middle to <paramref name="room"/> cells (the hint row's, <see cref="ScreenPane.HintRoom"/>), so a cut path still shows its file name.
+    /// Pinned.
+    /// </summary>
+    public static string CopiedTextFlash(string text, int room)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        const string lead = "copied ";
+        return lead + App.UsageText.CutMiddle(text, Math.Max(1, room - lead.Length));
+    }
+
     /// <summary>The hint row's label while a dropped image is read. Pinned.</summary>
     public const string ReadingImage = "reading image…";
 
@@ -620,9 +632,11 @@ public sealed partial class InputLine
 
     /// <summary>
     /// What a click on a code block's ⧉ in the transcript does with the block's source (2026-11-01, copy a code block): the screen's
-    /// copy, which ends no read and leaves the draft as it is; null = nothing (the click goes on to the fold toggle).
+    /// copy, which ends no read and leaves the draft as it is; null = nothing (the click goes on to the fold toggle). Since 2026-12-01 also a
+    /// right-click anywhere on a block, and a <c>/shell doctor</c> row's ⧉ or right-click, the second argument true for a row's copy (its flash
+    /// shows the text, a code block's its length).
     /// </summary>
-    public Action<string>? CopyCode { get; set; }
+    public Action<string, bool>? CopyCode { get; set; }
 
     /// <summary>
     /// Whether a slash command's argument is a path its own file or folder list completes (2026-09-30): there a mention character stays

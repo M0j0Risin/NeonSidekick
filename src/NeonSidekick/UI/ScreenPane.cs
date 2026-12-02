@@ -5083,6 +5083,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     public void Flash(string text) => SetAlertHint(text, FlashLasts, flash: true);
 
+    /// <summary>
+    /// The cells the hint row has for its text (2026-12-01, a copied path's flash): one short of the window, as <see cref="WriteHintRow"/> fits
+    /// it, so a caller can cut a long text in the middle itself rather than lose its end to the row's own cut.
+    /// </summary>
+    public int HintRoom => Math.Max(1, Width - 1);
+
     /// <summary>How long <see cref="Flash"/> stands. Pinned.</summary>
     public static readonly TimeSpan FlashLasts = TimeSpan.FromSeconds(2);
 
@@ -7287,6 +7293,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _liveCount = 0;
         _liveMark = 0;   // a slot dropped uncommitted takes its rows out of the new-rows mark too (2026-11-02)
         _liveCodeSpan = -1;
+        _liveCodeCopyRow = -1;
         _liveFolded = 0;
     }
 
@@ -7296,6 +7303,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The live block's code block whose group is open in the store (its label row), −1 for none: a
     // block the excess commit cut in two carries on in its group at the next commit.
     private int _liveCodeSpan = -1;
+
+    // Code collapse count 0 (2026-12-01, a right-click anywhere on a block copies it): the label row of the live reply's code block whose
+    // label went to the store with its text, −1 for none; the block's body rows committed after it are linked to that label.
+    private int _liveCodeCopyRow = -1;
 
     /// <summary>
     /// Rows <paramref name="from"/> to <paramref name="to"/> of the live block laid out at
@@ -7393,7 +7404,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 WriteFlowLine(new SegmentLine(glyphed));
                 if (HasCopyGlyph(glyphed))
                 {
-                    _store.SetLastLineCopyText(span.Text);   // only with its glyph (2026-11-02, review P1-2)
+                    // Only with its glyph (2026-11-02, review P1-2); a wrapped label's earlier rows linked to it (2026-12-01).
+                    _store.SetLastLineCopyText(span.Text, span.LabelRows);
+                    _liveCodeCopyRow = span.LabelRow;
                 }
 
                 _liveCodeSpan = -1;
@@ -7402,6 +7415,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 WriteFlowLine(lines[i]);
                 _liveCodeSpan = -1;
+                if (span is not null && span.LabelRow == _liveCodeCopyRow)
+                {
+                    _store.MarkLastLineCodeBody();   // a body row of the block whose label holds the text (2026-12-01)
+                }
+                else
+                {
+                    _liveCodeCopyRow = -1;
+                }
             }
         }
 
@@ -7435,10 +7456,22 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// The ⧉ under buffer cell (<paramref name="x"/>, <paramref name="y"/>) on a code block's label (2026-11-01, copy a code block): true
-    /// with the block's source in <paramref name="text"/>. The glyph is found by the character drawn at the cell (a row is laid out anew on
-    /// a resize, so never a stored column), the text from the label's line (<see cref="Scrollback.CopyTextAt"/>). False anywhere else.
+    /// The line just written copies <paramref name="copy"/> (2026-12-01, <c>/shell doctor</c>'s rows): its ⧉'s left click and a right-click on
+    /// it (<see cref="Scrollback.SetLastLineRowCopy"/>), never a code block's for <c>/copy code</c>. Nothing with the pane off.
     /// </summary>
+    public void MarkLastLineRowCopy(string copy)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _store.SetLastLineRowCopy(copy);
+        }
+    }
+
     /// <summary>The last reply's code blocks start with the next write (2026-11-02, the copy-code findings): <see cref="CopyTextsOfLastReply"/> counts from here.</summary>
     public void MarkCopyFloor()
     {
@@ -7486,9 +7519,17 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
-    public bool TryHitCodeCopy(int x, int y, out string text)
+    /// <summary>
+    /// The ⧉ under buffer cell (<paramref name="x"/>, <paramref name="y"/>) (2026-11-01, copy a code block): true with what it copies in
+    /// <paramref name="text"/> — a code block's source on its label, or since 2026-12-01 a <c>/shell doctor</c> row's full path or command,
+    /// <paramref name="isRow"/> saying which (<see cref="Scrollback.GlyphCopyAt"/>). The glyph is found by the character drawn at the cell (a
+    /// row is laid out anew on a resize, so never a stored column), the cell right after it counting too (<see cref="CopyGlyphAtLocked"/>).
+    /// A ⧉ in a model's own text, on a line with neither text, copies nothing. False anywhere else.
+    /// </summary>
+    public bool TryHitCopyGlyph(int x, int y, out string text, out bool isRow)
     {
         text = "";
+        isRow = false;
         if (!Enabled)
         {
             return false;
@@ -7496,7 +7537,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (StoreRowAt(y) is not int row || !CopyGlyphAtLocked(row, x) || _store.CopyTextAt(row) is not { } copy)
+            if (StoreRowAt(y) is not int row || !CopyGlyphAtLocked(row, x) || _store.GlyphCopyAt(row, out isRow) is not { } copy)
             {
                 return false;
             }
@@ -7506,7 +7547,40 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
-    /// <summary>Whether the character drawn at column <paramref name="x"/> of store row <paramref name="row"/> is <see cref="CodeFoldText.CopyGlyph"/>. Under the lock.</summary>
+    /// <summary>
+    /// A right-click on buffer row <paramref name="y"/> (2026-12-01, the user's ask: anywhere on a code block copies it): true with what it
+    /// copies in <paramref name="text"/> — the block's source on any of its rows, label, body or folded summary, padding past the text
+    /// included, else a <c>/shell doctor</c> row's copy, <paramref name="isRow"/> saying which (<see cref="Scrollback.RightClickCopyAt"/>).
+    /// The column is ignored. Rows of the live reply (in the slot, not the store) answer false, as every transcript hit test does.
+    /// </summary>
+    public bool TryHitRightClickCopy(int x, int y, out string text, out bool isRow)
+    {
+        _ = x;
+        text = "";
+        isRow = false;
+        if (!Enabled)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            if (StoreRowAt(y) is not int row || _store.RightClickCopyAt(row, out isRow) is not { } copy)
+            {
+                return false;
+            }
+
+            text = copy;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Whether the character drawn at column <paramref name="x"/> of store row <paramref name="row"/> is <see cref="CodeFoldText.CopyGlyph"/>,
+    /// or (2026-12-01) the cell right after one: Windows Terminal draws ⧉ from a fallback font that spills past its cell to the right, so
+    /// a click on its right half landed on nothing. That cell is the next element, or a blank past the row's end. The cell before the ⧉
+    /// (the label's space) stays its own. Under the lock.
+    /// </summary>
     private bool CopyGlyphAtLocked(int row, int x)
     {
         var rows = _store.Rows(Width);
@@ -7516,6 +7590,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         int at = 0;
+        bool afterGlyph = false;
         foreach (var segment in rows[row])
         {
             if (segment.IsControlCode || segment.IsLineBreak)
@@ -7528,16 +7603,18 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 string element = (string)e.Current;
                 int cells = TextCells.Width(element);
+                bool glyph = string.Equals(element, CodeFoldText.CopyGlyph, StringComparison.Ordinal);
                 if (x < at + Math.Max(1, cells))
                 {
-                    return string.Equals(element, CodeFoldText.CopyGlyph, StringComparison.Ordinal);
+                    return glyph || (afterGlyph && x == at);
                 }
 
+                afterGlyph = glyph;
                 at += cells;
             }
         }
 
-        return false;
+        return afterGlyph && x == at;   // the blank just past a row that ends with the ⧉
     }
 
     /// <summary>
@@ -8264,7 +8341,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     private void WriteHintRow()
     {
-        int max = Math.Max(1, Width - 1);
+        int max = HintRoom;
         if (StatusWhole() is { } whole)
         {
             // A picture on its way to the line (2026-09-28): the row is the drag's alone, in the strip button's style, no zones.

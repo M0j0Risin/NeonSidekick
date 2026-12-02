@@ -376,11 +376,11 @@ public partial class ChatScreenTests
         string before = output[..split];
         string after = output[split..];
         Assert.Contains(Titled(AllowedCommandsTitle), before);
-        Assert.Contains(Titled(AllowedCommandsTitle), after);
+        Assert.Contains(Titled(AllowedCommandsEmptyTitle), after);   // the empty list: no clear all (2026-12-01)
         Assert.Contains("── " + SettingsMenu.SessionAllowsHeading + " · 1", before);
         Assert.Contains("▸ echo\n", before);
         Assert.DoesNotContain(SettingsMenu.SessionAllowsHeading, after);
-        Assert.Contains("\n▸ " + SettingsMenu.NoAllowedCommandsRow + "\n", after);
+        Assert.Contains("\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", after);   // the add row alone (2026-12-01)
     }
 
     /// <summary>The Unix twin of <see cref="RunCommand_AllowSession_NotesIt_AndTheNextCallOfThePrefixNeverAsks"/> (2026-10-06, the macOS build): zsh and Unix lines, where Windows runs cmd.exe.</summary>

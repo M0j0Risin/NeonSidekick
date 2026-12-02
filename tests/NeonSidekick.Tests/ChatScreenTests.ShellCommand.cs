@@ -454,4 +454,54 @@ public partial class ChatScreenTests
         Assert.Empty(ChatScreen.ShellChoices("check --b", purge: false));
         Assert.DoesNotContain(ChatScreen.ShellChoices("check --bg ", purge: false), i => i.Text.Contains(ShellText.CmdBgOption, StringComparison.Ordinal));
     }
+
+    // ── the doctor's copies (2026-12-01, plan purrfect-sleeping-plum item #5) ──
+
+    /// <summary>The first row of the transcript (over the input row at 100) whose ⧉ copies a row's text: its glyph's cell and the text, or null.</summary>
+    private (int X, int Y, string Text)? FindRowCopyGlyph()
+    {
+        var pane = _running!.PaneForTests;
+        for (int y = 50; y <= 99; y++)
+        {
+            for (int x = 0; x < _console.Profile.Width; x++)
+            {
+                if (pane.TryHitCopyGlyph(x, y, out string text, out bool isRow) && isRow)
+                {
+                    return (x, y, text);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// <c>/shell doctor</c> on the screen: a row's ⧉ copies its full path and the hint row flashes it (cut to the row's room), and a right-click
+    /// on the row's label copies it too; a right-click on the heading copies nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShellDoctor_ARowsGlyph_AndARightClick_CopyItsPath_AndFlashIt()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "off"; });
+        PaneOf40Rows();
+        (int X, int Y, string Text)? at = null;
+        int room = 0;
+        StepsWhenIdle(
+            Line("/shell doctor"),
+            input =>
+            {
+                at = FindRowCopyGlyph();
+                room = _running!.PaneForTests.HintRoom;
+                input.PushClick(at!.Value.X, at.Value.Y);
+                input.PushClick(4, at.Value.Y, MouseButton.Right);
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.NotNull(at);
+        Assert.True(Path.IsPathRooted(at!.Value.Text) || at.Value.Text.StartsWith(ShellContainer.NamePrefix, StringComparison.Ordinal), at.Value.Text);
+        Assert.Equal([ClipboardLines(at.Value.Text), ClipboardLines(at.Value.Text)], _copied);
+        Assert.Contains(InputLine.CopiedTextFlash(at.Value.Text, room), output);
+    }
 }

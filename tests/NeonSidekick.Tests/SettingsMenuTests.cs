@@ -1583,23 +1583,18 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("bash       [#9A8BB8]Git Bash, when bash.exe is found — not found[/]", SettingsMenu.ShellLabel("bash", installed: false));
         Assert.Equal("cmd        [#9A8BB8]cmd.exe: batch syntax[/]", SettingsMenu.ShellLabel("cmd", installed: true));
         Assert.Equal("Shell allowed commands: git push removed", SettingsMenu.PrefixRemovedNotice("git push"));
-        // The allowed list's policy buttons (2026-10-02 as three, off first since 2026-10-12; one cycling button on P from later on 2026-10-13;
-        // three again since 2026-11-21, the user's ask): one a policy in Names' order, keys o, a and y, the saved one lit, a hand-edited value off
-        // (the one in force for it; none until a review the same day).
-        var buttons = SettingsMenu.CommandPolicyButtons("ask");
-        Assert.Equal([SettingsMenu.PolicyOffButton, SettingsMenu.PolicyAskButton, SettingsMenu.PolicyYoloButton], buttons.Select(b => b.Title));
-        Assert.Equal(['o', 'a', 'y'], buttons.Select(b => b.Key));   // the keys are a contract: the hint and the docs name them
-        Assert.Equal(["off", "ask", "yolo"], Shell.CommandPolicy.Names);   // a button's index is its policy's
-        Assert.Equal(["off", "ask", "yolo", "off", "off"], new[] { "off", " ASK ", "yolo", " never ", "" }.Select(p => SettingsMenu.CommandPolicyButtons(p).SingleOrDefault(b => b.On)?.Title switch
-        {
-            SettingsMenu.PolicyOffButton => "off",
-            SettingsMenu.PolicyAskButton => "ask",
-            SettingsMenu.PolicyYoloButton => "yolo",
-            _ => null,
-        }));
-        Assert.Equal("Enter = remove · o / a / y = policy · Esc = back", SettingsMenu.AllowedCommandsKeys);
-        Assert.Equal("o / a / y = policy · Esc = back", SettingsMenu.AllowedCommandsEmptyKeys);
-        Assert.EndsWith(": ask", SettingsMenu.YoloDeclinedNotice("ask"), StringComparison.Ordinal);   // names the policy kept
+        // The allowed list's title row (2026-12-01, the user's ask: the policy buttons out, clear all in): clear all on c and Shift+Del;
+        // the hints, the pane's with its key, the prompt's and the empty list's without.
+        var clear = Assert.Single(SettingsMenu.AllowedCommandButtons);
+        Assert.Equal((QueueMenu.ClearAllButton, (char?)'c', ConsoleKey.Delete, ConsoleModifiers.Shift), (clear.Title, clear.Key, clear.NamedKey, clear.NamedModifiers));
+        Assert.Equal("Enter = add or remove · c = clear all · Esc = back", SettingsMenu.AllowedCommandsPaneKeys);
+        Assert.Equal("Enter = add or remove · Esc = back", SettingsMenu.AllowedCommandsKeys);
+        Assert.Equal("Enter = add · Esc = back", SettingsMenu.AllowedCommandsEmptyKeys);
+        Assert.Equal("Shell allowed commands: all 31 cleared", SettingsMenu.AllowedClearedNotice(31));
+        Assert.Equal("Clear all 31 allowed commands (2 for this session)? Each will ask again.", SettingsMenu.ClearAllowedQuestion(31, 2));
+        Assert.Equal("Clear all 31 allowed commands? Each will ask again.", SettingsMenu.ClearAllowedQuestion(31, 0));
+        Assert.Equal("Shell allowed commands: git push is already in the list", SettingsMenu.AllowedDuplicateNotice(["git push"]));
+        Assert.Equal("Shell allowed commands: \"$x = 1\" has no command that can be allowed", SettingsMenu.AllowedRefusedNotice("$x = 1"));
         // The git rows (2026-09-20): the Git tab (Git (native), the last, since later on 2026-09-21) — the switch, then the two caps alphabetically; typed, none a reconnect.
         Assert.Equal(new[] { SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName }, ToolsMenuTests.TabFields(ToolsText.GitTabTitle));
         // The identity pair (2026-09-21): typed, empty allowed and shown as (not set), no validation.
@@ -6378,6 +6373,26 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(list.IsAllowed("python"));
         Assert.True(list.IsAllowed("zip"));
         pane.Dispose();
+    }
+
+    /// <summary>
+    /// Without the pane (2026-12-01): the empty list's one choice is the add row, and Enter on it opens the prompt line instead of
+    /// leaving (the empty list's pick was "back" until then); a typed command saves the reader's prefix, and the list comes back.
+    /// </summary>
+    [Fact]
+    public async Task EditAllowedCommands_WithoutThePane_TheAddRow_SavesThePrefix_AndTheListComesBack()
+    {
+        _settings.Update(d => d.ShellDefault = "powershell");
+        Push(Keys.Enter);                                                  // the add row, the only choice
+        Push([.. "git push origin main".Select(Keys.Char), Keys.Enter]);   // the prompt line
+        Push(Keys.Escape);                                                 // the list again: Esc
+
+        Assert.True(await _menu.EditAllowedCommandsAsync(CancellationToken.None));
+
+        Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
+        Assert.Contains(SettingsMenu.AddAllowedCommandRow, Output);
+        Assert.DoesNotContain(SettingsMenu.NoAllowedCommandsRow, Output);
+        Assert.Contains(SettingsMenu.AllowedAddedNotice(["git push"], []), Output);
     }
 
     /// <summary>Without the pane the headings are no choices (2026-11-23), so a session row says what it is.</summary>

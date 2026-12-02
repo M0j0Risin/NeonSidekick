@@ -323,6 +323,150 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.DoctorProbesSkipped, text);
     }
 
+    // ── the doctor's copy glyphs and notes (2026-12-01, plan purrfect-sleeping-plum item #5) ──
+
+    /// <summary>A doctor with a long tool path, a read-folder note, a fix with its command, a tool not found and a probe, with a container.</summary>
+    private (ShellReport Report, string Long, string Node, string Command) GlyphDoctor(bool copyGlyphs)
+    {
+        string longPath = Path.Combine(_base, "Users", new string('u', 30), "AppData", "Local", "Programs", "Python", "Python313", "python.exe");
+        string node = Path.Combine(ProgramFiles, "nodejs", "node.exe");
+        string command = ShellText.OpenToContainersCommand(Path.Combine(ProgramFiles, "nodejs"));
+        var tools = new List<ShellDoctorTool>
+        {
+            new("powershell", Path.Combine(SystemFolder, "powershell.exe"), new ShellProgramVerdict(ShellMark.Good, "")),
+            new("python", longPath, new ShellProgramVerdict(ShellMark.Good, ShellText.DoctorViaReadFolder)),
+            new("node", node, new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsAdmin, command)),
+            new("npm", null),
+        };
+        var probes = new List<ShellProbeLine> { new(ShellMark.Good, ShellText.LoopbackLabel, "refused") };
+        var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
+            Status(), "238 KB", null, null, tools, probes, null), copyGlyphs);
+        return (report, longPath, node, command);
+    }
+
+    private static string Drawn(ShellReportLine line, int width) => Spectre.Console.Markup.Remove(line.MarkupAt(width));
+
+    /// <summary>The cell column of the ⧉ in a drawn line, or -1.</summary>
+    private static int GlyphColumn(string drawn)
+    {
+        int at = drawn.IndexOf(NeonSidekick.UI.CodeFoldText.CopyGlyph, StringComparison.Ordinal);
+        return at < 0 ? -1 : NeonSidekick.UI.TextCells.Width(drawn[..at]);
+    }
+
+    /// <summary>Each path row copies its full value, a fix's command line its whole command; notes, blanks, probes, holders and a tool not found nothing.</summary>
+    [Fact]
+    public void Doctor_Build_EachPathRow_CopiesItsFullValue_TheFixsLine_ItsCommand()
+    {
+        var (report, longPath, node, command) = GlyphDoctor(copyGlyphs: true);
+        var status = Status();
+        var copies = report.Lines.Where(line => line.Copy is not null).Select(line => line.Copy).ToList();
+
+        Assert.Equal([status.ContainerName, status.ContainerFolder, status.Grants[0].Folder, status.Grants[1].Folder,
+            Path.Combine(_base, "work"), Path.Combine(SystemFolder, "powershell.exe"), longPath, node, command], copies);
+        Assert.All(report.Lines.Where(line => line.Copy is null && !line.IsBlank),
+            line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(line, 200)));   // no copy: no ⧉
+        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.DoctorNotFound, StringComparison.Ordinal));
+        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.ThisCopy(42), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A row's note goes on its own line under it, at the path column and led by └ (dim, or a warning for a fix), the fix's command under the
+    /// note's text; a row without a note has none. The warnings: the ✗ row, its note and its command, never a ✓ row's note.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_NotesGoUnderTheirRow_WithTheTreeMark_TheCommandUnderTheNote()
+    {
+        var (report, longPath, node, command) = GlyphDoctor(copyGlyphs: false);
+        var lines = report.Lines.ToList();
+        int python = lines.FindIndex(line => line.Copy == longPath);
+        int nodeRow = lines.FindIndex(line => line.Copy == node);
+        int pathColumn = ShellText.ReportMargin.Length + 2 + "powershell".Length + 2;
+        string indent = new(' ', pathColumn);
+
+        Assert.Equal(indent + "└ " + ShellText.DoctorViaReadFolder, lines[python + 1].Plain);
+        Assert.False(lines[python].Warning);
+        Assert.False(lines[python + 1].Warning);
+        Assert.Equal(indent + "└ " + ShellText.DoctorNeedsAdmin, lines[nodeRow + 1].Plain);
+        Assert.Equal(indent + "  " + command, lines[nodeRow + 2].Plain);
+        Assert.True(lines[nodeRow].Warning && lines[nodeRow + 1].Warning && lines[nodeRow + 2].Warning);
+        int powershell = lines.FindIndex(line => line.Copy == Path.Combine(SystemFolder, "powershell.exe"));
+        Assert.Equal(python, powershell + 1);   // no note: the next tool's row follows
+        int folder = lines.FindLastIndex(line => line.Copy == Path.Combine(_base, "work"));   // the folder row, after the status block's grant
+        Assert.Equal(indent + "└ " + ShellText.DoctorFolderOk, lines[folder + 1].Plain);
+        Assert.Equal(indent, Spectre.Console.Markup.Remove(lines[folder + 1].MarkupAt(200))[..pathColumn]);
+    }
+
+    /// <summary>A refused working folder: its path still copies, its reason the warning note under it.</summary>
+    [Fact]
+    public void Doctor_Build_ARefusedFolder_CopiesItsPath_TheReasonAWarningNote()
+    {
+        var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", _base, true, true, IsolationNetwork.None,
+            ShellIsolationStatus.None, null, "too broad", null, [], null, null), copyGlyphs: true);
+        var lines = report.Lines.ToList();
+        int folder = lines.FindIndex(line => line.Copy == _base);
+
+        Assert.True(lines[folder].Warning);
+        Assert.EndsWith("└ too broad", lines[folder + 1].Plain, StringComparison.Ordinal);
+        Assert.True(lines[folder + 1].Warning);
+        Assert.Null(lines[folder + 1].Copy);
+    }
+
+    /// <summary>
+    /// The path column follows the width: every tool row's ⧉ in one column and every status row's in another, no line wider than the width less
+    /// one, no path cut at 200, the long one cut at 100 and 60 with its ⧉ still drawn; the fix's line ends with ⧉.
+    /// </summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(100)]
+    [InlineData(60)]
+    public void Doctor_Build_TheGlyphsLineUp_AtEveryWidth(int width)
+    {
+        var (report, longPath, _, command) = GlyphDoctor(copyGlyphs: true);
+        int blank = report.Lines.ToList().FindIndex(line => line.IsBlank);   // the status block's end
+        var statusRows = report.Lines.Take(blank).Where(line => line.Copy is not null).ToList();
+        var pathRows = report.Lines.Skip(blank).Where(line => line.Copy is not null && line.Copy != command).ToList();
+
+        Assert.All(report.Lines, line => Assert.True(NeonSidekick.UI.TextCells.Width(Drawn(line, width)) <= width - 1, Drawn(line, width)));
+        Assert.Equal(4, statusRows.Count);
+        Assert.Single(statusRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
+        Assert.Single(pathRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
+        Assert.All(statusRows.Concat(pathRows), line => Assert.True(GlyphColumn(Drawn(line, width)) > 0));
+        string python = Drawn(pathRows.Single(line => line.Copy == longPath), width);
+        Assert.Equal(width >= 200, python.Contains(longPath, StringComparison.Ordinal));
+        Assert.EndsWith(NeonSidekick.UI.CodeFoldText.CopyTail, Drawn(report.Lines.Single(line => line.Copy == command), width).TrimEnd(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Without the pane (headless, the page) no ⧉ anywhere; the plain forms never carry one, and keep their 48-cell cut (the isolation page's
+    /// footer and headless read them), while the copy is the full path.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_WithoutGlyphs_DrawsNone_AndThePlainFormsKeepTheirCut()
+    {
+        var (bare, longPath, _, _) = GlyphDoctor(copyGlyphs: false);
+        var (glyphs, _, _, _) = GlyphDoctor(copyGlyphs: true);
+
+        Assert.All(bare.Lines, line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(line, 200)));
+        Assert.All(glyphs.Lines, line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, line.Plain));
+        Assert.Equal(bare.Lines.Select(line => line.Plain), glyphs.Lines.Select(line => line.Plain));
+        var python = bare.Lines.Single(line => line.Copy == longPath);
+        Assert.EndsWith(ShellText.ShortPath(longPath, ShellDoctor.PathCells), python.Plain, StringComparison.Ordinal);
+        Assert.Contains(longPath, Drawn(python, 300), StringComparison.Ordinal);   // drawn whole where it fits
+    }
+
+    /// <summary>The isolation page's footer reads the same plain status lines as before the copy glyphs: the container's 48-cell cut kept.</summary>
+    [Fact]
+    public void StatusLines_PlainForms_AreTheSame_WithOrWithoutGlyphs()
+    {
+        var bare = ShellDoctor.StatusLines(Status(pending: true), "1 MB", isolationOn: false);
+        var glyphs = ShellDoctor.StatusLines(Status(pending: true), "1 MB", isolationOn: false, copyGlyphs: true);
+
+        Assert.Equal(bare.Select(line => line.Plain), glyphs.Select(line => line.Plain));
+        Assert.Equal(bare.Select(line => line.Warning), glyphs.Select(line => line.Warning));
+        Assert.Contains("1 MB", Drawn(glyphs[0], 120), StringComparison.Ordinal);
+        Assert.Contains(ShellText.GrantPending, Drawn(glyphs[2], 120), StringComparison.Ordinal);
+    }
+
     // ── the environment ──
 
     [Fact]

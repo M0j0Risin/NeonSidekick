@@ -3060,7 +3060,7 @@ public sealed class AppSettingsData
     /// the user allowed for good on the approval pane (2026-09-21, <c>Allow … always</c>): lower case,
     /// sorted ordinal, no duplicates, the <see cref="ToolsDisabled"/> shape. A command every one of whose
     /// prefixes is here runs without asking under <c>Shell command policy</c> = <c>ask</c>; the session's own
-    /// allows live in the process, not here. Read at each judgement; the Shell tab's list row removes one.
+    /// allows live in the process, not here. Read at each judgement; the Shell tab's list adds, removes or clears them.
     /// No variable.
     /// </summary>
     public List<string> ShellCommandAllowed { get; set; } = [];
@@ -3109,7 +3109,7 @@ public sealed class AppSettingsData
     /// (<see cref="Shell.ForbiddenStrings.Add"/>). Empty by default until 2026-10-08, when <see cref="Shell.ForbiddenStrings.Defaults"/>
     /// became a fresh profile's list (the user's call: disk wipes, power, security switched off, persistence, credentials, piped
     /// installers, force-push, per system); a saved list stands, so a profile from before keeps its empty one until the user adds
-    /// to it. The Shell tab's row and the police page's strings button (S) edit it. Read at each call. No variable.
+    /// to it. The Shell tab's row edits it. Read at each call. No variable.
     /// </summary>
     public List<string> ShellPoliceForbiddenStrings { get; set; } = Shell.ForbiddenStrings.Defaults;
 

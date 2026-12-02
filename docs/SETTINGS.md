@@ -547,7 +547,7 @@ The tools most profiles use, and the pane's own options.
 | Setting | What it does | Default |
 |---|---|---|
 | Shell command policy | How the model may run shell commands: `off` (no shell tools), `ask` (anything not on the allowed list asks first) or `yolo` (runs unasked; the shell police still checks). See [Shell guards](#shell-guards). | `off` |
-| Shell allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
+| Shell allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* or the list's add row adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
 | Shell police | Refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). Turning it off asks first, and stops the forbidden strings, the watch and database rules too. | on |
 | Shell police forbidden strings | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Shell police watch | Windows only ([Mac](MAC.md#shell-isolation)). Also reads the programs a command starts and stops it when one breaks the police's rules; a tripwire that may miss. Needs *Shell police*. | off |

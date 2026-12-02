@@ -2,6 +2,7 @@ using System.Net;
 using NeonSidekick.Diagnostics;
 using System.Net.Sockets;
 using NeonSidekick.UI;
+using Spectre.Console;
 
 namespace NeonSidekick.Shell;
 
@@ -103,8 +104,12 @@ public static class ShellDoctor
     /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the grants with their access and
     /// state, the purge hint while isolation is off and a container is left, and the live holders; one line when there is no container yet. On a
     /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
+    /// Since 2026-12-01 (plan purrfect-sleeping-plum item #5) the container, its folder and each grant copy their full value
+    /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ after each when
+    /// <paramref name="copyGlyphs"/> (the screen's pane, where a click can land); the plain form keeps its <see cref="PathCells"/> cut, which the
+    /// page's footer and headless read.
     /// </summary>
-    public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn)
+    public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn, bool copyGlyphs = false)
     {
         var lines = new List<ShellReportLine>();
         if (status is null)
@@ -123,10 +128,34 @@ public static class ShellDoctor
         int pathCells = new[] { TextCells.Width(name), status.ContainerFolder is { } f ? TextCells.Width(ShellText.ShortPath(f, PathCells)) : 0 }
             .Concat(grantPaths.Select(TextCells.Width)).Max();
         pathCells = Math.Min(pathCells, PathCells);
-        lines.Add(ShellText.FactLine(ShellText.ContainerLabel, StatusCells, [ShellText.ShortPath(name, pathCells), size ?? ShellText.Measuring], [pathCells], dimLast: size is null));
+
+        // The markup's path column (2026-12-01): the longest full value, as wide as the window leaves after the label, the ⧉ and the widest
+        // value after it (the size, a grant's access and state).
+        int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead }.Max(TextCells.Width);
+        int lead = TextCells.Width(ShellText.ReportMargin) + StatusCells;
+        int longest = new[] { TextCells.Width(name), status.ContainerFolder is { } full ? TextCells.Width(full) : 0 }
+            .Concat(status.Grants.Select(grant => TextCells.Width(grant.Folder))).Max();
+        int after = new[] { TextCells.Width(size ?? ShellText.Measuring) }
+            .Concat(status.Grants.Select(grant => accessCells + 2 + TextCells.Width(grant.Pending ? ShellText.GrantPending : ShellText.GrantOk)))
+            .Max() + 2;
+        int trailing = ShellText.CopyTailCells(copyGlyphs) + after;
+        int CellsAt(int width) => ShellText.DoctorPathCells(width, lead, longest, trailing);
+        string LeadOf(string label) => ShellText.ReportMargin + Markup.Escape(TextCells.Cell(label, StatusCells));
+
+        var container = ShellText.FactLine(ShellText.ContainerLabel, StatusCells, [ShellText.ShortPath(name, pathCells), size ?? ShellText.Measuring], [pathCells], dimLast: size is null);
+        lines.Add(container with
+        {
+            MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.ContainerLabel), name, dimPath: false, copies: true, CellsAt, copyGlyphs,
+                size is null ? Theme.StyleMarkup(Theme.DimText, ShellText.Measuring) : Markup.Escape(size)),
+            Copy = name,
+        });
         if (status.ContainerFolder is { } folder)
         {
-            lines.Add(ShellText.FactLine(ShellText.FolderLabel, StatusCells, [ShellText.ShortPath(folder, PathCells)], []));
+            lines.Add(ShellText.FactLine(ShellText.FolderLabel, StatusCells, [ShellText.ShortPath(folder, PathCells)], []) with
+            {
+                MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.FolderLabel), folder, dimPath: false, copies: true, CellsAt, copyGlyphs),
+                Copy = folder,
+            });
         }
 
         if (status.Grants.Count == 0)
@@ -135,13 +164,18 @@ public static class ShellDoctor
         }
         else
         {
-            int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead }.Max(TextCells.Width);
             for (int i = 0; i < status.Grants.Count; i++)
             {
                 var grant = status.Grants[i];
-                lines.Add(ShellText.FactLine(i == 0 ? ShellText.GrantedLabel : "", StatusCells,
-                    [grantPaths[i], grant.Modify ? ShellText.GrantWrite : ShellText.GrantRead, grant.Pending ? ShellText.GrantPending : ShellText.GrantOk],
-                    [pathCells, accessCells], dimLast: !grant.Pending, warning: grant.Pending));
+                string access = grant.Modify ? ShellText.GrantWrite : ShellText.GrantRead;
+                string state = grant.Pending ? ShellText.GrantPending : ShellText.GrantOk;
+                string label = i == 0 ? ShellText.GrantedLabel : "";
+                lines.Add(ShellText.FactLine(label, StatusCells, [grantPaths[i], access, state], [pathCells, accessCells], dimLast: !grant.Pending, warning: grant.Pending) with
+                {
+                    MarkupAt = ShellText.DoctorPathMarkup(LeadOf(label), grant.Folder, dimPath: false, copies: true, CellsAt, copyGlyphs,
+                        Markup.Escape(TextCells.Cell(access, accessCells)) + "  " + Theme.StyleMarkup(grant.Pending ? Theme.WarnText : Theme.DimText, state)),
+                    Copy = grant.Folder,
+                });
             }
         }
 
@@ -159,11 +193,17 @@ public static class ShellDoctor
         return lines;
     }
 
-    /// <summary>The report for <paramref name="facts"/>: the status block, a blank line, the folder, the tools, the probes.</summary>
-    public static ShellReport Build(ShellDoctorFacts facts)
+    /// <summary>
+    /// The report for <paramref name="facts"/>: the status block, a blank line, the folder, the tools, the probes. Since 2026-12-01 (plan
+    /// purrfect-sleeping-plum item #5, the user's asks) the folder and each tool found show their full path in a column that follows the width,
+    /// with a dim ⧉ when <paramref name="copyGlyphs"/> (the screen's pane; never headless or the page), and copy it
+    /// (<see cref="ShellReportLine.Copy"/>); a row's note goes on its own line under it (<see cref="ShellText.DoctorNoteLine"/>), a fix's command
+    /// under that (<see cref="ShellText.DoctorCommandLine"/>, which copies the command). The plain rows keep the <see cref="PathCells"/> cut.
+    /// </summary>
+    public static ShellReport Build(ShellDoctorFacts facts, bool copyGlyphs = false)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        var lines = new List<ShellReportLine>(StatusLines(facts.Windows ? facts.Status ?? ShellIsolationStatus.None : null, facts.Size, facts.IsolationOn))
+        var lines = new List<ShellReportLine>(StatusLines(facts.Windows ? facts.Status ?? ShellIsolationStatus.None : null, facts.Size, facts.IsolationOn, copyGlyphs))
         {
             ShellReportLine.Blank,
         };
@@ -171,34 +211,45 @@ public static class ShellDoctor
         var labels = new[] { ShellText.CheckFolderLabel, ShellText.WriteLabel, ShellText.LoopbackLabel, ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
-        int pathCells = Math.Min(PathCells, facts.Tools.Select(tool => TextCells.Width(tool.Path ?? ShellText.DoctorNotFound)).DefaultIfEmpty(0).Max());
 
-        if (facts.Unavailable is { } why)
+        // The path column (2026-12-01): after the margin, the mark, the label and two blanks; the longest full path, as wide as the window leaves.
+        int pathColumn = TextCells.Width(ShellText.ReportMargin) + 2 + labelCells + 2;
+        int longest = facts.Tools.Select(tool => TextCells.Width(tool.Path ?? ShellText.DoctorNotFound)).Append(TextCells.Width(facts.WorkingFolder)).Max();
+        int trailing = ShellText.CopyTailCells(copyGlyphs);
+        int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
+
+        void PathRow(ShellMark mark, string label, string path, string? copy)
         {
-            lines.Add(ShellText.CheckLine(ShellMark.Bad, ShellText.CheckFolderLabel, labelCells, ShellText.CheckIsolationUnavailable(why)));
+            string glyph = ShellText.MarkGlyph(mark);
+            string padded = TextCells.Cell(label, labelCells);
+            string lead = ShellText.ReportMargin + Theme.StyleMarkup(ShellText.MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  ";
+            string plain = (ShellText.ReportMargin + glyph + " " + padded + "  " + ShellText.ShortPath(path, PathCells)).TrimEnd();
+            lines.Add(new ShellReportLine(ShellText.DoctorPathMarkup(lead, path, dimPath: copy is null, copies: copy is not null, CellsAt, copyGlyphs),
+                plain, mark == ShellMark.Bad, copy));
         }
-        else if (facts.FolderReason is { } reason)
-        {
-            lines.Add(ShellText.CheckLine(ShellMark.Bad, ShellText.CheckFolderLabel, labelCells, reason));
-        }
-        else
-        {
-            lines.Add(ShellText.CheckLine(ShellMark.Good, ShellText.CheckFolderLabel, labelCells, ShellText.DoctorFolderOk));
-        }
+
+        string? folderTrouble = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why) : facts.FolderReason;
+        PathRow(folderTrouble is null ? ShellMark.Good : ShellMark.Bad, ShellText.CheckFolderLabel, facts.WorkingFolder, facts.WorkingFolder);
+        lines.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble ?? ShellText.DoctorFolderOk, warning: folderTrouble is not null));
 
         foreach (var tool in facts.Tools)
         {
             if (tool.Path is not { } path)
             {
-                lines.Add(ShellText.ToolLine(ShellMark.Skip, tool.Label, labelCells, ShellText.DoctorNotFound, pathCells, ""));
+                PathRow(ShellMark.Skip, tool.Label, ShellText.DoctorNotFound, copy: null);
                 continue;
             }
 
             var verdict = tool.Verdict ?? new ShellProgramVerdict(ShellMark.Good, "");
-            lines.Add(ShellText.ToolLine(verdict.Mark, tool.Label, labelCells, path, pathCells, verdict.Note));
+            PathRow(verdict.Mark, tool.Label, path, path);
+            if (verdict.Note.Length > 0)
+            {
+                lines.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad));
+            }
+
             if (verdict.Under is { } under)
             {
-                lines.Add(ShellText.UnderLine(labelCells, under, warning: true));
+                lines.Add(ShellText.DoctorCommandLine(pathColumn, under, copyGlyphs));
             }
         }
 

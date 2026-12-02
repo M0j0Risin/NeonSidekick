@@ -150,7 +150,7 @@ internal sealed partial class ChatScreen
             _transcript.Heading(report.HeadingAt, report.HeadingPlain);
             foreach (var line in report.Lines)
             {
-                _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain);
+                _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain, line.Copy);
             }
         }
     }
@@ -232,7 +232,7 @@ internal sealed partial class ChatScreen
 
     /// <summary><c>/shell doctor</c>'s report (<see cref="ShellReports.DoctorAsync"/>), its waits under the spinner.</summary>
     private Task<ShellReport> ShellDoctorAsync(CancellationToken cancellationToken) =>
-        ShellReports.DoctorAsync(ShellInputs(), new TranscriptSpinner(_transcript), cancellationToken);
+        ShellReports.DoctorAsync(ShellInputs() with { CopyGlyphs = _pane.Enabled }, new TranscriptSpinner(_transcript), cancellationToken);
 
     /// <summary><c>/shell check</c>'s report (<see cref="ShellReports.Check"/>); null, with the error said, when the line or the shell is wrong.</summary>
     private ShellReport? ShellCheckReport(string rest, INoticeSink sink)

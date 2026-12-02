@@ -38,7 +38,7 @@ public class ConsistencyPassTests
     [
         MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, RewindText.Keys,
         SettingsMenu.SwitchKeys, SettingsMenu.ToggleKeys, SettingsMenu.DefaultToggleKeys, SettingsMenu.ToolbarToggleKeys, SettingsMenu.PerfBarToggleKeys,
-        SettingsMenu.AllowedCommandsKeys, SettingsMenu.AllowedCommandsEmptyKeys, SettingsMenu.PoliceToggleKeys, SettingsMenu.OfferedToggleKeys,
+        SettingsMenu.AllowedCommandsKeys, SettingsMenu.AllowedCommandsPaneKeys, SettingsMenu.AllowedCommandsEmptyKeys, SettingsMenu.OfferedToggleKeys,
         SettingsMenu.WebToggleKeys, SettingsMenu.WebToggleOpenKeys, SettingsMenu.CameraToggleKeys, SettingsMenu.ChangedKeys, SettingsMenu.ProfileKeys,
         SettingsMenu.ThemeKeepKeys, SettingsMenu.ThemePlainKeepKeys, SettingsMenu.ThemePickKeys, EmbeddedModelFilter.Keys, EmbeddedModelFilter.CatalogKeys,
         CameraText.AllowHint, CameraMenu.AllowHintWithView, YouTubeText.SavedKeys, YouTubeText.PickKeys, YouTubeText.PlaylistPickKeys, MenuPane.EmptyKeys,   // the pickers' 2026-11-08
@@ -116,6 +116,7 @@ public class ConsistencyPassTests
         InfoPane.ButtonsHint(Buttons(EventLogMenu.CopyAction, EventLogMenu.AskAction), tabs: true, cells: InfoPane.HintCells),
         MenuFilter.Hint(SkillsMenu.LoadedKeys, "x"),
         MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "x", letteredButtons: true),
+        MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true),   // the allowed list on the pane, no filter yet (2026-12-01)
         // The address under the pointer (2026-11-01): a 300-character URL and a deep path, each cut to fit.
         LinkText.HoverHint("https://example.com/" + new string('a', 300), null, outside: false, LinkText.HintWidth)!,
         LinkText.HoverHint(LinkText.PathLink(@"C:\w\" + string.Join(@"\", Enumerable.Repeat("folder", 30)) + @"\Foo.cs"), string.Join(@"\", Enumerable.Repeat("folder", 30)) + @"\Foo.cs", outside: false, LinkText.HintWidth)!,
@@ -152,8 +153,8 @@ public class ConsistencyPassTests
         Assert.Equal("Enter = play · d = remove · c = clear all · Shift+↑↓ = move · " + MenuFilter.TypeOrShiftAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
         Assert.Equal("Enter = play · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));   // the move keys go too (2026-10-13)
         Assert.Equal("Enter = open · " + MenuFilter.FilteringKeys, MenuFilter.Hint(Viewer.BrowserLinkText.PaneKeys, "n"));
-        Assert.Equal("Enter = remove · o / a / y = policy · type / Shift+letter = filter · Esc = back", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "", letteredButtons: true));
-        Assert.Equal("Enter = remove · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsKeys, "git"));
+        Assert.Equal("Enter = add or remove · c = clear all · type / Shift+letter = filter · Esc = back", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true));
+        Assert.Equal("Enter = add or remove · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "git"));
         Assert.Equal("Enter = choose · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc("Enter = choose · d / h / c = browser mode · Esc = keep", "x"));
         Assert.Equal(MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc("r = refresh · Esc = close", "x"));
 

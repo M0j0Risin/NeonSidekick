@@ -291,7 +291,7 @@ internal sealed partial class ChatScreen
     /// like double-clicking" there) a bar's open space is <c>/settings</c> too, as its double-click is: the toolbar's blanks and dividers,
     /// anywhere on the performance bar and the home bar's blanks (<see cref="ScreenPane.ToolbarZone.Row"/>), and the hint row's
     /// (<see cref="ScreenPane.HintZone.Row"/>: its text and blanks, never a glyph, the name, the path, the timers, the tally or the
-    /// scroll's row) — a right-click anywhere else still pastes. Under an open pane the bars are off their hit tests, so the click is read
+    /// scroll's row) — a right-click anywhere else is the line's: a paste on the input row, a code block's copy in the transcript (2026-12-01). Under an open pane the bars are off their hit tests, so the click is read
     /// as the off-pane pair's (<see cref="ScreenPane.OffPaneHitAt"/>), and the line closes the pane it names or switches to another, as
     /// that pair does.
     /// </summary>

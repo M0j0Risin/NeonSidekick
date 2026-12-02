@@ -2976,9 +2976,12 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>
     /// The allowed-commands list's title (later still on 2026-09-21): the Core crumb over the row's name, as Enter on the Shell tab's row opens it
     /// (2026-12-01: the toolbar's lock and <c>/shell</c> land on the policy's row; the plain Tools crumb when /cmdlist, then /tools shell allowed,
-    /// opened it straight); the policy buttons after it since 2026-10-02.
+    /// opened it straight); the policy buttons after it from 2026-10-02, clear all since 2026-12-01 (shown while the list holds anything).
     /// </summary>
-    private string AllowedCommandsTitle => ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.FieldName(SettingsField.ShellCommandAllowed) + " │ " + ToolsMenuTests.PolicyStrip + " ";   // one cycling button from later on 2026-10-13; the three again since 2026-11-21
+    private string AllowedCommandsTitle => AllowedCommandsEmptyTitle + " │ " + ToolsMenuTests.AllowedStrip + " ";
+
+    /// <summary>The allowed-commands list's title while it is empty (2026-12-01): the crumb alone, no clear all.</summary>
+    private string AllowedCommandsEmptyTitle => ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.FieldName(SettingsField.ShellCommandAllowed);
     /// <summary>The Memory mode row's saved notice for <paramref name="mode"/> (2026-10-04).</summary>
     private string Saved(string mode) => SettingsMenu.SavedNotice(SettingsField.MemoryMode, new AppSettingsData { MemoryMode = mode }, _settings.ProfileDirectory);
 
@@ -2989,7 +2992,7 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>The Shell tab's police row under the cursor, as a landing on it draws it (2026-12-01).</summary>
     private static string PoliceRowLanded(string value) => "\n▸ Shell police                    " + value + "\n";
 
-    private static readonly string PoliceTitle = ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.FieldName(SettingsField.ShellPolice) + " │ " + SettingsMenu.PoliceStringsTitle(0) + " ";   // /police, the officer (2026-09-22); the strings button since 2026-10-03, its count since 2026-10-04; the Core crumb since 2026-12-01 (Enter on the row: /shell police and the officer land there)
+    private static readonly string PoliceTitle = ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.FieldName(SettingsField.ShellPolice);   // /police, the officer (2026-09-22); the strings button from 2026-10-03 until 2026-12-01 (a plain on/off since); the Core crumb since 2026-12-01 (Enter on the row: /shell police and the officer land there)
 
     /// <summary>
     /// The rows of the pane drawn last (its title row, ending with the × glyph, to the rule under
@@ -10746,8 +10749,9 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("\n" + Titled(AllowedCommandsTitle) + "\n \n▸ dotnet build\n  git push\n", output);
-        Assert.Contains("\n" + Titled(AllowedCommandsTitle) + "\n \n▸ git push\n", output);
+        // The add row and its rule between the title and the ▸ (2026-12-01).
+        Assert.Matches(Regex.Escape("\n" + Titled(AllowedCommandsTitle) + "\n \n") + ToolsMenuTests.AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), output);
+        Assert.Matches(Regex.Escape("\n" + Titled(AllowedCommandsTitle) + "\n \n") + ToolsMenuTests.AddRowAndRule + Regex.Escape("▸ git push\n"), output);
         Assert.Contains("  · " + SettingsMenu.PrefixRemovedNotice("dotnet build") + "\n", output);
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);   // the landing starts no edit

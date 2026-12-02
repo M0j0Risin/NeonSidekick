@@ -2127,7 +2127,7 @@ internal sealed partial class ChatScreen
     public const string CmdAskToolGlyph = "🔒";
 
     /// <summary>
-    /// The policy slot under <c>Shell command policy</c> <c>off</c> (2026-12-01, the user's pick: <see cref="SettingsMenu.PolicyOffButton"/>'s glyph in
+    /// The policy slot under <c>Shell command policy</c> <c>off</c> (2026-12-01, the user's pick: the allowed list's old 🚫 off button's glyph in
     /// place of the dark lock, drawn bright, so the slot tells off, ask and yolo apart). Pinned.
     /// </summary>
     public const string CmdOffToolGlyph = "🚫";
@@ -3867,7 +3867,8 @@ internal sealed partial class ChatScreen
     /// pane under the reply, as the typed command's — while the path is inert there (<c>/cwd</c>
     /// is refused mid-turn, and a click deserves no refusal notice); the strip's glyphs stay inert here (the brain's cancel, 2026-09-24,
     /// moved with it to the lower rule on 2026-11-25, <see cref="LowerRuleClick"/>).
-    /// Any other click ends a pair. Every watcher passes it (a reply, a
+    /// A right-click on a closed code block in the transcript copies it, and one on a <c>/shell doctor</c> row its path or command
+    /// (2026-12-01, the user's ask), as at idle. Any other click ends a pair. Every watcher passes it (a reply, a
     /// compact, a recording): a word answered without a line hook is dropped.
     /// </summary>
     private string? HintClickLine(InputEvent.Click click)
@@ -3888,11 +3889,11 @@ internal sealed partial class ChatScreen
                 return null;
             }
 
-            if (_pane.TryHitCodeCopy(click.X, click.Y, out string code))
+            if (_pane.TryHitCopyGlyph(click.X, click.Y, out string code, out bool codeRow))
             {
                 // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: copied under the reply as at idle.
                 _queuedClicks.Reset();
-                CopyCodeBlock(code);
+                CopyCodeBlock(code, codeRow);
                 return null;
             }
 
@@ -4048,6 +4049,15 @@ internal sealed partial class ChatScreen
                 return _queuedClicks.Second(2) ? SlashCommands.UsageWord : null;
             }
 
+        }
+
+        if (click.Button == MouseButton.Right && _pane.TryHitRightClickCopy(click.X, click.Y, out string copied, out bool copiedRow))
+        {
+            // A right-click anywhere on an earlier closed code block, or a /shell doctor row (2026-12-01, the user's ask): copied under the
+            // reply as at idle. It ends a pair, as every other click does.
+            _queuedClicks.Reset();
+            CopyCodeBlock(copied, copiedRow);
+            return null;
         }
 
         _queuedClicks.Reset();
@@ -12753,13 +12763,15 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A click on a code block's ⧉ (2026-11-01, copy a code block; both click paths, any thread): the block's source to the clipboard
     /// with its line endings, the hint row's flash; a failure through the flow sink (never the transcript: the click may come mid-reply).
+    /// Since 2026-12-01 a right-click anywhere on a block too, and a <c>/shell doctor</c> row's copy (<paramref name="isRow"/>): its flash
+    /// names the text, cut in the middle to the hint row (<see cref="InputLine.CopiedTextFlash"/>), a code block's its length.
     /// </summary>
-    private void CopyCodeBlock(string text)
+    private void CopyCodeBlock(string text, bool isRow)
     {
         string converted = CopyText.ForClipboard(text, out int dropped);   // 2026-11-02, reviews P3-1 and P12-4
         if (_copy(converted))
         {
-            _pane.Flash(CopyText.WithHidden(InputLine.CopiedFlash(converted.Length), dropped));
+            _pane.Flash(isRow ? InputLine.CopiedTextFlash(text, _pane.HintRoom) : CopyText.WithHidden(InputLine.CopiedFlash(converted.Length), dropped));
         }
         else
         {

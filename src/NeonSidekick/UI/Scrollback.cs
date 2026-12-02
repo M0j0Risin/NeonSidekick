@@ -119,6 +119,19 @@ public sealed class Scrollback
         public string? CopyText;
 
         /// <summary>
+        /// The label line of the code block this row belongs to (2026-12-01, a right-click anywhere on a block copies it): a body row, or a
+        /// wrapped label's earlier row, under <c>Code collapse count</c> 0. Null on every other line; a group's members find theirs through
+        /// <see cref="Group"/>. The reference holds the text, so a body row whose label was trimmed off the front still copies.
+        /// </summary>
+        public Line? CodeLabel;
+
+        /// <summary>
+        /// What a right-click on this line, or its own ⧉, copies when it is no code block (2026-12-01, <c>/shell doctor</c>'s rows: a full
+        /// path, or an icacls line's command). Kept apart from <see cref="CopyText"/>, which <c>/copy code</c> numbers. Null on most lines.
+        /// </summary>
+        public string? RowCopy;
+
+        /// <summary>
         /// The line starts a message (2026-11-01, message jumps): a sent line, or a reply's first committed row — set by the first line of
         /// a write made with <see cref="StartsMessage"/> that takes visible text, or by a run's or a block's summary opened with it.
         /// </summary>
@@ -452,11 +465,87 @@ public sealed class Scrollback
     public bool AnyLinks => _linkedLines > 0;
 
     /// <summary>
-    /// The source of the code block whose label shows on store row <paramref name="row"/> (2026-11-01, copy a code block): the line's
-    /// <see cref="Line.CopyText"/>, found by walking the lines as <see cref="GroupAtRow"/> does; null off one. The glyph under the click is
-    /// the pane's to find.
+    /// What a ⧉ on store row <paramref name="row"/> copies (2026-11-01, copy a code block): the line's <see cref="Line.CopyText"/> (a code
+    /// block's label), else since 2026-12-01 its <see cref="Line.RowCopy"/> (a <c>/shell doctor</c> row), <paramref name="isRow"/> saying
+    /// which; null off both, so a ⧉ in a model's own text copies nothing. Found by walking the lines as <see cref="GroupAtRow"/> does. The
+    /// glyph under the click is the pane's to find.
     /// </summary>
-    public string? CopyTextAt(int row) => LineAtRow(row)?.CopyText;
+    public string? GlyphCopyAt(int row, out bool isRow)
+    {
+        var line = LineAtRow(row);
+        isRow = line?.CopyText is null && line?.RowCopy is not null;
+        return line?.CopyText ?? line?.RowCopy;
+    }
+
+    /// <summary>
+    /// What a right-click on store row <paramref name="row"/> copies (2026-12-01, the user's ask): a code block's source when the row is any
+    /// part of one — its label (<see cref="Line.CopyText"/>), a member of its code group (the group's summary's text, folded or not) or a
+    /// body row or wrapped label row (<see cref="Line.CodeLabel"/>'s text) — else the line's <see cref="Line.RowCopy"/>, with
+    /// <paramref name="isRow"/> set. Null anywhere else. A block whose label carries no text (still streaming, empty, or a ⧉ that didn't
+    /// fit) copies nothing here either, so the two ways to copy never disagree.
+    /// </summary>
+    public string? RightClickCopyAt(int row, out bool isRow)
+    {
+        isRow = false;
+        if (LineAtRow(row) is not { } line)
+        {
+            return null;
+        }
+
+        if ((line.CopyText ?? (line.Group is { Code: true } group ? group.Summary.CopyText : null) ?? line.CodeLabel?.CopyText) is { } code)
+        {
+            return code;
+        }
+
+        isRow = line.RowCopy is not null;
+        return line.RowCopy;
+    }
+
+    // The label marked last by SetLastLineCopyText (2026-12-01): the line MarkLastLineCodeBody links body rows to. The pane calls that only for
+    // rows inside the label's own block, so the store sets no end rule of its own; Clear drops it.
+    private Line? _lastCodeLabel;
+
+    /// <summary>
+    /// The last closed line marked as a body row of the code block last labelled (<see cref="SetLastLineCopyText"/>; 2026-12-01, a right-click
+    /// anywhere on a block copies it). Called by the pane for each row it commits inside the label's block, under <c>Code collapse count</c> 0.
+    /// Nothing after <see cref="Clear"/>.
+    /// </summary>
+    public void MarkLastLineCodeBody()
+    {
+        if (_lastCodeLabel is null)
+        {
+            return;
+        }
+
+        for (int i = _lines.Count - 1; i >= 0; i--)
+        {
+            if (_lines[i].Closed)
+            {
+                if (!ReferenceEquals(_lines[i], _lastCodeLabel))
+                {
+                    _lines[i].CodeLabel = _lastCodeLabel;
+                }
+
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The last closed line marked with <paramref name="copy"/>, what a right-click or its ⧉ copies (2026-12-01, <c>/shell doctor</c>'s rows),
+    /// shaped as <see cref="SetLastLineCopyText"/>: the store may have opened another line since.
+    /// </summary>
+    public void SetLastLineRowCopy(string copy)
+    {
+        for (int i = _lines.Count - 1; i >= 0; i--)
+        {
+            if (_lines[i].Closed)
+            {
+                _lines[i].RowCopy = copy;
+                return;
+            }
+        }
+    }
 
     // The first line of the last reply drawn, counted as _frontDropped counts (2026-11-02, review P1-2): a trim or a clear moves past it alone.
     private int _copyFloor;
@@ -491,14 +580,28 @@ public sealed class Scrollback
     /// <summary>
     /// The last closed line marked as a code block's label holding <paramref name="text"/> (2026-11-01: <c>Code collapse count</c> 0, the
     /// label written as a plain row). The store may have opened another line since, so the last closed one, never <c>_lines[^1]</c>.
+    /// Since 2026-12-01 (a right-click anywhere on a block copies it) the line is remembered for <see cref="MarkLastLineCodeBody"/>, and a
+    /// label that wrapped (<paramref name="labelRows"/> above one: its ⧉ and text sit on its last row) links its earlier rows, the closed lines
+    /// written just before it, through <see cref="Line.CodeLabel"/>.
     /// </summary>
-    public void SetLastLineCopyText(string text)
+    public void SetLastLineCopyText(string text, int labelRows = 1)
     {
         for (int i = _lines.Count - 1; i >= 0; i--)
         {
             if (_lines[i].Closed)
             {
-                _lines[i].CopyText = text;
+                var label = _lines[i];
+                label.CopyText = text;
+                _lastCodeLabel = label;
+                for (int j = i - 1, left = labelRows - 1; j >= 0 && left > 0; j--)
+                {
+                    if (_lines[j].Closed)
+                    {
+                        _lines[j].CodeLabel = label;
+                        left--;
+                    }
+                }
+
                 return;
             }
         }
@@ -1135,6 +1238,9 @@ public sealed class Scrollback
             Reflow = new Source(renderable),
             HasLink = lines.Any(line => line.HasLink),
             CopyText = lines.Select(line => line.CopyText).LastOrDefault(text => text is not null),
+            // A row's copy (2026-12-01) carried only when every part holds the same one; the doctor marks a line after its write is merged,
+            // so its parts hold none. A live reply's rows never merge (they come with no reflow source), so Line.CodeLabel needs no carry.
+            RowCopy = lines.Select(line => line.RowCopy).Distinct().ToList() is [{ } rowCopy] ? rowCopy : null,
             MessageStart = lines[0].MessageStart,
         };
         foreach (var line in _lines.GetRange(_lines.Count - count, count))
@@ -1285,6 +1391,7 @@ public sealed class Scrollback
         _open = null;
         _waiting = null;
         _pending = false;
+        _lastCodeLabel = null;
         StartsMessage = false;
         StartsTrimmed = 0;
         _shape++;

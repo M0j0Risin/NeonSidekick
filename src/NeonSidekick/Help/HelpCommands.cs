@@ -164,7 +164,7 @@ public static class HelpCommands
         new("/copy",
         [
             new("/copy [<n>|all] [--thinking]", "Copy the last reply, the last *n*, or the whole transcript (`all`) to the clipboard as Markdown. `--thinking`, before or after, includes the model's thinking, quoted under `💭 **Thinking**` where it happened."),
-            new("/copy code [<n>]", "Copy code block *n* of the last reply, or its last block, as written. The numbers follow the ⧉ glyphs on the blocks' labels, top to bottom (an empty block has none), and hidden characters are left out. The ⧉ copies its block with a click."),
+            new("/copy code [<n>]", "Copy code block *n* of the last reply, or its last block, as written. The numbers follow the ⧉ glyphs on the blocks' labels, top to bottom (an empty block has none), and hidden characters are left out. A click on the ⧉, or a right-click anywhere on the block, copies it."),
         ]),
         new("/cwd",
         [
@@ -542,7 +542,7 @@ public static class HelpCommands
         new("/shell",
         [
             new("/shell", "Open the tools pane on Core › Shell, at *Shell command policy*. Without the pane it lists the forms."),
-            new("/shell doctor", "Check isolation: the container, its size, grants and holders, then the working directory and each tool (the shell, cmd, git, dotnet, python, node, npm) judged as an isolated start judges them, with the fix for each. While *Shell isolation* is on it also probes the container: a write inside the working directory, a write outside and a local connection."),
+            new("/shell doctor", "Check isolation: the container, its size, grants and holders, then the working directory and each tool (the shell, cmd, git, dotnet, python, node, npm) judged as an isolated start judges them, with the fix for each. While *Shell isolation* is on it also probes the container: a write inside the working directory, a write outside and a local connection. The ⧉ on a row (or a right-click on it) copies its full path, or the fix's command."),
             new("/shell check [--shell <shell>] <command>", "A dry run of a shell line through the shell police, *Shell command policy* and *Shell isolation*, in the order a real command meets them, with the outcome: would run, would ask you, or refused. Nothing runs or is saved."),
             new("/shell env", "Show what a shell command's environment holds: the app's secret variables it never gets (names only), the ones the app sets, and while *Shell isolation* is on the folders isolation points them at."),
             new("/shell isolation [on|off]", "Turn *Shell isolation* on or off; turning it on says what it does to the working directory's permissions. Alone, it opens the tools pane on that row, where Enter shows its status. Under a reply it waits for the reply."),

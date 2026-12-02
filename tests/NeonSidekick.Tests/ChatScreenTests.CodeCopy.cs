@@ -21,7 +21,7 @@ public partial class ChatScreenTests
         {
             for (int x = 0; x < _console.Profile.Width; x++)
             {
-                if (pane.TryHitCodeCopy(x, y, out string text))
+                if (pane.TryHitCopyGlyph(x, y, out string text, out _))
                 {
                     return (x, y, text);
                 }
@@ -119,7 +119,7 @@ public partial class ChatScreenTests
         {
             for (int x = 0; x < _console.Profile.Width; x++)
             {
-                if (pane.TryHitCodeCopy(x, y, out string text))
+                if (pane.TryHitCopyGlyph(x, y, out string text, out _))
                 {
                     found.Add((x, y, text));
                     break;
@@ -260,5 +260,102 @@ public partial class ChatScreenTests
         Assert.Equal(2, _copied.Count);
         Assert.Equal("x\ny", _copied[0]);
         Assert.DoesNotContain('\r', _copied[1]);
+    }
+
+    // ── A right-click anywhere on a block (2026-12-01, plan purrfect-sleeping-plum item #1) ───────
+
+    /// <summary>The transcript rows (over the input row at 100) where a right-click copies a code block, top to bottom, with what each copies.</summary>
+    private List<(int Y, string Text)> RightClickCodeRows()
+    {
+        var pane = _running!.PaneForTests;
+        var found = new List<(int, string)>();
+        for (int y = 50; y <= 99; y++)
+        {
+            if (pane.TryHitRightClickCopy(2, y, out string text, out bool isRow) && !isRow)
+            {
+                found.Add((y, text));
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// At the idle line a right-click on a block's body row (not its label) copies the block and flashes, the draft untouched; a
+    /// right-click on the paragraph above copies nothing.
+    /// </summary>
+    [Fact]
+    public async Task RightClick_OnACodeBlocksBody_AtTheIdleLine_CopiesIt_AndFlashes_TheDraftKept_AParagraphCopiesNothing()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.CodeCollapseCount = 0; });
+        PaneOf40Rows();
+        _chat.EnqueueText("Here:\n\n```py\nx = 1\ny = 2\n```\n\nDone.");
+        _chat.EnqueueText("ok");
+        List<(int Y, string Text)> rows = [];
+        StepsWhenIdle(
+            Line("some code"),
+            input =>
+            {
+                rows = RightClickCodeRows();
+                input.Push(Keys.Char('a'), Keys.Char('b'));
+                input.PushClick(2, rows[0].Y - 2, MouseButton.Right);   // "Here:": nothing
+                input.PushClick(2, rows[^1].Y, MouseButton.Right);      // "y = 2"
+            },
+            input => input.Push(Keys.Enter),   // the draft is still there: sent
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(3, rows.Count);   // the label, x = 1, y = 2
+        Assert.All(rows, r => Assert.Equal("x = 1\ny = 2", r.Text));
+        Assert.Equal([ClipboardLines("x = 1\r\ny = 2")], _copied);
+        Assert.Contains(InputLine.CopiedFlash(ClipboardLines("x = 1\r\ny = 2").Length), output);
+        Assert.Equal("ab", _chat.Requests[1].Last(m => m.Role == ChatRole.User).Text);
+    }
+
+    /// <summary>Under a streaming reply a right-click on an earlier block's body row copies it (the watcher's hook).</summary>
+    [Fact]
+    public async Task RightClick_OnACodeBlocksBody_UnderAReply_CopiesIt()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.CodeCollapseCount = 0; });
+        PaneOf40Rows();
+        _chat.EnqueueText("```\nfirst\nsecond\n```");
+        _chat.EnqueueText("Second ", "answer.");
+        bool clicked = false;
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 1 && _chat.Requests.Count == 2 && RightClickCodeRows() is [_, _, var body, ..])
+            {
+                _scripted!.PushClick(2, body.Y, MouseButton.Right);
+                clicked = true;
+                for (int tries = 0; tries < 500 && _scripted.IsAvailable; tries++)
+                {
+                    await Task.Delay(10, CancellationToken.None);
+                }
+            }
+        };
+        StepsWhenIdle(Line("one"), Line("two"), Line("/exit"));
+
+        await RunAsync();
+
+        Assert.True(clicked);
+        Assert.Equal([ClipboardLines("first\r\nsecond")], _copied);
+    }
+
+    /// <summary>The cell right after a block's ⧉ copies on a left click too (a fallback font draws the glyph wider than its cell).</summary>
+    [Fact]
+    public async Task AClickJustAfterACodeBlocksGlyph_CopiesIt()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        PaneOf40Rows();
+        _chat.EnqueueText("```\nonly\n```");
+        StepsWhenIdle(
+            Line("some code"),
+            input => { var at = FindCopyGlyph()!.Value; input.PushClick(at.X + 1, at.Y); },
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(["only"], _copied);
     }
 }

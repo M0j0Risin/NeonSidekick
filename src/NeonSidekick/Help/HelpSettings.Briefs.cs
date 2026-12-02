@@ -246,7 +246,7 @@ public static partial class HelpSettings
 
         // /tools › Core › Shell
         SettingsField.ShellCommandPolicy => "Shell commands for the model: off offers no shell tools; ask needs your approval for commands not on the allowed list; yolo runs commands unasked, though the shell police still checks.",
-        SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). Enter on one removes it; the approval pane's Allow always adds one.",
+        SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
         SettingsField.ShellPolice => "Refuses shell commands that reach outside the working directory or into places like .git or the app's home. Turning it off asks first and drops the forbidden strings, the watch and database rules too.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while Shell police is on. A tripwire: for a real sandbox, see Shell isolation.",
         SettingsField.ShellPoliceWatch => "Also reads the programs a shell command starts and stops the command when one breaks the police's rules. A tripwire that may miss.",   // its row shows only on Windows, so the brief needn't say so

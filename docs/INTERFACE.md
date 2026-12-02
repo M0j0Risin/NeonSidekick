@@ -89,7 +89,8 @@ From top to bottom:
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them.
-* **Code blocks:** ⧉ on a block's label copies it.
+* **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
+* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path, or an `icacls` line's command.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
 * **The mouse:** a double-click selects a word, and on the `›` the whole draft.
@@ -178,8 +179,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | **Tools and safety** | |
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
-| *Shell allowed commands* | Enter or Del removes (asks; a *This session* row is forgotten for the session) · `o` / `a` / `y` set *Shell command policy* off / ask / yolo (yolo asks; before typing a filter) · type to filter |
-| *Shell police* | `s` the forbidden strings |
+| *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · `c` or Shift+Del clears all (asks) · type to filter |
 | *Shell isolation* | `p` removes the profile's container and its caches (asks; Windows, once one exists); the container, its grants and the network show under the choices |
 | *Shell police forbidden strings* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
 | `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |

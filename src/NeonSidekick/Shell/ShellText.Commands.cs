@@ -15,9 +15,11 @@ public enum ShellMark
 
 /// <summary>
 /// One line of a <c>/shell</c> report (2026-12-01): its markup for any width, its plain form (the page, headless and the tests), and whether the
-/// page shows it as a warning. An empty <see cref="Plain"/> is a blank line between blocks.
+/// page shows it as a warning. An empty <see cref="Plain"/> is a blank line between blocks. <see cref="Copy"/> (2026-12-01, plan
+/// purrfect-sleeping-plum item #5: <c>/shell doctor</c>'s rows) is what its ⧉ or a right-click on it copies on the screen: a full path, or the
+/// fix's command; null for nothing.
 /// </summary>
-public sealed record ShellReportLine(Func<int, string> MarkupAt, string Plain, bool Warning = false)
+public sealed record ShellReportLine(Func<int, string> MarkupAt, string Plain, bool Warning = false, string? Copy = null)
 {
     /// <summary>A blank line between a report's blocks.</summary>
     public static readonly ShellReportLine Blank = new(_ => "", "");
@@ -418,21 +420,66 @@ public static partial class ShellText
         return new ShellReportLine(_ => marked, text, warning);
     }
 
+    // ── The doctor's path rows (2026-12-01, plan purrfect-sleeping-plum item #5) ──────────────────────────
+
     /// <summary>
-    /// A tool's line in the doctor: <c>  ✓ python      C:\…\python.exe      via a read folder</c>, the path cut in the middle to
-    /// <paramref name="pathCells"/>, the note dim, or in the warning color for ✗. Pure.
+    /// The cells a doctor's path column takes at <paramref name="width"/>: its longest path, or what the row leaves after its
+    /// <paramref name="lead"/> and <paramref name="trailing"/> cells and one spare cell (the ⧉ a fallback font draws wider), never under 8. Pure.
     /// </summary>
-    public static ShellReportLine ToolLine(ShellMark mark, string label, int labelCells, string path, int pathCells, string note)
+    public static int DoctorPathCells(int width, int lead, int longest, int trailing) => Math.Max(8, Math.Min(longest, width - 1 - lead - trailing));
+
+    /// <summary>
+    /// A doctor row's path in its column, laid out per width (2026-12-01, the user's ask: the full path, copied with a click): the path cut in
+    /// the middle only when the column can't hold it, then the dim ⧉ when <paramref name="copyGlyphs"/> and the row copies, a blank of the
+    /// glyph's width when it doesn't but <paramref name="extra"/> follows, then <paramref name="extra"/> after two blanks. Pure.
+    /// </summary>
+    public static Func<int, string> DoctorPathMarkup(string lead, string path, bool dimPath, bool copies, Func<int, int> pathCellsAt, bool copyGlyphs, string extra = "")
     {
-        string glyph = MarkGlyph(mark);
-        string padded = TextCells.Cell(label, labelCells);
-        string shown = note.Length == 0 ? ShortPath(path, pathCells) : TextCells.Cell(ShortPath(path, pathCells), pathCells);
-        var noteStyle = mark == ShellMark.Bad ? Theme.WarnText : Theme.DimText;
-        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  "
-            + (mark == ShellMark.Skip ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown))
-            + (note.Length == 0 ? "" : "  " + Theme.StyleMarkup(noteStyle, note));
-        string plain = (ReportMargin + glyph + " " + padded + "  " + shown + (note.Length == 0 ? "" : "  " + note)).TrimEnd();
-        return new ShellReportLine(_ => markup, plain, mark == ShellMark.Bad);
+        return width =>
+        {
+            int cells = pathCellsAt(width);
+            bool follows = extra.Length > 0 || (copyGlyphs && copies);
+            string shown = ShortPath(path, cells);
+            if (follows)
+            {
+                shown = TextCells.Cell(shown, cells);
+            }
+
+            string glyph = !copyGlyphs ? ""
+                : copies ? Theme.StyleMarkup(Theme.DimText, UI.CodeFoldText.CopyTail)
+                : extra.Length > 0 ? new string(' ', TextCells.Width(UI.CodeFoldText.CopyTail))
+                : "";
+            return lead + (dimPath ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown)) + glyph + (extra.Length > 0 ? "  " + extra : "");
+        };
+    }
+
+    /// <summary>The ⧉'s cells after a doctor path (<c> ⧉</c>), or none without the glyphs.</summary>
+    public static int CopyTailCells(bool copyGlyphs) => copyGlyphs ? TextCells.Width(UI.CodeFoldText.CopyTail) : 0;
+
+    /// <summary>
+    /// A doctor row's note on its own line under the row (2026-12-01, the user's ask and pick: the tree look), at the path column:
+    /// <c>└ via a read folder</c>, dim, or in the warning color for a fix (<paramref name="warning"/>, the page's warning too). Copies nothing. Pure.
+    /// </summary>
+    public static ShellReportLine DoctorNoteLine(int pathColumn, string note, bool warning)
+    {
+        string indent = new(' ', pathColumn);
+        string text = Bench.BenchText.TreeLast + note;
+        string markup = indent + Theme.StyleMarkup(warning ? Theme.WarnText : Theme.DimText, text);
+        return new ShellReportLine(_ => markup, indent + text, warning);
+    }
+
+    /// <summary>
+    /// A fix's command under its note, at the note's text (2026-12-01): the command cut in the middle only when the width can't hold it and the
+    /// ⧉, never the glyph; it copies the whole command. Pure.
+    /// </summary>
+    public static ShellReportLine DoctorCommandLine(int pathColumn, string command, bool copyGlyphs)
+    {
+        string indent = new(' ', pathColumn + TextCells.Width(Bench.BenchText.TreeLast));
+        int tail = CopyTailCells(copyGlyphs);
+        return new ShellReportLine(
+            width => indent + Markup.Escape(ShortPath(command, Math.Max(8, width - 1 - indent.Length - tail)))
+                + (copyGlyphs ? Theme.StyleMarkup(Theme.DimText, UI.CodeFoldText.CopyTail) : ""),
+            indent + command, true, command);
     }
 
     /// <summary>A dim line at the facts' value column (the purge hint, the container folder's note). Pure.</summary>

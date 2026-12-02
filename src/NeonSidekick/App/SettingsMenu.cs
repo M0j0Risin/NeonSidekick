@@ -283,7 +283,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Shell.CommandPolicy.Names"/>: what stands between <c>run_command</c> and the shell (<see cref="Settings.AppSettingsData.ShellCommandPolicy"/>) — <c>off</c> is the Shell group's switch. The Shell tab of <c>/tools</c>' first row (2026-09-21); no reconnect (read at each call).</summary>
     ShellCommandPolicy,
 
-    /// <summary>A list: the prefixes allowed for good on the approval pane (<see cref="Settings.AppSettingsData.ShellCommandAllowed"/>); Enter on one removes it. The Shell tab's second row (2026-09-21); no reconnect.</summary>
+    /// <summary>A list: the prefixes allowed for good on the approval pane (<see cref="Settings.AppSettingsData.ShellCommandAllowed"/>); its top row adds one, Enter on one removes it, <c>c</c> clears all. The Shell tab's second row (2026-09-21); no reconnect.</summary>
     ShellCommandAllowed,
 
     /// <summary>A picker over <see cref="Shell.ShellKinds.Names"/>: the shell a <c>run_command</c> without <c>shell</c> runs in (<see cref="Settings.AppSettingsData.ShellDefault"/>). The Shell tab's third row (2026-09-21); no reconnect (read at each call).</summary>
@@ -798,7 +798,7 @@ public enum SettingsField
     /// <summary>Typed: the most rows of an edit's diff the transcript shows, 0 (the header alone) to 500 (<see cref="Settings.AppSettingsData.DiffMaxLines"/>). The Options tab of <c>/tools</c>, under <see cref="ShowFileDiffs"/> (2026-10-03); no reconnect. Last in the enum, as every newcomer.</summary>
     DiffMaxLines,
 
-    /// <summary>A list the user types into: the strings the shell police refuses (<see cref="Settings.AppSettingsData.ShellPoliceForbiddenStrings"/>), its top row adding one and Enter on one removing it. The Shell tab, under <see cref="ShellPolice"/>, whose switch it rides (2026-10-03, the user's idea); also the police page's strings button. No reconnect (read at each call). Last in the enum, as every newcomer.</summary>
+    /// <summary>A list the user types into: the strings the shell police refuses (<see cref="Settings.AppSettingsData.ShellPoliceForbiddenStrings"/>), its top row adding one and Enter on one removing it. The Shell tab, under <see cref="ShellPolice"/>, whose switch it rides (2026-10-03, the user's idea); the Shell tab's row edits it. No reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     ShellPoliceForbiddenStrings,
 
     /// <summary>A picker over <see cref="Pdf.PdfEngine.Names"/>: what makes a PDF (<see cref="Settings.AppSettingsData.PdfEngine"/>). The Print tab of <c>/tools</c>, after <see cref="PrintFontSize"/> (2026-10-03, the user's ask); no reconnect (read at each PDF). Last in the enum, as every newcomer.</summary>
@@ -3940,15 +3940,63 @@ internal sealed partial class SettingsMenu
     /// <summary>After a shell's hint on the picker while it is not installed. Pinned.</summary>
     public const string NotFoundSuffix = " — not found";
 
-    /// <summary>The one row of the allowed-commands list while nothing is allowed for good; the bare word since 2026-09-23 (the user's call, the hint on how to add one dropped). Pinned.</summary>
+    /// <summary>
+    /// The plain listing's word for an empty allowed list (<c>ToolsMenu.AllowedCommandLines</c>, a console without the pane); the bare word
+    /// since 2026-09-23 (the user's call). The list itself shows <see cref="AddAllowedCommandRow"/> alone when empty since 2026-12-01. Pinned.
+    /// </summary>
     public const string NoAllowedCommandsRow = "(none)";
 
     /// <summary>
-    /// The allowed-commands list's hint: Enter removes, O, A and Y set the policy (<see cref="CommandPolicyButtons"/>, 2026-10-02; P stepped it
-    /// from later on 2026-10-13; O, A and Y again since 2026-11-21, the user's ask). Spaced as the house's <c>a / b</c>, so a typed filter drops
-    /// the piece (<see cref="MenuFilter.WithoutLetterKeys"/>). Pinned.
+    /// The allowed-commands list's first row, always there (2026-12-01, the user's ask: an add row like the forbidden strings'): Enter on it
+    /// opens the slot, and a typed command saves the prefixes the command reader makes from it. Pinned.
     /// </summary>
-    public const string AllowedCommandsKeys = "Enter = remove · o / a / y = policy · Esc = back";
+    public const string AddAllowedCommandRow = "+ Add a command…";
+
+    /// <summary>The footer under <see cref="AddAllowedCommandRow"/> (2026-12-01): the prefix rule isn't obvious, so it is said. Pinned.</summary>
+    public const string AddAllowedCommandNote = "type a command; what it starts with is allowed always";
+
+    /// <summary>
+    /// The allowed-commands list's hint without the pane (the Spectre prompt, no buttons): the top row adds, a prefix's row removes it.
+    /// The policy buttons' <c>o / a / y</c> went on 2026-12-01 (the user's ask: the policy has its own row, command and toolbar slot). Pinned.
+    /// </summary>
+    public const string AllowedCommandsKeys = "Enter = add or remove · Esc = back";
+
+    /// <summary>
+    /// The allowed-commands list's hint on the pane, where <see cref="AllowedCommandButtons"/> is (2026-12-01, the user's ask). Spaced as
+    /// the house's pieces, so a typed filter drops <c>c = clear all</c> (<see cref="MenuFilter.WithoutLetterKeys"/>); Shift+Del clears too,
+    /// unhinted, as on <c>/browser list</c>. Pinned.
+    /// </summary>
+    public const string AllowedCommandsPaneKeys = "Enter = add or remove · c = clear all · Esc = back";
+
+    /// <summary>The allowed-commands list's title-row button while it holds anything (2026-12-01, the user's ask): <c>⊠ clear all</c>, <c>c</c> or Shift+Del.</summary>
+    public static readonly IReadOnlyList<MenuButton> AllowedCommandButtons =
+        [new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too
+
+    /// <summary>
+    /// The yes/no before clear all (2026-12-01): the whole list's counts, never only the filtered rows, the session's own allows named
+    /// when there are any. Pinned.
+    /// </summary>
+    public static string ClearAllowedQuestion(int total, int session) =>
+        "Clear all " + total.ToString(CultureInfo.InvariantCulture) + (total == 1 ? " allowed command" : " allowed commands")
+        + (session > 0 ? " (" + session.ToString(CultureInfo.InvariantCulture) + " for this session)" : "") + "? Each will ask again.";
+
+    /// <summary>The notice after clear all: <c>Shell allowed commands: all 31 cleared</c>. Pinned.</summary>
+    public static string AllowedClearedNotice(int total) => FieldName(SettingsField.ShellCommandAllowed) + ": all " + total.ToString(CultureInfo.InvariantCulture) + " cleared";
+
+    /// <summary>
+    /// The notice after an add (2026-12-01): <c>Shell allowed commands: git push added</c>, several joined by commas, and the ones already
+    /// there named after a semicolon. Pinned.
+    /// </summary>
+    public static string AllowedAddedNotice(IReadOnlyList<string> added, IReadOnlyList<string> already) =>
+        FieldName(SettingsField.ShellCommandAllowed) + ": " + string.Join(", ", added) + " added"
+        + (already.Count > 0 ? "; " + string.Join(", ", already) + (already.Count == 1 ? " is" : " are") + " already in the list" : "");
+
+    /// <summary>The notice when every prefix of the typed command is in the list already: nothing saved. Pinned.</summary>
+    public static string AllowedDuplicateNotice(IReadOnlyList<string> already) =>
+        FieldName(SettingsField.ShellCommandAllowed) + ": " + string.Join(", ", already) + (already.Count == 1 ? " is" : " are") + " already in the list";
+
+    /// <summary>The notice when the typed line makes no prefix that can be saved (a script, an unreadable line, <c>$x = 1</c>): nothing saved. Pinned.</summary>
+    public static string AllowedRefusedNotice(string typed) => FieldName(SettingsField.ShellCommandAllowed) + ": \"" + typed + "\" has no command that can be allowed";
 
     /// <summary>The question before an allowed prefix goes (2026-10-07, every list's remove asks). Pinned.</summary>
     public static string RemovePrefixQuestion(string prefix) => $"Remove \"{prefix}\" from the allowed commands? It will ask again.";
@@ -3989,63 +4037,15 @@ internal sealed partial class SettingsMenu
     /// <summary>The forbidden strings' footer's last line under a string (2026-10-07). Pinned.</summary>
     public const string ForbiddenStringNote = "a command that holds this is refused, whatever the policy says";
 
-    /// <summary>The allowed-commands list's hint while nothing is allowed for good: no prefix to remove, the policy button still there (2026-10-02). Pinned.</summary>
-    public const string AllowedCommandsEmptyKeys = "o / a / y = policy · Esc = back";
-
     /// <summary>
-    /// The allowed-commands list's first title-row button (2026-10-12, the user's ask: the third policy beside ask and yolo, first):
-    /// the policy to <c>off</c>, at once and unasked, as ask is — no shell or script tool is offered from the next turn. ⊘, one cell
-    /// and monochrome as the checklists' ⊞ ⊠ ⊡, until 2026-11-23; since then 🚫 (the user's ask: a colour emoji beside ask's 🔒 and yolo's 🚀). Pinned.
+    /// The allowed-commands list's hint while nothing is allowed: the add row alone (2026-12-01; the policy buttons' keys until then). Pinned.
     /// </summary>
-    public const string PolicyOffButton = "🚫 off";
-
-
-    /// <summary>
-    /// The allowed-commands list's ask button, the first until 2026-10-12 (2026-10-02, the user's ask: switch <c>Shell command policy</c> from the
-    /// list <c>/cmdlist</c> opened — <c>/tools shell allowed</c> since 2026-10-09 —, without going through the Shell tab's picker): the policy to <c>ask</c>, at once. The bare word:
-    /// the toolbar lock's glyph here would be a second lock on the screen, a click on it no click on the toolbar's. A check before
-    /// it from 2026-10-03 (the user's ask: every header button a glyph to its left, monochrome as the checklists' ⊞ ⊠ ⊡); since 2026-11-23 the
-    /// toolbar's own 🔒 (the user's ask: the button matches the lock it sets, as yolo's 🚀 does). Pinned.
-    /// </summary>
-    public const string PolicyAskButton = "🔒 ask";
-
-
-    /// <summary>The allowed-commands list's last button (2026-10-02): the policy to <c>yolo</c>, after a yes to <see cref="YoloConfirmQuestion"/>; the warning sign before it from 2026-10-03, with two spaces after it (Windows Terminal gave ⚠ one cell, as <see cref="UI.TextCells"/> counted it, but drew it two wide over the space after it); since 2026-11-23 the rocket, yolo's one emoji everywhere (the user's ask), two cells by both counts, so one space. Pinned.</summary>
-    public const string PolicyYoloButton = "🚀 yolo";
-
-    /// <summary>The keys of the allowed-commands list's three policy buttons (2026-10-02; P for one cycling button from later on 2026-10-13 until 2026-11-21).</summary>
-    public const char PolicyOffKey = 'o';
-    public const char PolicyAskKey = 'a';
-    public const char PolicyYoloKey = 'y';
+    public const string AllowedCommandsEmptyKeys = "Enter = add · Esc = back";
 
     /// <summary>
-    /// The allowed-commands list's buttons, one a policy in <see cref="Shell.CommandPolicy.Names"/>' order, so a button's index is its
-    /// policy's: from 2026-10-02 a radio group (<see cref="PolicyOffButton"/> first since 2026-10-12, then <see cref="PolicyAskButton"/>
-    /// and <see cref="PolicyYoloButton"/>, the saved one lit); from later on 2026-10-13 one button, key P, stepping through them; a radio
-    /// group again since 2026-11-21 (the user's ask: one button a policy, not one that cycles). A hand-edited value lights off, the policy
-    /// <see cref="Shell.CommandPolicy.Resolve"/> enforces for it (a review, 2026-11-21: it lit none, so nothing said the shell tools were off). Pinned.
-    /// </summary>
-    public static IReadOnlyList<MenuButton> CommandPolicyButtons(string policy)
-    {
-        Shell.CommandPolicy.TryParse(policy, out var mode);   // Off on a miss, as Resolve
-        string lit = Shell.CommandPolicy.Name(mode);
-        return
-        [
-            new(PolicyOffButton, PolicyOffKey, lit == "off"),
-            new(PolicyAskButton, PolicyAskKey, lit == "ask"),
-            new(PolicyYoloButton, PolicyYoloKey, lit == "yolo"),
-        ];
-    }
-
-    /// <summary>
-    /// The status line when yolo's press was answered no: the policy stays as it was (2026-11-21, the user's ask: a radio group again; a no
-    /// moved the cycle on to off from later on 2026-10-13). Pinned.
-    /// </summary>
-    public static string YoloDeclinedNotice(string kept) => "Yolo declined: Shell command policy: " + kept;
-
-    /// <summary>
-    /// The yes/no asked before <see cref="PolicyYoloButton"/> saves (2026-10-02, the user's call: a move into <c>yolo</c> asks
-    /// first, from <c>ask</c> or from <c>off</c>; a move to <c>ask</c> never does; reworded later that day, the user's). Pinned.
+    /// The yes/no asked before <c>Shell command policy</c> saves <c>yolo</c> (2026-10-02, the user's call: a move into <c>yolo</c> asks
+    /// first, from <c>ask</c> or from <c>off</c>; a move to <c>ask</c> never does; reworded later that day, the user's): the Shell tab's
+    /// row and <c>/shell policy yolo</c> (the allowed list's 🚀 button until 2026-12-01). Pinned.
     /// </summary>
     public const string YoloConfirmQuestion = "Change shell command policy to yolo (all commands accepted)?";
 
@@ -4127,32 +4127,6 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The notice when the list already is the defaults (case ignored): nothing asked, nothing saved. Pinned.</summary>
     public static string ForbiddenAlreadyDefaultsNotice => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": already the defaults";
-
-    /// <summary>
-    /// The police's on/off page's button (2026-10-03, the user's pick): the forbidden-strings list, opened from wherever that page
-    /// opens — <c>/tools shell police</c> (<c>/police</c> until 2026-10-09), Ctrl+Alt+O, the toolbar's officer, the Shell tab's row. The list glyph before it since later on
-    /// 2026-10-03. The word the button's title starts with since 2026-10-04 (<see cref="PoliceStringsTitle"/>). Pinned.
-    /// </summary>
-    public const string PoliceStringsButton = "≡ strings";
-
-    /// <summary>
-    /// The strings button's title (2026-10-04, the user's ask: tell a list with strings from an empty one at a glance):
-    /// <see cref="PoliceStringsButton"/> with the count, <c>≡ strings (3)</c>, or <c>≡ strings (none)</c>. Pinned.
-    /// </summary>
-    public static string PoliceStringsTitle(int count) =>
-        PoliceStringsButton + " (" + (count == 0 ? "none" : count.ToString(CultureInfo.InvariantCulture)) + ")";
-
-    /// <summary>The key that is <see cref="PoliceStringsButton"/>.</summary>
-    public const char PoliceStringsKey = 's';
-
-    /// <summary>The police's on/off page's hint: <see cref="PickKeys"/> with the strings button's key. Pinned.</summary>
-    public const string PoliceToggleKeys = "Enter = choose · s = strings · Esc = back";
-
-    /// <summary>
-    /// The police's on/off page's one button (2026-10-03): <see cref="PoliceStringsTitle"/> for <paramref name="count"/> strings,
-    /// lit while the list holds any and dim while it is empty (2026-10-04, the user's call; it still opens the list, never switches). Pinned.
-    /// </summary>
-    public static IReadOnlyList<MenuButton> PoliceButtons(int count) => [new(PoliceStringsTitle(count), PoliceStringsKey, count > 0)];
 
     /// <summary>
     /// The <i>Shell isolation</i> page's button (2026-12-01, the user's pick, the police's shape): removes the profile's container after a yes,
@@ -8589,19 +8563,10 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// An on/off setting under the settings list (2026-09-17, the user's call: every switch a picker
-    /// like the rest, each choice with a sentence on what it does): two <see cref="ToggleLabel"/>
-    /// rows, the saved value under the cursor. ESC, or the saved value picked again, is
-    /// <see cref="UnchangedNotice"/> and no change (no reconnect, no conversation cleared). The
-    /// interrupt needs the wake word: with it off the page never opens
-    /// (<see cref="ChatScreen.InterruptNeedsWakeNotice"/>), and the wake word going off takes the
-    /// interrupt with it (<see cref="ChatScreen.InterruptOffWithWakeNotice"/>).
-    /// </summary>
-    /// <summary>
     /// A toggle's on/off page opened straight, over the saved values (2026-09-22, for the police's straight page, <c>/tools shell police</c> and
     /// the toolbar's officer until 2026-12-01, when they landed on the row) — the page its row's Enter opens, under whatever <see cref="Root"/> the caller set.
-    /// Police going off asks <see cref="PoliceOffConfirmQuestion"/> on the same pane first (2026-10-02). The police's page carries
-    /// <see cref="PoliceButtons"/> (2026-10-03): S opens the forbidden-strings list, ESC there comes back here. The Web tools page
+    /// Police going off asks <see cref="PoliceOffConfirmQuestion"/> on the same pane first (2026-10-02). The police's page carried a strings
+    /// button from 2026-10-03 until 2026-12-01 (the user's ask: the Shell tab's row opens that list); it is a plain on/off now. The Web tools page
     /// carries <see cref="WebModeButtons"/> (2026-10-04, the user's ask): M steps <c>Web browser mode</c> at once (later on 2026-10-13), and O opens the Browser window, wherever
     /// the page opens — the toolbar's 🌐, <c>/tools web</c>, the Web tab's row. True when the value (or the browser mode) changed.
     /// </summary>
@@ -8748,6 +8713,15 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
+    /// <summary>
+    /// An on/off setting under the settings list (2026-09-17, the user's call: every switch a picker
+    /// like the rest, each choice with a sentence on what it does): two <see cref="ToggleLabel"/>
+    /// rows, the saved value under the cursor. ESC, or the saved value picked again, is
+    /// <see cref="UnchangedNotice"/> and no change (no reconnect, no conversation cleared). The
+    /// interrupt needs the wake word: with it off the page never opens
+    /// (<see cref="ChatScreen.InterruptNeedsWakeNotice"/>), and the wake word going off takes the
+    /// interrupt with it (<see cref="ChatScreen.InterruptOffWithWakeNotice"/>).
+    /// </summary>
     private async Task<bool> PickToggleAsync(SettingsField field, AppSettingsData saved, CancellationToken cancellationToken)
     {
         // The interrupt is the wake phrase during a reply: it needs the wake word on, and goes off with it.
@@ -8760,28 +8734,9 @@ internal sealed partial class SettingsMenu
         bool was = IsOn(field, saved);
         bool modeChanged = false;
         int? picked;
-        if (field == SettingsField.ShellPolice)
-        {
-            // The police's page carries the forbidden-strings button (2026-10-03, the user's pick): the list, then the page again.
-            var police = new MenuPage(Crumb(FieldName(field)), [ToggleLabel(field, true), ToggleLabel(field, false)], _pane.Enabled ? PoliceToggleKeys : PickKeys);
-            int cursor = was ? 0 : 1;
-            while (true)
-            {
-                // Read again at each pass: the list may have changed under the button since the page was last drawn.
-                int strings = Shell.ForbiddenStrings.Sorted(_settings.Current.ShellPoliceForbiddenStrings).Count;
-                var pressed = await PickChecklistAsync(police, cursor, cancellationToken, PoliceButtons(strings)).ConfigureAwait(false);
-                if (pressed is { Button: >= 0 } button)
-                {
-                    cursor = button.Row;
-                    await EditForbiddenStringsAsync(cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
-
-                picked = pressed?.Row;
-                break;
-            }
-        }
-        else if (field == SettingsField.ShellIsolation && OpenIsolationView is { } openView && _pane.Enabled)
+        // The police's page carried a forbidden-strings button from 2026-10-03 until 2026-12-01 (the user's ask: the Shell tab's row
+        // opens the list), so it takes the plain on/off path below.
+        if (field == SettingsField.ShellIsolation && OpenIsolationView is { } openView && _pane.Enabled)
         {
             // The isolation page's status under on/off and its purge button (2026-12-01, the user's picks): the status read when the page opens,
             // the size landing in the footer when its walk ends, the button only while there is a container; a purge reads the status again.
@@ -10007,30 +9962,31 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The allowed-commands list under the settings list (2026-09-21): one row per prefix saved for
-    /// good, Enter removing it (the list re-shown until ESC); <see cref="NoAllowedCommandsRow"/> alone
-    /// while it is empty. Since 2026-11-23 (the user's ask) the session's own allows (<see cref="SessionAllows"/>'
+    /// good, Enter removing it (the list re-shown until ESC). Since 2026-11-23 (the user's ask) the session's own allows (<see cref="SessionAllows"/>'
     /// <see cref="Shell.CommandAllowList.SessionOnly"/>) show first under <see cref="SessionAllowsHeading"/>, the saved ones under
     /// <see cref="SavedAllowsHeading"/> (with <see cref="SavedAllowsEmptyNote"/> and no row while none is saved); no headings while the
     /// session holds none. Enter on a session row forgets it after <see cref="ForgetSessionAllowQuestion"/>, which changes no setting; a
     /// saved prefix's remove forgets the session's copy too, so it asks again. Without the pane the headings are no choices, so each
-    /// session row carries <see cref="SessionRowTag"/>. True when a saved prefix was removed or the policy changed.
-    /// Internal since later on 2026-09-21 for the Tools pane's straight allowed-commands page (until 2026-12-01),
-    /// which opens it straight under the Tools crumb (<c>/tools shell allowed</c>, <c>/cmdlist</c> until 2026-10-09; the toolbar lock). Since 2026-10-02 (the user's ask) its
-    /// title row carries <see cref="CommandPolicyButtons"/>: since 2026-11-21 (the user's ask) one button a <c>Shell command policy</c>, the saved
-    /// one lit (one button stepping off → ask → yolo from later on 2026-10-13), <c>off</c> and <c>ask</c> saved at once, <c>yolo</c> after a yes to
-    /// <see cref="YoloConfirmQuestion"/> asked on the same pane (not <see cref="ConfirmAsync"/>, which closes it), a no keeping the policy as it
-    /// was (<see cref="YoloDeclinedNotice"/>); the lit one's press changes nothing (it warns while a flag or variable overrides the policy,
-    /// and over a hand-edited word saves its own, 2026-11-21, a review). The save shows on the list's status line. It works on the empty list too. Delete removes the highlighted prefix as Enter does,
-    /// after the same yes (2026-10-16, the user's ask, <see cref="MenuPage.Removes"/>), a filtered row too.
+    /// session row carries <see cref="SessionRowTag"/>. Delete removes the highlighted prefix as Enter does, after the same yes (2026-10-16,
+    /// the user's ask, <see cref="MenuPage.Removes"/>), a filtered row too. The Shell tab's row opens it.
+    /// 2026-12-01 (the user's ask: the policy buttons out, clear all in; an add row like the forbidden strings'): the 🚫/🔒/🚀 policy buttons
+    /// went (the policy has its row, <c>/shell policy</c> and the toolbar slot), and while the list holds anything the title row carries
+    /// <see cref="AllowedCommandButtons"/>: after a yes to <see cref="ClearAllowedQuestion"/> (the whole list's counts, a filter never narrows
+    /// it) every saved prefix goes and every session allow is forgotten. <see cref="AddAllowedCommandRow"/> heads the list, the empty list's
+    /// only row: a typed line is read as the gate reads it (<see cref="Shell.CommandPrefix.All"/> in the effective default shell) and the
+    /// prefixes <see cref="Shell.CommandAllowList.Holdable"/> keeps for a save are saved as <i>Allow always</i> saves them. The list opens on
+    /// its first prefix; after an add the cursor stays on the add row. True when a saved prefix was added, removed or cleared.
     /// </summary>
     internal async Task<bool> EditAllowedCommandsAsync(CancellationToken cancellationToken)
     {
         bool changed = false;
         bool forgot = false;   // a session allow forgotten: no setting changed, but not "unchanged" either
-        // The cursor as the nth prefix shown, not a page row (2026-11-24, the last-7 review's #38): a forget or a remove that drops a group's
-        // heading shifts every row under it, so a row kept would land one past the prefix the user was on.
-        int cursor = 0;
+        // The cursor as the nth item shown, not a page row (2026-11-24, the last-7 review's #38): a forget or a remove that drops a group's
+        // heading shifts every row under it, so a row kept would land one past the prefix the user was on. Item 0 is the add row
+        // (2026-12-01): the list opens on its first prefix while it holds any, set once here, not on each pass.
+        int cursor = Shell.CommandAllowList.Merge(_settings.Current.ShellCommandAllowed, []).Count + (SessionAllows?.SessionOnly().Count ?? 0) > 0 ? 1 : 0;
         string filter = "";
+        string title = FieldName(SettingsField.ShellCommandAllowed);
         while (true)
         {
             var allowed = Shell.CommandAllowList.Merge(_settings.Current.ShellCommandAllowed, []);
@@ -10040,20 +9996,29 @@ internal sealed partial class SettingsMenu
             var shownSession = session.Where(prefix => MenuFilter.Matches(filter, prefix, null)).ToList();
             var shownSaved = allowed.Where(prefix => MenuFilter.Matches(filter, prefix, null)).ToList();
             int matched = shownSession.Count + shownSaved.Count;
+            // The Always heading only beside session allows; with nothing saved it carries the note and no row follows (the house's
+            // empty group), and a filter matching none of it drops it.
+            bool alwaysHeading = session.Count > 0 && (shownSaved.Count > 0 || (allowed.Count == 0 && filter.Length == 0));
             var rows = new List<string>();
-            var items = new List<(string Prefix, bool Session)?>();
+            var items = new List<(string Prefix, bool Session, bool Add)?>();
             var headings = new HashSet<int>();
-            if (total == 0)
+            rows.Add(Markup.Escape(AddAllowedCommandRow));
+            items.Add(("", false, true));
+            // The rule under the add row, drawn here as RuledRows draws one (its headings can't carry the counts and the empty note): the
+            // next group's heading when one comes next, else a bare rule, never two in a row; the empty list's add row stands alone.
+            if (total > 0 && !(shownSession.Count > 0 || alwaysHeading))
             {
-                rows.Add(Markup.Escape(NoAllowedCommandsRow));
+                headings.Add(rows.Count);
+                rows.Add(SectionRule.Bare);
                 items.Add(null);
             }
-            else if (matched == 0)
+
+            if (total > 0 && matched == 0)
             {
                 rows.Add(MenuFilter.NoMatchNameRow(filter));
                 items.Add(null);
             }
-            else
+            else if (total > 0)
             {
                 if (shownSession.Count > 0)
                 {
@@ -10063,13 +10028,11 @@ internal sealed partial class SettingsMenu
                     foreach (string allow in shownSession)
                     {
                         rows.Add(Markup.Escape(allow) + (_pane.Enabled ? "" : Theme.DimMarkup(SessionRowTag)));
-                        items.Add((allow, true));
+                        items.Add((allow, true, false));
                     }
                 }
 
-                // The Always heading only beside session allows; with nothing saved it carries the note and no row follows (the house's
-                // empty group), and a filter matching none of it drops it.
-                if (session.Count > 0 && (shownSaved.Count > 0 || (allowed.Count == 0 && filter.Length == 0)))
+                if (alwaysHeading)
                 {
                     headings.Add(rows.Count);
                     rows.Add(SectionRule.Markup(SavedAllowsHeading, shownSaved.Count.ToString(CultureInfo.InvariantCulture), allowed.Count == 0 ? SavedAllowsEmptyNote : null));
@@ -10079,68 +10042,62 @@ internal sealed partial class SettingsMenu
                 foreach (string allow in shownSaved)
                 {
                     rows.Add(Markup.Escape(allow));
-                    items.Add((allow, false));
+                    items.Add((allow, false, false));
                 }
             }
 
-            var page = new MenuPage(Crumb(FieldName(SettingsField.ShellCommandAllowed)), rows, total == 0 ? AllowedCommandsEmptyKeys : MenuFilter.HintBeforeEsc(AllowedCommandsKeys, filter, letteredButtons: true))
+            string keys = _pane.Enabled ? AllowedCommandsPaneKeys : AllowedCommandsKeys;
+            var page = new MenuPage(Crumb(title), rows, total == 0 ? AllowedCommandsEmptyKeys : MenuFilter.HintBeforeEsc(keys, filter, letteredButtons: true))
             {
                 Filter = total == 0 ? null : filter,
                 Caption = MenuFilter.CaptionOrNull(filter, matched, total),
                 Headings = headings.Count > 0 ? headings : null,
                 Footer = (_, row) => row >= 0 && row < items.Count && items[row] is { } item
-                    ? new MenuFooter(item.Prefix, item.Session ? SessionAllowedNote : AllowedCommandNote)
+                    ? item.Add ? new MenuFooter(AddAllowedCommandNote) : new MenuFooter(item.Prefix, item.Session ? SessionAllowedNote : AllowedCommandNote)
                     : null,
             };
-            string policy = _settings.Current.ShellCommandPolicy;
             var itemRows = Enumerable.Range(0, items.Count).Where(r => items[r] is not null).ToList();
             int RowOf(int item) => itemRows.Count == 0 ? 0 : itemRows[Math.Clamp(item, 0, itemRows.Count - 1)];
             int ItemOf(int row) => Math.Max(0, itemRows.FindLastIndex(r => r <= row));
             int start = page.StopFrom(Math.Clamp(RowOf(cursor), 0, rows.Count - 1), +1);
             MenuPick? pick = _pane.Enabled
-                ? await _pane.PickAsync(page with { Buttons = CommandPolicyButtons(policy), Removes = matched > 0 }, start, cancellationToken).ConfigureAwait(false)
+                ? await _pane.PickAsync(page with { Buttons = total > 0 ? AllowedCommandButtons : null, Removes = matched > 0 }, start, cancellationToken).ConfigureAwait(false)
                 : await PickAsync(page, start, cancellationToken).ConfigureAwait(false) is { } plain ? new MenuPick(0, plain) : null;
             if (pick?.Filter is { } typed)
             {
                 filter = typed;
-                cursor = 0;   // the first row left
+                // The first matching prefix (2026-12-01), so Enter or Del on a found one needs no ↓; the add row when nothing matches.
+                cursor = session.Concat(allowed).Any(prefix => MenuFilter.Matches(filter, prefix, null)) ? 1 : 0;
                 continue;
             }
 
-            // Every button is a policy, its index the policy's in Names (2026-11-21): one left unmapped would fall through to the
-            // remove below and ask to remove the highlighted prefix.
-            if (pick is { Button: >= 0 } pressed && pressed.Button < Shell.CommandPolicy.Names.Length)
+            // The one button is clear all (2026-12-01); a press never falls through to the row remove below.
+            if (pick is { Button: >= 0 })
             {
-                cursor = ItemOf(pressed.Row);
-                string chosen = Shell.CommandPolicy.Names[pressed.Button];
-                if (string.Equals(policy?.Trim(), chosen, StringComparison.Ordinal))
+                if (total == 0)
                 {
-                    // The lit one saved as its own word: nothing to change; the reminder alone while a flag or variable overrides it (a
-                    // review, 2026-11-21: the press was silent). A lit one over a hand-edited word (" ASK ", "never") saves the word below.
-                    WarnIfOverridden(SettingsField.ShellCommandPolicy);
                     continue;
                 }
 
-                if (chosen == "yolo")
+                var clearing = new MenuPage(ClearAllowedQuestion(total, session.Count), ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
+                if (await PickAsync(clearing, 0, cancellationToken).ConfigureAwait(false) != 1)
                 {
-                    var question = new MenuPage(YoloConfirmQuestion, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
-                    if (await PickAsync(question, 0, cancellationToken).ConfigureAwait(false) != 1)
-                    {
-                        // A no keeps the policy as it was (2026-11-21, the user's ask): a radio group cannot stick, so no move on to off.
-                        // Named as parsed (a review: the saved word as typed, padded or blank), with the override's reminder.
-                        Shell.CommandPolicy.TryParse(policy, out var kept);
-                        Sink.Notice(YoloDeclinedNotice(Shell.CommandPolicy.Name(kept)));
-                        WarnIfOverridden(SettingsField.ShellCommandPolicy);
-                        continue;
-                    }
+                    Sink.Notice(ChatScreen.KeptNotice);
+                    continue;
                 }
 
-                Apply(SettingsField.ShellCommandPolicy, d => d.ShellCommandPolicy = chosen);
+                _settings.Update(d => d.ShellCommandAllowed = []);
+                // The session set and its saved copies in one call, as a profile switch forgets them: each command asks again.
+                SessionAllows?.ClearSessionAllows();
+                Sink.Notice(AllowedClearedNotice(total));
+                filter = "";
+                cursor = 0;
                 changed = true;
                 continue;
             }
 
-            if (pick is not { } chosenRow || total == 0)
+            // Only Esc leaves (2026-12-01): the empty list's pick was "back" until the add row became its one row.
+            if (pick is not { } chosenRow)
             {
                 if (!changed && !forgot)
                 {
@@ -10153,6 +10110,17 @@ internal sealed partial class SettingsMenu
             if (chosenRow.Row < 0 || chosenRow.Row >= items.Count || items[chosenRow.Row] is not { } target)
             {
                 continue;   // the no-match row
+            }
+
+            if (target.Add)
+            {
+                cursor = 0;   // after an add, a duplicate, a refusal or Esc: still on the add row, so several can be added in a row
+                if (!chosenRow.Remove)
+                {
+                    changed |= await AddAllowedCommandAsync(page, title, filter, cancellationToken).ConfigureAwait(false);
+                }
+
+                continue;   // Delete on the add row: nothing to remove
             }
 
             cursor = ItemOf(chosenRow.Row);
@@ -10190,11 +10158,69 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
+    /// The allowed list's add row (2026-12-01, the user's ask): the slot under it (the prompt line without the pane), starting with the
+    /// list's filter, so a prefix filtered for and not found can be added. The typed line is read as the gate reads it, in the effective
+    /// default shell (a flag or variable that overrides the shell included), and the prefixes <see cref="Shell.CommandAllowList.Holdable"/>
+    /// keeps for a save are saved through <see cref="Shell.CommandAllowList.AllowPermanently"/>, the approval pane's own <i>Allow always</i>,
+    /// so a later remove drops the session copy too. A prefix shown only under This session is not saved yet, so it counts as new and moves
+    /// to Always. Esc or a blank line saves nothing. True when anything was saved.
+    /// </summary>
+    private async Task<bool> AddAllowedCommandAsync(MenuPage page, string title, string filter, CancellationToken cancellationToken)
+    {
+        InputResult result;
+        if (_pane.Enabled)
+        {
+            result = await _pane.EditAsync(page with { Hint = EditKeys }, 0, _input, filter, allowEmpty: false, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            Flow.Notice(PromptTitle(title, EditKeys));
+            result = await _input.ReadAsync(filter, remember: false, allowEmpty: false, cancellationToken: cancellationToken, escapeCancels: true).ConfigureAwait(false);
+        }
+
+        string typed = result is InputResult.Submitted submitted ? submitted.Text.Trim() : "";
+        if (typed.Length == 0)
+        {
+            return false;   // ESC or a blank line: back on the list, nothing saved
+        }
+
+        var kind = Shell.ShellKinds.Resolve(EffectiveNow());
+        var held = Shell.CommandAllowList.Holdable(Shell.CommandPrefix.All(typed, kind), forSave: true);
+        if (held.Count == 0)
+        {
+            Sink.Notice(AllowedRefusedNotice(typed));
+            return false;
+        }
+
+        var saved = _settings.Current.ShellCommandAllowed;
+        var already = held.Where(prefix => Shell.CommandAllowList.Contains(saved, prefix)).ToList();
+        var added = held.Where(prefix => !Shell.CommandAllowList.Contains(saved, prefix)).ToList();
+        if (added.Count == 0)
+        {
+            Sink.Notice(AllowedDuplicateNotice(already));
+            return false;
+        }
+
+        if (SessionAllows is { } allows)
+        {
+            allows.AllowPermanently(added);
+        }
+        else
+        {
+            _settings.Update(d => d.ShellCommandAllowed = Shell.CommandAllowList.Merge(d.ShellCommandAllowed, added));
+        }
+
+        Sink.Notice(AllowedAddedNotice(added, already));
+        return true;
+    }
+
+    /// <summary>
     /// The <c>Shell police forbidden strings</c> list (2026-10-03, the user's idea): <see cref="AddForbiddenRow"/> on top, then each
     /// string (<see cref="Shell.ForbiddenStrings.Sorted"/>). Enter on the top row opens the input slot under it (without the pane, the
     /// prompt line) and a typed string is saved at once (<see cref="ForbiddenAddedNotice"/>, or <see cref="ForbiddenDuplicateNotice"/> and
     /// nothing saved); Enter on a string removes it (<see cref="ForbiddenRemovedNotice"/>). The list is shown again until ESC. The
-    /// <c>EditAllowedCommandsAsync</c> shape, opened from the Shell tab's row and the police page's strings button. On the pane the title
+    /// <c>EditAllowedCommandsAsync</c> shape, opened from the Shell tab's row (the police page's strings button opened it too until
+    /// 2026-12-01, the user's ask: one way in). On the pane the title
     /// row carries <see cref="RestoreForbiddenButton"/> (2026-10-08, the user's ask): the list back to the defaults after a yes, or
     /// <see cref="ForbiddenAlreadyDefaultsNotice"/> and nothing asked when it already is. Delete on a string is Enter's remove (2026-10-16, the
     /// user's ask); on the add row nothing. True when anything changed.
@@ -11862,7 +11888,7 @@ internal sealed partial class SettingsMenu
     internal string? OverriddenNow(SettingsField field) =>
         _overriddenBy(field) is { } by && OverrideHolds(field, _settings.Current) ? by : null;
 
-    /// <summary>The override reminder, when the saved value of <paramref name="field"/> will not be the one in force (a save's, and the policy buttons' lit press and declined yolo, 2026-11-21).</summary>
+    /// <summary>The override reminder, when the saved value of <paramref name="field"/> will not be the one in force (a save's; the allowed list's policy buttons called it too from 2026-11-21 until 2026-12-01).</summary>
     private void WarnIfOverridden(SettingsField field)
     {
         if (_overriddenBy(field) is { } overriddenBy && OverrideHolds(field, _settings.Current))

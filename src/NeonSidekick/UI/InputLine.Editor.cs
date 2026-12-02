@@ -1314,9 +1314,10 @@ public sealed partial class InputLine
             // Neither is typing: the draft, the history and the push-to-talk rule see nothing.
             // A second left click on the hint row within the interval ends the read (2026-09-18).
             // Since 2026-10-16 (the user's call: the transcript's right-clicks freed for later) the paste is the input row's
-            // alone — the draft's rows and their prompt-glyph gutter, or a pane's edit slot — and a right-click anywhere else
-            // does nothing, still ending a pending double-click pair; under a reply it is declined to the watcher's hook, which
-            // acts on left clicks alone. Where the pane cannot place a click at all (no pane, no cursor row) it pastes as before:
+            // alone — the draft's rows and their prompt-glyph gutter, or a pane's edit slot. Since 2026-12-01 (the user's ask) a
+            // right-click on a closed code block in the transcript copies it, and one on a /shell doctor row its path or command;
+            // anywhere else it does nothing, still ending a pending double-click pair. Under a reply it is declined to the watcher's
+            // hook, which does that copy too. Where the pane cannot place a click at all (no pane, no cursor row) it pastes as before:
             // there is no transcript click to free, and refusing would leave right-click paste dead.
             if (click.Button != MouseButton.Left)
             {
@@ -1324,6 +1325,14 @@ public sealed partial class InputLine
                 if (pane.TryHitInput(click.X, click.Y, out _) || !pane.CanPlaceClicks)
                 {
                     await PasteFromClipboardAsync().ConfigureAwait(false);
+                    return EditOutcome.Handled;
+                }
+
+                // Not under a reply: there the live editor declines, and the watcher's HintClickLine copies, as for the ⧉'s left click.
+                if (!_o.Live && click.Button == MouseButton.Right && _line.CopyCode is { } rightCopy
+                    && pane.TryHitRightClickCopy(click.X, click.Y, out string copied, out bool copiedRow))
+                {
+                    rightCopy(copied, copiedRow);
                     return EditOutcome.Handled;
                 }
 
@@ -1516,12 +1525,13 @@ public sealed partial class InputLine
                     return new EditOutcome.End(new InputResult.BrowsePath(browse, _text.ToString()));
                 }
             }
-            else if (_line.CopyCode is { } copyCode && pane.TryHitCodeCopy(click.X, click.Y, out string code))
+            else if (_line.CopyCode is { } copyCode && pane.TryHitCopyGlyph(click.X, click.Y, out string code, out bool codeRow))
             {
-                // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: the block copied, the draft untouched.
+                // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: the block copied, the draft untouched; a
+                // /shell doctor row's ⧉ the same way (2026-12-01).
                 _anchor = -1;
                 hintClicks.Reset();
-                copyCode(code);
+                copyCode(code, codeRow);
             }
             else
             {
