@@ -4647,4 +4647,35 @@ public class AssistantTests
         Assert.False(Assistant.IsThinkingOnly([new ChatMessage(ChatRole.Assistant, [new TextContent("")])]));   // nothing at all: not this case
         Assert.Equal("The reply was only thinking (12,750 characters, finish reason stop); its thinking was dropped.", Assistant.ThinkingOnlyLogLine(12_750, "stop"));
     }
+
+    /// <summary>
+    /// The first prompt's warm-up (2026-12-02, the user's yes): the next turn's system prompt and options (the same tools, reasoning, keys and
+    /// sampling, from one builder) with a one-character user line and a one-token cap; the history untouched and the prompt tokens read off the
+    /// usage. The turn after it sends the same system message first.
+    /// </summary>
+    [Fact]
+    public async Task WarmAsync_SendsTheNextTurnsPrefix_WithAOneTokenCap_AndTouchesNothing()
+    {
+        var (client, history, assistant) = Build(reasoning: ReasoningEffort.High);
+        assistant.PreserveThinking = true;
+        client.Enqueue(FakeChatClient.Text("x"), FakeChatClient.Usage(44_112, 1));
+        client.EnqueueText("Hello");
+
+        long? read = await assistant.WarmAsync(CancellationToken.None);
+        int before = history.Messages.Count;
+        await Run(assistant, "hi");
+
+        Assert.Equal(44_112, read);
+        Assert.Equal(0, before);
+        var warm = client.Requests[0];
+        Assert.Equal([ChatRole.System, ChatRole.User], warm.Select(m => m.Role));
+        Assert.Equal("sys", warm[0].Text);
+        Assert.Equal(Assistant.WarmUserText, warm[1].Text);
+        Assert.Equal(1, client.Options[0]!.MaxOutputTokens);
+        Assert.Null(client.Options[1]!.MaxOutputTokens);
+        Assert.Equal(client.Options[1]!.Reasoning!.Effort, client.Options[0]!.Reasoning!.Effort);
+        Assert.Equal(client.Options[1]!.AdditionalProperties?.Keys, client.Options[0]!.AdditionalProperties?.Keys);
+        Assert.Equal(warm[0].Text, client.Requests[1][0].Text);   // the turn's prefix is the one warmed
+        Assert.DoesNotContain(history.Messages, m => m.Text == Assistant.WarmUserText);
+    }
 }

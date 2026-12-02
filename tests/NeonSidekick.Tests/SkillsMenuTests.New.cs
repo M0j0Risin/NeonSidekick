@@ -225,7 +225,7 @@ public partial class SkillsMenuTests
     [Fact]
     public void NewSkill_Strings_ArePinned()
     {
-        Assert.Equal("new skill…", SkillsText.NewSkillRow);
+        Assert.Equal("+ New skill…", SkillsText.NewSkillRow);   // "new skill…" until 2026-12-02 (the user's ask: as + Add a profile…)
         Assert.Equal(SkillsText.Label + " › new skill", SkillsText.NewFormTitle);
         Assert.Equal(SkillsText.Label + " › new skill › api-docs › where", SkillsText.NewWhereTitle("api-docs"));
         Assert.Equal("→ C:\\s\\SKILL.md · Writes docs.", SkillsText.NewChoiceCaption("Writes docs.", "C:\\s\\SKILL.md"));

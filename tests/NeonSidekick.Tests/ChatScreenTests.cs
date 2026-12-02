@@ -136,6 +136,9 @@ public partial class ChatScreenTests : IDisposable
         // Reflection auto-run is on by default (2026-09-17); a script of five tool calls would then dequeue a reflection it never
         // enqueued, so the fixture opts out and the learning tests opt in.
         _settings.Update(d => d.ReflectionAutoLearn = false);
+        // Embedded warm-up is on by default (2026-12-02): an embedded connect would then send a request no script enqueued, so the fixture opts out
+        // and the warm-up's own tests (ChatScreenTests.Warmup) opt in.
+        _settings.Update(d => d.EmbeddedWarmup = false);
         // The user avatar has a default (🙊, 🧿 from 2026-10-18 to 2026-11-01): these scripts pin the sent line's ›, so the fixture opts out; the avatar's own tests set one.
         _settings.Update(d => d.UserAvatar = "");
         // Memory mode is read-only by default since 2026-11-20 (the user's call): these scripts were written to read-write (save_memory offered,
@@ -349,6 +352,8 @@ public partial class ChatScreenTests : IDisposable
         }
 
         _running = screen;
+        // The setups in line on the manual clock (2026-12-02): the app's zero grace would race the scripts' first lines; BackgroundJobsTests holds it.
+        screen.SetupGrace = null;
         int code = await screen.RunAsync(cancellationToken);
         Assert.Equal(0, code);
         return Output;
@@ -10001,6 +10006,7 @@ public partial class ChatScreenTests : IDisposable
                 SettingsField.LlmReasoning, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace,   // 2026-10-10
                 SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers,
                 SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter,
+                SettingsField.EmbeddedKvCache, SettingsField.EmbeddedWarmup,   // 2026-12-02 (the fit target rides the KV cache's row: no field of its own)
                 SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds,
                 SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerStopOnExit,
                 SettingsField.ClaudeCodeServer,
@@ -10011,7 +10017,9 @@ public partial class ChatScreenTests : IDisposable
                 SettingsField.EmbeddedIdleUnloadMinutes,   // 2026-11-16, plan lucid-roaming-lantern #44 (the user's pick)
             ];
         var group = ChatScreen.ProfileSettingGroups[ProfileSection.Servers];
-        Assert.Equal(fields.Select(f => f.ToString()), group.Select(g => g.Name));
+        var names = fields.Select(f => f.ToString()).ToList();
+        names.Insert(names.IndexOf(nameof(SettingsField.EmbeddedKvCache)) + 1, nameof(AppSettingsData.EmbeddedFitContext));   // the KV cache row's second value
+        Assert.Equal(names, group.Select(g => g.Name));
         Assert.True(ChatScreen.IsSettingGroupSection(ProfileSection.Servers));
         var properties = SettingsJsonContext.Default.AppSettingsData.Properties.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         Assert.All(group, g => Assert.Contains(g.Name, properties));
@@ -10031,6 +10039,7 @@ public partial class ChatScreenTests : IDisposable
             OpenAIApi = true, OpenAIApiMaxTokens = 4_096, OpenAIApiOrganization = "org-neon", OpenAIApiProject = "proj-neon",
             LlmOneLocalModel = false, DockerServerOneAtATime = false,
             EmbeddedIdleUnloadMinutes = 20,
+            EmbeddedKvCache = "fit", EmbeddedFitContext = 65_536, EmbeddedWarmup = false,   // 2026-12-02: fit 64k, the row off its default by its target
         };
         var to = new AppSettingsData();
         foreach (var (_, copy) in group)
@@ -17077,12 +17086,13 @@ public partial class ChatScreenTests : IDisposable
 
     /// <summary>
     /// <c>/browse</c> on the pane (2026-10-09): the working directory's root open, its folders and then its files (a dot-file left out
-    /// under the default mode); Enter on a folder opens it, Enter on a file opens that file and the pane stays for the next, ESC closes.
+    /// under hide-hidden, set here: show-hidden is the default since 2026-12-02); Enter on a folder opens it, Enter on a file opens that file
+    /// and the pane stays for the next, ESC closes.
     /// </summary>
     [Fact]
     public async Task Browse_OnThePane_EnterOpensAFolder_AndOpensFiles_ThePaneStaying()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        _settings.Update(d => { d.TtsOutput = false; d.FileBrowserMode = "hide-hidden"; });
         _console.Profile.Height = 40;
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);
@@ -23361,7 +23371,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23393,8 +23403,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SkillsText.Label + " │ Offered · Reflection · Options ", output);
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
-        Assert.Contains("\n" + SkillsText.ReflectionCaption(autoRun: false) + "\n", output);   // Reflection auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
-        Assert.Contains("\n▸ Reflection tool-call threshold    4 tool calls\n", output);   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.DoesNotContain("/learn runs one any time", output);   // the Reflection tab's caption went 2026-12-02 (the user's call)   // Reflection auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
+        Assert.Contains("\n▸ Reflection auto-run               off  only on /learn\n  Reflection tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
         Assert.Contains("\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n", output);   // Agent skills on Core › Skills since 2026-11-30
         Assert.Contains("\n  Project file                      on\n", output);   // under its Project notes heading   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);

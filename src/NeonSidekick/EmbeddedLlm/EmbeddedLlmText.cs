@@ -137,13 +137,10 @@ public static class EmbeddedLlmText
         _ => "🐢",
     };
 
-    /// <summary>A GPU's memory as it is sold: bytes ÷ 2³⁰ to a whole number, <c>24 GB</c> for a 24 GiB card (not <see cref="ModelStore.SizeLabel"/>'s decimal). Pinned.</summary>
-    public static string GpuGb(long bytes) =>
-        Math.Round(bytes / (double)(1L << 30), MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + " GB";
-
     /// <summary>
     /// The fit marks' legend, the first line over marked rows (2026-11-20, the user's ask and layout: the legend was one sentence with the
-    /// estimate's note until then, wrapping mid-phrase), built from <see cref="FitGlyph"/> so the marks and their legend can't drift. Pinned.
+    /// estimate's note until then, wrapping mid-phrase; the note itself went on 2026-12-02, the user's ask), built from <see cref="FitGlyph"/>
+    /// so the marks and their legend can't drift. Pinned.
     /// </summary>
     public static string FitMarksLegend =>
         FitGlyph(FitMark.Fits) + " fits · " + FitGlyph(FitMark.SmallContext) + " small context only · " + FitGlyph(FitMark.WontFit) + " won't fit · "
@@ -155,14 +152,6 @@ public static class EmbeddedLlmText
     /// </summary>
     public static string CapabilityLegend =>
         DrafterGlyph + " drafter · " + VisionGlyph + " vision · " + ToolsGlyph + " tools · " + UncensoredGlyph + " uncensored";
-
-    /// <summary>
-    /// What the fit marks' estimate is for, the dim line above the legend (2026-11-20, the user's pick; the legend's tail until then):
-    /// <paramref name="fixedContext"/> (a set <c>Embedded context size</c>) adds that the marks are for a fitted context, a large set one
-    /// needing more. Pinned.
-    /// </summary>
-    public static string FitEstimateNote(long gpuBytes, bool fixedContext) =>
-        "An estimate for this GPU's " + GpuGb(gpuBytes) + ", with nothing else on it" + (fixedContext ? ", for a fitted context" : "") + ".";
 
     /// <summary>The catalog's caption when no mark is given, saying why (2026-11-16, #43). Pinned.</summary>
     public static string FitNoneCaption(FitNone why) => why switch
@@ -195,6 +184,95 @@ public static class EmbeddedLlmText
 
     /// <summary>The spinner while <c>llama-server</c> starts: <c>🦙 starting Gemma 4 12B</c> (2026-09-29, the user's wording; was <c>starting … on llama.cpp…</c>).</summary>
     public static string StartingLabel(EmbeddedModel model) => $"🦙 starting {model.Display}";
+
+    // ── Embedded KV cache and Embedded fit target (2026-12-02) ──────────────────────────
+
+    /// <summary>The start's phase while <c>llama-fit-params</c> picks the cache. Pinned.</summary>
+    public const string FittingCacheLabel = "🦙 fitting the cache…";
+
+    /// <summary>The warning when the runtime folder has no <c>llama-fit-params</c>. Pinned.</summary>
+    public const string FitToolMissing = "Embedded KV cache fit: llama-fit-params isn't in the runtime folder, so the cache is 16-bit.";
+
+    /// <summary>
+    /// The pick's log line: <c>Embedded KV cache fit: 16-bit 73,472, 8-bit 138,240 → 8-bit (context target 128k)</c>, or for a set length
+    /// <c>… 16-bit doesn't, 8-bit holds it → 8-bit (context length 200,000)</c>. Pinned.
+    /// </summary>
+    public static string FitPickLine(KvPrecision pick, IReadOnlyList<string> tried, int target, bool set) =>
+        "Embedded KV cache fit: " + string.Join(", ", tried) + " → " + EmbeddedKvCache.Word(pick) + " (" + TargetWords(target, set) + ")";
+
+    /// <summary>The warning when no precision passed: the cache stays 16-bit. Pinned.</summary>
+    public static string FitPickNone(IReadOnlyList<string> tried, int target, bool set) =>
+        "Embedded KV cache fit: " + string.Join(", ", tried) + "; none reached the " + TargetWords(target, set) + ", so the cache is 16-bit.";
+
+    private static string TargetWords(int target, bool set) =>
+        set ? "context length " + target.ToString("N0", CultureInfo.InvariantCulture) : "context target " + EmbeddedFitContext.Label(target);
+
+    // The KV cache row's reasons (2026-12-02, the user's ask: fit's pick shown as Embedded backend's row shows auto's): what the running server's
+    // pick was made on. Pinned.
+
+    /// <summary><c>141,568 tokens, reaches 128k</c>.</summary>
+    public static string KvWhyReaches(int context, int target) => Tokens(context) + " tokens, reaches " + EmbeddedFitContext.Label(target);
+
+    /// <summary><c>the most it holds, 110,000 of 128k</c>: no precision reached the target.</summary>
+    public static string KvWhyMost(int context, int target) => "the most it holds, " + Tokens(context) + " of " + EmbeddedFitContext.Label(target);
+
+    /// <summary><c>the model's whole window, 32,768 tokens</c>: less precision held no more.</summary>
+    public static string KvWhyWindow(int context) => "the model's whole window, " + Tokens(context) + " tokens";
+
+    /// <summary><c>holds the set 200,000 tokens</c>: <i>Embedded context length</i> is the target.</summary>
+    public static string KvWhyHolds(int length) => "holds the set " + Tokens(length) + " tokens";
+
+    /// <summary><c>none holds the set 200,000 tokens</c>.</summary>
+    public static string KvWhyNoneHolds(int length) => "none holds the set " + Tokens(length) + " tokens";
+
+    /// <summary><c>none reaches 128k</c>: every check failed.</summary>
+    public static string KvWhyNoneReaches(int target) => "none reaches " + EmbeddedFitContext.Label(target);
+
+    /// <summary>The runtime folder has no <c>llama-fit-params</c>.</summary>
+    public const string KvWhyMissing = "llama-fit-params is missing";
+
+    /// <summary>The CPU backend: there is no GPU to fit.</summary>
+    public const string KvWhyCpu = "the CPU backend";
+
+    /// <summary>No server runs with a <c>fit</c> pick yet.</summary>
+    public const string KvWhyNextStart = "chosen at the next start";
+
+    /// <summary>
+    /// The KV cache setting as saved (2026-12-02, the fit target merged into the row later that day, the user's call): <c>fit 128k</c> with its target,
+    /// else the fixed precision. Pinned.
+    /// </summary>
+    public static string KvSettingValue(string setting, int fitContext) =>
+        EmbeddedKvCache.Fixed(setting) is not null ? EmbeddedKvCache.Effective(setting) : EmbeddedKvCache.Fit + " " + EmbeddedFitContext.Label(EmbeddedFitContext.Effective(fitContext));
+
+    /// <summary>A <c>fit</c> picker row's hint: <c>the most precise cache that holds 128k</c>. Pinned.</summary>
+    public static string KvFitDescribe(int target) => "the most precise cache that holds " + EmbeddedFitContext.Label(target);
+
+    /// <summary>
+    /// The KV cache row's value (2026-12-02): a fixed value as saved; <c>fit 128k</c> with the running server's pick and why, <c>fit 128k (8-bit:
+    /// 141,568 tokens, reaches 128k)</c>, or <c>(chosen at the next start)</c> with no server started by a <c>fit</c> pick. With
+    /// <paramref name="lengthSet"/> (<i>Embedded context length</i> set, the length being the target) the target is left out: <c>fit (8-bit: holds
+    /// the set 65,536 tokens)</c>. Pinned.
+    /// </summary>
+    public static string KvRowValue(string setting, int fitContext, bool lengthSet, KvChoice? running)
+    {
+        if (EmbeddedKvCache.Fixed(setting) is not null)
+        {
+            return EmbeddedKvCache.Effective(setting);
+        }
+
+        string head = lengthSet ? EmbeddedKvCache.Fit : KvSettingValue(setting, fitContext);
+        return running is { Why: { } why } choice ? head + " (" + EmbeddedKvCache.Word(choice.Precision) + ": " + why + ")" : head + " (" + KvWhyNextStart + ")";
+    }
+
+    private static string Tokens(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>A quantized cache refused for want of flash attention: which setting to change. Pinned.</summary>
+    public static string KvNeedsFlashAttention(string word) =>
+        $"Embedded KV cache {word} needs flash attention, which this backend doesn't offer; set it to 16-bit or fit";
+
+    /// <summary><i>Embedded GPU layers</i>' dim note while <i>Embedded VRAM only</i> is on, which passes <c>all</c> whatever it says (2026-12-02). Pinned.</summary>
+    public const string GpuLayersUnusedVramOnly = "unused: VRAM only puts every layer on the GPU";
+
 
     /// <summary>The spinner while the started server loads the weights: <c>🦙 loading Gemma 4 12B</c> (same day, same call).</summary>
     public static string LoadingLabel(EmbeddedModel model) => $"🦙 loading {model.Display}";

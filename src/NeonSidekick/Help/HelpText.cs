@@ -241,7 +241,7 @@ public static class HelpText
     public static string ListTab(string pane, string tab) => (pane, tab) switch
     {
         ("/tools", ToolsText.OfferedTabTitle) => "every tool the model can be offered, by group, each on or off; Enter or Space flips the tool under the cursor (a tool switched off is never offered); on a group's heading, Space switches the group and Enter opens its settings",
-        ("/skills", SkillsText.OfferedTabTitle) => "the installed skills, all of them or one scope's (the all and profile sub-tabs, global while Global skills is on, external while one is listed); Enter on one moves, renames, edits, reverts, locks, disables or deletes it, new skill… makes one, and /skills add installs more",
+        ("/skills", SkillsText.OfferedTabTitle) => "the installed skills, all of them or one scope's (the all and profile sub-tabs, global while Global skills is on, external while one is listed); Enter on one moves, renames, edits, reverts, locks, disables or deletes it, + New skill… makes one, and /skills add installs more",
         ("/mcp", McpText.ServersTabTitle) => "the MCP servers from mcp.json (global and this profile's); add, edit, switch on or off and reconnect them here",
         ("/mcp", McpText.ToolsTabTitle) => "the tools each connected MCP server offers, switched on or off one by one; with two servers or more, all of them or one server's on its sub-tab",
         _ => "no settings rows",

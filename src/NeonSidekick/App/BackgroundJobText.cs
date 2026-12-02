@@ -25,14 +25,52 @@ public static class BackgroundJobText
     /// <summary>Speech output setting up: the quiet speaker, not the <c>/tts</c> switch's loud one.</summary>
     public const string SpeechGlyph = "🔈";
 
+    /// <summary>
+    /// The embedded model's first-prompt warm-up (2026-12-02): a teapot warming. A plain two-cell emoji with no variation selector, which
+    /// Windows Terminal draws evenly, used nowhere else in the app.
+    /// </summary>
+    public const string WarmupGlyph = "🫖";
+
     /// <summary>A job's strip glyph. Pinned.</summary>
     public static string Glyph(BackgroundJobKind kind) => kind switch
     {
         BackgroundJobKind.EmbeddedDownload => DownloadGlyph,
         BackgroundJobKind.Mcp => McpGlyph,
         BackgroundJobKind.Voice => VoiceGlyph,
+        BackgroundJobKind.Warmup => WarmupGlyph,
         _ => SpeechGlyph,
     };
+
+    /// <summary>The kind's word in the log: <c>voice</c>, <c>speech</c>, <c>MCP</c>, <c>download</c>, <c>warm-up</c>. Pinned.</summary>
+    public static string LogName(BackgroundJobKind kind) => kind switch
+    {
+        BackgroundJobKind.EmbeddedDownload => "download",
+        BackgroundJobKind.Mcp => "MCP",
+        BackgroundJobKind.Voice => "voice",
+        BackgroundJobKind.Warmup => "warm-up",
+        _ => "speech",
+    };
+
+    /// <summary>
+    /// A job's end in the log with its time (2026-12-02, so a slow start can be read from the log): <c>voice ended ok after 1.9 s</c>,
+    /// <c>… was cancelled after …</c>, <c>… failed after …</c>, <c>… was dropped after …</c> (superseded, stopped, or the exit). Pinned.
+    /// </summary>
+    public static string EndLogLine(BackgroundJobKind kind, JobEnd end, bool dropped, TimeSpan elapsed)
+    {
+        string how = dropped ? "was dropped" : end switch
+        {
+            JobEnd.Ok => "ended ok",
+            JobEnd.Cancelled => "was cancelled",
+            _ => "failed",
+        };
+        return LogName(kind) + " " + how + " after " + elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+    }
+
+    /// <summary>The spinner's words while a turn waits for the warm-up to finish (2026-12-02): its half-read prompt isn't thrown away.</summary>
+    public const string WaitingForWarmup = "warming up the model…";
+
+    /// <summary>The cancelled notice when the warm-up's 🫖 is double-clicked (2026-12-02).</summary>
+    public const string WarmupCancelled = WarmupGlyph + " warm-up cancelled; the first message reads the whole prompt";
 
     /// <summary>The notice as an embedded download starts behind the line.</summary>
     public static string DownloadStarted(EmbeddedModel model) =>

@@ -515,6 +515,8 @@ public class PerfBarTests
         sampler.Ensure(true);
         sampler.Ensure(true);   // the same state: nothing new
         Assert.True(sampler.Running);
+        Assert.Empty(sources);   // the source opens on the timer's first tick, never in Ensure (2026-12-02: Ensure runs under the pane's lock)
+        time.Advance(TimeSpan.Zero);
         Assert.Single(sources);
         var source = sources[0];
         for (int i = 1; i <= 12; i++)
@@ -528,17 +530,57 @@ public class PerfBarTests
         Assert.Equal(new PerfSnapshot(12, 50, null, null), latest);
         Assert.Equal(12, version);
 
-        // Off: the timer stops, the source is disposed, the readings forgotten.
+        // Off: the timer stops, the source is disposed (on the pool since 2026-12-02), the readings forgotten.
         sampler.Ensure(false);
         Assert.False(sampler.Running);
-        Assert.True(source.Disposed);
+        Assert.True(SpinWait.SpinUntil(() => source.Disposed, TimeSpan.FromSeconds(5)));
         Assert.Equal(PerfSnapshot.None, sampler.Read().Latest);
         time.Advance(PerfSampler.Interval * 3);
         Assert.Equal(12, source.Samples);
 
-        // On again: a new source.
+        // On again: a new source, at its first tick.
         sampler.Ensure(true);
+        time.Advance(TimeSpan.Zero);
         Assert.Equal(2, sources.Count);
+    }
+
+    /// <summary>
+    /// A stop while the first tick opens the source (2026-12-02, the startup-hangs plan's #8): the stop returns at once, and the open, finding the
+    /// sampler stopped, closes what it opened; nothing is left open.
+    /// </summary>
+    [Fact]
+    public async Task TheSampler_AStopWhileTheSourceOpens_ClosesWhatItOpened()
+    {
+        var time = new ManualTimeProvider();
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var sources = new List<FakePerfSource>();
+        using var sampler = new PerfSampler(() =>
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            var s = new FakePerfSource();
+            lock (sources)
+            {
+                sources.Add(s);
+            }
+
+            return s;
+        }, time);
+
+        sampler.Ensure(true);
+        var tick = Task.Run(() => time.Advance(TimeSpan.Zero));
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+        sampler.Ensure(false);   // returns while the open waits: it holds nothing the stop needs
+        Assert.False(sampler.Running);
+        release.Set();
+        await tick.WaitAsync(TimeSpan.FromSeconds(5));
+
+        lock (sources)
+        {
+            Assert.True(Assert.Single(sources).Disposed);
+            Assert.Equal(0, sources[0].Samples);
+        }
     }
 
     [Fact]
@@ -549,6 +591,7 @@ public class PerfBarTests
         var sources = new List<FakePerfSource>();
         var sampler = new PerfSampler(() => { var s = new FakePerfSource(); sources.Add(s); return s; }, time);
         sampler.Ensure(PerfReads.All);
+        time.Advance(TimeSpan.Zero);
         Assert.Single(sources);
 
         sampler.Dispose();

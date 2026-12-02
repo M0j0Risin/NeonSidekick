@@ -414,8 +414,239 @@ public class EmbeddedLlmCoreTests
     {
         Assert.Equal(
             ["-m", @"C:\m\model.gguf", "--mmproj", @"C:\m\mmproj-F16.gguf", "--alias", "gemma-4-e2b", "--host", "127.0.0.1", "--port", "51234", "--api-key", "secret",
-             "--jinja", "-c", "32768", "-ngl", "auto", "--parallel", "1", "--no-webui", "--log-colors", "off", "--temp", "1", "--top-p", "0.95", "--top-k", "64"],
+             "--jinja", "-c", "32768", "-ngl", "auto", "--parallel", "1", "--no-webui", "--log-colors", "off", "--temp", "1", "--top-p", "0.95", "--top-k", "64",
+             "-b", "2048", "-ub", "2048"],
             LlamaArguments.Build(Launch(), 51234, "secret"));
+    }
+
+    // ── The batch and the KV cache (2026-12-02) ─────────────────────────────
+
+    /// <summary>
+    /// <c>-b 2048 -ub 2048</c> on CUDA alone (measured +5% there, nowhere else); a quantized cache's <c>-ctk</c>/<c>-ctv</c>, none for f16
+    /// (llama.cpp's default); and either setting in the launch, so a change restarts the server.
+    /// </summary>
+    [Fact]
+    public void Arguments_TheBatchOnCudaAlone_AndAQuantizedCachesTypes()
+    {
+        var cuda = LlamaArguments.Build(Launch(), 1, "k");
+        Assert.Equal(["-b", "2048", "-ub", "2048"], cuda.Skip(cuda.ToList().IndexOf("-b")).Take(4));
+        foreach (var backend in new[] { LlamaBackend.Vulkan, LlamaBackend.Cpu, LlamaBackend.Metal })
+        {
+            var other = LlamaArguments.Build(Launch() with { Backend = backend }, 1, "k");
+            Assert.DoesNotContain("-b", other);
+            Assert.DoesNotContain("-ub", other);
+        }
+
+        Assert.DoesNotContain("-ctk", cuda);
+        Assert.Equal(["-ctk", "q8_0", "-ctv", "q8_0"], LlamaArguments.Build(Launch(), 1, "k", KvPrecision.Eight).TakeLast(4));
+        Assert.Equal(["-ctk", "q4_0", "-ctv", "q4_0"], LlamaArguments.Build(Launch() with { Backend = LlamaBackend.Vulkan }, 1, "k", KvPrecision.Four).TakeLast(4));
+        Assert.Equal(["-ctk", "q8_0", "-ctv", "q8_0", "-lv", "4"], LlamaArguments.Build(Launch(layers: "all") with { VramOnly = true }, 1, "k", KvPrecision.Eight).TakeLast(6));
+
+        Assert.Equal(Launch(), Launch() with { KvCache = EmbeddedKvCache.Sixteen, FitContext = EmbeddedFitContext.Default });
+        Assert.NotEqual(Launch(), Launch() with { KvCache = EmbeddedKvCache.Fit });
+        Assert.NotEqual(Launch() with { KvCache = EmbeddedKvCache.Fit }, Launch() with { KvCache = EmbeddedKvCache.Fit, FitContext = 65_536 });
+    }
+
+    /// <summary>
+    /// The fit probe's line: what changes memory and nothing the tool refuses (no projector, drafter, spec type or server flag); the shared flags
+    /// (<c>-m</c>, <c>-c</c>, <c>-ngl</c>, <c>--parallel</c>, the batch) as the server's own; the cache types always named.
+    /// </summary>
+    [Fact]
+    public void FitProbe_MirrorsTheLaunchsMemory_AndNothingTheToolRefuses()
+    {
+        var launch = Launch(layers: "all") with { DrafterPath = @"C:\m\mtp.gguf", Mtp = true, FitTargetMiB = 819 };
+        var probe = LlamaArguments.FitProbe(launch, KvPrecision.Eight, 2000);
+        Assert.Equal(["-m", @"C:\m\model.gguf", "-c", "32768", "-ngl", "all", "--fit-target", "2000", "--parallel", "1", "-b", "2048", "-ub", "2048", "-ctk", "q8_0", "-ctv", "q8_0"], probe);
+        foreach (string refused in new[] { "--mmproj", "-md", "-ngld", "--spec-type", "--alias", "--port", "--host", "--api-key", "--jinja", "--no-webui" })
+        {
+            Assert.DoesNotContain(refused, probe);
+        }
+
+        var server = LlamaArguments.Build(launch, 1, "k", KvPrecision.Eight).ToList();
+        foreach (string shared in new[] { "-m", "-c", "-ngl", "--parallel", "-b", "-ub", "-ctk", "-ctv" })
+        {
+            Assert.Equal(server[server.IndexOf(shared) + 1], probe[probe.ToList().IndexOf(shared) + 1]);
+        }
+
+        var fitted = LlamaArguments.FitProbe(Launch(context: 0) with { Backend = LlamaBackend.Vulkan }, KvPrecision.Sixteen, 1024);
+        Assert.DoesNotContain("-c", fitted);   // fit's own context
+        Assert.DoesNotContain("-b", fitted);
+        Assert.Equal(["-ctk", "f16", "-ctv", "f16"], fitted.TakeLast(4));
+    }
+
+    /// <summary>
+    /// The server's own margin counts the draft model (2026-12-02, the user's screenshot: an 89% budget ran at ~93%): the budget's, or llama.cpp's
+    /// 1024 MiB, plus the draft context and a drafter file; nothing more without drafting; none passed on the CPU or with neither. No draft
+    /// micro-batch or draft cache flag is passed (option B, the user's pick).
+    /// </summary>
+    [Fact]
+    public void TheServersFitTarget_CountsTheDraftModel()
+    {
+        Assert.Equal(819, LlamaArguments.ServerFitTargetMiB(Launch() with { FitTargetMiB = 819 }, 0));
+        Assert.Equal(819 + 1344, LlamaArguments.ServerFitTargetMiB(Launch() with { FitTargetMiB = 819, Mtp = true }, 0));
+        Assert.Equal(1024 + 1344 + 465, LlamaArguments.ServerFitTargetMiB(Launch() with { Mtp = true, DrafterPath = @"C:\m\mtp.gguf" }, 465L << 20));   // budget off
+        Assert.Null(LlamaArguments.ServerFitTargetMiB(Launch(), 0));   // neither: llama.cpp's own default
+        Assert.Null(LlamaArguments.ServerFitTargetMiB(Launch() with { Backend = LlamaBackend.Cpu, Mtp = true }, 0));
+
+        var args = LlamaArguments.Build(Launch() with { FitTargetMiB = 3541, Mtp = true }, 1, "k").ToList();
+        Assert.Equal("4885", args[args.IndexOf("--fit-target") + 1]);
+        Assert.DoesNotContain(args, a => a.StartsWith("--spec-draft-", StringComparison.Ordinal) || a is "-ctkd" or "-ctvd");
+    }
+
+    /// <summary>The probe's margin: the launch's (or 1024 MiB) plus the projector's file and compute, and the draft model's share.</summary>
+    [Fact]
+    public void FitProbe_Margin_CountsWhatTheToolCantSee()
+    {
+        Assert.Equal(1024, KvFitPicker.MarginMiB(Launch(mmproj: null), 999L << 20, 0));
+        Assert.Equal(819 + 900 + 307, KvFitPicker.MarginMiB(Launch() with { FitTargetMiB = 819 }, 900L << 20, 0));
+        Assert.Equal(1024 + 1344, KvFitPicker.MarginMiB(Launch(mmproj: null) with { Mtp = true }, 0, 0));   // a head's context (2026-12-02)
+        Assert.Equal(1024 + 1344 + 400, KvFitPicker.MarginMiB(Launch(mmproj: null) with { Mtp = true, DrafterPath = @"C:\m\mtp.gguf" }, 0, 400L << 20));
+        Assert.Equal(1024, KvFitPicker.MarginMiB(Launch(mmproj: null) with { DrafterPath = @"C:\m\mtp.gguf" }, 0, 400L << 20));   // drafting off
+        Assert.Equal(12800, KvFitPicker.FittedContext("-c 12800 -ngl -2\n"));
+        Assert.Null(KvFitPicker.FittedContext("failed to fit"));
+        Assert.Null(KvFitPicker.FittedContext("-ngl -2"));
+    }
+
+    /// <summary>A fake <c>llama-fit-params</c>: each precision's answer by its <c>-ctk</c>, the runs counted.</summary>
+    private sealed class FakeFitProbe(Func<string, FitProbeResult> answer) : IFitProbe
+    {
+        public List<string> Tried { get; } = [];
+
+        public Task<FitProbeResult> RunAsync(string executable, string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            string type = arguments[arguments.ToList().IndexOf("-ctk") + 1];
+            Tried.Add(type);
+            return Task.FromResult(answer(type));
+        }
+    }
+
+    private static FitProbeResult Fitted(int context) => new(0, "-c " + context.ToString(System.Globalization.CultureInfo.InvariantCulture) + " -ngl -2");
+
+    private static Task<KvFitPicker.Pick> PickAsync(FakeFitProbe probe, LlamaLaunch launch, string? tool = @"C:\llama\llama-fit-params.exe") =>
+        KvFitPicker.PickAsync(probe, tool, launch, 1024, CancellationToken.None);
+
+    /// <summary>
+    /// <c>fit</c>'s pick (2026-12-02, option A): full when it reaches the target; else 8-bit when it fits more, stopping at the target; else 4-bit
+    /// the same; a lower precision that fits no more means the window is reached, and the more precise one keeps it.
+    /// </summary>
+    [Fact]
+    public async Task ThePick_TheMostPreciseCacheThatReachesTheTarget()
+    {
+        var target = Launch(context: 0) with { KvCache = EmbeddedKvCache.Fit, FitContext = 131_072 };
+
+        var fullReaches = new FakeFitProbe(_ => Fitted(140_000));
+        Assert.Equal(KvPrecision.Sixteen, (await PickAsync(fullReaches, target)).Precision);
+        Assert.Equal(["f16"], fullReaches.Tried);
+
+        var eightReaches = new FakeFitProbe(type => Fitted(type == "f16" ? 73_472 : type == "q8_0" ? 138_240 : 250_000));
+        var eight = await PickAsync(eightReaches, target);
+        Assert.Equal(KvPrecision.Eight, eight.Precision);
+        Assert.Equal(["f16", "q8_0"], eightReaches.Tried);
+        Assert.False(eight.Warn);
+        Assert.Equal("Embedded KV cache fit: 16-bit 73,472, 8-bit 138,240 → 8-bit (context target 128k)", eight.Reason);
+        Assert.Equal("138,240 tokens, reaches 128k", eight.Why);   // the settings row's reason (2026-12-02)
+
+        // Within 95% of the target counts (2026-12-02, the user's call): full at 129,792 of 131,072 stays full; at 124,518 it goes on.
+        var close = new FakeFitProbe(type => Fitted(type == "f16" ? 129_792 : 232_192));
+        Assert.Equal(KvPrecision.Sixteen, (await PickAsync(close, target)).Precision);
+        Assert.Equal(["f16"], close.Tried);
+        Assert.True(KvFitPicker.Reaches(124_519, 131_072));
+        Assert.False(KvFitPicker.Reaches(124_518, 131_072));
+
+        var none = new FakeFitProbe(type => Fitted(type == "f16" ? 40_000 : type == "q8_0" ? 70_000 : 110_000));
+        var most = await PickAsync(none, target);
+        Assert.Equal(KvPrecision.Four, most.Precision);   // short everywhere: the most context
+        Assert.Equal("the most it holds, 110,000 of 128k", most.Why);
+
+        var window = new FakeFitProbe(type => Fitted(type == "f16" ? 32_768 : 32_768));   // a 32k model: the window reached at full
+        var held = await PickAsync(window, target);
+        Assert.Equal(KvPrecision.Sixteen, held.Precision);
+        Assert.Equal(["f16", "q8_0"], window.Tried);   // stopped once 8-bit fit no more
+        Assert.Equal("the model's whole window, 32,768 tokens", held.Why);
+    }
+
+    /// <summary>A set length: the first precision that holds it (exit 0); a failed run or none at all, full with a warning; a missing tool, full with a warning.</summary>
+    [Fact]
+    public async Task ThePick_ASetLength_FailuresAndAMissingTool()
+    {
+        var set = Launch(context: 200_000) with { KvCache = EmbeddedKvCache.Fit };
+        var holds = new FakeFitProbe(type => new FitProbeResult(type == "f16" ? 1 : 0, "-c 200000 -ngl -2"));
+        var pick = await PickAsync(holds, set);
+        Assert.Equal(KvPrecision.Eight, pick.Precision);
+        Assert.Equal("Embedded KV cache fit: 16-bit doesn't, 8-bit holds it → 8-bit (context length 200,000)", pick.Reason);
+        Assert.Equal("holds the set 200,000 tokens", pick.Why);
+
+        var nothing = new FakeFitProbe(_ => new FitProbeResult(1, ""));
+        var failed = await PickAsync(nothing, set);
+        Assert.Equal((KvPrecision.Sixteen, true), (failed.Precision, failed.Warn));
+        var unfit = await PickAsync(new FakeFitProbe(_ => new FitProbeResult(-1, "")), Launch(context: 0) with { KvCache = EmbeddedKvCache.Fit });
+        Assert.Equal((KvPrecision.Sixteen, true), (unfit.Precision, unfit.Warn));
+        Assert.Contains("none reached the context target 128k", unfit.Reason, StringComparison.Ordinal);
+        Assert.Equal("none reaches 128k", unfit.Why);
+        Assert.Equal("none holds the set 200,000 tokens", failed.Why);
+
+        var missing = new FakeFitProbe(_ => Fitted(1));
+        var gone = await PickAsync(missing, set, tool: null);
+        Assert.Equal((KvPrecision.Sixteen, true, EmbeddedLlmText.FitToolMissing), (gone.Precision, gone.Warn, gone.Reason));
+        Assert.Empty(missing.Tried);
+    }
+
+    /// <summary>
+    /// The KV cache row (2026-12-02, the user's ask: as the backend row shows auto's pick): a fixed value as saved; fit with the running server's
+    /// pick and why, or "chosen at the next start" with none (or one started under a fixed value).
+    /// </summary>
+    [Fact]
+    public void TheKvCacheRow_ShowsFitsPickAndWhy()
+    {
+        Assert.Equal("fit 128k (8-bit: 141,568 tokens, reaches 128k)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Eight, EmbeddedLlmText.KvWhyReaches(141_568, 131_072))));
+        Assert.Equal("fit 64k (chosen at the next start)", EmbeddedLlmText.KvRowValue("fit", 65_536, false, null));
+        Assert.Equal("fit 128k (chosen at the next start)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Four, null)));
+        Assert.Equal("fit (8-bit: holds the set 65,536 tokens)", EmbeddedLlmText.KvRowValue("fit", 131_072, true, new KvChoice(KvPrecision.Eight, EmbeddedLlmText.KvWhyHolds(65_536))));   // a set length is the target   // started under a fixed value
+        Assert.Equal("fit 128k (16-bit: the CPU backend)", EmbeddedLlmText.KvRowValue("bogus", 131_072, false, new KvChoice(KvPrecision.Sixteen, EmbeddedLlmText.KvWhyCpu)));   // a bad value is fit
+        Assert.Equal("4-bit", EmbeddedLlmText.KvRowValue("4-bit", 131_072, false, new KvChoice(KvPrecision.Eight, "x")));
+        Assert.Equal("fit 128k (16-bit: llama-fit-params is missing)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Sixteen, EmbeddedLlmText.KvWhyMissing)));
+    }
+
+    /// <summary>The settings' words and values: the fixed ones, fit's order, the factors, the fit target's labels; bad values read as the defaults.</summary>
+    [Fact]
+    public void TheKvSettings_AreReadAsTheLaunchReadsThem()
+    {
+        Assert.Equal([EmbeddedKvCache.Fit, EmbeddedKvCache.Sixteen, EmbeddedKvCache.Eight, EmbeddedKvCache.Four], EmbeddedKvCache.Names);
+        Assert.Equal(EmbeddedKvCache.Fit, EmbeddedKvCache.Default);
+        Assert.Equal(EmbeddedKvCache.Fit, new Settings.AppSettingsData().EmbeddedKvCache);
+        Assert.Null(EmbeddedKvCache.Fixed("fit"));
+        Assert.Null(EmbeddedKvCache.Fixed("nonsense"));
+        Assert.Equal(KvPrecision.Eight, EmbeddedKvCache.Fixed(" 8-BIT "));
+        Assert.Equal("16-bit", EmbeddedKvCache.Sixteen);   // "full" until later on 2026-12-02 (the user's call), still read
+        Assert.Equal(KvPrecision.Sixteen, EmbeddedKvCache.Fixed("full"));
+        Assert.Equal(EmbeddedKvCache.Sixteen, EmbeddedKvCache.Effective("FULL"));
+        Assert.Equal(KvPrecision.Four, EmbeddedKvCache.Fixed("q4_0"));
+        Assert.Equal(("f16", "q8_0", "q4_0"), (EmbeddedKvCache.CacheType(KvPrecision.Sixteen), EmbeddedKvCache.CacheType(KvPrecision.Eight), EmbeddedKvCache.CacheType(KvPrecision.Four)));
+        Assert.Equal((1.0, 0.53, 0.28), (EmbeddedKvCache.Factor(KvPrecision.Sixteen), EmbeddedKvCache.Factor(KvPrecision.Eight), EmbeddedKvCache.Factor(KvPrecision.Four)));
+
+        Assert.Equal(131_072, new Settings.AppSettingsData().EmbeddedFitContext);
+        Assert.Equal(["32k", "64k", "128k", "192k", "256k"], EmbeddedFitContext.Values.Select(EmbeddedFitContext.Label));
+        Assert.Equal(EmbeddedFitContext.Default, EmbeddedFitContext.Effective(100_000));
+        Assert.Equal(65_536, EmbeddedFitContext.Parse("64k"));
+        Assert.Equal(196_608, EmbeddedFitContext.Parse("196608"));
+        Assert.Null(EmbeddedFitContext.Parse("100k"));
+        Assert.Equal("llama-fit-params.exe", LlamaRelease.FitParamsFile(LlamaBackend.Cuda));
+        Assert.Equal("llama-fit-params", LlamaRelease.FitParamsFile(LlamaBackend.Metal));
+    }
+
+    /// <summary>
+    /// llama.cpp's refusal of a quantized V cache without flash attention (b12262's line has neither "error" nor "fail", so it is read from the raw
+    /// lines): which setting to change; a full cache never gets the words.
+    /// </summary>
+    [Fact]
+    public void AnEarlyExit_AQuantizedCacheWithoutFlashAttention_SaysWhichSettingToChange()
+    {
+        string raw = "llama_init_from_model: quantized V cache requires flash_attn to be enabled";
+        var refused = LlamaServerHost.EarlyExit(1, "the last lines", raw: raw, kv: KvPrecision.Eight);
+        Assert.Contains(EmbeddedLlmText.KvNeedsFlashAttention("8-bit"), refused.Message, StringComparison.Ordinal);
+        Assert.Equal("Embedded KV cache 8-bit needs flash attention, which this backend doesn't offer; set it to 16-bit or fit", EmbeddedLlmText.KvNeedsFlashAttention("8-bit"));
+        Assert.DoesNotContain("flash attention", LlamaServerHost.EarlyExit(1, "the last lines", raw: raw, kv: KvPrecision.Sixteen).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("flash attention", LlamaServerHost.EarlyExit(1, "the last lines", raw: "other", kv: KvPrecision.Four).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -557,6 +788,31 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(3.0, LlamaLoadReport.Parse(["llama_context: Vulkan_Host  output buffer size =     3.00 MiB"]).HostBufferMiB);
     }
 
+    /// <summary>
+    /// A drafting head inside the weights (2026-12-02, the user's run: Qwen3.8 27B Q5, <c>-ub 2048</c>, VRAM only on): one load, two contexts, each
+    /// with its own pinned compute buffer. They add; the head's later re-reserve replaces its own. Counted as one, the main context's 673 MiB was
+    /// lost and a clean load (1,350 MiB shared) read as a 756 MiB spill.
+    /// </summary>
+    [Fact]
+    public void ALoadReport_AddsEachContextsBuffers_WithinOneLoad()
+    {
+        string[] lines =
+        [
+            "0.02.825.070 I load_tensors: offloaded 66/66 layers to GPU",
+            "0.08.495.000 I llama_context: constructing llama_context",
+            "0.08.750.833 I sched_reserve:  CUDA_Host compute buffer size =   673.09 MiB",
+            "0.08.851.000 I common_speculative_init_result: creating MTP draft context against the target model 'C:\\m\\q.gguf'",
+            "0.08.851.100 I llama_context: constructing llama_context",
+            "0.08.917.239 I sched_reserve:  CUDA_Host compute buffer size =   593.07 MiB",
+            "0.09.726.084 I sched_reserve:  CUDA_Host compute buffer size =   593.07 MiB",   // the head's re-reserve: replaces
+        ];
+        var report = LlamaLoadReport.Parse(lines);
+
+        Assert.Equal(1266.16, report.HostBufferMiB, 2);
+        Assert.Null(VramSpill.Check(report, 1350L << 20));   // the run's shared memory: clean
+        Assert.NotNull(VramSpill.Check(report, (1266L + VramSpill.SlackMiB + 100) << 20));   // a real spill past the buffers still shows
+    }
+
     [Theory]
     [InlineData("W ggml_cuda_host_malloc: failed to allocate 512.00 MiB of pinned memory: out of memory")]
     [InlineData("ggml_vulkan: Failed to allocate pinned memory (vk::Device::allocateMemory: ErrorOutOfHostMemory)")]
@@ -625,8 +881,8 @@ public class EmbeddedLlmCoreTests
     [Fact]
     public void VramBudget_IsAMarginOfTheRest_InMiB()
     {
-        Assert.Equal(89, new Settings.AppSettingsData().EmbeddedVramBudget);   // 89 by default since 2026-11-12, the user's call (92 from 2026-11-06, 91 from 2026-09-30, off before that)
-        Assert.Equal(89, EmbeddedVramBudget.Default);
+        Assert.Equal(91, new Settings.AppSettingsData().EmbeddedVramBudget);   // 91 since 2026-12-02, the user's call   // 89 by default since 2026-11-12, the user's call (92 from 2026-11-06, 91 from 2026-09-30, off before that)
+        Assert.Equal(91, EmbeddedVramBudget.Default);
         Assert.Equal(819, EmbeddedVramBudget.FitTargetMiB(8L << 30, 90));   // 8 GiB at 90 %: 819.2 MiB left free
         Assert.Equal(1229, EmbeddedVramBudget.FitTargetMiB(24L << 30, 95));
         Assert.Equal(6144, EmbeddedVramBudget.FitTargetMiB(12L << 30, 50));

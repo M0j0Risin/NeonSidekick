@@ -31,4 +31,12 @@ public interface IAudioCapture : IDisposable
     /// returns. Safe when not capturing; <see cref="Start"/> works again afterwards.
     /// </summary>
     void Stop();
+
+    /// <summary>
+    /// <see cref="Stop"/> without the wait (2026-12-02, the startup-hangs plan's #9: the wake word's disarm joined the pump, up to 2 s, on every idle
+    /// read): delivery stops at once (the pump drops buffers from then) and the device is released in the background; a later <see cref="Start"/>,
+    /// whoever calls it, waits for that release first. A subscriber that must know no callback runs after a point unsubscribes and guards its own
+    /// handler (<c>WakeListener.Disarm</c>). The default is the plain <see cref="Stop"/>, for a capture with nothing to wait on.
+    /// </summary>
+    void StopSoon() => Stop();
 }

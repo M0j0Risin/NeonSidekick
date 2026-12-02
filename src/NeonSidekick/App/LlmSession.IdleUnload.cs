@@ -183,6 +183,9 @@ internal sealed partial class LlmSession
     /// now) and the idle time (a pane held the drain while another model loaded); a failed check re-arms from the last use. Then the
     /// unload: a parked model only stopped; the main one stopped and let go, kept as <see cref="IdleUnloaded"/> for the reload. Null when
     /// nothing was unloaded.
+    /// <para>The server's stop (a kill and up to 5 s waiting for it) runs behind the line since 2026-12-02 (the startup-hangs plan's #5): the
+    /// session's own state changes first, here, then the stop on the pool, kept as <see cref="IdleStopping"/>. Every connect waits for it first
+    /// (<c>ConnectCoreAsync</c>), so a quick next message's reload never meets the old server, and the exit waits for it too.</para>
     /// </summary>
     public IdleUnloadDone? UnloadIfIdle()
     {
@@ -216,12 +219,12 @@ internal sealed partial class LlmSession
                 return null;
             }
 
-            embedded.Stop();
             lock (_idleLock)
             {
                 DisposeIdleTimerLocked();
             }
 
+            StopBehind(embedded);
             var front = Endpoint;
             DiagnosticLog.Info(Category, EmbeddedLlmText.IdleUnloadedParkedLogLine(parked.ModelId, front?.Source, span));
             return new IdleUnloadDone(parkedModel, span, front is { } behind ? ServerNameOf(behind) : null, Reloads: false);
@@ -233,10 +236,33 @@ internal sealed partial class LlmSession
             return null;
         }
 
-        embedded.Stop();
         LetGoMain(model);
+        StopBehind(embedded);
         DiagnosticLog.Info(Category, EmbeddedLlmText.IdleUnloadedLogLine(model.Id, span));
         return new IdleUnloadDone(model, span, null, Reloads: true);
+    }
+
+    /// <summary>The idle unload's server stop in flight (2026-12-02), or a completed task; every connect and the exit wait for it.</summary>
+    public Task IdleStopping => Volatile.Read(ref _idleStopping);
+
+    private Task _idleStopping = Task.CompletedTask;
+
+    /// <summary>The embedded server stopped on the pool, after any stop still running, its task kept as <see cref="IdleStopping"/>.</summary>
+    private void StopBehind(IEmbeddedLlm embedded)
+    {
+        var before = IdleStopping;
+        Volatile.Write(ref _idleStopping, Task.Run(async () =>
+        {
+            await before.ConfigureAwait(false);
+            try
+            {
+                embedded.Stop();
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                DiagnosticLog.Warn(Category, "The idle unload's stop failed: " + e.Message);
+            }
+        }));
     }
 
     /// <summary>

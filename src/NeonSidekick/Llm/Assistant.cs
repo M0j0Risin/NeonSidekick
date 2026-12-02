@@ -2044,6 +2044,63 @@ public sealed class Assistant
     }
 
     /// <summary>
+    /// A turn's request options (out of the turn on 2026-12-02, so <see cref="WarmAsync"/> sends the very same bytes): the tools, the
+    /// reasoning level, the preserve-thinking key, the server's conversation and the sampling.
+    /// </summary>
+    private ChatOptions TurnOptions()
+    {
+        var options = new ChatOptions
+        {
+            // ModelId stays null; the OpenAI adapter ignores it and the ChatClient's model applies.
+            Tools = _tools.Count > 0 ? new List<AITool>(_tools) : null,
+
+            // Abstract here; OpenAICompatibleChatClient turns it into the wire fields.
+            Reasoning = _reasoning is { } effort ? new ReasoningOptions { Effort = effort } : null,
+
+            // Every turn's thinking back, and the template asked to keep it (2026-09-28); the client takes the key off.
+            AdditionalProperties = PreserveThinking ? new AdditionalPropertiesDictionary { [OpenAICompatibleChatClient.PreserveThinkingKey] = true } : null,
+
+            // The stateful server's conversation (2026-09-30), when the shell named one.
+            ConversationId = ConversationId,
+        };
+        Sampling?.ApplyTo(options);
+        return options;
+    }
+
+    /// <summary>The warm-up's user line (2026-12-02): one character, after the prefix being warmed. Pinned.</summary>
+    public const string WarmUserText = ".";
+
+    /// <summary>
+    /// The first prompt's warm-up (2026-12-02, the user's yes): one request with the system prompt and the tools the next turn sends
+    /// (<see cref="TurnOptions"/>, set up by the caller's <c>PrepareTurn</c>) and a one-character user line, capped at one token, so
+    /// llama-server keeps that prefix in its slot and the first message reads only its own lines. It touches neither <see cref="History"/>
+    /// nor any tally: no <see cref="Meter"/>, no sent estimate, no usage recorded. Throws what the client throws (the caller logs it).
+    /// Returns the prompt tokens the server reported, or null when it reported none.
+    /// </summary>
+    public async Task<long?> WarmAsync(CancellationToken cancellationToken)
+    {
+        var options = TurnOptions();
+        options.MaxOutputTokens = 1;
+        var request = new List<ChatMessage>(2);
+        if (!string.IsNullOrWhiteSpace(_history.SystemPrompt))
+        {
+            request.Add(new ChatMessage(ChatRole.System, _history.SystemPrompt));
+        }
+
+        request.Add(new ChatMessage(ChatRole.User, WarmUserText));
+        long? read = null;
+        await foreach (var update in _client.GetStreamingResponseAsync(request, options, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var usage in update.Contents.OfType<UsageContent>())
+            {
+                read = usage.Details.InputTokenCount ?? read;
+            }
+        }
+
+        return read;
+    }
+
+    /// <summary>
     /// Runs one turn for <paramref name="userText"/>. Text arrives as <see cref="TurnEvent.TextDelta"/>
     /// events; the reply is committed to <see cref="History"/> once the stream completes, or as far
     /// as it got if it was cut short. Server failures become a <see cref="TurnEvent.Notice"/>, never
@@ -2131,21 +2188,7 @@ public sealed class Assistant
             yield return evt;
         }
 
-        var options = new ChatOptions
-        {
-            // ModelId stays null; the OpenAI adapter ignores it and the ChatClient's model applies.
-            Tools = _tools.Count > 0 ? new List<AITool>(_tools) : null,
-
-            // Abstract here; OpenAICompatibleChatClient turns it into the wire fields.
-            Reasoning = _reasoning is { } effort ? new ReasoningOptions { Effort = effort } : null,
-
-            // Every turn's thinking back, and the template asked to keep it (2026-09-28); the client takes the key off.
-            AdditionalProperties = PreserveThinking ? new AdditionalPropertiesDictionary { [OpenAICompatibleChatClient.PreserveThinkingKey] = true } : null,
-
-            // The stateful server's conversation (2026-09-30), when the shell named one.
-            ConversationId = ConversationId,
-        };
-        Sampling?.ApplyTo(options);
+        var options = TurnOptions();
 
         long started = _time.GetTimestamp();
 

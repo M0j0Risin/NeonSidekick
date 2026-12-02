@@ -489,8 +489,9 @@ internal sealed partial class SkillsMenu
         var tabs = new MenuTab[]
         {
             offered,
-            // Each says where its moved rows went (2026-11-30, the Skills menu on /tools › Core).
-            menu.FieldsTab(SkillsText.ReflectionTabTitle, SettingsFields(ReflectionTab), saved, sections: SettingsSections(ReflectionTab)) with { Hint = SettingsMenu.TabKeys, Caption = SkillsText.ReflectionCaption(saved.ReflectionAutoLearn) },
+            // No caption naming where rows went (2026-12-02, the user's call; one on each from 2026-11-30): the Options tab warns only when Agent skills
+            // is off, which leaves every row here doing nothing.
+            menu.FieldsTab(SkillsText.ReflectionTabTitle, SettingsFields(ReflectionTab), saved, sections: SettingsSections(ReflectionTab)) with { Hint = SettingsMenu.TabKeys },
             menu.FieldsTab(SkillsText.OptionsTabTitle, SettingsFields(OptionsTab), saved, sections: SettingsSections(OptionsTab)) with { Hint = SettingsMenu.TabKeys, Caption = SkillsText.OptionsCaption(saved.AgentSkills) },
         };
         return MenuPage.Tabbed(SkillsText.Label, tabs, tab, OtherKeys) with

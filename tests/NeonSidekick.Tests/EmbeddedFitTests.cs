@@ -7,8 +7,9 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// Whether an embedded model fits, before the download (2026-11-16, plan lucid-roaming-lantern #43): each mark at its edges, the budget off
 /// and on, vision and the drafter counted only when on, no mark on the CPU backend, with no read, a read of 0 or a layer count with
-/// <i>Embedded VRAM only</i> off; <c>all</c> marks 🚫 (✗ until 2026-11-20) where <c>auto</c> marks 🐢; the legends, and the note's GPU in whole GB
-/// and its fixed-context clause; a 🚫 row's marks in the columns a ✅ row's are.
+/// <i>Embedded VRAM only</i> off; <c>all</c> marks 🚫 (✗ until 2026-11-20) where <c>auto</c> marks 🐢; the legends; a 🚫 row's marks in the
+/// columns a ✅ row's are. Since 2026-12-02 the allowances are the backend's working buffer plus a KV part scaled by <i>Embedded KV cache</i>, the
+/// edges written from the constants, and under <c>fit</c> the best precision's mark; the estimate's note is gone.
 /// </summary>
 public class EmbeddedFitTests
 {
@@ -22,29 +23,70 @@ public class EmbeddedFitTests
         new("m", "M", "Q4", "r/r", "c", new EmbeddedFile("m.gguf", weights, "0"), new EmbeddedFile("mmproj.gguf", mmproj, "0"), Sampling,
             drafter > 0 ? new EmbeddedFile("mtp.gguf", drafter, "0") : null);
 
-    // The plain case: no budget, no projector, no drafter, every layer held on the GPU.
-    private static AppSettingsData Plain(bool vramOnly = true, string layers = EmbeddedGpuLayers.Auto) => new()
+    // The plain case: no budget, no projector, no drafter, every layer held on the GPU, a full cache (the default fit would take 4-bit's factor).
+    private static AppSettingsData Plain(bool vramOnly = true, string layers = EmbeddedGpuLayers.Auto, string kv = EmbeddedKvCache.Sixteen) => new()
     {
         EmbeddedVramBudget = EmbeddedVramBudget.Off,
         EmbeddedVision = false,
         EmbeddedDrafter = false,
         EmbeddedVramOnly = vramOnly,
         EmbeddedGpuLayers = layers,
+        EmbeddedKvCache = kv,
     };
 
     private static FitMark? Mark(long weights, AppSettingsData effective, long? gpu = Gpu, LlamaBackend backend = LlamaBackend.Cuda) =>
         EmbeddedFit.Mark(Model(weights), effective, gpu, backend);
 
-    [Fact]
-    public void EachMark_AtItsEdges_WithTheBudgetOff()
+    [Theory]
+    [InlineData(LlamaBackend.Cuda)]
+    [InlineData(LlamaBackend.Vulkan)]
+    public void EachMark_AtItsEdges_WithTheBudgetOff(LlamaBackend backend)
     {
-        // Usable: 24 GiB less llama.cpp's 1 GiB.
-        Assert.Equal(23 * GiB, EmbeddedFit.Usable(Gpu, Plain()));
-        Assert.Equal(FitMark.Fits, Mark(20 * GiB, Plain()));
-        Assert.Equal(FitMark.SmallContext, Mark(20 * GiB + 1, Plain()));
-        Assert.Equal(FitMark.SmallContext, Mark(23 * GiB - 768 * MiB, Plain()));
-        Assert.Equal(FitMark.WontFit, Mark(23 * GiB - 768 * MiB + 1, Plain()));
-        Assert.Equal(FitMark.PartlyCpu, Mark(23 * GiB - 768 * MiB + 1, Plain(vramOnly: false)));
+        // Usable: 24 GiB less llama.cpp's 1 GiB; the edges from the constants, so a change to one moves the test with it.
+        long usable = 23 * GiB;
+        Assert.Equal(usable, EmbeddedFit.Usable(Gpu, Plain()));
+        long fits = usable - EmbeddedFit.WorkingBytes(backend, KvPrecision.Sixteen);
+        long small = usable - EmbeddedFit.SmallBytes(backend, KvPrecision.Sixteen);
+        Assert.Equal(FitMark.Fits, Mark(fits, Plain(), backend: backend));
+        Assert.Equal(FitMark.SmallContext, Mark(fits + 1, Plain(), backend: backend));
+        Assert.Equal(FitMark.SmallContext, Mark(small, Plain(), backend: backend));
+        Assert.Equal(FitMark.WontFit, Mark(small + 1, Plain(), backend: backend));
+        Assert.Equal(FitMark.PartlyCpu, Mark(small + 1, Plain(vramOnly: false), backend: backend));
+    }
+
+    /// <summary>
+    /// The allowances (2026-12-02): CUDA's working buffer at <c>-ub 2048</c> is 1 GiB, the others' 0.25 GiB, so off CUDA a full cache's sums are
+    /// the 3 GiB and 0.75 GiB the marks used before; the KV part scales by 1, 0.53 and 0.28.
+    /// </summary>
+    [Fact]
+    public void TheAllowances_AreTheBuffer_PlusTheKvPartTimesThePrecision()
+    {
+        Assert.Equal(1 * GiB, EmbeddedFit.ComputeBytes(LlamaBackend.Cuda));
+        Assert.Equal(256 * MiB, EmbeddedFit.ComputeBytes(LlamaBackend.Vulkan));
+        Assert.Equal(256 * MiB, EmbeddedFit.ComputeBytes(LlamaBackend.Metal));
+        Assert.Equal(3 * GiB, EmbeddedFit.WorkingBytes(LlamaBackend.Vulkan, KvPrecision.Sixteen));
+        Assert.Equal(768 * MiB, EmbeddedFit.SmallBytes(LlamaBackend.Vulkan, KvPrecision.Sixteen));
+        Assert.Equal(GiB + 2816 * MiB, EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Sixteen));
+        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * 0.53), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Eight));
+        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * 0.28), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Four));
+        Assert.Equal(GiB + (long)Math.Ceiling(512 * MiB * 0.28), EmbeddedFit.SmallBytes(LlamaBackend.Cuda, KvPrecision.Four));
+    }
+
+    /// <summary>The marks follow <i>Embedded KV cache</i>: a model a full cache marks ⚠️ is ✅ at 8-bit, and under <c>fit</c> the best precision's.</summary>
+    [Fact]
+    public void TheMarks_FollowTheKvCache_FitTakingTheBest()
+    {
+        long usable = 23 * GiB;
+        long between = usable - EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Eight);   // fits at 8-bit, not full
+        Assert.Equal(FitMark.SmallContext, Mark(between, Plain(kv: EmbeddedKvCache.Sixteen)));
+        Assert.Equal(FitMark.Fits, Mark(between, Plain(kv: EmbeddedKvCache.Eight)));
+        Assert.Equal(FitMark.Fits, Mark(between, Plain(kv: EmbeddedKvCache.Four)));
+        Assert.Equal(FitMark.Fits, Mark(between, Plain(kv: EmbeddedKvCache.Fit)));
+        long fourOnly = usable - EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Four);
+        Assert.Equal(FitMark.SmallContext, Mark(fourOnly, Plain(kv: EmbeddedKvCache.Eight)));
+        Assert.Equal(FitMark.Fits, Mark(fourOnly, Plain(kv: EmbeddedKvCache.Fit)));
+        Assert.Equal(FitMark.Fits, Mark(fourOnly, Plain(kv: "bogus")));   // a bad value launches as fit
+        Assert.Equal([KvPrecision.Sixteen, KvPrecision.Eight, KvPrecision.Four], EmbeddedFit.Precisions(new AppSettingsData()));   // fit by default
     }
 
     [Fact]
@@ -54,8 +96,9 @@ public class EmbeddedFitTests
         budget.EmbeddedVramBudget = 89;
         long usable = (24576 - EmbeddedVramBudget.FitTargetMiB(Gpu, 89)) * MiB;   // 2703 MiB held back
         Assert.Equal(usable, EmbeddedFit.Usable(Gpu, budget));
-        Assert.Equal(FitMark.Fits, Mark(usable - 3 * GiB, budget));
-        Assert.Equal(FitMark.SmallContext, Mark(usable - 3 * GiB + 1, budget));
+        long working = EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Sixteen);
+        Assert.Equal(FitMark.Fits, Mark(usable - working, budget));
+        Assert.Equal(FitMark.SmallContext, Mark(usable - working + 1, budget));
 
         budget.EmbeddedVramBudget = 7;   // a bad value is off, as the launch reads it
         Assert.Equal(23 * GiB, EmbeddedFit.Usable(Gpu, budget));
@@ -76,9 +119,11 @@ public class EmbeddedFitTests
         Assert.Equal(12 * GiB, EmbeddedFit.WeightBytes(model, drafter));
         Assert.Equal(10 * GiB, EmbeddedFit.WeightBytes(Model(10 * GiB, mmproj: 1 * GiB), drafter));   // no drafter to count
 
-        // The drafter tips a model over: 19 GiB of weights and a working context fit 23, 21 with the drafter only a small one.
-        Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(Model(19 * GiB, drafter: 2 * GiB), Plain(), Gpu, LlamaBackend.Cuda));
-        Assert.Equal(FitMark.SmallContext, EmbeddedFit.Mark(Model(19 * GiB, drafter: 2 * GiB), drafter, Gpu, LlamaBackend.Cuda));
+        // The drafter tips a model over: 18 GiB of weights and a working context fit 23, 20 with the drafter and its context (2026-12-02) only a small one.
+        Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(Model(18 * GiB, drafter: 2 * GiB), Plain(), Gpu, LlamaBackend.Cuda));
+        Assert.Equal(FitMark.SmallContext, EmbeddedFit.Mark(Model(18 * GiB, drafter: 2 * GiB), drafter, Gpu, LlamaBackend.Cuda));
+        Assert.Equal((long)LlamaArguments.DraftContextMiB << 20, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 2 * GiB), drafter));
+        Assert.Equal(0, EmbeddedFit.DraftContextBytes(Model(18 * GiB, drafter: 2 * GiB), Plain()));   // drafting off
     }
 
     [Fact]
@@ -109,22 +154,11 @@ public class EmbeddedFitTests
     }
 
     [Fact]
-    public void TheCaption_NamesTheGpuInWholeGb_AndAFixedContext()
+    public void TheLegends()
     {
-        Assert.Equal("24 GB", EmbeddedLlmText.GpuGb(Gpu));
-        Assert.Equal("8 GB", EmbeddedLlmText.GpuGb(8 * GiB - 100 * MiB));
-        // The legend in the user's two lines and a dim note under them (2026-11-20, the user's ask; one sentence until then).
+        // The legend in the user's two lines (2026-11-20, the user's ask; one sentence until then); the estimate's note under them went 2026-12-02.
         Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit · 🐢 partly on the CPU", EmbeddedLlmText.FitMarksLegend);
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored", EmbeddedLlmText.CapabilityLegend);
-        Assert.Equal("An estimate for this GPU's 24 GB, with nothing else on it.", EmbeddedLlmText.FitEstimateNote(Gpu, fixedContext: false));
-        Assert.EndsWith(", with nothing else on it, for a fitted context.", EmbeddedLlmText.FitEstimateNote(Gpu, fixedContext: true));
-
-        var fixedContext = Plain();
-        Assert.False(EmbeddedFit.FixedContext(fixedContext));
-        fixedContext.EmbeddedContextSize = 32768;
-        Assert.True(EmbeddedFit.FixedContext(fixedContext));
-        fixedContext.EmbeddedContextSize = 7;   // a bad value launches as fit
-        Assert.False(EmbeddedFit.FixedContext(fixedContext));
 
         Assert.All(Enum.GetValues<FitNone>(), why => Assert.StartsWith("No fit marks: ", EmbeddedLlmText.FitNoneCaption(why)));
         Assert.All(Enum.GetValues<FitMark>(), mark => Assert.Equal(2, TextCells.Width(EmbeddedLlmText.FitGlyph(mark))));   // every mark two cells since 🚫

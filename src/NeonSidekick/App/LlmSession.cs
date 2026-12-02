@@ -1124,6 +1124,8 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>The endpoint connect's body (2026-10-26): the GPU's clear first, then the connect.</summary>
     private async Task<bool> ConnectCoreAsync(AppSettingsData effective, LlmEndpoint endpoint, Action<string>? phase, CancellationToken cancellationToken)
     {
+        // An idle unload's stop still running behind the line (2026-12-02): the old server goes before anything connects.
+        await IdleStopping.WaitAsync(cancellationToken).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(endpoint);
         bool local = OnThisComputer(endpoint.BaseUrl);
         if (local && !_clearedAll)
@@ -1910,6 +1912,16 @@ internal sealed partial class LlmSession : IDisposable
         if (_embedded is { } embedded)
         {
             embedded.MainExited -= OnMainExited;
+        }
+
+        // An idle unload's stop behind the line (2026-12-02) finishes before the exit goes on; the kill-on-close job would end the server anyway.
+        try
+        {
+            IdleStopping.Wait(TimeSpan.FromSeconds(10));
+        }
+        catch (AggregateException)
+        {
+            // Logged where it failed.
         }
 
         Disconnect();

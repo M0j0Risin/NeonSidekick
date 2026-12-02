@@ -19,6 +19,12 @@ public enum BackgroundJobKind
 
     /// <summary>Speech output's setup: the TTS server's probe, or Kokoro's download and load.</summary>
     Speech,
+
+    /// <summary>
+    /// The embedded model's first-prompt warm-up (2026-12-02, the user's yes): the next turn's system prompt and tools read ahead, so the
+    /// first message reads only its own lines. Last, so the strip shows it after the setups.
+    /// </summary>
+    Warmup,
 }
 
 /// <summary>How a background job ended.</summary>
@@ -65,6 +71,8 @@ public sealed partial class BackgroundJobs
     /// <summary>How long <see cref="StartAsync"/> waits for a job before leaving it behind the line: half a second, short enough not to feel held.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(500);
 
+    private const string Category = "Jobs";
+
     /// <param name="signal">Ends the idle read so the loop top drains (the screen's <c>SignalAlert</c>); called from the pool.</param>
     /// <param name="time">The screen's clock, for <see cref="Grace"/>.</param>
     public BackgroundJobs(Action signal, TimeProvider time)
@@ -77,16 +85,20 @@ public sealed partial class BackgroundJobs
 
     /// <summary>
     /// Starts <paramref name="work"/> as <paramref name="kind"/>'s job, superseding one still running (cancelled, awaited, its
-    /// end dropped), and waits up to <see cref="Grace"/> for it: ended by then, <paramref name="onDone"/> runs here; else it runs
-    /// on the loop at a later <see cref="DrainAsync"/>. The token handed to the work is linked to <paramref name="appToken"/>;
-    /// an end the app token caused is dropped. True when the job is left running behind the line.
+    /// end dropped), and waits up to <paramref name="grace"/> (<see cref="Grace"/> when null) for it: ended by then,
+    /// <paramref name="onDone"/> runs here; else it runs on the loop at a later <see cref="DrainAsync"/>. The token handed to the work
+    /// is linked to <paramref name="appToken"/>; an end the app token caused is dropped. True when the job is left running behind the line.
+    /// A zero <paramref name="grace"/> (2026-12-02, the startup's and a profile switch's setups, whose ends are quiet) returns as soon as
+    /// the work's synchronous start has run, so the loop reads keys at once; the end still comes at a later drain. Every end is logged with
+    /// the job's time (<see cref="BackgroundJobText.EndLogLine"/>), so a log shows what each setup cost.
     /// </summary>
-    public async Task<bool> StartAsync(BackgroundJobKind kind, Func<Action<string>, CancellationToken, Task> work, Func<JobOutcome, Task> onDone, CancellationToken appToken)
+    public async Task<bool> StartAsync(BackgroundJobKind kind, Func<Action<string>, CancellationToken, Task> work, Func<JobOutcome, Task> onDone, CancellationToken appToken,
+        TimeSpan? grace = null)
     {
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(onDone);
         await StopAsync(kind).ConfigureAwait(false);
-        var job = new Job(kind, CancellationTokenSource.CreateLinkedTokenSource(appToken), onDone, appToken);
+        var job = new Job(kind, CancellationTokenSource.CreateLinkedTokenSource(appToken), onDone, appToken, _time.GetTimestamp());
         Volatile.Write(ref _slots[(int)kind], job);
         Task task;
         try
@@ -99,11 +111,12 @@ public sealed partial class BackgroundJobs
         }
 
         job.Task = task;
-        if (!task.IsCompleted)
+        var wait = grace ?? Grace;
+        if (!task.IsCompleted && wait > TimeSpan.Zero)
         {
-            using var grace = new CancellationTokenSource();
-            await Task.WhenAny(task, Task.Delay(Grace, _time, grace.Token)).ConfigureAwait(false);
-            grace.Cancel();
+            using var waiting = new CancellationTokenSource();
+            await Task.WhenAny(task, Task.Delay(wait, _time, waiting.Token)).ConfigureAwait(false);
+            waiting.Cancel();
         }
 
         if (task.IsCompleted)
@@ -111,6 +124,7 @@ public sealed partial class BackgroundJobs
             // In line: no continuation was attached, so nothing else sees this end.
             Interlocked.CompareExchange(ref _slots[(int)kind], null, job);
             var outcome = Outcome(job, task);
+            LogEnd(job, outcome.End, dropped: false);
             job.Cts.Dispose();
             if (!appToken.IsCancellationRequested)
             {
@@ -123,6 +137,22 @@ public sealed partial class BackgroundJobs
         // Attached only now, so an end during the grace was the branch above's alone.
         _ = task.ContinueWith(static (t, state) => ((Job)state!).Owner!.Complete((Job)state!, t), job.WithOwner(this), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         return true;
+    }
+
+    /// <summary>
+    /// A task that ends when <paramref name="kind"/>'s running job does (2026-12-02, a turn waiting out the warm-up), or a completed one when
+    /// none runs; never throws the job's error. A cancel of <paramref name="cancellationToken"/> ends the wait (as a cancelled task), not the job.
+    /// </summary>
+    public Task WhenEndedAsync(BackgroundJobKind kind, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _slots[(int)kind])?.Task is not { } task || task.IsCompleted)
+        {
+            return Task.CompletedTask;
+        }
+
+        // The job's own end, its error swallowed; the caller's token cuts the wait alone.
+        var ended = task.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return ended.WaitAsync(cancellationToken);
     }
 
     /// <summary>Whether <paramref name="kind"/>'s job is running. Any thread.</summary>
@@ -268,17 +298,23 @@ public sealed partial class BackgroundJobs
     private void Complete(Job job, Task task)
     {
         Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
+        var outcome = Outcome(job, task);
         if (job.Dropped || job.AppToken.IsCancellationRequested)
         {
+            LogEnd(job, outcome.End, dropped: true);
             job.Cts.Dispose();
             return;
         }
 
-        var outcome = Outcome(job, task);
+        LogEnd(job, outcome.End, dropped: false);
         job.Cts.Dispose();
         _done.Enqueue((job.OnDone, outcome));
         _signal();
     }
+
+    /// <summary>The job's end in the log with its time since its start (2026-12-02): what each setup cost, the voice's included.</summary>
+    private void LogEnd(Job job, JobEnd end, bool dropped) =>
+        Diagnostics.DiagnosticLog.Debug(Category, BackgroundJobText.EndLogLine(job.Kind, end, dropped, _time.GetElapsedTime(job.Started)));
 
     /// <summary>
     /// How <paramref name="task"/> ended. A session may swallow the cancel into a result (the LLM probes do; speech sets
@@ -291,11 +327,14 @@ public sealed partial class BackgroundJobs
                 ? new JobOutcome(JobEnd.Failed, task.Exception!.InnerExceptions.Count == 1 ? task.Exception.InnerException : task.Exception)
                 : new JobOutcome(JobEnd.Ok);
 
-    private sealed class Job(BackgroundJobKind kind, CancellationTokenSource cts, Func<JobOutcome, Task> onDone, CancellationToken appToken)
+    private sealed class Job(BackgroundJobKind kind, CancellationTokenSource cts, Func<JobOutcome, Task> onDone, CancellationToken appToken, long started)
     {
         private string? _label;
 
         public BackgroundJobKind Kind { get; } = kind;
+
+        /// <summary>The clock's timestamp at the start, for the end's log line.</summary>
+        public long Started { get; } = started;
 
         public CancellationTokenSource Cts { get; } = cts;
 

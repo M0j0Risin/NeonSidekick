@@ -15,7 +15,11 @@ namespace NeonSidekick.EmbeddedLlm;
 /// GPU memory — the part of that reading that is not a spill. Kept per load and per buffer, the last size winning (the
 /// same day's review): the spike's logs, fit's probe passes included, print each buffer once per context, but a second
 /// reserve of the same buffer replaces it rather than adding to it, so a repeated line cannot widen the allowance and hide
-/// a spill.</item>
+/// a spill. Per context within a load since 2026-12-02 (the user's run: a false spill of 756 MiB): a drafting head inside
+/// the weights (Qwen3.8's MTP) builds a second context on the same load, after <c>llama_context: constructing llama_context</c>,
+/// with its own <c>CUDA_Host compute</c> buffer, and "the last size wins" kept the draft's 593 MiB and lost the main one's
+/// 673 MiB. The miss sat inside <see cref="VramSpill.SlackMiB"/> at <c>-ub 512</c> (~140 MiB) and not at 2048. A re-reserve
+/// without a new context still replaces.</item>
 /// <item><c>cudaMalloc failed: out of memory</c> / <c>ErrorOutOfDeviceMemory</c> and <c>failed to allocate … buffer</c>: a
 /// buffer that did not fit; with every layer on the GPU the server then exits before it is ready. A line about
 /// <c>pinned</c> memory is not one (the same day's review): llama.cpp falls back to plain host memory then and goes on.</item>
@@ -34,8 +38,8 @@ public sealed partial class LlamaLoadReport
     /// <summary>The layers there were, summed over the loads seen; 0 when no load line came.</summary>
     public int TotalLayers => _loads.Sum(l => l.Total);
 
-    /// <summary>The pinned host buffers in MiB: each load's last size of each buffer, summed.</summary>
-    public double HostBufferMiB => _loads.Sum(l => l.HostBuffers.Values.Sum());
+    /// <summary>The pinned host buffers in MiB: each context's last size of each buffer, summed over the contexts of every load.</summary>
+    public double HostBufferMiB => _loads.Sum(l => l.Contexts.Sum(c => c.Values.Sum()));
 
     /// <summary>True when a device allocation failed.</summary>
     public bool OutOfMemory { get; private set; }
@@ -73,10 +77,14 @@ public sealed partial class LlamaLoadReport
                 int.Parse(offloaded.Groups[1].ValueSpan, CultureInfo.InvariantCulture),
                 int.Parse(offloaded.Groups[2].ValueSpan, CultureInfo.InvariantCulture)));
         }
+        else if (line.Contains("constructing llama_context", StringComparison.Ordinal))
+        {
+            _loads[^1].Contexts.Add(new Dictionary<string, double>(StringComparer.Ordinal));   // a context of its own: its buffers add (2026-12-02)
+        }
         else if (HostBuffer().Match(line) is { Success: true } host)
         {
             string key = host.Groups[1].Value + " " + host.Groups[2].Value;
-            _loads[^1].HostBuffers[key] = double.Parse(host.Groups[3].ValueSpan, NumberStyles.Float, CultureInfo.InvariantCulture);
+            _loads[^1].Contexts[^1][key] = double.Parse(host.Groups[3].ValueSpan, NumberStyles.Float, CultureInfo.InvariantCulture);
         }
         else if (line.TrimEnd().EndsWith(": model loaded", StringComparison.Ordinal))
         {
@@ -97,10 +105,13 @@ public sealed partial class LlamaLoadReport
     [GeneratedRegex(@"\b(\w+_Host)\s+(\w+)\s+buffer size\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*MiB", RegexOptions.CultureInvariant)]
     private static partial Regex HostBuffer();
 
-    /// <summary>One model's load: its layer line and its pinned host buffers by name and kind.</summary>
+    /// <summary>
+    /// One model's load: its layer line and its pinned host buffers by name and kind, per context (2026-12-02): the lines before the load's
+    /// first context, then one bucket per <c>constructing llama_context</c>.
+    /// </summary>
     private sealed record Load(int Offloaded, int Total)
     {
-        public Dictionary<string, double> HostBuffers { get; } = new(StringComparer.Ordinal);
+        public List<Dictionary<string, double>> Contexts { get; } = [new(StringComparer.Ordinal)];
     }
 }
 

@@ -101,10 +101,11 @@ public sealed class AdvisorHostTests : IDisposable
         await host.LinkAsync(host.Read("qa")!, CancellationToken.None);
         Assert.Equal(2, _clients.Count);
 
-        host.Reset();
+        host.Reset();   // returns at once (2026-12-02): the stops run behind the line, kept as Stopping
 
-        Assert.All(_clients, client => Assert.True(client.Disposed));
-        await host.LinkAsync(host.Read("dba")!, CancellationToken.None);
+        await host.LinkAsync(host.Read("dba")!, CancellationToken.None);   // waits for them first: a new link never meets an old process
+        Assert.True(host.Stopping.IsCompleted);
+        Assert.All(_clients.Take(2), client => Assert.True(client.Disposed));
         Assert.Equal(3, _clients.Count);   // nothing kept
         Assert.False(_clients[2].Disposed);
 

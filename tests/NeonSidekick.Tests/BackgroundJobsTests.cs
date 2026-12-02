@@ -212,4 +212,117 @@ public sealed class BackgroundJobsTests
         Assert.Equal("voice input is still setting up (🎙️)", BackgroundJobText.VoiceSettingUp(null));
         Assert.Equal("🏷️ 🔊", ChatScreen.StripGlyphs(true, true, false, false, false));   // the brain and the jobs are the lower rule's (2026-11-25)
     }
+
+    /// <summary>
+    /// The warm-up's glyph (2026-12-02): its own (the default arm would have drawn the speech's 🔈), a plain two-cell emoji with no variation
+    /// selector, and last in the strip's order; its lower-rule item drops with speech's.
+    /// </summary>
+    [Fact]
+    public void TheWarmup_HasItsOwnTwoCellGlyph_LastInTheStrip()
+    {
+        Assert.Equal("🫖", BackgroundJobText.Glyph(BackgroundJobKind.Warmup));
+        Assert.Equal(2, UI.TextCells.Width(BackgroundJobText.WarmupGlyph));
+        Assert.DoesNotContain('\uFE0F', BackgroundJobText.WarmupGlyph);
+        Assert.Equal(BackgroundJobKind.Warmup, Enum.GetValues<BackgroundJobKind>()[^1]);
+        Assert.Equal(UI.ScreenPane.LowerRuleDropRank(UI.LowerRuleKind.Speech), UI.ScreenPane.LowerRuleDropRank(UI.LowerRuleKind.Warmup));
+        Assert.All(Enum.GetValues<BackgroundJobKind>().Where(kind => kind != BackgroundJobKind.Warmup),
+            kind => Assert.NotEqual(BackgroundJobText.WarmupGlyph, BackgroundJobText.Glyph(kind)));
+    }
+
+    /// <summary>A zero grace (2026-12-02, the startup's setups): the start returns at once with the job running, its end delivered at a later drain.</summary>
+    [Fact]
+    public async Task AZeroGrace_ReturnsAtOnce_TheEndComingLater()
+    {
+        var jobs = Jobs();
+        var held = new Held();
+        JobOutcome? seen = null;
+
+        bool behind = await jobs.StartAsync(BackgroundJobKind.Speech, held.Work, outcome => { seen = outcome; return Task.CompletedTask; }, CancellationToken.None, grace: TimeSpan.Zero);
+
+        Assert.True(behind);
+        Assert.True(jobs.Running(BackgroundJobKind.Speech));
+        held.Done.SetResult();
+        Assert.True(SpinWait.SpinUntil(() => jobs.HasCompletions, TimeSpan.FromSeconds(5)));
+        await jobs.DrainAsync();
+        Assert.Equal(JobEnd.Ok, seen?.End);
+    }
+
+    /// <summary>A zero grace still runs a job that ends in its synchronous start in line, as the grace always did.</summary>
+    [Fact]
+    public async Task AZeroGrace_AJobDoneAtOnce_StillEndsInLine()
+    {
+        var jobs = Jobs();
+        JobOutcome? seen = null;
+
+        bool behind = await jobs.StartAsync(BackgroundJobKind.Voice, (_, _) => Task.CompletedTask, outcome => { seen = outcome; return Task.CompletedTask; }, CancellationToken.None, grace: TimeSpan.Zero);
+
+        Assert.False(behind);
+        Assert.Equal(JobEnd.Ok, seen?.End);
+    }
+
+    /// <summary>
+    /// <see cref="BackgroundJobs.WhenEndedAsync"/> (2026-12-02, a turn waiting out the warm-up): done at once with no job, ends with the job
+    /// whatever its end (a failure never thrown), and the caller's token cuts the wait alone, the job running on.
+    /// </summary>
+    [Fact]
+    public async Task WhenEnded_FollowsTheJob_NeverThrowsItsError_AndACancelEndsTheWaitAlone()
+    {
+        var jobs = Jobs();
+        Assert.True(jobs.WhenEndedAsync(BackgroundJobKind.Warmup, CancellationToken.None).IsCompleted);
+
+        var failing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await jobs.StartAsync(BackgroundJobKind.Warmup, (_, token) => failing.Task.WaitAsync(token), _ => Task.CompletedTask, CancellationToken.None, grace: TimeSpan.Zero);
+        var wait = jobs.WhenEndedAsync(BackgroundJobKind.Warmup, CancellationToken.None);
+        Assert.False(wait.IsCompleted);
+        failing.SetException(new InvalidOperationException("boom"));
+        await wait.WaitAsync(TimeSpan.FromSeconds(5));   // completes, never throws the job's error
+
+        var held = new Held();
+        await jobs.StartAsync(BackgroundJobKind.Warmup, held.Work, _ => Task.CompletedTask, CancellationToken.None, grace: TimeSpan.Zero);
+        using var esc = new CancellationTokenSource();
+        var cut = jobs.WhenEndedAsync(BackgroundJobKind.Warmup, esc.Token);
+        esc.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cut);
+        Assert.True(jobs.Running(BackgroundJobKind.Warmup));   // the job runs on
+        held.Done.SetResult();
+    }
+
+    /// <summary>Every end in the log with the job's time (2026-12-02): the words pinned, and a superseded job's end said as dropped.</summary>
+    [Fact]
+    public async Task EachEnd_IsLogged_WithItsTime()
+    {
+        Assert.Equal("voice ended ok after 1.9 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Voice, JobEnd.Ok, dropped: false, TimeSpan.FromMilliseconds(1940)));
+        Assert.Equal("speech was cancelled after 0.3 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Speech, JobEnd.Cancelled, dropped: false, TimeSpan.FromMilliseconds(300)));
+        Assert.Equal("MCP failed after 12.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Mcp, JobEnd.Failed, dropped: false, TimeSpan.FromSeconds(12)));
+        Assert.Equal("warm-up was dropped after 0.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Warmup, JobEnd.Cancelled, dropped: true, TimeSpan.Zero));
+        Assert.Equal("download ended ok after 60.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.EmbeddedDownload, JobEnd.Ok, dropped: false, TimeSpan.FromMinutes(1)));
+
+        var lines = new List<string>();
+        Action<Diagnostics.DiagnosticEvent> capture = e => { if (e.Category == "Jobs") { lock (lines) { lines.Add(e.Message); } } };
+        Diagnostics.DiagnosticLog.Emitted += capture;
+        try
+        {
+            var jobs = Jobs();
+            var held = new Held();
+            await jobs.StartAsync(BackgroundJobKind.Voice, held.Work, _ => Task.CompletedTask, CancellationToken.None, grace: TimeSpan.Zero);
+            _time.Advance(TimeSpan.FromMilliseconds(1900));
+            held.Done.SetResult();
+            Assert.True(SpinWait.SpinUntil(() => jobs.HasCompletions, TimeSpan.FromSeconds(5)));
+
+            var superseded = new Held();
+            await jobs.StartAsync(BackgroundJobKind.Speech, superseded.Work, _ => Task.CompletedTask, CancellationToken.None, grace: TimeSpan.Zero);
+            await jobs.StopAsync(BackgroundJobKind.Speech);
+            Assert.True(SpinWait.SpinUntil(() => { lock (lines) { return lines.Count >= 2; } }, TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            Diagnostics.DiagnosticLog.Emitted -= capture;
+        }
+
+        lock (lines)
+        {
+            Assert.Contains("voice ended ok after 1.9 s", lines);
+            Assert.Contains("speech was dropped after 0.0 s", lines);
+        }
+    }
 }

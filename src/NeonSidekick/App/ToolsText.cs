@@ -301,11 +301,14 @@ public static class ToolsText
     /// </summary>
     public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle];
 
-    /// <summary>The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills, Skill editor, Reflection auto-run. Pinned.</summary>
+    /// <summary>
+    /// The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills and Skill editor under one heading
+    /// since 2026-12-02 (the user's ask), when Reflection auto-run went back to <c>/skills</c> › Reflection. Pinned.
+    /// </summary>
     public const string SkillsMenuTitle = "Skills";
 
-    /// <summary>The Skills menu's caption (2026-11-30): where the rest of the skills' settings are.</summary>
-    public const string SkillsMenuCaption = "The rest of reflection, installing and trust: /skills";
+    /// <summary>The Skills menu's caption (2026-11-30): where the rest of the skills' settings are (all of reflection's since 2026-12-02).</summary>
+    public const string SkillsMenuCaption = "Reflection, installing and trust: /skills";
 
     /// <summary>The tabs in strip order — Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Screen (2026-10-04), Obsidian, SQL, MySQL, Oracle, ClaudeCLI, Docker, HA, ComfyUI, GitLib, Options, the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04); before it (Camera after Ask since 2026-10-02; Docker after UNC since 2026-10-02; Home Assistant second to last, before Options, since later on 2026-10-01, the user's ask, and Print after Claude with it; Home Assistant after Claude from 2026-09-28 and Print after it later that day; Oracle after SQL, MySQL after Oracle and UNC after MySQL since 2026-09-30): Offered, Web, Files, Shell, Ask, Claude, Obsidian, ComfyUI, SQL, Oracle, Git (native), Options — the user's order since 2026-09-27 (Ask, Git (native), Obsidian, SQL, ComfyUI, Claude before); Options last since later on 2026-09-22 (the user's ask; second, after Offered, before); alphabetical before 2026-09-21; the last ten index <see cref="SettingsMenu.ToolsTabFields"/> one down until 2026-10-09.
     /// Since then (the user's call) the five database tabs are menus on one Database tab, where SQL stood, and Print, Camera, Screen,

@@ -198,6 +198,7 @@ Not yet tried on a Mac:
 * **Switching the audio output mid-reply** (to AirPods, say); the next reply plays on the new default output.
 * **Screen capture on macOS 14.0–15.1, and on a 1× screen beside a Retina one.**
 * **The robot splash following the mouse.** Terminal.app reports the mouse only with View › Allow Mouse Reporting on.
+* **The embedded model's KV cache** under `fit` (llama.cpp's fit check on Metal), and `8-bit` or `4-bit` there.
 * **The menus marking the row under the pointer.** The same setting in Terminal.app.
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**

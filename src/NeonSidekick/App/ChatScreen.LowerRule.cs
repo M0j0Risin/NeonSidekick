@@ -230,6 +230,7 @@ internal sealed partial class ChatScreen
         (BackgroundJobKind.Mcp, LowerRuleKind.Mcp),
         (BackgroundJobKind.Voice, LowerRuleKind.Voice),
         (BackgroundJobKind.Speech, LowerRuleKind.Speech),
+        (BackgroundJobKind.Warmup, LowerRuleKind.Warmup),   // 2026-12-02
     ];
 
     /// <summary>
@@ -274,6 +275,9 @@ internal sealed partial class ChatScreen
                 return null;
             case LowerRuleKind.Speech:
                 _jobs.Cancel(BackgroundJobKind.Speech);
+                return null;
+            case LowerRuleKind.Warmup:
+                _jobs.Cancel(BackgroundJobKind.Warmup);   // 2026-12-02: its end says so, as a setup's does
                 return null;
             case LowerRuleKind.Learning:
                 CancelLearnNow();

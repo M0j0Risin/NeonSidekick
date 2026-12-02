@@ -10,12 +10,12 @@ public class FileBrowserModeTests
     public void Names_ArePinned_InMenuOrder()
     {
         Assert.Equal(new[] { "hide-hidden", "show-hidden" }, FileBrowserMode.Names);
-        Assert.Equal("hide-hidden", FileBrowserMode.Default);
+        Assert.Equal("show-hidden", FileBrowserMode.Default);   // since 2026-12-02 (the user's call)
         Assert.Equal(FileBrowserMode.Default, new AppSettingsData().FileBrowserMode);
     }
 
     [Theory]
-    [InlineData("hide-hidden", FileBrowserVisibility.Default)]
+    [InlineData("hide-hidden", FileBrowserVisibility.HideHidden)]
     [InlineData("show-hidden", FileBrowserVisibility.ShowHidden)]
     [InlineData("  Show-Hidden ", FileBrowserVisibility.ShowHidden)]
     public void TryParse_TrimsAndIgnoresCase(string text, FileBrowserVisibility expected)
@@ -32,7 +32,7 @@ public class FileBrowserModeTests
     public void TryParse_RejectsAnythingElse(string? text)
     {
         Assert.False(FileBrowserMode.TryParse(text, out var visibility));
-        Assert.Equal(FileBrowserVisibility.Default, visibility);
+        Assert.Equal(FileBrowserVisibility.HideHidden, visibility);
     }
 
     [Fact]
@@ -54,8 +54,8 @@ public class FileBrowserModeTests
     public void Resolve_MapsTheSavedMode()
     {
         Assert.Equal(FileBrowserVisibility.ShowHidden, FileBrowserMode.Resolve(new AppSettingsData { FileBrowserMode = "show-hidden" }));
-        Assert.Equal(FileBrowserVisibility.Default, FileBrowserMode.Resolve(new AppSettingsData { FileBrowserMode = "hide-hidden" }));
-        Assert.Equal(FileBrowserVisibility.Default, FileBrowserMode.Resolve(new AppSettingsData()));
+        Assert.Equal(FileBrowserVisibility.HideHidden, FileBrowserMode.Resolve(new AppSettingsData { FileBrowserMode = "hide-hidden" }));
+        Assert.Equal(FileBrowserVisibility.ShowHidden, FileBrowserMode.Resolve(new AppSettingsData()));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class FileBrowserModeTests
         DiagnosticLog.Emitted += capture;
         try
         {
-            Assert.Equal(FileBrowserVisibility.Default, FileBrowserMode.Resolve(new AppSettingsData { FileBrowserMode = "all" }));
+            Assert.Equal(FileBrowserVisibility.ShowHidden, FileBrowserMode.Resolve(new AppSettingsData { FileBrowserMode = "all" }));
         }
         finally
         {
@@ -74,7 +74,7 @@ public class FileBrowserModeTests
         }
 
         var warning = Assert.Single(warnings);
-        Assert.Contains("FileBrowserMode='all' is not one of hide-hidden, show-hidden. Using hide-hidden.", warning.Message);
+        Assert.Contains("FileBrowserMode='all' is not one of hide-hidden, show-hidden. Using show-hidden.", warning.Message);
     }
 
     // ── The disks behind the tree ───────────────────────────────────────────
@@ -103,7 +103,7 @@ public class FileBrowserModeTests
             File.SetAttributes(hidden, File.GetAttributes(hidden) | FileAttributes.Hidden);
             File.WriteAllText(Path.Combine(root, "a-file.txt"), "not a folder");
 
-            var shown = new FileSystemFolders(FileBrowserVisibility.Default);
+            var shown = new FileSystemFolders(FileBrowserVisibility.HideHidden);
             var all = new FileSystemFolders(FileBrowserVisibility.ShowHidden);
 
             Assert.Equal([Path.Combine(root, "Alpha"), Path.Combine(root, "beta")], shown.Children(root));

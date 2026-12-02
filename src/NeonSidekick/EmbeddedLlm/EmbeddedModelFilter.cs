@@ -43,6 +43,23 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public static EmbeddedModelFilter For(EmbeddedModel? inUse) => inUse is { Uncensored: true } ? None with { Uncensored = true } : None;
 
     /// <summary>
+    /// The catalog's first filter (2026-12-02, the user's ask: Settings › Servers › Embedded models opens on <c>size: fits</c>): <see cref="For"/>
+    /// with <see cref="Fits"/> lit where a mark can be given (<paramref name="fit"/> not null), unless <paramref name="inUse"/> isn't marked ✅ or
+    /// ⚠️, whose row then wouldn't show (the user's call: <c>any</c> then). <c>/server</c>'s list and the startup picker keep <see cref="For"/>. Pure.
+    /// </summary>
+    public static EmbeddedModelFilter ForCatalog(EmbeddedModel? inUse, Func<EmbeddedModel, FitMark?>? fit)
+    {
+        var first = For(inUse);
+        if (fit is null)
+        {
+            return first;
+        }
+
+        bool inUseShows = inUse is null || fit(inUse) is FitMark.Fits or FitMark.SmallContext;
+        return inUseShows ? first with { Fits = true } : first;
+    }
+
+    /// <summary>
     /// The catalog's show button (later on 2026-10-13; the installed and uninstalled radio pair from later on 2026-09-29): what it keeps,
     /// <c>show: all</c>, <c>show: installed</c> or <c>show: uninstalled</c>. Pinned.
     /// </summary>

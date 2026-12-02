@@ -9,7 +9,13 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.EmbeddedLlm;
 
 /// <summary>A running embedded server: its <c>/v1</c> base on loopback, port, per-start key, backend, model id, and whether it reads images.</summary>
-public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision);
+public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision, KvChoice? Kv = null);
+
+/// <summary>
+/// The KV cache a server started with (2026-12-02): its precision, and for a <c>fit</c> pick the short reason the settings row shows
+/// (<see cref="EmbeddedLlmText.KvRowValue"/>); <paramref name="Why"/> is null for a fixed value.
+/// </summary>
+public sealed record KvChoice(KvPrecision Precision, string? Why);
 
 /// <summary>An embedded-model failure the user reads as it is (a start that failed, a runtime that would not install, a model not installed).</summary>
 public sealed class EmbeddedLlmException : Exception
@@ -138,6 +144,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
     private LlamaLaunch? _launch;
     private EmbeddedServerInfo? _info;
     private LlamaLoadReport? _report;   // a VRAM-only start's, until its check
+    private KvPrecision _kv;            // the start in progress's cache, for its early exit's words (2026-12-02)
     private TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <param name="http">The client <c>/health</c> is asked through; each request carries its own short deadline.</param>
@@ -163,6 +170,12 @@ public sealed class LlamaServerHost : ILlamaServerHost
     /// — starts the server directly and records it here. Unused on Windows.
     /// </summary>
     public string? GuardExecutable { get; init; } = LlamaGuard.DefaultExecutable();
+
+    /// <summary>
+    /// <c>llama-fit-params</c>, for <i>Embedded KV cache</i> <c>fit</c> (2026-12-02, <see cref="KvFitPicker"/>); a test's fake stands in. Run inside
+    /// the start, after the old server has stopped: it reads the free memory now.
+    /// </summary>
+    public IFitProbe FitProbe { get; init; } = new LlamaFitProbe();
 
     public EmbeddedServerInfo? Running
     {
@@ -198,11 +211,12 @@ public sealed class LlamaServerHost : ILlamaServerHost
             }
 
             StopCore();
+            var kv = await ResolveKvAsync(launch, phase, cancellationToken).ConfigureAwait(false);   // the precision, and fit's reason
             for (int attempt = 0; ; attempt++)
             {
                 try
                 {
-                    return await StartAsync(launch, model, phase, cancellationToken).ConfigureAwait(false);
+                    return await StartAsync(launch, model, phase, kv, cancellationToken).ConfigureAwait(false);
                 }
                 catch (EmbeddedLlmException ex) when (ex.PortInUse && attempt < PortRetries)
                 {
@@ -253,11 +267,62 @@ public sealed class LlamaServerHost : ILlamaServerHost
         return ValueTask.CompletedTask;
     }
 
-    private async Task<EmbeddedServerInfo> StartAsync(LlamaLaunch launch, EmbeddedModel model, Action<string>? phase, CancellationToken cancellationToken)
+    /// <summary>
+    /// The launch's KV cache (2026-12-02): a fixed <i>Embedded KV cache</i> as named; <c>fit</c> picked by <see cref="KvFitPicker"/> under the
+    /// "fitting the cache" phase, the pick logged (a warning when nothing passed and <c>16-bit</c> was taken). The CPU backend has no GPU to
+    /// fit, so its cache stays 16-bit.
+    /// </summary>
+    private async Task<KvChoice> ResolveKvAsync(LlamaLaunch launch, Action<string>? phase, CancellationToken cancellationToken)
+    {
+        if (EmbeddedKvCache.Fixed(launch.KvCache) is { } fixedKv)
+        {
+            return new KvChoice(fixedKv, null);
+        }
+
+        if (launch.Backend == LlamaBackend.Cpu)
+        {
+            return new KvChoice(KvPrecision.Sixteen, EmbeddedLlmText.KvWhyCpu);
+        }
+
+        phase?.Invoke(EmbeddedLlmText.FittingCacheLabel);
+        string tool = Path.Combine(launch.WorkingDirectory, LlamaRelease.FitParamsFile(launch.Backend));
+        int margin = KvFitPicker.MarginMiB(launch, FileBytes(launch.MmprojPath), FileBytes(launch.DrafterPath));
+        var pick = await KvFitPicker.PickAsync(FitProbe, File.Exists(tool) ? tool : null, launch, margin, cancellationToken).ConfigureAwait(false);
+        if (pick.Warn)
+        {
+            DiagnosticLog.Warn(Category, pick.Reason);
+        }
+        else
+        {
+            DiagnosticLog.Info(Category, pick.Reason);
+        }
+
+        return new KvChoice(pick.Precision, pick.Why);
+    }
+
+    /// <summary>A file's length, or 0 when there is none to read.</summary>
+    private static long FileBytes(string? path)
+    {
+        try
+        {
+            return path is not null && File.Exists(path) ? new FileInfo(path).Length : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    private async Task<EmbeddedServerInfo> StartAsync(LlamaLaunch launch, EmbeddedModel model, Action<string>? phase, KvChoice choice, CancellationToken cancellationToken)
     {
         int port = FreeLoopbackPort();
         string key = RandomNumberGenerator.GetHexString(32, lowercase: true);
-        var arguments = LlamaArguments.Build(launch, port, key);
+        var kv = choice.Precision;
+        var arguments = LlamaArguments.Build(launch, port, key, kv, FileBytes(launch.DrafterPath));
 
         // A Mac (2026-10-07): servers an app that is gone left behind are killed first, and this one starts under the guard.
         bool mac = OperatingSystem.IsMacOS();
@@ -290,6 +355,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
         lock (_state)
         {
             _tail.Clear();
+            _kv = kv;
             _report = launch.VramOnly ? new LlamaLoadReport() : null;
             _loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
@@ -299,7 +365,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
         process.ErrorDataReceived += (_, e) => OnLine(e.Data);
         process.Exited += (_, _) => OnExited(process);
 
-        DiagnosticLog.Info(Category, string.Create(CultureInfo.InvariantCulture, $"Starting {launch.Executable} for {model.Id} on 127.0.0.1:{port} ({LlamaRelease.Name(launch.Backend)}, context {launch.ContextSize}, GPU layers {launch.GpuLayers}, fit target {(launch.FitTargetMiB is { } fit ? fit.ToString(CultureInfo.InvariantCulture) + " MiB" : "default")}, vision {(launch.Vision ? "on" : "off")}, VRAM only {(launch.VramOnly ? "on" : "off")})."));
+        DiagnosticLog.Info(Category, string.Create(CultureInfo.InvariantCulture, $"Starting {launch.Executable} for {model.Id} on 127.0.0.1:{port} ({LlamaRelease.Name(launch.Backend)}, context {launch.ContextSize}, GPU layers {launch.GpuLayers}, fit target {(LlamaArguments.ServerFitTargetMiB(launch, FileBytes(launch.DrafterPath)) is { } fit ? fit.ToString(CultureInfo.InvariantCulture) + " MiB" : "default")}, vision {(launch.Vision ? "on" : "off")}, VRAM only {(launch.VramOnly ? "on" : "off")}, KV cache {EmbeddedKvCache.Word(kv)})."));
         try
         {
             if (!process.Start())
@@ -351,7 +417,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
             }
         }
 
-        var info = new EmbeddedServerInfo(new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/v1")), port, key, launch.Backend, model.Id, launch.Vision);
+        var info = new EmbeddedServerInfo(new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/v1")), port, key, launch.Backend, model.Id, launch.Vision, choice);
         lock (_state)
         {
             // A kill between ready and here leaves no server to report: Running would name a dead process.
@@ -467,7 +533,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
                     throw new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.VramDidNotFit), vramOnlyRefused: true);
                 }
 
-                throw EarlyExit(process.ExitCode, ErrorTail());
+                throw EarlyExit(process.ExitCode, ErrorTail(), raw: RawTail(), kv: StartKv());
             }
 
             try
@@ -618,6 +684,24 @@ public sealed class LlamaServerHost : ILlamaServerHost
 
     public bool RestartsAfterCrash { get; set; }
 
+    /// <summary>Every kept line, joined: <see cref="EarlyExit"/> reads llama.cpp's flash-attention refusal there, which says neither "error" nor "fail".</summary>
+    private string RawTail()
+    {
+        lock (_state)
+        {
+            return string.Join("\n", _tail);
+        }
+    }
+
+    /// <summary>The start in progress's cache.</summary>
+    private KvPrecision StartKv()
+    {
+        lock (_state)
+        {
+            return _kv;
+        }
+    }
+
     /// <summary>The lines that say what went wrong: those mentioning an error or failure among the last kept, else the last three.</summary>
     private string ErrorTail()
     {
@@ -635,16 +719,26 @@ public sealed class LlamaServerHost : ILlamaServerHost
     /// What a server that ended before it was ready throws. A DLL it couldn't find, when that's the Visual C++ runtime (2026-11-04), gets the
     /// runtime's text. Only the one DLL the server itself imports bars the CUDA to Vulkan fallback, since the next build needs that too (2026-11-04, review P4-10: an older redist lacking <c>msvcp140_1</c> plus a missing CUDA DLL stopped a Vulkan build that would have run). <paramref name="vcLoads"/> stands in for the loader in a test.
     /// </summary>
-    public static EmbeddedLlmException EarlyExit(int code, string tail, Func<string, bool>? vcLoads = null)
+    /// A quantized cache on a backend where flash attention stays off (2026-12-02: llama.cpp's "quantized V cache requires flash_attn to be
+    /// enabled", in <paramref name="raw"/>, all the kept lines) says which setting to change.
+    public static EmbeddedLlmException EarlyExit(int code, string tail, Func<string, bool>? vcLoads = null, string? raw = null, KvPrecision kv = KvPrecision.Sixteen)
     {
         if (code == App.VcRuntime.DllNotFoundExitCode && App.VcRuntime.Missing(vcLoads) is { } library)
         {
             return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(App.VcRuntimeText.Missing(library)), runtimeMissing: App.VcRuntime.MainMissing(vcLoads), visualCppMissing: true);
         }
 
+        if (kv != KvPrecision.Sixteen && (raw ?? tail).Contains(FlashAttentionRefusal, StringComparison.OrdinalIgnoreCase))
+        {
+            return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.KvNeedsFlashAttention(EmbeddedKvCache.Word(kv))));
+        }
+
         bool portInUse = tail.Contains("bind", StringComparison.OrdinalIgnoreCase);
         return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ExitedEarly(code, tail)), portInUse);
     }
+
+    /// <summary>The words of llama.cpp's refusal of a quantized V cache without flash attention (b12262). Pinned.</summary>
+    public const string FlashAttentionRefusal = "requires flash_attn";
 
     /// <summary>A loopback port the OS has free right now; the server binds it a moment later (a race <see cref="PortRetries"/> covers).</summary>
     private static int FreeLoopbackPort()

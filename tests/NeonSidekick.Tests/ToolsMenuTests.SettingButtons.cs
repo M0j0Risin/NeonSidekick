@@ -19,7 +19,7 @@ public partial class ToolsMenuTests
         string Titles(SettingsField toolSwitch) => string.Join(" · ", SettingsMenu.SettingButtons(SettingsMenu.SettingButtonsFor(toolSwitch)!, data, dir).Select(b => b.Title));
         string KeysOf(SettingsField toolSwitch) => string.Concat(SettingsMenu.SettingButtonsFor(toolSwitch)!.Select(b => b.Key));
 
-        Assert.Equal("≡ browser (hide-hidden)", Titles(SettingsField.FileTools));
+        Assert.Equal("≡ browser (show-hidden)", Titles(SettingsField.FileTools));   // the default since 2026-12-02
         Assert.Equal("b", KeysOf(SettingsField.FileTools));
         Assert.Equal("≡ edit mode (beside-original)", Titles(SettingsField.ImageTools));   // File tools' until 2026-10-10, with the picture tools
         Assert.Equal("e", KeysOf(SettingsField.ImageTools));
@@ -40,7 +40,7 @@ public partial class ToolsMenuTests
 
         // Lit while the setting is not its default, as the tab's row wears the accent; the vault by its folder's name alone.
         Assert.All(SettingsMenu.SettingButtons(SettingsMenu.SettingButtonsFor(SettingsField.YouTubeTools)!, data, dir), b => Assert.False(b.On));
-        var changed = new AppSettingsData { FileBrowserMode = "show-hidden", ObsidianVault = Path.Combine(dir, "notes", "Vault") + Path.DirectorySeparatorChar };
+        var changed = new AppSettingsData { FileBrowserMode = "hide-hidden", ObsidianVault = Path.Combine(dir, "notes", "Vault") + Path.DirectorySeparatorChar };
         Assert.Equal([true], SettingsMenu.SettingButtons(SettingsMenu.SettingButtonsFor(SettingsField.FileTools)!, changed, dir).Select(b => b.On));
         Assert.Equal([false], SettingsMenu.SettingButtons(SettingsMenu.SettingButtonsFor(SettingsField.ImageTools)!, changed, dir).Select(b => b.On));
         Assert.Equal([new MenuButton("≡ vault (Vault)", 'v', true)], SettingsMenu.SettingButtons(SettingsMenu.SettingButtonsFor(SettingsField.ObsidianTools)!, changed, dir));
@@ -81,6 +81,7 @@ public partial class ToolsMenuTests
     public async Task SwitchPage_Files_TheBrowserButton_PicksTheMode_AndThePageComesBack()
     {
         var (_, pane, settings) = PaneMenu();
+        _settings.Update(data => data.FileBrowserMode = "hide-hidden");   // off the default (show-hidden since 2026-12-02), so the pick changes it
         Push(Keys.Char('b'), Keys.Down, Keys.Enter, Keys.Escape);   // the button, show-hidden picked, back on the page, out
 
         await SwitchPageAsync(settings, SettingsField.FileTools, CancellationToken.None);

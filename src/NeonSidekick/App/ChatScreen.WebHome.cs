@@ -128,7 +128,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private Perf.PerfReads PerfReadsNow()
     {
-        var reads = PerfBarItems.Reads(PerfBarItems.Resolve(_effective().PerformanceBarItems));
+        var reads = PerfBarItems.Reads(PerfBarItems.Resolve(EffectiveView().PerformanceBarItems));
         bool web;
         lock (_homeGate)
         {

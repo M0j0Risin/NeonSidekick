@@ -142,6 +142,13 @@ public sealed partial class SessionStore : IDisposable
     private const string Category = "Sessions";
 
     private readonly object _gate = new();
+
+    // The histories queued by QueueHistory (2026-12-02, the startup-hangs plan's #4), by session: a later save of a row replaces a queued one. Under
+    // their own small lock, so queueing never waits on _gate, which the writer holds through its write.
+    private readonly Lock _queueGate = new();
+    private Dictionary<long, string> _queued = [];
+    private bool _writerScheduled;
+    private bool _flushing;
     private readonly string _filePath;
     private readonly TimeProvider _time;
     private SqliteConnection? _connection;
@@ -451,25 +458,102 @@ public sealed partial class SessionStore : IDisposable
         ArgumentNullException.ThrowIfNull(historyJson);
         lock (_gate)
         {
-            Interlocked.Increment(ref _version);
             if (Open() is not { } connection)
+            {
+                Interlocked.Increment(ref _version);
+                return;
+            }
+
+            WriteHistory(connection, id, historyJson);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="SaveHistory"/> behind the line (2026-12-02, the startup-hangs plan's #4: the screen's turn end wrote the whole history and its WAL
+    /// sync on the loop thread, longer as the session grew): the JSON, already built by the caller on its own thread (messages change in place
+    /// between turns, so it can't be serialized off it), is queued and a writer applies it under the store's lock. A later save of the same row
+    /// replaces a queued one. Every read and write of the store first writes what is still queued, under the same lock (<see cref="Open"/>), so
+    /// nothing ever reads a stale row, and <see cref="Dispose"/> writes what's left. The gain is the write and its sync, not the JSON.
+    /// </summary>
+    public void QueueHistory(long id, string historyJson)
+    {
+        ArgumentNullException.ThrowIfNull(historyJson);
+        bool schedule;
+        lock (_queueGate)
+        {
+            _queued[id] = historyJson;
+            schedule = !_writerScheduled;
+            _writerScheduled = true;
+        }
+
+        if (schedule)
+        {
+            _ = Task.Run(() =>
+            {
+                lock (_gate)
+                {
+                    Open();   // writes the queue (or drops it, when the store can't open)
+                }
+            });
+        }
+    }
+
+    /// <summary>Whether any history waits to be written (the tests' check).</summary>
+    internal bool HistoryQueued
+    {
+        get
+        {
+            lock (_queueGate)
+            {
+                return _queued.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>One history's UPDATE, under <c>_gate</c>, the version moved.</summary>
+    private void WriteHistory(SqliteConnection connection, long id, string historyJson)
+    {
+        Interlocked.Increment(ref _version);
+        try
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE sessions SET history_json = $history WHERE id = $id";
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$history", historyJson);
+            command.ExecuteNonQuery();
+            DiagnosticLog.Debug(Category, HistorySavedLogLine(id, historyJson.Length));
+        }
+        catch (SqliteException ex)
+        {
+            SaveFailed("save the history", ex);
+        }
+    }
+
+    /// <summary>The queued histories written now, under <c>_gate</c> (every <see cref="Open"/> calls it); dropped when the store can't open, as a write would be.</summary>
+    private void WriteQueued(SqliteConnection? connection)
+    {
+        Dictionary<long, string> batch;
+        lock (_queueGate)
+        {
+            _writerScheduled = false;
+            if (_queued.Count == 0)
             {
                 return;
             }
 
-            try
-            {
-                using var command = connection.CreateCommand();
-                command.CommandText = "UPDATE sessions SET history_json = $history WHERE id = $id";
-                command.Parameters.AddWithValue("$id", id);
-                command.Parameters.AddWithValue("$history", historyJson);
-                command.ExecuteNonQuery();
-                DiagnosticLog.Debug(Category, HistorySavedLogLine(id, historyJson.Length));
-            }
-            catch (SqliteException ex)
-            {
-                SaveFailed("save the history", ex);
-            }
+            batch = _queued;
+            _queued = [];
+        }
+
+        if (connection is null)
+        {
+            Interlocked.Increment(ref _version);
+            return;
+        }
+
+        foreach (var (id, json) in batch)
+        {
+            WriteHistory(connection, id, json);
         }
     }
 
@@ -1378,6 +1462,13 @@ public sealed partial class SessionStore : IDisposable
     {
         lock (_gate)
         {
+            // The histories still queued (2026-12-02) are written before the close; a store with none queued is never opened here (a run with
+            // Session logging off makes no file).
+            if (!_disposed && HistoryQueued)
+            {
+                Open();
+            }
+
             // A private delete's tidy still owed is tried once more first (2026-11-26, the review's #74): Open() refuses a disposed store, and the
             // connection is about to close. A failure is logged and the close goes on.
             try
@@ -1532,7 +1623,30 @@ public sealed partial class SessionStore : IDisposable
     }
 
     /// <summary>The connection, opened on first use; null after a failed open or a schema other than <see cref="SchemaVersion"/>. Caller holds the lock.</summary>
+    /// <summary>
+    /// The connection (<see cref="OpenCore"/>), with the queued histories written first (2026-12-02, <see cref="QueueHistory"/>): every method calls
+    /// it under <c>_gate</c>, so no read sees a row older than a save already made.
+    /// </summary>
     private SqliteConnection? Open()
+    {
+        var connection = OpenCore();
+        if (!_flushing)
+        {
+            _flushing = true;
+            try
+            {
+                WriteQueued(connection);
+            }
+            finally
+            {
+                _flushing = false;
+            }
+        }
+
+        return connection;
+    }
+
+    private SqliteConnection? OpenCore()
     {
         if (_connection is not null)
         {

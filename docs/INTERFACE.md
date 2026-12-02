@@ -45,17 +45,17 @@ From top to bottom:
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), 🕶️ while the conversation is [private](#private-conversations) (a double-click clears it, as `/clear`, after a yes), and 🫧 while [Shell isolation](SETTINGS.md#shell-isolation) is on and *Shell command policy* isn't `off` (a double-click opens its row in `/tools`).
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
-* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
+* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
   * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
   * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click ends it after the pass in progress (`· ending`); another before then takes that back.
-  * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
-  * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈 and 🧠 (still while it waits for your Keep or Discard).
+  * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
+  * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the background processes running.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
-  * **A narrow window** drops 📦, 📌, 🧠, 🔈, 🎙️, 🔌, 📥 and 🛡️, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **A narrow window** drops 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🛡️, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|
@@ -65,6 +65,7 @@ From top to bottom:
 | ⟳ | ends the loop after the message or run in progress; again before then takes it back; Esc ends it at once |
 | 📥 | pauses the download |
 | 🔌 / 🎙️ / 🔈 | cancels that setup |
+| 🫖 | cancels the warm-up; the first message reads the whole prompt |
 | 🖼️/🎨 | cancels the pictures; the reply goes on |
 | 🧠 | cancels the learning, like Ctrl+L |
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
@@ -204,7 +205,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `f` all, running, ended |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
-| `/skills` › new skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
+| `/skills` › + New skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
 | `/skills` › a skill | Enter on a row: move (asks), copy (asks), convert or clone as a command (profile or global; asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: clone as command (asks) |
 | `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` or Shift+Del clears all (asks) |
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |

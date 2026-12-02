@@ -55,6 +55,62 @@ public class WakeListenerTests : IDisposable
         Assert.Equal(1000, _listener.PreRollMs);
     }
 
+    /// <summary>A capture that tells its two stops apart and hands out its handlers, so a late buffer can be raised by hand (2026-12-02).</summary>
+    private sealed class StopTrackingCapture : IAudioCapture
+    {
+        public PcmFormat Format => PcmFormat.Whisper;
+
+        public bool IsCapturing { get; private set; }
+
+        public int Stops { get; private set; }
+
+        public int SoonStops { get; private set; }
+
+        public event Action<byte[], int>? DataAvailable;
+
+        /// <summary>The handlers as a pump would have read them just before an unsubscribe.</summary>
+        public Action<byte[], int>? Handlers => DataAvailable;
+
+        public void Start() => IsCapturing = true;
+
+        public void Stop()
+        {
+            Stops++;
+            IsCapturing = false;
+        }
+
+        public void StopSoon()
+        {
+            SoonStops++;
+            IsCapturing = false;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>
+    /// The disarm lets the microphone go with <see cref="IAudioCapture.StopSoon"/> (2026-12-02, the startup-hangs plan's #9): the device closes
+    /// behind the line. A buffer the pump was already handing over when it disarmed reaches nothing: the listener is disarmed under its gate.
+    /// </summary>
+    [Fact]
+    public void Disarm_LetsTheMicrophoneGoBehindTheLine_AndALateBufferReachesNothing()
+    {
+        var capture = new StopTrackingCapture();
+        var detector = new FakeWakeWordDetector();
+        using var listener = new WakeListener(capture, detector, "neon", preRollMs: 1000);
+        listener.Arm();
+        var late = capture.Handlers;   // read by the pump before the unsubscribe
+
+        listener.Disarm();
+        late?.Invoke(new byte[Buffer50], Buffer50);
+
+        Assert.Equal((1, 0), (capture.SoonStops, capture.Stops));
+        Assert.Empty(detector.Counts);
+        Assert.Null(capture.Handlers);
+    }
+
     [Fact]
     public void Buffers_ReachTheDetector_WithTheCountNotTheArrayLength()
     {

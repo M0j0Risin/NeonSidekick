@@ -38,21 +38,48 @@ public partial class SettingsMenuTests
         var small = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [big, small], Gpu = TwelveGiB });
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Enter);            // the catalog: 31B (🚫 under Embedded VRAM only, the default), then E2B (✅)
-        Push(Keys.Char('s'), Keys.Home);        // size: fits: E2B alone
+        Push(Keys.Down, Keys.Enter);            // the catalog, opened on size: fits (2026-12-02, the user's ask): E2B (✅) alone, the 31B (🚫) left out
+        Push(Keys.Home);
         Push(Keys.Enter);                       // its page
         Push(Keys.Enter);                       // Install
 
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(small.Id, menu.TakePendingEmbeddedModel()!.Id);
-        // The two legend lines, each on its own row, and the estimate's note over them (2026-11-20, the user's call).
+        // The two legend lines, each on its own row (2026-11-20, the user's call); the estimate's note over them went 2026-12-02.
         Assert.Contains(EmbeddedLlmText.FitMarksLegend, Output);
         Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);
-        Assert.Contains("An estimate for this GPU's 12 GB", Output);
-        Assert.True(Output.IndexOf("An estimate for this GPU's 12 GB", StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.FitMarksLegend, StringComparison.Ordinal));
+        Assert.DoesNotContain("An estimate for this GPU", Output);
         Assert.True(Output.IndexOf(EmbeddedLlmText.FitMarksLegend, StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));
         Assert.Contains(" size: fits · show: all · ", Output);
+        Assert.DoesNotContain(" size: any · ", Output);   // the first draw is fits
+        Assert.DoesNotContain("  🚫  ⚡", Output);         // the 31B never shown
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// The model in use marked 🚫 (2026-12-02, the user's call): the catalog opens on <c>size: any</c>, so its row shows with the cursor on it;
+    /// S then goes to fits, as it always did.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheCatalog_OpensOnAny_WhenTheModelInUseIsntMarkedToFit()
+    {
+        var big = EmbeddedModelCatalog.Find("gemma-4-31b")!;
+        var small = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        _settings.Update(data =>
+        {
+            data.LlmUrl = "embedded";
+            data.LlmModel = big.Id;
+        });
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [big, small], Gpu = TwelveGiB });
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);            // the catalog, on any: the 31B shows, the cursor on it
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(" size: any · show: all · ", Output);
+        Assert.DoesNotContain(" size: fits · ", Output);
         Assert.Contains("  🚫  ⚡", Output);
         pane.Dispose();
     }
@@ -90,10 +117,10 @@ public partial class SettingsMenuTests
         Push(Keys.Char('s'));                   // size: fits: the 31B goes, LM Studio stays
         Push(Keys.Down, Keys.Enter);            // the second row left: E2B
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
-        Assert.Contains("An estimate for this GPU's 12 GB", Output);
+        Assert.DoesNotContain("An estimate for this GPU", Output);   // /server's note went too (2026-12-02)
         Assert.Contains(EmbeddedLlmText.FitMarksLegend, Output);
         Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);
-        Assert.True(Output.IndexOf("An estimate for this GPU's 12 GB", StringComparison.Ordinal) < Output.IndexOf(EmbeddedLlmText.FitMarksLegend, StringComparison.Ordinal));   // /server's too
+        Assert.Contains(" size: any · ⇉ drafter · ", Output);   // /server's list still opens on any
         Assert.Contains(" size: fits · ⇉ drafter · ", Output);
 
         _console.Input.PushText("e2b");         // typed: the filter's caption in the legend's place

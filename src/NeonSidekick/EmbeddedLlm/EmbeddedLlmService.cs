@@ -556,7 +556,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             mtp,
             FitTarget(backend, effective),
             model.Draft,
-            vramOnly);
+            vramOnly,
+            EmbeddedKvCache.Effective(effective.EmbeddedKvCache),          // 2026-12-02: fit picks in the host's start
+            EmbeddedFitContext.Effective(effective.EmbeddedFitContext));
         if (KilledSince(kills))
         {
             // Killed while the runtime or the drafter downloaded (2026-10-01): no process to kill yet, so none is started.

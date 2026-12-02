@@ -64,9 +64,14 @@ internal sealed partial class ChatScreen
     /// The reload before a message or a command that needs the model (2026-11-16, #44): with an unloaded model, the connect under 🦙 (Esc
     /// cancels; <c>Queue cancel mode</c> then applies, as at any load); false only when that reload was tried and didn't make it, its notice or
     /// error already said, the unloaded model kept so the next message tries again. True otherwise: reloaded, already loaded, or nothing to
-    /// reload (the caller's own check then refuses as it always did).
+    /// reload (the caller's own check then refuses as it always did). Since 2026-12-02 a running warm-up is waited out last
+    /// (<see cref="WaitForWarmupAsync"/>), so no request meets it; Esc there is false too.
     /// </summary>
-    private async Task<bool> EnsureLlmAsync(CancellationToken cancellationToken)
+    private async Task<bool> EnsureLlmAsync(CancellationToken cancellationToken) =>
+        await EnsureLlmCoreAsync(cancellationToken).ConfigureAwait(false) && await WaitForWarmupAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary><see cref="EnsureLlmAsync"/>'s reload alone.</summary>
+    private async Task<bool> EnsureLlmCoreAsync(CancellationToken cancellationToken)
     {
         // A crash no idle line drained (a loop, a botchat or passes run on): marked here, so the request below restarts it rather than
         // hitting the dead server (2026-11-16, the review's #45).

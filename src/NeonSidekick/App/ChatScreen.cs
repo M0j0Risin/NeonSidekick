@@ -695,6 +695,31 @@ internal sealed partial class ChatScreen
     private readonly ScreenPane _pane;
     private readonly AppSettings _settings;
     private readonly Func<AppSettingsData> _effective;
+
+    /// <summary>A merged settings snapshot and the settings version it was made at (<see cref="EffectiveView"/>).</summary>
+    private sealed record SettingsView(long Version, AppSettingsData Data);
+
+    private SettingsView? _settingsView;
+
+    /// <summary>
+    /// The settings in force, read-only and kept until they change (2026-12-02, the startup-hangs plan's #9): <see cref="_effective"/> makes three
+    /// deep copies (the saved snapshot, the variables, the flags) and the pane's tick asked it for every row of every draw. Only the pane's own
+    /// callbacks (its rows, the toolbar, the perf and home bars) read this; they never change what they get, while the 117 other callers treat
+    /// <see cref="_effective"/>'s copy as their own, so it stays as it is. Rebuilt when <see cref="AppSettings.Changed"/> moves the version
+    /// (every save and profile switch); the flags and the environment never change during a run.
+    /// </summary>
+    private AppSettingsData EffectiveView()
+    {
+        long version = Volatile.Read(ref _settingsVersion);
+        if (Volatile.Read(ref _settingsView) is { } view && view.Version == version)
+        {
+            return view.Data;
+        }
+
+        var data = _effective();
+        Volatile.Write(ref _settingsView, new SettingsView(version, data));
+        return data;
+    }
     private readonly Func<SettingsField, string?> _overriddenBy;
     private readonly LlmSession _session;
     private readonly SpeechSession _speech;
@@ -1720,9 +1745,9 @@ internal sealed partial class ChatScreen
             // The Hint bar's sections in the user's order (2026-10-12, the user's ask), the strip where it puts it.
             HintLayout = HintSlots,
             // The theme's bg as the terminal's page (2026-10-03, the user's ask), per frame so /theme and the switch show at once.
-            PageBackground = () => _effective().ThemedBackground ? Theme.Bg : null,
+            PageBackground = () => EffectiveView().ThemedBackground ? Theme.Bg : null,
             // The ink as the text and cursor color whenever the page wears the theme (#158: a light terminal profile under a dark theme hid both).
-            PageText = () => _effective().ThemedBackground ? Theme.Ink : null,
+            PageText = () => EffectiveView().ThemedBackground ? Theme.Ink : null,
             // The strip at the row's start in every state (the spinner and a menu's hint included):
             // the tag while the model writes a session title, then the speech switches as of the last connect, the wake word and the
             // interrupt once ready. The tick re-reads it, so the tag comes and goes with its job (LlmSession.IsTitling), nothing pushed.
@@ -1735,7 +1760,7 @@ internal sealed partial class ChatScreen
             // The session's name at the right edge of the rule above the input row (2026-09-18, the user's
             // ask), as Session show name allows; read per draw and on the tick, so the model's title lands
             // from the pool and a flipped setting shows at once. A /botchat shows its cast there instead (2026-09-30).
-            RuleTitle = () => UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(_effective())),
+            RuleTitle = () => UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(EffectiveView())),
             // The lower rule's jobs group (2026-11-23, the user's ask): 📦 the update, 🔁/🔎/⟳ the loop, 📥 the download, 🔌 🎙️ 🔈 the setups,
             // 🧠 the reflection, 🧟 the extras, 📷 the camera (those since 2026-11-25), ⚡ n the running processes (since 2026-10-12; ▶ n
             // until 2026-11-24), each only while it has something to say; 🖼️ the pictures' timer and 📤 the queued count at its left
@@ -1743,14 +1768,14 @@ internal sealed partial class ChatScreen
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
             Trailer = () => HintOn(StatusBarItems.Model) ? ModelLabel(_session.ShownModelId) : "",
-            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, _effective().LlmReasoning, _session.ShownUnloaded) : "",
+            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded) : "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
             Usage = () => HintOn(StatusBarItems.Usage) ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : "",
             // The tally on the busy row too (2026-09-25, the user's ask), as LLM mid-turn usage says: re-read on every
             // tick, so the estimate moves with the stream and a flipped setting shows at once. TryParse, not Resolve: the
             // draw must not warn on a hand-edited word, the turn's start does. None under a /botchat turn — not tallied.
-            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : UsageText.BusyHintPart(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read()) ?? "",
+            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : UsageText.BusyHintPart(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read()) ?? "",
             // A ComfyUI generation's label leaves the busy row (2026-11-27, the user's call): its time is on the lower rule's left
             // (PendingPictures.RuleText); after the tally from 2026-09-25 until then.
             HideLabel = ComfyText.IsGeneratingLabel,
@@ -1762,9 +1787,9 @@ internal sealed partial class ChatScreen
             ArmedHint = ArmedHint,
             KeysHint = KeysLead,
             // How a sent line is kept (2026-10-04, the UI review: User line style).
-            UserLineStyle = () => _effective().UserLineStyle,
+            UserLineStyle = () => EffectiveView().UserLineStyle,
             // What a sent line opens with: the user avatar, else › (2026-10-12, the user's ask).
-            UserGlyph = () => InputLine.UserGlyph(_effective().UserAvatar),
+            UserGlyph = () => InputLine.UserGlyph(EffectiveView().UserAvatar),
             // A running tool's own clock beside the turn's (2026-10-04, the UI review).
             StepClockShown = () => _turnRunning && _toolStage,
             // The embedded model's load (2026-10-01, the review's finding): its spinner and label are their own zone, so a
@@ -1784,22 +1809,22 @@ internal sealed partial class ChatScreen
             Home = HomeBarRow,
             // The rows' order under the lower rule (2026-10-12, Toolbar order): read per draw and on the tick, so a move on the
             // settings page shows at once, under the page itself.
-            BarOrder = () => PaneBars.Bars(_effective().BarOrder),
+            BarOrder = () => PaneBars.Bars(EffectiveView().BarOrder),
             // The menus' height cap (2026-10-01, the user's ask): read at every menu, info and folder pane draw, so a change
             // of Menus max height applies to the next pane shown.
-            MenuHeight = () => _effective().MenuMaxHeight,
+            MenuHeight = () => EffectiveView().MenuMaxHeight,
             // The picture strip over the upper rule (later still on 2026-09-24): while ComfyUI picture strip is on;
             // read per draw and on the tick, so a flip shows at once. Not while its × has put it away (2026-09-28), until the
             // 🎞️ on the upper rule or a new chat (later pictures no longer open it, 2026-10-10).
-            PictureStrip = () => _effective().ComfyPictureStrip && !_pictureStrip.Closed ? _pictureStrip : null,
+            PictureStrip = () => EffectiveView().ComfyPictureStrip && !_pictureStrip.Closed ? _pictureStrip : null,
             // The upper rule's 🎞️ (2026-10-03, the user's ask; a toggle since 2026-11-25, the user's ask: a click closes the strip as its
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
-            StripToggle = () => _effective().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
+            StripToggle = () => EffectiveView().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
             PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️
             // 2026-11-30: 🫧 after 🕶️; hidden while Shell command policy is off (2026-12-01, the user's pick: no shell command runs, as 👮 goes dark)
-            IsolationMark = () => _effective() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e) && !Shell.ShellContainment.Holds(e),
+            IsolationMark = () => EffectiveView() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e) && !Shell.ShellContainment.Holds(e),
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
-            EmojiButton = () => _effective().EmojiPicker,
+            EmojiButton = () => EffectiveView().EmojiPicker,
             Placeholder = InputPlaceholder,
         };
         _keys.Mirror = _pane;
@@ -1947,7 +1972,7 @@ internal sealed partial class ChatScreen
             editorRoots: () => WithProjectNames(_skillRoots(), _catalog), draftReady: () => _session.Assistant is not null || _session.ShownUnloaded,
             draft: DraftSkillAsync, externalSkills: () => _effective().ExternalSkills);
         // The /tools pane (2026-09-19): the tool list over the live facts, the Ask / Files / Web rows through the settings menu.
-        _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane);
+        _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane) { Opened = () => _toolsWalkPath = true };
         // The /mcp pane (2026-09-20): the servers and their tools over the session's snapshot, the Options rows through the settings menu.
         _mcpMenu = new McpMenu(McpFacts, _mcp, settings, _menu, _flow, _menuPane, _openFile, _effective)
         {
@@ -2549,7 +2574,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private PerfRow? PerfBarRow(int cells)
     {
-        var shown = _effective();
+        var shown = EffectiveView();
         var items = PerfBarItems.Resolve(shown.PerformanceBarItems);
         // The bar's meters, and the Web UI's Home card's while a page holds it (2026-10-15): one place decides them, PerfReadsNow.
         _perf.Ensure(PerfReadsNow());
@@ -2780,7 +2805,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    private ScreenPane.ToolbarParts? ToolbarParts() => ToolbarParts(_effective());
+    private ScreenPane.ToolbarParts? ToolbarParts() => ToolbarParts(EffectiveView());
 
     /// <summary>
     /// The toolbar's groups under <paramref name="shown"/>, null when nothing is drawn; out of <see cref="ToolbarParts()"/> on 2026-11-08 (the review)
@@ -5220,6 +5245,7 @@ internal sealed partial class ChatScreen
         while (_learnNotices.TryDequeue(out var line))
         {
             _transcript.Notice(line);
+            ForgetChoices();   // a reflection ended, and may have written a skill (2026-12-02): the # list is built again at the next key
         }
 
         ResumePausedLearn();
@@ -5420,7 +5446,42 @@ internal sealed partial class ChatScreen
             return [];
         }
 
-        return Catalog(effective).Select(skill => new CompletionItem(skill.Name, skill.Description)).ToList();
+        return KeptChoices(ref _skillChoicesKept, () => Catalog(effective).Select(skill => new CompletionItem(skill.Name, skill.Description)).ToList());
+    }
+
+    /// <summary>A completion list kept: the settings version it was built under, when, and the items.</summary>
+    private sealed record KeptList(long Version, long Stamp, IReadOnlyList<CompletionItem> Items);
+
+    /// <summary>How long a <c>#</c> or <c>$</c> list is reused within one settings version (2026-12-02): a word's keys, not a skill edited by hand since.</summary>
+    private static readonly TimeSpan ChoicesLife = TimeSpan.FromSeconds(5);
+
+    private KeptList? _skillChoicesKept;
+    private KeptList? _toolChoicesKept;
+
+    /// <summary>
+    /// <paramref name="kept"/> while it is fresh and of this settings version, else <paramref name="build"/>'s list, kept (2026-12-02, the startup-hangs
+    /// plan's #9: every <c>#</c> and <c>$</c> keystroke, and the Web UI's lists at every wake, scanned the skill folders and built every tool group).
+    /// Not a folder stamp: the catalog caches each <c>SKILL.md</c> by its own time and size, and a root's stamp doesn't move when one below it is
+    /// edited, so a time instead; the app's own skill changes and each turn's end drop it at once (<see cref="ForgetChoices"/>).
+    /// </summary>
+    private IReadOnlyList<CompletionItem> KeptChoices(ref KeptList? kept, Func<IReadOnlyList<CompletionItem>> build)
+    {
+        long version = Volatile.Read(ref _settingsVersion);
+        if (Volatile.Read(ref kept) is { } list && list.Version == version && _time.GetElapsedTime(list.Stamp) < ChoicesLife)
+        {
+            return list.Items;
+        }
+
+        var items = build();
+        Volatile.Write(ref kept, new KeptList(version, _time.GetTimestamp(), items));
+        return items;
+    }
+
+    /// <summary>The kept <c>#</c> and <c>$</c> lists dropped (2026-12-02): a turn's end, a skill the app wrote or changed, <c>/skills</c> closing.</summary>
+    private void ForgetChoices()
+    {
+        Volatile.Write(ref _skillChoicesKept, null);
+        Volatile.Write(ref _toolChoicesKept, null);
     }
 
     /// <summary>
@@ -5447,6 +5508,12 @@ internal sealed partial class ChatScreen
             return [];
         }
 
+        return KeptChoices(ref _toolChoicesKept, () => ToolChoicesNow(effective));
+    }
+
+    /// <summary><see cref="ToolChoices"/> built now: every group, the offered tools' names and descriptions.</summary>
+    private IReadOnlyList<CompletionItem> ToolChoicesNow(AppSettingsData effective)
+    {
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
         var fileTools = _fileTools;
         bool files = effective.FileTools && Without(fileTools, disabled).Count > 0;
@@ -7278,11 +7345,25 @@ internal sealed partial class ChatScreen
         };
     }
 
+    /// <summary>Set as <c>/tools</c> opens (2026-12-02, <see cref="ToolsMenu.Opened"/>): its first facts walk the PATH, the rest of the visit revalidates.</summary>
+    private bool _toolsWalkPath = true;
+
     private ToolsFacts ToolsFacts()
     {
         var effective = _effective();
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
-        _interpreters.Refresh();
+        // The PATH walked once per visit (2026-12-02, the startup-hangs plan's #7: every pick and keystroke walked it on the input thread); an
+        // install during the session still shows at the next visit, and a turn revalidates as before.
+        if (_toolsWalkPath)
+        {
+            _toolsWalkPath = false;
+            _interpreters.Refresh();
+        }
+        else
+        {
+            _interpreters.Revalidate();
+        }
+
         var facts = new ToolsFacts(ToolsGroups(effective, disabled).Select(g => g.Offered || g.Switch is not { } field ? g : g with { OffReason = GroupOffReason(field, effective) }).ToList(), effective.LlmOfferTools, disabled, WithheldNow(effective));
         // The toolbar's 🛠️ follows the pane (2026-10-16): re-read after every flip, so the slab lights or goes at the next tick.
         _noToolsOffered = ToolsText.NoneOffered(facts);
@@ -7469,6 +7550,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void ReconcileSkills()
     {
+        ForgetChoices();   // 2026-12-02
         _catalog.Scan(SkillScanFor(_effective(), refreshProject: true));
         var known = _catalog.All.Concat(_catalog.Shadowed).ToList();   // a disabled skill is still known (2026-10-09)
         _skillRecords.Reconcile(known);
@@ -11116,6 +11198,13 @@ internal sealed partial class ChatScreen
     internal TimeSpan FolderCheckWait { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
+    /// How long the start's and a profile switch's setups (speech, voice, MCP) hold the loop (2026-12-02, the startup-hangs plan): none, so keys
+    /// are read at once and their ends print at the loop top. Null is <see cref="BackgroundJobs.Grace"/>: the screen tests set it, since on their
+    /// manual clock the grace never runs out and each setup ends in line, before the first typed line, as their scripts were written for.
+    /// </summary>
+    internal TimeSpan? SetupGrace { get; set; } = TimeSpan.Zero;
+
+    /// <summary>
     /// The folder picker behind <c>/cwd browse</c> and, since 2026-09-22 (the user's ask), the
     /// Settings pane's <c>Working directory (cwd)</c> row — which asked for a typed path until then
     /// (<c>/cwd &lt;path&gt;</c> still takes one). The tree is the drives <c>File browser roots</c>
@@ -13271,10 +13360,12 @@ internal sealed partial class ChatScreen
             // The chat line's options ahead of the first idle read (2026-10-14, the user's report): the startup's embedded load
             // runs its live row before it, and that row had no completion lists.
             _input.Chat.SetLineOptions(MentionFolderMode.Resolve(_effective()), PastePreviewRows());
+            // Kokoro loads while the model does (2026-12-02, the user's yes: it is CPU only, so llama.cpp's VRAM fit isn't touched), and no
+            // setup holds the loop (a zero grace: their ends are quiet and print at the loop top). Voice (Whisper can take VRAM) and MCP after.
+            await ConnectSpeechAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
             bool connectPage = await ConnectLlmCoreAsync(cancellationToken, quiet: true, startup: true).ConfigureAwait(false);
-            await ConnectSpeechAsync(cancellationToken, quiet: true).ConfigureAwait(false);
-            await ConnectVoiceAsync(cancellationToken, quiet: true).ConfigureAwait(false);
-            await ConnectMcpAsync(cancellationToken).ConfigureAwait(false);
+            await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
+            await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
             // The splash drawn first fitted again over what the connects wrote under it (2026-10-11; drawn here until then, so a
             // failed probe's line sat under the banner and the picture filled what was left: RefitSplash keeps that look). Speech,
             // voice and MCP run behind the line since 2026-09-29; the lines of those still running follow the picture as each finishes.
@@ -13308,6 +13399,7 @@ internal sealed partial class ChatScreen
                 PrintMonitorNotices();   // the profile monitor setup's line (2026-11-30)
                 PrintShellNotices();   // the admin drop, the isolation grants notice (2026-11-30)
                 await ApplyProfileSetupAsync(cancellationToken).ConfigureAwait(false);
+                await StartWarmupIfDue(cancellationToken).ConfigureAwait(false);   // the embedded model's first prompt read ahead (2026-12-02)
                 PrintUpdateLines();   // the update's lines (2026-11-04, self-update), at the idle line alone
                 ShowHomeCameras(idle: true);   // the camera chips' stills (2026-10-27)
                 ReconcileWebUi();
@@ -13915,6 +14007,7 @@ internal sealed partial class ChatScreen
         if (_timers.HasAlerts || _processes.HasAlerts || LearnPending || _session.UnloadPending || _jobs.HasCompletions || ImagineReady || WindowWorkReady || ReadSeekReady
             || _webUi.LinesReady || !_pendingLines.IsEmpty || _webUi.NoticesReady || _settings.OutsideChangesReady || !_homeCameraShows.IsEmpty || !_updateLines.IsEmpty || Volatile.Read(ref _updateFinalLine) is not null
             || !_monitorNotices.IsEmpty   // the profile monitor setup's line (2026-11-30): its run can end before this arm, its nudge then lost
+            || Volatile.Read(ref _profileSetupReading) is not null   // its reads' result (2026-12-02), the same way
             || !_shellNotices.IsEmpty)   // the shell's admin drop and isolation lines (2026-11-30), raised on a tool's thread
         {
             // Queued between the loop's drain and this arm: the read returns at once.
@@ -14153,7 +14246,19 @@ internal sealed partial class ChatScreen
 
         if (rang && TimerTones.Normalize(_effective().TimerTone) is var tone && tone != TimerTones.Silent)
         {
-            await _tones.PlayAsync(tone, cancellationToken).ConfigureAwait(false);
+            // Awaited only when a prompt or speech follows it (2026-12-02, the startup-hangs plan's #9): the tone (about a second) comes first then.
+            // Nothing after it, the common case, it plays on its own task and the loop reads keys at once; a second alert meanwhile gets the
+            // one sounding (TimerTonePlayer.PlayAsync), as before.
+            var playing = _tones.PlayAsync(tone, cancellationToken);
+            bool follows = prompts.Count > 0 || (!TimerRunActive && _heldTimerPrompts.Count > 0) || (sentences.Count > 0 && _effective().TtsOutput && _speech.IsReady);
+            if (follows)
+            {
+                await playing.ConfigureAwait(false);
+            }
+            else
+            {
+                _ = playing.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            }
         }
 
         // The timers' prompts (2026-11-29), after the tone and before speech can return early: fired, then the ones a run held released.
@@ -14933,6 +15038,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> ConnectLlmCoreAsync(CancellationToken cancellationToken, bool quiet, bool startup, bool scan = false)
     {
+        await StopWarmupAsync().ConfigureAwait(false);   // 2026-12-02: the old connect's warm-up goes
         _llmGeneration++;
         // The hint row's tally is the old model's (2026-10-03, the user's ask): gone through the load and after it, back
         // at the new model's first report. The counts stay — the auto-compact reads them.
@@ -15065,6 +15171,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task ConnectEmbeddedAsync(AppSettingsData effective, bool quiet, CancellationToken cancellationToken)
     {
+        await StopWarmupAsync().ConfigureAwait(false);   // 2026-12-02: the old connect's warm-up goes
         if (_session.Embedded is { } embedded
             && EmbeddedLlm.EmbeddedModelCatalog.Find(effective.LlmModel, embedded.Catalog) is { } named
             && !embedded.State(named).IsInstalled
@@ -15111,6 +15218,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task ConnectUnderLoadAsync(AppSettingsData effective, bool quiet, CancellationToken cancellationToken)
     {
+        await StopWarmupAsync().ConfigureAwait(false);   // 2026-12-02: the old connect's warm-up goes
         // Under another watch already the load is that watch's wait, and what was owed meanwhile is that watch's to apply.
         bool ownWatch = !_turnRunning;
         bool cancelled = await LoadUnderWatchAsync(token => _transcript.WithSpinnerAsync(ConnectingLabel, async setLabel =>
@@ -15670,7 +15778,8 @@ internal sealed partial class ChatScreen
     /// there cancels it, and the line is printed at the loop top. Replies meanwhile are text only, as with speech not ready.
     /// </summary>
     /// <param name="quiet">The banner was just drawn above, or the settings pane just closed: only a warning is printed.</param>
-    private async Task ConnectSpeechAsync(CancellationToken cancellationToken, bool quiet = false)
+    /// <param name="grace">How long the loop waits for the job (<see cref="BackgroundJobs.StartAsync"/>); zero at the start and a profile switch (2026-12-02).</param>
+    private async Task ConnectSpeechAsync(CancellationToken cancellationToken, bool quiet = false, TimeSpan? grace = null)
     {
         var effective = _effective();
         if (effective.TtsOutput || WebVoiceMode.Wanted(effective))   // Kokoro for the Web UI's voice too (2026-11-13)
@@ -15684,7 +15793,7 @@ internal sealed partial class ChatScreen
                     ReportJobEnd(outcome, NoticeGlyphs.Tts, () => ReportSpeech(quiet));
                     return Task.CompletedTask;
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, grace).ConfigureAwait(false);
             return;
         }
 
@@ -15736,7 +15845,8 @@ internal sealed partial class ChatScreen
     /// The job starts on the loop, so the session's unload still runs with the microphone disarmed.
     /// </summary>
     /// <param name="quiet">The banner was just drawn above, or the settings pane just closed: only the warnings are printed.</param>
-    private async Task ConnectVoiceAsync(CancellationToken cancellationToken, bool quiet = false)
+    /// <param name="grace">How long the loop waits for the job; zero at the start and a profile switch (2026-12-02).</param>
+    private async Task ConnectVoiceAsync(CancellationToken cancellationToken, bool quiet = false, TimeSpan? grace = null)
     {
         var effective = _effective();
         if (!_voice.KeepsModels(effective))
@@ -15757,7 +15867,7 @@ internal sealed partial class ChatScreen
                     ReportJobEnd(outcome, NoticeGlyphs.Stt, () => ReportVoice(quiet));
                     return Task.CompletedTask;
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, grace).ConfigureAwait(false);
             return;
         }
 
@@ -15806,7 +15916,7 @@ internal sealed partial class ChatScreen
     /// With nothing on (the switch off, no server named, every one disabled or shadowed) the
     /// session still runs its connect — it drops whatever ran — and nothing is printed.
     /// </summary>
-    private async Task ConnectMcpAsync(CancellationToken cancellationToken)
+    private async Task ConnectMcpAsync(CancellationToken cancellationToken, TimeSpan? grace = null)
     {
         var effective = _effective();
         var merged = _mcp.Read(seal: false);   // only whether any is on (2026-11-20, #84): the connect seals and logs
@@ -15823,7 +15933,7 @@ internal sealed partial class ChatScreen
                     ReportJobEnd(outcome, NoticeGlyphs.Mcp, ReportMcp);
                     return Task.CompletedTask;
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, grace).ConfigureAwait(false);
             return;
         }
         else
@@ -16705,6 +16815,7 @@ internal sealed partial class ChatScreen
                 }
 
                 await _skillsMenu.ShowAsync(cancellationToken).ConfigureAwait(false);
+                ForgetChoices();   // installs, deletes and trust changed there (2026-12-02)
                 return false;
 
             case SlashCommand.Loop:
@@ -17365,10 +17476,11 @@ internal sealed partial class ChatScreen
             _session.ProfileSwitched();   // the old profile's containers keep running (2026-11-14, the user's call on the review's #30)
         }
 
+        // As the start (2026-12-02): Kokoro during the model's load, and no setup holds the loop.
+        await ConnectSpeechAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
         bool connectPage = await ConnectLlmCoreAsync(cancellationToken, quiet: true, startup: false).ConfigureAwait(false);
-        await ConnectSpeechAsync(cancellationToken, quiet: true).ConfigureAwait(false);
-        await ConnectVoiceAsync(cancellationToken, quiet: true).ConfigureAwait(false);
-        await ConnectMcpAsync(cancellationToken).ConfigureAwait(false);
+        await ConnectVoiceAsync(cancellationToken, quiet: true, grace: SetupGrace).ConfigureAwait(false);
+        await ConnectMcpAsync(cancellationToken, grace: SetupGrace).ConfigureAwait(false);
         // The Web UI as the new profile says (2026-10-14): its port, its reach, its token — a phone signed in to the old one signs in again.
         ReconcileWebUi();
         ReportTimers();
@@ -20305,6 +20417,8 @@ internal sealed partial class ChatScreen
             // Seal → stamp → log → commit (2026-10-28, the checkpoints plan): the stamp must be on the message before LogTurn saves the history,
             // and the commit needs the session LogTurn may begin. A turn stopped with Esc or ending in an error still keeps what it changed.
             var sealedJournal = SealTurnJournal(assistant, journal, undoNote, outcome == TurnOutcome.Withdrawn, cancellationToken);
+            _files.ForgetMentionIndex();   // the turn may have changed files (2026-12-02): the @ completions walk again
+            ForgetChoices();   // and skills (skill_editor), MCP tools: the # and $ lists are built again
             if (outcome != TurnOutcome.Withdrawn && bot is null)
             {
                 LogTurn(assistant, text, reply.ToString(), trace, cancelled, effective, cancellationToken);
@@ -20431,7 +20545,9 @@ internal sealed partial class ChatScreen
         if (_sessionId is { } id && SavesSession(_effective()))
         {
             var messages = _session.History.Messages;
-            _sessions.SaveHistory(id, SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, _claudeSessionId, _effective().SessionSaveThinking, _claudeServerSessionId, _effective().CameraKeepInSessions, _effective().ScreenKeepInSessions, _advisorThreads.Snapshot(), _advisorThreads.Sessions(), _markName, _madeFiles.Saved(messages), keepMcp: _effective().McpKeepInSessions, pinnedSet: PinnedSetName));
+            // Queued (2026-12-02, the startup-hangs plan's #4): the JSON is built here, the write and its sync behind the line; every read of the
+            // store writes what's queued first, so a resume, /rewind, an export or the exit never sees an older row.
+            _sessions.QueueHistory(id, SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, _claudeSessionId, _effective().SessionSaveThinking, _claudeServerSessionId, _effective().CameraKeepInSessions, _effective().ScreenKeepInSessions, _advisorThreads.Snapshot(), _advisorThreads.Sessions(), _markName, _madeFiles.Saved(messages), keepMcp: _effective().McpKeepInSessions, pinnedSet: PinnedSetName));
         }
     }
 

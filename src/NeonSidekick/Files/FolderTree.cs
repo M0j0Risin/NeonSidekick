@@ -26,7 +26,7 @@ public interface IFolderSource
 /// <summary>
 /// The disks behind <see cref="IFolderSource"/> (2026-09-21): the ready drives, or <c>/</c> off
 /// Windows, and each folder's subfolders in <see cref="StringComparer.OrdinalIgnoreCase"/> order
-/// (<see cref="WorkingDirectory"/>'s). Under <see cref="FileBrowserVisibility.Default"/> a folder
+/// (<see cref="WorkingDirectory"/>'s). Under <see cref="FileBrowserVisibility.HideHidden"/> a folder
 /// with the Hidden or System attribute, or a name starting with a dot, is left out — Explorer's
 /// and Finder's default — so <c>$RECYCLE.BIN</c> and <c>System Volume Information</c> never
 /// clutter a drive's list. Access failures propagate: the tree turns them into a denied node.
@@ -87,7 +87,7 @@ public sealed class FileSystemFolders : IFolderSource
 
     public bool Exists(string path) => Directory.Exists(path);
 
-    /// <summary>Whether <paramref name="info"/> is listed under <see cref="FileBrowserVisibility.Default"/>: neither hidden nor system, and not a dot-folder. Pure.</summary>
+    /// <summary>Whether <paramref name="info"/> is listed under <see cref="FileBrowserVisibility.HideHidden"/>: neither hidden nor system, and not a dot-folder. Pure.</summary>
     public static bool IsShown(DirectoryInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);

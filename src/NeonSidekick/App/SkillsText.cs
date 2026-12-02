@@ -74,20 +74,24 @@ public static class SkillsText
     /// <summary>The Offered tab's Skills group line while the setting is off; its place <c>/tools</c> › Core › Skills since 2026-11-30, the project notes their own since. Pinned.</summary>
     public const string OffLine = "Agent skills is off (/tools › Core › Skills): no skill is listed and no skill tool offered.";
 
-    /// <summary>Where Agent skills, Skill editor and Reflection auto-run are (2026-11-30, the Skills menu on <c>/tools</c> › Core).</summary>
+    /// <summary>
+    /// Where Agent skills and Skill editor are (2026-11-30, the Skills menu on <c>/tools</c> › Core); Reflection auto-run was there too until
+    /// 2026-12-02, when it went back to the Reflection tab (the user's ask).
+    /// </summary>
     public const string MovedPlace = "/tools › Core › Skills";
 
-    /// <summary><c>/skills</c>' Options tab's caption (2026-11-30): where the moved rows are, or that no skills reach the model.</summary>
-    public static string OptionsCaption(bool agentSkills) => agentSkills
-        ? "Agent skills, Skill editor and Reflection auto-run: " + MovedPlace
+    /// <summary>
+    /// <c>/skills</c>' Options tab's caption (2026-11-30): that no skills reach the model while Agent skills is off, and where it's switched; none
+    /// while it's on since 2026-12-02 (the user's call: "Agent skills and Skill editor: /tools › Core › Skills" was noise). The Reflection tab's
+    /// caption went the same day.
+    /// </summary>
+    public static string? OptionsCaption(bool agentSkills) => agentSkills
+        ? null
         : "Agent skills is off (" + MovedPlace + "): no skills reach the model.";
 
-    /// <summary><c>/skills</c>' Reflection tab's caption (2026-11-30): whether reflection runs on its own, and where that's set.</summary>
-    public static string ReflectionCaption(bool autoRun) =>
-        "Reflection auto-run is " + (autoRun ? "on" : "off") + " (" + MovedPlace + "); /learn runs one any time.";
-
     /// <summary>
-    /// The dim note after <c>Skill editor</c>'s and <c>Reflection auto-run</c>'s values on <c>/tools</c> › Core › Skills (2026-11-30, the user's pick):
+    /// The dim note after <c>Skill editor</c>'s value on <c>/tools</c> › Core › Skills and <c>Reflection auto-run</c>'s on <c>/skills</c> › Reflection
+    /// (2026-11-30, the user's pick; both on <c>/tools</c> until 2026-12-02, when the auto-run went back, its note with it):
     /// who writes skills now, read from <paramref name="effective"/>: off with Agent skills or LLM offer tools; held back while private without
     /// Private learning (<paramref name="heldBack"/>); else what the switch means. Null for any other field. Pure.
     /// </summary>
@@ -134,15 +138,16 @@ public static class SkillsText
 
     /// <summary>
     /// The Offered tab's first row on the all, profile and global sub-tabs and on the plain none list (<see cref="SkillsMenu.OfferedRows"/>),
-    /// never while the skills are off. Pinned.
+    /// never while the skills are off. <c>+ New skill…</c> since 2026-12-02 (the user's ask: as <c>/profile</c>'s <c>+ Add a profile…</c>; <c>new skill…</c>
+    /// until then). Pinned.
     /// </summary>
-    public const string NewSkillRow = "new skill…";
+    public const string NewSkillRow = "+ New skill…";
 
     /// <summary>
     /// The pane's none line under <see cref="NewSkillRow"/>: <see cref="NoneLine"/> stays the no-pane output's (it can't say "pick"), this one names
     /// the row. Pinned.
     /// </summary>
-    public const string NoneNewLine = "(no skills yet: pick new skill…, add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
+    public const string NoneNewLine = "(no skills yet: pick + New skill…, add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
 
     /// <summary>The band under the list on <see cref="NewSkillRow"/>: what its Enter does (the tab's one hint can't say it). Pinned.</summary>
     public const string NewSkillFooter = "Make a skill: type its name and description, then save an empty draft or let the model write the instructions.";

@@ -37,9 +37,13 @@ public partial class SettingsMenuTests
         Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 2]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
         // The switch first and MTP last (2026-09-29, the user's asks); the VRAM budget under the GPU layers (later that day), the HF
         // download type under the catalog (2026-09-30; under the filter type until it went, 2026-10-02), VRAM only under the budget (2026-10-01),
-        // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44).
-        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
-        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes)).ToList();
+        // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44); the warm-up under the idle unload, the KV cache
+        // and the fit target under the context length (2026-12-02).
+        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
+        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup)).ToList();
+        Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedWarmup));   // read at each connect: flipping it restarts nothing
+        Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedWarmup));
+        Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedKvCache));
         Assert.All(reconnecting, f => Assert.True(SettingsMenu.IsLlmField(f), f.ToString()));
         Assert.All(reconnecting, f => Assert.True(SettingsMenu.RefusedMidTurn(f), f.ToString()));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedHfDownloadType));   // read as each download starts
@@ -48,7 +52,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded idle unload (min)", "Embedded backend", "Embedded context length", "Embedded GPU layers", "Embedded VRAM budget (%)", "Embedded VRAM only", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded idle unload (min)", "Embedded warm-up", "Embedded backend", "Embedded context length", "Embedded KV cache", "Embedded GPU layers", "Embedded VRAM budget (%)", "Embedded VRAM only", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -72,7 +76,7 @@ public partial class SettingsMenuTests
         Assert.Equal("fit", SettingsMenu.EmbeddedContextFitLabel);
         Assert.Equal(SettingsMenu.EmbeddedContextFitLabel, SettingsMenu.FieldValue(SettingsField.EmbeddedContextSize, data, "C:\\p"));
         Assert.Equal("32,768 tokens", SettingsMenu.FieldValue(SettingsField.EmbeddedContextSize, new AppSettingsData { EmbeddedContextSize = 32_768 }, "C:\\p"));
-        Assert.Equal("89 %", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, data, "C:\\p"));   // 89 by default since 2026-11-12 (the user's call; 92 from 2026-11-06)
+        Assert.Equal("91 %", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, data, "C:\\p"));   // 91 since 2026-12-02   // 89 by default since 2026-11-12 (the user's call; 92 from 2026-11-06)
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, new AppSettingsData { EmbeddedVramBudget = 0 }, "C:\\p"));
         Assert.Equal("92 %", SettingsMenu.FieldValue(SettingsField.EmbeddedVramBudget, new AppSettingsData { EmbeddedVramBudget = 92 }, "C:\\p"));
         Assert.Equal("auto", SettingsMenu.FieldValue(SettingsField.EmbeddedGpuLayers, data, "C:\\p"));
@@ -473,7 +477,7 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("20");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Enter); // Embedded context length (the switch first since 2026-09-29, the HF download type above since 2026-09-30; the filter type from later on 2026-09-29 to 2026-10-02)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded context length (the switch first since 2026-09-29, the HF download type above since 2026-09-30; the filter type from later on 2026-09-29 to 2026-10-02; the warm-up above since 2026-12-02)
         Backspace(10);
         _console.Input.PushText("100");
         Push(Keys.Enter);                       // refused
@@ -481,7 +485,7 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("16384");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);            // Embedded GPU layers
+        Push(Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (the KV cache above since 2026-12-02; the fit target too, earlier that day)
         Backspace(10);
         _console.Input.PushText("ALL");
         Push(Keys.Enter);
@@ -505,8 +509,74 @@ public partial class SettingsMenuTests
         Assert.Equal("all", _settings.Current.EmbeddedGpuLayers);
         Assert.Equal(93, _settings.Current.EmbeddedVramBudget);
         Assert.Contains("Embedded context length " + EmbeddedContextSize.Error + "; keeping 0.", Output);   // fit, the default since later on 2026-09-29
-        Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping 89.", Output);   // the default since 2026-11-12 (92 from 2026-11-06, 91 from 2026-09-30)
+        Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping 91.", Output);   // the default since 2026-11-12 (92 from 2026-11-06, 91 from 2026-09-30)
         pane.Dispose();
+    }
+
+    /// <summary>
+    /// The KV cache picker (2026-12-02; the fit target merged into it later that day, the user's call): the fit rows by target, then the fixed
+    /// precisions, opening on the saved one. A fit row saves the target too; a fixed one keeps it for a later fit.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheKvCacheRow_PicksAFitTarget_OrAPrecision()
+    {
+        var (menu, pane, _) = EmbeddedPane();
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded KV cache: opens on fit 128k
+        Push(Keys.Up, Keys.Enter);                // fit 64k
+        Push(Keys.Enter);                         // the picker again, on fit 64k
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // 192k, 256k, 16-bit, 8-bit … 8-bit
+        Push(Keys.Escape);
+
+        Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
+
+        Assert.Equal(EmbeddedKvCache.Eight, _settings.Current.EmbeddedKvCache);
+        Assert.Equal(65_536, _settings.Current.EmbeddedFitContext);   // kept for a later fit
+        Assert.Contains("  · Embedded KV cache: fit 64k\n", Output);
+        Assert.Contains("  · Embedded KV cache: 8-bit\n", Output);
+        Assert.DoesNotContain("Embedded fit target", Output);
+        pane.Dispose();
+    }
+
+    [Fact]
+    public void TheKvCachePicker_ListsTheFitTargetsThenThePrecisions()
+    {
+        Assert.Equal(
+            [("fit", 32_768), ("fit", 65_536), ("fit", 131_072), ("fit", 196_608), ("fit", 262_144), ("16-bit", null), ("8-bit", null), ("4-bit", null)],
+            SettingsMenu.KvCacheChoices().Select(c => (c.Word, c.Target)));
+        Assert.Equal("fit 128k  [#9A8BB8]the most precise cache that holds 128k[/]", SettingsMenu.EmbeddedKvCacheLabel("fit", 131_072));
+        Assert.Equal("8-bit     [#9A8BB8]about half the memory, as fast[/]", SettingsMenu.EmbeddedKvCacheLabel("8-bit"));
+    }
+
+    /// <summary>GPU layers says it's unused while VRAM only is on (2026-12-02, the user's ask): the launch passes all whatever it says.</summary>
+    [Fact]
+    public async Task OnThePane_GpuLayers_SaysItsUnused_WhileVramOnlyIsOn()
+    {
+        var (menu, pane, _) = EmbeddedPane();
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None);
+        Assert.Contains("auto  " + EmbeddedLlmText.GpuLayersUnusedVramOnly, Output);   // VRAM only is on by default
+        pane.Dispose();
+
+        _settings.Update(d => d.EmbeddedVramOnly = false);
+        var (off, offPane, _) = EmbeddedPane();
+        int before = Output.Length;
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Escape);
+        await off.ShowAsync(CancellationToken.None);
+        Assert.DoesNotContain(EmbeddedLlmText.GpuLayersUnusedVramOnly, Output[before..]);
+        offPane.Dispose();
+    }
+
+    [Fact]
+    public void TheKvCacheRow_CarriesTheFitTarget()
+    {
+        Assert.Equal("fit 128k", SettingsMenu.FieldValue(SettingsField.EmbeddedKvCache, new AppSettingsData(), "C:\\p"));
+        Assert.Equal("fit 64k", SettingsMenu.FieldValue(SettingsField.EmbeddedKvCache, new AppSettingsData { EmbeddedFitContext = 65_536 }, "C:\\p"));
+        Assert.Equal("16-bit", SettingsMenu.FieldValue(SettingsField.EmbeddedKvCache, new AppSettingsData { EmbeddedKvCache = "16-bit", EmbeddedFitContext = 65_536 }, "C:\\p"));
+        Assert.True(SettingsMenu.IsChanged(SettingsField.EmbeddedKvCache, new AppSettingsData { EmbeddedFitContext = 65_536 }, "C:\\p"));   // R resets the target too
+        Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.EmbeddedWarmup, new AppSettingsData(), "C:\\p"));
     }
 
     [Fact]
@@ -514,7 +584,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (the idle unload above it since 2026-11-16)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (the idle unload above it since 2026-11-16, the warm-up since 2026-12-02)
         bool mac = OperatingSystem.IsMacOS();   // a Mac's picker is auto and metal (2026-10-07)
         Push(mac ? new[] { Keys.Down, Keys.Enter } : new[] { Keys.Down, Keys.Down, Keys.Enter }); // vulkan, or metal
         Push(Keys.Escape);

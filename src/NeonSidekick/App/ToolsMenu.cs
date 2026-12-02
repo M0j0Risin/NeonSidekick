@@ -47,6 +47,12 @@ namespace NeonSidekick.App;
 internal sealed class ToolsMenu
 {
     private readonly Func<ToolsFacts> _facts;
+
+    /// <summary>
+    /// Called as each visit opens, before its first facts (2026-12-02, the startup-hangs plan's #7): the screen walks the PATH for that first read
+    /// alone, and the later reads of the visit only revalidate it.
+    /// </summary>
+    public Action? Opened { get; set; }
     private readonly AppSettings _settings;
     private readonly SettingsMenu _menu;
     private readonly INoticeSink _transcript;
@@ -237,6 +243,8 @@ internal sealed class ToolsMenu
         int cursor = -1;
         string filter = "";
         IReadOnlyList<int>? subs = null;   // each group's menu on show (2026-10-10)
+        Opened?.Invoke();
+        ToolsFacts? kept = null;   // the last facts, reused after a filter keystroke and the reply-ended redraw (2026-12-02): nothing they show changed
         if (at is { } landing && ToolsText.TabAndSubOf(landing) is { } place)
         {
             tab = place.Tab;
@@ -251,7 +259,8 @@ internal sealed class ToolsMenu
         {
             while (true)
             {
-                var facts = _facts();
+                var facts = kept ?? _facts();
+                kept = null;
                 var saved = _settings.Current;
                 var offered = ToolsText.OfferedRows(facts, filter);
                 var headings = ToolsText.HeadingGroups(facts, filter);
@@ -274,6 +283,7 @@ internal sealed class ToolsMenu
                 if (pick.Refresh)
                 {
                     Sink.Notice(SettingsMenu.ReplyEndedNotice);   // the reply ended under the pane (2026-10-12): every row open now
+                    kept = facts;
                     continue;
                 }
 
@@ -282,6 +292,7 @@ internal sealed class ToolsMenu
                     // The Offered tab's filter (later on 2026-10-03): the rows again under it, the cursor on the first tool left.
                     filter = typed;
                     cursor = -1;
+                    kept = facts;
                     continue;
                 }
 

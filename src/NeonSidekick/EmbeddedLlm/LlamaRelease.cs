@@ -131,6 +131,13 @@ public static class LlamaRelease
     /// <summary>The server executable's file name in <paramref name="backend"/>'s folder: <c>llama-server</c> for Metal, <c>llama-server.exe</c> else.</summary>
     public static string ServerFile(LlamaBackend backend) => backend == LlamaBackend.Metal ? MacServerExecutable : ServerExecutable;
 
+    /// <summary>
+    /// The fit tool's file name in <paramref name="backend"/>'s folder (2026-12-02, <i>Embedded KV cache</i> <c>fit</c>): <c>llama-fit-params</c>
+    /// for Metal, <c>llama-fit-params.exe</c> else. Not in <see cref="RequiredFiles"/>: listing it would mark complete folders incomplete and
+    /// download the runtime again, so a folder without it falls back to a full cache.
+    /// </summary>
+    public static string FitParamsFile(LlamaBackend backend) => backend == LlamaBackend.Metal ? "llama-fit-params" : "llama-fit-params.exe";
+
     /// <summary>The server executable of <paramref name="backend"/>'s runtime.</summary>
     public static string Executable(string llamaDirectory, LlamaBackend backend) => Path.Combine(Folder(llamaDirectory, backend), ServerFile(backend));
 

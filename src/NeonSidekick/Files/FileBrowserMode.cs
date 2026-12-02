@@ -6,8 +6,11 @@ namespace NeonSidekick.Files;
 /// <summary>What the folder browsers and <c>/tree</c> list (<c>File browser/tree mode</c>; <c>File browser mode</c>, the browsers alone, until 2026-09-23).</summary>
 public enum FileBrowserVisibility
 {
-    /// <summary>Hidden and system folders, and dot-folders, are left out — Explorer's and Finder's default; <c>/tree</c> leaves out dot-files too.</summary>
-    Default,
+    /// <summary>
+    /// Hidden and system folders, and dot-folders, are left out — Explorer's and Finder's default; <c>/tree</c> leaves out dot-files too.
+    /// Named <c>Default</c> until 2026-12-02, when <see cref="ShowHidden"/> became the setting's default (the user's call).
+    /// </summary>
+    HideHidden,
 
     /// <summary>Every folder the enumeration returns; <c>/tree</c> lists every file too, hidden or dot-named.</summary>
     ShowHidden,
@@ -22,8 +25,11 @@ public enum FileBrowserVisibility
 /// </summary>
 public static class FileBrowserMode
 {
-    /// <summary>Hidden folders left out. The compiled default, pinned by <c>FileBrowserModeTests</c>.</summary>
-    public const string Default = "hide-hidden";
+    /// <summary>
+    /// Every entry listed, hidden and dot-named too. The compiled default, pinned by <c>FileBrowserModeTests</c>; <c>hide-hidden</c> until
+    /// 2026-12-02 (the user's call: show-hidden the default).
+    /// </summary>
+    public const string Default = "show-hidden";
 
     /// <summary>The modes in menu order.</summary>
     public static readonly string[] Names = { "hide-hidden", "show-hidden" };
@@ -41,9 +47,9 @@ public static class FileBrowserMode
     {
         switch (RetiredWords.Current(text, Retired))
         {
-            case "hide-hidden": visibility = FileBrowserVisibility.Default; return true;
+            case "hide-hidden": visibility = FileBrowserVisibility.HideHidden; return true;
             case "show-hidden": visibility = FileBrowserVisibility.ShowHidden; return true;
-            default: visibility = FileBrowserVisibility.Default; return false;
+            default: visibility = FileBrowserVisibility.HideHidden; return false;
         }
     }
 

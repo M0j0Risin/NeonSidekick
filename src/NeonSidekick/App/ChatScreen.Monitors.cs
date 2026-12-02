@@ -29,6 +29,18 @@ internal sealed partial class ChatScreen
     /// <summary>The profile setup's run behind the line, when the tests want to wait for it; null when none ran.</summary>
     internal Task? ProfileSetupRun { get; private set; }
 
+    /// <summary>The profile setup's reads and plan behind the line (2026-12-02), when the tests want to wait for them; null when none ran.</summary>
+    internal Task? ProfileSetupRead { get; private set; }
+
+    /// <summary>The reads' result, set on the pool and taken at the loop's top (<see cref="ApplyProfileSetupAsync"/>); null when none waits.</summary>
+    private ProfileSetupReading? _profileSetupReading;
+
+    /// <summary>Cancels the reads in flight: a profile switch (it notes its own setup) and the exit (the app's token is linked).</summary>
+    private CancellationTokenSource? _profileSetupCts;
+
+    /// <summary>What the reads found: the plan over the state they read, or the read's error.</summary>
+    private sealed record ProfileSetupReading(MonitorSetup Setup, MonitorState State, MonitorWords Words, MonitorSetupPlan? Plan, string? Error);
+
     /// <summary>The monitor tools over <paramref name="board"/> (2026-10-23): empty without one.</summary>
     public static IReadOnlyList<AIFunction> MonitorTools(MonitorBoard? board, Func<AppSettingsData> effective, Func<string, CancellationToken, Task<bool?>>? confirm)
     {
@@ -208,17 +220,37 @@ internal sealed partial class ChatScreen
     /// Marks the profile's monitor setup due (2026-11-30): at start and on a switch to a profile, when it names one and this PC has monitors (null off
     /// Windows, so a profile carried to a Mac never tries). A reset or a pull of the loaded profile loads none, so neither marks it.
     /// </summary>
-    private void NoteMonitorProfileSetup() =>
+    private void NoteMonitorProfileSetup()
+    {
+        // A switch while the last profile's reads run (2026-12-02): they stop, and a result they left is dropped; this profile's own comes next.
+        _profileSetupCts?.Cancel();
+        Interlocked.Exchange(ref _profileSetupReading, null);
         _monitorProfileSetupDue = _monitors is not null && !string.IsNullOrWhiteSpace(_effective().MonitorProfileSetup);
+    }
 
     /// <summary>
     /// The profile's monitor setup, once, at the idle loop's top (2026-11-30): the monitors read, the plan made, the question asked only when it would
     /// leave no screen showing this PC (a no is <see cref="MonitorText.SetupNotApplied"/>), then the switches run behind the line, their line queued
     /// for <see cref="PrintMonitorNotices"/> and flashed. A setup no longer saved says so; one already showing says nothing.
+    /// <para>The reads and the plan run behind the line too since 2026-12-02 (the startup-hangs plan: the capabilities round held the loop ~5 s at
+    /// the start, the XG27's list): this pass starts them on the pool with the current inputs alone (<see cref="MonitorBoard.ReadInputsAsync"/>
+    /// without the capabilities, which the plan never reads), and their result is stored and the idle read woken (<see cref="WebNudge"/>); a later
+    /// pass takes it here, asks when it would leave no screen, and starts the switches as before. DDC calls are one at a time
+    /// (<see cref="MonitorCalls"/>), so the reads can't collide with an open <c>/monitors</c> or a tool call.</para>
     /// </summary>
     private async Task ApplyProfileSetupAsync(CancellationToken cancellationToken)
     {
-        if (!_monitorProfileSetupDue || _monitors is not { } board)
+        if (_monitors is not { } board)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _profileSetupReading, null) is { } reading)
+        {
+            await FinishProfileSetupAsync(board, reading, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!_monitorProfileSetupDue)
         {
             return;
         }
@@ -236,23 +268,52 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        MonitorState state;
-        MonitorWords words;
-        MonitorSetupPlan plan;
-        try
+        _profileSetupCts?.Dispose();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _profileSetupCts = cts;
+        ProfileSetupRead = Task.Run(async () =>
         {
-            await board.RefreshAsync(cancellationToken).ConfigureAwait(false);
-            await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
-            state = board.State;
-            words = MonitorWordsFor(state.Topology);
-            plan = MonitorSetups.Steps(setup, state, words);
-        }
-        catch (MonitorException e)
+            ProfileSetupReading result;
+            try
+            {
+                await board.RefreshAsync(cts.Token).ConfigureAwait(false);
+                await board.ReadInputsAsync(cts.Token, capabilities: false).ConfigureAwait(false);
+                var state = board.State;
+                var words = MonitorWordsFor(state.Topology);
+                result = new ProfileSetupReading(setup, state, words, MonitorSetups.Steps(setup, state, words), null);
+            }
+            catch (MonitorException e)
+            {
+                result = new ProfileSetupReading(setup, board.State, MonitorWordsFor(board.State.Topology), null, e.Message);
+            }
+            catch (OperationCanceledException)
+            {
+                return;   // a switch or the exit: nothing to say
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                Diagnostics.DiagnosticLog.Debug("Monitors", "profile setup's reads failed: " + e.Message);
+                return;
+            }
+
+            if (!cts.IsCancellationRequested)
+            {
+                Volatile.Write(ref _profileSetupReading, result);
+                WebNudge();   // the idle read ends and the loop's top takes it
+            }
+        }, CancellationToken.None);
+    }
+
+    /// <summary>The reads' result at the loop's top (2026-12-02): their error, nothing to do, the question when it would leave no screen, then the switches behind the line.</summary>
+    private async Task FinishProfileSetupAsync(MonitorBoard board, ProfileSetupReading reading, CancellationToken cancellationToken)
+    {
+        if (reading.Error is { } error || reading.Plan is not { } plan)
         {
-            _transcript.Error(e.Message);
+            _transcript.Error(reading.Error ?? "");
             return;
         }
 
+        var (setup, state, words) = (reading.Setup, reading.State, reading.Words);
         if (plan.Steps.Count == 0)
         {
             if (plan.Missing.Count > 0)

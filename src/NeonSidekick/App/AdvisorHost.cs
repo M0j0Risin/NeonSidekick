@@ -73,6 +73,8 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
         }
 
         stale?.Link.Dispose();
+        // The links a Reset let go stop first (2026-12-02): a link resuming the same session never meets the old process.
+        await Stopping.WaitAsync(cancellationToken).ConfigureAwait(false);
         var (link, problem) = await _session.LinkAsync(profile.Settings, mode, ExtraOwner.Advisor, cancellationToken).ConfigureAwait(false);
         if (link is null)
         {
@@ -101,14 +103,41 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
         kept?.Link.Dispose();
     }
 
-    /// <summary>Every link dropped: a profile switch, or the end. The host stays usable; the next call links anew.</summary>
-    public void Dispose() => Reset();
+    /// <summary>Every link dropped and stopped: the end. Synchronous: each link's process has stopped when it returns.</summary>
+    public void Dispose()
+    {
+        Reset();
+        try
+        {
+            Stopping.Wait();
+        }
+        catch (AggregateException)
+        {
+            // A link that failed to stop said so where it failed.
+        }
+    }
+
+    /// <summary>The links a <see cref="Reset"/> let go, stopping (2026-12-02); a completed task when none are.</summary>
+    internal Task Stopping
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _stopping;
+            }
+        }
+    }
+
+    private Task _stopping = Task.CompletedTask;
 
     /// <summary>
     /// Every link dropped (2026-10-10): the session forgotten — <c>/new</c>, <c>/clear</c>, a profile switch. Disposed outside the
     /// lock and side by side (2026-10-13): a Claude Code advisor's link stops its process, which may take up to
-    /// <see cref="Claude.ClaudeServerHost.StopGrace"/>, so the wait is the slowest one's, not the sum. Each still stops before this
-    /// returns, so a later link resuming the same session never meets the old process.
+    /// <see cref="Claude.ClaudeServerHost.StopGrace"/>, so the wait is the slowest one's, not the sum. Since 2026-12-02 (the startup-hangs plan's
+    /// #9: <c>/new</c> waited on the loop for them) it returns at once: the stops run on the pool, kept as <see cref="Stopping"/>, and the promise
+    /// that a later link resuming the same session never meets the old process moved to <see cref="LinkAsync"/>, which waits for them first.
+    /// <see cref="Dispose"/> (the exit) still waits.
     /// </summary>
     public void Reset()
     {
@@ -117,15 +146,13 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
         {
             dropped = [.. _links.Values];
             _links.Clear();
-        }
+            if (dropped.Count == 0)
+            {
+                return;
+            }
 
-        if (dropped.Count == 1)
-        {
-            dropped[0].Link.Dispose();
-        }
-        else if (dropped.Count > 1)
-        {
-            Task.WhenAll(dropped.Select(kept => Task.Run(kept.Link.Dispose))).GetAwaiter().GetResult();
+            var before = _stopping;
+            _stopping = Task.WhenAll(dropped.Select(kept => Task.Run(kept.Link.Dispose)).Append(before));
         }
     }
 

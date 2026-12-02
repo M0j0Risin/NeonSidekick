@@ -1607,7 +1607,7 @@ public sealed class AppSettingsData
     /// recovered from (<c>Skills.SkillLearner.ShouldLearn</c>) — is followed by a background
     /// reflection that writes or improves a skill (2026-09-17, the user's call). No effect while
     /// <see cref="AgentSkills"/> or <see cref="LlmOfferTools"/> is off; <c>/learn</c> runs the reflection
-    /// whatever this says. Read at each turn's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19), the first row of When it runs, labeled <c>Reflection auto-run</c> since 2026-11-28 (the user's call: off, <c>/learn</c> still runs one; <c>Reflection (auto-learn)</c> until then, <c>Skills auto learn</c> until 2026-09-17; the key followed later that day). No variable.
+    /// whatever this says. Read at each turn's end, no reconnect; the Reflection tab of <c>/skills</c> (its Options tab until later on 2026-09-19; <c>/tools</c> › Core › Skills from 2026-11-30 until 2026-12-02, the user's ask), the first row of When it runs, labeled <c>Reflection auto-run</c> since 2026-11-28 (the user's call: off, <c>/learn</c> still runs one; <c>Reflection (auto-learn)</c> until then, <c>Skills auto learn</c> until 2026-09-17; the key followed later that day). No variable.
     /// </summary>
     public bool ReflectionAutoLearn { get; set; } = true;
 
@@ -2080,7 +2080,8 @@ public sealed class AppSettingsData
     /// <c>show-hidden</c> lists them too. <c>/tree</c> follows it since 2026-09-23 (the user's call; the row
     /// <c>File browser/tree mode</c> since): <c>default</c> leaves out hidden and system entries and every dot-file
     /// and dot-folder, <c>show-hidden</c> lists them all. One of <see cref="Files.FileBrowserMode.Names"/>; anything
-    /// else reads as <see cref="Files.FileBrowserMode.Default"/>. No variable.
+    /// else reads as <see cref="Files.FileBrowserMode.Default"/>. No variable. <c>show-hidden</c> is the default since 2026-12-02
+    /// (the user's call; <c>hide-hidden</c> before).
     /// </summary>
     public string FileBrowserMode { get; set; } = Files.FileBrowserMode.Default;
 
@@ -3619,6 +3620,24 @@ public sealed class AppSettingsData
     public int EmbeddedContextSize { get; set; } = EmbeddedLlm.EmbeddedContextSize.Default;
 
     /// <summary>
+    /// The embedded server's KV cache precision (2026-12-02, the user's pick and values): <c>fit</c> (the default, the user's call) picks the
+    /// most precise cache whose fitted context reaches <see cref="EmbeddedFitContext"/> (llama.cpp's <c>llama-fit-params</c>, run before the
+    /// start), <c>16-bit</c> (f16; <c>full</c> until later that day, still read), <c>8-bit</c> (q8_0, about half) or <c>4-bit</c> (q4_0, about a quarter, can cost quality on long contexts).
+    /// One of <see cref="EmbeddedLlm.EmbeddedKvCache.Names"/>; anything else reads as <c>fit</c>. A quantized cache needs flash attention.
+    /// The fit marks follow it. A change restarts the server. No variable.
+    /// </summary>
+    public string EmbeddedKvCache { get; set; } = EmbeddedLlm.EmbeddedKvCache.Default;
+
+    /// <summary>
+    /// The context <see cref="EmbeddedKvCache"/> <c>fit</c> aims for, in tokens (2026-12-02, the user's idea and name, <i>Embedded fit target</i>; a row of
+    /// its own until later that day, part of the KV cache row's value and picker since, <c>fit 128k</c>, the user's call):
+    /// 32k, 64k, 128k (the default), 192k or 256k (<see cref="EmbeddedLlm.EmbeddedFitContext.Values"/>), held to the model's own window. Read
+    /// only while the cache is <c>fit</c> and <see cref="EmbeddedContextSize"/> is 0 (a set length is the target). A change restarts the
+    /// server. No variable.
+    /// </summary>
+    public int EmbeddedFitContext { get; set; } = EmbeddedLlm.EmbeddedFitContext.Default;
+
+    /// <summary>
     /// How many of the model's layers the embedded server puts on the GPU (2026-09-29): <c>auto</c> (the default: llama.cpp
     /// fits what the free VRAM holds), <c>all</c>, or a count from 0 (CPU only) to 999. No variable.
     /// </summary>
@@ -3628,8 +3647,8 @@ public sealed class AppSettingsData
     /// How much of the GPU's dedicated memory the embedded server may fill (later on 2026-09-29, the user's ask: "a maximum
     /// VRAM budget, like 92%"): 0 is off (llama.cpp's fit leaves 1 GiB free per device), else
     /// <see cref="EmbeddedLlm.EmbeddedVramBudget.Min"/> to <see cref="EmbeddedLlm.EmbeddedVramBudget.Max"/> % of the adapter
-    /// with the most memory — the rest, passed as <c>--fit-target</c>, is left free. The default is 89 since 2026-11-12 (the
-    /// user's call; 92 from 2026-11-06, 91 from 2026-09-30, off before that), and a profile keeps the budget it saved. It sizes only what fit may: an
+    /// with the most memory — the rest, passed as <c>--fit-target</c>, is left free. The default is 91 since 2026-12-02 (the
+    /// user's call; 89 from 2026-11-12, 92 from 2026-11-06, 91 from 2026-09-30, off before that), and a profile keeps the budget it saved. It sizes only what fit may: an
     /// <see cref="EmbeddedContextSize"/> of 0 and <see cref="EmbeddedGpuLayers"/> <c>auto</c>; with a set context that does not fit
     /// under it, fit's one lever is the layers, which then go to the CPU, slowly. CUDA and Vulkan only; a change restarts the
     /// server. No variable.
@@ -3686,6 +3705,13 @@ public sealed class AppSettingsData
     /// Not read by headless runs. No variable.
     /// </summary>
     public int EmbeddedIdleUnloadMinutes { get; set; } = DefaultEmbeddedIdleUnloadMinutes;
+
+    /// <summary>
+    /// Whether the embedded model's first prompt is read ahead (2026-12-02, the user's yes): after each connect of the embedded server one
+    /// background request carries the next turn's system prompt and tools, so the first message reads only its own lines (🫖 on the lower rule
+    /// meanwhile; a double-click cancels it). On by default. Never a hosted API or another server; not read by headless runs. No variable.
+    /// </summary>
+    public bool EmbeddedWarmup { get; set; } = true;
 
     /// <summary>Off. Pinned.</summary>
     public const int DefaultEmbeddedIdleUnloadMinutes = 0;

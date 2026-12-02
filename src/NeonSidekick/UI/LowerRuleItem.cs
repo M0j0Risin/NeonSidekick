@@ -70,6 +70,12 @@ public enum LowerRuleKind
     /// wait on another copy. After the pictures' timer, before the queued count; a double-click does nothing (the command's own Esc cancels it).
     /// </summary>
     Isolation = 15,
+
+    /// <summary>
+    /// The embedded model's first-prompt warm-up, <c>⠋ 🫖</c> (2026-12-02, the startup-hangs plan): after the setups, dropped with speech's
+    /// (rank 3). A double-click cancels it; the first message then reads the whole prompt.
+    /// </summary>
+    Warmup = 16,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

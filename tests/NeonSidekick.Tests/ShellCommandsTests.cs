@@ -390,10 +390,44 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(indent + "  " + command, lines[nodeRow + 2].Plain);
         Assert.True(lines[nodeRow].Warning && lines[nodeRow + 1].Warning && lines[nodeRow + 2].Warning);
         int powershell = lines.FindIndex(line => line.Copy == Path.Combine(SystemFolder, "powershell.exe"));
-        Assert.Equal(python, powershell + 1);   // no note: the next tool's row follows
+        Assert.Equal(python, powershell + 2);   // no note: a blank, then the next tool's row (2026-12-02)
+        Assert.True(lines[powershell + 1].IsBlank);
         int folder = lines.FindLastIndex(line => line.Copy == Path.Combine(_base, "work"));   // the folder row, after the status block's grant
         Assert.Equal(indent + "└ " + ShellText.DoctorFolderOk, lines[folder + 1].Plain);
         Assert.Equal(indent, Spectre.Console.Markup.Remove(lines[folder + 1].MarkupAt(200))[..pathColumn]);
+    }
+
+    /// <summary>
+    /// A blank line between each checklist entry (2026-12-02, the user's ask): before every row after the status block (the folder, each tool
+    /// found or not, each probe), never inside an entry (a row, its note, its fix), and never two blanks together.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_ABlankBetweenEachChecklistEntry_NoneInsideOne()
+    {
+        var (report, _, _, command) = GlyphDoctor(copyGlyphs: true);
+        var lines = report.Lines.ToList();
+        int statusEnd = lines.FindIndex(line => line.IsBlank);
+        bool IsEntry(ShellReportLine line) => !line.IsBlank && line.Copy != command && !line.Plain.TrimStart().StartsWith("└", StringComparison.Ordinal);
+        var entries = Enumerable.Range(statusEnd + 1, lines.Count - statusEnd - 1).Where(i => IsEntry(lines[i])).ToList();
+
+        Assert.Equal(6, entries.Count);   // the folder, powershell, python, node, npm, the probe
+        Assert.All(entries, i => Assert.True(lines[i - 1].IsBlank, lines[i].Plain));
+        Assert.DoesNotContain(Enumerable.Range(1, lines.Count - 1), i => lines[i].IsBlank && lines[i - 1].IsBlank);
+        int nodeRow = lines.FindIndex(line => line.Copy is { } copy && copy.EndsWith("node.exe", StringComparison.Ordinal));
+        Assert.False(lines[nodeRow + 1].IsBlank);   // its note
+        Assert.False(lines[nodeRow + 2].IsBlank);   // its fix
+    }
+
+    /// <summary>The skipped-probes line is an entry of its own, after a blank.</summary>
+    [Fact]
+    public void Doctor_Build_TheSkippedProbes_ComeAfterABlank()
+    {
+        var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", _base, true, false, IsolationNetwork.None,
+            ShellIsolationStatus.None, null, null, null, [], null, ShellText.DoctorProbesSkipped));
+        var lines = report.Lines.ToList();
+        int skipped = lines.FindIndex(line => line.Plain.Contains(ShellText.DoctorProbesSkipped, StringComparison.Ordinal));
+
+        Assert.True(lines[skipped - 1].IsBlank);
     }
 
     /// <summary>A refused working folder: its path still copies, its reason the warning note under it.</summary>
@@ -413,7 +447,8 @@ public sealed class ShellCommandsTests : IDisposable
 
     /// <summary>
     /// The path column follows the width: every tool row's ⧉ in one column and every status row's in another, no line wider than the width less
-    /// one, no path cut at 200, the long one cut at 100 and 60 with its ⧉ still drawn; the fix's line ends with ⧉.
+    /// one, no path cut at 200, the long one cut at 100 and 60 with its ⧉ still drawn. Since 2026-12-02 (the user's ask) the ⧉ comes first,
+    /// each value two cells after it, every value of a block in one column (a row that copies nothing too), and the fix's ⧉ under its note's └.
     /// </summary>
     [Theory]
     [InlineData(200)]
@@ -433,7 +468,29 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.All(statusRows.Concat(pathRows), line => Assert.True(GlyphColumn(Drawn(line, width)) > 0));
         string python = Drawn(pathRows.Single(line => line.Copy == longPath), width);
         Assert.Equal(width >= 200, python.Contains(longPath, StringComparison.Ordinal));
-        Assert.EndsWith(NeonSidekick.UI.CodeFoldText.CopyTail, Drawn(report.Lines.Single(line => line.Copy == command), width).TrimEnd(), StringComparison.Ordinal);
+
+        // Each value starts two cells after its ⧉: the copy is what follows.
+        foreach (var row in statusRows.Concat(pathRows))
+        {
+            string drawn = Drawn(row, width);
+            string after = drawn[drawn.IndexOf(NeonSidekick.UI.CodeFoldText.CopyGlyph, StringComparison.Ordinal)..];
+            Assert.Equal(NeonSidekick.UI.CodeFoldText.CopyGlyph + " ", after[..2]);
+            Assert.NotEqual(' ', after[2]);
+        }
+
+        // A row that copies nothing lines up with the paths: npm's "not found", the probe's detail.
+        int pathColumn = GlyphColumn(Drawn(pathRows[0], width)) + 2;
+        string npm = Drawn(report.Lines.Single(line => line.Copy is null && line.Plain.Contains(ShellText.DoctorNotFound, StringComparison.Ordinal)), width);
+        Assert.Equal(pathColumn, NeonSidekick.UI.TextCells.Width(npm[..npm.IndexOf(ShellText.DoctorNotFound, StringComparison.Ordinal)]));
+        string probe = Drawn(report.Lines.Single(line => line.Plain.Contains("refused", StringComparison.Ordinal)), width);
+        Assert.Equal(pathColumn, NeonSidekick.UI.TextCells.Width(probe[..probe.IndexOf("refused", StringComparison.Ordinal)]));
+
+        // The fix's ⧉ sits under its note's └, the command after it.
+        var lines = report.Lines.ToList();
+        int fix = lines.FindIndex(line => line.Copy == command);
+        string note = Drawn(lines[fix - 1], width);
+        Assert.Equal(GlyphColumn(Drawn(lines[fix], width)), NeonSidekick.UI.TextCells.Width(note[..note.IndexOf('└', StringComparison.Ordinal)]));
+        Assert.Equal(pathColumn, GlyphColumn(Drawn(lines[fix], width)));
     }
 
     /// <summary>

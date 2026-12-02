@@ -2611,6 +2611,7 @@ public sealed partial class SidekickApp
                 assistant.TurnNote = null;
                 assistant.TurnMark = null;
                 var sealedJournal = CheckpointTurns.Seal(_checkpoints, assistant.History, journal, withdrawn: false, cancellationToken);
+                files.ForgetMentionIndex();   // the turn may have changed files (2026-12-02): the @ completions walk again
                 if (plan.Active && plan.Path is { } planPath && plan.Revision > planState.RevisionShown)
                 {
                     planState.RevisionShown = plan.Revision;
@@ -4601,7 +4602,7 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     private void LogStartup()
     {
         var facts = AboutFacts.Runtime(Version, _settings.StorageDirectory, _settings.ProfileDirectory, ModelsDirectory);
-        DiagnosticLog.Info(StartupCategory, StartupLogLine(facts, _options, _settings.ProfileName, _console.Profile.Width, _console.Profile.Height));
+        DiagnosticLog.Info(StartupCategory, StartupLogLine(facts, _options, _settings.ProfileName, _console.Profile.Width, _console.Profile.Height, SinceProcessStart()));
         if (_environment.Describe() is { } overrides)
         {
             DiagnosticLog.Info(EnvironmentOverrides.Category, EnvironmentLogLine(overrides));
@@ -4613,14 +4614,32 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     /// <summary>
     /// <c>NeonSidekick 0.2.0 (native, .NET 10.0.0, x64, Microsoft Windows 10.0.26200), mode interactive,
     /// flags --cwd D:\x, home C:\…\.neonsidekick, profile neon, console 240×60</c>; without a value
-    /// flag the <c>flags</c> part reads <c>no flags</c>.
+    /// flag the <c>flags</c> part reads <c>no flags</c>. With <paramref name="sinceStart"/> (2026-12-02, so a slow launch before the log
+    /// opens shows up) it ends <c>, 412 ms after the process started</c>.
     /// </summary>
-    public static string StartupLogLine(AboutFacts facts, SidekickOptions options, string profile, int width, int height)
+    public static string StartupLogLine(AboutFacts facts, SidekickOptions options, string profile, int width, int height, TimeSpan? sinceStart = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(options);
         string flags = options.Describe() is { } given ? "flags " + given : "no flags";
-        return $"{Name} {facts.Version} ({(facts.NativeAot ? "native" : "JIT")}, {facts.Framework}, {facts.Architecture}, {facts.Os}), mode {options.Mode}, {flags}, home {facts.HomeDirectory}, profile {profile}, console {width}×{height}";
+        string since = sinceStart is { } elapsed
+            ? ", " + Math.Max(0, (long)elapsed.TotalMilliseconds).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ms after the process started"
+            : "";
+        return $"{Name} {facts.Version} ({(facts.NativeAot ? "native" : "JIT")}, {facts.Framework}, {facts.Architecture}, {facts.Os}), mode {options.Mode}, {flags}, home {facts.HomeDirectory}, profile {profile}, console {width}×{height}{since}";
+    }
+
+    /// <summary>How long ago this process started (a read of its own start time, never a start), or null when it can't be read.</summary>
+    private static TimeSpan? SinceProcessStart()
+    {
+        try
+        {
+            using var self = System.Diagnostics.Process.GetCurrentProcess();
+            return DateTime.Now - self.StartTime;
+        }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>The variables in force: <c>Overrides in force: NEONSIDEKICK_LLM_URL=…</c>.</summary>

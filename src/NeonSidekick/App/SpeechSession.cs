@@ -88,6 +88,12 @@ internal sealed class SpeechSession : IDisposable
 
     public bool IsReady => Enabled && Available;
 
+    /// <summary>
+    /// Whether <see cref="BeginTurn(CancellationToken)"/> would make a speaker now (2026-12-02, the warm-up's prompt: whether the next turn
+    /// speaks changes it), read without starting one: its own checks, the synthesizer connected and speech ready.
+    /// </summary>
+    public bool WouldSpeak => _synth is not null && IsReady;
+
     /// <summary>Whether the Web UI wanted speech at the last connect (<see cref="WebVoiceMode.Wanted"/>), kept as <see cref="Enabled"/> is.</summary>
     public bool WebVoiceWanted { get; private set; }
 

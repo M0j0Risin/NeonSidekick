@@ -29,6 +29,25 @@ public class SessionStoreTests : IDisposable
         return id.Value;
     }
 
+    /// <summary>
+    /// A queued history (2026-12-02, the startup-hangs plan's #4): written behind the line, and any read before that writes it first, so a load
+    /// never sees an older row; a later save of the same row replaces a queued one; the close writes what's left.
+    /// </summary>
+    [Fact]
+    public void QueueHistory_IsWrittenBehindTheLine_ReadsSeeIt_AndTheCloseWritesWhatsLeft()
+    {
+        long id = Begin();
+        _store.QueueHistory(id, "[1]");
+        _store.QueueHistory(id, "[2]");
+        Assert.Equal("[2]", _store.Load(id)!.HistoryJson);   // the read wrote the queue first, the later save in place of the earlier
+
+        Assert.True(SpinWait.SpinUntil(() => !_store.HistoryQueued, TimeSpan.FromSeconds(5)));
+        _store.QueueHistory(id, "[3]");
+        _store.Dispose();
+        using var reopened = new SessionStore(_dir, _time);
+        Assert.Equal("[3]", reopened.Load(id)!.HistoryJson);
+    }
+
     [Fact]
     public void Begin_CreatesTheFile_AndTheRow_WithTheFirstLineAsItsTitle()
     {

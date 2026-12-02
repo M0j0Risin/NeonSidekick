@@ -375,13 +375,15 @@ public static partial class ShellText
 
     /// <summary>
     /// A check's line: <c>  ✓ folder      the working folder can be isolated</c>, the label padded to <paramref name="labelCells"/>, the detail
-    /// dim when <paramref name="dimDetail"/> (a skip, a not found). Pure; the colors are taken now.
+    /// dim when <paramref name="dimDetail"/> (a skip, a not found). With <paramref name="copyGlyphs"/> the markup's detail starts past the ⧉
+    /// column's blanks (<see cref="CopyLeadPad"/>, 2026-12-02), so it lines up with the doctor's paths; the plain text is unchanged. Pure; the
+    /// colors are taken now.
     /// </summary>
-    public static ShellReportLine CheckLine(ShellMark mark, string label, int labelCells, string detail, bool dimDetail = false)
+    public static ShellReportLine CheckLine(ShellMark mark, string label, int labelCells, string detail, bool dimDetail = false, bool copyGlyphs = false)
     {
         string glyph = MarkGlyph(mark);
         string padded = TextCells.Cell(label, labelCells);
-        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  "
+        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  " + CopyLeadPad(copyGlyphs)
             + (dimDetail ? Theme.StyleMarkup(Theme.DimText, detail) : Markup.Escape(detail));
         return new ShellReportLine(_ => markup, ReportMargin + glyph + " " + padded + "  " + detail, mark == ShellMark.Bad);
     }
@@ -396,14 +398,16 @@ public static partial class ShellText
 
     /// <summary>
     /// A fact's line: the label padded to <paramref name="labelCells"/> (blank under the first of a group), then the columns, each but the last
-    /// padded to its width; the last dim when <paramref name="dimLast"/>, the line a warning when <paramref name="warning"/>. Pure.
+    /// padded to its width; the last dim when <paramref name="dimLast"/>, the line a warning when <paramref name="warning"/>. With
+    /// <paramref name="copyGlyphs"/> the markup's first column starts past the ⧉ column's blanks (2026-12-02), as the copying rows' paths do. Pure.
     /// </summary>
-    public static ShellReportLine FactLine(string label, int labelCells, IReadOnlyList<string> columns, IReadOnlyList<int> widths, bool dimLast = false, bool warning = false)
+    public static ShellReportLine FactLine(string label, int labelCells, IReadOnlyList<string> columns, IReadOnlyList<int> widths, bool dimLast = false, bool warning = false,
+        bool copyGlyphs = false)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(widths);
         var plain = new System.Text.StringBuilder(ReportMargin).Append(TextCells.Cell(label, labelCells));
-        var markup = new System.Text.StringBuilder(ReportMargin).Append(Markup.Escape(TextCells.Cell(label, labelCells)));
+        var markup = new System.Text.StringBuilder(ReportMargin).Append(Markup.Escape(TextCells.Cell(label, labelCells))).Append(CopyLeadPad(copyGlyphs));
         for (int i = 0; i < columns.Count; i++)
         {
             bool last = i == columns.Count - 1;
@@ -429,64 +433,74 @@ public static partial class ShellText
     public static int DoctorPathCells(int width, int lead, int longest, int trailing) => Math.Max(8, Math.Min(longest, width - 1 - lead - trailing));
 
     /// <summary>
-    /// A doctor row's path in its column, laid out per width (2026-12-01, the user's ask: the full path, copied with a click): the path cut in
-    /// the middle only when the column can't hold it, then the dim ⧉ when <paramref name="copyGlyphs"/> and the row copies, a blank of the
-    /// glyph's width when it doesn't but <paramref name="extra"/> follows, then <paramref name="extra"/> after two blanks. Pure.
+    /// A doctor row's path in its column, laid out per width (2026-12-01, the user's ask: the full path, copied with a click). With
+    /// <paramref name="copyGlyphs"/> the dim ⧉ and a blank come first when the row copies, two blanks when it doesn't (2026-12-02, the user's
+    /// ask: the ⧉ before the value, one column of them per block); then the path, cut in the middle only when the column can't hold it and
+    /// padded only when <paramref name="extra"/> follows after two blanks. Pure.
     /// </summary>
     public static Func<int, string> DoctorPathMarkup(string lead, string path, bool dimPath, bool copies, Func<int, int> pathCellsAt, bool copyGlyphs, string extra = "")
     {
         return width =>
         {
             int cells = pathCellsAt(width);
-            bool follows = extra.Length > 0 || (copyGlyphs && copies);
             string shown = ShortPath(path, cells);
-            if (follows)
+            if (extra.Length > 0)
             {
                 shown = TextCells.Cell(shown, cells);
             }
 
-            string glyph = !copyGlyphs ? ""
-                : copies ? Theme.StyleMarkup(Theme.DimText, UI.CodeFoldText.CopyTail)
-                : extra.Length > 0 ? new string(' ', TextCells.Width(UI.CodeFoldText.CopyTail))
-                : "";
-            return lead + (dimPath ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown)) + glyph + (extra.Length > 0 ? "  " + extra : "");
+            string glyph = copyGlyphs && copies ? Theme.StyleMarkup(Theme.DimText, CopyLead) : CopyLeadPad(copyGlyphs);
+            return lead + glyph + (dimPath ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown)) + (extra.Length > 0 ? "  " + extra : "");
         };
     }
 
-    /// <summary>The ⧉'s cells after a doctor path (<c> ⧉</c>), or none without the glyphs.</summary>
-    public static int CopyTailCells(bool copyGlyphs) => copyGlyphs ? TextCells.Width(UI.CodeFoldText.CopyTail) : 0;
+    /// <summary>The ⧉ and its blank before a doctor value (<c>⧉ </c>, 2026-12-02, the user's ask).</summary>
+    public const string CopyLead = UI.CodeFoldText.CopyGlyph + " ";
+
+    /// <summary>The ⧉ column's cells before a doctor value (<see cref="CopyLead"/>), or none without the glyphs.</summary>
+    public static int CopyLeadCells(bool copyGlyphs) => copyGlyphs ? TextCells.Width(CopyLead) : 0;
+
+    /// <summary>Blanks as wide as the ⧉ column, for a row that copies nothing (its value lines up with the paths), or none without the glyphs.</summary>
+    public static string CopyLeadPad(bool copyGlyphs) => new(' ', CopyLeadCells(copyGlyphs));
 
     /// <summary>
     /// A doctor row's note on its own line under the row (2026-12-01, the user's ask and pick: the tree look), at the path column:
-    /// <c>└ via a read folder</c>, dim, or in the warning color for a fix (<paramref name="warning"/>, the page's warning too). Copies nothing. Pure.
+    /// <c>└ via a read folder</c>, dim, or in the warning color for a fix (<paramref name="warning"/>, the page's warning too). Copies nothing.
+    /// With <paramref name="copyGlyphs"/> the markup's └ moves past the ⧉ column (2026-12-02), so the note still starts under its path; the
+    /// plain text is unchanged. Pure.
     /// </summary>
-    public static ShellReportLine DoctorNoteLine(int pathColumn, string note, bool warning)
+    public static ShellReportLine DoctorNoteLine(int pathColumn, string note, bool warning, bool copyGlyphs = false)
     {
         string indent = new(' ', pathColumn);
         string text = Bench.BenchText.TreeLast + note;
-        string markup = indent + Theme.StyleMarkup(warning ? Theme.WarnText : Theme.DimText, text);
+        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(warning ? Theme.WarnText : Theme.DimText, text);
         return new ShellReportLine(_ => markup, indent + text, warning);
     }
 
     /// <summary>
-    /// A fix's command under its note, at the note's text (2026-12-01): the command cut in the middle only when the width can't hold it and the
-    /// ⧉, never the glyph; it copies the whole command. Pure.
+    /// A fix's command under its note, at the note's text (2026-12-01): the command cut in the middle only when the width can't hold it; it
+    /// copies the whole command. With <paramref name="copyGlyphs"/> the note sits past the ⧉ column and the dim ⧉ under its └ (2026-12-02,
+    /// the user's ask: the ⧉ before the value), the command after it, still at the note's text; the plain text is unchanged. Pure.
     /// </summary>
     public static ShellReportLine DoctorCommandLine(int pathColumn, string command, bool copyGlyphs)
     {
-        string indent = new(' ', pathColumn + TextCells.Width(Bench.BenchText.TreeLast));
-        int tail = CopyTailCells(copyGlyphs);
+        int tree = TextCells.Width(Bench.BenchText.TreeLast);
+        string indent = new(' ', pathColumn + tree);
+        int column = pathColumn + CopyLeadCells(copyGlyphs) + tree;
+        string lead = copyGlyphs ? new string(' ', pathColumn + CopyLeadCells(copyGlyphs)) + Theme.StyleMarkup(Theme.DimText, TextCells.Cell(CopyLead, tree)) : indent;
         return new ShellReportLine(
-            width => indent + Markup.Escape(ShortPath(command, Math.Max(8, width - 1 - indent.Length - tail)))
-                + (copyGlyphs ? Theme.StyleMarkup(Theme.DimText, UI.CodeFoldText.CopyTail) : ""),
+            width => lead + Markup.Escape(ShortPath(command, Math.Max(8, width - 1 - column))),
             indent + command, true, command);
     }
 
-    /// <summary>A dim line at the facts' value column (the purge hint, the container folder's note). Pure.</summary>
-    public static ShellReportLine DimFactLine(int labelCells, string text)
+    /// <summary>
+    /// A dim line at the facts' value column (the purge hint, the container folder's note), past the ⧉ column's blanks with
+    /// <paramref name="copyGlyphs"/> (2026-12-02; the plain text is unchanged). Pure.
+    /// </summary>
+    public static ShellReportLine DimFactLine(int labelCells, string text, bool copyGlyphs = false)
     {
         string indent = ReportMargin + new string(' ', labelCells);
-        string markup = indent + Theme.StyleMarkup(Theme.DimText, text);
+        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(Theme.DimText, text);
         return new ShellReportLine(_ => markup, indent + text);
     }
 

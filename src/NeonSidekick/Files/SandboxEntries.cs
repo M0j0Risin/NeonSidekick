@@ -4,7 +4,7 @@ namespace NeonSidekick.Files;
 /// The working directory behind <c>/browse</c>'s tree (2026-10-09, the user's ask: <c>/tree</c>'s reach, <c>/cwd browse</c>'s pane):
 /// one root, the sandbox's, and under each folder its subfolders and then its files, each list in
 /// <see cref="StringComparer.OrdinalIgnoreCase"/> order. What is listed follows <c>File browser/tree mode</c> as <c>/tree</c> does —
-/// under <see cref="FileBrowserVisibility.Default"/> a hidden or system entry and every dot-name is left out
+/// under <see cref="FileBrowserVisibility.HideHidden"/> a hidden or system entry and every dot-name is left out
 /// (<see cref="FileSystemFolders.IsShown(string, FileAttributes)"/>) — and a <c>.git</c> folder is left out either way, as
 /// <c>/tree</c> leaves it. A link or junction is never listed (the walks' <c>ReparsePoint</c> skip), so the tree never shows a
 /// name from outside the root; an open goes through <see cref="WorkingDirectory.Open"/> all the same. Access failures propagate:

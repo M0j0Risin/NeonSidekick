@@ -105,22 +105,23 @@ public static class ShellDoctor
     /// state, the purge hint while isolation is off and a container is left, and the live holders; one line when there is no container yet. On a
     /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
     /// Since 2026-12-01 (plan purrfect-sleeping-plum item #5) the container, its folder and each grant copy their full value
-    /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ after each when
+    /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ with each when
     /// <paramref name="copyGlyphs"/> (the screen's pane, where a click can land); the plain form keeps its <see cref="PathCells"/> cut, which the
-    /// page's footer and headless read.
+    /// page's footer and headless read. Since 2026-12-02 (the user's ask) the ⧉ comes before the value, right after the label, and the rows that
+    /// copy nothing leave its blanks, so every value starts in one column.
     /// </summary>
     public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn, bool copyGlyphs = false)
     {
         var lines = new List<ShellReportLine>();
         if (status is null)
         {
-            lines.Add(ShellText.FactLine(ShellText.SeatbeltLabel, StatusCells, [ShellText.SeatbeltStatus], []));
+            lines.Add(ShellText.FactLine(ShellText.SeatbeltLabel, StatusCells, [ShellText.SeatbeltStatus], [], copyGlyphs: copyGlyphs));
             return lines;
         }
 
         if (status.ContainerName is not { } name)
         {
-            lines.Add(ShellText.FactLine(ShellText.ContainerLabel, StatusCells, [ShellText.NoContainerYet], [], dimLast: true));
+            lines.Add(ShellText.FactLine(ShellText.ContainerLabel, StatusCells, [ShellText.NoContainerYet], [], dimLast: true, copyGlyphs: copyGlyphs));
             return lines;
         }
 
@@ -138,7 +139,7 @@ public static class ShellDoctor
         int after = new[] { TextCells.Width(size ?? ShellText.Measuring) }
             .Concat(status.Grants.Select(grant => accessCells + 2 + TextCells.Width(grant.Pending ? ShellText.GrantPending : ShellText.GrantOk)))
             .Max() + 2;
-        int trailing = ShellText.CopyTailCells(copyGlyphs) + after;
+        int trailing = ShellText.CopyLeadCells(copyGlyphs) + after;
         int CellsAt(int width) => ShellText.DoctorPathCells(width, lead, longest, trailing);
         string LeadOf(string label) => ShellText.ReportMargin + Markup.Escape(TextCells.Cell(label, StatusCells));
 
@@ -160,7 +161,7 @@ public static class ShellDoctor
 
         if (status.Grants.Count == 0)
         {
-            lines.Add(ShellText.FactLine(ShellText.GrantedLabel, StatusCells, [ShellText.NoGrants], [], dimLast: true));
+            lines.Add(ShellText.FactLine(ShellText.GrantedLabel, StatusCells, [ShellText.NoGrants], [], dimLast: true, copyGlyphs: copyGlyphs));
         }
         else
         {
@@ -181,13 +182,14 @@ public static class ShellDoctor
 
         if (!isolationOn)
         {
-            lines.Add(ShellText.DimFactLine(StatusCells, ShellText.PurgeHint));
+            lines.Add(ShellText.DimFactLine(StatusCells, ShellText.PurgeHint, copyGlyphs));
         }
 
         for (int i = 0; i < status.Holders.Count; i++)
         {
             var holder = status.Holders[i];
-            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", StatusCells, [holder.Self ? ShellText.ThisCopy(holder.Pid) : ShellText.AnotherCopy(holder.Pid)], []));
+            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", StatusCells, [holder.Self ? ShellText.ThisCopy(holder.Pid) : ShellText.AnotherCopy(holder.Pid)], [],
+                copyGlyphs: copyGlyphs));
         }
 
         return lines;
@@ -199,6 +201,8 @@ public static class ShellDoctor
     /// with a dim ⧉ when <paramref name="copyGlyphs"/> (the screen's pane; never headless or the page), and copy it
     /// (<see cref="ShellReportLine.Copy"/>); a row's note goes on its own line under it (<see cref="ShellText.DoctorNoteLine"/>), a fix's command
     /// under that (<see cref="ShellText.DoctorCommandLine"/>, which copies the command). The plain rows keep the <see cref="PathCells"/> cut.
+    /// Since 2026-12-02 (the user's asks) a blank line goes between each checklist entry (the folder, each tool, each probe), never between an
+    /// entry and its note or fix, and the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
     /// </summary>
     public static ShellReport Build(ShellDoctorFacts facts, bool copyGlyphs = false)
     {
@@ -208,6 +212,18 @@ public static class ShellDoctor
             ShellReportLine.Blank,
         };
 
+        // A blank before each checklist entry but the first (2026-12-02): the status block's blank already stands before the first.
+        bool listed = false;
+        void Gap()
+        {
+            if (listed)
+            {
+                lines.Add(ShellReportLine.Blank);
+            }
+
+            listed = true;
+        }
+
         var labels = new[] { ShellText.CheckFolderLabel, ShellText.WriteLabel, ShellText.LoopbackLabel, ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
@@ -215,11 +231,12 @@ public static class ShellDoctor
         // The path column (2026-12-01): after the margin, the mark, the label and two blanks; the longest full path, as wide as the window leaves.
         int pathColumn = TextCells.Width(ShellText.ReportMargin) + 2 + labelCells + 2;
         int longest = facts.Tools.Select(tool => TextCells.Width(tool.Path ?? ShellText.DoctorNotFound)).Append(TextCells.Width(facts.WorkingFolder)).Max();
-        int trailing = ShellText.CopyTailCells(copyGlyphs);
+        int trailing = ShellText.CopyLeadCells(copyGlyphs);
         int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
 
         void PathRow(ShellMark mark, string label, string path, string? copy)
         {
+            Gap();
             string glyph = ShellText.MarkGlyph(mark);
             string padded = TextCells.Cell(label, labelCells);
             string lead = ShellText.ReportMargin + Theme.StyleMarkup(ShellText.MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  ";
@@ -230,7 +247,7 @@ public static class ShellDoctor
 
         string? folderTrouble = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why) : facts.FolderReason;
         PathRow(folderTrouble is null ? ShellMark.Good : ShellMark.Bad, ShellText.CheckFolderLabel, facts.WorkingFolder, facts.WorkingFolder);
-        lines.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble ?? ShellText.DoctorFolderOk, warning: folderTrouble is not null));
+        lines.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble ?? ShellText.DoctorFolderOk, warning: folderTrouble is not null, copyGlyphs));
 
         foreach (var tool in facts.Tools)
         {
@@ -244,7 +261,7 @@ public static class ShellDoctor
             PathRow(verdict.Mark, tool.Label, path, path);
             if (verdict.Note.Length > 0)
             {
-                lines.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad));
+                lines.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad, copyGlyphs));
             }
 
             if (verdict.Under is { } under)
@@ -257,12 +274,14 @@ public static class ShellDoctor
         {
             foreach (var probe in probes)
             {
-                lines.Add(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip));
+                Gap();
+                lines.Add(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip, copyGlyphs));
             }
         }
         else if (facts.ProbesSkipped is { } skipped)
         {
-            lines.Add(ShellText.CheckLine(ShellMark.Skip, ShellText.ProbesLabel, labelCells, skipped, dimDetail: true));
+            Gap();
+            lines.Add(ShellText.CheckLine(ShellMark.Skip, ShellText.ProbesLabel, labelCells, skipped, dimDetail: true, copyGlyphs));
         }
 
         string left = facts.Shell + ShellText.Separator + facts.WorkingFolder;

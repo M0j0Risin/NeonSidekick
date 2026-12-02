@@ -349,6 +349,25 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>
+    /// The doctor's blank lines are the screen's alone (2026-12-02): the page's feed gets no empty entry, the status block's blank and the
+    /// checklist's gaps included, while the screen shows them.
+    /// </summary>
+    [Fact]
+    public async Task ShellDoctor_TheBlanks_NeverReachThePagesFeed()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "off"; });
+        PushLine("/shell doctor");
+        PushLine("/exit");
+
+        await RunAsync();
+
+        var entries = Web.Feed.Snapshot(m => m);
+        var report = entries.SkipWhile(e => !e.Text.Contains("Shell doctor", StringComparison.Ordinal)).ToList();   // the report's own, from its heading
+        Assert.Contains(report, e => e.Text.Contains(ShellText.CheckFolderLabel, StringComparison.Ordinal));
+        Assert.DoesNotContain(report, e => e.Text.Length == 0);
+    }
+
     // ── under a reply ──
 
     /// <summary>

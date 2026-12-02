@@ -135,9 +135,10 @@ internal sealed class WakeListener : IDisposable
     }
 
     /// <summary>
-    /// Stops listening: unsubscribes, stops the microphone (joining the pump, so no callback runs
-    /// after this returns) and returns the hit, or null when nothing was heard (then
-    /// <see cref="Detected"/> is cancelled). Safe to call when not armed.
+    /// Stops listening: unsubscribes, waits out a buffer in flight (no callback runs after this returns) and returns the hit, or null when
+    /// nothing was heard (then <see cref="Detected"/> is cancelled). Safe to call when not armed. Since 2026-12-02 (the startup-hangs plan's #9)
+    /// the microphone is let go with <see cref="IAudioCapture.StopSoon"/>: the pump's join and the device's close run behind the line, and the
+    /// promise that nothing touches the listener afterwards is kept by <see cref="_dataGate"/>, around every callback, instead of the join.
     /// </summary>
     public WakeHit? Disarm()
     {
@@ -160,12 +161,20 @@ internal sealed class WakeListener : IDisposable
 
         if (wasSubscribed)
         {
-            _capture.Stop();
+            lock (_dataGate)
+            {
+                // A buffer the capture thread was handing over has finished; any later one finds the listener disarmed.
+            }
+
+            _capture.StopSoon();
         }
 
         detected?.TrySetCanceled();
         return hit;
     }
+
+    /// <summary>Held around each callback's body (2026-12-02): <see cref="Disarm"/> takes it once to wait out the buffer in flight.</summary>
+    private readonly Lock _dataGate = new();
 
     public void Dispose()
     {
@@ -185,8 +194,16 @@ internal sealed class WakeListener : IDisposable
     /// <summary>The mode of the current arm; a partial result counts only in <see cref="WakeDetectorMode.Keyword"/>.</summary>
     private WakeDetectorMode _mode;
 
-    /// <summary>The capture thread: pre-roll first, then the detector, then at most one signal.</summary>
+    /// <summary>The capture thread: pre-roll first, then the detector, then at most one signal; under <see cref="_dataGate"/> (2026-12-02).</summary>
     private void OnData(byte[] pcm, int count)
+    {
+        lock (_dataGate)
+        {
+            OnDataCore(pcm, count);
+        }
+    }
+
+    private void OnDataCore(byte[] pcm, int count)
     {
         if (pcm is null || count <= 0 || !IsArmed)
         {

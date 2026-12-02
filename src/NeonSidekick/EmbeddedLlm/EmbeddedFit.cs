@@ -42,19 +42,52 @@ public enum FitNone
 /// over a per-build KV figure from each GGUF's header): the files a start would load — the weights, the projector when <c>Embedded vision</c>
 /// is on and pictures are readable here, the drafter with <c>Embedded drafter</c> on — against the GPU's usable memory: its total less
 /// llama.cpp's own 1 GiB margin, or under <c>Embedded VRAM budget</c> the share the launch's <c>--fit-target</c> leaves
-/// (<see cref="EmbeddedVramBudget.FitTargetMiB"/>, so the two agree to the MiB). A working context is a fixed
-/// <see cref="WorkingContextBytes"/>; a small one <see cref="SmallContextBytes"/>. The read is the GPU's total, not what is free, so the
+/// (<see cref="EmbeddedVramBudget.FitTargetMiB"/>, so the two agree to the MiB). The read is the GPU's total, not what is free, so the
 /// marks are for the GPU with nothing else on it (the recommended choice: what is in use now would count the app's own loaded model against
 /// its replacement, reads nothing while the perf bar is off, and moves with every browser tab). The settings are read through the launch's
 /// own helpers, so a hand-edited bad value marks as the default it launches with. Pure.
+///
+/// <para>Since 2026-12-02 (the user's ask: the marks follow <i>Embedded KV cache</i>) a context's allowance is split: the working buffer
+/// (<see cref="ComputeBytes"/>, per backend: CUDA's <c>-ub 2048</c> takes about four times the others') plus a KV part of f16 cache
+/// (<see cref="WorkingKvBytes"/>, <see cref="SmallKvBytes"/>) times the precision's size (<see cref="EmbeddedKvCache.Factor"/>). Under
+/// <c>fit</c> the mark is the best any precision gives, as the start's pick would find it. Off CUDA the f16 sums equal the 3 GiB and
+/// 0.75 GiB allowances the marks used before.</para>
 /// </summary>
 public static class EmbeddedFit
 {
-    /// <summary>The working context's allowance: 3 GiB, the user's pick. Pinned.</summary>
-    public const long WorkingContextBytes = 3L << 30;
+    /// <summary>
+    /// The working buffer at <c>-ub 2048</c> on CUDA: 1 GiB. Measured 2026-12-02 on Qwen3.8 27B Q5 (RTX 5090, b12262): the running server's
+    /// CUDA0 compute buffer was 242 MiB at the default 512 and 969 MiB at 2048 (the server started at each, 102,656 tokens, all layers on the GPU;
+    /// <c>llama-fit-params</c> had projected 557 and 2,228 MiB, the same four times). Pinned.
+    /// </summary>
+    public const long CudaComputeBytes = 1L << 30;
 
-    /// <summary>A small context's allowance: 0.75 GiB, about llama.cpp's 4096-token fit floor. Pinned.</summary>
-    public const long SmallContextBytes = 768L << 20;
+    /// <summary>The working buffer at llama.cpp's default micro-batch (Vulkan, Metal): 0.25 GiB, the 242 MiB of that day's log. Pinned.</summary>
+    public const long DefaultComputeBytes = 256L << 20;
+
+    /// <summary>A working context's KV part, in f16 cache: 2.75 GiB (about 45k tokens of Qwen3.8 27B, at 64 KiB a token). Pinned.</summary>
+    public const long WorkingKvBytes = 2816L << 20;
+
+    /// <summary>A small context's KV part, in f16 cache: 0.5 GiB, about llama.cpp's 4096-token fit floor with room. Pinned.</summary>
+    public const long SmallKvBytes = 512L << 20;
+
+    /// <summary>The working buffer the launch's batch takes on <paramref name="backend"/> (<see cref="LlamaArguments.BigBatch"/>).</summary>
+    public static long ComputeBytes(LlamaBackend backend) => LlamaArguments.BigBatch(backend) ? CudaComputeBytes : DefaultComputeBytes;
+
+    /// <summary>A working context's allowance on <paramref name="backend"/> with a <paramref name="precision"/> cache. Pure.</summary>
+    public static long WorkingBytes(LlamaBackend backend, KvPrecision precision) =>
+        ComputeBytes(backend) + (long)Math.Ceiling(WorkingKvBytes * EmbeddedKvCache.Factor(precision));
+
+    /// <summary>A small context's allowance on <paramref name="backend"/> with a <paramref name="precision"/> cache. Pure.</summary>
+    public static long SmallBytes(LlamaBackend backend, KvPrecision precision) =>
+        ComputeBytes(backend) + (long)Math.Ceiling(SmallKvBytes * EmbeddedKvCache.Factor(precision));
+
+    /// <summary>The precisions a mark weighs under <paramref name="effective"/>: the fixed one, or every one under <c>fit</c>.</summary>
+    public static IReadOnlyList<KvPrecision> Precisions(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is { } one ? [one] : EmbeddedKvCache.FitOrder;
+    }
 
     /// <summary>llama.cpp's own fit margin per device with the budget off: 1 GiB.</summary>
     public const long LlamaMarginBytes = 1L << 30;
@@ -89,13 +122,14 @@ public static class EmbeddedFit
         }
 
         long usable = Usable(gpuBytes!.Value, effective);
-        long weights = WeightBytes(model, effective);
-        if (weights + WorkingContextBytes <= usable)
+        long weights = WeightBytes(model, effective) + DraftContextBytes(model, effective);
+        var precisions = Precisions(effective);
+        if (precisions.Any(precision => weights + WorkingBytes(backend, precision) <= usable))
         {
             return FitMark.Fits;
         }
 
-        if (weights + SmallContextBytes <= usable)
+        if (precisions.Any(precision => weights + SmallBytes(backend, precision) <= usable))
         {
             return FitMark.SmallContext;
         }
@@ -135,11 +169,15 @@ public static class EmbeddedFit
         return bytes;
     }
 
-    /// <summary>Whether <paramref name="effective"/> fixes the context length, so the caption adds that the marks are for a fitted one.</summary>
-    public static bool FixedContext(AppSettingsData effective)
+    /// <summary>
+    /// The draft context a start adds with <c>Embedded drafter</c> on for a model that drafts (2026-12-02): <see cref="LlamaArguments.DraftContextMiB"/>,
+    /// as the launch's margin counts it, its file being in <see cref="WeightBytes"/>.
+    /// </summary>
+    public static long DraftContextBytes(EmbeddedModel model, AppSettingsData effective)
     {
+        ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(effective);
-        return EmbeddedContextSize.Effective(effective.EmbeddedContextSize) != EmbeddedContextSize.Default;
+        return effective.EmbeddedDrafter && model.HasMtp ? (long)LlamaArguments.DraftContextMiB << 20 : 0;
     }
 
     /// <summary>The layers the launch passes: <c>all</c> under <c>Embedded VRAM only</c>, else the setting's effective value.</summary>

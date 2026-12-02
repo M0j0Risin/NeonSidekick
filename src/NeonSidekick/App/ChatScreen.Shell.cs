@@ -142,7 +142,10 @@ internal sealed partial class ChatScreen
         return rest.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(values.Select(value => new CompletionItem(head + value, ShellText.DescribeValue(word, value))).ToList(), argText);
     }
 
-    /// <summary>A report in the transcript: the heading and its rule, then a line each, one batch, as <c>/bench</c> writes its block.</summary>
+    /// <summary>
+    /// A report in the transcript: the heading and its rule, then a line each, one batch, as <c>/bench</c> writes its block. A blank line is
+    /// the screen's only (2026-12-02, <see cref="TranscriptRenderer.Blank"/>): the page's feed has no empty entries.
+    /// </summary>
     private void WriteShellReport(ShellReport report)
     {
         using (_pane.Batch())
@@ -150,6 +153,12 @@ internal sealed partial class ChatScreen
             _transcript.Heading(report.HeadingAt, report.HeadingPlain);
             foreach (var line in report.Lines)
             {
+                if (line.IsBlank)
+                {
+                    _transcript.Blank();
+                    continue;
+                }
+
                 _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain, line.Copy);
             }
         }

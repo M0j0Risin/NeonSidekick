@@ -930,6 +930,14 @@ public sealed class WorkingDirectory
     private readonly TimeProvider _time;
     private readonly WorkingDirectoryOptions _options;
 
+    // The @-mention index (2026-12-02, the startup-hangs plan's #3): each folder's recursive walk kept for MentionIndexLife, keyed by the folder's
+    // full path and checked against the root it was walked under (Root is recomputed per read, with no change event), and the file probes' answers
+    // per predicate and path. Dropped at each turn's end (ForgetMentionIndex). One lock: the screen's keys and the Web UI's dropdown both ask.
+    private readonly Lock _mentionGate = new();
+    private readonly Dictionary<string, MentionWalk> _mentionWalks = new(PathComparer);
+    private readonly Dictionary<(Func<string, bool> Probe, string Path), bool> _mentionProbes = [];
+    private readonly HashSet<string> _mentionBuilding = new(PathComparer);
+
     // The files the model's own file tools read or wrote this session, each with the size and write time it had then (2026-10-10,
     // MarkSeen): write_file without a mode replaces one still as it was. Keyed by full path, case-blind where the file system is.
     private readonly Dictionary<string, SeenStamp> _seen = new(PathComparer);
@@ -1866,19 +1874,22 @@ public sealed class WorkingDirectory
             // This runs on the input thread at each keystroke (2026-10-22, review M5): the walk has a time budget as well as its entry
             // budget, a folder on a network or optical drive is listed one level only, and the file predicate (/read's IsTextFile opens
             // each file) is asked only of the names that would be shown, in their order, at most MaxMentionProbes times.
+            // Since 2026-12-02 (the startup-hangs plan's #3) a folder's recursive walk is kept for MentionIndexLife (MentionWalkOf) and the probes'
+            // answers with it, so the keys after the first filter a ready list; a bare @ starts the working folder's walk behind the line.
             bool slow = FolderCompleter.IsSlowTarget(full);
+            bool recurse = prefix.Length > 0 && !slow;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var named = new List<(DirectoryEntry Entry, string Full)>();
             bool truncated = false;
-            int seen = 0;
-            foreach (var entry in Walk(full, null, recurse: prefix.Length > 0 && !slow, includeDirectories: true))
+            if (!recurse && !slow && folder.Length == 0)
             {
-                if (++seen > MaxMentionVisited || ((seen & 63) == 0 && clock.Elapsed > MaxMentionTime))
-                {
-                    truncated = true;
-                    break;
-                }
+                StartMentionWalk(full);   // the bare @: the root's whole walk ahead of the next key
+            }
 
+            var walked = recurse ? MentionWalkOf(full) : MentionWalkOnce(full, recurse: false, MaxMentionTime);
+            truncated = walked.Truncated;
+            foreach (var entry in walked.Entries)
+            {
                 if (Path.GetFileName(entry.FullPath).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     named.Add((new DirectoryEntry(Relative(entry.FullPath, entry.IsDirectory).Replace('\\', '/'), entry.IsDirectory, 0), entry.FullPath));
@@ -1902,13 +1913,29 @@ public sealed class WorkingDirectory
                     continue;
                 }
 
+                if (MentionProbeKnown(files, path) is { } known)
+                {
+                    if (known)
+                    {
+                        entries.Add(entry);
+                    }
+
+                    continue;
+                }
+
                 if (++probes > MaxMentionProbes || clock.Elapsed > MaxMentionTime)
                 {
                     truncated = true;
                     break;
                 }
 
-                if (files(path))
+                bool passes = files(path);
+                lock (_mentionGate)
+                {
+                    _mentionProbes[(files, path)] = passes;
+                }
+
+                if (passes)
                 {
                     entries.Add(entry);
                 }
@@ -1919,6 +1946,128 @@ public sealed class WorkingDirectory
         catch (Exception ex) when (IsFileFailure(ex))
         {
             return new MentionResult(FileOutcome.Failed, [], false, ex.Message);
+        }
+    }
+
+    /// <summary>How long a folder's @-mention walk is reused (2026-12-02): long enough for a word's keys, short enough that a new file shows soon.</summary>
+    public static readonly TimeSpan MentionIndexLife = TimeSpan.FromSeconds(5);
+
+    /// <summary>The time a walk behind the line may take: it never holds a key, so it may go further than <see cref="MaxMentionTime"/>.</summary>
+    public static readonly TimeSpan MentionBackgroundTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>A folder's walk: its entries, whether a budget cut it, the root it was walked under and when.</summary>
+    private sealed record MentionWalk(IReadOnlyList<(string FullPath, bool IsDirectory)> Entries, bool Truncated, string Root, long Stamp);
+
+    /// <summary>How many folder walks the @-mention completions have run (2026-12-02): the tests' count of what the index saved.</summary>
+    public int MentionWalks => Volatile.Read(ref _mentionWalkCount);
+
+    private int _mentionWalkCount;
+
+    /// <summary>
+    /// The @-mention index dropped (2026-12-02): files change with a turn, so each turn's end (the screen's and headless') calls it, as a session's
+    /// reset calls <see cref="ForgetSeen()"/>. A walk still running behind the line lands afterward and is kept: it is as fresh as the turn's end.
+    /// </summary>
+    public void ForgetMentionIndex()
+    {
+        lock (_mentionGate)
+        {
+            _mentionWalks.Clear();
+            _mentionProbes.Clear();
+        }
+    }
+
+    /// <summary><paramref name="full"/>'s recursive walk: the kept one when it is fresh and was walked under this root, else a walk now (bounded as before), kept.</summary>
+    private MentionWalk MentionWalkOf(string full)
+    {
+        string root = Root;
+        lock (_mentionGate)
+        {
+            if (_mentionWalks.TryGetValue(full, out var kept) && PathComparer.Equals(kept.Root, root) && _time.GetElapsedTime(kept.Stamp) < MentionIndexLife)
+            {
+                return kept;
+            }
+        }
+
+        var walked = MentionWalkOnce(full, recurse: true, MaxMentionTime);
+        Keep(full, walked);
+        return walked;
+    }
+
+    private void Keep(string full, MentionWalk walked)
+    {
+        lock (_mentionGate)
+        {
+            _mentionWalks[full] = walked;
+        }
+    }
+
+    /// <summary>The working folder's recursive walk on the pool (a bare @), unless a fresh one is kept or one is being built; never awaited by a key.</summary>
+    private void StartMentionWalk(string full)
+    {
+        string root = Root;
+        lock (_mentionGate)
+        {
+            if ((_mentionWalks.TryGetValue(full, out var kept) && PathComparer.Equals(kept.Root, root) && _time.GetElapsedTime(kept.Stamp) < MentionIndexLife)
+                || !_mentionBuilding.Add(full))
+            {
+                return;
+            }
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var walked = MentionWalkOnce(full, recurse: true, MentionBackgroundTime);
+                if (PathComparer.Equals(Root, walked.Root))
+                {
+                    Keep(full, walked);
+                }
+            }
+            catch (Exception ex) when (IsFileFailure(ex))
+            {
+                // A folder that went or refuses: the next key walks as it always did.
+            }
+            finally
+            {
+                lock (_mentionGate)
+                {
+                    _mentionBuilding.Remove(full);
+                }
+            }
+        });
+    }
+
+    /// <summary>One walk of <paramref name="full"/>, its folders included, cut at <see cref="MaxMentionVisited"/> entries or <paramref name="budget"/>.</summary>
+    private MentionWalk MentionWalkOnce(string full, bool recurse, TimeSpan budget)
+    {
+        Interlocked.Increment(ref _mentionWalkCount);
+        string root = Root;
+        long stamp = _time.GetTimestamp();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var entries = new List<(string FullPath, bool IsDirectory)>();
+        bool truncated = false;
+        int seen = 0;
+        foreach (var entry in Walk(full, null, recurse, includeDirectories: true))
+        {
+            if (++seen > MaxMentionVisited || ((seen & 63) == 0 && clock.Elapsed > budget))
+            {
+                truncated = true;
+                break;
+            }
+
+            entries.Add((entry.FullPath, entry.IsDirectory));
+        }
+
+        return new MentionWalk(entries, truncated, root, stamp);
+    }
+
+    /// <summary>A probe's kept answer for <paramref name="path"/>, or null when it hasn't been asked since the index was dropped.</summary>
+    private bool? MentionProbeKnown(Func<string, bool> probe, string path)
+    {
+        lock (_mentionGate)
+        {
+            return _mentionProbes.TryGetValue((probe, path), out bool known) ? known : null;
         }
     }
 

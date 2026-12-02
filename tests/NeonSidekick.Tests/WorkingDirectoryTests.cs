@@ -581,6 +581,68 @@ public sealed class WorkingDirectoryTests : IDisposable
         Assert.Empty(_files.Complete("zzz").Paths);
     }
 
+    /// <summary>
+    /// The @-mention index (2026-12-02, the startup-hangs plan's #3): a folder's walk is reused for <see cref="WorkingDirectory.MentionIndexLife"/>
+    /// (a file made meanwhile isn't listed yet), then walked again; the turn's end (<see cref="WorkingDirectory.ForgetMentionIndex"/>) drops it
+    /// at once.
+    /// </summary>
+    [Fact]
+    public void Complete_ReusesAFoldersWalk_UntilItsLifeOrTheTurnsEnd()
+    {
+        Put(Path.Combine("a", "alpha.txt"), "");
+        Put("beta.txt", "");
+        int before = _files.MentionWalks;
+
+        Assert.Equal(["a/alpha.txt"], _files.Complete("al").Paths);
+        Assert.Equal(before + 1, _files.MentionWalks);
+        Put("alder.txt", "");
+        Assert.Equal(["a/alpha.txt"], _files.Complete("al").Paths);   // the kept walk
+        Assert.Equal(["a/alpha.txt"], _files.Complete("alp").Paths);   // the next key filters it too
+        Assert.Equal(before + 1, _files.MentionWalks);
+
+        _time.Advance(WorkingDirectory.MentionIndexLife);
+        Assert.Contains("alder.txt", _files.Complete("al").Paths);
+        Assert.Equal(before + 2, _files.MentionWalks);
+
+        Put("alto.txt", "");
+        _files.ForgetMentionIndex();
+        Assert.Contains("alto.txt", _files.Complete("al").Paths);
+        Assert.Equal(before + 3, _files.MentionWalks);
+    }
+
+    /// <summary>The index is keyed by the root it was walked under (no change event): the same folder under another root walks again, its paths that root's.</summary>
+    [Fact]
+    public void Complete_TheSameFolder_UnderAnotherRoot_WalksAgain()
+    {
+        Put(Path.Combine("sub", "alpha.txt"), "");
+        string root = _root;
+        var files = new WorkingDirectory(() => root, _time);
+
+        Assert.Equal(["sub/alpha.txt"], files.Complete("sub/al").Paths);
+        int walks = files.MentionWalks;
+        root = Path.Combine(_root, "sub");
+        Assert.Equal(["alpha.txt"], files.Complete("al").Paths);
+        Assert.Equal(walks + 1, files.MentionWalks);
+    }
+
+    /// <summary>A file probe's answers are kept with the index: the second key asks the probe nothing again.</summary>
+    [Fact]
+    public void Complete_KeepsTheProbesAnswers_WithTheWalk()
+    {
+        Put("alpha.txt", "x");
+        Put("alder.txt", "y");
+        int asked = 0;
+        Func<string, bool> probe = _ => { asked++; return true; };
+
+        Assert.Equal(2, _files.Complete("al", probe).Paths.Count);
+        Assert.Equal(2, asked);
+        Assert.Equal(2, _files.Complete("al", probe).Paths.Count);
+        Assert.Equal(2, asked);
+        _files.ForgetMentionIndex();
+        _files.Complete("al", probe);
+        Assert.Equal(4, asked);
+    }
+
     [Fact]
     public void Complete_RefusesOutsideTheRoot_AndNeverCreatesIt()
     {

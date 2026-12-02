@@ -82,7 +82,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private HomeRow? HomeBarRow(int cells)
     {
-        var effective = _effective();
+        var effective = EffectiveView();   // the pane's tick (2026-12-02): the kept view, no copies
         var items = HomeBarItems.Resolve(effective.HomeBarItems);
         string serverKey = (effective.HomeAssistantUrl ?? "").Trim() + "\n" + (effective.HomeAssistantToken ?? "");
         if (!string.Equals(Interlocked.Exchange(ref _homeServerKey, serverKey), serverKey, StringComparison.Ordinal))

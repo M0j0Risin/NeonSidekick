@@ -18,7 +18,7 @@ namespace NeonSidekick.Files;
 public static class FolderCompleter
 {
     /// <summary>The rows <paramref name="typed"/> completes to; at most <see cref="WorkingDirectory.MaxMentionMatches"/>, the read stopping after <see cref="WorkingDirectory.MaxMentionVisited"/> folders (either cut sets <c>Truncated</c>).</summary>
-    public static MentionResult Complete(string typed, FileBrowserVisibility visibility = FileBrowserVisibility.Default)
+    public static MentionResult Complete(string typed, FileBrowserVisibility visibility = FileBrowserVisibility.HideHidden)
     {
         string text = (typed ?? "").TrimStart();
         if (!OperatingSystem.IsWindows())

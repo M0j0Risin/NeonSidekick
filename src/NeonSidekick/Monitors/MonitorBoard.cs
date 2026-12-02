@@ -197,14 +197,15 @@ public sealed class MonitorBoard : IDisposable
     /// monitor's slow list (the XG27's took ~5 s). A monitor with a remembered list shows it from the first round; the second round's answer
     /// replaces it when it differs (and is <c>seen</c>), and a failed read keeps it. A list cached from earlier is told too (2026-10-27, the
     /// review: a profile switched to never saved it). The second round waits while a change runs (<see cref="MonitorCalls.Foreground"/>), and
-    /// any failure, not only a cancel, leaves no tab marked reading.
+    /// any failure, not only a cancel, leaves no tab marked reading. Without <paramref name="capabilities"/> (2026-12-02, the profile setup, which
+    /// reads only each monitor's current input) the second round is skipped: a remembered list still shows, and no tab is left reading.
     /// </summary>
-    public async Task ReadInputsAsync(CancellationToken cancellationToken, bool onlyUnread = false)
+    public async Task ReadInputsAsync(CancellationToken cancellationToken, bool onlyUnread = false, bool capabilities = true)
     {
         var topology = _state.Topology;
         try
         {
-            await ReadRoundsAsync(topology, onlyUnread, cancellationToken).ConfigureAwait(false);
+            await ReadRoundsAsync(topology, onlyUnread, capabilities, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -221,7 +222,7 @@ public sealed class MonitorBoard : IDisposable
         }
     }
 
-    private async Task ReadRoundsAsync(MonitorSnapshot topology, bool onlyUnread, CancellationToken cancellationToken)
+    private async Task ReadRoundsAsync(MonitorSnapshot topology, bool onlyUnread, bool capabilities, CancellationToken cancellationToken)
     {
         var behind = new List<(MonitorInfo Monitor, IReadOnlyList<byte>? Remembered)>();
         foreach (var m in topology.Monitors)
@@ -269,6 +270,13 @@ public sealed class MonitorBoard : IDisposable
 
         foreach (var (m, remembered) in behind)
         {
+            if (!capabilities)
+            {
+                // The current inputs alone (2026-12-02): the list waits for /monitors or a tool; nothing is left marked reading.
+                Set(m.Target, _state.InputsOf(m) with { Reading = false });
+                continue;
+            }
+
             var caps = await CapsAsync(m, cancellationToken).ConfigureAwait(false);
             var now = _state.InputsOf(m);
             if (caps is null)

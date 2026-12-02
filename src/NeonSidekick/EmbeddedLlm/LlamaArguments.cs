@@ -15,6 +15,9 @@ namespace NeonSidekick.EmbeddedLlm;
 /// <c>--spec-type</c>: MTP, or DFlash for Muse Glimmer. <paramref name="VramOnly"/> (2026-10-01, the user's ask: Embedded VRAM
 /// only) puts every layer on the GPU and has the host refuse a load that spilled into system memory
 /// (<see cref="LlamaServerHost"/>, <see cref="VramSpill"/>); the service passes <c>all</c> as <paramref name="GpuLayers"/> then.
+/// <paramref name="KvCache"/> (2026-12-02) is <i>Embedded KV cache</i>'s word as asked (<c>fit</c>, <c>16-bit</c>, <c>8-bit</c>, <c>4-bit</c>) and
+/// <paramref name="FitContext"/> <i>Embedded fit target</i>'s tokens: the host resolves <c>fit</c> to a precision at each start
+/// (<see cref="KvFitPicker"/>), and keeps the launch as asked, so the next identical ask reuses the server; a change to either restarts it.
 /// </summary>
 public sealed record LlamaLaunch(
     string Executable,
@@ -30,7 +33,9 @@ public sealed record LlamaLaunch(
     bool Mtp = false,
     int? FitTargetMiB = null,
     DraftKind Draft = DraftKind.Mtp,
-    bool VramOnly = false)
+    bool VramOnly = false,
+    string KvCache = EmbeddedKvCache.Sixteen,
+    int FitContext = EmbeddedFitContext.Default)
 {
     /// <summary>The runtime folder: the process's working directory, where its DLLs are found.</summary>
     public string WorkingDirectory => Path.GetDirectoryName(Executable) ?? ".";
@@ -76,12 +81,72 @@ public sealed record LlamaLaunch(
 /// checks (<see cref="LlamaLoadReport"/>; about 28 more Debug lines a request). With <c>-ngl all</c> fit still shrinks an unset
 /// context — Qwen3.8 27B NVFP4 that day: 262144 to 137984 tokens, all 66 layers on the GPU — and with a set one it gives up
 /// ("n_gpu_layers already set by user"), so a context that does not fit fails to allocate instead of moving layers.</item>
+/// <item><c>-b 2048 -ub 2048</c> on CUDA (2026-12-02, the user's yes, no setting): measured that day with the pinned <c>llama-bench</c> on
+/// Qwen3.8 27B Q5, RTX 5090, flash attention on, all layers: 44k tokens read at 3,243 tok/s with the default micro-batch of 512, 3,361 at 1024,
+/// 3,408 at 2048 (+5%), 3,380 at 4096; 8k 3,907 → 3,961. Its compute buffer is about four times 512's (242 MiB in that day's log; the fit tool
+/// projected 557 → 2,228 MiB). Only CUDA was measured, so Vulkan, the CPU (a bigger batch is more RAM for no proven gain) and Metal keep
+/// llama.cpp's defaults.</item>
+/// <item><c>-ctk</c>/<c>-ctv</c> (2026-12-02, <i>Embedded KV cache</i>): <c>q8_0</c> or <c>q4_0</c> for a quantized cache; nothing for f16,
+/// llama.cpp's default. A quantized V cache needs flash attention, which <c>-fa auto</c> (the default, not passed) turns on where it can.</item>
 /// </list>
 /// </summary>
 public static class LlamaArguments
 {
-    /// <summary>The argument list for <paramref name="launch"/> on <paramref name="port"/> with <paramref name="apiKey"/>.</summary>
-    public static IReadOnlyList<string> Build(LlamaLaunch launch, int port, string apiKey)
+    /// <summary>The prompt-reading batch and micro-batch on CUDA (2026-12-02, measured +5%). Pinned.</summary>
+    public const int CudaBatch = 2048;
+
+    /// <summary>
+    /// What a draft context takes on the GPU beyond any drafter file, in MiB (2026-12-02): the head's cache, compute buffer and hidden-state rows,
+    /// measured 512 + 784 + 40 = 1,336 MiB on Qwen3.8 27B Q5's MTP head at 131k with the main micro-batch of 2048 (~609 at 102k at 512, the
+    /// morning's log). llama.cpp's own fit leaves it out, so the 89% budget ran at ~93% (the user's screenshot); it is added to the margin.
+    /// <para>The draft context keeps the main micro-batch and an f16 cache (the user's pick, option B: precision and speed over memory). Measured
+    /// that day through the server (8-bit main cache, 131k, a fresh 44k-token prompt, three runs): <c>--spec-draft-n-ubatch 512</c> cut its compute
+    /// buffer to 196 MiB for prompt reading 3,265 → 3,172 tok/s (−2.8%); an 8-bit draft cache (<c>-ctkd</c>/<c>-ctvd</c>) shrank its cache by 240 MiB
+    /// and grew its compute buffer by 560. Neither is passed.</para> Pinned.
+    /// </summary>
+    public const int DraftContextMiB = 1344;
+
+    /// <summary>
+    /// The draft model's share of the margin (2026-12-02): <see cref="DraftContextMiB"/> and a drafter file's size, or nothing without drafting.
+    /// The probe's margin and the server's <c>--fit-target</c> both add it (<see cref="ServerFitTargetMiB"/>), so a budget means the whole GPU.
+    /// </summary>
+    public static int DraftMarginMiB(LlamaLaunch launch, long drafterBytes)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        if (!launch.Mtp)
+        {
+            return 0;
+        }
+
+        long file = launch.DrafterPath is not null ? drafterBytes : 0;
+        return DraftContextMiB + (int)Math.Ceiling(file / 1_048_576.0);
+    }
+
+    /// <summary>
+    /// The <c>--fit-target</c> the server gets (2026-12-02): the budget's margin (or llama.cpp's 1024 MiB with it off) plus the draft model's share;
+    /// null where none is passed: the CPU backend, or no budget and no drafting (llama.cpp's own default then).
+    /// </summary>
+    public static int? ServerFitTargetMiB(LlamaLaunch launch, long drafterBytes)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        int draft = DraftMarginMiB(launch, drafterBytes);
+        if (launch.Backend == LlamaBackend.Cpu || (launch.FitTargetMiB is null && draft == 0))
+        {
+            return null;
+        }
+
+        return (launch.FitTargetMiB ?? 1024) + draft;
+    }
+
+    /// <summary>Whether <paramref name="backend"/> takes <see cref="CudaBatch"/>: CUDA alone, the one measured.</summary>
+    public static bool BigBatch(LlamaBackend backend) => backend == LlamaBackend.Cuda;
+
+    /// <summary>
+    /// The argument list for <paramref name="launch"/> on <paramref name="port"/> with <paramref name="apiKey"/>, its KV cache in
+    /// <paramref name="kv"/> (the host's resolution of <see cref="LlamaLaunch.KvCache"/>); <paramref name="drafterBytes"/> is a drafter file's
+    /// size, for the margin (2026-12-02).
+    /// </summary>
+    public static IReadOnlyList<string> Build(LlamaLaunch launch, int port, string apiKey, KvPrecision kv = KvPrecision.Sixteen, long drafterBytes = 0)
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
@@ -126,7 +191,7 @@ public static class LlamaArguments
 
         args.Add("-ngl");
         args.Add(launch.GpuLayers);
-        if (launch.FitTargetMiB is { } fit)
+        if (ServerFitTargetMiB(launch, drafterBytes) is { } fit)
         {
             args.Add("--fit-target");
             args.Add(fit.ToString(CultureInfo.InvariantCulture));
@@ -141,6 +206,7 @@ public static class LlamaArguments
             "--top-p", Number(launch.Sampling.TopP),
             "--top-k", launch.Sampling.TopK.ToString(CultureInfo.InvariantCulture),
         ]);
+        AddMemoryFlags(args, launch, kv, explicitFull: false);
         if (launch.VramOnly)
         {
             args.Add("-lv");
@@ -148,6 +214,49 @@ public static class LlamaArguments
         }
 
         return args;
+    }
+
+    /// <summary>
+    /// The <c>llama-fit-params</c> line for <paramref name="launch"/> with its cache in <paramref name="kv"/> (2026-12-02, <i>Embedded KV cache</i>
+    /// <c>fit</c>): everything of the launch that changes memory and nothing else, since the tool refuses <c>--mmproj</c>, <c>-md</c>,
+    /// <c>-ngld</c>, <c>--spec-type</c> and the server's flags with "invalid argument" (checked against b12262): <c>-m</c>, the launch's
+    /// <c>-ngl</c>, <c>-c</c> when set, <c>--parallel 1</c>, the batch on CUDA, the cache types and <c>--fit-target</c> as
+    /// <paramref name="marginMiB"/> (the launch's margin plus the projector's and the drafter's memory, <see cref="KvFitPicker.MarginMiB"/>).
+    /// The flags shared with <see cref="Build"/> come from the same code. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> FitProbe(LlamaLaunch launch, KvPrecision kv, int marginMiB)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        var args = new List<string> { "-m", launch.ModelPath };
+        if (launch.ContextSize > 0)
+        {
+            args.Add("-c");
+            args.Add(launch.ContextSize.ToString(CultureInfo.InvariantCulture));
+        }
+
+        args.Add("-ngl");
+        args.Add(launch.GpuLayers);
+        args.Add("--fit-target");
+        args.Add(marginMiB.ToString(CultureInfo.InvariantCulture));
+        args.AddRange(["--parallel", "1"]);
+        AddMemoryFlags(args, launch, kv, explicitFull: true);
+        return args;
+    }
+
+    /// <summary>The batch on CUDA and the cache types: shared by the server's line and the fit probe's, so the two can't drift.</summary>
+    private static void AddMemoryFlags(List<string> args, LlamaLaunch launch, KvPrecision kv, bool explicitFull)
+    {
+        if (BigBatch(launch.Backend))
+        {
+            string batch = CudaBatch.ToString(CultureInfo.InvariantCulture);
+            args.AddRange(["-b", batch, "-ub", batch]);
+        }
+
+        if (kv != KvPrecision.Sixteen || explicitFull)
+        {
+            string type = EmbeddedKvCache.CacheType(kv);
+            args.AddRange(["-ctk", type, "-ctv", type]);
+        }
     }
 
     /// <summary>The <c>-lv</c> a VRAM-only launch passes: trace, where the load lines are. Pinned.</summary>
@@ -216,7 +325,8 @@ public static class EmbeddedContextSize
 /// The <c>Embedded VRAM budget</c> setting (later on 2026-09-29, the user's ask: "a maximum VRAM budget, like 92%, to force it
 /// to stay at or under that amount"): <see cref="Off"/> — llama.cpp's own fit margin of 1 GiB per device — or a whole percent
 /// from <see cref="Min"/> to <see cref="Max"/> of the biggest GPU's dedicated memory, the rest passed as <c>--fit-target</c>
-/// (<see cref="LlamaArguments"/>). <see cref="Default"/> is 89 % since 2026-11-12 (the user's call; 92 % from 2026-11-06, 91 % from 2026-09-30, off
+/// (<see cref="LlamaArguments"/>). <see cref="Default"/> is 91 % since 2026-12-02 (the user's call, once the drafting head counted in the margin
+/// made the budget the whole GPU's: 91 % measured 90.3 % at the load; 89 % from 2026-11-12, 92 % from 2026-11-06, 91 % from 2026-09-30, off
 /// before that): a profile keeps the budget it saved.
 /// </summary>
 public static class EmbeddedVramBudget
@@ -224,7 +334,7 @@ public static class EmbeddedVramBudget
     public const int Off = 0;
 
     /// <summary>A new profile's budget. Pinned.</summary>
-    public const int Default = 89;
+    public const int Default = 91;
     public const int Min = 50;
     public const int Max = 99;
 

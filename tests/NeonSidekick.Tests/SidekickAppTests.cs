@@ -2843,6 +2843,8 @@ public partial class SidekickAppTests : IDisposable
             SidekickApp.StartupLogLine(facts, SidekickOptions.Parse(["--cwd", @"D:\x"]), "default", 240, 60));
         Assert.Equal(@"NeonSidekick 0.2.0 (JIT, .NET 10.0.0, x64, Microsoft Windows 10.0.26200), mode headless, no flags, home C:\h\.neonsidekick, profile work, console 80×25",
             SidekickApp.StartupLogLine(facts with { NativeAot = false }, SidekickOptions.Parse(["--headless"]), "work", 80, 25));
+        Assert.Equal(@"NeonSidekick 0.2.0 (native, .NET 10.0.0, x64, Microsoft Windows 10.0.26200), mode interactive, no flags, home C:\h\.neonsidekick, profile neon, console 240×60, 412 ms after the process started",
+            SidekickApp.StartupLogLine(facts, SidekickOptions.Parse([]), "neon", 240, 60, TimeSpan.FromMilliseconds(412.7)));   // 2026-12-02
         Assert.Equal("Startup", SidekickApp.StartupCategory);
         Assert.Equal("Overrides in force: NEONSIDEKICK_TTS_SPEED=1.3", SidekickApp.EnvironmentLogLine("NEONSIDEKICK_TTS_SPEED=1.3"));
         Assert.Equal("Headless exit: end of input", SidekickApp.HeadlessExitLogLine(ChatScreen.ExitByEndOfInput));

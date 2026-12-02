@@ -160,6 +160,24 @@ public class EmbeddedModelFilterTests
         Assert.Equal(EmbeddedModelFilter.None, EmbeddedModelFilter.For(null));
     }
 
+    /// <summary>
+    /// The catalog opens on size: fits where marks are given (2026-12-02, the user's ask), unless the model in use isn't ✅ or ⚠️ (then any,
+    /// so its row shows); with no marks, as <see cref="EmbeddedModelFilter.For"/>.
+    /// </summary>
+    [Fact]
+    public void ForCatalog_StartsOnFits_UnlessTheModelInUseWouldntShow()
+    {
+        var plain = Model("B", 1_000_000_000);
+        var uncensored = Model("B Uncensored", 1_000_000_000);
+        Assert.Equal(EmbeddedModelFilter.None with { Fits = true }, EmbeddedModelFilter.ForCatalog(null, _ => FitMark.Fits));
+        Assert.Equal(EmbeddedModelFilter.None with { Fits = true }, EmbeddedModelFilter.ForCatalog(plain, _ => FitMark.Fits));
+        Assert.Equal(EmbeddedModelFilter.None with { Fits = true }, EmbeddedModelFilter.ForCatalog(plain, _ => FitMark.SmallContext));
+        Assert.Equal(EmbeddedModelFilter.None, EmbeddedModelFilter.ForCatalog(plain, _ => FitMark.WontFit));
+        Assert.Equal(EmbeddedModelFilter.None, EmbeddedModelFilter.ForCatalog(plain, _ => FitMark.PartlyCpu));
+        Assert.Equal(EmbeddedModelFilter.None, EmbeddedModelFilter.ForCatalog(plain, null));   // no marks: any, as /server's list
+        Assert.Equal(new EmbeddedModelFilter(null, true, Fits: true), EmbeddedModelFilter.ForCatalog(uncensored, _ => FitMark.Fits));
+    }
+
     [Fact]
     public void SortSize_IsItsOwnSwitch_AfterDrafter_AndNoFilter()
     {

@@ -34,7 +34,7 @@ public class RetiredWordsTests : IDisposable
         Assert.True(LlmScanMode.TryParse("remote", out var s1) && s1 == ScanScope.Remote);
         Assert.True(LlmScanMode.TryParse("disabled", out var s2) && s2 == ScanScope.Disabled);
         Assert.True(ToolCompactType.TryParse("nothing", out var t) && t == ToolCompactMode.Nothing);
-        Assert.True(FileBrowserMode.TryParse("default", out var f) && f == FileBrowserVisibility.Default);
+        Assert.True(FileBrowserMode.TryParse("default", out var f) && f == FileBrowserVisibility.HideHidden);
         Assert.True(MentionFolderMode.TryParse("folder-apply", out var m1) && m1 == MentionFolderAction.Apply);
         Assert.True(MentionFolderMode.TryParse("folder-remain", out var m2) && m2 == MentionFolderAction.Remain);
         Assert.True(ReflectionConfirmMode.TryParse("confirm-none", out var r1) && r1 == ReflectionConfirmScope.None);

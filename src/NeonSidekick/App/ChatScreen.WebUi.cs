@@ -656,7 +656,15 @@ internal sealed partial class ChatScreen
             StopWebVoice();   // the server going takes the pages' voice with it (2026-11-13, the webui-voice plan)
         }
 
-        _webUiReconciling = ReconcileWebUiQuietlyAsync(wanted);
+        // On the pool (2026-12-02, the startup-hangs plan's #6): the Kestrel build and its start ran on the loop up to their first real await,
+        // at the start and on every settings change. Its notices go through the page's queue, never the transcript, so any thread will do.
+        // Chained after the last one, so an on then an off land in the order asked.
+        var before = _webUiReconciling ?? Task.CompletedTask;
+        _webUiReconciling = Task.Run(async () =>
+        {
+            await before.ConfigureAwait(false);   // never throws: its own catch logs
+            await ReconcileWebUiQuietlyAsync(wanted).ConfigureAwait(false);
+        });
     }
 
     private async Task ReconcileWebUiQuietlyAsync(WebUiWanted wanted)

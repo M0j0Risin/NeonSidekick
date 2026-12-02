@@ -7963,6 +7963,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         LowerRuleKind.Pictures => 11,
         LowerRuleKind.Learning => 2,
         LowerRuleKind.Speech => 3,
+        LowerRuleKind.Warmup => 3,   // 2026-12-02: a setup, as speech's is; a narrow window drops it early
         LowerRuleKind.Voice => 4,
         LowerRuleKind.Mcp => 5,
         LowerRuleKind.Download => 6,

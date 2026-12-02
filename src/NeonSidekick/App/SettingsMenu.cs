@@ -1413,6 +1413,20 @@ public enum SettingsField
 
     /// <summary><see cref="Settings.AppSettingsData.ShellIsolationReadFolders"/> (2026-11-30): the folders an isolated command may read, a list. Windows only.</summary>
     ShellIsolationReadFolders,
+
+    /// <summary>
+    /// A picker: the embedded server's KV cache, <c>fit 32k</c> to <c>fit 256k</c>, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>
+    /// (<see cref="Settings.AppSettingsData.EmbeddedKvCache"/> and, for a <c>fit</c> row, <see cref="Settings.AppSettingsData.EmbeddedFitContext"/>;
+    /// 2026-12-02, the user's pick). The Embedded tab's row after <see cref="EmbeddedContextSize"/>, under GPU and memory; a change restarts the
+    /// server. <i>Embedded fit target</i> had a row of its own until later that day (the user's call: it only means anything under <c>fit</c>).
+    /// </summary>
+    EmbeddedKvCache,
+
+    /// <summary>
+    /// A toggle: the embedded model's first-prompt warm-up (<see cref="Settings.AppSettingsData.EmbeddedWarmup"/>, 2026-12-02, the user's yes), the
+    /// Embedded tab's row after <see cref="EmbeddedIdleUnloadMinutes"/>, under Server and models. No reconnect.
+    /// </summary>
+    EmbeddedWarmup,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1953,7 +1967,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
          SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
-        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
+        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
@@ -1974,9 +1988,9 @@ internal sealed partial class SettingsMenu
     ];
 
     /// <summary>
-    /// Since 2026-11-30 (the user's pick: who writes skills, all on <c>/tools</c> › Core › Skills) the Options tab starts at <see cref="SettingsField.GlobalSkills"/>
-    /// and the Reflection tab at <see cref="SettingsField.ReflectionMinToolCalls"/>: <see cref="SettingsField.AgentSkills"/> and
-    /// <see cref="SettingsField.ReflectionAutoLearn"/> moved to <see cref="ToolsTabFields"/>' Skills menu.
+    /// Since 2026-11-30 (the user's pick: who writes skills, all on <c>/tools</c> › Core › Skills) the Options tab starts at <see cref="SettingsField.GlobalSkills"/>:
+    /// <see cref="SettingsField.AgentSkills"/> moved to <see cref="ToolsTabFields"/>' Skills menu. <see cref="SettingsField.ReflectionAutoLearn"/> went
+    /// there too and came back on 2026-12-02 (the user's ask): the Reflection tab's first row again, heading When it runs.
     /// The rows of <c>/skills</c>' Options tab (2026-09-19, moved off <c>/settings</c> — its Skills tab, third since 2026-09-18, last from
     /// 2026-09-16 until then — the user's call, right after the Ask, Files and Web move), two lists since later on 2026-09-19 (the user's
     /// ask), indexed by <c>SkillsMenu</c>'s tab one down: the Options tab — the skills switch, the external-folder and project-file switches
@@ -1992,7 +2006,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
         // Regrouped 2026-11-28 (Item #13 of the /usage cleanup, the user's pick): when it runs, what it reads, its effort, what it may change.
-        [SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
+        [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles, SettingsField.ReflectionInstalledSkills],
     ];
 
     /// <summary>
@@ -2065,9 +2079,10 @@ internal sealed partial class SettingsMenu
         [SettingsField.VideoTools, SettingsField.VideoFilesPlayIn],
         // Sessions (2026-11-21, the user's ask): on Core between Timers and Ask, the switch and the search cap off /settings' Sessions tab.
         [SettingsField.SessionTool, SettingsField.SessionSearchMaxResults],
-        // Skills (2026-11-30, the user's pick: who writes skills, all here): on Core between Timers and Sessions, Agent skills off /skills' Options tab,
-        // the Skill editor switch (skill_editor in ToolsDisabled) and Reflection auto-run off its Reflection tab.
-        [SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.ReflectionAutoLearn],
+        // Skills (2026-11-30, the user's pick: who writes skills, all here): on Core between Timers and Sessions, Agent skills off /skills' Options tab
+        // and the Skill editor switch (skill_editor in ToolsDisabled) under one Skills heading since 2026-12-02 (the user's ask), when Reflection
+        // auto-run went back to /skills' Reflection tab.
+        [SettingsField.AgentSkills, SettingsField.SkillEditor],
     ];
 
     /// <summary>
@@ -2270,7 +2285,8 @@ internal sealed partial class SettingsMenu
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiKey or SettingsField.AnthropicApiMaxTokens or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer
             or SettingsField.OpenAIApi or SettingsField.OpenAIApiKey or SettingsField.OpenAIApiMaxTokens or SettingsField.OpenAIApiOrganization or SettingsField.OpenAIApiProject
             or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedModels or SettingsField.EmbeddedBackend or SettingsField.EmbeddedContextSize or SettingsField.EmbeddedGpuLayers or SettingsField.EmbeddedVramBudget or SettingsField.EmbeddedVision
-            or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly or SettingsField.DockerServers;
+            or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly or SettingsField.DockerServers
+            or SettingsField.EmbeddedKvCache;   // 2026-12-02: it changes the launch (the fit target with it)
 
     /// <summary>Whether a change to <paramref name="field"/> needs the speech session re-probed.</summary>
     public static bool IsTtsField(SettingsField field) =>
@@ -2534,6 +2550,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
+            or SettingsField.EmbeddedWarmup
             or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.OraclePercentMention or SettingsField.MySqlTools or SettingsField.MySqlPercentMention
             or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncStarMention
             or SettingsField.DockerTools or SettingsField.DockerWrites or SettingsField.DockerServers or SettingsField.DockerServerOneAtATime or SettingsField.DockerServerStopOnExit
@@ -2895,6 +2912,8 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedVision => "Embedded vision",
         SettingsField.EmbeddedLlmServer => "Embedded servers enabled",
         SettingsField.EmbeddedDrafter => "Embedded drafter",
+        SettingsField.EmbeddedKvCache => "Embedded KV cache",
+        SettingsField.EmbeddedWarmup => "Embedded warm-up",
         SettingsField.AskUser => "Ask user",
         SettingsField.AskRepeatGuard => "Ask repeat guard",
         SettingsField.AskMaxQuestions => "Ask max questions",
@@ -3115,6 +3134,8 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedVramOnly => OnOff(data.EmbeddedVramOnly),
             SettingsField.EmbeddedLlmServer => OnOff(data.EmbeddedLlmServer),
             SettingsField.EmbeddedDrafter => OnOff(data.EmbeddedDrafter),
+            SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvSettingValue(data.EmbeddedKvCache, data.EmbeddedFitContext),
+            SettingsField.EmbeddedWarmup => OnOff(data.EmbeddedWarmup),
             SettingsField.LlmScanMode => data.LlmScanMode,
             SettingsField.TtsSource => data.TtsSource,
             SettingsField.WebTools => OnOff(data.WebTools),
@@ -5067,10 +5088,12 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// A dim note after a row's value on the pane (2026-11-30), never part of <see cref="FieldValue"/>, so <see cref="IsChanged"/> and R never read it:
     /// <c>Profile monitor setup</c> with nothing saved says where a setup is made; <c>Skill editor</c> and <c>Reflection auto-run</c> say who writes
-    /// skills now (<see cref="SkillsText.WhoWritesNote"/>). Null for none.
+    /// skills now (<see cref="SkillsText.WhoWritesNote"/>). <c>Embedded GPU layers</c> (2026-12-02, the user's ask) says when <c>Embedded VRAM only</c>
+    /// overrides it. Null for none.
     /// </summary>
     private string? LiveNote(SettingsField field, AppSettingsData saved) => field switch
     {
+        SettingsField.EmbeddedGpuLayers when (Effective?.Invoke() ?? saved).EmbeddedVramOnly => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.GpuLayersUnusedVramOnly,
         SettingsField.MonitorProfileSetup when (Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups) is not { Count: > 0 } => Monitors.MonitorText.SaveOneNote,
         SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn => SkillsText.WhoWritesNote(field, Effective?.Invoke() ?? saved, HoldsLearningBack?.Invoke() == true),
         _ => null,
@@ -5112,6 +5135,9 @@ internal sealed partial class SettingsMenu
         {
             SettingsField.EmbeddedModels => EmbeddedModelsSummary(embedded),
             SettingsField.EmbeddedBackend => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.BackendRowValue(saved.EmbeddedBackend, embedded.Backend(EffectiveNow())),
+            // fit's pick on the running server and why (2026-12-02, the user's ask: as the backend row shows auto's)
+            SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvRowValue(saved.EmbeddedKvCache, saved.EmbeddedFitContext,
+                NeonSidekick.EmbeddedLlm.EmbeddedContextSize.Effective(saved.EmbeddedContextSize) != NeonSidekick.EmbeddedLlm.EmbeddedContextSize.Default, embedded.Running?.Kv),
             _ => null,
         };
     }
@@ -6005,6 +6031,12 @@ internal sealed partial class SettingsMenu
         {
             return await PickEmbeddedBackendAsync(saved, cancellationToken).ConfigureAwait(false);
         }
+
+        if (field == SettingsField.EmbeddedKvCache)
+        {
+            return await PickEmbeddedKvCacheAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
 
         if (IsToggle(field))
         {
@@ -9110,6 +9142,7 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedVramOnly => data.EmbeddedVramOnly,
             SettingsField.EmbeddedLlmServer => data.EmbeddedLlmServer,
             SettingsField.EmbeddedDrafter => data.EmbeddedDrafter,
+            SettingsField.EmbeddedWarmup => data.EmbeddedWarmup,
             SettingsField.BotChatImageAsync => data.BotChatImageAsync,
             SettingsField.BotChatMemory => data.BotChatMemory,
             SettingsField.BotChatVision => data.BotChatVision,
@@ -9268,6 +9301,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.EmbeddedVramOnly: data.EmbeddedVramOnly = on; break;
             case SettingsField.EmbeddedLlmServer: data.EmbeddedLlmServer = on; break;
             case SettingsField.EmbeddedDrafter: data.EmbeddedDrafter = on; break;
+            case SettingsField.EmbeddedWarmup: data.EmbeddedWarmup = on; break;
             case SettingsField.BotChatImageAsync: data.BotChatImageAsync = on; break;
             case SettingsField.BotChatMemory: data.BotChatMemory = on; break;
             case SettingsField.BotChatVision: data.BotChatVision = on; break;
@@ -9455,6 +9489,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedVramOnly => on ? "every layer on the GPU; a load that spills into system RAM is refused" : "a model too big for VRAM may run partly from system RAM, slowly",
         SettingsField.EmbeddedLlmServer => on ? "/server offers the embedded models" : "no embedded models in /server; a running one stops",
         SettingsField.EmbeddedDrafter => on ? "the embedded model drafts ahead with its drafter (faster, same answers)" : "the embedded model decodes one token at a time, no drafter loaded",
+        SettingsField.EmbeddedWarmup => on ? "reads the prompt ahead after each load, so the first reply comes sooner" : "the first message after a load reads the whole prompt",
         SettingsField.BotChatImageAsync => on ? "the next bot answers while the picture renders" : "the chat waits for each picture",
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",
@@ -9559,8 +9594,10 @@ internal sealed partial class SettingsMenu
     /// is on disk (later that day, the user's ask: a paused download thrown away). Use now and Install hand the model to the
     /// screen (<see cref="TakePendingEmbeddedModel"/>) and return true, which closes the pane; a removal stays.
     /// The title row carries the filters (later on 2026-09-29, the user's ask: <see cref="NeonSidekick.EmbeddedLlm.EmbeddedModelFilter"/>):
-    /// a press thins the rows and keeps the cursor on its model while it is still shown; a model's own page keeps them, and
-    /// every visit starts with none lit. Sort size (2026-09-30, the user's ask) orders the rows by size, smallest first.
+    /// a press thins the rows and keeps the cursor on its model while it is still shown; a model's own page keeps them. Every visit starts
+    /// with none lit but <c>size: fits</c> since 2026-12-02 (the user's ask; <see cref="NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog"/>),
+    /// where marks can be given and the model in use is ✅ or ⚠️ (else <c>any</c>, so its row shows). Sort size (2026-09-30, the user's ask)
+    /// orders the rows by size, smallest first.
     /// </summary>
     internal async Task<bool> PickEmbeddedModelAsync(CancellationToken cancellationToken)
     {
@@ -9574,9 +9611,9 @@ internal sealed partial class SettingsMenu
         // The saved embedded model, when there is one (later on 2026-09-30, the user's pick): the cursor starts on it, and an
         // uncensored build lights uncensored, so its row shows.
         var inUse = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(effective.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Find(effective.LlmModel, embedded.Catalog) : null;
-        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(inUse);
+        var marks = FitMarks();   // read once at the open (2026-11-16, #43); first, since the filter starts from them (2026-12-02)
+        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog(inUse, marks.CanFit ? marks.Fit : null);
         int cursor = inUse is null ? 0 : Math.Max(0, embedded.Catalog.ToList().IndexOf(inUse));   // the catalog index under the cursor
-        var marks = FitMarks();   // read once at the open (2026-11-16, #43)
         while (true)
         {
             // Every row laid out over the whole catalog, so a filter does not move the columns.
@@ -9733,8 +9770,9 @@ internal sealed partial class SettingsMenu
     /// The pickers' fit marks (2026-11-16, plan lucid-roaming-lantern #43), read once at an open: the GPU's memory and the backend a start
     /// would use, under the settings now (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedFit"/>). The mark of a model, whether the size button
     /// may stop at fits, and the caption with its dim note (2026-11-20, the user's layout): the fit marks' legend and the capability columns'
-    /// on two lines (<see cref="MenuPage.CaptionKeepLines"/>) under what the estimate is for, or the capability legend under why no mark is
-    /// given (the note drawn above the legend since 2026-11-20); all empty with no embedded service.
+    /// on two lines (<see cref="MenuPage.CaptionKeepLines"/>), or the capability legend under why no mark is given (the note drawn above the
+    /// legend since 2026-11-20); all empty with no embedded service. Marks given carry no note since 2026-12-02 (the user's ask: "An estimate
+    /// for this GPU's 31 GB, with nothing else on it." went); the marks follow <i>Embedded KV cache</i> (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedFit"/>).
     /// </summary>
     private (Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? Fit, bool CanFit, string? Caption, string? Note) FitMarks()
     {
@@ -9753,7 +9791,7 @@ internal sealed partial class SettingsMenu
 
         return (m => NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(m, effective, gpu, backend), true,
             NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegend + "\n" + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend,
-            NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitEstimateNote(gpu!.Value, NeonSidekick.EmbeddedLlm.EmbeddedFit.FixedContext(effective)));
+            null);
     }
 
     /// <summary>
@@ -10684,6 +10722,48 @@ internal sealed partial class SettingsMenu
         Apply(SettingsField.EmbeddedHfDownloadType, d => d.EmbeddedHfDownloadType = name);
         return true;
     }
+
+    /// <summary>
+    /// The KV cache picker (2026-12-02): a <c>fit</c> row per <see cref="NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Values"/> entry (<c>fit 32k</c> …
+    /// <c>fit 256k</c>, the fit target merged in later that day, the user's call), then <c>16-bit</c>, <c>8-bit</c>, <c>4-bit</c>; the saved one under
+    /// the cursor. A fit row saves both the cache's word and the target; a fixed one the word alone, the target kept for a later fit.
+    /// </summary>
+    private async Task<bool> PickEmbeddedKvCacheAsync(AppSettingsData saved, CancellationToken cancellationToken)
+    {
+        var rows = KvCacheChoices();
+        var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedKvCache)), rows.Select(r => EmbeddedKvCacheLabel(r.Word, r.Target)).ToList(), PickKeys);
+        string current = NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Effective(saved.EmbeddedKvCache);
+        int target = NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Effective(saved.EmbeddedFitContext);
+        int at = rows.FindIndex(r => r.Word == current && (r.Target is null || r.Target == target));
+        int? picked = await PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false);
+        if (picked is not { } index)
+        {
+            return Unchanged();
+        }
+
+        var (word, chosen) = rows[index];
+        Apply(SettingsField.EmbeddedKvCache, d =>
+        {
+            d.EmbeddedKvCache = word;
+            if (chosen is { } tokens)
+            {
+                d.EmbeddedFitContext = tokens;
+            }
+        });
+        return true;
+    }
+
+    /// <summary>The KV cache picker's rows in order: each fit target, then the fixed precisions. Pure.</summary>
+    public static List<(string Word, int? Target)> KvCacheChoices() =>
+    [
+        .. NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Values.Select(v => (NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Fit, (int?)v)),
+        .. NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Names.Where(n => n != NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Fit).Select(n => (n, (int?)null)),
+    ];
+
+    /// <summary>A KV cache picker row: <c>fit 128k</c> or the precision, padded, then what it does, dim. Pinned.</summary>
+    public static string EmbeddedKvCacheLabel(string name, int? target = null) =>
+        Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvSettingValue(name, target ?? NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Default).PadRight(10))
+        + Theme.DimMarkup(target is { } tokens ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvFitDescribe(tokens) : NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Describe(name));
 
     /// <summary>An HF download type picker row: the name padded, then what it does, dim.</summary>
     public static string EmbeddedHfDownloadTypeLabel(string name) =>

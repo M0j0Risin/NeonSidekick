@@ -8,6 +8,10 @@ namespace NeonSidekick.Perf;
 /// too, for the spark look's sparklines, until 2026-10-12, when spark went); off, the timer stops and the source is disposed, so an
 /// unused bar costs nothing — NVML or PDH is opened only while it shows. The pane asks <see cref="Read"/> from its own
 /// tick, under its own lock; the sampling never runs there.
+/// <para>Since 2026-12-02 (the startup-hangs plan's #8) neither does the source's open: <see cref="Ensure(bool)"/>, called from the pane's draw
+/// under its lock, only starts the timer, and the first <see cref="Tick"/> opens the source on the timer's thread (the bar shows no reading until
+/// then, as before its first sample). A stop hands the source's dispose to the pool; <see cref="Dispose"/> (the exit) still closes it before
+/// it returns, waiting out an open in progress, so NVML is never left open at the exit (the 2026-10-24 hang).</para>
 /// </summary>
 public sealed class PerfSampler : IDisposable
 {
@@ -29,6 +33,9 @@ public sealed class PerfSampler : IDisposable
     private bool _warned;
     private bool _disposed;
     private PerfReads _reads = PerfReads.All;
+
+    // Moves with every start and stop: an open that finishes after a stop (or a stop and a start) sees it changed and closes what it opened.
+    private long _generation;
 
     public PerfSampler(Func<IPerfSource> factory, TimeProvider time)
     {
@@ -61,29 +68,23 @@ public sealed class PerfSampler : IDisposable
     /// a start does nothing (2026-10-24, the leftover process: the screen's teardown disposed the sampler and its last draws
     /// started it again, so <c>/exit</c> ended with NVML open and its timer sampling, the state an exit can hang in).
     /// </summary>
-    public void Ensure(bool on)
+    public void Ensure(bool on) => Ensure(on, closeNow: false);
+
+    private void Ensure(bool on, bool closeNow)
     {
         IPerfSource? stopped = null;
         lock (_gate)
         {
             if (on && _timer is null && !_disposed)
             {
-                try
-                {
-                    _source = _factory();
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    WarnOnce($"The performance bar's source did not open ({ex.GetType().Name}: {ex.Message}); it shows nothing.");
-                    _source = new NullPerfSource();
-                }
-
-                _timer = _time.CreateTimer(_ => Tick(), null, TimeSpan.Zero, Interval);
+                _generation++;
+                _timer = _time.CreateTimer(_ => Tick(), null, TimeSpan.Zero, Interval);   // the source opens on the first tick
             }
             else if (!on && _timer is not null)
             {
                 _timer.Dispose();
                 _timer = null;
+                _generation++;
                 stopped = _source;
                 _source = null;
                 _latest = PerfSnapshot.None;
@@ -91,13 +92,66 @@ public sealed class PerfSampler : IDisposable
             }
         }
 
-        if (stopped is not null)
+        if (closeNow)
         {
+            // The exit: a tick opening or sampling now is waited out (it closes its own open, the generation having moved), then the source closes here.
             lock (_sampleGate)
             {
-                stopped.Dispose();
+                stopped?.Dispose();
+            }
+
+            return;
+        }
+
+        if (stopped is not null)
+        {
+            _ = Task.Run(() =>
+            {
+                lock (_sampleGate)
+                {
+                    stopped.Dispose();
+                }
+            });
+        }
+    }
+
+    /// <summary>The source on the timer's thread, opened on the first tick after a start; null when none is wanted now. Under <c>_sampleGate</c>.</summary>
+    private IPerfSource? SourceToSample(out PerfReads reads)
+    {
+        long generation;
+        lock (_gate)
+        {
+            reads = _reads;
+            if (_source is not null || _timer is null || _disposed)
+            {
+                return _source;
+            }
+
+            generation = _generation;
+        }
+
+        IPerfSource opened;
+        try
+        {
+            opened = _factory();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            WarnOnce($"The performance bar's source did not open ({ex.GetType().Name}: {ex.Message}); it shows nothing.");
+            opened = new NullPerfSource();
+        }
+
+        lock (_gate)
+        {
+            if (generation == _generation && _timer is not null && !_disposed && _source is null)
+            {
+                _source = opened;
+                return opened;
             }
         }
+
+        opened.Dispose();   // stopped (or stopped and started again) while it opened
+        return null;
     }
 
     /// <summary>The latest reading and a version that moves with each reading.</summary>
@@ -113,15 +167,7 @@ public sealed class PerfSampler : IDisposable
     {
         lock (_sampleGate)
         {
-            IPerfSource? source;
-            PerfReads reads;
-            lock (_gate)
-            {
-                source = _source;
-                reads = _reads;
-            }
-
-            if (source is null)
+            if (SourceToSample(out var reads) is not { } source)
             {
                 return;
             }
@@ -159,7 +205,10 @@ public sealed class PerfSampler : IDisposable
         }
     }
 
-    /// <summary>Stops the sampling for good: a later <see cref="Ensure(bool)"/> opens no source (as <c>HaLive</c> refuses after its own).</summary>
+    /// <summary>
+    /// Stops the sampling for good: a later <see cref="Ensure(bool)"/> opens no source (as <c>HaLive</c> refuses after its own). Synchronous: the
+    /// source is closed before it returns, an open in progress waited out.
+    /// </summary>
     public void Dispose()
     {
         lock (_gate)
@@ -167,6 +216,6 @@ public sealed class PerfSampler : IDisposable
             _disposed = true;
         }
 
-        Ensure(false);
+        Ensure(false, closeNow: true);
     }
 }

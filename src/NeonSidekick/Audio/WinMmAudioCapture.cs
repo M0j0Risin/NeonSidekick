@@ -44,6 +44,8 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
     private AutoResetEvent? _bufferReady;
     private Thread? _pump;
     private volatile bool _running;
+    private volatile bool _dropping;          // StopSoon: buffers dropped from now until the next Start (2026-12-02)
+    private Task _closing = Task.CompletedTask;   // StopSoon's release in the background; Start waits for it
     private bool _disposed;
 
     public WinMmAudioCapture(PcmFormat format, int bufferMilliseconds = 50)
@@ -91,6 +93,8 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
 
     public void Start()
     {
+        // A release StopSoon left running (2026-12-02): the device is still open until it ends, so a start would find it busy.
+        WaitClosing();
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -98,6 +102,8 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
             {
                 return;
             }
+
+            _dropping = false;
 
             var wave = WaveFormatEx.Pcm(Format);
             _bufferReady = new AutoResetEvent(false);
@@ -180,6 +186,47 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
         }
     }
 
+    /// <summary>
+    /// <see cref="IAudioCapture.StopSoon"/> (2026-12-02): delivery stops now, the pump's join and the device's release on the pool; a stop still
+    /// running is waited out first, so two never overlap.
+    /// </summary>
+    public void StopSoon()
+    {
+        lock (_gate)
+        {
+            if (!_running)
+            {
+                return;
+            }
+
+            _dropping = true;
+            var before = _closing;
+            _closing = Task.Run(() =>
+            {
+                before.Wait();
+                Stop();
+            });
+        }
+    }
+
+    private void WaitClosing()
+    {
+        Task closing;
+        lock (_gate)
+        {
+            closing = _closing;
+        }
+
+        try
+        {
+            closing.Wait();
+        }
+        catch (AggregateException ex)
+        {
+            Diagnostics.DiagnosticLog.Warn("Audio", "The microphone's background release failed: " + ex.InnerException?.Message);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -187,6 +234,7 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
             return;
         }
 
+        WaitClosing();
         Stop();
         _disposed = true;
     }
@@ -260,7 +308,10 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
 
                         try
                         {
-                            DataAvailable?.Invoke(scratch, count);
+                            if (!_dropping)
+                            {
+                                DataAvailable?.Invoke(scratch, count);
+                            }
                         }
                         catch (Exception ex)
                         {
