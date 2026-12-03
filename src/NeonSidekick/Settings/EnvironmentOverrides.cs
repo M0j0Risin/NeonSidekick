@@ -468,7 +468,16 @@ public sealed class EnvironmentOverrides
         if (Private is { } privateAtStart) effective.PrivateAtStart = privateAtStart;
         if (ShellNative is { } native) effective.ShellPreferNative = native;
         if (ShellIsolation is { } isolation) effective.ShellIsolation = isolation;
-        if (ShellWatch is { } watch) effective.ShellPoliceWatch = watch;
+        if (ShellWatch is { } watch)
+        {
+            effective.ShellPoliceWatch = watch;
+            // The watch makes the police detective (6e1bfdb8): on turns the police on too unless SHELL_POLICE says (2026-12-03, the review's #8);
+            // --no-police still wins, applied after.
+            if (watch && ShellPolice is null)
+            {
+                effective.ShellPolice = true;
+            }
+        }
         if (ObsidianVault is { } vault) effective.ObsidianVault = vault;
         if (ComfyUrl is { } comfy) effective.ComfyUrl = comfy;
         if (ClaudeCodeExecutable is { } claude) effective.ClaudeCodeExecutable = claude;

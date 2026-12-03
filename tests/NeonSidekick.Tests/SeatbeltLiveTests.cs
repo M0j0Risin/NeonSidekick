@@ -47,7 +47,7 @@ public sealed class SeatbeltLiveTests : IDisposable
     }
 
     private ShellIsolationWant Want(string working, IsolationNetwork network = IsolationNetwork.Internet, IReadOnlyList<string>? sockets = null) =>
-        new(network, working, [], null, _home, _user, null, DockerSockets: sockets ?? []);
+        new(network, working, [], null, _home, _user, null, DeniedSockets: sockets ?? []);
 
     private async Task<int?> RunAsync(ShellIsolationWant want, string script)
     {

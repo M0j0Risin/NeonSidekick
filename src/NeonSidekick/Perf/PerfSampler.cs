@@ -26,6 +26,9 @@ public sealed class PerfSampler : IDisposable
 
     // Held while the source samples and while a stop disposes it: a tick in flight never samples a disposed source.
     private readonly object _sampleGate = new();
+
+    /// <summary>A stop's close on the pool (under <c>_gate</c>), so <see cref="Dispose"/> waits it out too (2026-12-03, the review's #6): the exit never leaves a source closing.</summary>
+    private Task _closing = Task.CompletedTask;
     private IPerfSource? _source;
     private ITimer? _timer;
     private PerfSnapshot _latest;
@@ -105,13 +108,17 @@ public sealed class PerfSampler : IDisposable
 
         if (stopped is not null)
         {
-            _ = Task.Run(() =>
+            var close = Task.Run(() =>
             {
                 lock (_sampleGate)
                 {
                     stopped.Dispose();
                 }
             });
+            lock (_gate)
+            {
+                _closing = Task.WhenAll(_closing, close);
+            }
         }
     }
 
@@ -217,5 +224,19 @@ public sealed class PerfSampler : IDisposable
         }
 
         Ensure(false, closeNow: true);
+        Task closing;
+        lock (_gate)
+        {
+            closing = _closing;
+        }
+
+        try
+        {
+            closing.Wait();
+        }
+        catch (AggregateException ex)
+        {
+            DiagnosticLog.Debug(Category, "a stopped source's close failed: " + ex.InnerException?.Message);
+        }
     }
 }

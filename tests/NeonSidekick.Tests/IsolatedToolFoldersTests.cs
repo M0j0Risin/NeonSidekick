@@ -23,6 +23,9 @@ public sealed class IsolatedToolFoldersTests : IDisposable
 
     private static readonly Dictionary<string, string> None = [];
 
+    /// <summary>The working folder's own set under the container's folder (2026-12-03, the review's #104).</summary>
+    private string Set => Path.Combine(_container, IsolatedToolFolders.PerFolder, CheckpointStore.BaseName(_work));
+
     [Fact]
     public void TheSevenVariables_AndTheirFolders_ArePinned()
     {
@@ -35,14 +38,25 @@ public sealed class IsolatedToolFoldersTests : IDisposable
     }
 
     [Fact]
-    public void EachVariable_PointsIntoTheContainersFolder()
+    public void EachVariable_PointsIntoTheWorkingFoldersSet_InTheContainersFolder()
     {
         var variables = IsolatedToolFolders.For(_container, _work, None);
         Assert.Equal(7, variables.Count);
         foreach (var (name, subfolder) in IsolatedToolFolders.Folders)
         {
-            Assert.Equal(Path.Combine(_container, subfolder), variables[name]);
+            Assert.Equal(Path.Combine(Set, subfolder), variables[name]);
         }
+    }
+
+    /// <summary>Two working folders never share a folder (2026-12-03, the review's #104): one repository's packages and settings never run in another's.</summary>
+    [Fact]
+    public void TwoWorkingFolders_GetDisjointFolders_StableAcrossCalls()
+    {
+        string other = Path.Combine(_base, "other-repo");
+        var one = IsolatedToolFolders.For(_container, _work, None);
+        var two = IsolatedToolFolders.For(_container, other, None);
+        Assert.Empty(one.Values.Intersect(two.Values, StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(one, IsolatedToolFolders.For(_container, _work, None));
     }
 
     [Fact]
@@ -61,9 +75,9 @@ public sealed class IsolatedToolFoldersTests : IDisposable
         });
 
         Assert.False(variables.ContainsKey("NUGET_PACKAGES"));
-        Assert.Equal(Path.Combine(_container, "pip-cache"), variables["PIP_CACHE_DIR"]);
-        Assert.Equal(Path.Combine(_container, "npm-cache"), variables["npm_config_cache"]);
-        Assert.Equal(Path.Combine(_container, "Roaming"), variables["APPDATA"]);
+        Assert.Equal(Path.Combine(Set, "pip-cache"), variables["PIP_CACHE_DIR"]);
+        Assert.Equal(Path.Combine(Set, "npm-cache"), variables["npm_config_cache"]);
+        Assert.Equal(Path.Combine(Set, "Roaming"), variables["APPDATA"]);
         Assert.Equal(6, variables.Count);
     }
 
@@ -77,10 +91,10 @@ public sealed class IsolatedToolFoldersTests : IDisposable
     [Fact]
     public void Ensure_MakesEveryFolder()
     {
-        IsolatedToolFolders.Ensure(_container);
+        IsolatedToolFolders.Ensure(_container, _work);
         foreach (var (_, subfolder) in IsolatedToolFolders.Folders)
         {
-            Assert.True(Directory.Exists(Path.Combine(_container, subfolder)), subfolder);
+            Assert.True(Directory.Exists(Path.Combine(Set, subfolder)), subfolder);
         }
     }
 }

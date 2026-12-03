@@ -447,4 +447,20 @@ public class EnvironmentOverridesTests
         Assert.False(wt.TerminalOpensLinks(underPseudoConsole: false));   // WT_SESSION inherited into a conhost window
         Assert.False(code.TerminalOpensLinks(underPseudoConsole: false));
     }
+
+    /// <summary>The watch makes the police detective, so on it turns the police on too (2026-12-03, the review's #8), unless SHELL_POLICE says otherwise.</summary>
+    [Fact]
+    public void TheWatchOn_TurnsThePoliceOn_UnlessThePoliceVariableSays()
+    {
+        var watch = new EnvironmentOverrides(name => name == EnvironmentOverrides.ShellWatchVariable ? "on" : null) { Backends = Shell.ShellBackends.For(windows: true) };
+        var on = watch.ApplyTo(new AppSettingsData { ShellPolice = false });
+        Assert.True(on.ShellPolice);
+        Assert.True(on.ShellPoliceWatch);
+
+        var both = new EnvironmentOverrides(name => name == EnvironmentOverrides.ShellWatchVariable ? "on" : name == EnvironmentOverrides.ShellPoliceVariable ? "off" : null)
+        {
+            Backends = Shell.ShellBackends.For(windows: true),
+        };
+        Assert.False(both.ApplyTo(new AppSettingsData()).ShellPolice);
+    }
 }

@@ -305,11 +305,15 @@ internal sealed partial class ChatScreen
     internal static List<ContextSkillLoad> UsageSkillLoads(IReadOnlyList<ChatMessage> list)
     {
         var found = new Dictionary<(string Skill, string? Path), (int Count, long Chars)>();
+        // Only load_skill's own results (2026-12-03, the review's #27): another tool's text that reads like one (a SKILL.md read with read_file) isn't a load.
+        var names = ConversationCompactor.CallNames(list);
         foreach (var message in list.Where(m => m.Role == ChatRole.Tool))
         {
             foreach (var content in message.Contents)
             {
-                if (content is FunctionResultContent { Result: string text } && Llm.Tools.LoadSkillTool.Loaded(text) is { } loaded)
+                if (content is FunctionResultContent { Result: string text } result
+                    && result.CallId is { } callId && names.TryGetValue(callId, out string? tool) && tool == Llm.Tools.LoadSkillTool.ToolName
+                    && Llm.Tools.LoadSkillTool.Loaded(text) is { } loaded)
                 {
                     found.TryGetValue(loaded, out var was);
                     found[loaded] = (was.Count + 1, was.Chars + text.Length);

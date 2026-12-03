@@ -22,17 +22,38 @@ public static class SessionText
         exe + (profile is null ? "" : " --profile " + profile) + " --session " + id.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The app's file name for <see cref="CarryOnCommand"/> (2026-11-30): <paramref name="processPath"/>'s file name, never the full path;
-    /// the app's name when the process is a .NET host (<c>dotnet</c>, <c>testhost</c>) or the path is unknown. Led by <c>.\</c> (<c>./</c> on a
-    /// Mac) since 2026-11-30, the user's ask after the hand check: PowerShell runs nothing from the current folder without it.
+    /// The app for <see cref="CarryOnCommand"/> (2026-11-30): <paramref name="processPath"/>'s file name led by <c>.\</c> (<c>./</c> on a Mac; the
+    /// user's ask after the hand check: PowerShell runs nothing from the current folder without it) when the app's folder is
+    /// <paramref name="currentFolder"/>; else (2026-12-03, the review's #44/#107: started from another folder, <c>.\</c> named nothing) its
+    /// full path, with spaces quoted (<c>&amp; '…'</c> on Windows, for PowerShell). The app's name, led by <c>.\</c>, when the process is a .NET host
+    /// (<c>dotnet</c>, <c>testhost</c>) or the path is unknown. No PATH lookup: only <c>EnvironmentOverrides</c> reads variables.
     /// </summary>
-    public static string CarryOnExe(string? processPath)
+    public static string CarryOnExe(string? processPath, string? currentFolder)
     {
         string app = OperatingSystem.IsWindows() ? "NeonSidekick.exe" : "NeonSidekick";
         string name = string.IsNullOrEmpty(processPath) ? "" : Path.GetFileName(processPath);
         string stem = Path.GetFileNameWithoutExtension(name);
         bool host = name.Length == 0 || stem.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || stem.Equals("testhost", StringComparison.OrdinalIgnoreCase);
-        return Path.Combine(".", host ? app : name);
+        if (host)
+        {
+            return Path.Combine(".", app);
+        }
+
+        string full = Path.GetFullPath(processPath!);
+        string? folder = Path.GetDirectoryName(full);
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (folder is not null && !string.IsNullOrEmpty(currentFolder)
+            && string.Equals(Path.TrimEndingDirectorySeparator(folder), Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentFolder)), comparison))
+        {
+            return Path.Combine(".", name);
+        }
+
+        if (!full.Contains(' ', StringComparison.Ordinal))
+        {
+            return full;
+        }
+
+        return OperatingSystem.IsWindows() ? "& '" + full.Replace("'", "''", StringComparison.Ordinal) + "'" : "'" + full.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
     /// <summary><c>--session</c> at the screen when the profile changed at the start before the restore was due (2026-11-30). Pinned.</summary>
@@ -524,7 +545,7 @@ public static class SessionText
     public static string Cut(string text, int max)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "…";
+        return text.Length <= max ? text : Files.TextCut.Safe(text, max - 1).TrimEnd() + "…";   // never half an emoji (2026-12-03, the review's #24)
     }
 
     private static string Flatten(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

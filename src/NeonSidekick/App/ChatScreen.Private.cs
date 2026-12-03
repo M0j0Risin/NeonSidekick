@@ -305,7 +305,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var after = await EndPrivateAsync(cancellationToken, deleteChosen: choice == PrivateEndChoice.Delete).ConfigureAwait(false);
+        var after = await EndPrivateAsync(cancellationToken, deleteChosen: DeleteChosen(choice)).ConfigureAwait(false);
         ClearAndRefresh();
         _private.Reset();
         PrintAfterEnd(after);
@@ -333,7 +333,7 @@ internal sealed partial class ChatScreen
                 return false;
             }
 
-            deleteChosen = choice == PrivateEndChoice.Delete;
+            deleteChosen = DeleteChosen(choice);
         }
 
         var reason = _private.Reason;
@@ -377,12 +377,36 @@ internal sealed partial class ChatScreen
         Clear,
     }
 
-    /// <summary>The answer: stay private (or not cleared), or go ahead keeping or deleting the pictures.</summary>
+    /// <summary>
+    /// The answer: stay private (or not cleared), or go ahead keeping or deleting the pictures, or go ahead with the pictures' question after the
+    /// stop (<see cref="Unasked"/>, 2026-12-03, the review's #19: under <c>ask</c> with none listed yet but some still being made).
+    /// </summary>
     private enum PrivateEndChoice
     {
         Stay,
         Keep,
         Delete,
+        Unasked,
+    }
+
+    /// <summary>The end's <c>deleteChosen</c> for <paramref name="choice"/>: null leaves the question to the end, after the pictures stop.</summary>
+    private static bool? DeleteChosen(PrivateEndChoice choice) => choice == PrivateEndChoice.Unasked ? null : choice == PrivateEndChoice.Delete;
+
+    /// <summary>
+    /// Whether a picture is still being made (2026-12-03, the review's #19), from the four sources the end's stop drains: ComfyUI busy, a queued
+    /// picture, an unfinished <c>/imagine</c> job and an unfinished 📹 still.
+    /// </summary>
+    private bool PicturesInFlight()
+    {
+        if (_comfy.Busy || _pendingPictures.Count > 0 || _imagining.Any(j => !j.Job.IsCompleted))
+        {
+            return true;
+        }
+
+        lock (_homeGate)
+        {
+            return _homeStills.Any(still => !still.IsCompleted);
+        }
     }
 
     /// <summary>
@@ -416,6 +440,12 @@ internal sealed partial class ChatScreen
                 2 => PrivateEndChoice.Delete,
                 _ => PrivateEndChoice.Stay,
             };
+        }
+
+        // Under ask with nothing listed yet but pictures still being made: the end asks after the stop, when they are in (2026-12-03).
+        if (_private.Pictures == PrivatePicturesMode.Ask && Guard(PicturesInFlight, false))
+        {
+            setting = PrivateEndChoice.Unasked;
         }
 
         if (kind == PrivateEndKind.Clear)
@@ -920,7 +950,23 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The idle loop's top (2026-12-01): a 🕶️ double-click under the reply asks and clears now. True when the dispatch ended the screen.</summary>
-    private async Task<bool> TakePrivateClearOnIdleAsync(CancellationToken cancellationToken) =>
-        Interlocked.Exchange(ref _privateClearOnIdle, 0) != 0 && await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
+    /// <summary>
+    /// The idle loop's top (2026-12-01): a 🕶️ double-click under the reply asks and clears now. True when the dispatch ended the screen. Private
+    /// ended meanwhile (2026-12-03, the review's #21): the held clear says so, as its "after this reply" promised something.
+    /// </summary>
+    private async Task<bool> TakePrivateClearOnIdleAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.Exchange(ref _privateClearOnIdle, 0) == 0)
+        {
+            return false;
+        }
+
+        if (!_private.IsPrivate)
+        {
+            _transcript.Notice(PrivateText.NotPrivateNotice);
+            return false;
+        }
+
+        return await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

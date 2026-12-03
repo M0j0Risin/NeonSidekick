@@ -72,7 +72,7 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
             }
         }
 
-        stale?.Link.Dispose();
+        DisposeQuietly(stale?.Link);   // a throwing dispose never ends the link (2026-12-03, the review's #32)
         // The links a Reset let go stop first (2026-12-02): a link resuming the same session never meets the old process.
         await Stopping.WaitAsync(cancellationToken).ConfigureAwait(false);
         var (link, problem) = await _session.LinkAsync(profile.Settings, mode, ExtraOwner.Advisor, cancellationToken).ConfigureAwait(false);
@@ -88,7 +88,7 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
             _links[profile.Name] = new Kept(link, main, running, written, mode);
         }
 
-        raced?.Link.Dispose();
+        DisposeQuietly(raced?.Link);
         return (Wrap(link), null);
     }
 
@@ -100,7 +100,25 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
             _links.Remove(profile, out kept);
         }
 
-        kept?.Link.Dispose();
+        DisposeQuietly(kept?.Link);
+    }
+
+    /// <summary>A link's dispose, its failure logged (2026-12-03, the review's #32, as <c>LlmSession.StopBehind</c>): the caller goes on.</summary>
+    private static void DisposeQuietly(BotLink? link)
+    {
+        if (link is null)
+        {
+            return;
+        }
+
+        try
+        {
+            link.Dispose();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.DiagnosticLog.Warn("Advisors", "an advisor's link didn't stop cleanly: " + ex.Message);
+        }
     }
 
     /// <summary>Every link dropped and stopped: the end. Synchronous: each link's process has stopped when it returns.</summary>
@@ -151,8 +169,10 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
                 return;
             }
 
-            var before = _stopping;
-            _stopping = Task.WhenAll(dropped.Select(kept => Task.Run(kept.Link.Dispose)).Append(before));
+            // Each dispose guarded and the earlier stops chained through a continuation that never faults (2026-12-03, the review's #32):
+            // one failure never hides the rest, nor fails every later Stopping wait.
+            var before = _stopping.ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            _stopping = Task.WhenAll(dropped.Select(kept => Task.Run(() => DisposeQuietly(kept.Link))).Append(before));
         }
     }
 

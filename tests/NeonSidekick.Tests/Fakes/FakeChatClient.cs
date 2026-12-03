@@ -171,5 +171,15 @@ public sealed class FakeChatClient : IChatClient
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
 
-    public void Dispose() => Disposed = true;
+    /// <summary>A dispose that throws after marking itself disposed (2026-12-03, the review's #32: an advisor link's stop failing).</summary>
+    public bool ThrowOnDispose { get; set; }
+
+    public void Dispose()
+    {
+        Disposed = true;
+        if (ThrowOnDispose)
+        {
+            throw new InvalidOperationException("the fake's dispose failed");
+        }
+    }
 }

@@ -541,7 +541,7 @@ public static class HelpCommands
         new("/shell",
         [
             new("/shell", "Open the tools pane on Core › Shell, at *Shell policy*. Without the pane it lists the forms."),
-            new("/shell doctor", "Check isolation: the container, its size, grants and holders, then the working directory and each tool (the shell, cmd, git, dotnet, python, node, npm) judged as an isolated start judges them, with the fix for each. While *Shell isolation* is on it also probes the container: a write inside the working directory, a write outside and a local connection. The ⧉ on a row (or a right-click on it) copies its full path, or the fix's command."),
+            new("/shell doctor", "Check isolation: the container, its size, grants and holders, then the working directory and each tool (the shell, cmd, git, dotnet, python, node, npm) judged as an isolated start judges them, with the fix for each. While *Shell isolation* is on it also probes the container: a write inside the working directory, a write outside and a local connection, and on Windows a connection to the internet (`www.msftconnecttest.com`) and to your router, each judged by *Shell isolation network* once the app has reached the same target. The ⧉ on a row (or a right-click on it) copies its full path, or the fix's command."),
             new("/shell check [--shell <shell>] <command>", "A dry run of a shell line through the shell police, *Shell policy* and *Shell isolation*, in the order a real command meets them, with the outcome: would run, would ask you, or refused. Nothing runs or is saved."),
             new("/shell env", "Show what a shell command's environment holds: the app's secret variables it never gets (names only), the ones the app sets, and while *Shell isolation* is on the folders isolation points them at."),
             new("/shell isolation [on|off]", "Turn *Shell isolation* on or off; turning it on says what it does to the working directory's permissions. Alone, it opens the tools pane on that row, where Enter shows its status. Under a reply it waits for the reply."),
@@ -571,7 +571,7 @@ public static class HelpCommands
         new("/skills",
         [
             new("/skills", SkillsForm(mac: false)),
-            new("/skills new <name> [--global]", "Make a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. The profile's skills unless `--global` (only while *Global skills* is on). Esc at the description writes nothing."),
+            new("/skills new <name> [--global]", "Make a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. The profile's skills unless `--global` (only while *Global skills* is on). Esc at the description writes nothing. Refused while *Agent skills* is off."),
             new("/skills add <source> [--global|--profile]", "Install an Agent Skill from the web after a preview: search words, `owner/repo[/skill]`, a GitHub URL (the repository, a `/tree/…` folder or a `SKILL.md`) or a `.zip` URL. A pane asks where it goes (the cursor on Cancel); `--global` and the global choice only while *Global skills* is on. Refused while a reply runs."),
             new("/skills purge list|commit <age>", "List the skills unused for that long (`list`; `30` days, `12h`, `90m`), deleting nothing, or delete them, folder and record, after a yes that lists them (`commit`)."),
         ]),

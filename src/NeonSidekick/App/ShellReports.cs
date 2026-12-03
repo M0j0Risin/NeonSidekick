@@ -45,6 +45,9 @@ internal sealed record ShellReportInputs(
     /// where a click can land; never headless, check or env.
     /// </summary>
     public bool CopyGlyphs { get; init; }
+
+    /// <summary>The doctor's prepare's <c>preparing</c> (2026-12-03, the review's #72): the screen's grants notice once a run, headless's own; null for none.</summary>
+    public Func<string, IDisposable>? Preparing { get; init; }
 }
 
 /// <summary>
@@ -154,7 +157,7 @@ internal static class ShellReports
 
         var containment = ShellContainment.From(isolated, new CommandRequest(ShellKinds.Name(kind), ShellText.ProbingLabel, []), inputs.Files, host);
         string? refused = containment.Backend == ShellBackend.AppContainer
-            ? await spinner.RunAsync(ShellText.IsolationPreparing(root), () => ShellContainer.PrepareOrRefuseAsync(inputs.Container, containment, null, cancellationToken)).ConfigureAwait(false)
+            ? await spinner.RunAsync(ShellText.IsolationPreparing(root), () => ShellContainer.PrepareOrRefuseAsync(inputs.Container, containment, inputs.Preparing, cancellationToken)).ConfigureAwait(false)
             : null;
         if (refused is not null)
         {
@@ -228,17 +231,21 @@ internal static class ShellReports
         return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal));
     }
 
-    /// <summary><c>/shell env</c>'s report: the withheld names set now, the overrides, and isolation's variables on Windows.</summary>
+    /// <summary>
+    /// <c>/shell env</c>'s report: the withheld names set now (every secret-named one while isolation is on, 2026-12-03, the review's #105), the
+    /// overrides, and isolation's variables: the container's on Windows, the private temp's on a Mac.
+    /// </summary>
     public static async Task<ShellReport> EnvAsync(ShellReportInputs inputs, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         var effective = inputs.Effective;
         var host = inputs.Host;
-        bool isolated = host.Windows && effective.ShellIsolation && host.Backends.HasFlag(ShellBackends.Isolation);
-        string? containerFolder = isolated ? (await StatusAsync(inputs, cancellationToken).ConfigureAwait(false))?.ContainerFolder : null;
+        bool isolated = effective.ShellIsolation && ShellContainment.Unavailability(host) is null;
+        string? containerFolder = isolated && host.Windows ? (await StatusAsync(inputs, cancellationToken).ConfigureAwait(false))?.ContainerFolder : null;
         var containment = isolated ? ShellContainment.From(effective, null, inputs.Files, host) : null;
         var toolVariables = containment?.Isolation?.ToolVariables ?? new Dictionary<string, string>();
-        var withheld = ChildEnvironment.WithheldForMcp().Keys.ToList();
-        return ShellEnvironmentView.Build(ShellKinds.Name(ShellKinds.Resolve(effective)), withheld, isolated, containerFolder, inputs.Files.Root, toolVariables);
+        var withheld = isolated ? ChildEnvironment.WithheldForIsolated() : ChildEnvironment.WithheldForMcp().Keys.ToList();
+        string? seatbeltTemp = isolated && !host.Windows ? SeatbeltPaths.PrivateTemp(Path.GetTempPath(), inputs.ProfileDirectory) : null;
+        return ShellEnvironmentView.Build(ShellKinds.Name(ShellKinds.Resolve(effective)), withheld, isolated, containerFolder, inputs.Files.Root, toolVariables, seatbeltTemp);
     }
 }

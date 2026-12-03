@@ -14,7 +14,10 @@ namespace NeonSidekick.Shell;
 /// itself (<c>execute_code</c>'s <c>PYTHONPATH</c>) is never touched. The costs, said in <c>TOOLS.md</c>: an isolated command's first build
 /// downloads its packages again, and <c>%APPDATA%</c> is an empty folder, so settings kept there (a private NuGet feed) don't apply. The folders
 /// live in the container's own folder, which goes only with the profile (<c>ShellContainer.ForgetProfile</c>, run off the screen's thread, so
-/// a large cache's removal never freezes it); turning isolation off keeps them.
+/// a large cache's removal never freezes it); turning isolation off keeps them. Since 2026-12-03 (the review's #104, the user's pick) each working
+/// folder has its own set, under <c>folders\&lt;name&gt;-&lt;hash&gt;</c> (<see cref="CheckpointStore.BaseName"/>), so nothing one repository's
+/// commands write there (a Python <c>.pth</c>, a <c>NuGet.Config</c>, an unpacked package's <c>.targets</c>) runs in another's; each repository
+/// downloads its packages once.
 /// </summary>
 public static class IsolatedToolFolders
 {
@@ -36,8 +39,20 @@ public static class IsolatedToolFolders
     /// <summary>The variables' names, for <see cref="ShellContainment.From"/>'s snapshot of the ones you set.</summary>
     public static IEnumerable<string> Names => Folders.Select(folder => folder.Key);
 
+    /// <summary>The subfolder of the container's folder that holds the per-working-folder sets.</summary>
+    public const string PerFolder = "folders";
+
+    /// <summary>Where <paramref name="workingFolder"/>'s set lives under <paramref name="containerFolder"/> (the container's own folder when the working folder isn't a full path). Pure.</summary>
+    public static string SetFolder(string containerFolder, string workingFolder)
+    {
+        ArgumentNullException.ThrowIfNull(containerFolder);
+        ArgumentNullException.ThrowIfNull(workingFolder);
+        return Path.IsPathFullyQualified(workingFolder) ? Path.Combine(containerFolder, PerFolder, CheckpointStore.BaseName(workingFolder)) : containerFolder;
+    }
+
     /// <summary>
-    /// The variables to set for an isolated launch: each of <see cref="Folders"/> under <paramref name="containerFolder"/>, but for a value in
+    /// The variables to set for an isolated launch: each of <see cref="Folders"/> under <paramref name="workingFolder"/>'s set in <paramref name="containerFolder"/>
+    /// (<see cref="SetFolder"/>), but for a value in
     /// <paramref name="inherited"/> that is a full path inside <paramref name="workingFolder"/> (both sides normalized: <c>IsInside</c> compares
     /// by spelling, so <c>repo\..\other</c> must not pass). Nothing with no container folder. Pure.
     /// </summary>
@@ -53,6 +68,7 @@ public static class IsolatedToolFolders
         }
 
         string? root = Path.IsPathFullyQualified(workingFolder) ? ShellContainment.Trim(Path.GetFullPath(workingFolder)) : null;
+        string set = SetFolder(containerFolder, workingFolder);
         foreach (var (name, subfolder) in Folders)
         {
             if (root is not null && inherited.TryGetValue(name, out string? own) && Kept(own, root))
@@ -60,21 +76,23 @@ public static class IsolatedToolFolders
                 continue;
             }
 
-            variables[name] = Path.Combine(containerFolder, subfolder);
+            variables[name] = Path.Combine(set, subfolder);
         }
 
         return variables;
     }
 
-    /// <summary>Makes each of <see cref="Folders"/> under <paramref name="containerFolder"/>, best effort: a failure is logged, never a refusal (the tool makes its own).</summary>
-    public static void Ensure(string containerFolder)
+    /// <summary>Makes each of <see cref="Folders"/> in <paramref name="workingFolder"/>'s set under <paramref name="containerFolder"/>, best effort: a failure is logged, never a refusal (the tool makes its own).</summary>
+    public static void Ensure(string containerFolder, string workingFolder)
     {
         ArgumentNullException.ThrowIfNull(containerFolder);
+        ArgumentNullException.ThrowIfNull(workingFolder);
+        string set = SetFolder(containerFolder, workingFolder);
         foreach (var (_, subfolder) in Folders)
         {
             try
             {
-                Directory.CreateDirectory(Path.Combine(containerFolder, subfolder));
+                Directory.CreateDirectory(Path.Combine(set, subfolder));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

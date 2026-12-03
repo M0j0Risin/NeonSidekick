@@ -99,7 +99,10 @@ public sealed class ExecuteCodeTool : AIFunction
         get
         {
             var effective = _effective();
-            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective));
+            // Whether PowerShell runs as 5.1 isolated (2026-12-03, the review's #75): the Store's pwsh gives way to it, whatever the default shell.
+            bool pwshFallsBack = OperatingSystem.IsWindows() && effective.ShellIsolation
+                && ShellContainment.StoreFallback(_interpreters.Locate(ShellKind.PowerShell) ?? "", ShellContainment.WindowsPowerShellPath(), File.Exists) is not null;
+            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective, pwshFallsBack));
         }
     }
 
@@ -264,12 +267,34 @@ public sealed class ExecuteCodeTool : AIFunction
         // The containment (2026-11-30, the shell sandboxing plan), prepared first: an isolated script goes into the container's own Temp, which
         // the container can read, before the start; a refusal here leaves no run folder to delete.
         var containment = ShellContainment.From(effective, request, _files);
+        // A PowerShell script that opens a URL or file in its app, judged whole (2026-12-03, the review's #4): the runner reads only its label.
+        if (containment.Backend == ShellBackend.AppContainer && language == CodeLanguage.PowerShell && ShellContainment.ShellOpenRefusal(code, ShellKind.PowerShell) is { } open)
+        {
+            _gate.NoteRefused(request);
+            return open;
+        }
+
         if (await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
         {
+            // A cancel while it set up is the turn's stop, as /cmd's (2026-12-03, the review's #54), never a refusal for the model.
+            cancellationToken.ThrowIfCancellationRequested();
             return refused;
         }
 
         string runsFolder = RunsFolderFor(containment);
+        if (containment.Prepared is not null)
+        {
+            // The container can write its own Temp: a link it planted as the runs folder would carry the app's writes out (2026-12-03, the review's #51).
+            try
+            {
+                ContainerLinks.Unlink(runsFolder);
+            }
+            catch (IOException ex)
+            {
+                return ShellText.CouldNotWriteScript(ex.Message);
+            }
+        }
+
         bool sweep;
         lock (_sweptFolders)
         {
@@ -287,9 +312,19 @@ public sealed class ExecuteCodeTool : AIFunction
         try
         {
             Directory.CreateDirectory(runFolder);
+            if (ContainerLinks.IsLink(runFolder))
+            {
+                throw new IOException("a link stands where the run folder goes: " + runFolder);   // the catch takes the link out, never what it points at
+            }
+
             // A BOM for PowerShell alone: 5.1 reads a .ps1 without one as ANSI, and an é in the script would come out wrong; python and node take plain UTF-8.
             var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: language == CodeLanguage.PowerShell);
-            File.WriteAllText(Path.Combine(runFolder, files.ScriptName), files.ScriptText, encoding);
+            // A new file only (2026-12-03, the review's #95): a file or link already there is never written through.
+            using (var script = new FileStream(Path.Combine(runFolder, files.ScriptName), FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(script, encoding))
+            {
+                writer.Write(files.ScriptText);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -370,13 +405,19 @@ public sealed class ExecuteCodeTool : AIFunction
         ArgumentNullException.ThrowIfNull(runsFolder);
         try
         {
-            if (!Directory.Exists(runsFolder))
+            // Never through a link (2026-12-03, the review's #100): the container could point one at a folder of yours.
+            if (!Directory.Exists(runsFolder) || ContainerLinks.IsLink(runsFolder))
             {
                 return;
             }
 
             foreach (string folder in Directory.EnumerateDirectories(runsFolder, IdPrefix + "*"))
             {
+                if (ContainerLinks.IsLink(folder))
+                {
+                    continue;
+                }
+
                 if (now - Directory.GetLastWriteTimeUtc(folder) > LeftoverAge)
                 {
                     TryDelete(folder);

@@ -2107,7 +2107,7 @@ public partial class SidekickAppTests : IDisposable
 
         using var store = new NeonSidekick.Sessions.SessionStore(_settings.ProfileDirectory);
         long id = store.List(1).Single().Id;
-        string command = NeonSidekick.Sessions.SessionText.CarryOnCommand(NeonSidekick.Sessions.SessionText.CarryOnExe(null), null, id);
+        string command = NeonSidekick.Sessions.SessionText.CarryOnCommand(NeonSidekick.Sessions.SessionText.CarryOnExe(null, null), null, id);
         Assert.Equal([NeonSidekick.Sessions.SessionText.CarryOnLabel, command], app.ExitLines);
         Assert.DoesNotContain(NeonSidekick.Sessions.SessionText.CarryOnLabel, _console.Output);
 

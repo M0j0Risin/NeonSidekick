@@ -107,4 +107,36 @@ public sealed class IsolatedGitConfigTests : IDisposable
         Assert.Empty(IsolatedGitConfig.Mirror("", User, "", "", Global()));
         Assert.Empty(NeonSidekick.Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, ""));
     }
+
+    /// <summary>git's global files where HOME and XDG_CONFIG_HOME put them (2026-12-03, the review's #37), not always under the user folder.</summary>
+    [Fact]
+    public void TheGlobalFiles_FollowHomeAndXdg()
+    {
+        string home = Path.Combine(_base, "home");
+        string xdg = Path.Combine(_base, "xdg");
+        Directory.CreateDirectory(home);
+        Directory.CreateDirectory(Path.Combine(xdg, "git"));
+        File.WriteAllText(Path.Combine(home, ".gitconfig"), "[user]\n\temail = home@example.com\n");
+        File.WriteAllText(Path.Combine(xdg, "git", "config"), "[core]\n\teol = lf\n");
+
+        var read = NeonSidekick.Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, User, home, xdg);
+
+        Assert.Equal("home@example.com", read["user.email"]);
+        Assert.Equal("lf", read["core.eol"]);
+        Assert.Equal(Path.Combine(xdg, "git", "ignore"), IsolatedGitConfig.ExcludesSource(Global(), User, home, xdg));
+        Assert.Equal(Path.Combine(home, "my-ignore"), IsolatedGitConfig.ExcludesSource(Global(("core.excludesFile", "~/my-ignore")), User, home, xdg));
+    }
+
+    /// <summary>A global ignore file in a credential folder is never copied in (2026-12-03, the review's #95/#100): a key named as one stays out.</summary>
+    [Fact]
+    public void AnExcludesFileInACredentialFolder_IsNotCopied()
+    {
+        string ssh = Path.Combine(User, ".ssh");
+        Directory.CreateDirectory(ssh);
+        File.WriteAllText(Path.Combine(ssh, "id_ed25519"), "PRIVATE KEY");
+
+        Assert.Null(IsolatedGitConfig.ExcludesSource(Global(("core.excludesFile", "~/.ssh/id_ed25519")), User, forbidden: [ssh]));
+        IsolatedGitConfig.Mirror(Container, User, "", "", Global(("core.excludesFile", "~/.ssh/id_ed25519")));
+        Assert.False(File.Exists(Path.Combine(Container, "git", "ignore")));
+    }
 }

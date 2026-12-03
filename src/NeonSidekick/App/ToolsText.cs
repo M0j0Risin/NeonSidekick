@@ -378,8 +378,7 @@ public static class ToolsText
 
     /// <summary>
     /// The rows menu <paramref name="menu"/> shows on a system (2026-11-30, the shell sandboxing plan: <see cref="ShownMenus(int, bool)"/>' twin one
-    /// level down): <see cref="SettingsMenu.ToolsTabFields"/>' less the shell rows with no backend there — <c>Shell police watch</c> without the
-    /// watch (off Windows), the isolation rows without an isolation backend, and <c>Shell isolation read folders</c> off Windows (Seatbelt leaves
+    /// level down): <see cref="SettingsMenu.ToolsTabFields"/>' less the shell rows with no backend there — the isolation rows without an isolation backend, and <c>Shell isolation read folders</c> off Windows (Seatbelt leaves
     /// reads open). The tab lists stay complete; every reader that shows, counts or numbers a menu's rows reads this. Pure.
     /// </summary>
     public static IReadOnlyList<SettingsField> ShownFields(int menu, bool windows, Shell.ShellBackends backends)

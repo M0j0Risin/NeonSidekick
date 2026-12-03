@@ -362,17 +362,37 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A wait between passes that the loop's double-click ends at once (2026-11-23, #17/#18): <paramref name="ended"/> is linked into the delay
     /// alone and its cancel swallowed, so the watch around it (<see cref="WaitUnderWatchAsync"/>, <see cref="LoopWaitAsync"/>) never reads it as
-    /// Esc; the loop then sees its <see cref="PassEnd.Asked"/> and says the ended notice.
+    /// Esc; the loop then sees its <see cref="PassEnd.Asked"/> and says the ended notice. An ask taken back before the wait ends (2026-12-03, the
+    /// review's #57: the take-back swaps in a fresh token) resumes the wait for what was left of it, on the fresh token. No <paramref name="end"/>
+    /// (a gap review's retry with no audit running) is the plain delay.
     /// </summary>
-    private async Task DelayOrEndedAsync(TimeSpan wait, CancellationToken ended, CancellationToken cancellationToken)
+    private async Task DelayOrEndedAsync(TimeSpan wait, PassEnd? end, CancellationToken cancellationToken)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ended);
-        try
+        long started = _time.GetTimestamp();
+        while (true)
         {
-            await Task.Delay(wait, _time, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ended.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
+            var ended = end?.Token ?? CancellationToken.None;
+            var left = wait - _time.GetElapsedTime(started);
+            if (left <= TimeSpan.Zero || ended.IsCancellationRequested && end!.Asked)
+            {
+                return;
+            }
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ended);
+            try
+            {
+                await Task.Delay(left, _time, linked.Token).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (ended.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                if (end is null || end.Asked)
+                {
+                    return;
+                }
+
+                // Taken back meanwhile: the rest of the wait, on the fresh token.
+            }
         }
     }
 }

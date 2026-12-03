@@ -88,7 +88,7 @@ public partial class ChatScreenTests
 
         using var store = OpenSessions();
         long id = store.List(1).Single().Id;
-        string command = SessionText.CarryOnCommand(SessionText.CarryOnExe(null), null, id);
+        string command = SessionText.CarryOnCommand(SessionText.CarryOnExe(null, null), null, id);
         Assert.Equal([SessionText.CarryOnLabel, command], _running!.ExitLines);
         Assert.DoesNotContain(SessionText.CarryOnLabel, output);
     }
@@ -123,6 +123,19 @@ public partial class ChatScreenTests
         _settings.Update(d => { d.TtsOutput = false; d.SessionLogging = false; });
         _chat.EnqueueText("Hello.");
         LinesWhenIdle("hi", "/exit");
+
+        await RunAsync();
+
+        Assert.Empty(_running!.ExitLines);
+    }
+
+    /// <summary>Session logging turned off after the row was made: no carry-on (2026-12-03, the review's #107), as the row it would name stops changing.</summary>
+    [Fact]
+    public async Task ExitLines_LoggingTurnedOffMidSession_OfferNone()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        StepsWhenIdle(Line("hi"), input => { _settings.Update(d => d.SessionLogging = false); Line("/exit")(input); });
 
         await RunAsync();
 

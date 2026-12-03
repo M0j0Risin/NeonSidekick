@@ -185,4 +185,42 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("Prune every tool's", output, StringComparison.Ordinal);
         Assert.Equal(new string('r', 4_000), ResultNow("r1"));
     }
+
+    /// <summary>
+    /// A picture taken out on /usage › Context (2026-12-03, the review's #73) forgets the last request's figure, as /rewind does: it counted the
+    /// picture, and the headline would go on showing it.
+    /// </summary>
+    [Fact]
+    public async Task UsagePane_TakingAPictureOut_ForgetsTheLastRequestsFigure()
+    {
+        UsagePane();
+        _clipboardImage = () => SmokeChecks.SolidBmp(4, 4);
+        ReplyWithUsage();
+        var steps = new List<Action<ScriptedInput>>
+        {
+            input =>
+            {
+                foreach (char c in "see ")
+                {
+                    input.Push(Keys.Char(c));
+                }
+
+                input.Push(new ConsoleKeyInfo('v', ConsoleKey.V, false, true, false)).Push(Keys.Enter);   // Alt+V pastes the picture
+            },
+            Line("/usage"),
+        };
+        steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns + 1));   // past History onto Pictures
+        steps.AddRange([Key(Keys.Enter), Key(Keys.Down), Key(Keys.Char(' ')), Key(Keys.Char('y')), Key(Keys.Enter), Key(Keys.Escape), Line("/exit")]);
+        TokenUsage? before = null;
+        steps.Insert(1, input => { before = _session.Usage.LastRequest; Line("/usage")(input); });
+        steps.RemoveAt(2);
+        StepsWhenIdle([.. steps]);
+
+        string output = await RunAsync();
+
+        Assert.NotEqual(TokenUsage.Zero, before);
+        Assert.Contains(UsageText.PicturesLabel, output, StringComparison.Ordinal);
+        Assert.Contains("taken out of the conversation", output, StringComparison.Ordinal);
+        Assert.Equal(TokenUsage.Zero, _session.Usage.LastRequest);
+    }
 }

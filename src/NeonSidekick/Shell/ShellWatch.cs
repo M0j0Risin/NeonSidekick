@@ -54,6 +54,9 @@ public static class ShellWatch
 
         public bool SeenFirst { get; set; }
 
+        /// <summary>The shell's own pid when its launch said so (<see cref="SetShell"/>), so the watch skips that process and judges the rest.</summary>
+        public int? ShellPid { get; set; }
+
         public WatchHit? Hit { get; set; }
 
         public ShellLimitHit? Limit { get; set; }
@@ -129,6 +132,22 @@ public static class ShellWatch
         if (emptied is { } gone)
         {
             ContainerEmptied?.Invoke(gone.Id, gone.Profile);
+        }
+    }
+
+    /// <summary>
+    /// Names <paramref name="pid"/> as <paramref name="job"/>'s shell (2026-12-03, the review's #5), called just before the shell is assigned to
+    /// the job: the watch skips that process by id, instead of taking whichever message comes first as the shell's (a grandchild's message can
+    /// arrive first). A job never joined is a no-op.
+    /// </summary>
+    internal static void SetShell(nint job, int pid)
+    {
+        lock (s_table)
+        {
+            if (s_keys.TryGetValue(job, out long key) && s_entries.TryGetValue(key, out var entry))
+            {
+                entry.ShellPid = pid;
+            }
         }
     }
 
@@ -255,7 +274,7 @@ public static class ShellWatch
 
     private static void OnZero(Entry entry)
     {
-        if (ContainerOf(entry) is not { } container || EmbeddedLlm.ChildJob.HoldsProcesses(entry.Job))
+        if (ContainerOf(entry) is not { } container)
         {
             return;
         }
@@ -263,6 +282,13 @@ public static class ShellWatch
         bool emptied;
         lock (s_table)
         {
+            // 2026-12-03 (the review's #46): the job's own read under the table's lock, behind the entry still being there, as OnNewProcess's
+            // terminate: a close on another thread can't slip a CloseHandle (and a reused handle value) between the lookup and the read.
+            if (!s_entries.ContainsValue(entry) || EmbeddedLlm.ChildJob.HoldsProcesses(entry.Job))
+            {
+                return;
+            }
+
             emptied = !s_entries.Values.Any(other => ContainerOf(other) == container && EmbeddedLlm.ChildJob.HoldsProcesses(other.Job));
         }
 
@@ -277,11 +303,18 @@ public static class ShellWatch
         bool first;
         lock (s_table)
         {
-            first = !entry.SeenFirst;
-            entry.SeenFirst = true;
+            if (entry.ShellPid is { } shell)
+            {
+                first = pid == shell;
+            }
+            else
+            {
+                first = !entry.SeenFirst;
+                entry.SeenFirst = true;
+            }
         }
 
-        // The job's first process is the shell, whose line the police judged; and with the watch off nothing is opened or read.
+        // The shell, whose line the police judged (by its pid when known, else the job's first process); and with the watch off nothing is opened or read.
         if (first || entry.Containment.Watch is not { } police || Processes is not { } processes)
         {
             return;

@@ -59,7 +59,7 @@ public static partial class ShellText
     /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
     public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
 
-    /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>on</c>, <c>watch</c> (2026-12-02, the user's names: the police row's three values).</summary>
+    /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>patrol</c>, <c>detective</c> (2026-12-02, the user's names: the police row's three values).</summary>
     public static readonly string[] PoliceWords = [PoliceOff, PolicePatrol, PoliceDetective];
 
     // ── Shell police's three values (2026-12-02, the user's ask: Shell police and Shell police watch one row) ──────────────────
@@ -81,11 +81,11 @@ public static partial class ShellText
 
     /// <summary>
     /// The police row's value from its two stored switches (<c>ShellPolice</c>, <c>ShellPoliceWatch</c>, both kept so no profile changes): <c>off</c>
-    /// while the police is off, <c>watch</c> with the watch on where it can run (<paramref name="watchHere"/>), else <c>on</c>. Pure.
+    /// while the police is off, <c>detective</c> with the watch on where it can run (<paramref name="watchHere"/>), else <c>patrol</c>. Pure.
     /// </summary>
     public static string PoliceMode(bool police, bool watch, bool watchHere) => !police ? PoliceOff : watch && watchHere ? PoliceDetective : PolicePatrol;
 
-    /// <summary>The values offered where <paramref name="watchHere"/> says whether the watch can run: <c>watch</c> only there. Pure.</summary>
+    /// <summary>The values offered where <paramref name="watchHere"/> says whether the watch can run: <c>detective</c> only there. Pure.</summary>
     public static IReadOnlyList<string> PoliceModes(bool watchHere) => watchHere ? PoliceWords : [PoliceOff, PolicePatrol];
 
     /// <summary>What each value does, for the picker and the completion. Pinned.</summary>
@@ -97,7 +97,7 @@ public static partial class ShellText
         _ => "",
     };
 
-    /// <summary><c>/shell police watch</c> where the watch can't run (a Mac): what isn't there, and the choices that are. Pinned.</summary>
+    /// <summary><c>/shell police detective</c> where the watch can't run (a Mac): what isn't there, and the choices that are. Pinned.</summary>
     public const string PoliceDetectiveNotHere = "There's no program watch on this system: Shell police takes off or patrol here.";
 
     /// <summary>Completion's note for each of <see cref="SubWords"/>. Pinned.</summary>
@@ -144,7 +144,8 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], policy [off|ask|yolo] or police [on|off], or nothing for the Shell tab.";
+    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], policy [off|ask|yolo] or police ["
+        + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "], or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12)
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
     public const string IsolationUsage = "/shell isolation takes on, off or purge, or nothing for its row.";
@@ -198,6 +199,16 @@ public static partial class ShellText
 
     /// <summary>A Mac's purge: Seatbelt keeps nothing between commands. Pinned.</summary>
     public const string PurgeMacNotice = "A Mac's isolation keeps no container, so there is nothing to remove.";
+
+    /// <summary>
+    /// <c>/shell isolation</c>, on or off where there's no isolation backend (2026-12-03, the review's #13/#81): a notice, the screen's and
+    /// headless's alike. Pinned.
+    /// </summary>
+    public const string IsolationNoBackendNotice = "This system has no shell isolation, so Shell isolation can't be turned on here.";
+
+    /// <summary>Headless <c>/shell police detective</c> where the watch can run: the variable that turns it on (2026-12-03, the review's #14). Pinned.</summary>
+    public static string HeadlessDetectiveError(string variable) =>
+        $"headless can't change the shell's guards; start it with {variable}=on for detective, or use the interactive screen.";
 
     /// <summary>A purge where there's no isolation backend. Pinned.</summary>
     public const string PurgeNoBackendNotice = "This system has no shell isolation, so there is no container to remove.";
@@ -253,6 +264,14 @@ public static partial class ShellText
     /// <summary>The env's heading title. Pinned.</summary>
     public static readonly string EnvTitle = TranscriptHeadings.Title("SHELL ENV");
 
+    /// <summary>The reports' plain headings (the page's, headless's), beside the titles (2026-12-03, the review's #16). Pinned.</summary>
+    public const string DoctorHeading = "Shell doctor";
+    public const string CheckHeading = "Shell check";
+    public const string EnvHeading = "Shell env";
+
+    /// <summary><c>/shell env</c>'s heading word while isolation supplies variables. Pinned.</summary>
+    public const string EnvIsolated = "isolated";
+
     /// <summary>The plain headings' glyph (the page, headless).</summary>
     public const string ReportGlyph = "🐚";
 
@@ -265,8 +284,8 @@ public static partial class ShellText
         isolation ? UI.ScreenPane.IsolationGlyph + " isolation on" + Separator + "network: " + IsolationNetworks.Name(network) : IsolationOffGlyph + " isolation off";
 
     /// <summary>
-    /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). Only the doctor's heading wears it; the upper
-    /// rule marks isolation only while it's on. Two cells, emoji by default (no selector).
+    /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). The toolbar's Isolation item, its row and picker,
+    /// and the doctor's heading wear it (the upper rule's 🫧 went on 2026-12-02). Two cells, emoji by default (no selector).
     /// </summary>
     public const string IsolationOffGlyph = "🦋";
 

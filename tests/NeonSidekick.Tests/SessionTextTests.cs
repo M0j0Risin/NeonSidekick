@@ -258,10 +258,22 @@ public class SessionTextTests
         Assert.Equal("To carry on:", SessionText.CarryOnLabel);
         Assert.Equal("NeonSidekick.exe --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", null, 233));
         Assert.Equal("NeonSidekick.exe --profile architect --session 233", SessionText.CarryOnCommand("NeonSidekick.exe", "architect", 233));
-        Assert.Equal(Path.Combine(".", "Neon2.exe"), SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "tools", "Neon2.exe")));
-        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet")));
-        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet.exe")));
-        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "testhost.exe")));
-        Assert.Equal(app, SessionText.CarryOnExe(null));
+        string tools = Path.Combine(Path.GetTempPath(), "tools");
+        Assert.Equal(Path.Combine(".", "Neon2.exe"), SessionText.CarryOnExe(Path.Combine(tools, "Neon2.exe"), tools));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet"), tools));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "dotnet.exe"), tools));
+        Assert.Equal(app, SessionText.CarryOnExe(Path.Combine(Path.GetTempPath(), "testhost.exe"), tools));
+        Assert.Equal(app, SessionText.CarryOnExe(null, tools));
+    }
+
+    /// <summary>Started from another folder (2026-12-03, the review's #44): the full path, quoted when it holds a space.</summary>
+    [Fact]
+    public void CarryOn_FromAnotherFolder_NamesTheFullPath()
+    {
+        string tools = Path.Combine(Path.GetTempPath(), "tools");
+        string exe = Path.Combine(tools, "Neon2.exe");
+        Assert.Equal(exe, SessionText.CarryOnExe(exe, Path.GetTempPath()));
+        string spaced = Path.Combine(Path.GetTempPath(), "my tools", "Neon2.exe");
+        Assert.Equal(OperatingSystem.IsWindows() ? "& '" + spaced + "'" : "'" + spaced + "'", SessionText.CarryOnExe(spaced, Path.GetTempPath()));
     }
 }

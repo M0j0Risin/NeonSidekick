@@ -295,18 +295,12 @@ public static class NetworkText
     /// <summary>A redirect not followed past the hop cap.</summary>
     public static string HttpTooManyHops(int max) => "stopped after " + max.ToString(CultureInfo.InvariantCulture) + " requests; the redirects go on";
 
+    /// <summary>A TLS certificate whose alternative names would not read.</summary>
+    public const string NamesUnreadable = "  names: the certificate's alternative names could not be read (malformed)";
+
     /// <summary>A redirect not followed: <c>follow</c> was off, or <c>/net http</c>'s <c>nofollow</c> (2026-11-17, #216: neutral for both callers).</summary>
     public const string HttpNotFollowed = "redirect not followed, as asked";
 
-    // ── Certificate stores ──────────────────────────────────────────────────
-
-    /// <summary>A store a Mac does not keep. Pinned.</summary>
-    public const string StoreNotKeptHere = "Error: that certificate store is not kept here.";
-
-    public static string StoreUnreadable(string store, string location, string detail) => $"Error: the {location} {store} store could not be read: {Short(detail)}";
-
-    /// <summary>A certificate whose alternative names would not read.</summary>
-    public const string NamesUnreadable = "  names: the certificate's alternative names could not be read (malformed)";
 
     // ── /net ────────────────────────────────────────────────────────────────
 

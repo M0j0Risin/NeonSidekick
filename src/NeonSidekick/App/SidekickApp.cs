@@ -1026,14 +1026,6 @@ public sealed partial class SidekickApp
     /// spill logs listed there. Its end, in order: the pictures deleted under <c>delete</c> (<c>ask</c> keeps them: nobody to ask), the spill logs, the
     /// checkpoints removed with their saved files, then the crash entry's hide latched, the stretch left and the log's hide let go.
     /// </summary>
-    /// <summary>Runs an action at dispose, once (2026-11-30): headless's container-notice unsubscribe and its no-op preparing handle.</summary>
-    private sealed class Disposer(Action action) : IDisposable
-    {
-        private Action? _action = action;
-
-        public void Dispose() => Interlocked.Exchange(ref _action, null)?.Invoke();
-    }
-
     private sealed class PrivateRunScope : IDisposable
     {
         private readonly Files.ICheckpointStore? _checkpoints;
@@ -1471,7 +1463,7 @@ public sealed partial class SidekickApp
                 EventLog = eventLogTools,
                 EventLogEnabled = ChatScreen.EventLogOffered(effective, eventLog, macLog),
                 EventLogRemote = ChatScreen.EventLogRemote(eventLog),
-                Network = ChatScreen.NetworkToolsFor(networkTools, effective, _pinger),
+                Network = ChatScreen.NetworkToolsFor(networkTools, _pinger),
                 NetworkEnabled = ChatScreen.NetworkOffered(effective),
                 Services = ChatScreen.ServiceToolsFor(serviceTools, effective, pane: false, services.Catalog()),
                 ServicesEnabled = ChatScreen.ServicesOffered(effective, services),
@@ -2313,7 +2305,7 @@ public sealed partial class SidekickApp
                 // and the setting forms name the variable to start with instead. Ahead of the server check: none needs the LLM.
                 if (LineParse(text) is (SlashCommand.Shell, var shellArgs))
                 {
-                    var shellInputs = new ShellReportInputs(EffectiveSettings, Shell.ShellHost.Here, files, interpreters, runner, _shellContainer, _settings.ProfileDirectory, gate);
+                    var shellInputs = new ShellReportInputs(EffectiveSettings, Shell.ShellHost.Here, files, interpreters, runner, _shellContainer, _settings.ProfileDirectory, gate) { Preparing = HeadlessPreparing };
                     foreach (string shellLine in await HeadlessShellLinesAsync(shellArgs, shellInputs, cancellationToken).ConfigureAwait(false))
                     {
                         await HeadlessNoticeLineAsync(shellLine).ConfigureAwait(false);
@@ -3510,11 +3502,14 @@ public sealed partial class SidekickApp
             : HeadlessLineAsync("[error] " + Bench.BenchText.DeleteFailed(error))).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing or a run with a <c>[notice]</c>
-    /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
-    /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
-    /// </summary>
+    /// <summary>Runs an action at dispose, once (2026-11-30): headless's container-notice unsubscribe and its no-op preparing handle.</summary>
+    private sealed class Disposer(Action action) : IDisposable
+    {
+        private Action? _action = action;
+
+        public void Dispose() => Interlocked.Exchange(ref _action, null)?.Invoke();
+    }
+
     /// <summary>
     /// Headless's <c>/shell</c> lines (2026-12-01, the plan's headless pass): <c>doctor</c>, <c>check</c> and <c>env</c> as their plain report lines
     /// (<c>[notice]</c>, a warning line <c>[warning]</c>; blank lines left out); a usage, a bare form or a landing, the purge and the setting forms as
@@ -3528,6 +3523,13 @@ public sealed partial class SidekickApp
         {
             case Shell.ShellVerb.Usage:
                 return ["[error] " + parsed.Value];
+            // A system with no backend, or a Mac's purge, says so as a notice (2026-12-03, the review's #81), as the screen does.
+            case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
+                return ["[notice] " + Shell.ShellText.IsolationNoBackendNotice];
+            case Shell.ShellVerb.Purge when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
+                return ["[notice] " + Shell.ShellText.PurgeNoBackendNotice];
+            case Shell.ShellVerb.Purge when !inputs.Host.Windows:
+                return ["[notice] " + Shell.ShellText.PurgeMacNotice];
             case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand:
                 return ["[error] " + Shell.ShellText.HeadlessPaneError];
             case Shell.ShellVerb.Purge:
@@ -3536,6 +3538,11 @@ public sealed partial class SidekickApp
                 return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellIsolationVariable)];
             case Shell.ShellVerb.PolicySet:
                 return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.CommandPolicyVariable)];
+            // detective is the watch's variable (2026-12-03, the review's #14), and isn't there on a system without the watch.
+            case Shell.ShellVerb.PoliceSet when parsed.Value == Shell.ShellText.PoliceDetective:
+                return ["[error] " + (inputs.Host.Backends.HasFlag(Shell.ShellBackends.Watch)
+                    ? Shell.ShellText.HeadlessDetectiveError(Settings.EnvironmentOverrides.ShellWatchVariable)
+                    : Shell.ShellText.PoliceDetectiveNotHere)];
             case Shell.ShellVerb.PoliceSet:
                 return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellPoliceVariable)];
             case Shell.ShellVerb.Doctor:
@@ -3559,6 +3566,11 @@ public sealed partial class SidekickApp
         return lines;
     }
 
+    /// <summary>
+    /// <c>/bench</c> headless (2026-09-28): the screen's words — the listing or a run with a <c>[notice]</c>
+    /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
+    /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
+    /// </summary>
     private async Task HeadlessBenchAsync(LlmSession session, string args, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
         var history = new Bench.BenchHistory(_settings.ProfileDirectory);
@@ -3859,7 +3871,8 @@ public sealed partial class SidekickApp
         {
             var level = Claude.ClaudePermission.Resolve(effective);
             var request = new Claude.ClaudeRequest(sent, id, resume, root, level, effective.ClaudeCodeExecutable,
-                string.IsNullOrWhiteSpace(effective.ClaudeCodeModel) ? null : effective.ClaudeCodeModel.Trim(), Claude.ClaudeEffort.Resolve(effective.ClaudeCodeEffort), HeadlessPrivate);
+                string.IsNullOrWhiteSpace(effective.ClaudeCodeModel) ? null : effective.ClaudeCodeModel.Trim(), Claude.ClaudeEffort.Resolve(effective.ClaudeCodeEffort), HeadlessPrivate,
+                Isolated: Shell.ShellContainment.InForce(effective));
             var reply = new StringBuilder();
             Claude.ClaudeEvent.Result? result = null;
             bool prefixed = false;

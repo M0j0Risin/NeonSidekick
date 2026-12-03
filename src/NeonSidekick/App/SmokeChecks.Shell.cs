@@ -211,7 +211,7 @@ public static partial class SmokeChecks
             Directory.CreateDirectory(home);
             string secret = Path.Combine(home, "secret.txt");
             File.WriteAllText(secret, "x");
-            var want = new ShellIsolationWant(IsolationNetwork.None, root, [], null, home, user, null, DockerSockets: ["/var/run/docker.sock"]);
+            var want = new ShellIsolationWant(IsolationNetwork.None, root, [], null, home, user, null, DeniedSockets: ["/var/run/docker.sock"]);
             var containment = new ShellContainment { Isolation = want, Backend = ShellBackend.Seatbelt };
             string script = "echo ok > inside.txt && ! cat '" + secret + "' 2>/dev/null && ! (echo x > '" + outside + "') 2>/dev/null";
             var launch = new ProcessLaunch("/bin/sh", ["-c", script], null, root, "smoke seatbelt", ShellKinds.Category, Containment: containment);

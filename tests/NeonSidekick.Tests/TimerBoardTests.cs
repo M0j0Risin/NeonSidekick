@@ -334,4 +334,17 @@ public class TimerBoardTests : IDisposable
     {
         Assert.Equal(", with a prompt", TimerBoard.WithPromptLog);
     }
+
+    /// <summary>A private stretch's prompt already queued as an alert is dropped too (2026-12-03, the review's #62): it rings as a plain timer.</summary>
+    [Fact]
+    public void DropPrompts_TakesAQueuedAlertsPromptToo()
+    {
+        _board.Start("rang", TimeSpan.FromMinutes(1), new TimerPrompt("x", "neon", "s1"));
+        _time.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal(1, _board.DropPrompts("s1"));
+        Assert.True(_board.TryTakeAlert(out var alert));
+        Assert.Equal("rang", alert.Name);
+        Assert.Null(alert.Prompt);
+    }
 }

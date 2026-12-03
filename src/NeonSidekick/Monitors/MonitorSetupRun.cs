@@ -109,10 +109,11 @@ public static class MonitorSetupRun
     /// A plan run (<c>use</c>, <c>back</c>, <c>undo</c>, the profile setup at a load): nothing to do says so; a plan that leaves no screen asks
     /// <paramref name="confirm"/> first (null asks nothing: headless, <c>back</c>), and a no is <see cref="MonitorText.SetupNotApplied"/>; with
     /// <paramref name="recordUndo"/> the monitors as <paramref name="state"/> has them become the undo record. One line, an error line only when
-    /// every step was refused.
+    /// every step was refused. <paramref name="undoUsed"/> (<see cref="PlanFor"/>'s record for an <c>undo</c>) is taken just before the steps run
+    /// (2026-12-03, the review's #3), so a no keeps it for another try.
     /// </summary>
     public static async Task<(string Line, bool Failed, bool Ran)> RunAsync(MonitorActions actions, string name, MonitorSetupPlan plan, MonitorState state, MonitorWords words,
-        bool recordUndo, bool back, Func<string, CancellationToken, Task<bool>>? confirm, CancellationToken cancellationToken)
+        bool recordUndo, bool back, Func<string, CancellationToken, Task<bool>>? confirm, CancellationToken cancellationToken, MonitorSetup? undoUsed = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(plan);
@@ -128,6 +129,12 @@ public static class MonitorSetupRun
             return (MonitorText.SetupNotApplied(name), false, false);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        if (undoUsed is not null && !actions.TakeUndo(undoUsed))
+        {
+            return (MonitorText.NothingToUndo, true, false);   // another setup ran since the plan: its own record stands
+        }
+
         var undo = recordUndo ? MonitorSetups.Capture(state, words, MonitorText.UndoName).Setup : null;
         var outcomes = await actions.ApplySetupAsync(plan, words, undo, cancellationToken).ConfigureAwait(false);
         var said = outcomes.Where(o => o.Kind != MonitorOutcomeKind.Unchanged).Select(o => o.Text).ToList();
@@ -135,8 +142,11 @@ public static class MonitorSetupRun
         return (line, outcomes.Count > 0 && outcomes.All(o => o.Failed), true);
     }
 
-    /// <summary>The plan and its name for a <c>use</c>, <c>back</c> or <c>undo</c> line over <paramref name="state"/>, or the refusal; <c>undo</c> takes the record.</summary>
-    public static (string Name, MonitorSetupPlan? Plan, bool Back, string? Error) PlanFor(MonitorArgs line, AppSettingsData effective, MonitorActions actions, MonitorState state, MonitorWords words)
+    /// <summary>
+    /// The plan and its name for a <c>use</c>, <c>back</c> or <c>undo</c> line over <paramref name="state"/>, or the refusal; <c>undo</c> reads the
+    /// record without taking it (2026-12-03, the review's #3) and returns it as <c>Undo</c>, for <see cref="RunAsync"/> to take as it applies.
+    /// </summary>
+    public static (string Name, MonitorSetupPlan? Plan, bool Back, string? Error, MonitorSetup? Undo) PlanFor(MonitorArgs line, AppSettingsData effective, MonitorActions actions, MonitorState state, MonitorWords words)
     {
         ArgumentNullException.ThrowIfNull(line);
         ArgumentNullException.ThrowIfNull(effective);
@@ -144,19 +154,19 @@ public static class MonitorSetupRun
         switch (line.Verb)
         {
             case MonitorVerb.Back:
-                return (MonitorCommand.BackWord, MonitorSetups.Back(state, words), true, null);
+                return (MonitorCommand.BackWord, MonitorSetups.Back(state, words), true, null, null);
             case MonitorVerb.Undo:
-                return actions.TakeUndo() is { } undo ? (MonitorText.UndoName, MonitorSetups.Steps(undo, state, words), false, null) : ("", null, false, MonitorText.NothingToUndo);
+                return actions.UndoRecord is { } undo ? (MonitorText.UndoName, MonitorSetups.Steps(undo, state, words), false, null, undo) : ("", null, false, MonitorText.NothingToUndo, null);
             default:
                 string typed = line.Setup ?? "";
                 if (string.Equals(typed, MonitorCommand.NoneWord, StringComparison.OrdinalIgnoreCase))
                 {
-                    return ("", null, false, MonitorText.UseNoneRefused);
+                    return ("", null, false, MonitorText.UseNoneRefused, null);
                 }
 
                 return MonitorSetups.Find(effective.MonitorSetups, typed) is { } setup
-                    ? (setup.Name, MonitorSetups.Steps(setup, state, words), false, null)
-                    : ("", null, false, NoSuch(typed, effective));
+                    ? (setup.Name, MonitorSetups.Steps(setup, state, words), false, null, null)
+                    : ("", null, false, NoSuch(typed, effective), null);
         }
     }
 }

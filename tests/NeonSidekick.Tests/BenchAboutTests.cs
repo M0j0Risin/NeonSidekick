@@ -46,7 +46,8 @@ public class BenchAboutTests
     [Fact]
     public void TheSection_IsLast_EveryTestClosed_ItsStopsStandForNoRun()
     {
-        var lines = UsageText.BenchLines([], null, 120).ToList();
+        Assert.DoesNotContain(UsageText.BenchLines([], null, 120), line => line.Contains(UsageText.BenchAboutHeading, StringComparison.Ordinal));   // no pane: left out (2026-12-03, the review's #67)
+        var lines = UsageText.BenchLines([], null, 120, about: true).ToList();
         int heading = lines.FindIndex(line => line.Contains(UsageText.BenchAboutHeading, StringComparison.Ordinal));
         Assert.True(heading > 0);
         Assert.All(BenchCatalog.All, test =>
@@ -67,7 +68,7 @@ public class BenchAboutTests
     [Fact]
     public void AnOpenTest_ShowsItsExplanation_UnderItsRow()
     {
-        var lines = UsageText.BenchLines([], null, 120).ToList();
+        var lines = UsageText.BenchLines([], null, 120, about: true).ToList();
         var layout = UsageText.BenchLayout([], null, 120, _ => 1, openTests: new HashSet<string> { "mind" });
         string text = Spectre.Console.Markup.Remove(string.Join("\n", ScreenText(layout.Content)));
 

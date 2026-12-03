@@ -935,7 +935,9 @@ public sealed class WorkingDirectory
     // per predicate and path. Dropped at each turn's end (ForgetMentionIndex). One lock: the screen's keys and the Web UI's dropdown both ask.
     private readonly Lock _mentionGate = new();
     private readonly Dictionary<string, MentionWalk> _mentionWalks = new(PathComparer);
-    private readonly Dictionary<(Func<string, bool> Probe, string Path), bool> _mentionProbes = [];
+    // Each answer with its time (2026-12-03, the review's #11): a file a probe couldn't read then (locked, mid-write) is asked again once
+    // MentionIndexLife passes, as a walk is; stale answers are swept as a walk is kept.
+    private readonly Dictionary<(Func<string, bool> Probe, string Path), (bool Passes, long Stamp)> _mentionProbes = [];
     private readonly HashSet<string> _mentionBuilding = new(PathComparer);
 
     // The files the model's own file tools read or wrote this session, each with the size and write time it had then (2026-10-10,
@@ -1932,7 +1934,7 @@ public sealed class WorkingDirectory
                 bool passes = files(path);
                 lock (_mentionGate)
                 {
-                    _mentionProbes[(files, path)] = passes;
+                    _mentionProbes[(files, path)] = (passes, _time.GetTimestamp());
                 }
 
                 if (passes)
@@ -1998,6 +2000,10 @@ public sealed class WorkingDirectory
         lock (_mentionGate)
         {
             _mentionWalks[full] = walked;
+            foreach (var stale in _mentionProbes.Where(pair => _time.GetElapsedTime(pair.Value.Stamp) >= MentionIndexLife).Select(pair => pair.Key).ToList())
+            {
+                _mentionProbes.Remove(stale);
+            }
         }
     }
 
@@ -2062,12 +2068,12 @@ public sealed class WorkingDirectory
         return new MentionWalk(entries, truncated, root, stamp);
     }
 
-    /// <summary>A probe's kept answer for <paramref name="path"/>, or null when it hasn't been asked since the index was dropped.</summary>
+    /// <summary>A probe's kept answer for <paramref name="path"/>, or null when it hasn't been asked since the index was dropped or its answer is older than <see cref="MentionIndexLife"/>.</summary>
     private bool? MentionProbeKnown(Func<string, bool> probe, string path)
     {
         lock (_mentionGate)
         {
-            return _mentionProbes.TryGetValue((probe, path), out bool known) ? known : null;
+            return _mentionProbes.TryGetValue((probe, path), out var known) && _time.GetElapsedTime(known.Stamp) < MentionIndexLife ? known.Passes : null;
         }
     }
 

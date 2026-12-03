@@ -237,7 +237,7 @@ internal sealed partial class ChatScreen
     /// that way, not by <paramref name="cancellationToken"/>. ⟳'s double-click (<paramref name="ended"/>, 2026-11-23) ends the wait too, and
     /// answers false: the loop says its own ended notice.
     /// </summary>
-    private async Task<bool> LoopWaitAsync(TimeSpan wait, CancellationToken ended, CancellationToken cancellationToken)
+    private async Task<bool> LoopWaitAsync(TimeSpan wait, PassEnd? ended, CancellationToken cancellationToken)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();

@@ -709,8 +709,8 @@ public static class WebUiText
     /// <summary>The history tab with nothing in it.</summary>
     public const string HistoryNone = "No messages in the history yet.";
 
-    /// <summary>The bar's ⇪ on the prompts and memory tabs.</summary>
-    public const string SaveDraft = "⇪ save draft";
+    /// <summary>The bar's ⇪ on the prompts and memory tabs: the PC's Prompts pane's own words (2026-12-03, the review's #78), one name for one action.</summary>
+    public const string SaveDraft = Prompts.SavedPromptText.FromDraftButton;
 
     /// <summary>⇪ with an empty draft, and a memory save of nothing.</summary>
     public const string DraftEmpty = "The draft is empty: type the text to save first.";

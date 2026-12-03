@@ -97,13 +97,14 @@ internal sealed partial class ChatScreen
     /// </summary>
     private IReadOnlyList<string> CarryOnLines()
     {
-        if (_sessionId is not { } id || _private.IsPrivate || Profiles.IsTemporary(_settings.ProfileName))
+        // Not while Session logging is off (2026-12-03, the review's #107): the row it names stops changing, and may be gone.
+        if (_sessionId is not { } id || _private.IsPrivate || Profiles.IsTemporary(_settings.ProfileName) || !SavesSession(_effective()))
         {
             return [];
         }
 
         string? profile = string.Equals(_settings.ProfileName, BareLaunchProfile, StringComparison.OrdinalIgnoreCase) ? null : _settings.ProfileName;
-        string command = SessionText.CarryOnCommand(SessionText.CarryOnExe(Environment.ProcessPath), profile, id);
+        string command = SessionText.CarryOnCommand(SessionText.CarryOnExe(Environment.ProcessPath, Environment.CurrentDirectory), profile, id);
         DiagnosticLog.Info(AppCategory, SessionText.CarryOnLabel + " " + command);
         return [SessionText.CarryOnLabel, command];
     }

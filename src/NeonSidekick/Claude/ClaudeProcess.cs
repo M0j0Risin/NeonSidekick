@@ -206,7 +206,7 @@ public sealed class ClaudeProcess : IClaudeCli
                 DiagnosticLog.Info(ClaudeText.Category, ClaudeText.KilledLog);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)   // a tree kill's gathered failures too (2026-12-03, the review's #90)
         {
             // Gone between the test and the kill.
         }

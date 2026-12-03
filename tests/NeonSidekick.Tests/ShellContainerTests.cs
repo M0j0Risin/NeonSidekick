@@ -252,4 +252,174 @@ public sealed class ShellContainerTests : IDisposable
         Assert.Equal(0, ShellContainer.FolderBytes(Path.Combine(_base, "gone")));
         Assert.Equal(0, ShellContainer.FolderBytes(null));
     }
+
+    // ── The review since 8f0a7ddb (2026-12-03) ───────────────────────────────
+
+    private async Task<ShellContainment> PrepareWithAsync(AppSettingsData settings, string? work = null)
+    {
+        var files = new WorkingDirectory(() => work ?? _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+        var containment = ShellContainment.From(settings, null, files, Host);
+        await _container.PrepareAsync(containment, null, CancellationToken.None);
+        await _container.Idle();
+        return containment;
+    }
+
+    /// <summary>#1: a record that is there but can't be read refuses the start, never reads as "none" (which would make a new container).</summary>
+    [Fact]
+    public async Task AnUnreadableRecord_RefusesTheStart_AndMakesNoContainer()
+    {
+        await PrepareAsync();
+        int created = _system.Created.Count;
+        using (new FileStream(ShellContainer.RecordPath(_profile), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var files = new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+            var fresh = new ShellContainer(_system, new ShellContainerOptions { Self = () => (1, 1), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+            try
+            {
+                var refused = await ShellContainer.PrepareOrRefuseAsync(fresh, ShellContainment.From(new AppSettingsData { ShellIsolation = true }, null, files, Host), null, CancellationToken.None);
+                Assert.StartsWith("Error: Shell isolation couldn't read its record", refused, StringComparison.Ordinal);
+                Assert.Equal(created, _system.Created.Count);
+                Assert.Same(ShellIsolationStatus.None, fresh.Status(_profile));   // the status says none, logged, never throws
+            }
+            finally
+            {
+                fresh.Dispose();
+            }
+        }
+    }
+
+    /// <summary>#91/#93: null lists and blank entries in a hand-edited record read as empty.</summary>
+    [Fact]
+    public void ARecordWithNullsAndBlanks_ReadsAsEmpty()
+    {
+        File.WriteAllText(ShellContainer.RecordPath(_profile), "{\"ContainerId\":\"abc\",\"Grants\":[{\"Folder\":\"\"},null],\"Holders\":[{\"Pid\":1,\"Folders\":null}]}");
+
+        var record = ShellContainer.Read(_profile);
+
+        Assert.Empty(record.Grants);
+        Assert.Empty(Assert.Single(record.Holders).Folders);
+    }
+
+    /// <summary>#39: a forget that fails on the record refuses the purge as a clause, never reads as done.</summary>
+    [Fact]
+    public async Task APurgeWhoseRecordCantBeRead_Refuses()
+    {
+        await PrepareAsync();
+        using (new FileStream(ShellContainer.RecordPath(_profile), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var result = _container.Purge(_profile);
+            Assert.False(result.Removed);
+            Assert.StartsWith("the isolation record couldn't be read or written: ", result.Refusal, StringComparison.Ordinal);
+        }
+
+        Assert.Empty(_system.Deleted);
+    }
+
+    /// <summary>#40: a read folder that isn't there is skipped with one notice; the working folder is still granted.</summary>
+    [Fact]
+    public async Task AMissingReadFolder_IsSkippedWithANotice()
+    {
+        string gone = Path.Combine(_base, "tools");
+        _system.MissingFolders.Add(gone);
+        var notices = new List<string>();
+        _container.Notice += notices.Add;
+
+        var containment = await PrepareWithAsync(new AppSettingsData { ShellIsolation = true, ShellIsolationReadFolders = [gone] });
+
+        Assert.NotNull(containment.Prepared);
+        Assert.Equal([ShellText.IsolationReadFolderMissing(gone)], notices);
+        var grant = Assert.Single(_container.Status(_profile).Grants);
+        Assert.Equal(_work, grant.Folder, ignoreCase: true);
+    }
+
+    /// <summary>#41: a relative or blank read folder is dropped before anything judges or grants it.</summary>
+    [Fact]
+    public void RelativeAndBlankReadFolders_AreDropped()
+    {
+        var files = new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+        string tools = Path.Combine(_base, "tools");
+        var want = ShellContainment.From(new AppSettingsData { ShellIsolation = true, ShellIsolationReadFolders = ["", "relative" + Path.DirectorySeparatorChar + "bin", tools, _user] }, null, files, Host).Isolation!;
+
+        Assert.Equal([tools], want.ReadFolders);   // the user folder itself is refused too
+    }
+
+    /// <summary>#42: a read folder inside the working folder isn't granted on its own; the working folder's modify entry covers it.</summary>
+    [Fact]
+    public async Task AReadFolderInsideTheWorkingFolder_IsNotGranted()
+    {
+        string inside = Path.Combine(_work, "bin");
+        Directory.CreateDirectory(inside);
+
+        await PrepareWithAsync(new AppSettingsData { ShellIsolation = true, ShellIsolationReadFolders = [inside] });
+
+        Assert.DoesNotContain(_system.Grants, g => string.Equals(g.Folder, inside, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>#42: revoking a folder that holds the working folder strips the working folder's entry too, so the reconcile grants it again.</summary>
+    [Fact]
+    public async Task RevokingAFolderAboveTheWorkingFolder_GrantsTheWorkingFolderAgain()
+    {
+        string outer = Path.Combine(_base, "outer");
+        string work = Path.Combine(outer, "repo");
+        Directory.CreateDirectory(work);
+        await PrepareWithAsync(new AppSettingsData { ShellIsolation = true, ShellIsolationReadFolders = [outer] }, work);
+        int workGrants = _system.Grants.Count(g => string.Equals(g.Folder, work, StringComparison.OrdinalIgnoreCase));
+
+        await _container.Loaded(_profile, Want(work));   // the read folder taken off the list
+        await _container.Idle();
+
+        Assert.Contains(_system.Revokes, r => string.Equals(r.Folder, outer, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(workGrants + 1, _system.Grants.Count(g => string.Equals(g.Folder, work, StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains(_container.Status(_profile).Grants, g => string.Equals(g.Folder, work, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>#43: while another live copy holds the profile, an entry no one wants stays pending rather than coming out under its jobs.</summary>
+    [Fact]
+    public async Task AnotherLiveCopy_KeepsAnUnwantedEntryPending()
+    {
+        await PrepareAsync();
+        var other = new ShellContainer(_system, new ShellContainerOptions { Self = () => (2, 2), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        try
+        {
+            _alive.Add(2);
+            string elsewhere = Path.Combine(_base, "elsewhere");
+            Directory.CreateDirectory(elsewhere);
+            var files = new WorkingDirectory(() => elsewhere, TimeProvider.System) { ProfileDirectory = () => _profile };
+            await other.PrepareAsync(ShellContainment.From(new AppSettingsData { ShellIsolation = true }, null, files, Host), null, CancellationToken.None);
+
+            await _container.Loaded(_profile, null);   // this copy wants nothing now
+            await _container.Idle();
+
+            Assert.DoesNotContain(_system.Revokes, r => string.Equals(r.Folder, _work, StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(_container.Status(_profile).Grants, g => string.Equals(g.Folder, _work, StringComparison.OrdinalIgnoreCase) && g.Pending);
+        }
+        finally
+        {
+            other.Dispose();
+        }
+    }
+
+    /// <summary>#15: the status finds the container, never makes one: after the container is gone behind the record, none is made.</summary>
+    [Fact]
+    public async Task Status_FindsTheContainer_NeverMakesOne()
+    {
+        string name = (await PrepareAsync()).Prepared!.ContainerName;
+        var fresh = new ShellContainer(_system, new ShellContainerOptions { Self = () => (1, 1), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        try
+        {
+            _system.Delete(name);   // gone behind the record's back
+            int created = _system.Created.Count;
+
+            var status = fresh.Status(_profile);
+
+            Assert.Equal(name, status.ContainerName);
+            Assert.Null(status.ContainerFolder);
+            Assert.Equal(created, _system.Created.Count);
+            Assert.Contains(name, _system.Found);
+        }
+        finally
+        {
+            fresh.Dispose();
+        }
+    }
 }

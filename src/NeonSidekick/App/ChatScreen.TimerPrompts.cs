@@ -23,6 +23,20 @@ internal sealed partial class ChatScreen
     /// </summary>
     private readonly ConcurrentQueue<TimerAlert> _heldTimerPrompts = new();
 
+    /// <summary>Held around every enqueue, drain and rotation of <see cref="_heldTimerPrompts"/> (2026-12-03, the review's #53): a prompt added mid-rotation never escapes a drop or move.</summary>
+    private readonly Lock _heldGate = new();
+
+    /// <summary>
+    /// Whether <paramref name="alert"/>'s prompt would be sent (2026-12-03, the review's #62), <see cref="DeliverTimerPrompt"/>'s two guards read
+    /// ahead: same profile, and no private stretch or the current one. The ring line names the prompt only then: a private one is never printed later.
+    /// </summary>
+    private bool PromptWillSend(TimerAlert alert) =>
+        alert.Prompt is { } prompt && Profiles.NameEquals(prompt.Profile, _settings.ProfileName)
+        && (prompt.PrivateStretch.Length == 0 || prompt.PrivateStretch == _private.StretchId);
+
+    /// <summary>The ring's line: the prompt's "sending" only when <see cref="PromptWillSend"/>, else the plain done line.</summary>
+    private string TimerAlertLine(TimerAlert alert) => TimerText.AlertLine(PromptWillSend(alert) ? alert : alert with { Prompt = null });
+
     /// <summary>A run a timer's prompt may wait for: a Ralph loop, a gap review, a code audit or a <c>/loop</c> (a looped command included).</summary>
     private bool TimerRunActive => _ralph is not null || _plan.Reviewing || _audit.Running is not null || _loopEnd is not null;
 
@@ -81,7 +95,11 @@ internal sealed partial class ChatScreen
         {
             if (TimerLoopPriority.Resolve(_effective()) == TimerLoop.LoopWait)
             {
-                _heldTimerPrompts.Enqueue(alert);
+                lock (_heldGate)
+                {
+                    _heldTimerPrompts.Enqueue(alert);
+                }
+
                 return;
             }
 
@@ -103,8 +121,17 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        while (_heldTimerPrompts.TryDequeue(out var held))
+        while (true)
         {
+            TimerAlert held;
+            lock (_heldGate)
+            {
+                if (!_heldTimerPrompts.TryDequeue(out held))
+                {
+                    return;
+                }
+            }
+
             DeliverTimerPrompt(held, midReply: false);
         }
     }
@@ -155,16 +182,19 @@ internal sealed partial class ChatScreen
         }
 
         int dropped = _timers.DropPrompts(stretch);
-        int held = _heldTimerPrompts.Count;
-        for (int i = 0; i < held && _heldTimerPrompts.TryDequeue(out var alert); i++)
+        lock (_heldGate)
         {
-            if (alert.Prompt?.PrivateStretch == stretch)
+            int held = _heldTimerPrompts.Count;
+            for (int i = 0; i < held && _heldTimerPrompts.TryDequeue(out var alert); i++)
             {
-                dropped++;
-                continue;
-            }
+                if (alert.Prompt?.PrivateStretch == stretch)
+                {
+                    dropped++;
+                    continue;
+                }
 
-            _heldTimerPrompts.Enqueue(alert);
+                _heldTimerPrompts.Enqueue(alert);
+            }
         }
 
         return dropped;
@@ -182,16 +212,19 @@ internal sealed partial class ChatScreen
         }
 
         int moved = _timers.MovePrompts(from, to);
-        int held = _heldTimerPrompts.Count;
-        for (int i = 0; i < held && _heldTimerPrompts.TryDequeue(out var alert); i++)
+        lock (_heldGate)
         {
-            if (alert.Prompt is { } prompt && prompt.PrivateStretch == from)
+            int held = _heldTimerPrompts.Count;
+            for (int i = 0; i < held && _heldTimerPrompts.TryDequeue(out var alert); i++)
             {
-                alert = alert with { Prompt = prompt with { PrivateStretch = to } };
-                moved++;
-            }
+                if (alert.Prompt is { } prompt && prompt.PrivateStretch == from)
+                {
+                    alert = alert with { Prompt = prompt with { PrivateStretch = to } };
+                    moved++;
+                }
 
-            _heldTimerPrompts.Enqueue(alert);
+                _heldTimerPrompts.Enqueue(alert);
+            }
         }
 
         return moved;

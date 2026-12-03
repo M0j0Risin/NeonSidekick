@@ -1785,7 +1785,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
                 process.Kill(entireProcessTree: true);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)   // a tree kill's gathered failures too (2026-12-03, the review's #90)
         {
             // Already gone, or not ours to kill: the wait is over either way.
         }

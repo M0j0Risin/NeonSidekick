@@ -123,7 +123,7 @@ public static class ShellCheck
         string tail = facts.ShellGiven is { Length: > 0 } shell ? "  --shell " + shell : "";
         return new ShellReport(
             TranscriptHeadings.At(ShellText.CheckTitle, facts.Line, outcome, tail, keepRight: true),
-            ShellText.PlainHeading("Shell check", facts.Line + tail, outcome),
+            ShellText.PlainHeading(ShellText.CheckHeading, facts.Line + tail, outcome),
             lines);
     }
 

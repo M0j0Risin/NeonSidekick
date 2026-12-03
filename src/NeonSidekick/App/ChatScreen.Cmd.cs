@@ -91,7 +91,7 @@ internal sealed partial class ChatScreen
             // prepared before the start under this line's Esc, its first grant shown as the spinner's label.
             var containment = ShellContainment.From(effective, request, _files);
             string? refused = containment.Backend == ShellBackend.AppContainer
-                ? await _transcript.WithSpinnerAsync(ShellText.IsolationPreparing(_files.Root), () => ShellContainer.PrepareOrRefuseAsync(_shellContainer, containment, null, cmdCts.Token)).ConfigureAwait(false)
+                ? await _transcript.WithSpinnerAsync(ShellText.IsolationPreparing(_files.Root), () => ShellContainer.PrepareOrRefuseAsync(_shellContainer, containment, ShellNoticeOnlyFor, cmdCts.Token)).ConfigureAwait(false)
                 : null;
             if (refused is not null)
             {

@@ -353,4 +353,31 @@ public sealed class MonitorSetupsTests
         Assert.Empty(_fake.Changes);
         Assert.Null(_actions.TakeUndo());   // nothing ran, nothing to undo
     }
+
+    /// <summary>
+    /// <c>undo</c>'s plan reads the record without taking it (2026-12-03, the review's #3): a stop before the steps keeps it for another try, and the
+    /// run takes it as it applies.
+    /// </summary>
+    [Fact]
+    public async Task Undo_ThePlanKeepsTheRecord_UntilTheRunApplies()
+    {
+        var (state, words) = await ReadAsync();
+        var away = Setup("away", null, (XgKey, "XG27UQDMS", "12"));
+        await MonitorSetupRun.RunAsync(_actions, "away", MonitorSetups.Steps(away, state, words), state, words, recordUndo: true, back: false, null, CancellationToken.None);
+        var record = _actions.UndoRecord;
+        Assert.NotNull(record);
+
+        (state, words) = await ReadAsync();
+        var (name, plan, _, error, undo) = MonitorSetupRun.PlanFor(new MonitorArgs(MonitorVerb.Undo), new Settings.AppSettingsData(), _actions, state, words);
+        Assert.Null(error);
+        Assert.Same(record, undo);
+        Assert.Same(record, _actions.UndoRecord);   // planned, not taken
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            MonitorSetupRun.RunAsync(_actions, name, plan!, state, words, recordUndo: false, back: false, null, new CancellationToken(true), undo));
+        Assert.Same(record, _actions.UndoRecord);   // a stop keeps it
+
+        await MonitorSetupRun.RunAsync(_actions, name, plan!, state, words, recordUndo: false, back: false, null, CancellationToken.None, undo);
+        Assert.Null(_actions.UndoRecord);   // applied: taken
+    }
 }

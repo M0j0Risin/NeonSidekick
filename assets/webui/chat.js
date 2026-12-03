@@ -2217,7 +2217,7 @@ function paintTabs() {
   }
 }
 
-// The bar's action: ⇪ save draft on the prompts and memory tabs, a two-tap clear all on the history's, none on the queue's.
+// The bar's action: ⇪ from draft (the PC pane's words) on the prompts and memory tabs, a two-tap clear all on the history's, none on the queue's.
 function paintAction() {
   Neon.disarm();
   const fresh = promptsActionNow.cloneNode(false);   // its listeners gone with the old one
@@ -2231,7 +2231,7 @@ function paintAction() {
       actionLabel(fresh, on ? (words.clearAllArmed || 'Clear all?') : (words.clearAll || '🗑️ clear all'));
     }, clearHistoryNow);
   } else {
-    actionLabel(fresh, words.saveDraft || '⇪ save draft');
+    actionLabel(fresh, words.saveDraft || '⇪ from draft');
     fresh.addEventListener('click', saveDraftToSheet);
   }
 }

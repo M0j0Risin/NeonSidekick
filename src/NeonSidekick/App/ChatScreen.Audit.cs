@@ -530,7 +530,7 @@ internal sealed partial class ChatScreen
                 // wait, under the turn's keys, so Esc or the page's Stop ends the review here as mid-reply; a line typed meanwhile goes first.
                 _retryPass = false;
                 // 🔎's double-click on the lower rule (2026-11-23) ends the wait at once, read as the message's stop, never as Esc.
-                var ended = _audit.Running is { Pending: false } && _auditEnd is { } auditEnd ? auditEnd.Token : CancellationToken.None;
+                var ended = _audit.Running is { Pending: false } ? _auditEnd : null;
                 bool stopped = await WaitUnderWatchAsync(ct => DelayOrEndedAsync(PassRetryWait, ended, ct), KeySource.IsTurnCancel, cancellationToken, pointer: true).ConfigureAwait(false)
                     || cancellationToken.IsCancellationRequested;
                 if (stopped || PassUserSpoke())

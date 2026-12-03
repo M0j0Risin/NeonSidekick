@@ -409,7 +409,7 @@ The bars under the input line, under **Bars**, and their order, under **Order**.
 |---|---|---|
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
 | Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell allowed commands, Shell police, Shell, Files, Web, Advisors, path (19 of 50), with five dividers |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 50), with five dividers |
 | Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
@@ -556,7 +556,7 @@ The tools most profiles use, and the pane's own options.
 | Shell police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | off |
 | Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
-| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, or `b` to browse. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. | none |
+| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, or `b` to browse. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
 | Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
 | Shell default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
@@ -601,8 +601,8 @@ The tools most profiles use, and the pane's own options.
 
 ##### Shell isolation
 
-* **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and the `/claude` command aren't isolated.
-* **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
+* **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and `/claude` aren't isolated; `/claude` leaves out the project's settings while it's on.
+* **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers ([a Mac's differ](MAC.md#shell-isolation)), no Docker. The model is told, and each result says `isolated`.
 * **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.

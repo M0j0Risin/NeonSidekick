@@ -63,4 +63,20 @@ public class AdvisorRecentTests
         Assert.Equal("1 call", SettingsMenu.AdvisorCalls(1));
         Assert.Equal("2 calls", SettingsMenu.AdvisorCalls(2));
     }
+
+    /// <summary>A retired tool's results a saved session still holds stay withheld (2026-12-03, the review's #84): net_certs read certificate stores.</summary>
+    [Fact]
+    public void ARetiredToolsResult_IsStillWithheld()
+    {
+        var messages = new List<ChatMessage>
+        {
+            new(ChatRole.Assistant, [new FunctionCallContent("c1", "net_certs")]),
+            new(ChatRole.Tool, [new FunctionResultContent("c1", "CN=secret.example, thumbprint …")]),
+        };
+
+        var lines = AdvisorRecent.Lines(messages);
+
+        Assert.DoesNotContain(lines, line => line.Contains("secret.example", StringComparison.Ordinal));
+        Assert.Contains("tool: " + AdvisorText.RetiredToolWithheld("net_certs"), lines);
+    }
 }

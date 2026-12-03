@@ -13,8 +13,12 @@ namespace NeonSidekick.Git;
 /// </summary>
 public static class GitGlobalConfig
 {
-    /// <summary>Each of <paramref name="keys"/> set in <paramref name="userFolder"/>'s global git files, by key (case as asked); nothing when none is readable.</summary>
-    public static IReadOnlyDictionary<string, string> Read(IEnumerable<string> keys, string userFolder)
+    /// <summary>
+    /// Each of <paramref name="keys"/> set in <paramref name="userFolder"/>'s global git files, by key (case as asked); nothing when none is readable.
+    /// Where git reads them (2026-12-03, the review's #37): <c>$XDG_CONFIG_HOME/git/config</c> when <paramref name="xdgConfigHome"/> is set (else
+    /// <c>~/.config/git/config</c>), then <c>$HOME/.gitconfig</c> (<paramref name="home"/>, else the user folder).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Read(IEnumerable<string> keys, string userFolder, string? home = null, string? xdgConfigHome = null)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(userFolder);
@@ -25,7 +29,8 @@ public static class GitGlobalConfig
             return values;
         }
 
-        foreach (string file in new[] { Path.Combine(userFolder, ".config", "git", "config"), Path.Combine(userFolder, ".gitconfig") })
+        string xdg = string.IsNullOrEmpty(xdgConfigHome) ? Path.Combine(userFolder, ".config") : xdgConfigHome;
+        foreach (string file in new[] { Path.Combine(xdg, "git", "config"), Path.Combine(string.IsNullOrEmpty(home) ? userFolder : home, ".gitconfig") })
         {
             try
             {

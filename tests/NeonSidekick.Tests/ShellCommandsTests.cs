@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using NeonSidekick.App;
 using NeonSidekick.Files;
 using NeonSidekick.Settings;
@@ -635,13 +636,20 @@ public sealed class ShellCommandsTests : IDisposable
 
     // ── headless ──
 
-    private ShellReportInputs Inputs()
+    /// <summary>A Windows host by default (2026-12-03, the review's #81: the forms depend on the system's backends), on either leg.</summary>
+    private ShellReportInputs Inputs(ShellHost? host = null)
     {
         var settings = new AppSettingsData();
         var files = new WorkingDirectory(() => _base, TimeProvider.System);
         var gate = new CommandGate(() => settings, new CommandAllowList(() => [], _ => { }), null);
-        return new ShellReportInputs(settings, ShellHost.Here, files, new Interpreters(_ => null), new ShellRunner(TimeProvider.System), null, _base, gate);
+        return new ShellReportInputs(settings, host ?? WindowsHost, files, new Interpreters(_ => null), new ShellRunner(TimeProvider.System), null, _base, gate);
     }
+
+    private static ShellHost WindowsHost => ShellHost.Here with { Backends = ShellBackends.For(windows: true), Windows = true };
+
+    private static ShellHost MacHost => ShellHost.Here with { Backends = ShellBackends.For(windows: false), Windows = false };
+
+    private static ShellHost NoBackendHost => ShellHost.Here with { Backends = ShellBackends.None };
 
     /// <summary>The forms that open or ask need the screen; the setting forms name the variable to start with; a wrong word is its usage.</summary>
     [Theory]
@@ -689,5 +697,72 @@ public sealed class ShellCommandsTests : IDisposable
 
         Assert.Single(lines);
         Assert.StartsWith("[error] ", lines[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>Where there's no container (2026-12-03, the review's #13/#81): the purge and isolation forms are notices saying so, not errors.</summary>
+    [Fact]
+    public async Task Headless_NoContainerHere_IsANotice()
+    {
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation on", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
+    }
+
+    /// <summary>Headless detective names the watch's variable (2026-12-03, the review's #14), and says it isn't there where the watch can't run.</summary>
+    [Fact]
+    public async Task Headless_Detective_NamesTheWatchsVariable()
+    {
+        Assert.Equal(["[error] " + ShellText.HeadlessDetectiveError(EnvironmentOverrides.ShellWatchVariable)],
+            await SidekickApp.HeadlessShellLinesAsync("police detective", Inputs(), CancellationToken.None));
+        Assert.Equal(["[error] " + ShellText.PoliceDetectiveNotHere], await SidekickApp.HeadlessShellLinesAsync("police detective", Inputs(MacHost), CancellationToken.None));
+    }
+
+    /// <summary>A Mac's isolated environment (2026-12-03, the review's #101/#34): the private temp's TMPDIR and TMP and the tool folders under it, no git rows.</summary>
+    [Fact]
+    public void Env_IsolatedOnAMac_ShowsThePrivateTemp()
+    {
+        string tmp = Path.Combine(_base, "NeonSidekick-isolated", "p");
+        string work = Path.Combine(_base, "work");
+        var report = ShellEnvironmentView.Build("zsh", [], isolated: true, null, work, new Dictionary<string, string>(), seatbeltTemp: tmp);
+        string text = Plain(report);
+
+        Assert.Contains("TMPDIR", text);
+        Assert.Contains(tmp, text);
+        Assert.Contains(IsolatedToolFolders.For(tmp, work, new Dictionary<string, string>())["NUGET_PACKAGES"], text);
+        Assert.DoesNotContain(IsolatedGitConfig.GlobalVariable, text);
+        Assert.DoesNotContain(ShellText.SetAtFirstIsolated, text);
+    }
+
+    /// <summary>
+    /// An isolated launch goes without every secret-named variable and the agents' sockets (2026-12-03, the review's #105/#97); a plain one keeps
+    /// them, and the launch's own variables go on top either way.
+    /// </summary>
+    [Fact]
+    public void ChildEnvironment_Isolated_WithholdsSecretNames_AndTheAgents()
+    {
+        ProcessStartInfo Start()
+        {
+            var start = new ProcessStartInfo();
+            start.Environment["GITHUB_TOKEN"] = "ghp_x";
+            start.Environment["AWS_SECRET_ACCESS_KEY"] = "y";
+            start.Environment["SSH_AUTH_SOCK"] = "/tmp/agent";
+            start.Environment["PATH"] = "/bin";
+            return start;
+        }
+
+        var launch = new ProcessLaunch("/bin/sh", ["-c", "true"], null, _base, "true", ShellKinds.Category, new Dictionary<string, string> { ["PYTHONPATH"] = "/app" });
+        var isolated = Start();
+        ChildEnvironment.Apply(isolated, launch, isolated: true);
+        Assert.False(isolated.Environment.ContainsKey("GITHUB_TOKEN"));
+        Assert.False(isolated.Environment.ContainsKey("AWS_SECRET_ACCESS_KEY"));
+        Assert.False(isolated.Environment.ContainsKey("SSH_AUTH_SOCK"));
+        Assert.Equal("/bin", isolated.Environment["PATH"]);
+        Assert.StartsWith("/app", isolated.Environment["PYTHONPATH"], StringComparison.Ordinal);
+
+        var plain = Start();
+        ChildEnvironment.Apply(plain, launch);
+        Assert.Equal("ghp_x", plain.Environment["GITHUB_TOKEN"]);
+        Assert.Equal("/tmp/agent", plain.Environment["SSH_AUTH_SOCK"]);
     }
 }

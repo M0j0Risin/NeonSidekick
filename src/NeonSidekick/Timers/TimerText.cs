@@ -294,7 +294,7 @@ public static class TimerText
     {
         ArgumentNullException.ThrowIfNull(prompt);
         string flat = string.Join(' ', prompt.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return flat.Length <= ShortPromptChars ? flat : flat[..(ShortPromptChars - 1)].TrimEnd() + "…";
+        return flat.Length <= ShortPromptChars ? flat : Files.TextCut.Safe(flat, ShortPromptChars - 1).TrimEnd() + "…";   // never half an emoji (2026-12-03, the review's #24)
     }
 
     // ---- prompt timers (2026-11-29, the user's ask: /timer <duration> [name] -- <prompt>) ----

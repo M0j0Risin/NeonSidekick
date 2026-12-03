@@ -44,6 +44,9 @@ public static class SkillDraftText
 
     /// <summary>No server to ask (a reload that didn't make it said why first).</summary>
     public const string NotConnected = "No server is connected for a draft; try again, or save an empty draft";
+
+    /// <summary>The draft when Esc stopped the wait on the warm-up (2026-12-03, the review's #20). Pinned.</summary>
+    public const string WarmupWaitStopped = "The draft waited on the warm-up and was stopped; try again when it's done, or save an empty draft";
 }
 
 /// <summary>A draft's outcome: the instructions, or why there are none.</summary>

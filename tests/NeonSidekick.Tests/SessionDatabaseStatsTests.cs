@@ -159,7 +159,7 @@ public sealed class SessionDatabaseStatsTests : IDisposable
     [Fact]
     public void TheSection_FollowsTheTab_WithItsStops_OrSaysItCantBeRead()
     {
-        var lines = UsageText.BenchLines([], null, 120, database: Sample()).ToList();
+        var lines = UsageText.BenchLines([], null, 120, database: Sample(), about: true).ToList();
         int heading = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading);
         Assert.True(heading > 0, string.Join("\n", lines));
         Assert.StartsWith("File        48.2 MB", lines[heading + 1]);
@@ -172,7 +172,7 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         var layout = UsageText.BenchLayout([], null, 120, _ => 1, database: Sample());
         Assert.Equal([388L, 7L], layout.Targets.Where(t => t.SessionId is not null).Select(t => t.SessionId!.Value));   // About the tests' stops after them (2026-12-02)
 
-        var unreadable = UsageText.BenchLines([], null, 120, database: SessionDbStats.Unreadable).ToList();
+        var unreadable = UsageText.BenchLines([], null, 120, database: SessionDbStats.Unreadable, about: true).ToList();
         Assert.Equal(UsageText.BenchDatabaseUnreadable, unreadable[AboutAt(unreadable) - 2]);   // the section's last line, then a blank, then About the tests
         Assert.DoesNotContain(UsageText.BenchDatabaseHeading, string.Join("\n", UsageText.BenchLines([], null, 120)));   // none given: left out
     }
@@ -184,7 +184,7 @@ public sealed class SessionDatabaseStatsTests : IDisposable
     public void AnEmptyStore_ShowsFile_Holds_AndKept_Only()
     {
         var empty = new SessionDbStats(4096, 0, 0, 0, 0, null, null, 0, 0, 0, 0, new int[14], []) { Today = new DateOnly(2026, 11, 29) };
-        var lines = UsageText.BenchLines([], null, 120, database: empty).ToList();
+        var lines = UsageText.BenchLines([], null, 120, database: empty, about: true).ToList();
         int heading = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading);
 
         Assert.Equal(3, AboutAt(lines) - heading - 2);   // up to the blank before About the tests (2026-12-02)
@@ -197,5 +197,26 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         var stop = new UsageText.BenchStop("", null, null, 5);
         var run = new Bench.BenchRun { At = DateTimeOffset.UnixEpoch, Model = "" };
         Assert.False(stop.Matches(run));
+    }
+
+    /// <summary>
+    /// A zone off the hour (2026-12-03, the review's #10/#26: +5:45): a turn at 18:30 UTC is 00:15 the next local day, so it falls in that day's
+    /// week, where an hour's bucket put it at 23:45 the day before; and the figures carry their zone for the dates shown.
+    /// </summary>
+    [Fact]
+    public void AZoneOffTheHour_PutsATurnOnItsLocalDay()
+    {
+        var nepal = TimeZoneInfo.CreateCustomTimeZone("test+545", TimeSpan.FromMinutes(345), "test+545", "test+545");
+        _time.UtcNow = new DateTimeOffset(2026, 9, 4, 18, 30, 0, TimeSpan.Zero);   // 00:15 on the 5th, local
+        long a = _store.Begin("late", "m")!.Value;
+        Turn(a);
+        _time.UtcNow = new DateTimeOffset(2026, 9, 11, 6, 0, 0, TimeSpan.Zero);   // 11:45 on the 11th, local: the 5th is six days back
+
+        var stats = _store.DatabaseStats(_time.GetUtcNow(), 0, nepal)!;
+
+        Assert.Equal(1, stats.Weeks[^1]);
+        Assert.Equal(0, stats.Weeks[^2]);
+        Assert.Same(nepal, stats.Zone);
+        Assert.EndsWith("2026-09-05 → 2026-09-05", UsageText.DbHoldsValue(stats), StringComparison.Ordinal);
     }
 }

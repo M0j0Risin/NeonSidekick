@@ -42,6 +42,20 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
         return (sid, "");
     }
 
+    /// <summary>Every name a find (never a create) was asked for, in order.</summary>
+    public List<string> Found { get; } = [];
+
+    public (string? Sid, string? Folder, string Error) Find(string name)
+    {
+        Found.Add(name);
+        if (!_containers.TryGetValue(name, out string? sid))
+        {
+            return (null, null, "no such container");
+        }
+
+        return (sid, FolderOf(sid).Folder, "");
+    }
+
     public string? Delete(string name)
     {
         Deleted.Add(name);
@@ -61,10 +75,13 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
         return name is null ? (null, "no such container") : (Path.Combine(packages, name.ToLowerInvariant(), "AC"), "");
     }
 
+    /// <summary>Folders a grant finds missing (2026-12-03, the review's #40), as the real walk reports a deleted folder.</summary>
+    public HashSet<string> MissingFolders { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public TreeResult Grant(string folder, string sid, bool modify)
     {
         Grants.Add((folder, sid, modify));
-        return TreeResult.Done;
+        return MissingFolders.Contains(folder) ? new TreeResult("not found", RootMissing: true, false, []) : TreeResult.Done;
     }
 
     public TreeResult Revoke(string folder, string sid)

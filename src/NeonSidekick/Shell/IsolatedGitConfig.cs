@@ -56,7 +56,8 @@ public static class IsolatedGitConfig
     /// git at them. <paramref name="global"/> is your global git settings by key (the app's read; the tests' table); with no container folder,
     /// nothing.
     /// </summary>
-    public static IReadOnlyDictionary<string, string> Mirror(string containerFolder, string userFolder, string fallbackName, string fallbackEmail, IReadOnlyDictionary<string, string> global)
+    public static IReadOnlyDictionary<string, string> Mirror(string containerFolder, string userFolder, string fallbackName, string fallbackEmail, IReadOnlyDictionary<string, string> global,
+        string? home = null, string? xdgConfigHome = null)
     {
         ArgumentNullException.ThrowIfNull(containerFolder);
         ArgumentNullException.ThrowIfNull(userFolder);
@@ -73,8 +74,14 @@ public static class IsolatedGitConfig
         string xdg = Path.Combine(root, "xdg");
         try
         {
+            // The container can write its own folder: a link it planted here would carry these writes out of it (2026-12-03, the review's #51).
+            foreach (string path in new[] { root, xdg, config, ignore })
+            {
+                ContainerLinks.Unlink(path);
+            }
+
             Directory.CreateDirectory(xdg);
-            bool ignoreCopied = CopyOrClear(ExcludesSource(global, userFolder), ignore);
+            bool ignoreCopied = CopyOrClear(ExcludesSource(global, userFolder, home, xdgConfigHome, ForbiddenSources(userFolder)), ignore);
             string text = ConfigText(global, fallbackName ?? "", fallbackEmail ?? "", ignoreCopied ? ignore : null);
             if (!File.Exists(config) || File.ReadAllText(config) != text)
             {
@@ -130,22 +137,75 @@ public static class IsolatedGitConfig
         return sb.ToString();
     }
 
-    /// <summary>Where the global ignore file is: <c>core.excludesFile</c> (a leading <c>~/</c> under <paramref name="userFolder"/>), else git's default <c>~/.config/git/ignore</c>.</summary>
-    public static string? ExcludesSource(IReadOnlyDictionary<string, string> global, string userFolder)
+    /// <summary>
+    /// Where the global ignore file is: <c>core.excludesFile</c> (a leading <c>~/</c> under <paramref name="home"/>, else <paramref name="userFolder"/>),
+    /// else git's default, <c>$XDG_CONFIG_HOME/git/ignore</c> or <c>~/.config/git/ignore</c> (2026-12-03, the review's #37). Null for none, and
+    /// for a file under one of <paramref name="forbidden"/> or whose real path lands there (2026-12-03, the review's #95/#100: a
+    /// <c>core.excludesFile</c> naming <c>~/.ssh/id_ed25519</c> would copy the key into the container).
+    /// </summary>
+    public static string? ExcludesSource(IReadOnlyDictionary<string, string> global, string userFolder, string? home = null, string? xdgConfigHome = null, IReadOnlyList<string>? forbidden = null)
     {
         ArgumentNullException.ThrowIfNull(global);
         ArgumentNullException.ThrowIfNull(userFolder);
+        string tilde = string.IsNullOrEmpty(home) ? userFolder : home;
+        string? source;
         if (global.TryGetValue(ExcludesKey, out var set) && set.Length > 0)
         {
-            if (set.StartsWith("~/", StringComparison.Ordinal) || set.StartsWith("~\\", StringComparison.Ordinal))
-            {
-                return userFolder.Length == 0 ? null : Path.Combine(userFolder, set[2..]);
-            }
-
-            return Path.IsPathRooted(set) ? set : userFolder.Length == 0 ? null : Path.Combine(userFolder, set);
+            source = set.StartsWith("~/", StringComparison.Ordinal) || set.StartsWith("~\\", StringComparison.Ordinal)
+                ? tilde.Length == 0 ? null : Path.Combine(tilde, set[2..])
+                : Path.IsPathRooted(set) ? set : tilde.Length == 0 ? null : Path.Combine(tilde, set);
+        }
+        else
+        {
+            source = !string.IsNullOrEmpty(xdgConfigHome) ? Path.Combine(xdgConfigHome, "git", "ignore")
+                : userFolder.Length == 0 ? null : Path.Combine(userFolder, ".config", "git", "ignore");
         }
 
-        return userFolder.Length == 0 ? null : Path.Combine(userFolder, ".config", "git", "ignore");
+        if (source is null || forbidden is null || forbidden.Count == 0)
+        {
+            return source;
+        }
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(source);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
+        string real = Files.WorkingDirectory.FinalPath(full);
+        bool refused = forbidden.Where(folder => !string.IsNullOrEmpty(folder)).Select(folder => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)))
+            .Any(folder => Files.WorkingDirectory.IsInside(folder, full) || Files.WorkingDirectory.IsInside(folder, real));
+        if (refused)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "Shell isolation: the global ignore file " + source + " is in a credential folder or the app's files; not copied");
+            return null;
+        }
+
+        return source;
+    }
+
+    /// <summary>Where a global ignore file is never copied from: the credential folders, the app's home and its install folder.</summary>
+    private static IReadOnlyList<string> ForbiddenSources(string userFolder)
+    {
+        var folders = new List<string>();
+        if (userFolder.Length > 0)
+        {
+            folders.AddRange(CredentialFolders.Under(userFolder, OperatingSystem.IsWindows()));
+        }
+
+        foreach (string? app in new[] { Files.WriteGuard.HomeFolder(), Files.WriteGuard.InstallFolder() })
+        {
+            if (!string.IsNullOrEmpty(app))
+            {
+                folders.Add(app);
+            }
+        }
+
+        return folders;
     }
 
     /// <summary>Copies <paramref name="source"/> to <paramref name="target"/> when it changed; no source (or an oversized one) deletes a stale copy. Whether a copy is there.</summary>

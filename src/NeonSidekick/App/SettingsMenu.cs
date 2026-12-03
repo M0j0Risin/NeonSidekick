@@ -3946,7 +3946,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The toolbar's glyph for a <c>Shell policy</c> or <c>Shell police</c> value (2026-12-02, the user's ask: the row, its picker and the toolbar's
-    /// slot show the same one): 🚫 off, 🔒 ask, 🚀 yolo; 🥷 off, 👮 on, 🕵️ strict; Shell isolation's 🫧 on, 🦋 off (later that day, with its toolbar
+    /// slot show the same one): 🚫 off, 🔒 ask, 🚀 yolo; 🥷 off, 👮 patrol, 🕵️ detective; Shell isolation's 🫧 on, 🦋 off (later that day, with its toolbar
     /// slot). Null for another field or value. The toolbar reads it too
     /// (<c>ChatScreen.ToolbarGlyph</c>), so they can't drift apart. Pure.
     /// </summary>
@@ -8802,13 +8802,9 @@ internal sealed partial class SettingsMenu
         }
 
         bool on = value == "on";
-        bool isolationOn = field == SettingsField.ShellIsolation && on;
-        if (isolationOn)
-        {
-            // Marked shown before the save (2026-12-02, the user's hand run: the notice twice): the save starts the first grant at once,
-            // whose own notice raced this one.
-            IsolationTurnedOn?.Invoke();
-        }
+        // Marked shown before the save (2026-12-02, the user's hand run: the notice twice): the save starts the first grant at once,
+        // whose own notice raced this one. Only when the save puts it in force here (IsolationNoticeDue).
+        bool isolationOn = field == SettingsField.ShellIsolation && on && IsolationNoticeDue(field);
 
         Apply(field, data => SetToggle(field, data, on));
         if (isolationOn)
@@ -9072,12 +9068,8 @@ internal sealed partial class SettingsMenu
     private async Task<bool> SetToggleAsync(SettingsField field, AppSettingsData saved, bool on, CancellationToken cancellationToken)
     {
         bool takesInterrupt = field == SettingsField.SttWake && !on && saved.SttInterrupt;
-        bool isolationOn = field == SettingsField.ShellIsolation && on;
-        if (isolationOn)
-        {
-            // Marked shown before the save, which starts the first grant at once (2026-12-02, the notice twice).
-            IsolationTurnedOn?.Invoke();
-        }
+        // Marked shown before the save, which starts the first grant at once (2026-12-02, the notice twice).
+        bool isolationOn = field == SettingsField.ShellIsolation && on && IsolationNoticeDue(field);
 
         Apply(field, data =>
         {
@@ -9117,8 +9109,18 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>Told when <c>Shell isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run.</summary>
-    public Action? IsolationTurnedOn { get; set; }
+    /// <summary>
+    /// Asked when <c>Shell isolation</c> is turned on here (2026-11-30): the screen marks the grants notice shown for the run and answers whether
+    /// grants happen on this system (2026-12-03, the review's #49/#79: Windows' containers only; a Mac's Seatbelt grants nothing, and with no
+    /// backend nothing runs). Unset (tests, headless): true.
+    /// </summary>
+    public Func<bool>? IsolationTurnedOn { get; set; }
+
+    /// <summary>
+    /// Whether turning <paramref name="field"/> (Shell isolation) on here says the grants notice: not while a flag or variable decides it
+    /// (2026-12-03, the review's #49: the save isn't in force), and only where grants happen (<see cref="IsolationTurnedOn"/>, which also marks it shown).
+    /// </summary>
+    private bool IsolationNoticeDue(SettingsField field) => _overriddenBy(field) is null && (IsolationTurnedOn?.Invoke() ?? true);
 
     /// <summary>
     /// The <i>Shell isolation</i> page's status (2026-12-01, the screen's: the status read off its thread, the size walked in the background);

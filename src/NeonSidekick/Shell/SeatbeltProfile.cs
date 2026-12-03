@@ -7,7 +7,8 @@ namespace NeonSidekick.Shell;
 /// per how many credential folders and Docker sockets it names. No path is ever spliced into the text (a folder may hold <c>"</c>, <c>\</c> or
 /// <c>)</c>, which would end an SBPL string early): every path goes in as a <c>-D NAME=value</c> parameter, read with <c>(param "NAME")</c> —
 /// <c>ROOT</c> the working directory, <c>TMP</c> the temp folder, <c>APP_HOME</c> the app's home (never <c>HOME</c>, which SBPL readers take for
-/// your user folder), <c>CRED_0</c>… the credential folders and <c>DOCKER_0</c>… the Docker sockets.
+/// your user folder), <c>CRED_0</c>… the credential folders, <c>SOCKET_0</c>… the denied sockets (Docker's, the SSH agent's, gpg's), and
+/// <c>TRUSTED_DIR_0</c>…/<c>TRUSTED_FILE_0</c>… the working folder's trusted files (2026-12-03, the review's #102).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -28,10 +29,24 @@ public static class SeatbeltProfile
     public const string TmpParam = "TMP";
     public const string AppHomeParam = "APP_HOME";
     public const string CredentialParam = "CRED_";
-    public const string DockerParam = "DOCKER_";
+    public const string SocketParam = "SOCKET_";
+    public const string TrustedFolderParam = "TRUSTED_DIR_";
+    public const string TrustedFileParam = "TRUSTED_FILE_";
 
-    /// <summary>The profile for <paramref name="network"/> naming <paramref name="credentials"/> credential folders and <paramref name="dockerSockets"/> sockets.</summary>
-    public static string Text(IsolationNetwork network, int credentials, int dockerSockets)
+    /// <summary>
+    /// The working folder's folders an isolated command may not write (2026-12-03, the review's #102): what a later <c>/claude</c>, the app or git
+    /// would run or trust from it. Denied by name, so they can't be made either. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TrustedFolders = [".claude", ".neon", ".git/hooks"];
+
+    /// <summary>The working folder's files an isolated command may not write, as <see cref="TrustedFolders"/>. Pinned.</summary>
+    public static readonly IReadOnlyList<string> TrustedFiles = [".mcp.json", ".git/config", "NEON.md", "AGENTS.md", "CLAUDE.md"];
+
+    /// <summary>launchd's per-login sockets (<c>SSH_AUTH_SOCK</c>'s agent), refused whatever the variable says (2026-12-03, the review's #97).</summary>
+    public const string LaunchdListeners = "^/private/tmp/com\\.apple\\.launchd\\.[^/]+/Listeners$";
+
+    /// <summary>The profile for <paramref name="network"/> naming <paramref name="credentials"/> credential folders and <paramref name="sockets"/> denied sockets.</summary>
+    public static string Text(IsolationNetwork network, int credentials, int sockets)
     {
         var sb = new StringBuilder();
         sb.Append("(version 1)\n");
@@ -58,6 +73,19 @@ public static class SeatbeltProfile
         sb.Append(")\n");
         // The working directory again, after the app's home: the default one is <home>/profiles/<name>/files.
         sb.Append("(allow file-read* file-write* (subpath (param \"").Append(RootParam).Append("\")))\n");
+        // The working folder's trusted files, after it (2026-12-03, the review's #102): never written, nor made.
+        sb.Append("(deny file-write*");
+        for (int i = 0; i < TrustedFolders.Count; i++)
+        {
+            sb.Append("\n  (subpath (param \"").Append(TrustedFolderParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))");
+        }
+
+        for (int i = 0; i < TrustedFiles.Count; i++)
+        {
+            sb.Append("\n  (literal (param \"").Append(TrustedFileParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))");
+        }
+
+        sb.Append(")\n");
         // Network: loopback never, all IP under none.
         if (network == IsolationNetwork.None)
         {
@@ -70,10 +98,12 @@ public static class SeatbeltProfile
             sb.Append("(deny network-outbound (remote ip \"localhost:*\"))\n");
         }
 
-        for (int i = 0; i < dockerSockets; i++)
+        for (int i = 0; i < sockets; i++)
         {
-            sb.Append("(deny network-outbound (remote unix-socket (path-literal (param \"").Append(DockerParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))))\n");
+            sb.Append("(deny network-outbound (remote unix-socket (path-literal (param \"").Append(SocketParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))))\n");
         }
+
+        sb.Append("(deny network-outbound (remote unix-socket (path-regex #\"").Append(LaunchdListeners).Append("\")))\n");
 
         // The Keychain's services, Apple Events and LaunchServices (open, osascript). The two services by name weren't enough (2026-12-01, the
         // branch's second CI run: open -g -a TextEdit exited 0 under them), so every coreservices and lsd service goes, and the two programs
@@ -90,7 +120,7 @@ public static class SeatbeltProfile
 }
 
 /// <summary>The real paths a Seatbelt launch names (2026-11-30): SBPL matches real paths, so each is resolved (<c>/tmp</c> → <c>/private/tmp</c>).</summary>
-public sealed record SeatbeltPaths(IsolationNetwork Network, string Root, string Tmp, string AppHome, IReadOnlyList<string> Credentials, IReadOnlyList<string> DockerSockets)
+public sealed record SeatbeltPaths(IsolationNetwork Network, string Root, string Tmp, string AppHome, IReadOnlyList<string> Credentials, IReadOnlyList<string> DeniedSockets)
 {
     /// <summary>The paths for <paramref name="want"/>, each through <paramref name="realPath"/>; the credential folders under its user folder (<see cref="CredentialFolders"/>' Mac list). Pure over the seam.</summary>
     public static SeatbeltPaths Of(ShellIsolationWant want, string tmp, Func<string, string> realPath)
@@ -99,8 +129,23 @@ public sealed record SeatbeltPaths(IsolationNetwork Network, string Root, string
         ArgumentNullException.ThrowIfNull(tmp);
         ArgumentNullException.ThrowIfNull(realPath);
         var credentials = want.UserFolder.Length == 0 ? [] : CredentialFolders.Under(want.UserFolder, windows: false).Select(realPath).ToList();
-        var sockets = (want.DockerSockets ?? []).Select(realPath).Distinct(StringComparer.Ordinal).ToList();
+        var gpg = want.UserFolder.Length == 0 ? [] : GpgSockets.Select(name => Path.Combine(want.UserFolder, ".gnupg", name));
+        var sockets = (want.DeniedSockets ?? []).Concat(gpg).Select(realPath).Distinct(StringComparer.Ordinal).ToList();
         return new SeatbeltPaths(want.Network, realPath(want.WorkingFolder), realPath(tmp), realPath(want.AppHome ?? ""), credentials, sockets);
+    }
+
+    /// <summary>gpg-agent's sockets in <c>~/.gnupg</c> (2026-12-03, the review's #97): refused, so an isolated command can't sign as you.</summary>
+    public static readonly IReadOnlyList<string> GpgSockets = ["S.gpg-agent", "S.gpg-agent.ssh", "S.gpg-agent.extra", "S.gpg-agent.browser", "S.scdaemon", "S.keyboxd"];
+
+    /// <summary>
+    /// The private temp folder a profile's isolated commands get on a Mac (2026-12-03, the review's #101/#34): <c>&lt;tmp&gt;/NeonSidekick-isolated/&lt;profile&gt;</c>,
+    /// their <c>TMPDIR</c> and <c>TMP</c>, and the home of their package caches, so nothing written there is read by your own programs' temp. Pure.
+    /// </summary>
+    public static string PrivateTemp(string tmp, string? profileFolder)
+    {
+        ArgumentNullException.ThrowIfNull(tmp);
+        string name = string.IsNullOrEmpty(profileFolder) ? "default" : Path.GetFileName(Path.TrimEndingDirectorySeparator(profileFolder));
+        return Path.Combine(tmp, "NeonSidekick-isolated", name.Length == 0 ? "default" : name);
     }
 
     /// <summary>
@@ -187,7 +232,7 @@ public static class SeatbeltLaunch
         ArgumentNullException.ThrowIfNull(paths);
         var arguments = new List<string>
         {
-            "-p", SeatbeltProfile.Text(paths.Network, paths.Credentials.Count, paths.DockerSockets.Count),
+            "-p", SeatbeltProfile.Text(paths.Network, paths.Credentials.Count, paths.DeniedSockets.Count),
             "-D", SeatbeltProfile.RootParam + "=" + paths.Root,
             "-D", SeatbeltProfile.TmpParam + "=" + paths.Tmp,
             "-D", SeatbeltProfile.AppHomeParam + "=" + paths.AppHome,
@@ -198,10 +243,22 @@ public static class SeatbeltLaunch
             arguments.Add(SeatbeltProfile.CredentialParam + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "=" + paths.Credentials[i]);
         }
 
-        for (int i = 0; i < paths.DockerSockets.Count; i++)
+        for (int i = 0; i < paths.DeniedSockets.Count; i++)
         {
             arguments.Add("-D");
-            arguments.Add(SeatbeltProfile.DockerParam + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "=" + paths.DockerSockets[i]);
+            arguments.Add(SeatbeltProfile.SocketParam + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "=" + paths.DeniedSockets[i]);
+        }
+
+        for (int i = 0; i < SeatbeltProfile.TrustedFolders.Count; i++)
+        {
+            arguments.Add("-D");
+            arguments.Add(SeatbeltProfile.TrustedFolderParam + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "=" + paths.Root + "/" + SeatbeltProfile.TrustedFolders[i]);
+        }
+
+        for (int i = 0; i < SeatbeltProfile.TrustedFiles.Count; i++)
+        {
+            arguments.Add("-D");
+            arguments.Add(SeatbeltProfile.TrustedFileParam + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "=" + paths.Root + "/" + SeatbeltProfile.TrustedFiles[i]);
         }
 
         // The program is a full path (it starts with '/'), so sandbox-exec's option parsing stops at it.

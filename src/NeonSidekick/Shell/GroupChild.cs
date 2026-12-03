@@ -102,12 +102,35 @@ internal sealed unsafe class GroupChild : ShellChild
                 throw new ShellStartException(ShellText.CouldNotStart(name, ShellText.ProgramNotFound));
             }
 
-            launch = SeatbeltLaunch.Wrap(launch, SeatbeltPaths.Of(want, Path.GetTempPath(), path => SeatbeltPaths.RealPath(path)));
+            // A private temp of the profile's own (2026-12-03, the review's #101/#34): TMPDIR and TMP, and the package caches under it, never over a
+            // variable the launch sets itself; a link planted there taken out first.
+            string tmp = SeatbeltPaths.PrivateTemp(Path.GetTempPath(), want.ProfileFolder);
+            var variables = new Dictionary<string, string>(launch.Environment ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+            try
+            {
+                ContainerLinks.Unlink(tmp);
+                Directory.CreateDirectory(tmp);
+                IsolatedToolFolders.Ensure(tmp, want.WorkingFolder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new ShellStartException(ShellText.CouldNotStart(name, ex.Message));
+            }
+
+            variables.TryAdd("TMPDIR", tmp);
+            variables.TryAdd("TMP", tmp);
+            foreach (var (variable, value) in IsolatedToolFolders.For(tmp, want.WorkingFolder, want.ToolVariables ?? new Dictionary<string, string>()))
+            {
+                variables.TryAdd(variable, value);
+            }
+
+            launch = SeatbeltLaunch.Wrap(launch with { Environment = variables }, SeatbeltPaths.Of(want, tmp, path => SeatbeltPaths.RealPath(path)));
             arguments = launch.ArgumentList!;
         }
 
         var environment = new ProcessStartInfo();
-        ChildEnvironment.Apply(environment, launch);
+        // An isolated launch goes without every secret-named variable and the agents' sockets (2026-12-03, the review's #105/#97).
+        ChildEnvironment.Apply(environment, launch, isolated: launch.Containment is { Backend: ShellBackend.Seatbelt, Isolation: not null });
         var stdin = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);
         var stdout = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         var stderr = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);

@@ -13,6 +13,8 @@ namespace NeonSidekick.Claude;
 /// <param name="Executable">The <c>Claude Code executable</c> setting: a full path, or blank to look the CLI up.</param>
 /// <param name="Model">The <c>--model</c> word, or null for the CLI's own.</param>
 /// <param name="Effort">The <c>--effort</c> word, or null for the CLI's own.</param>
+/// <param name="Private">A private conversation: no transcript kept, never resumed.</param>
+/// <param name="Isolated">Shell isolation is in force (2026-12-03, the review's #102): the project's settings and <c>.mcp.json</c> aren't loaded.</param>
 public sealed record ClaudeRequest(
     string Prompt,
     string SessionId,
@@ -22,7 +24,8 @@ public sealed record ClaudeRequest(
     string Executable = "",
     string? Model = null,
     string? Effort = null,
-    bool Private = false);
+    bool Private = false,
+    bool Isolated = false);
 
 /// <summary>What a <c>/claude</c> run reports as it goes (<see cref="ClaudeStreamParser"/> reads them off the CLI's <c>stream-json</c>).</summary>
 public abstract record ClaudeEvent

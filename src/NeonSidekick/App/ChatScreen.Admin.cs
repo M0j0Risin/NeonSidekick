@@ -234,7 +234,7 @@ internal sealed partial class ChatScreen
     /// What a turn may offer of the network tools: ping and trace only with a pinger (trace only where a hop's answer reaches it); <c>net_certs</c>
     /// behind its own switch went on 2026-12-02. Pure.
     /// </summary>
-    public static IReadOnlyList<AIFunction> NetworkToolsFor(IReadOnlyList<AIFunction> tools, AppSettingsData effective, IPinger? pinger) =>
+    public static IReadOnlyList<AIFunction> NetworkToolsFor(IReadOnlyList<AIFunction> tools, IPinger? pinger) =>
         tools.Where(t => t switch
         {
             NetPingTool => pinger is not null,
@@ -407,7 +407,7 @@ internal sealed partial class ChatScreen
 
     private TurnToolInputs WithAdminTools(TurnToolInputs inputs, AppSettingsData effective) => inputs with
     {
-        Network = NetworkToolsFor(_networkTools, effective, _network.Pinger),
+        Network = NetworkToolsFor(_networkTools, _network.Pinger),
         NetworkEnabled = NetworkOffered(effective),
         Services = ServicesOffered(effective, _services) ? ServiceToolsFor(_serviceTools, effective, _pane.Enabled, _services.Catalog()) : [],
         ServicesEnabled = ServicesOffered(effective, _services),

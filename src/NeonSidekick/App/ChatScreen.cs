@@ -1911,7 +1911,7 @@ internal sealed partial class ChatScreen
         _presentPlan = new PresentPlanTool(_plan, _files, time, PresentPlanAsync, () => _effective().PlanGapPasses, () => _effective().PlanGapCleanPasses, SavePlanReferences, RalphInlineLimit, converged: loop => RingStopTone(loop, PlanGapStop.Converged, failed: false, _effective().PlanGapStopTone), focusByChange: () => _effective().ConfirmFocusByChange);
         // The Ralph loop (2026-10-18): finish_step over the running loop, its 🔁 line the screen's; the checks through /cmd's launch, or the tests' fake.
         _finishStep = new FinishStepTool(() => _ralph, RalphReported);
-        _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random) { Container = shellContainer };
+        _ralphVerifier = ralphVerifier ?? new Plans.RalphVerifier(_runner, _interpreters.Locate, _random) { Container = shellContainer, Preparing = ShellNoticeOnlyFor };
         _auditMenu = new AuditDoneMenu(_menuPane, AdvisorPassOffered);
         _presentAudit = new PresentAuditTool(_audit, _files, time, OnAuditReported);
         // /project-init (2026-11-23): present_project_notes over the pass, its pane the Write pane.
@@ -2161,7 +2161,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The police item while <c>Shell police</c> is off (2026-10-02, the user's ask: the item always shown, as the
-    /// lock is, the officer while on and the ninja while off). Its double-click is the officer's (<c>/tools shell police</c>). Pinned.
+    /// lock is, the officer while on and the ninja while off). Its double-click is the officer's (<c>/shell police</c>, its row). Pinned.
     /// </summary>
     public const string NinjaToolGlyph = "🥷";
 
@@ -2353,12 +2353,19 @@ internal sealed partial class ChatScreen
     /// (<see cref="AppSettingsData.ToolbarOrder"/>, the checklist's move keys), the left group's then the right's since 2026-10-13.
     /// <paramref name="noToolsOffered"/> is the screen's own fact (<see cref="ToolbarItemOff"/>). Pinned.
     /// </summary>
-    public static (string Strip, IReadOnlyList<int> Off) ToolbarStripFor(IReadOnlySet<string> items, AppSettingsData shown, bool noToolsOffered = false)
+    public static (string Strip, IReadOnlyList<int> Off) ToolbarStripFor(IReadOnlySet<string> items, AppSettingsData shown, bool noToolsOffered = false, Shell.ShellHost? host = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown),
-            shown.ShellIsolation);
+            ToolbarIsolation(shown, host));
     }
+
+    /// <summary>
+    /// Whether the Isolation item draws 🫧 (2026-12-03, the review's #7): Shell isolation on and a backend here to run it (<paramref name="host"/>,
+    /// <see cref="Shell.ShellHost.Here"/> when null), so an isolation this system can't have shows 🦋, as nothing runs isolated.
+    /// </summary>
+    internal static bool ToolbarIsolation(AppSettingsData shown, Shell.ShellHost? host) =>
+        shown.ShellIsolation && Shell.ShellContainment.Available(shown, host);
 
     /// <summary>
     /// Whether item <paramref name="id"/> is drawn on the off slab under <paramref name="shown"/> (2026-10-03, the user's ask: a
@@ -2470,7 +2477,7 @@ internal sealed partial class ChatScreen
     /// <see cref="ToolbarItems.NoneOfferedState"/> while <paramref name="noToolsOffered"/> (2026-10-16), a pane or a window its name alone; null
     /// for a glyph that is no item's. Pure; pinned.
     /// </summary>
-    public static string? ToolbarGlyphNote(string glyph, AppSettingsData shown, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null)
+    public static string? ToolbarGlyphNote(string glyph, AppSettingsData shown, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null, Shell.ShellHost? host = null)
     {
         ArgumentNullException.ThrowIfNull(glyph);
         ArgumentNullException.ThrowIfNull(shown);
@@ -2484,7 +2491,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
             ToolbarItems.Police => !shown.ShellPolice ? Shell.ShellText.PoliceOff : ToolbarWatch(shown) ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol,   // its picker's words (2026-12-02)
-            ToolbarItems.Isolation => shown.ShellIsolation ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-12-02
+            ToolbarItems.Isolation => ToolbarIsolation(shown, host) ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-12-02; unavailable reads off (2026-12-03)
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14
@@ -2500,7 +2507,7 @@ internal sealed partial class ChatScreen
     /// <summary>One click on a toolbar glyph (2026-10-04): its note flashed on the hint row (<see cref="ToolbarGlyphNote"/>), idle or under a reply; the pair still waits for its second click.</summary>
     private void ShowToolbarNote(string glyph)
     {
-        if (ToolbarGlyphNote(glyph, _effective(), _noToolsOffered, EventLogsHere, DirectoryHere) is string note)
+        if (ToolbarGlyphNote(glyph, _effective(), _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost) is string note)
         {
             _pane.Flash(note);
         }
@@ -2822,7 +2829,7 @@ internal sealed partial class ChatScreen
         string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded);
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
-        var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere);
+        var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost);
         return parts.Left.Count + parts.Right.Count == 0 ? null : parts;
     }
 
@@ -2833,7 +2840,7 @@ internal sealed partial class ChatScreen
     /// <paramref name="mark"/>; an empty one is left out. <paramref name="noToolsOffered"/> is the screen's own fact (2026-10-16,
     /// <see cref="ToolbarItemOff"/>). Pure; pinned.
     /// </summary>
-    public static ScreenPane.ToolbarParts ToolbarPartsFor(IReadOnlySet<string> items, AppSettingsData shown, string path, string model, string mark, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null)
+    public static ScreenPane.ToolbarParts ToolbarPartsFor(IReadOnlySet<string> items, AppSettingsData shown, string path, string model, string mark, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null, Shell.ShellHost? host = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(shown);
@@ -2843,7 +2850,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
-            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), shown.ShellIsolation) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
+            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
 
         // A divider only between two drawn items of its side (later on 2026-10-13, ItemOrder.ShownDividers).
@@ -3304,7 +3311,7 @@ internal sealed partial class ChatScreen
     /// alone (a Mac terminal sends it as the line break); a chord with no command, as Ctrl+L's.
     /// On 2026-10-18 (the user's picks, the map rearranged) the rows follow the new map in letter order, on both lists: Ctrl+B
     /// (<c>/browser</c>), Ctrl+F (<c>/find</c>, a Mac's too; the Ctrl+Shift+F row gone), Ctrl+N (<c>/rename</c>), Ctrl+T (<c>/tools</c>),
-    /// Ctrl+W (<c>/webui browser</c>), Ctrl+Alt+P (<c>/prompts</c>), Ctrl+Alt+T (<c>/tools shell allowed</c>), Ctrl+Alt+W (<c>/webui</c>),
+    /// Ctrl+W (<c>/webui browser</c>), Ctrl+Alt+P (<c>/prompts</c>), Ctrl+Alt+T (<c>/tools shell allowed</c>, gone on 2026-12-01), Ctrl+Alt+W (<c>/webui</c>),
     /// Ctrl+Alt+Y (<c>/sessions</c>) and Ctrl+Alt+Z (<c>/splash</c>, after the kill switch's X); the bar rows (<c>/perfbar</c>,
     /// <c>/toolbar</c>, <c>/homebar</c>, <c>/header</c>) and Ctrl+Alt+E, H, L and R went (E and H back on 2026-11-29, below).
     /// On 2026-11-08 (the user's pick) <c>/sessions</c> moved from Ctrl+Alt+Y to plain Ctrl+Y, its row's wording kept, after Ctrl+W.
@@ -5851,7 +5858,7 @@ internal sealed partial class ChatScreen
         Func<IReadOnlyList<CompletionItem>>? CustomThemes = null, Func<IReadOnlyList<CompletionItem>>? AdvisorTemplates = null,
         bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null, Func<IReadOnlyList<Bench.BenchRun>>? BenchRuns = null,
         bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null,
-        Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false);
+        Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Shell = null);
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -6753,8 +6760,9 @@ internal sealed partial class ChatScreen
                 return CmdChoices(argText);
 
             case SlashCommand.Shell:
-                // /shell's words, then a setting form's values (2026-12-01); purge only on Windows, where a container can exist.
-                return ShellChoices(argText, OperatingSystem.IsWindows());
+                // /shell's words, then a setting form's values (2026-12-01); purge only on Windows, where a container can exist. The screen's
+                // and the page's own lists since 2026-12-03 (the review's #38/#63): the isolation host's backends, the page's three reports.
+                return sources.Shell?.Invoke(argText) ?? ShellChoices(argText, OperatingSystem.IsWindows());
 
             case SlashCommand.Advisor:
             {
@@ -7221,6 +7229,7 @@ internal sealed partial class ChatScreen
             Audits: AuditChoices,
             AuditCommits: _effective().FileTools ? AuditCommitChoices : null,
             Monitor: MonitorChoices,
+            Shell: argText => ShellChoices(argText, IsolationGrants, IsolationHost.Backends.HasFlag(Shell.ShellBackends.Watch)),
             PlanState: PlanCompletionNow(web: false),
             EditPlans: EditPlanChoices,
             HomeBar: HomeBarChoices,
@@ -13879,6 +13888,8 @@ internal sealed partial class ChatScreen
             _homeCameras.Dispose();
             // The background processes go with the screen (2026-09-21): what still runs is killed, tree and all.
             _processes.Dispose();
+            // Isolation's queued reconciles, the one the closed jobs just raised among them (2026-12-03, the review's #74).
+            await WaitIsolationAtExitAsync().ConfigureAwait(false);
             _comfy.Dispose();
             _ha.Dispose();
             // The Docker log window before its session goes (2026-10-23): its feed's loop never outlives the door it reads through.
@@ -14163,7 +14174,7 @@ internal sealed partial class ChatScreen
         var prompts = new List<TimerAlert>();
         while (_timers.TryTakeAlert(out var alert))
         {
-            _transcript.Alert(TimerText.AlertLine(alert));
+            _transcript.Alert(TimerAlertLine(alert));
             rang = true;
             if (alert.Prompt is not null)
             {
@@ -14230,7 +14241,7 @@ internal sealed partial class ChatScreen
         bool rang = false;
         while (_timers.TryTakeAlert(out var alert))
         {
-            _transcript.Alert(TimerText.AlertLine(alert));
+            _transcript.Alert(TimerAlertLine(alert));
             rang = true;
             if (alert.Prompt is not null)
             {
@@ -17753,7 +17764,7 @@ internal sealed partial class ChatScreen
                     // The gap after the last reply, never after the final pass (2026-09-24): on the
                     // clock, under the turn's keys, so ESC or Ctrl+C ends the loop here as mid-reply; ⟳'s double-click ends it here too.
                     _transcript.Notice(LoopWaitNotice(wait));
-                    if (await WaitUnderWatchAsync(ct => DelayOrEndedAsync(wait, end.Token, ct), KeySource.IsTurnCancel, cancellationToken, pointer: true).ConfigureAwait(false)
+                    if (await WaitUnderWatchAsync(ct => DelayOrEndedAsync(wait, end, ct), KeySource.IsTurnCancel, cancellationToken, pointer: true).ConfigureAwait(false)
                         || cancellationToken.IsCancellationRequested)
                     {
                         _transcript.Notice(LoopStoppedNotice(n - 1));
@@ -17834,7 +17845,7 @@ internal sealed partial class ChatScreen
                         _transcript.Notice(LoopWaitNotice(wait));
                     }
 
-                    if (await LoopWaitAsync(wait, end.Token, cancellationToken).ConfigureAwait(false) || cancellationToken.IsCancellationRequested)
+                    if (await LoopWaitAsync(wait, end, cancellationToken).ConfigureAwait(false) || cancellationToken.IsCancellationRequested)
                     {
                         _transcript.Notice(LoopCommandStoppedNotice(n - 1));
                         return;

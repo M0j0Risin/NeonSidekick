@@ -26,6 +26,17 @@ public class ShellOpenRefusalTests
     [InlineData("explorer.exe C:\\work", ShellKind.Cmd)]
     [InlineData("rundll32 url.dll,FileProtocolHandler https://example.com", ShellKind.Cmd)]
     [InlineData("Get-Date; Start-Process https://example.com", ShellKind.PowerShell)]
+    // 2026-12-03 (the review's #4/#58/#59): carets, a glued switch, a path or .exe spelling, a nested shell, start's /D value, a glued -FilePath:,
+    // a value-less switch, a bare scheme cmd hands on.
+    [InlineData("st^art https://example.com", ShellKind.Cmd)]
+    [InlineData("start/b https://example.com", ShellKind.Cmd)]
+    [InlineData("start /D C:\\work https://example.com", ShellKind.Cmd)]
+    [InlineData("C:\\Windows\\explorer.exe .", ShellKind.Cmd)]
+    [InlineData("ms-settings:display", ShellKind.Cmd)]
+    [InlineData("cmd /c start \"\" https://example.com", ShellKind.PowerShell)]
+    [InlineData("powershell -NoProfile -Command Start-Process https://example.com", ShellKind.Cmd)]
+    [InlineData("Start-Process -FilePath:https://example.com", ShellKind.PowerShell)]
+    [InlineData("Start-Process -UseNewEnvironment https://example.com", ShellKind.PowerShell)]
     public void AUrlOrFileHandedToTheWindowsShell_IsRefused(string line, ShellKind shell) =>
         Assert.Equal(ShellText.IsolationShellOpen, ShellContainment.ShellOpenRefusal(line, shell));
 
@@ -38,6 +49,9 @@ public class ShellOpenRefusalTests
     [InlineData("Start-Process -Wait code.cmd", ShellKind.PowerShell)]
     [InlineData("curl.exe https://example.com", ShellKind.PowerShell)]
     [InlineData("Invoke-WebRequest https://example.com", ShellKind.PowerShell)]
+    [InlineData("echo:hi", ShellKind.Cmd)]   // cmd's own forms with a colon aren't URLs (2026-12-03, the review's #58)
+    [InlineData("goto:eof", ShellKind.Cmd)]
+    [InlineData("call:label", ShellKind.Cmd)]
     [InlineData("git clone https://example.com/repo.git", ShellKind.Cmd)]
     [InlineData("dir C:\\work", ShellKind.Cmd)]
     [InlineData("explorer", ShellKind.Cmd)]

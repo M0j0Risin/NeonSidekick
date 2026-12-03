@@ -69,6 +69,9 @@ public static class BackgroundJobText
     /// <summary>The spinner's words while a turn waits for the warm-up to finish (2026-12-02): its half-read prompt isn't thrown away.</summary>
     public const string WaitingForWarmup = "warming up the model…";
 
+    /// <summary>Esc on the warm-up's wait (2026-12-03, the review's #20): the line goes back and the warm-up runs on. Pinned.</summary>
+    public const string WarmupWaitStopped = WarmupGlyph + " stopped waiting for the warm-up; it runs on, so try again when it's done";
+
     /// <summary>The cancelled notice when the warm-up's 🫖 is double-clicked (2026-12-02).</summary>
     public const string WarmupCancelled = WarmupGlyph + " warm-up cancelled; the first message reads the whole prompt";
 

@@ -83,7 +83,7 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(IsolationNetwork.None, containment.Isolation.Network);
         Assert.Equal(_profile, containment.Isolation.ProfileFolder);
         Assert.True(containment.Limits!.UiLimits);
-        Assert.Null(containment.Isolation.DockerSockets);
+        Assert.Null(containment.Isolation.DeniedSockets);
         Assert.Null(containment.Prepared);
     }
 
@@ -131,18 +131,46 @@ public sealed class ShellContainmentTests : IDisposable
     }
 
     [Fact]
-    public void AMac_IsSeatbelt_WithNoReadFolders_AndItsDockerSockets()
+    public void AMac_IsSeatbelt_WithNoReadFolders_AndItsDeniedSockets()
     {
         var settings = Settings(isolation: true);
         settings.ShellIsolationReadFolders = [_base];
         settings.DockerEnginePipe = "unix:///opt/docker.sock";
-        var host = Host(windows: false, variable: name => name == "DOCKER_HOST" ? "unix:///run/user/docker.sock" : null);
+        var host = Host(windows: false, variable: name => name switch
+        {
+            "DOCKER_HOST" => "unix:///run/user/docker.sock",
+            "SSH_AUTH_SOCK" => "/private/tmp/com.apple.launchd.abc/Listeners",
+            _ => null,
+        });
         var containment = ShellContainment.From(settings, null, Files(Path.Combine(_user, "repo")), host);
         Assert.Equal(ShellBackend.Seatbelt, containment.Backend);
         Assert.Empty(containment.Isolation!.ReadFolders);
+        // Every usual place an engine's socket is (2026-12-03, the review's #96) and the SSH agent's (#97).
         Assert.Equal(
-            ["/var/run/docker.sock", Path.Combine(_user, ".docker", "run", "docker.sock"), "/opt/docker.sock", "/run/user/docker.sock"],
-            containment.Isolation.DockerSockets);
+            [
+                "/var/run/docker.sock",
+                .. NeonSidekick.Docker.DockerSocket.UsualPlaces.Select(place => NeonSidekick.Docker.DockerSocket.Expand(place, _user)).Where(place => place != "/var/run/docker.sock"),
+                "/opt/docker.sock", "/run/user/docker.sock", "/private/tmp/com.apple.launchd.abc/Listeners",
+            ],
+            containment.Isolation.DeniedSockets);
+    }
+
+    /// <summary>The Docker CLI's current context names its socket (2026-12-03, the review's #96): read through the host's file reader.</summary>
+    [Fact]
+    public void AMac_DeniesTheDockerContextsSocket()
+    {
+        string config = _user.TrimEnd('/') + "/.docker";
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("lima")));
+        var files = new Dictionary<string, string>
+        {
+            [config + "/config.json"] = "{\"currentContext\":\"lima\"}",
+            [config + "/contexts/meta/" + hash + "/meta.json"] = "{\"Endpoints\":{\"docker\":{\"Host\":\"unix:///Users/a/.lima/docker.sock\"}}}",
+        };
+        var host = Host(windows: false) with { ReadFile = path => files.TryGetValue(path, out string? text) ? text : null };
+
+        var containment = ShellContainment.From(Settings(isolation: true), null, Files(Path.Combine(_user, "repo")), host);
+
+        Assert.Contains("/Users/a/.lima/docker.sock", containment.Isolation!.DeniedSockets!);
     }
 
     [Fact]
@@ -237,11 +265,11 @@ public sealed class ShellContainmentTests : IDisposable
     }
 
     /// <summary>
-    /// The values you set for the isolated tool folders' variables (2026-12-01): snapshotted on Windows from the host's reader, only those set;
-    /// none on a Mac, whose Seatbelt is untouched.
+    /// The values you set for the isolated tool folders' variables (2026-12-01): snapshotted from the host's reader, only those set,
+    /// on both systems since 2026-12-03 (the review's #34).
     /// </summary>
     [Fact]
-    public void From_SnapshotsTheToolVariablesYouSet_OnWindowsOnly()
+    public void From_SnapshotsTheToolVariablesYouSet_OnBothSystems()
     {
         string root = Path.Combine(_profile, "files");
         string? Variable(string name) => name switch
@@ -256,8 +284,9 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(Path.Combine(root, "pkgs"), Assert.Single(set).Value);
         Assert.Equal("NUGET_PACKAGES", Assert.Single(set).Key);
 
+        // A Mac's too since 2026-12-03 (the review's #34): its own cache inside the working folder is kept as on Windows.
         var mac = ShellContainment.From(Settings(isolation: true), null, Files(root), Host(windows: false, variable: Variable));
-        Assert.Null(mac.Isolation!.ToolVariables);
+        Assert.Equal(set, mac.Isolation!.ToolVariables);
     }
 
     /// <summary>

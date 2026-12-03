@@ -120,7 +120,10 @@ public sealed class RunCommandTool : AIFunction
         get
         {
             var effective = _effective();
-            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective));
+            // Whether PowerShell runs as 5.1 isolated (2026-12-03, the review's #75): the Store's pwsh gives way to it, whatever the default shell.
+            bool pwshFallsBack = OperatingSystem.IsWindows() && effective.ShellIsolation
+                && ShellContainment.StoreFallback(_interpreters.Locate(ShellKind.PowerShell) ?? "", ShellContainment.WindowsPowerShellPath(), File.Exists) is not null;
+            return DescribeTool(effective.ShellPolice, ShellText.IsolationDescriptionFor(effective, pwshFallsBack));
         }
     }
 
@@ -305,6 +308,8 @@ public sealed class RunCommandTool : AIFunction
         var containment = ShellContainment.From(effective, request, _files);
         if (await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
         {
+            // A cancel while it set up is the turn's stop, as /cmd's (2026-12-03, the review's #54), never a refusal for the model.
+            cancellationToken.ThrowIfCancellationRequested();
             return refused;
         }
 

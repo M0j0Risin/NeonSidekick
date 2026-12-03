@@ -622,7 +622,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(EmbeddedKvCache.Sixteen, EmbeddedKvCache.Effective("FULL"));
         Assert.Equal(KvPrecision.Four, EmbeddedKvCache.Fixed("q4_0"));
         Assert.Equal(("f16", "q8_0", "q4_0"), (EmbeddedKvCache.CacheType(KvPrecision.Sixteen), EmbeddedKvCache.CacheType(KvPrecision.Eight), EmbeddedKvCache.CacheType(KvPrecision.Four)));
-        Assert.Equal((1.0, 0.53, 0.28), (EmbeddedKvCache.Factor(KvPrecision.Sixteen), EmbeddedKvCache.Factor(KvPrecision.Eight), EmbeddedKvCache.Factor(KvPrecision.Four)));
+        Assert.Equal((1.0, 8.5 / 16, 4.5 / 16), (EmbeddedKvCache.Factor(KvPrecision.Sixteen), EmbeddedKvCache.Factor(KvPrecision.Eight), EmbeddedKvCache.Factor(KvPrecision.Four)));
 
         Assert.Equal(131_072, new Settings.AppSettingsData().EmbeddedFitContext);
         Assert.Equal(["32k", "64k", "128k", "192k", "256k"], EmbeddedFitContext.Values.Select(EmbeddedFitContext.Label));
@@ -975,5 +975,19 @@ public class EmbeddedLlmCoreTests
         Assert.EndsWith("shared GPU memory unknown.", EmbeddedLlmText.VramCheckSummary(new LlamaLoadReport(), null));
         Assert.Equal("Embedded VRAM only: no \"model loaded\" line within 10 s; checking the lines that came.", EmbeddedLlmText.VramLoadLineLate(TimeSpan.FromSeconds(10)));
         Assert.StartsWith("Embedded VRAM only: the server's shared GPU memory was not read", EmbeddedLlmText.VramSharedNotRead);
+    }
+
+    /// <summary>A probe that throws (2026-12-03, the review's #92: Windows refusing the program) reads as "doesn't fit": the pick goes on to 16-bit with its warning.</summary>
+    [Fact]
+    public async Task AProbeThatThrows_DoesntFit_AndThePickTakes16Bit()
+    {
+        var target = Launch(context: 0) with { KvCache = EmbeddedKvCache.Fit, FitContext = 131_072 };
+        var throwing = new FakeFitProbe(_ => throw new System.ComponentModel.Win32Exception(5, "Access is denied"));
+
+        var pick = await PickAsync(throwing, target);
+
+        Assert.Equal(KvPrecision.Sixteen, pick.Precision);
+        Assert.True(pick.Warn);
+        Assert.Equal(3, throwing.Tried.Count);
     }
 }

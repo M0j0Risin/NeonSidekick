@@ -41,6 +41,36 @@ public sealed class WindowsShellContainerSystem : IShellContainerSystem
     }
 
     /// <inheritdoc/>
+    public (string? Sid, string? Folder, string Error) Find(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        int result = AppContainerNative.DeriveAppContainerSidFromAppContainerName(name, out nint sid);
+        if (result < 0 || sid == 0)
+        {
+            return (null, null, Hresult("DeriveAppContainerSidFromAppContainerName", result));
+        }
+
+        string? text;
+        try
+        {
+            text = SidText(sid);
+        }
+        finally
+        {
+            AppContainerNative.FreeSid(sid);
+        }
+
+        if (text is null)
+        {
+            return (null, null, LastError("ConvertSidToStringSid"));
+        }
+
+        // The SID derives from the name alone; the folder is there only while the container's profile is.
+        var (folder, error) = FolderOf(text);
+        return (text, folder, error);
+    }
+
+    /// <inheritdoc/>
     public string? Delete(string name)
     {
         ArgumentNullException.ThrowIfNull(name);

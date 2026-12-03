@@ -299,12 +299,6 @@ public static class SettingsImportFixups
     }
 
     /// <summary>
-    /// Across systems, the forbidden shell commands' system section swapped (2026-11-13, the review's #104: a full list saved on Windows kept
-    /// Windows' entries and lacked the Mac's, a safety layer weakened): an entry only the source system's section has goes, each of this system's
-    /// is added, the user's own stay; written back in the editor's order. An empty list (a profile from before the defaults chose it) and a
-    /// missing key (the loader gives this system's defaults) are left alone. True when the list changed.
-    /// </summary>
-    /// <summary>
     /// <see cref="AppSettingsData.ShellIsolationReadFolders"/> kept to folders of this computer: cleared across systems, else each entry that isn't
     /// a full path to a folder here dropped. True when anything went. A value that isn't a list of strings is left to the loader.
     /// </summary>
@@ -339,6 +333,12 @@ public static class SettingsImportFixups
         return true;
     }
 
+    /// <summary>
+    /// Across systems, the forbidden shell commands' system section swapped (2026-11-13, the review's #104: a full list saved on Windows kept
+    /// Windows' entries and lacked the Mac's, a safety layer weakened): an entry only the source system's section has goes, each of this system's
+    /// is added, the user's own stay; written back in the editor's order. An empty list (a profile from before the defaults chose it) and a
+    /// missing key (the loader gives this system's defaults) are left alone. True when the list changed.
+    /// </summary>
     private static bool SwapForbiddenStrings(JsonObject root, bool windows)
     {
         if (Key(root, nameof(AppSettingsData.ShellPoliceForbiddenStrings)) is not { } key || root[key] is not JsonArray array || array.Count == 0)

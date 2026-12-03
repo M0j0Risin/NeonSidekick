@@ -287,4 +287,13 @@ public sealed class ForbiddenStringsTests
         var (text, _) = await Assistant.InvokeToolAsync([new ShownTool()], new FunctionCallContent("c", "shown", null), CancellationToken.None);
         Assert.Equal(ShellText.Forbidden, text);
     }
+
+    /// <summary>cmd's <c>/c</c>, <c>/k</c> or <c>/r</c> glued to an entry runs it (2026-12-03, the review's #55): the entry still matches.</summary>
+    [Theory]
+    [InlineData("cmd /cdiskpart", "diskpart")]
+    [InlineData("cmd/cdiskpart", "diskpart")]
+    [InlineData("cmd.exe /cformat c:", "format")]
+    [InlineData("cmd /Kvssadmin delete shadows", "vssadmin delete shadows")]
+    [InlineData("cmd /rshutdown /s", "shutdown")]
+    public void AnEntryGluedToCmdsSwitch_StillMatches(string line, string entry) => Assert.Equal(entry, ForbiddenStrings.Find(line, [entry]));
 }

@@ -46,6 +46,7 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
     private volatile bool _running;
     private volatile bool _dropping;          // StopSoon: buffers dropped from now until the next Start (2026-12-02)
     private Task _closing = Task.CompletedTask;   // StopSoon's release in the background; Start waits for it
+    private long _closeGeneration;            // bumped by each StopSoon and by a Start that takes the device back (2026-12-03, the review's #76)
     private bool _disposed;
 
     public WinMmAudioCapture(PcmFormat format, int bufferMilliseconds = 50)
@@ -93,6 +94,19 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
 
     public void Start()
     {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_running && _dropping)
+            {
+                // A start right after StopSoon (2026-12-03, the review's #76: the wake word just after a quick command): the device still open is
+                // kept and delivery resumes; the pending stop sees the generation moved on and does nothing.
+                _dropping = false;
+                _closeGeneration++;
+                return;
+            }
+        }
+
         // A release StopSoon left running (2026-12-02): the device is still open until it ends, so a start would find it busy.
         WaitClosing();
         lock (_gate)
@@ -200,12 +214,49 @@ public sealed unsafe class WinMmAudioCapture : IAudioCapture
             }
 
             _dropping = true;
+            long generation = ++_closeGeneration;
             var before = _closing;
             _closing = Task.Run(() =>
             {
-                before.Wait();
-                Stop();
+                try
+                {
+                    before.Wait();
+                }
+                catch (AggregateException ex)
+                {
+                    // An earlier release that failed (2026-12-03, the review's #29): logged, and this stop still runs.
+                    Diagnostics.DiagnosticLog.Warn("Audio", "The microphone's earlier background release failed: " + ex.InnerException?.Message);
+                }
+
+                StopIf(generation);
             });
+        }
+    }
+
+    /// <summary>
+    /// StopSoon's stop, only while it is still wanted (2026-12-03, the review's #76): a Start since then (the generation moved on, or delivery back
+    /// on) keeps the device. The running flag and the pump are taken in the same lock section that checks, as <see cref="Stop"/> takes them.
+    /// </summary>
+    private void StopIf(long generation)
+    {
+        Thread? pump;
+        lock (_gate)
+        {
+            if (generation != _closeGeneration || !_dropping || !_running)
+            {
+                return;
+            }
+
+            _running = false;
+            pump = _pump;
+            _pump = null;
+        }
+
+        _bufferReady?.Set();
+        pump?.Join(TimeSpan.FromSeconds(2));
+        lock (_gate)
+        {
+            ReleaseDevice();
         }
     }
 

@@ -41,7 +41,14 @@ public class SessionStoreTests : IDisposable
         _store.QueueHistory(id, "[2]");
         Assert.Equal("[2]", _store.Load(id)!.HistoryJson);   // the read wrote the queue first, the later save in place of the earlier
 
-        Assert.True(SpinWait.SpinUntil(() => !_store.HistoryQueued, TimeSpan.FromSeconds(5)));
+        // Behind the line, read through another store (2026-12-03, the review's #35): this store's own read would flush the queue itself, and
+        // waiting on HistoryQueued raced the write, which empties the queue before its UPDATE runs.
+        _store.QueueHistory(id, "[4]");
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            using var other = new SessionStore(_dir, _time);
+            return other.Load(id)?.HistoryJson == "[4]";
+        }, TimeSpan.FromSeconds(5)));
         _store.QueueHistory(id, "[3]");
         _store.Dispose();
         using var reopened = new SessionStore(_dir, _time);

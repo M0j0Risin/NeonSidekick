@@ -555,8 +555,8 @@ public sealed class NetworkTests
     public void Offered_PingBehindAPinger()
     {
         var tools = ChatScreen.NetworkTools(Access(), new NetworkBudget());
-        Assert.Equal(6, ChatScreen.NetworkToolsFor(tools, _settings, _pinger).Count);   // net_certs went on 2026-12-02
-        Assert.DoesNotContain(ChatScreen.NetworkToolsFor(tools, _settings, null), t => t is NetPingTool or NetTraceTool);
+        Assert.Equal(6, ChatScreen.NetworkToolsFor(tools, _pinger).Count);   // net_certs went on 2026-12-02
+        Assert.DoesNotContain(ChatScreen.NetworkToolsFor(tools, null), t => t is NetPingTool or NetTraceTool);
         Assert.All(tools, t => Assert.Contains(t.Name, Plans.PlanTools.ReadOnly));
     }
 

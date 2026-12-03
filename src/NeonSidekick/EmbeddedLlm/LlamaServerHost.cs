@@ -613,7 +613,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
                 DiagnosticLog.Info(Category, "Stopped llama-server.");
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)   // a tree kill's gathered failures too (2026-12-03, the review's #90)
         {
             DiagnosticLog.Debug(Category, "Stopping llama-server: " + ex.Message);
         }

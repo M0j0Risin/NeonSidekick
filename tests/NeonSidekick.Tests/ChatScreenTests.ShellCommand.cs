@@ -502,7 +502,7 @@ public partial class ChatScreenTests
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.PurgeWord), ChatScreen.ShellChoices("isolation p", purge: true).Single().Note);
         Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
         Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
-        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Select(m => "police " + m), ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));   // off, on, watch where it runs (2026-12-02)
+        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Select(m => "police " + m), ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));   // off, patrol, detective where it runs (2026-12-02)
         Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));
         Assert.Empty(ChatScreen.ShellChoices("doctor ", purge: false));
         Assert.Empty(ChatScreen.ShellChoices("env ", purge: false));

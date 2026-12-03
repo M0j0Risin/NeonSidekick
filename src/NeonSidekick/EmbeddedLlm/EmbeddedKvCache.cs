@@ -81,11 +81,11 @@ public static class EmbeddedKvCache
         _ => "f16",
     };
 
-    /// <summary>The cache's size against f16: 1, 8.5 / 16 and 4.5 / 16 bits a value (rounded up). Pinned.</summary>
+    /// <summary>The cache's size against f16: 1, 8.5 / 16 and 4.5 / 16 bits a value (q8_0 and q4_0 blocks, their scales counted; exact since 2026-12-03, the review's #23). Pinned.</summary>
     public static double Factor(KvPrecision precision) => precision switch
     {
-        KvPrecision.Eight => 0.53,
-        KvPrecision.Four => 0.28,
+        KvPrecision.Eight => 8.5 / 16,
+        KvPrecision.Four => 4.5 / 16,
         _ => 1.0,
     };
 
@@ -206,9 +206,20 @@ public sealed class LlamaFitProbe : IFitProbe
             {
                 process.Kill(entireProcessTree: true);
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)
             {
-                // Already gone.
+                // Already gone, or the kill's own failure (2026-12-03, the review's #90, UpdateStage's filter): logged, never thrown past the probe.
+                DiagnosticLog.Debug(KvFitPicker.Category, "llama-fit-params' kill: " + ex.Message);
+            }
+
+            // The reads observed before anything leaves (2026-12-03, the review's #25): the timeout's and the caller's cancel alike.
+            try
+            {
+                await Task.WhenAll(output, errors).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
+            {
+                // the pipes closed with the process, or the caller's cancel stopped the reads
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -281,6 +292,23 @@ public static partial class KvFitPicker
     private static partial Regex ContextPattern();
 
     /// <summary>
+    /// One probe run; any failure but the caller's cancel reads as "doesn't fit" (2026-12-03, the review's #92: a probe that threw ended the start),
+    /// logged, so the pick goes on and at worst takes 16-bit with its warning.
+    /// </summary>
+    private static async Task<FitProbeResult> RunProbeAsync(IFitProbe probe, string tool, LlamaLaunch launch, KvPrecision precision, int marginMiB, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await probe.RunAsync(tool, launch.WorkingDirectory, LlamaArguments.FitProbe(launch, precision, marginMiB), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(Category, "llama-fit-params failed (" + EmbeddedKvCache.Word(precision) + "): " + ex.Message);
+            return new FitProbeResult(-1, "");
+        }
+    }
+
+    /// <summary>
     /// Picks the precision for <paramref name="launch"/> (its <see cref="LlamaLaunch.KvCache"/> <c>fit</c>): <paramref name="tool"/> is the
     /// <c>llama-fit-params</c> path, null when it isn't there.
     /// </summary>
@@ -298,7 +326,7 @@ public static partial class KvFitPicker
         {
             foreach (var precision in EmbeddedKvCache.FitOrder)
             {
-                var run = await probe.RunAsync(tool, launch.WorkingDirectory, LlamaArguments.FitProbe(launch, precision, marginMiB), cancellationToken).ConfigureAwait(false);
+                var run = await RunProbeAsync(probe, tool, launch, precision, marginMiB, cancellationToken).ConfigureAwait(false);
                 tried.Add(EmbeddedKvCache.Word(precision) + (run.ExitCode == 0 ? " holds it" : " doesn't"));
                 if (run.ExitCode == 0)
                 {
@@ -316,7 +344,7 @@ public static partial class KvFitPicker
         bool window = false;
         foreach (var precision in EmbeddedKvCache.FitOrder)
         {
-            var run = await probe.RunAsync(tool, launch.WorkingDirectory, LlamaArguments.FitProbe(launch, precision, marginMiB), cancellationToken).ConfigureAwait(false);
+            var run = await RunProbeAsync(probe, tool, launch, precision, marginMiB, cancellationToken).ConfigureAwait(false);
             int? context = run.ExitCode == 0 ? FittedContext(run.Output) : null;
             tried.Add(EmbeddedKvCache.Word(precision) + " " + (context is { } c ? c.ToString("N0", CultureInfo.InvariantCulture) : "no fit"));
             if (context is not { } fitted)

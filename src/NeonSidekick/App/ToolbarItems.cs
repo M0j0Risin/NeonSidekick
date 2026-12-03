@@ -420,8 +420,6 @@ public static class ToolbarItems
 
     public const string OffWord = "off";
 
-    /// <summary>The police slot's state while the watch is on too (2026-12-01, 🕵️): its one-click note says so. Pinned.</summary>
-
     /// <summary><c>/toolbar edit</c> (2026-10-12, the user's ask, as <c>/homebar edit</c>): the <c>Toolbar</c> row's checklist. Pinned.</summary>
     public const string EditWord = "edit";
 

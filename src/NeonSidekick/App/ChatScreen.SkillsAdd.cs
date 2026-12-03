@@ -73,6 +73,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task SkillsNewAsync((string? Name, bool Global) parsed, CancellationToken cancellationToken)
     {
+        // Refused while Agent skills is off (2026-12-03, the review's #77), as /learn: a new skill would sit where nothing loads it.
+        if (!_effective().AgentSkills)
+        {
+            _transcript.Error(SkillsOffError);
+            return;
+        }
+
         if (parsed.Name is not { } name)
         {
             _transcript.Error(SkillRecordText.SkillsUsageError);

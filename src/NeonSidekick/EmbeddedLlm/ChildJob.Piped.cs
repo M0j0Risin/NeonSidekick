@@ -18,7 +18,8 @@ internal sealed record PipedChild(Process Process, nint Job, SafeFileHandle Inpu
 /// <param name="JoinJob">Joins the watch's port (§2) while the job is still empty, before the child is made; null on success, else why.</param>
 /// <param name="Token">A normal-user token to start with (§3, the admin drop) through <c>CreateProcessAsUserW</c>; 0 for the app's own.</param>
 /// <param name="SecurityCapabilities">A <c>SECURITY_CAPABILITIES</c> the start puts the child in an AppContainer with (§4); 0 for none.</param>
-internal sealed record PipedOptions(Shell.ShellJobLimits? Limits = null, bool RequireJob = false, Func<nint, string?>? JoinJob = null, nint Token = 0, nint SecurityCapabilities = 0);
+/// <param name="ShellStarted">Called with the job and the suspended child's pid just before the assign (2026-12-03, the review's #5: the watch skips the shell by id).</param>
+internal sealed record PipedOptions(Shell.ShellJobLimits? Limits = null, bool RequireJob = false, Func<nint, string?>? JoinJob = null, nint Token = 0, nint SecurityCapabilities = 0, Action<nint, int>? ShellStarted = null);
 
 public static partial class ChildJob
 {
@@ -179,7 +180,7 @@ public static partial class ChildJob
             Monitor.Exit(processStart);
             locked = false;
 
-            var process = Launch(job, started, out bool inJob, out error, requireJob);
+            var process = Launch(job, started, out bool inJob, out error, requireJob, options?.ShellStarted);
             if (process is null)
             {
                 uncontained = requireJob && !inJob;

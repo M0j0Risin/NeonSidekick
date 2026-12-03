@@ -112,4 +112,26 @@ public sealed class AdvisorHostTests : IDisposable
         host.Forget("dba");
         Assert.True(_clients[2].Disposed);
     }
+
+    /// <summary>A link whose dispose throws (2026-12-03, the review's #32): the others still stop, and the next link isn't failed by it.</summary>
+    [Fact]
+    public async Task Reset_ADisposeThatThrows_NeverFailsTheNextLink()
+    {
+        Profiles.Create(_home, "dba", OnClaudeCode());
+        Profiles.Create(_home, "qa", OnClaudeCode());
+        _effective = new AppSettingsData { AdvisorList = [new AdvisorEntry("dba", "architect"), new AdvisorEntry("qa", "tester")] };
+        using var session = Session();
+        using var host = new AdvisorHost(session, () => _home, () => _effective);
+        await host.LinkAsync(host.Read("dba")!, CancellationToken.None);
+        await host.LinkAsync(host.Read("qa")!, CancellationToken.None);
+        _clients[0].ThrowOnDispose = true;
+
+        host.Reset();
+        var (link, problem) = await host.LinkAsync(host.Read("dba")!, CancellationToken.None);
+
+        Assert.NotNull(link);
+        Assert.Null(problem);
+        Assert.True(host.Stopping.IsCompletedSuccessfully);
+        Assert.All(_clients.Take(2), client => Assert.True(client.Disposed));
+    }
 }

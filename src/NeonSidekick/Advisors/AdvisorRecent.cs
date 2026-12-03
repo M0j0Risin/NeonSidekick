@@ -116,7 +116,8 @@ public static class AdvisorRecent
     {
         yield return (App.ChatScreen.EventLogToolNames, call => EventLog.EventLogText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.EventLogTool.LogArgument), Argument(call, Llm.Tools.EventLogEventTool.RecordArgument)));
         // The admin families (2026-10-15, the admin-tools plan's item 10): services, tasks and the directory; the network results are not withheld
-        // (net_certs was, until it went on 2026-12-02).
+        // (net_certs was, until it went on 2026-12-02). A retired tool's results a saved session still holds stay withheld (2026-12-03, the review's #84).
+        yield return (RetiredToolNames, call => AdvisorText.RetiredToolWithheld(call.Name));
         yield return (App.ChatScreen.ServiceToolNames, call => Services.ServiceText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.ServiceTool.NameArgument)));
         yield return (App.ChatScreen.TaskToolNames, call => Tasks.TaskText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.TaskTool.PathArgument)));
         yield return (App.ChatScreen.DirectoryToolNames, call => ActiveDirectory.DirectoryText.WithheldFromAdvisor(call.Name, Argument(call, call.Name switch
@@ -128,6 +129,9 @@ public static class AdvisorRecent
         // The database tools (2026-10-24, the database review's J2, decision DB4): a query's rows never reach an advisor's prompt.
         yield return (App.ChatScreen.DatabaseToolNames, call => Sql.SqlText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.SqlTool.ConnectionArgument) ?? Argument(call, Llm.Tools.SqliteTool.DatabaseArgument)));
     }
+
+    /// <summary>The tools gone from the app whose results were withheld (a literal: their classes are gone), for the sessions that still hold them.</summary>
+    public static readonly IReadOnlySet<string> RetiredToolNames = new HashSet<string>(StringComparer.Ordinal) { "net_certs" };
 
     /// <summary>The stand-in line for <paramref name="call"/> when its family is withheld; null when the advisor may read its result.</summary>
     public static string? StandIn(FunctionCallContent call)

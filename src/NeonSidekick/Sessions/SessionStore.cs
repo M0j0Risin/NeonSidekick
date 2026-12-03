@@ -1622,9 +1622,9 @@ public sealed partial class SessionStore : IDisposable
         }
     }
 
-    /// <summary>The connection, opened on first use; null after a failed open or a schema other than <see cref="SchemaVersion"/>. Caller holds the lock.</summary>
     /// <summary>
-    /// The connection (<see cref="OpenCore"/>), with the queued histories written first (2026-12-02, <see cref="QueueHistory"/>): every method calls
+    /// The connection (<see cref="OpenCore"/>: opened on first use; null after a failed open or a schema other than <see cref="SchemaVersion"/>),
+    /// with the queued histories written first (2026-12-02, <see cref="QueueHistory"/>): every method calls
     /// it under <c>_gate</c>, so no read sees a row older than a save already made.
     /// </summary>
     private SqliteConnection? Open()

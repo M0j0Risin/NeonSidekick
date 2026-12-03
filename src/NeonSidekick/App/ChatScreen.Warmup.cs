@@ -51,6 +51,13 @@ internal sealed partial class ChatScreen
             return;   // the next pass after their ends (each end wakes the loop)
         }
 
+        // Not while /learn runs, waits paused or is pending (2026-12-03, the review's #82): the two would share the one embedded slot, and the
+        // reflection's end wakes the loop for the next pass.
+        if (_session.IsLearning || Volatile.Read(ref _pausedLearn) is not null || _pendingLearn is not null)
+        {
+            return;
+        }
+
         _warmClaimed = assistant;
         // The turn's own inputs, a line typed at the PC assumed: its speech as BeginTurn would decide it, no speaker started; no process
         // registry, so the exits noted since the last turn stay for the real turn's polls.
@@ -112,6 +119,11 @@ internal sealed partial class ChatScreen
             await _jobs.WhenEndedAsync(BackgroundJobKind.Warmup, token).ConfigureAwait(false);
             return true;
         }), cancellationToken).ConfigureAwait(false);
+        if (cancelled && !cancellationToken.IsCancellationRequested)
+        {
+            _transcript.Notice(BackgroundJobText.WarmupWaitStopped);   // the Esc said once here, for every caller (2026-12-03, the review's #20)
+        }
+
         return !cancelled && !cancellationToken.IsCancellationRequested;
     }
 

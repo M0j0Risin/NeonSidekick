@@ -310,8 +310,9 @@ internal sealed class ToolsMenu
                 subs = _pane.ShownSubs;
                 if (pick.Refresh)
                 {
-                    Sink.Notice(SettingsMenu.ReplyEndedNotice);   // the reply ended under the pane (2026-10-12): every row open now
-                    kept = facts;
+                    // The reply ended under the pane (2026-10-12): every row open now. The facts read again (2026-12-03, the review's #48): the
+                    // reply may have changed what is offered; only the filter keeps them.
+                    Sink.Notice(SettingsMenu.ReplyEndedNotice);
                     continue;
                 }
 

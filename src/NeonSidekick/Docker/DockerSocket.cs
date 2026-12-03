@@ -214,7 +214,7 @@ public static class DockerSocket
     /// CLI's built-in context names no file), or none named. A named context with no such endpoint has a null path, and its
     /// <see cref="ContextEndpoint.Host"/> when it has one (another scheme), so the look can refuse it as <c>docker</c> would fail.
     /// </summary>
-    private static ContextEndpoint? ContextSocket(Func<string, string?> environment, string home, Func<string, string?> readFile)
+    internal static ContextEndpoint? ContextSocket(Func<string, string?> environment, string home, Func<string, string?> readFile)
     {
         string folder = Blank(environment(ConfigVariable)) is { } config ? Expand(config, home) : Join(home, ".docker");
         string? name = Blank(environment(ContextVariable)) ?? JsonString(readFile(Join(folder, "config.json")), "currentContext");
@@ -251,7 +251,7 @@ public static class DockerSocket
     }
 
     /// <summary>A context in force: its name, its socket's path (null when it names none), and its endpoint as written (null when unreadable).</summary>
-    private sealed record ContextEndpoint(string Name, string? Path, string? Host);
+    internal sealed record ContextEndpoint(string Name, string? Path, string? Host);
 
     /// <summary>One string member of a JSON object's text, or null (no text, not JSON, no such string).</summary>
     private static string? JsonString(string? text, string member)

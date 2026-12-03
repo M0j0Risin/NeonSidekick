@@ -305,7 +305,7 @@ public sealed class MonitorSetupTool(MonitorToolHooks hooks, bool listOnly = fal
 
         var line = string.Equals(typed, MonitorCommand.BackWord, StringComparison.OrdinalIgnoreCase)
             ? new MonitorArgs(MonitorVerb.Back) : new MonitorArgs(MonitorVerb.Use, Setup: typed);
-        var (name, plan, back, error) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
+        var (name, plan, back, error, _) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
         if (plan is null)
         {
             return "Error: " + error;

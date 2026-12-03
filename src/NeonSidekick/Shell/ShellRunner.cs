@@ -210,7 +210,9 @@ public sealed class ShellRunner
                     variables["TEMP"] = prepared.TempFolder;
                     variables["TMP"] = prepared.TempFolder;
                     // A small git config in the container's folder, the short list of keys the app reads: it can't read your user folder (2026-12-01, the user's call).
-                    foreach (var (name, value) in IsolatedGitConfig.Mirror(prepared.ContainerFolder, containment.Isolation?.UserFolder ?? "", containment.Isolation?.GitName ?? "", containment.Isolation?.GitEmail ?? "", Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, containment.Isolation?.UserFolder ?? "")))
+                    var want = containment.Isolation;
+                    foreach (var (name, value) in IsolatedGitConfig.Mirror(prepared.ContainerFolder, want?.UserFolder ?? "", want?.GitName ?? "", want?.GitEmail ?? "",
+                        Git.GitGlobalConfig.Read(IsolatedGitConfig.ReadKeys, want?.UserFolder ?? "", want?.Home, want?.XdgConfigHome), want?.Home, want?.XdgConfigHome))
                     {
                         variables[name] = value;
                     }
@@ -231,7 +233,8 @@ public sealed class ShellRunner
                 }
 
                 var environment = new ProcessStartInfo();
-                ChildEnvironment.Apply(environment, started);
+                // An isolated launch goes without every secret-named variable (2026-12-03, the review's #105).
+                ChildEnvironment.Apply(environment, started, isolated);
                 var options = containment is null && token == 0
                     ? null
                     : new EmbeddedLlm.PipedOptions(
@@ -239,7 +242,8 @@ public sealed class ShellRunner
                         RequireJob: isolated,
                         JoinJob: containment is null ? null : job => ShellWatch.JoinHere(job, containment, id),
                         Token: token,
-                        SecurityCapabilities: container?.Capabilities ?? 0);
+                        SecurityCapabilities: container?.Capabilities ?? 0,
+                        ShellStarted: containment is null ? null : ShellWatch.SetShell);
                 var piped = EmbeddedLlm.ChildJob.StartPiped(launch.Executable, WindowsCommandLine(started), launch.WorkingDirectory, environment.Environment, killOnClose: true, options, out string error, out bool uncontained);
                 if (piped is not null)
                 {
@@ -282,7 +286,7 @@ public sealed class ShellRunner
 
         if (elevated)
         {
-            throw new ShellStartException(ShellText.CouldNotDropAdmin("the program couldn't be started under the dropped token"));
+            throw new ShellStartException(ShellText.CouldNotDropAdmin(ShellText.DroppedTokenStartFailed));
         }
 
 

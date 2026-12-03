@@ -169,7 +169,8 @@ public sealed class RalphVerifier : IRalphVerifier
         // An isolated check's container prepared first, under the loop's stop; a refusal is NotRun, which stops the loop as a refusal does.
         if (containment is not null && await ShellContainer.PrepareOrRefuseAsync(Container, containment, Preparing, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            return new RalphCheckResult(RalphCheckKind.NotRun, null, refused, TimeSpan.Zero);
+            // A stop while it set up is the loop's stop (2026-12-03, the review's #54), not a refusal that ends it as one.
+            return new RalphCheckResult(cancellationToken.IsCancellationRequested ? RalphCheckKind.Cancelled : RalphCheckKind.NotRun, null, refused, TimeSpan.Zero);
         }
 
         DiagnosticLog.Info(ShellKinds.Category, ApprovedLogLine(command, shell));

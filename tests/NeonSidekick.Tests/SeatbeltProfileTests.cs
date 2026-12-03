@@ -20,7 +20,7 @@ public sealed class SeatbeltProfileTests
     [Fact]
     public void TheText_HoldsNoPath_AndNamesEachParameter()
     {
-        string text = SeatbeltProfile.Text(IsolationNetwork.Internet, credentials: 8, dockerSockets: 2);
+        string text = SeatbeltProfile.Text(IsolationNetwork.Internet, credentials: 8, sockets: 2);
         Assert.DoesNotContain("/Users", text, StringComparison.Ordinal);
         Assert.Contains("(param \"ROOT\")", text, StringComparison.Ordinal);
         Assert.Contains("(param \"TMP\")", text, StringComparison.Ordinal);
@@ -28,8 +28,8 @@ public sealed class SeatbeltProfileTests
         Assert.DoesNotContain("(param \"HOME\")", text, StringComparison.Ordinal);
         Assert.Contains("(param \"CRED_7\")", text, StringComparison.Ordinal);
         Assert.DoesNotContain("CRED_8", text, StringComparison.Ordinal);
-        Assert.Contains("(param \"DOCKER_1\")", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("DOCKER_2", text, StringComparison.Ordinal);
+        Assert.Contains("(param \"SOCKET_1\")", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("SOCKET_2", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class SeatbeltProfileTests
 
         string none = SeatbeltProfile.Text(IsolationNetwork.None, 0, 1);
         Assert.Contains("(deny network-outbound (remote ip))", none, StringComparison.Ordinal);
-        Assert.Contains("(remote unix-socket (path-literal (param \"DOCKER_0\")))", none, StringComparison.Ordinal);
+        Assert.Contains("(remote unix-socket (path-literal (param \"SOCKET_0\")))", none, StringComparison.Ordinal);
         Assert.Contains("(deny appleevent-send)", none, StringComparison.Ordinal);
         Assert.Contains("(global-name-regex #\"^com\\.apple\\.coreservices\\.\")", none, StringComparison.Ordinal);   // launchservicesd, appleevents, …
         Assert.Contains("(global-name-regex #\"^com\\.apple\\.lsd\\.\")", none, StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public sealed class SeatbeltProfileTests
         Assert.Contains("TMP=/private/var/folders/xy/T", args);
         Assert.Contains("APP_HOME=/Users/a/.neonsidekick", args);
         Assert.Contains("CRED_1=/Users/a/.aws", args);
-        Assert.Contains("DOCKER_0=/var/run/docker.sock", args);
+        Assert.Contains("SOCKET_0=/var/run/docker.sock", args);
         Assert.Equal(["/bin/zsh", "-lc", "echo hi"], args.Skip(args.Count - 3));
         Assert.Equal("/w", wrapped.WorkingDirectory);
     }
@@ -112,14 +112,44 @@ public sealed class SeatbeltProfileTests
     [Fact]
     public void ThePaths_TakeTheMacsCredentialFolders_AndTheSockets_EachResolved()
     {
-        var want = new ShellIsolationWant(IsolationNetwork.None, "/w", [], null, "/h", "/Users/a", null, DockerSockets: ["/var/run/docker.sock", "/var/run/docker.sock"]);
+        var want = new ShellIsolationWant(IsolationNetwork.None, "/w", [], null, "/h", "/Users/a", null, DeniedSockets: ["/var/run/docker.sock", "/var/run/docker.sock"]);
         var paths = SeatbeltPaths.Of(want, "/tmp", p => "R" + p);
         Assert.Equal("R/w", paths.Root);
         Assert.Equal("R/tmp", paths.Tmp);
         Assert.Equal("R/h", paths.AppHome);
         Assert.Equal(CredentialFolders.For(windows: false).Count, paths.Credentials.Count);
         Assert.Contains("R" + Path.Combine("/Users/a", ".ssh"), paths.Credentials);
-        Assert.Equal(["R/var/run/docker.sock"], paths.DockerSockets);
+        // The socket once, then gpg-agent's in ~/.gnupg (2026-12-03, the review's #97).
+        Assert.Equal(["R/var/run/docker.sock", .. SeatbeltPaths.GpgSockets.Select(name => "R" + Path.Combine("/Users/a", ".gnupg", name))], paths.DeniedSockets);
         Assert.Equal(IsolationNetwork.None, paths.Network);
+    }
+
+    /// <summary>
+    /// The working folder's trusted files can't be written (2026-12-03, the review's #102): a deny after the ROOT allow, each a parameter, so
+    /// it holds before they exist; launchd's agent sockets refused by pattern (#97).
+    /// </summary>
+    [Fact]
+    public void TheTrustedFiles_AreDeniedAfterTheRoot_AndLaunchdsListeners()
+    {
+        string text = SeatbeltProfile.Text(IsolationNetwork.Both, 0, 0);
+        int root = text.IndexOf("(allow file-read* file-write* (subpath (param \"ROOT\")))", StringComparison.Ordinal);
+        int trusted = text.IndexOf("(param \"TRUSTED_DIR_0\")", StringComparison.Ordinal);
+        Assert.True(root > 0 && trusted > root);
+        Assert.Contains("(literal (param \"TRUSTED_FILE_4\"))", text, StringComparison.Ordinal);
+        Assert.Contains("path-regex #\"" + SeatbeltProfile.LaunchdListeners + "\"", text, StringComparison.Ordinal);
+
+        var want = new ShellIsolationWant(IsolationNetwork.None, "/w", [], null, "/h", "/Users/a", null);
+        var args = SeatbeltLaunch.Wrap(new ProcessLaunch("/bin/zsh", ["-c", "true"], null, "/w", "true", ShellKinds.Category), SeatbeltPaths.Of(want, "/tmp", p => p)).ArgumentList!;
+        Assert.Contains("TRUSTED_DIR_0=/w/.claude", args);
+        Assert.Contains("TRUSTED_FILE_0=/w/.mcp.json", args);
+        Assert.Contains("TRUSTED_FILE_4=/w/CLAUDE.md", args);
+    }
+
+    /// <summary>The private temp a profile's isolated commands get on a Mac (2026-12-03, the review's #101): one per profile, under the temp folder.</summary>
+    [Fact]
+    public void ThePrivateTemp_IsOnePerProfile()
+    {
+        Assert.Equal(Path.Combine("/tmp", "NeonSidekick-isolated", "work"), SeatbeltPaths.PrivateTemp("/tmp", Path.Combine("/h", "profiles", "work")));
+        Assert.Equal(Path.Combine("/tmp", "NeonSidekick-isolated", "default"), SeatbeltPaths.PrivateTemp("/tmp", null));
     }
 }

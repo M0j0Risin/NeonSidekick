@@ -8,12 +8,19 @@ namespace NeonSidekick.Shell;
 /// </summary>
 public static class CredentialFolders
 {
-    /// <summary>The entries both systems share, relative to the user folder.</summary>
-    public static readonly IReadOnlyList<string> Shared = [".ssh", ".aws", ".azure", ".kube", ".gnupg", ".docker"];
+    /// <summary>
+    /// The entries both systems share, relative to the user folder: the folders, then (2026-12-03, the review's #98) the files and folders git,
+    /// gh, npm, pip and PostgreSQL keep tokens and passwords in, so <c>~/.config</c> is refused as a read folder too.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Shared =
+    [
+        ".ssh", ".aws", ".azure", ".kube", ".gnupg", ".docker",
+        ".git-credentials", ".netrc", "_netrc", ".npmrc", ".pypirc", ".pgpass", ".config/gh", ".config/git/credentials",
+    ];
 
-    /// <summary>The relative entries for one system: <see cref="Shared"/>, then gcloud's (and on a Mac the Keychains). Pure.</summary>
+    /// <summary>The relative entries for one system: <see cref="Shared"/>, then gcloud's and gh's (and on a Mac the Keychains). Pure.</summary>
     public static IReadOnlyList<string> For(bool windows) => windows
-        ? [.. Shared, Path.Combine("AppData", "Roaming", "gcloud")]
+        ? [.. Shared, Path.Combine("AppData", "Roaming", "gcloud"), Path.Combine("AppData", "Roaming", "GitHub CLI")]
         : [.. Shared, ".config/gcloud", "Library/Keychains"];
 
     /// <summary>The entries under <paramref name="userFolder"/>, full paths, for one system. Pure.</summary>

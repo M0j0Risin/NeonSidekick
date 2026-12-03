@@ -10932,6 +10932,20 @@ public partial class ChatScreenTests : IDisposable
     /// The strip under the settings in force names its off glyphs (2026-10-03): a tool switch that is off, and the officer under the policy off
     /// (2026-11-23, the user's ask; the lock and 🐚 too until 2026-12-01, when 🐚 went and 🚫 said off itself); never a pane's glyph or a window.
     /// </summary>
+    /// <summary>Isolation on where this system has no backend draws 🦋 (2026-12-03, the review's #7): nothing runs isolated there.</summary>
+    [Fact]
+    public void ToolbarStripFor_IsolationWithNoBackend_DrawsTheButterfly()
+    {
+        var items = ToolbarItems.Resolve([ToolbarItems.Isolation]);
+        var shown = new AppSettingsData { ShellIsolation = true };
+        var windows = Shell.ShellHost.Here with { Backends = Shell.ShellBackends.For(windows: true), Windows = true };
+        var none = Shell.ShellHost.Here with { Backends = Shell.ShellBackends.None };
+
+        Assert.Contains(ScreenPane.IsolationGlyph, ChatScreen.ToolbarStripFor(items, shown, host: windows).Strip, StringComparison.Ordinal);
+        Assert.Contains(Shell.ShellText.IsolationOffGlyph, ChatScreen.ToolbarStripFor(items, shown, host: none).Strip, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScreenPane.IsolationGlyph, ChatScreen.ToolbarStripFor(items, shown, host: none).Strip, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ToolbarStripFor_TheSettings_NameTheOffGlyphs()
     {

@@ -53,7 +53,9 @@ public sealed record ShellHost(
     Func<string?> InstallFolder,
     Func<string, ShellVolume> Volume,
     Func<string, string?>? Variable = null,
-    Func<string, ShellFolderAccess>? Access = null)
+    Func<string, ShellFolderAccess>? Access = null,
+    Func<string, string>? RealPath = null,
+    Func<string, string?>? ReadFile = null)
 {
     /// <summary>Where a Mac's Seatbelt wrapper lives.</summary>
     public const string SandboxExec = "/usr/bin/sandbox-exec";
@@ -68,7 +70,22 @@ public sealed record ShellHost(
         WriteGuard.HomeFolder,
         WriteGuard.InstallFolder,
         folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.VolumeOf(folder) : ShellVolume.Local,
-        Access: folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.AccessOf(folder) : ShellFolderAccess.Unknown);
+        Access: folder => OperatingSystem.IsWindows() ? WindowsShellContainerSystem.AccessOf(folder) : ShellFolderAccess.Unknown,
+        RealPath: path => OperatingSystem.IsWindows() ? WorkingDirectory.FinalPath(path) : SeatbeltPaths.RealPath(path),
+        ReadFile: ReadFileHere);
+
+    /// <summary>A file's text, or null when it is missing or can't be read (2026-12-03, the review's #96: a Docker context's files).</summary>
+    private static string? ReadFileHere(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>
@@ -87,7 +104,9 @@ public sealed record ShellWatchPolice(
 /// <summary>
 /// What isolation wants for one launch (2026-11-30, the shell sandboxing plan's Tier 2): the network mode, the working folder (the command's
 /// folder's root: the grant is the whole working directory), the read folders, the profile folder the record and the container's id live in,
-/// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted.
+/// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted. <see cref="DeniedSockets"/> are a
+/// Mac's sockets its profile refuses (Docker's, the SSH agent's); <see cref="Home"/> and <see cref="XdgConfigHome"/> your <c>HOME</c> and
+/// <c>XDG_CONFIG_HOME</c> as set (2026-12-03, the review's #37: git reads its global files there), null when unset.
 /// </summary>
 public sealed record ShellIsolationWant(
     IsolationNetwork Network,
@@ -98,14 +117,16 @@ public sealed record ShellIsolationWant(
     string UserFolder,
     string? Refusal,
     bool NoPersistentAcls = false,
-    IReadOnlyList<string>? DockerSockets = null,
+    IReadOnlyList<string>? DeniedSockets = null,
     string GitName = "",
     string GitEmail = "",
-    IReadOnlyDictionary<string, string>? ToolVariables = null);
+    IReadOnlyDictionary<string, string>? ToolVariables = null,
+    string? Home = null,
+    string? XdgConfigHome = null);
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
-/// descendant watch's police (<see cref="Watch"/>, Windows, while <i>Shell police watch</i> and <i>Shell police</i> are on), isolation
+/// descendant watch's police (<see cref="Watch"/>, Windows, while <i>Shell police</i> is <c>detective</c>), isolation
 /// (<see cref="Isolation"/>, while <i>Shell isolation</i> is on) and the request for the log lines. Built by the pure <see cref="From"/> at each
 /// start site on its own thread; <see cref="Prepared"/> is set by <c>ShellContainer.PrepareAsync</c> for an AppContainer, never inside
 /// <see cref="ShellRunner.Start"/>, which only reads it. A launch with none (tests, old call shapes) runs as before.
@@ -114,9 +135,19 @@ public sealed record ShellContainment
 {
     /// <summary>
     /// Whether isolation's reconcile holds (2026-12-01, the user's pick): <i>Shell policy</i> off, so no shell command can run; the grants
-    /// are neither added ahead nor taken out (<see cref="ShellContainer.Loaded"/>), and 🫧 hides.
+    /// are neither added ahead nor taken out (<see cref="ShellContainer.Loaded"/>), and the toolbar's Isolation item goes dark.
     /// </summary>
     public static bool Holds(AppSettingsData effective) => CommandPolicy.Resolve(effective) == CommandPolicyMode.Off;
+
+    /// <summary>
+    /// Whether isolated commands can run now (2026-12-03, the review's #102: <c>/claude</c> skips the project's settings then): Shell isolation on,
+    /// <i>Shell policy</i> not off, and a backend here.
+    /// </summary>
+    public static bool InForce(AppSettingsData effective, ShellHost? host = null)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return effective.ShellIsolation && !Holds(effective) && Unavailability(host ?? ShellHost.Here) is null;
+    }
 
     /// <summary>The job's caps; null off Windows.</summary>
     public ShellJobLimits? Limits { get; init; }
@@ -198,22 +229,66 @@ public sealed record ShellContainment
         var want = new ShellIsolationWant(
             IsolationNetworks.Resolve(effective),
             root,
-            host.Windows ? [.. effective.ShellIsolationReadFolders] : [],
+            host.Windows ? ReadFoldersOf(effective.ShellIsolationReadFolders, host) : [],
             profile,
             appHome,
             host.UserFolder,
             refusal,
             NoPersistentAcls: host.Windows && volume.NoPersistentAcls,
-            DockerSockets: host.Windows ? null : DockerSocketsOf(effective, host),
+            DeniedSockets: host.Windows ? null : DeniedSocketsOf(effective, host),
             GitName: effective.GitLibName ?? "",
             GitEmail: effective.GitLibEmail ?? "",
-            ToolVariables: host.Windows ? ToolVariablesOf(host) : null);
+            // Both systems since 2026-12-03 (the review's #34): a Mac's own cache inside the working folder is kept too.
+            ToolVariables: ToolVariablesOf(host),
+            Home: Blank(host.Variable?.Invoke("HOME")),
+            XdgConfigHome: Blank(host.Variable?.Invoke("XDG_CONFIG_HOME")));
         return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    /// <summary>
+    /// The read folders a launch may be granted (2026-12-03, the review's #41/#99): a blank or relative entry dropped first (it would resolve
+    /// against the app's own current folder), then each judged as the working folder is (<see cref="FolderReason"/>, its real path too), a
+    /// refused one logged and dropped (an import, a hand edit, a profile copy); the rest by their real path, the one the grant lands on. A
+    /// missing folder passes here: the grant skips it with a notice.
+    /// </summary>
+    internal static IReadOnlyList<string> ReadFoldersOf(IEnumerable<string> saved, ShellHost host)
+    {
+        var folders = new List<string>();
+        foreach (string read in saved ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(read) || !Path.IsPathFullyQualified(read))
+            {
+                Diagnostics.DiagnosticLog.Warn(ShellKinds.Category, $"isolation: read folder '{read}' isn't a full path; skipped");
+                continue;
+            }
+
+            string? reason;
+            try
+            {
+                reason = FolderReason(read, host);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                reason = ex.Message;
+            }
+
+            if (reason is not null)
+            {
+                Diagnostics.DiagnosticLog.Warn(ShellKinds.Category, $"isolation: read folder {read} refused ({reason}); skipped");
+                continue;
+            }
+
+            folders.Add(host.RealPath is { } real ? real(read) : read);
+        }
+
+        return folders;
     }
 
     /// <summary>
     /// The values you set for <see cref="IsolatedToolFolders"/>' variables (2026-12-01), read through the host's one environment reader, only
-    /// those set: a full path inside the working folder is kept at the launch, anything else replaced. Windows only.
+    /// those set: a full path inside the working folder is kept at the launch, anything else replaced. Both systems since 2026-12-03.
     /// </summary>
     internal static IReadOnlyDictionary<string, string> ToolVariablesOf(ShellHost host)
     {
@@ -235,18 +310,34 @@ public sealed record ShellContainment
     }
 
     /// <summary>
-    /// The Docker sockets a Mac's profile refuses by path (2026-11-30, §5): the usual <c>/var/run/docker.sock</c>, Docker Desktop's under your user
-    /// folder, <i>Docker engine pipe</i> and <c>DOCKER_HOST</c> when they name a <c>unix://</c> path or a path. Pure over the host.
+    /// The sockets a Mac's profile refuses by path (2026-11-30, §5): the usual <c>/var/run/docker.sock</c>, every other usual place an engine's
+    /// socket is (<see cref="Docker.DockerSocket.UsualPlaces"/>: OrbStack's, Colima's, Rancher Desktop's; 2026-12-03, the review's #96), the CLI's
+    /// current context's socket, <i>Docker engine pipe</i> and <c>DOCKER_HOST</c> when they name a <c>unix://</c> path or a path, and the SSH
+    /// agent's (<c>SSH_AUTH_SOCK</c>, the review's #97). Pure over the host.
     /// </summary>
-    internal static IReadOnlyList<string> DockerSocketsOf(AppSettingsData effective, ShellHost host)
+    internal static IReadOnlyList<string> DeniedSocketsOf(AppSettingsData effective, ShellHost host)
     {
         var sockets = new List<string> { "/var/run/docker.sock" };
         if (host.UserFolder.Length > 0)
         {
-            sockets.Add(Path.Combine(host.UserFolder, ".docker", "run", "docker.sock"));
+            foreach (string usual in Docker.DockerSocket.UsualPlaces)
+            {
+                string place = Docker.DockerSocket.Expand(usual, host.UserFolder);
+                if (!sockets.Contains(place, StringComparer.Ordinal))
+                {
+                    sockets.Add(place);
+                }
+            }
+
+            if (host.ReadFile is { } readFile
+                && Docker.DockerSocket.ContextSocket(name => host.Variable?.Invoke(name), host.UserFolder, readFile) is { Path: { } context }
+                && context.StartsWith('/') && !sockets.Contains(context, StringComparer.Ordinal))
+            {
+                sockets.Add(context);
+            }
         }
 
-        foreach (string? named in new[] { effective.DockerEnginePipe, host.Variable?.Invoke("DOCKER_HOST") })
+        foreach (string? named in new[] { effective.DockerEnginePipe, host.Variable?.Invoke("DOCKER_HOST"), host.Variable?.Invoke("SSH_AUTH_SOCK") })
         {
             string value = (named ?? "").Trim();
             if (value.StartsWith("unix://", StringComparison.OrdinalIgnoreCase))
@@ -302,11 +393,29 @@ public sealed record ShellContainment
         };
     }
 
-    /// <summary><see cref="JudgeFolder"/>'s reason alone (one of <see cref="ShellText"/>'s <c>Folder…</c> words), or null.</summary>
+    /// <summary>
+    /// <see cref="JudgeFolder"/>'s reason alone (one of <see cref="ShellText"/>'s <c>Folder…</c> words), or null. Judged as spelled and, when the
+    /// host follows links (<see cref="ShellHost.RealPath"/>), as the folder it really is (2026-12-03, the review's #99: a junction to <c>~/.ssh</c>).
+    /// </summary>
     public static string? FolderReason(string folder, ShellHost host, ShellVolume? volume = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(host);
+        if (SpelledReason(folder, host, volume) is { } reason)
+        {
+            return reason;
+        }
+
+        if (host.RealPath?.Invoke(folder) is { Length: > 0 } real && !SameFolder(Trim(Path.GetFullPath(real)), Trim(Path.GetFullPath(folder))))
+        {
+            return SpelledReason(real, host, null);
+        }
+
+        return null;
+    }
+
+    private static string? SpelledReason(string folder, ShellHost host, ShellVolume? volume)
+    {
         string full = Trim(Path.GetFullPath(folder));
         if (full.StartsWith(@"\\", StringComparison.Ordinal) || (volume ?? host.Volume(full)).Remote)
         {
@@ -413,23 +522,43 @@ public sealed record ShellContainment
     /// through <c>url.dll</c> or <c>shell32</c>, and a URL alone as a cmd command. A text check, as the police: a line that builds its target
     /// gets past it, and then Windows still refuses. Bash is refused before this (MSYS2 can't start isolated). Pure.
     /// </summary>
-    public static string? ShellOpenRefusal(string line, ShellKind shell)
+    public static string? ShellOpenRefusal(string line, ShellKind shell) => ShellOpenRefusal(line, shell, 0);
+
+    // 2026-12-03 (the review's #4/#58/#59): the program by its bare name (a path or .exe spelling no way past), cmd's carets dropped outside
+    // quotes and a switch glued to the command's name cut off (start/b), and a nested shell's own line read in its own shell, as the police
+    // read it (CommandPrefix.NestedScript, up to CommandPrefix.MaxDepth).
+    private static string? ShellOpenRefusal(string line, ShellKind shell, int depth)
     {
         ArgumentNullException.ThrowIfNull(line);
-        if (shell == ShellKind.Bash)
+        if (shell == ShellKind.Bash || depth > CommandPrefix.MaxDepth)
         {
             return null;
         }
 
         foreach (string segment in CommandPrefix.Segments(line, shell))
         {
+            if (CommandPrefix.NestedScript(segment, shell) is { Script: { } script } nested && ShellOpenRefusal(script, nested.Shell, depth + 1) is { } inner)
+            {
+                return inner;
+            }
+
             var tokens = CommandPrefix.Tokens(segment, shell, out _);
             if (tokens.Count == 0)
             {
                 continue;
             }
 
+            if (shell == ShellKind.Cmd)
+            {
+                tokens = tokens.Select(Uncaret).ToList();
+                if (GluedSwitch(tokens[0]) is { } cut)
+                {
+                    tokens = [tokens[0][..cut], tokens[0][cut..], .. tokens.Skip(1)];
+                }
+            }
+
             string program = CommandPrefix.Program(tokens[0]);
+            program = program[(program.LastIndexOf('/') + 1)..];
             var rest = tokens.Skip(1).Select(token => token.Trim('"', '\'')).ToList();
             bool opens = program switch
             {
@@ -438,7 +567,7 @@ public sealed record ShellContainment
                 "invoke-item" or "ii" when shell == ShellKind.PowerShell => rest.Count > 0,
                 "explorer" => rest.Count > 0,
                 "rundll32" => rest.Any(word => word.StartsWith("url.dll", StringComparison.OrdinalIgnoreCase) || word.StartsWith("shell32", StringComparison.OrdinalIgnoreCase)),
-                _ => shell == ShellKind.Cmd && IsUrl(tokens[0].Trim('"', '\'')),
+                _ => shell == ShellKind.Cmd && IsBareUrl(tokens[0].Trim('"', '\'')),
             };
             if (opens)
             {
@@ -449,14 +578,64 @@ public sealed record ShellContainment
         return null;
     }
 
-    /// <summary>cmd's <c>start</c> target from its raw words: past its <c>/x</c> options and the title (the first quoted word), the next word, unquoted; null for none.</summary>
+    /// <summary>A cmd word with its carets (cmd's escape) dropped outside double quotes, as cmd reads it: <c>st^art</c> is <c>start</c>.</summary>
+    private static string Uncaret(string word)
+    {
+        if (!word.Contains('^', StringComparison.Ordinal))
+        {
+            return word;
+        }
+
+        var text = new System.Text.StringBuilder(word.Length);
+        bool quoted = false;
+        for (int i = 0; i < word.Length; i++)
+        {
+            char c = word[i];
+            if (c == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (c == '^' && !quoted)
+            {
+                if (i + 1 < word.Length)
+                {
+                    text.Append(word[++i]);
+                }
+
+                continue;
+            }
+
+            text.Append(c);
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>Where a <c>/switch</c> glued to a cmd command's bare name starts (<c>start/b</c>, <c>explorer/e,…</c>); null for none or a path.</summary>
+    private static int? GluedSwitch(string word)
+    {
+        int slash = word.IndexOf('/', StringComparison.Ordinal);
+        return slash > 0 && word[..slash].All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') ? slash : null;
+    }
+
+    /// <summary>
+    /// cmd's <c>start</c> target from its raw words: past its <c>/x</c> options (and the value after <c>/D</c>, <c>/node</c> and <c>/affinity</c>)
+    /// and the title (the first quoted word), the next word, unquoted; null for none.
+    /// </summary>
     private static string? CmdStartTarget(IReadOnlyList<string> words)
     {
         bool titled = false;
-        foreach (string word in words)
+        for (int i = 0; i < words.Count; i++)
         {
+            string word = words[i];
             if (word.StartsWith('/'))
             {
+                if (word.Equals("/d", StringComparison.OrdinalIgnoreCase) || word.Equals("/node", StringComparison.OrdinalIgnoreCase)
+                    || word.Equals("/affinity", StringComparison.OrdinalIgnoreCase))
+                {
+                    i++;   // the option's value
+                }
+
                 continue;
             }
 
@@ -473,9 +652,12 @@ public sealed record ShellContainment
         return null;
     }
 
+    // Start-Process' switches that take no value (each a prefix PowerShell accepts, or an alias).
+    private static readonly string[] StartProcessSwitches = ["wait", "nonewwindow", "passthru", "usenewenvironment", "loaduserprofile"];
+
     /// <summary>
-    /// <c>Start-Process</c>'s file: <c>-FilePath</c>'s value (or <c>-Path</c>, <c>-PSPath</c>, a prefix of either), else the first word that isn't a
-    /// parameter or a parameter's value. Null for none.
+    /// <c>Start-Process</c>'s file: <c>-FilePath</c>'s value (or <c>-Path</c>, <c>-PSPath</c>, a prefix of either; glued as <c>-FilePath:x</c> too),
+    /// else the first word that isn't a parameter or a parameter's value. Null for none.
     /// </summary>
     private static string? StartProcessTarget(IReadOnlyList<string> words)
     {
@@ -488,12 +670,22 @@ public sealed record ShellContainment
             }
 
             string name = word.TrimStart('-').ToLowerInvariant();
-            if (name.Length > 0 && ("filepath".StartsWith(name, StringComparison.Ordinal) || name is "path" or "pspath") && i + 1 < words.Count)
+            string? glued = null;
+            int colon = name.IndexOf(':', StringComparison.Ordinal);
+            if (colon >= 0)
             {
-                return words[i + 1];
+                glued = word[(word.IndexOf(':', StringComparison.Ordinal) + 1)..];
+                name = name[..colon];
             }
 
-            if (!name.StartsWith("wait", StringComparison.Ordinal) && !name.StartsWith("nonew", StringComparison.Ordinal) && !name.StartsWith("passthru", StringComparison.Ordinal))
+            bool file = name.Length > 0 && ("filepath".StartsWith(name, StringComparison.Ordinal) || name is "path" or "pspath");
+            if (file)
+            {
+                return glued is { Length: > 0 } ? glued.Trim('"', '\'') : i + 1 < words.Count ? words[i + 1] : null;
+            }
+
+            bool isSwitch = name.Length > 0 && (name is "lup" or "nnw" || StartProcessSwitches.Any(known => known.StartsWith(name, StringComparison.Ordinal)));
+            if (!isSwitch && glued is null)
             {
                 i++;   // a parameter with a value: its value isn't the file
             }
@@ -520,6 +712,27 @@ public sealed record ShellContainment
     {
         int colon = word.IndexOf(':', StringComparison.Ordinal);
         return colon >= 2 && char.IsAsciiLetter(word[0]) && word[..colon].All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.');
+    }
+
+    // The schemes a bare cmd word opens without "//" (2026-12-03, the review's #58); any ms-… too.
+    private static readonly string[] BareSchemes = ["mailto", "tel", "callto", "sms", "magnet", "news"];
+
+    /// <summary>
+    /// A URL standing alone as a cmd command (2026-12-03, the review's #58): <see cref="IsUrl"/> with <c>://</c> after the scheme, or a scheme on a
+    /// short list that needs none (<c>mailto:</c>, <c>ms-settings:</c>), so cmd's <c>echo:</c>, <c>goto:</c> and <c>call:</c> forms still run.
+    /// </summary>
+    private static bool IsBareUrl(string word)
+    {
+        if (!IsUrl(word))
+        {
+            return false;
+        }
+
+        int colon = word.IndexOf(':', StringComparison.Ordinal);
+        string scheme = word[..colon];
+        return word.AsSpan(colon).StartsWith("://", StringComparison.Ordinal)
+            || BareSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase)
+            || scheme.StartsWith("ms-", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

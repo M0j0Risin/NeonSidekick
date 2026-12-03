@@ -56,7 +56,7 @@ public class EmbeddedFitTests
 
     /// <summary>
     /// The allowances (2026-12-02): CUDA's working buffer at <c>-ub 2048</c> is 1 GiB, the others' 0.25 GiB, so off CUDA a full cache's sums are
-    /// the 3 GiB and 0.75 GiB the marks used before; the KV part scales by 1, 0.53 and 0.28.
+    /// the 3 GiB and 0.75 GiB the marks used before; the KV part scales by 1, 8.5 / 16 and 4.5 / 16 (EmbeddedKvCache.Factor).
     /// </summary>
     [Fact]
     public void TheAllowances_AreTheBuffer_PlusTheKvPartTimesThePrecision()
@@ -67,9 +67,9 @@ public class EmbeddedFitTests
         Assert.Equal(3 * GiB, EmbeddedFit.WorkingBytes(LlamaBackend.Vulkan, KvPrecision.Sixteen));
         Assert.Equal(768 * MiB, EmbeddedFit.SmallBytes(LlamaBackend.Vulkan, KvPrecision.Sixteen));
         Assert.Equal(GiB + 2816 * MiB, EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Sixteen));
-        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * 0.53), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Eight));
-        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * 0.28), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Four));
-        Assert.Equal(GiB + (long)Math.Ceiling(512 * MiB * 0.28), EmbeddedFit.SmallBytes(LlamaBackend.Cuda, KvPrecision.Four));
+        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * EmbeddedKvCache.Factor(KvPrecision.Eight)), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Eight));
+        Assert.Equal(GiB + (long)Math.Ceiling(2816 * MiB * EmbeddedKvCache.Factor(KvPrecision.Four)), EmbeddedFit.WorkingBytes(LlamaBackend.Cuda, KvPrecision.Four));
+        Assert.Equal(GiB + (long)Math.Ceiling(512 * MiB * EmbeddedKvCache.Factor(KvPrecision.Four)), EmbeddedFit.SmallBytes(LlamaBackend.Cuda, KvPrecision.Four));
     }
 
     /// <summary>The marks follow <i>Embedded KV cache</i>: a model a full cache marks ⚠️ is ✅ at 8-bit, and under <c>fit</c> the best precision's.</summary>

@@ -142,7 +142,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
-| `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. |
+| `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills add <source> [--global\|--profile]` | Installs an [Agent Skill](https://agentskills.io) after a preview: search words, `owner/repo[/skill]`, a GitHub URL or a `.zip` URL. See [Installing skills](SETTINGS.md#installing-skills). |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
@@ -535,6 +535,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 * Each session keeps one Claude conversation; `/claude new`, `/clear`, `/new` and a profile switch start another.
 * *Claude Code command permissions* sets what Claude may do; anything more is denied, never asked.
 * It works with no LLM server; Esc stops it. Your Claude Code setup (sign-in, `CLAUDE.md`, skills, MCP servers, hooks) applies.
+* While [Shell isolation](SETTINGS.md#shell-isolation) is on, it reads only your user settings: the project's `.claude` settings and hooks, its `.mcp.json` and your MCP servers are left out.
 
 ### Advisor
 

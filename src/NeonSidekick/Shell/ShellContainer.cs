@@ -60,6 +60,9 @@ public sealed record ShellContainerOptions
         Updates.UpdateLock.TryExclusiveRetrying(path, limit, Thread.Sleep, out _, stop);
 }
 
+/// <summary>A granted folder as the status shows it: the path (absolute), modify or read, and whether its removal waits on a running job.</summary>
+public sealed record ShellStatusGrant(string Folder, bool Modify, bool Pending);
+
 /// <summary>
 /// Shell isolation's Windows machinery (2026-11-30, the shell sandboxing plan's §4): one instance per process, built by <c>Program</c> over
 /// <see cref="WindowsShellContainerSystem"/> (null off Windows), its reconcile worker and caches fields, so each test builds its own over fakes.
@@ -74,8 +77,6 @@ public sealed record ShellContainerOptions
 /// (a lock file, not a <c>Local\</c> mutex, which is per logon session), in <c>Task.Run</c>, up to <see cref="LockWait"/>.</item>
 /// </list>
 /// </summary>
-/// <summary>A granted folder as the status shows it: the path (absolute), modify or read, and whether its removal waits on a running job.</summary>
-public sealed record ShellStatusGrant(string Folder, bool Modify, bool Pending);
 
 /// <summary>A live copy holding the profile's isolation: its pid and whether it is this copy.</summary>
 public sealed record ShellStatusHolder(int Pid, bool Self);
@@ -115,6 +116,7 @@ public sealed class ShellContainer : IDisposable
     private readonly Dictionary<string, ShellPrepared> _prepared = new(StringComparer.OrdinalIgnoreCase);
     private Task _worker = Task.CompletedTask;
     private (string Profile, ShellIsolationWant? Want, bool Hold)? _loaded;
+    private readonly HashSet<string> _missingNoticed = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
     public ShellContainer(IShellContainerSystem system, ShellContainerOptions? options = null)
@@ -156,6 +158,12 @@ public sealed class ShellContainer : IDisposable
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return ShellText.IsolationPrepareCancelled;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // 2026-12-03 (the review's #1): a record that exists but can't be read refuses, never reads as "none" (a new container).
+            DiagnosticLog.Warn(ShellKinds.Category, "isolation: the record couldn't be read or written: " + ex.Message);
+            return ShellText.IsolationRecordUnreadable(ex.Message);
         }
     }
 
@@ -226,9 +234,20 @@ public sealed class ShellContainer : IDisposable
                 }
 
                 var (sid, folder) = Container(record.ContainerId);
+                // A link the container planted where the app writes is taken out first (2026-12-03, the review's #51): the app's writes never follow it.
+                try
+                {
+                    ContainerLinks.Unlink(Path.Combine(folder, "Temp"));
+                }
+                catch (IOException ex)
+                {
+                    throw new ShellStartException(ShellText.IsolationGrantFailed(Path.Combine(folder, "Temp"), ex.Message));
+                }
+
                 Directory.CreateDirectory(Path.Combine(folder, "Temp"));
-                // The package caches and tool folders isolated launches point at (2026-12-01, IsolatedToolFolders): made here, never in Start.
-                IsolatedToolFolders.Ensure(folder);
+                // The package caches and tool folders isolated launches point at (2026-12-01, IsolatedToolFolders; per working folder since
+                // 2026-12-03): made here, never in Start.
+                IsolatedToolFolders.Ensure(folder, want.WorkingFolder);
                 var wanted = Wanted(want);
                 SetSelf(record, profile, wanted);
                 foreach (var (path, modify) in wanted)
@@ -266,14 +285,21 @@ public sealed class ShellContainer : IDisposable
     private List<(string Path, bool Modify)> Wanted(ShellIsolationWant want)
     {
         var wanted = new List<(string Path, bool Modify)>();
+        string working = Full(want.WorkingFolder);
         if (!want.NoPersistentAcls)
         {
-            wanted.Add((Full(want.WorkingFolder), true));
+            wanted.Add((working, true));
         }
 
         foreach (string read in want.ReadFolders)
         {
             if (string.IsNullOrWhiteSpace(read) || _system.Volume(read).NoPersistentAcls)
+            {
+                continue;
+            }
+
+            // 2026-12-03 (the review's #42): the working folder's modify entry covers a read folder equal to it or inside it.
+            if (WorkingDirectory.IsInside(working, Full(read)))
             {
                 continue;
             }
@@ -290,7 +316,11 @@ public sealed class ShellContainer : IDisposable
         return wanted;
     }
 
-    /// <summary>Grants <paramref name="path"/> when the record lacks it: the entry written first, then the entry set; a failure takes the entry out again and refuses the start.</summary>
+    /// <summary>
+    /// Grants <paramref name="path"/> when the record lacks it: the entry written first, then the entry set; a failure takes the entry out again and
+    /// refuses the start. A read folder that isn't there (2026-12-03, the review's #40: deleted, or its drive unplugged) is skipped with a notice
+    /// once per folder instead; the working folder's still refuses.
+    /// </summary>
     private void GrantIfMissing(ShellIsolationRecord record, string profile, string containerId, string sid, string path, bool modify, Func<IDisposable?> showStatus)
     {
         var (folder, relative) = KeyOf(profile, path);
@@ -310,6 +340,23 @@ public sealed class ShellContainer : IDisposable
         {
             record.Grants.Remove(entry);
             Write(profile, record);
+            if (!modify && (result.RootMissing || result.DriveMissing))
+            {
+                DiagnosticLog.Info(ShellKinds.Category, $"isolation: read folder {path} isn't there; skipped");
+                bool first;
+                lock (_state)
+                {
+                    first = _missingNoticed.Add(path);
+                }
+
+                if (first)
+                {
+                    Notice?.Invoke(ShellText.IsolationReadFolderMissing(path));
+                }
+
+                return;
+            }
+
             throw new ShellStartException(!modify && !_system.Access(path).CanChangePermissions
                 ? ShellText.IsolationReadFolderNeedsAdmin(path)
                 : ShellText.IsolationGrantFailed(path, result.RootError ?? "unknown"));
@@ -390,10 +437,19 @@ public sealed class ShellContainer : IDisposable
                 var record = Read(profileFolder);
                 var wanted = want is null || want.Refusal is not null ? [] : Wanted(want);
                 SetSelf(record, profileFolder, want is null ? null : wanted);
-                bool liveJobs = record.ContainerId is { } id && _options.LiveJobs(id) > 0;
+                // 2026-12-03 (the review's #43): another live copy may run jobs of the container too (SetSelf left only live holders), so an
+                // unheld entry stays pending while one runs; the copy that reconciles after it revokes.
+                var self = _options.Self();
+                bool liveJobs = record.ContainerId is { } id
+                    && (_options.LiveJobs(id) > 0 || record.Holders.Any(holder => holder.Pid != self.Pid || holder.Started != self.Started));
                 var keep = new HashSet<string>(record.Holders.SelectMany(holder => holder.Folders), StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in record.Grants.ToList())
                 {
+                    if (!record.Grants.Contains(entry))
+                    {
+                        continue;   // taken out with an overlapping revoke (Revoke)
+                    }
+
                     if (keep.Contains(HolderKey(entry.Modify, entry.Folder, entry.Relative)))
                     {
                         entry.Pending = false;
@@ -453,6 +509,8 @@ public sealed class ShellContainer : IDisposable
     /// <summary>
     /// Takes <paramref name="entry"/> out of its folder: done → out of the record; the folder gone on a volume that's there → out of the record, its
     /// entries went with it (or moved along unseen), logged; the drive gone → kept quietly for when it's back; refused → kept, logged, and a notice.
+    /// A done revoke (2026-12-03, the review's #42) also takes out of the record every other entry whose folder overlaps it (equal, inside or
+    /// holding it): the tree revoke stripped their entries too, and the grants after it make the still-wanted ones again.
     /// </summary>
     private void Revoke(ShellIsolationRecord record, string profileFolder, ShellGrantEntry entry)
     {
@@ -462,12 +520,13 @@ public sealed class ShellContainer : IDisposable
             return;
         }
 
-        string path = entry.Relative ? Path.GetFullPath(Path.Combine(profileFolder, entry.Folder)) : entry.Folder;
+        string path = PathOf(profileFolder, entry);
         var (sid, _) = Container(id);
         var result = _system.Revoke(path, sid);
         if (result.Ok)
         {
             record.Grants.Remove(entry);
+            record.Grants.RemoveAll(other => Overlaps(Full(PathOf(profileFolder, other)), Full(path)));
             Write(profileFolder, record);
             DiagnosticLog.Info(ShellKinds.Category, $"isolation: took the entry out of {path}");
             if (result.Skipped.Count > 0)
@@ -528,7 +587,7 @@ public sealed class ShellContainer : IDisposable
             }
 
             _options.TerminateJobs(id);
-            foreach (var entry in record.Grants.ToList())
+            foreach (var entry in record.Grants.ToList().Where(record.Grants.Contains))
             {
                 Revoke(record, profileFolder, entry);
             }
@@ -563,8 +622,10 @@ public sealed class ShellContainer : IDisposable
         }
         catch (Exception ex) when (ex is ShellStartException or IOException or UnauthorizedAccessException or JsonException)
         {
+            // 2026-12-03 (the review's #39): a failure refuses the delete or purge (a clause, as IsolationProfileInUse), never reads as done.
             DiagnosticLog.Warn(ShellKinds.Category, (writeBack ? "isolation: purging " : "isolation: forgetting ") + profileFolder + " failed: " + ex.Message);
-            return new ShellPurgeResult(null, false, null);
+            string refusal = ex is ShellStartException ? ShellCheck.StripError(ex.Message).TrimEnd('.') : ShellText.IsolationForgetFailed(ex.Message);
+            return new ShellPurgeResult(refusal, false, null);
         }
         finally
         {
@@ -580,25 +641,42 @@ public sealed class ShellContainer : IDisposable
     public ShellIsolationStatus Status(string profileFolder)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
-        var record = Read(profileFolder);
+        ShellIsolationRecord record;
+        try
+        {
+            record = Read(profileFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "isolation: the status couldn't read the record: " + ex.Message);
+            return ShellIsolationStatus.None;
+        }
+
         if (record.ContainerId is not { } id)
         {
             return ShellIsolationStatus.None;
         }
 
-        string? folder = null;
-        try
+        // 2026-12-03 (the review's #15): found, never made: a container deleted behind the record shows without its folder.
+        string? folder;
+        lock (_state)
         {
-            folder = Container(id).Folder;
+            folder = _containers.TryGetValue(id, out var known) ? known.Folder : null;
         }
-        catch (ShellStartException ex)
+
+        if (folder is null)
         {
-            DiagnosticLog.Debug(ShellKinds.Category, "isolation: the status couldn't read the container's folder: " + ex.Message);
+            var found = _system.Find(NamePrefix + id);
+            folder = found.Folder;
+            if (folder is null)
+            {
+                DiagnosticLog.Debug(ShellKinds.Category, "isolation: the status couldn't read the container's folder: " + found.Error);
+            }
         }
 
         var self = _options.Self();
         var grants = record.Grants
-            .Select(entry => new ShellStatusGrant(entry.Relative ? Path.GetFullPath(Path.Combine(profileFolder, entry.Folder)) : entry.Folder, entry.Modify, entry.Pending))
+            .Select(entry => new ShellStatusGrant(PathOf(profileFolder, entry), entry.Modify, entry.Pending))
             .ToList();
         var holders = record.Holders
             .Where(holder => _options.IsAlive(holder.Pid, holder.Started))
@@ -693,7 +771,11 @@ public sealed class ShellContainer : IDisposable
         return held ?? throw new ShellStartException(ShellText.IsolationBusy);
     }
 
-    /// <summary>The record for <paramref name="profileFolder"/>, empty when there is none (or it can't be read, logged).</summary>
+    /// <summary>
+    /// The record for <paramref name="profileFolder"/>, empty when there is none (or its JSON is broken, logged). A file that is there but can't be
+    /// read throws (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>; 2026-12-03, the review's #1): never "no record", which
+    /// would make a new container. Null lists read as empty and blank entries are dropped (a hand edit).
+    /// </summary>
     public static ShellIsolationRecord Read(string profileFolder)
     {
         string path = RecordPath(profileFolder);
@@ -704,7 +786,17 @@ public sealed class ShellContainer : IDisposable
 
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
+            var record = JsonSerializer.Deserialize(File.ReadAllText(path), ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
+            record.Grants ??= [];
+            record.Holders ??= [];
+            record.Grants.RemoveAll(entry => entry is null || string.IsNullOrWhiteSpace(entry.Folder));
+            record.Holders.RemoveAll(holder => holder is null);
+            foreach (var holder in record.Holders)
+            {
+                holder.Folders ??= [];
+            }
+
+            return record;
         }
         catch (JsonException ex)
         {
@@ -774,6 +866,11 @@ public sealed class ShellContainer : IDisposable
             ? (Path.GetRelativePath(profile, full), true)
             : (full, false);
     }
+
+    private static string PathOf(string profileFolder, ShellGrantEntry entry) =>
+        entry.Relative ? Path.GetFullPath(Path.Combine(profileFolder, entry.Folder)) : entry.Folder;
+
+    private static bool Overlaps(string one, string other) => WorkingDirectory.IsInside(one, other) || WorkingDirectory.IsInside(other, one);
 
     private static string HolderKey(bool modify, string folder, bool relative) => (modify ? "m|" : "r|") + (relative ? "~|" : "") + folder;
 

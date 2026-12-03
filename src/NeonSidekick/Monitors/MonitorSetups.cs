@@ -67,7 +67,8 @@ public static class MonitorSetups
     /// <summary>
     /// The monitors as they are now, as a setup named <paramref name="name"/>: extended (with the primary's key when two or more are on the desktop),
     /// duplicated, or one monitor only (with more than one connected); and each monitor's input that reads, under its saved key. A monitor on the
-    /// desktop with no key (an indirect or virtual display) or no input read is skipped and named; one off the desktop or duplicated is left out.
+    /// desktop with no key (an indirect or virtual display) or no input read is skipped and named; one off the desktop or duplicated keeps its input
+    /// when it reads (a setup restores "the laptop on the right screen", the user's pick, 2026-12-03, the review's #28), its layout left out.
     /// </summary>
     public static MonitorCapture Capture(MonitorState state, MonitorWords words, string name)
     {

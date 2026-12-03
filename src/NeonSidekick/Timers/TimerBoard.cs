@@ -316,6 +316,21 @@ public sealed class TimerBoard : IDisposable
                 }
             }
 
+            // The alerts already queued too (2026-12-03, the review's #62), as MovePrompts does: they ring as plain timers.
+            int queued = _alerts.Count;
+            for (int i = 0; i < queued && _alerts.TryDequeue(out var alert); i++)
+            {
+                if (alert.Prompt is { } prompt && prompt.PrivateStretch == stretch)
+                {
+                    _alerts.Enqueue(alert with { Prompt = null });
+                    count++;
+                }
+                else
+                {
+                    _alerts.Enqueue(alert);
+                }
+            }
+
             return count;
         }
     }
@@ -364,7 +379,15 @@ public sealed class TimerBoard : IDisposable
     }
 
     /// <summary>The next queued alert, oldest first.</summary>
-    public bool TryTakeAlert(out TimerAlert alert) => _alerts.TryDequeue(out alert);
+    public bool TryTakeAlert(out TimerAlert alert)
+    {
+        // Under the lock (2026-12-03, the review's #53): a drop or move rotates the queue under it, and a take between its dequeue and
+        // re-enqueue would see the alerts out of order or miss the change.
+        lock (_lock)
+        {
+            return _alerts.TryDequeue(out alert);
+        }
+    }
 
     public void Dispose()
     {

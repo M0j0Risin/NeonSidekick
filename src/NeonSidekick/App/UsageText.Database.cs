@@ -59,7 +59,7 @@ public static partial class UsageText
         ArgumentNullException.ThrowIfNull(stats);
         string value = SessionText.Sessions(stats.Sessions) + Sep + SessionText.Turns(stats.Turns);
         return stats.Oldest is { } oldest && stats.Newest is { } newest
-            ? value + Sep + oldest.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " → " + newest.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            ? value + Sep + TimeZoneInfo.ConvertTime(oldest, stats.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " → " + TimeZoneInfo.ConvertTime(newest, stats.Zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : value;
     }
 
@@ -127,8 +127,9 @@ public static partial class UsageText
     /// The Biggest rows as (plain, markup), one a session: <c>#id</c> right-aligned to the widest, the title cut in the middle, the size, the
     /// turns and the last update; narrow, the date goes first, then the turns.
     /// </summary>
-    public static IReadOnlyList<(string Plain, string Markup)> DbBiggestRows(IReadOnlyList<BigSession> biggest, int room)
+    public static IReadOnlyList<(string Plain, string Markup)> DbBiggestRows(IReadOnlyList<BigSession> biggest, int room, TimeZoneInfo? zone = null)
     {
+        zone ??= TimeZoneInfo.Local;   // the figures' zone (2026-12-03, the review's #26), as the weeks read them
         ArgumentNullException.ThrowIfNull(biggest);
         if (biggest.Count == 0)
         {
@@ -138,7 +139,7 @@ public static partial class UsageText
         var ids = biggest.Select(b => SessionText.Id(b.Id)).ToList();
         var sizes = biggest.Select(b => FileText.Size(b.Bytes)).ToList();
         var turns = biggest.Select(b => SessionText.Turns(b.Turns)).ToList();
-        var dates = biggest.Select(b => b.Updated.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
+        var dates = biggest.Select(b => TimeZoneInfo.ConvertTime(b.Updated, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
         int idW = ids.Max(TextCells.Width), sizeW = sizes.Max(TextCells.Width), turnsW = turns.Max(TextCells.Width), dateW = 10;
         bool showTurns = true, showDate = true;
         int TitleRoom() => room - idW - BenchGap - BenchGap - sizeW - (showTurns ? BenchGap + turnsW : 0) - (showDate ? BenchGap + dateW : 0);
@@ -206,7 +207,7 @@ public static partial class UsageText
         if (stats.Sessions > 0 && stats.Biggest.Count > 0)
         {
             yield return new BenchRow("", new Text(""));
-            var rows = DbBiggestRows(stats.Biggest, room);
+            var rows = DbBiggestRows(stats.Biggest, room, stats.Zone);
             for (int i = 0; i < rows.Count; i++)
             {
                 yield return Line(i == 0 ? DbBiggestLabel : "", rows[i].Plain, rows[i].Markup, new BenchStop("", null, null, stats.Biggest[i].Id));

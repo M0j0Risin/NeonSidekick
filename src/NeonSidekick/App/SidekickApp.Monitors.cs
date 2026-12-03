@@ -77,13 +77,13 @@ public sealed partial class SidekickApp
                     return (MonitorSetups.Table(effective.MonitorSetups, read, setupWords, effective.MonitorProfileSetup, MonitorSetupRun.PlainWidth), false);
                 }
 
-                var (name, plan, back, refusal) = MonitorSetupRun.PlanFor(line, effective, actions, read, setupWords);
+                var (name, plan, back, refusal, undo) = MonitorSetupRun.PlanFor(line, effective, actions, read, setupWords);
                 if (plan is null)
                 {
                     return ([refusal!], true);
                 }
 
-                var (said, failed, _) = await MonitorSetupRun.RunAsync(actions, name, plan, read, setupWords, recordUndo: line.Verb != MonitorVerb.Undo, back, null, cancellationToken).ConfigureAwait(false);
+                var (said, failed, _) = await MonitorSetupRun.RunAsync(actions, name, plan, read, setupWords, recordUndo: line.Verb != MonitorVerb.Undo, back, null, cancellationToken, undo).ConfigureAwait(false);
                 return ([said], failed);
             }
 

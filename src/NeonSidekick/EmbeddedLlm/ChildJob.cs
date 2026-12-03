@@ -204,7 +204,7 @@ public static partial class ChildJob
     /// terminates the still-suspended child and returns the error before the resume, never letting it run outside the job.
     /// </summary>
     [SupportedOSPlatform("windows")]
-    private static Process? Launch(nint job, JobObjectNative.ProcessInformation started, out bool inJob, out string error, bool requireJob = false)
+    private static Process? Launch(nint job, JobObjectNative.ProcessInformation started, out bool inJob, out string error, bool requireJob = false, Action<nint, int>? shellStarted = null)
     {
         error = "";
         inJob = false;
@@ -212,6 +212,7 @@ public static partial class ChildJob
         {
             if (job != 0)
             {
+                shellStarted?.Invoke(job, unchecked((int)started.ProcessId));
                 inJob = JobObjectNative.AssignProcessToJobObject(job, started.Process);
                 if (!inJob)
                 {

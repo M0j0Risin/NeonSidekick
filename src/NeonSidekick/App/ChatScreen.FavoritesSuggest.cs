@@ -36,6 +36,8 @@ internal sealed partial class ChatScreen
 
         async Task<FavoriteSuggestions> Work(CancellationToken token)
         {
+            // A running warm-up waited out first, under this spinner and Esc (2026-12-03, the review's #82): the two would share the one slot.
+            await _jobs.WhenEndedAsync(BackgroundJobKind.Warmup, token).ConfigureAwait(false);
             var found = new List<FavoriteSuggestion>();
             for (int at = 0; at < set.Count;)
             {

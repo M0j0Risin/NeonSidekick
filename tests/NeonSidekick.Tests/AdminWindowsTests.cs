@@ -1,6 +1,5 @@
 using System.Net;
 using System.Runtime.Versioning;
-using System.Security.Cryptography.X509Certificates;
 using NeonSidekick.ActiveDirectory;
 using NeonSidekick.Network;
 using NeonSidekick.Services;
@@ -10,8 +9,8 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The admin families' real readers on this PC (2026-10-15, the admin-tools plan), read-only: the Service Control Manager's list and one
-/// service whole, the Task Scheduler's tasks and one definition parsed, an echo to loopback, the current user's certificate store, and the
-/// domain join's question. Nothing is started, stopped, run or changed.
+/// service whole, the Task Scheduler's tasks and one definition parsed, an echo to loopback, and the domain join's
+/// question. Nothing is started, stopped, run or changed.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class AdminWindowsTests

@@ -46,6 +46,8 @@ public class ShellDoctorNetworkTests
     [InlineData("neon-net:reached", true)]
     [InlineData("noise\r\nneon-net:no-answer\r\n", false)]
     [InlineData("The term 'x' is not recognized", null)]
+    [InlineData("At line:1 char:9\n+ if ($e) { 'neon-net:reached' } else { 'neon-net:no-answer' }", null)]   // an error echoing the script (2026-12-03, the review's #2)
+    [InlineData("  neon-net:reached  ", true)]
     [InlineData("", null)]
     public void Parse_ReadsTheScriptsVerdict(string output, bool? expected) => Assert.Equal(expected, ShellDoctor.ParseNetProbe(output));
 

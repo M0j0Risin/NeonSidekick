@@ -21,7 +21,8 @@ internal sealed partial class ChatScreen
         {
             if (!_turnRunning && !await EnsureLlmAsync(cancellationToken).ConfigureAwait(false))
             {
-                return new SkillDraft(null, SkillDraftText.NotConnected);   // the reload's own line said why
+                // A warm-up still running means the Esc stopped its wait (2026-12-03, the review's #20); else the reload's own line said why.
+                return new SkillDraft(null, _jobs.Running(BackgroundJobKind.Warmup) ? SkillDraftText.WarmupWaitStopped : SkillDraftText.NotConnected);
             }
 
             var session = _session;

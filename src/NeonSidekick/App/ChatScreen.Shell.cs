@@ -84,11 +84,11 @@ internal sealed partial class ChatScreen
                 sink.Notice(ShellText.Usage);
                 return SettingsChanges.None;
             case ShellVerb.IsolationLand or ShellVerb.IsolationSet when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
-                sink.Error(ShellText.PurgeNoBackendNotice);
+                sink.Notice(ShellText.IsolationNoBackendNotice);   // 2026-12-03 (the review's #13): a fact about the system, not an error
                 return SettingsChanges.None;
             case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
-            case ShellVerb.PoliceSet when parsed.Value == ShellText.PoliceDetective && !ShellBackends.Here.HasFlag(ShellBackends.Watch):
+            case ShellVerb.PoliceSet when parsed.Value == ShellText.PoliceDetective && !IsolationHost.Backends.HasFlag(ShellBackends.Watch):
                 sink.Error(ShellText.PoliceDetectiveNotHere);   // 2026-12-02: no watch on a Mac
                 return SettingsChanges.None;
             case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet:
@@ -117,7 +117,7 @@ internal sealed partial class ChatScreen
     /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
     /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure.
     /// </summary>
-    internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge)
+    internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge, bool? watch = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         int space = argText.IndexOf(' ', StringComparison.Ordinal);
@@ -139,10 +139,23 @@ internal sealed partial class ChatScreen
         {
             ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off"],
             ShellText.PolicyWord => ShellCommand.PolicyWords,
-            ShellText.PoliceWord => [.. ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch))],
+            ShellText.PoliceWord => [.. ShellText.PoliceModes(watch ?? ShellBackends.Here.HasFlag(ShellBackends.Watch))],
             _ => [],
         };
         return rest.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(values.Select(value => new CompletionItem(head + value, ShellText.DescribeValue(word, value))).ToList(), argText);
+    }
+
+    /// <summary>
+    /// The page's <c>/shell</c> completion (2026-12-03, the review's #63): only the words it runs (<see cref="ShellText.WebWorks"/>: doctor, check
+    /// and env), each by its first word, never the setting forms the page refuses. Pure.
+    /// </summary>
+    internal static IReadOnlyList<CompletionItem> ShellPageChoices(string argText)
+    {
+        ArgumentNullException.ThrowIfNull(argText);
+        string[] page = [ShellText.DoctorWord, ShellText.CheckWord, ShellText.EnvWord];
+        return ShellChoices(argText, purge: false)
+            .Where(item => page.Contains(item.Text.Split(' ', 2)[0], StringComparer.OrdinalIgnoreCase))
+            .ToList();
     }
 
     /// <summary>
@@ -169,7 +182,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>What the reports read, now (<see cref="ShellReports"/>, shared with headless).</summary>
     private ShellReportInputs ShellInputs() =>
-        new(_effective(), IsolationHost, _files, _interpreters, _runner, _shellContainer, _settings.ProfileDirectory, _gate);
+        new(_effective(), IsolationHost, _files, _interpreters, _runner, _shellContainer, _settings.ProfileDirectory, _gate) { Preparing = ShellNoticeOnlyFor };
 
     /// <summary>The screen's spinner for the reports' waits.</summary>
     private sealed class TranscriptSpinner(TranscriptRenderer transcript) : IShellSpinner

@@ -325,4 +325,25 @@ public sealed class BackgroundJobsTests
             Assert.Contains("speech was dropped after 0.0 s", lines);
         }
     }
+
+    /// <summary>
+    /// An end queued and its slot already free, then a stop of its kind (2026-12-03, the review's #52): the end is dropped, never delivered at the
+    /// next drain, and a cancel of a job already ended says none ran.
+    /// </summary>
+    [Fact]
+    public async Task AStop_AfterTheEndWasQueued_DropsIt()
+    {
+        var jobs = Jobs();
+        var held = new Held();
+        JobOutcome? seen = null;
+        await jobs.StartAsync(BackgroundJobKind.Warmup, held.Work, outcome => { seen = outcome; return Task.CompletedTask; }, CancellationToken.None, grace: TimeSpan.Zero);
+        held.Done.SetResult();
+        Assert.True(SpinWait.SpinUntil(() => jobs.HasCompletions && !jobs.Running(BackgroundJobKind.Warmup), TimeSpan.FromSeconds(5)));
+        Assert.False(jobs.Cancel(BackgroundJobKind.Warmup));
+
+        await jobs.StopAsync(BackgroundJobKind.Warmup);
+        await jobs.DrainAsync();
+
+        Assert.Null(seen);
+    }
 }

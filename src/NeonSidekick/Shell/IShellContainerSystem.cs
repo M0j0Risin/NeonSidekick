@@ -28,6 +28,12 @@ public interface IShellContainerSystem
     /// <summary>The container <paramref name="name"/>'s SID as a string (made, or found when it exists); null and why when neither worked.</summary>
     (string? Sid, string Error) CreateOrFind(string name);
 
+    /// <summary>
+    /// The container <paramref name="name"/>'s SID and folder when it exists, never making it (2026-12-03, the review's #15: the status must not
+    /// make a container a purge just deleted); null folder and why when it isn't there or can't be read.
+    /// </summary>
+    (string? Sid, string? Folder, string Error) Find(string name);
+
     /// <summary>Deletes the container <paramref name="name"/> (a missing one deletes as success); null when done, else why.</summary>
     string? Delete(string name);
 

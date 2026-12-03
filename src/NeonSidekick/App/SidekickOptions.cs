@@ -187,7 +187,7 @@ public sealed record SidekickOptions(
     /// <summary><c>--eventlog-check &lt;computer&gt;</c> (2026-10-15): run <see cref="App.EventLogCheck"/> over that computer of <c>eventlog.json</c> (or <c>local</c>) and exit 0/1 — the event-log tools' proof, reads only.</summary>
     public string? EventLogCheck { get; init; }
 
-    /// <summary><c>--network-check &lt;host&gt;</c> (2026-10-15, the admin-tools plan): DNS, ping, the port and TLS on 443 against that host, an HTTP HEAD of its root (2026-11-17), and the certificate store opened; exit 0/1. Reads only.</summary>
+    /// <summary><c>--network-check &lt;host&gt;</c> (2026-10-15, the admin-tools plan): DNS, ping, the port and TLS on 443 against that host, and an HTTP HEAD of its root (2026-11-17); exit 0/1. Reads only.</summary>
     public string? NetworkCheck { get; init; }
 
     /// <summary><c>--services-check &lt;computer&gt;</c> (2026-10-15): the services listed on that computer of <c>services.json</c> (or <c>local</c>) and one read whole; exit 0/1. Changes nothing.</summary>

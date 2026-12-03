@@ -708,13 +708,16 @@ public static partial class ConversationCompactor
     /// </summary>
     private static bool InScope(PruneScope scope, IReadOnlyDictionary<string, string>? names, FunctionResultContent result)
     {
+        string? callId = result.CallId;
+        // A skill's scope holds load_skill's own results alone (2026-12-03, the review's #27), never another tool's text that reads like one.
         if (scope.Skill is { } skill
-            && !(result.Result is string text && Tools.LoadSkillTool.Loaded(text) is { } loaded && string.Equals(loaded.Skill, skill, StringComparison.Ordinal)))
+            && !(result.Result is string text && callId is not null && names is not null && names.TryGetValue(callId, out string? called)
+                && called == Tools.LoadSkillTool.ToolName
+                && Tools.LoadSkillTool.Loaded(text) is { } loaded && string.Equals(loaded.Skill, skill, StringComparison.Ordinal)))
         {
             return false;
         }
 
-        string? callId = result.CallId;
         if (scope.Tool is null)
         {
             return true;

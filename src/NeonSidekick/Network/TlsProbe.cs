@@ -9,11 +9,10 @@ using NeonSidekick.Web;
 
 namespace NeonSidekick.Network;
 
-/// <summary>One certificate as an answer shows it.</summary>
-/// <remarks><c>Sha1</c> (2026-10-23, the admin review's H10): the thumbprint Windows' own tools show, which a filter matches too.</remarks>
-public sealed record CertificateView(string Subject, string Issuer, IReadOnlyList<string> Names, DateTimeOffset NotBefore, DateTimeOffset NotAfter, string Sha256, string SerialNumber, bool HasPrivateKey = false, string? KeyAlgorithm = null, bool NamesUnreadable = false, string? Sha1 = null)
+/// <summary>One certificate as an answer shows it (the store's fields, the key, its algorithm and the SHA-1 thumbprint, went with net_certs: 2026-12-03, the review's #88).</summary>
+public sealed record CertificateView(string Subject, string Issuer, IReadOnlyList<string> Names, DateTimeOffset NotBefore, DateTimeOffset NotAfter, string Sha256, string SerialNumber, bool NamesUnreadable = false)
 {
-    /// <summary>A certificate read into its view (nothing exported: the key's presence is a yes or no).</summary>
+    /// <summary>A certificate read into its view.</summary>
     public static CertificateView Of(X509Certificate2 certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
@@ -37,16 +36,6 @@ public sealed record CertificateView(string Subject, string Issuer, IReadOnlyLis
             }
         }
 
-        bool hasKey;
-        try
-        {
-            hasKey = certificate.HasPrivateKey;
-        }
-        catch (CryptographicException)
-        {
-            hasKey = false;
-        }
-
         return new CertificateView(
             certificate.Subject,
             certificate.Issuer,
@@ -55,22 +44,7 @@ public sealed record CertificateView(string Subject, string Issuer, IReadOnlyLis
             new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero),
             certificate.GetCertHashString(HashAlgorithmName.SHA256),
             certificate.SerialNumber,
-            hasKey,
-            KeyAlgorithmOf(certificate),
-            unreadable,
-            certificate.Thumbprint);
-    }
-
-    private static string? KeyAlgorithmOf(X509Certificate2 certificate)
-    {
-        try
-        {
-            return certificate.PublicKey.Oid.FriendlyName;
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
+            unreadable);
     }
 
     /// <summary>Whole days from <paramref name="now"/> to the end of its validity (negative once expired).</summary>

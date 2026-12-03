@@ -408,4 +408,21 @@ public class ClaudeTests
         Assert.Equal("2 runs · 3,000 in · 75 out · $0.0300", UsageText.ClaudeValue(tally));
         Assert.Contains("claude: 2 runs · 3,000 in · 75 out · $0.0300", UsageText.Lines(tally));
     }
+
+    /// <summary>
+    /// While Shell isolation is in force (2026-12-03, the review's #102) <c>/claude</c> reads only the user's settings and no MCP config, so a hook
+    /// or server an isolated command planted in the project never runs outside isolation; otherwise neither flag is passed.
+    /// </summary>
+    [Fact]
+    public void Build_UnderIsolation_SkipsTheProjectsSettings_AndMcpConfig()
+    {
+        var plain = ClaudeArguments.Build(new ClaudeRequest("hi", "id-1", Resume: false, @"C:\work", ClaudePermissionLevel.ReadOnly));
+        Assert.DoesNotContain("--setting-sources", plain);
+        Assert.DoesNotContain("--strict-mcp-config", plain);
+
+        var isolated = ClaudeArguments.Build(new ClaudeRequest("hi", "id-1", Resume: false, @"C:\work", ClaudePermissionLevel.ReadOnly, Isolated: true)).ToList();
+        int sources = isolated.IndexOf("--setting-sources");
+        Assert.Equal("user", isolated[sources + 1]);
+        Assert.Contains("--strict-mcp-config", isolated);
+    }
 }

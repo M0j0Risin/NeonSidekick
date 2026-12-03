@@ -8,7 +8,9 @@ namespace NeonSidekick.Claude;
 /// denied on the spot rather than hanging the run. <c>--session-id</c> opens the thread with the id this app minted,
 /// <c>--resume</c> carries it on — so the thread survives this app's restarts with the session that stores the id.
 /// The user's own Claude Code configuration (CLAUDE.md, skills, MCP servers, hooks) is loaded as if they ran it
-/// themselves: nothing here narrows it (the brainstorm's default, 2026-09-27).
+/// themselves (the brainstorm's default, 2026-09-27), but while Shell isolation is in force (2026-12-03, the review's #102, the user's pick):
+/// then <c>--setting-sources user --strict-mcp-config</c>, so a hook or MCP server an isolated command planted in the project's
+/// <c>.claude</c> or <c>.mcp.json</c> never runs outside isolation. The cost: your own MCP servers are left out of <c>/claude</c> too.
 /// </summary>
 public static class ClaudeArguments
 {
@@ -55,6 +57,13 @@ public static class ClaudeArguments
         {
             arguments.Add("--effort");
             arguments.Add(request.Effort.Trim());
+        }
+
+        if (request.Isolated)
+        {
+            arguments.Add("--setting-sources");
+            arguments.Add("user");
+            arguments.Add("--strict-mcp-config");
         }
 
         return arguments;

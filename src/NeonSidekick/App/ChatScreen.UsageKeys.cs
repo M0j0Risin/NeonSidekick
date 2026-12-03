@@ -993,6 +993,7 @@ internal sealed partial class ChatScreen
         }
 
         lines.Notice(UsageText.PictureTakenOutNotice(picture.Label));
+        _session.Usage.ForgetContext();   // the last request's figure counted the picture (2026-12-03, the review's #73), as /rewind forgets it
         _lastTrace = null;
         SaveSessionHistory();
     }

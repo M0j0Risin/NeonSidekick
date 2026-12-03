@@ -57,7 +57,7 @@ public partial class SettingsMenuTests
     public async Task TurningIsolationOn_MarksItsNoticeShown_BeforeTheSave()
     {
         var seen = new List<bool>();
-        _menu.IsolationTurnedOn = () => seen.Add(_settings.Current.ShellIsolation);
+        _menu.IsolationTurnedOn = () => { seen.Add(_settings.Current.ShellIsolation); return true; };
         _settings.Update(d => d.ShellIsolation = false);
 
         await _menu.SetFromCommandAsync(SettingsField.ShellIsolation, "on", (_, _) => Task.FromResult(true), CancellationToken.None);
@@ -67,5 +67,21 @@ public partial class SettingsMenuTests
 
         Assert.True(_settings.Current.ShellIsolation);
         Assert.Equal([false, false], seen);   // each time while it was still off
+    }
+
+    /// <summary>
+    /// Where grants don't happen (2026-12-03, the review's #49/#79: a Mac's Seatbelt, or no backend), turning isolation on says no grants notice;
+    /// nor while a flag or variable decides it.
+    /// </summary>
+    [Fact]
+    public async Task TurningIsolationOn_WhereNothingIsGranted_SaysNoGrantsNotice()
+    {
+        _menu.IsolationTurnedOn = () => false;
+        _settings.Update(d => d.ShellIsolation = false);
+
+        await _menu.SetFromCommandAsync(SettingsField.ShellIsolation, "on", (_, _) => Task.FromResult(true), CancellationToken.None);
+
+        Assert.True(_settings.Current.ShellIsolation);
+        Assert.DoesNotContain(NeonSidekick.Shell.ShellText.IsolationGrantsNotice, Output, StringComparison.Ordinal);
     }
 }

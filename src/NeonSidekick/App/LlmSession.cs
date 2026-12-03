@@ -1496,6 +1496,8 @@ internal sealed partial class LlmSession : IDisposable
     /// </summary>
     private async Task<(LlmEndpoint? Endpoint, string? Problem, (string Wanted, string Running)? Shared)> LinkEmbeddedAsync(AppSettingsData profile, string? model, BotEmbeddedMode mode, ExtraOwner owner, CancellationToken cancellationToken)
     {
+        // An idle unload's stop still running (2026-12-03, the review's #30, as ConnectCoreAsync waits): the old server goes before a link loads one.
+        await IdleStopping.WaitAsync(cancellationToken).ConfigureAwait(false);
         if (_embedded is null || !EmbeddedEndpoint.Offered)
         {
             return (null, EmbeddedUnavailable, null);

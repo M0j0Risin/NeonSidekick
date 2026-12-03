@@ -173,15 +173,18 @@ public static partial class UsageText
         return new BenchLayoutResult(new Rows(shown), stops, targets);
     }
 
-    /// <summary>The tab's lines with no pane (a redirected console), at the transcript's width.</summary>
+    /// <summary>
+    /// The tab's lines with no pane (a redirected console), at the transcript's width. About the tests is left out (2026-12-03, the review's #67):
+    /// its rows open on the pane's keys, so here they were only closed headings. <paramref name="about"/> puts it back (the tests read the pane's rows so).
+    /// </summary>
     public static IEnumerable<string> BenchLines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        SessionDbStats? database = null, ModelsFacts? models = null) =>
-        BenchRows(runs, current, width, database, models).Select(r => r.Plain);
+        SessionDbStats? database = null, ModelsFacts? models = null, bool about = false) =>
+        BenchRows(runs, current, width, database, models, about: about).Select(r => r.Plain);
 
     /// <remarks>The Session database section (2026-11-29) follows on every path, after a blank row, when <paramref name="database"/> is given; About
     /// the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id.</remarks>
     private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database,
-        ModelsFacts? models, IReadOnlySet<string>? openTests = null)
+        ModelsFacts? models, IReadOnlySet<string>? openTests = null, bool about = true)
     {
         var rows = BenchRowsAbove(runs, current, width, models);
         if (database is not null)
@@ -190,8 +193,12 @@ public static partial class UsageText
             rows.AddRange(DatabaseRows(database, Math.Max(1, width)));
         }
 
-        rows.Add(new BenchRow("", new Text("")));
-        rows.AddRange(AboutRows(openTests ?? new HashSet<string>()));
+        if (about)
+        {
+            rows.Add(new BenchRow("", new Text("")));
+            rows.AddRange(AboutRows(openTests ?? new HashSet<string>()));
+        }
+
         return rows;
     }
 

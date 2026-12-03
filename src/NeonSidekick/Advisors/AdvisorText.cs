@@ -333,7 +333,10 @@ public static class AdvisorText
     /// <summary><paramref name="text"/> on one line, trimmed: what a role, a description or a failure from a file or a reply is folded to. Pure.</summary>
     internal static string Flat(string text) => (text ?? "").ReplaceLineEndings(" ").Replace('\t', ' ').Trim();
 
-    private static string Clip(string text, int max) => text.Length > max ? text[..(max - 1)] + "…" : text;
+    /// <summary>The stand-in for a retired tool's withheld result (2026-12-03, the review's #84). Pinned.</summary>
+    public static string RetiredToolWithheld(string tool) => $"({tool}: a retired tool's results, withheld)";
+
+    private static string Clip(string text, int max) => text.Length > max ? Files.TextCut.Safe(text, max - 1) + "…" : text;   // never half an emoji (2026-12-03)
 
     // ── Advisor templates (2026-11-22, the user's ask) ───────────────────────
 

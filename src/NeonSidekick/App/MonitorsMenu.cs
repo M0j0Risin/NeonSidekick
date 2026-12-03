@@ -408,7 +408,7 @@ internal sealed class MonitorsMenu
         }
 
         var line = row.Back ? new MonitorArgs(MonitorVerb.Back) : new MonitorArgs(MonitorVerb.Use, Setup: row.Setup!.Name);
-        var (setupName, plan, back, error) = MonitorSetupRun.PlanFor(line, effective, _board.Actions, state, words);
+        var (setupName, plan, back, error, _) = MonitorSetupRun.PlanFor(line, effective, _board.Actions, state, words);
         if (plan is null)
         {
             _pane.Error(error!);

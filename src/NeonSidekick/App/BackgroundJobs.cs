@@ -64,7 +64,8 @@ public sealed partial class BackgroundJobs
     private static readonly BackgroundJobKind[] Kinds = Enum.GetValues<BackgroundJobKind>();
 
     private readonly Job?[] _slots = new Job?[Kinds.Length];
-    private readonly ConcurrentQueue<(Func<JobOutcome, Task> OnDone, JobOutcome Outcome)> _done = new();
+    // The job with its end (2026-12-03, the review's #52): a stop after the end was queued (its slot already free) drops it here, never delivered.
+    private readonly ConcurrentQueue<(Job Job, JobOutcome Outcome)> _done = new();
     private readonly Action _signal;
     private readonly TimeProvider _time;
 
@@ -167,9 +168,9 @@ public sealed partial class BackgroundJobs
     /// </summary>
     public bool Cancel(BackgroundJobKind kind)
     {
-        if (Volatile.Read(ref _slots[(int)kind]) is not { } job)
+        if (Volatile.Read(ref _slots[(int)kind]) is not { } job || job.Task is { IsCompleted: true })
         {
-            return false;
+            return false;   // one that ended already isn't cancelled (2026-12-03, the review's #52): its end is on its way
         }
 
         VoiceSession.SafeCancel(job.Cts);
@@ -184,7 +185,12 @@ public sealed partial class BackgroundJobs
     {
         while (_done.TryDequeue(out var done))
         {
-            await done.OnDone(done.Outcome).ConfigureAwait(false);
+            if (done.Job.Dropped)
+            {
+                continue;
+            }
+
+            await done.Job.OnDone(done.Outcome).ConfigureAwait(false);
         }
     }
 
@@ -272,6 +278,15 @@ public sealed partial class BackgroundJobs
     /// <summary>Cancels and awaits <paramref name="kind"/>'s job with its end dropped: a job superseded, or the screen's exit, a switch turned off.</summary>
     public async Task StopAsync(BackgroundJobKind kind)
     {
+        // An end already queued for this kind is dropped too (2026-12-03, the review's #52): Complete frees the slot right after queueing it.
+        foreach (var (queued, _) in _done)
+        {
+            if (queued.Kind == kind)
+            {
+                queued.Dropped = true;
+            }
+        }
+
         if (Volatile.Read(ref _slots[(int)kind]) is not { } job)
         {
             return;
@@ -312,7 +327,7 @@ public sealed partial class BackgroundJobs
 
         LogEnd(job, outcome.End, dropped: false);
         job.Cts.Dispose();
-        _done.Enqueue((job.OnDone, outcome));
+        _done.Enqueue((job, outcome));
         Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
         _signal();
     }

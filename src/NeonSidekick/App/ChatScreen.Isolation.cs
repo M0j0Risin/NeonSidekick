@@ -35,8 +35,73 @@ internal sealed partial class ChatScreen
         return held;
     }
 
-    /// <summary>Marks the grants notice shown this run (the toggle showed it), so the first grant doesn't say it again.</summary>
-    private void NoteIsolationNoticeShown() => Interlocked.Exchange(ref _isolationNoticeShown, 1);
+    /// <summary>
+    /// The <c>preparing</c> callback where no rule item fits (2026-12-03, the review's #72: <c>/cmd</c>'s own spinner, a Ralph check, <c>/shell
+    /// doctor</c>): the grants notice queued once a run, as <see cref="ShellPreparingFor"/>, and nothing held.
+    /// </summary>
+    private IDisposable ShellNoticeOnlyFor(string label)
+    {
+        if (Interlocked.Exchange(ref _isolationNoticeShown, 1) == 0)
+        {
+            QueueShellNotice(ShellText.IsolationGrantsNotice);
+        }
+
+        return NoHold.Instance;
+    }
+
+    private sealed class NoHold : IDisposable
+    {
+        public static readonly NoHold Instance = new();
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>
+    /// The settings' question when Shell isolation is turned on (2026-12-03, the review's #49/#79): whether grants happen here (Windows' containers;
+    /// a Mac's Seatbelt grants nothing), marking the grants notice shown only then, so the first grant doesn't say it again.
+    /// </summary>
+    private bool NoteIsolationNoticeShown()
+    {
+        if (!IsolationGrants)
+        {
+            return false;
+        }
+
+        Interlocked.Exchange(ref _isolationNoticeShown, 1);
+        return true;
+    }
+
+    /// <summary>Whether isolation here is Windows' containers, which grant their entries on the user's files.</summary>
+    private bool IsolationGrants => IsolationHost.Windows && IsolationHost.Backends.HasFlag(ShellBackends.Isolation);
+
+    /// <summary>
+    /// At the screen's exit (2026-12-03, the review's #74, as headless does): the reconciles already queued (a settings change's, and the one a
+    /// closed job's last entry raises as the processes go) waited out under a spinner up to 10 s, so the entries come off now rather than at the
+    /// next start. The record stays the fallback. Nothing here may cut the rest of the teardown short.
+    /// </summary>
+    private async Task WaitIsolationAtExitAsync()
+    {
+        if (_shellContainer is not { } container || container.Idle().IsCompleted)
+        {
+            return;
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await _transcript.WithSpinnerAsync(ShellText.IsolationExitWait, async () =>
+            {
+                await container.Idle().WaitAsync(cts.Token).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Diagnostics.DiagnosticLog.Warn(ShellKinds.Category, "isolation: the exit's wait on the reconcile ended: " + Llm.Assistant.Explain(ex));
+        }
+    }
 
     /// <summary>A line for the transcript from another thread: queued, and the idle read or a reply's drain woken to print it.</summary>
     private void QueueShellNotice(string text)

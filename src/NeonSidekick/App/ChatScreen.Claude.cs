@@ -118,7 +118,8 @@ internal sealed partial class ChatScreen
         bool hidden = _private.IsPrivate;
         string sent = hidden && ClaudeServerInput.Preamble(_privateClaudeThread) is { Length: > 0 } preamble ? preamble + "\n\n" + prompt : prompt;
         var request = new ClaudeRequest(sent, sessionId, resume && !hidden, _files.Root, level, effective.ClaudeCodeExecutable,
-            string.IsNullOrWhiteSpace(effective.ClaudeCodeModel) ? null : effective.ClaudeCodeModel.Trim(), ClaudeEffort.Resolve(effective.ClaudeCodeEffort), hidden);
+            string.IsNullOrWhiteSpace(effective.ClaudeCodeModel) ? null : effective.ClaudeCodeModel.Trim(), ClaudeEffort.Resolve(effective.ClaudeCodeEffort), hidden,
+            Isolated: Shell.ShellContainment.InForce(effective, IsolationHost));
         var reply = new StringBuilder();
         ClaudeEvent.Result? result = null;
         string? startError = null;

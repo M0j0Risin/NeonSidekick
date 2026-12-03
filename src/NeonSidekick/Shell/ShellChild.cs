@@ -61,6 +61,9 @@ internal sealed class ProcessChild : ShellChild
     private readonly StreamReader? _output;
     private readonly StreamReader? _error;
     private nint _job;
+    // 2026-12-03 (the review's #47): the dispose's hand-over and every read of _job take it, so a read on another thread never meets a closed
+    // (and maybe reused) handle. Lock order: this, then ChildJob's kept list, then ShellWatch's table.
+    private readonly Lock _jobGate = new();
     private readonly bool _keepUntilExit;
     private WatchHit? _watchStop;
     private ShellLimitHit? _limitHit;
@@ -77,7 +80,17 @@ internal sealed class ProcessChild : ShellChild
         _process = process ?? throw new ArgumentNullException(nameof(process));
         Func<nint, string?>? join = containment is null || !OperatingSystem.IsWindows()
             ? null
-            : job => ShellWatch.JoinHere(job, containment, id ?? "");
+            : job =>
+            {
+                // The shell's pid before the job's assign (2026-12-03, the review's #5): the watch skips it by id.
+                string? error = ShellWatch.JoinHere(job, containment, id ?? "");
+                if (error is null)
+                {
+                    ShellWatch.SetShell(job, process.Id);
+                }
+
+                return error;
+            };
         _job = EmbeddedLlm.ChildJob.CreateOwn(process, killOnClose: true, containment?.Limits, join);
         _keepUntilExit = keepUntilExit;
     }
@@ -109,7 +122,16 @@ internal sealed class ProcessChild : ShellChild
 
     public override int ExitCode => _process.ExitCode;
 
-    public override bool InJob => _job != 0;
+    public override bool InJob
+    {
+        get
+        {
+            lock (_jobGate)
+            {
+                return _job != 0;
+            }
+        }
+    }
 
     // While a job still holds something after the shell itself exited, the kill must reach it (the code review, 2026-10-19;
     // 709bd39a fixed only the Mac's GroupChild): a `server & exit` whose server inherits stdout keeps the output pipe open, so the
@@ -119,13 +141,40 @@ internal sealed class ProcessChild : ShellChild
     // promises. Only while a process is still in the job (the second shell review: a child gone on its own is not reported killed).
     // A foreground command's job too since the third review (the second had made it a background one's only, so a foreground
     // command's server holding its output outlived the timeout and Esc untracked, while a Mac's GroupChild killed it).
-    public override bool HoldsLeftovers => EmbeddedLlm.ChildJob.HoldsProcesses(_job);
+    public override bool HoldsLeftovers
+    {
+        get
+        {
+            lock (_jobGate)
+            {
+                return EmbeddedLlm.ChildJob.HoldsProcesses(_job);
+            }
+        }
+    }
 
     // Read off the watch's entry while the job is ours, and kept after the dispose closes or keeps it (a disposed session outlives its job and
     // an open Process window may still title it). A limit message landing after the dispose is logged and kept on the entry, never here.
-    public override WatchHit? WatchStop => _job != 0 ? ShellWatch.Of(_job).Hit : _watchStop;
+    public override WatchHit? WatchStop
+    {
+        get
+        {
+            lock (_jobGate)
+            {
+                return _job != 0 ? ShellWatch.Of(_job).Hit : _watchStop;
+            }
+        }
+    }
 
-    public override ShellLimitHit? LimitHit => _job != 0 ? ShellWatch.Of(_job).Limit : _limitHit;
+    public override ShellLimitHit? LimitHit
+    {
+        get
+        {
+            lock (_jobGate)
+            {
+                return _job != 0 ? ShellWatch.Of(_job).Limit : _limitHit;
+            }
+        }
+    }
 
     public override Task WaitForExitAsync() => _process.WaitForExitAsync(CancellationToken.None);
 
@@ -135,7 +184,12 @@ internal sealed class ProcessChild : ShellChild
     {
         // The job first (2026-10-12): it holds what the tree walk misses, a grandchild whose parent already exited. The walk
         // stays for a child that runs outside one; on one already gone it does nothing.
-        bool ended = EmbeddedLlm.ChildJob.Terminate(_job, -1);
+        bool ended;
+        lock (_jobGate)
+        {
+            ended = EmbeddedLlm.ChildJob.Terminate(_job, -1);
+        }
+
         try
         {
             _process.Kill(entireProcessTree: true);
@@ -161,20 +215,23 @@ internal sealed class ProcessChild : ShellChild
         _output?.Dispose();
         _error?.Dispose();
         _process.Dispose();
-        if (_job != 0)
+        lock (_jobGate)
         {
-            (_watchStop, _limitHit) = ShellWatch.Of(_job);
-        }
+            nint job = _job;
+            if (job != 0)
+            {
+                (_watchStop, _limitHit) = ShellWatch.Of(job);
+            }
 
-        if (_keepUntilExit)
-        {
-            EmbeddedLlm.ChildJob.KeepUntilExit(_job);
+            _job = 0;
+            if (_keepUntilExit)
+            {
+                EmbeddedLlm.ChildJob.KeepUntilExit(job);
+            }
+            else
+            {
+                EmbeddedLlm.ChildJob.Close(job);
+            }
         }
-        else
-        {
-            EmbeddedLlm.ChildJob.Close(_job);
-        }
-
-        _job = 0;
     }
 }

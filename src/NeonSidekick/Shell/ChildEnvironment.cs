@@ -30,7 +30,10 @@ namespace NeonSidekick.Shell;
 /// </summary>
 public static class ChildEnvironment
 {
-    /// <summary>The words that make a <c>NEONSIDEKICK_*</c> variable a secret by its name. Pinned.</summary>
+    /// <summary>
+    /// The words that make a variable a secret by its name: a <c>NEONSIDEKICK_*</c> one for every child, and any one for an isolated launch
+    /// (2026-12-03, the review's #105: <see cref="IsWithheldIsolated"/>). Pinned.
+    /// </summary>
     public static readonly IReadOnlyList<string> SecretWords = ["KEY", "TOKEN", "SECRET", "PASSWORD", "CONNECTION", "CREDENTIAL"];
 
     /// <summary>The prefix of the test suite's variables, every one withheld (later on 2026-10-19). Pinned.</summary>
@@ -65,11 +68,6 @@ public static class ChildEnvironment
     }
 
     /// <summary>
-    /// The variables an MCP stdio server is started without, as the SDK's <c>EnvironmentVariables</c> takes a removal (a null value):
-    /// every <see cref="IsWithheld"/> name in the app's environment, read from a <see cref="ProcessStartInfo"/>'s snapshot. A server's own
-    /// <c>env</c> entries go on top.
-    /// </summary>
-    /// <summary>
     /// The value a <c>${NAME}</c> in <c>mcp.json</c> expands to (2026-11-20, the mcp-ask review's #72): <paramref name="name"/> read from the
     /// same <see cref="ProcessStartInfo"/> snapshot <see cref="WithheldForMcp"/> reads (without regard to case on Windows, as Windows reads
     /// it), or null when it isn't set or is <see cref="IsWithheld"/>. So a reference sees exactly what a server's process would.
@@ -85,6 +83,11 @@ public static class ChildEnvironment
         return new ProcessStartInfo().Environment.TryGetValue(name, out string? value) ? value : null;
     }
 
+    /// <summary>
+    /// The variables an MCP stdio server is started without, as the SDK's <c>EnvironmentVariables</c> takes a removal (a null value):
+    /// every <see cref="IsWithheld"/> name in the app's environment, read from a <see cref="ProcessStartInfo"/>'s snapshot. A server's own
+    /// <c>env</c> entries go on top.
+    /// </summary>
     public static Dictionary<string, string?> WithheldForMcp()
     {
         var removals = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -98,6 +101,29 @@ public static class ChildEnvironment
 
         return removals;
     }
+
+    /// <summary>
+    /// The agent variables an isolated launch is started without (2026-12-03, the review's #97): their sockets would let a command sign or push as
+    /// the user, and neither name holds a <see cref="SecretWords"/> word. Isolated <c>git push</c> over SSH fails, as on Windows.
+    /// </summary>
+    public static readonly IReadOnlyList<string> IsolatedWithheld = ["SSH_AUTH_SOCK", "GPG_AGENT_INFO"];
+
+    /// <summary>
+    /// Whether an isolated launch is started without <paramref name="name"/> (2026-12-03, the review's #105): every <see cref="IsWithheld"/> name,
+    /// any name holding one of <see cref="SecretWords"/> (<c>GITHUB_TOKEN</c>, <c>NPM_TOKEN</c>, <c>AWS_SECRET_ACCESS_KEY</c>), and
+    /// <see cref="IsolatedWithheld"/>: what isolation keeps out, a token is as good as a credential file.
+    /// </summary>
+    public static bool IsWithheldIsolated(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return IsWithheld(name)
+            || SecretWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase))
+            || IsolatedWithheld.Contains(name, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The names in the app's environment an isolated launch goes without (<see cref="IsWithheldIsolated"/>), sorted; <c>/shell env</c>'s list.</summary>
+    public static IReadOnlyList<string> WithheldForIsolated() =>
+        [.. new ProcessStartInfo().Environment.Keys.Where(IsWithheldIsolated).Order(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>The variables set on every child, in the order they are applied. Pinned.</summary>
     public static readonly IReadOnlyList<KeyValuePair<string, string>> Overrides =
@@ -132,14 +158,22 @@ public static class ChildEnvironment
     public const string PythonPathVariable = "PYTHONPATH";
 
     /// <summary>
-    /// Takes out every <see cref="IsWithheld"/> name, applies <see cref="Overrides"/>, then <paramref name="launch"/>'s own variables, to
-    /// <paramref name="start"/>; a launch's <see cref="PythonPathVariable"/> is joined ahead of an inherited one (2026-11-22).
+    /// Takes out every <see cref="IsWithheld"/> name (every <see cref="IsWithheldIsolated"/> one for an <paramref name="isolated"/> launch,
+    /// 2026-12-03), applies <see cref="Overrides"/>, then <paramref name="launch"/>'s own variables, to <paramref name="start"/>; a launch's
+    /// <see cref="PythonPathVariable"/> is joined ahead of an inherited one (2026-11-22).
     /// </summary>
-    public static void Apply(ProcessStartInfo start, ProcessLaunch launch)
+    public static void Apply(ProcessStartInfo start, ProcessLaunch launch, bool isolated = false)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(launch);
         Withhold(start.Environment);
+        if (isolated)
+        {
+            foreach (string name in start.Environment.Keys.Where(IsWithheldIsolated).ToList())
+            {
+                start.Environment.Remove(name);
+            }
+        }
 
         foreach (var (name, value) in Overrides)
         {

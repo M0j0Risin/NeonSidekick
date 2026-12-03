@@ -157,7 +157,7 @@ public static class ForbiddenStrings
                 return false;
             }
 
-            if (!edged || at == 0 || !char.IsLetterOrDigit(normalized[at - 1]))
+            if (!edged || at == 0 || !char.IsLetterOrDigit(normalized[at - 1]) || GluedSwitch(normalized, at))
             {
                 return true;
             }
@@ -167,6 +167,13 @@ public static class ForbiddenStrings
 
         return false;
     }
+
+    /// <summary>
+    /// Whether the text before <paramref name="at"/> is cmd's <c>/c</c>, <c>/k</c> or <c>/r</c> glued to the entry (2026-12-03, the review's #55:
+    /// <c>cmd /cdiskpart</c> runs diskpart, and so do <c>cmd/cdiskpart</c> and <c>cmd.exe/c…</c>), whatever stands before the slash.
+    /// </summary>
+    private static bool GluedSwitch(string normalized, int at) =>
+        at >= 2 && normalized[at - 2] == '/' && char.ToLowerInvariant(normalized[at - 1]) is 'c' or 'k' or 'r';
 
     /// <summary>The saved list as the editor shows it and saves it: each entry <see cref="Normalize"/>d, blanks gone, no duplicates ignoring case (the first kept), sorted A to Z ignoring case.</summary>
     public static List<string> Sorted(IReadOnlyList<string> saved)

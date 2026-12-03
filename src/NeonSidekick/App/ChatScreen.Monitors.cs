@@ -38,8 +38,14 @@ internal sealed partial class ChatScreen
     /// <summary>Cancels the reads in flight: a profile switch (it notes its own setup) and the exit (the app's token is linked).</summary>
     private CancellationTokenSource? _profileSetupCts;
 
-    /// <summary>What the reads found: the plan over the state they read, or the read's error.</summary>
-    private sealed record ProfileSetupReading(MonitorSetup Setup, MonitorState State, MonitorWords Words, MonitorSetupPlan? Plan, string? Error);
+    /// <summary>What the reads found: the plan over the state they read, or the read's error, and the setups' generation they started under.</summary>
+    private sealed record ProfileSetupReading(MonitorSetup Setup, MonitorState State, MonitorWords Words, MonitorSetupPlan? Plan, string? Error, int Generation);
+
+    /// <summary>
+    /// Bumped by a profile load's note and every <c>/monitor</c> edit (2026-12-03, the review's #18/#60): a reading begun before it is dropped,
+    /// as its setup may have been renamed, deleted or changed meanwhile.
+    /// </summary>
+    private int _profileSetupGeneration;
 
     /// <summary>The monitor tools over <paramref name="board"/> (2026-10-23): empty without one.</summary>
     public static IReadOnlyList<AIFunction> MonitorTools(MonitorBoard? board, Func<AppSettingsData> effective, Func<string, CancellationToken, Task<bool?>>? confirm)
@@ -181,6 +187,7 @@ internal sealed partial class ChatScreen
             if (edit.Apply is { } apply)
             {
                 _settings.Update(apply);
+                Interlocked.Increment(ref _profileSetupGeneration);   // a reading in flight read the setups before this edit (2026-12-03)
             }
 
             Say(sink, edit.Line, edit.Failed);
@@ -191,7 +198,7 @@ internal sealed partial class ChatScreen
         await board.ReadInputsAsync(cancellationToken).ConfigureAwait(false);
         var state = board.State;
         var words = MonitorWordsFor(state.Topology);
-        var (name, plan, back, error) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
+        var (name, plan, back, error, undo) = MonitorSetupRun.PlanFor(line, effective, board.Actions, state, words);
         if (plan is null)
         {
             sink.Error(error!);
@@ -199,7 +206,7 @@ internal sealed partial class ChatScreen
         }
 
         var (said, failed, _) = await MonitorSetupRun.RunAsync(board.Actions, name, plan, state, words, recordUndo: line.Verb != MonitorVerb.Undo, back,
-            back ? null : ConfirmAsync, cancellationToken).ConfigureAwait(false);
+            back ? null : ConfirmAsync, cancellationToken, undo).ConfigureAwait(false);
         board.NoteAway();
         Say(sink, said, failed);
     }
@@ -224,6 +231,7 @@ internal sealed partial class ChatScreen
     {
         // A switch while the last profile's reads run (2026-12-02): they stop, and a result they left is dropped; this profile's own comes next.
         _profileSetupCts?.Cancel();
+        Interlocked.Increment(ref _profileSetupGeneration);
         Interlocked.Exchange(ref _profileSetupReading, null);
         _monitorProfileSetupDue = _monitors is not null && !string.IsNullOrWhiteSpace(_effective().MonitorProfileSetup);
     }
@@ -269,6 +277,7 @@ internal sealed partial class ChatScreen
         }
 
         _profileSetupCts?.Dispose();
+        int generation = Volatile.Read(ref _profileSetupGeneration);
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _profileSetupCts = cts;
         ProfileSetupRead = Task.Run(async () =>
@@ -280,11 +289,11 @@ internal sealed partial class ChatScreen
                 await board.ReadInputsAsync(cts.Token, capabilities: false).ConfigureAwait(false);
                 var state = board.State;
                 var words = MonitorWordsFor(state.Topology);
-                result = new ProfileSetupReading(setup, state, words, MonitorSetups.Steps(setup, state, words), null);
+                result = new ProfileSetupReading(setup, state, words, MonitorSetups.Steps(setup, state, words), null, generation);
             }
             catch (MonitorException e)
             {
-                result = new ProfileSetupReading(setup, board.State, MonitorWordsFor(board.State.Topology), null, e.Message);
+                result = new ProfileSetupReading(setup, board.State, MonitorWordsFor(board.State.Topology), null, e.Message, generation);
             }
             catch (OperationCanceledException)
             {
@@ -304,16 +313,35 @@ internal sealed partial class ChatScreen
         }, CancellationToken.None);
     }
 
-    /// <summary>The reads' result at the loop's top (2026-12-02): their error, nothing to do, the question when it would leave no screen, then the switches behind the line.</summary>
+    /// <summary>
+    /// The reads' result at the loop's top (2026-12-02): their error, nothing to do, the question when it would leave no screen, then the switches
+    /// behind the line. A reading from before a profile load or a <c>/monitor</c> edit is dropped, and so is one whose setup the profile no longer
+    /// names (2026-12-03, the review's #18/#60: the settings pane, the monitors pane and a profile copy change it too); the setup is found again by
+    /// name (a save rebuilds the records) and planned over the board's state now.
+    /// </summary>
     private async Task FinishProfileSetupAsync(MonitorBoard board, ProfileSetupReading reading, CancellationToken cancellationToken)
     {
-        if (reading.Error is { } error || reading.Plan is not { } plan)
+        if (reading.Generation != Volatile.Read(ref _profileSetupGeneration))
+        {
+            return;
+        }
+
+        if (reading.Error is { } error || reading.Plan is null)
         {
             _transcript.Error(reading.Error ?? "");
             return;
         }
 
-        var (setup, state, words) = (reading.Setup, reading.State, reading.Words);
+        var effective = _effective();
+        if (MonitorSetups.Find(effective.MonitorSetups, effective.MonitorProfileSetup ?? "") is not { } setup
+            || !string.Equals(setup.Name, reading.Setup.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var state = board.State;
+        var words = MonitorWordsFor(state.Topology);
+        var plan = MonitorSetups.Steps(setup, state, words);
         if (plan.Steps.Count == 0)
         {
             if (plan.Missing.Count > 0)

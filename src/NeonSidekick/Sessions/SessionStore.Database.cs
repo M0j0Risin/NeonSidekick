@@ -28,6 +28,9 @@ public sealed record SessionDbStats(long FileBytes, long WalBytes, long FreeByte
     /// <summary>The local day the last week ends on (the months under the weekly bars).</summary>
     public DateOnly Today { get; init; }
 
+    /// <summary>The zone the figures were read in (2026-12-03, the review's #26): the dates shown convert with it, as the weeks do.</summary>
+    public TimeZoneInfo Zone { get; init; } = TimeZoneInfo.Local;
+
     /// <summary><c>Session retention (days)</c> as the figures were read (0: forever).</summary>
     public int RetentionDays { get; init; }
 
@@ -106,12 +109,13 @@ public sealed partial class SessionStore
                 var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
                 using (var command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT substr(at, 1, 13), count(*) FROM turns WHERE at >= $since GROUP BY 1";
+                    // By the minute (2026-12-03, the review's #10): a zone off the hour (+5:30, +5:45) puts part of an hour on another day.
+                    command.CommandText = "SELECT substr(at, 1, 16), count(*) FROM turns WHERE at >= $since GROUP BY 1";
                     command.Parameters.AddWithValue("$since", Stamp(now.ToUniversalTime().AddDays(-(DatabaseWeeks * 7) - 1)));
                     using var reader = command.ExecuteReader();
                     while (reader.Read())
                     {
-                        if (!DateTime.TryParseExact(reader.GetString(0), "yyyy-MM-dd'T'HH", CultureInfo.InvariantCulture,
+                        if (!DateTime.TryParseExact(reader.GetString(0), "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture,
                                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var hour))
                         {
                             continue;
@@ -141,6 +145,7 @@ public sealed partial class SessionStore
                 return new SessionDbStats(SizeOf(_filePath), SizeOf(_filePath + "-wal"), free, sessions, turns, oldest, newest, due, withModel, timed, withContext, weeks, biggest)
                 {
                     Today = today,
+                    Zone = zone,
                     RetentionDays = Math.Max(0, retentionDays),
                 };
             }

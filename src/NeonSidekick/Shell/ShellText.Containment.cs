@@ -108,7 +108,7 @@ public static partial class ShellText
     /// model reaches for what works instead. Its last sentence (2026-12-01, gap review 9): Windows PowerShell's location line may name the
     /// working folder <c>Work:\</c>, a drive no native program can read. Windows only. Pinned.
     /// </summary>
-    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths.";
+    public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths, or the real path from Convert-Path .";
 
     /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
     public const string IsolationRuleGlyph = "🛡️";
@@ -120,8 +120,10 @@ public static partial class ShellText
     /// <summary>
     /// What <paramref name="effective"/> adds to <c>run_command</c>'s and <c>execute_code</c>'s descriptions: <see cref="IsolatedDescription"/>
     /// while isolation is on here, nothing otherwise (with no backend the tools are withheld). An unknown network word reads <c>none</c>, unlogged.
+    /// With <paramref name="pwshFallsBack"/> (2026-12-03, the review's #75: the Store's pwsh runs as Windows PowerShell 5.1 isolated) the model is
+    /// told 5.1's limits, so it doesn't write 7's operators.
     /// </summary>
-    public static string IsolationDescriptionFor(Settings.AppSettingsData effective)
+    public static string IsolationDescriptionFor(Settings.AppSettingsData effective, bool pwshFallsBack = false)
     {
         ArgumentNullException.ThrowIfNull(effective);
         if (!effective.ShellIsolation || !ShellContainment.Available(effective))
@@ -130,8 +132,14 @@ public static partial class ShellText
         }
 
         IsolationNetworks.TryParse(effective.ShellIsolationNetwork, out var mode);
-        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode);
+        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode) + (pwshFallsBack ? PwshFallsBackSentence : "");
     }
+
+    /// <summary>The isolated description's note when the Store's pwsh gives way to Windows PowerShell 5.1 (2026-12-03). Pinned.</summary>
+    public const string PwshFallsBackSentence = " PowerShell runs as Windows PowerShell 5.1 there: no &&, ||, ?: or ??.";
+
+    /// <summary>The Process.Start fallback's reason when the admin drop's token couldn't start the program (2026-12-03, the review's #9). Pinned.</summary>
+    public const string DroppedTokenStartFailed = "the program couldn't be started under the dropped token";
 
     /// <summary>The refusal when isolation is wanted but can't be had for this command: never run unisolated. Pinned.</summary>
     public const string IsolationUnavailable = "Error: Shell isolation is on, but this command can't be isolated here, so it wasn't run. The user can turn Shell isolation off on the Shell tab of /tools.";
@@ -199,6 +207,20 @@ public static partial class ShellText
     /// <summary>A profile delete refused while another copy's isolated shell holds the profile. Pinned.</summary>
     public const string IsolationProfileInUse = "another copy of the app is using this profile's isolated shell; close it first";
 
+    /// <summary>
+    /// The refusal when the profile's isolation record exists but couldn't be read (2026-12-03, the review's #1: locked, or its folder's
+    /// permissions changed): never read as "no record", which would make a new container.
+    /// </summary>
+    public static string IsolationRecordUnreadable(string reason) =>
+        $"Error: Shell isolation couldn't read its record for this profile ({reason}), so the command wasn't run; try again shortly.";
+
+    /// <summary>A profile delete's or purge's refusal when the record couldn't be read or written (2026-12-03, the review's #39): a clause, as <see cref="IsolationProfileInUse"/>.</summary>
+    public static string IsolationForgetFailed(string reason) => $"the isolation record couldn't be read or written: {reason}";
+
+    /// <summary>A read folder that isn't there any more (2026-12-03, the review's #40): skipped, not a refusal. Said once per folder.</summary>
+    public static string IsolationReadFolderMissing(string folder) =>
+        $"Shell isolation read folder {folder} isn't there; isolated commands run without it";
+
     /// <summary>What the tools return when the turn was canceled while isolation set up the folder. Pinned.</summary>
     public const string IsolationPrepareCancelled = "Error: canceled while Shell isolation was setting up the working folder; the command wasn't run.";
 
@@ -207,6 +229,9 @@ public static partial class ShellText
     /// what runs isolated. Pinned.
     /// </summary>
     public const string IsolationGrantsNotice = "Isolation adds its own permission entry to the working folder's files and removes it when you turn it off or move away. /shell doctor shows which of your tools run isolated and how to fix the rest.";
+
+    /// <summary>The exit's spinner while isolation takes its entries off the working folder (2026-12-03, the review's #74).</summary>
+    public const string IsolationExitWait = "taking Shell isolation's entries off the working folder";
 
     /// <summary>The lower rule's and <c>/cmd</c>'s status while a first grant runs (propagation can take time). Pinned.</summary>
     public static string IsolationPreparing(string folder) => $"setting up Shell isolation for {folder}";

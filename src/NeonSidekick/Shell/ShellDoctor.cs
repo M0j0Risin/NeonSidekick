@@ -305,7 +305,7 @@ public static class ShellDoctor
 
         string left = facts.Shell + ShellText.Separator + facts.WorkingFolder;
         string right = ShellText.DoctorRight(facts.IsolationOn, facts.Network);
-        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, right), ShellText.PlainHeading("Shell doctor", left, right), lines);
+        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, right), ShellText.PlainHeading(ShellText.DoctorHeading, left, right), lines);
     }
 
     /// <summary>
@@ -443,12 +443,16 @@ public static class ShellDoctor
     public static string NetProbeLine(string powershell, string host, int port) =>
         "\"" + powershell + "\" -NoProfile -NonInteractive -Command \"" + NetProbeScript(host, port) + "\"";
 
-    /// <summary>The script's verdict in <paramref name="output"/>: true reached, false no answer, null when it said neither (it didn't run).</summary>
+    /// <summary>
+    /// The script's verdict in <paramref name="output"/>: true reached, false no answer, null when it said neither (it didn't run). A whole line
+    /// must be the marker (2026-12-03, the review's #2): an error that echoes the script back names both.
+    /// </summary>
     public static bool? ParseNetProbe(string output)
     {
         ArgumentNullException.ThrowIfNull(output);
-        return output.Contains("neon-net:reached", StringComparison.Ordinal) ? true
-            : output.Contains("neon-net:no-answer", StringComparison.Ordinal) ? false
+        var lines = output.Split('\n').Select(line => line.Trim()).ToList();
+        return lines.Contains("neon-net:reached", StringComparer.Ordinal) ? true
+            : lines.Contains("neon-net:no-answer", StringComparer.Ordinal) ? false
             : null;
     }
 
@@ -488,8 +492,11 @@ public static class ShellDoctor
         var internetAnswers = AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken);
         string? router = PickGateway(Gateways());
         var routerAnswers = router is null ? [] : RouterPorts.Select(port => AnswersAsync(router, port, cancellationToken)).ToList();
-        bool web = await internetAnswers.ConfigureAwait(false);
-        bool[] ports = await Task.WhenAll(routerAnswers).ConfigureAwait(false);
+        // One wait over every connect (2026-12-03, the review's #94): none left unobserved, and a cancel is the caller's stop, never a "no answer".
+        bool[] all = await Task.WhenAll(routerAnswers.Prepend(internetAnswers)).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        bool web = all[0];
+        bool[] ports = all[1..];
         int at = Array.IndexOf(ports, true);
         return
         [
@@ -536,13 +543,13 @@ public static class ShellDoctor
             await client.ConnectAsync(host, port, timeout.Token).ConfigureAwait(false);
             return true;
         }
-        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
+        catch (SocketException ex)
         {
-            return true;
+            return ex.SocketErrorCode == SocketError.ConnectionRefused;   // any other socket failure is no answer, cancelled or not (2026-12-03, the review's #94)
         }
-        catch (Exception ex) when (ex is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            return false;
+            return false;   // the timeout, or the caller's cancel: NetTargetsAsync rethrows that one after its single wait
         }
     }
 
@@ -550,7 +557,7 @@ public static class ShellDoctor
     internal static string WriteLine(string path, bool windows) =>
         windows ? "echo neon> \"" + path + "\"" : "echo neon > '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
-    /// <summary>Runs one probe's launch to its end (or the timeout): why it couldn't start (null when it ran), and what it printed.</summary>
+    /// <summary>Runs one probe's launch to its end (or the timeout): why it couldn't start (null when it ran), and what it printed on stdout (2026-12-03, the review's #2: an error's echo of the script is never read as its verdict).</summary>
     private static async Task<(string? Failed, string Output)> RunReadingAsync(ShellRunner runner, ProcessLaunch launch, CancellationToken cancellationToken)
     {
         ProcessSession session;
@@ -567,7 +574,7 @@ public static class ShellDoctor
         {
             session.CloseInput();
             await session.WaitAsync(ProbeTimeout, cancellationToken).ConfigureAwait(false);
-            return (null, string.Join("\n", session.Output.Lines().Concat(session.Output.Unfinished()).Select(line => line.Text)));
+            return (null, string.Join("\n", session.Output.Lines().Concat(session.Output.Unfinished()).Where(line => !line.IsError).Select(line => line.Text)));
         }
     }
 

@@ -259,7 +259,9 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal("work", _settings.ProfileName);
-        Assert.Contains("pasta timer done — sending: " + PastaPrompt, output);
+        // The ring line names no prompt that won't be sent (2026-12-03, the review's #62): the plain done line, then the skip.
+        Assert.Contains("pasta timer done (10 minutes)", output);
+        Assert.DoesNotContain("sending: " + PastaPrompt, output);
         Assert.Contains(TimerText.PromptSkipped("pasta", start), output);
         Assert.Empty(_chat.Requests);
     }

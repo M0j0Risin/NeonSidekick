@@ -273,6 +273,12 @@ public sealed class MonitorActions
     public MonitorSetup? TakeUndo() => Interlocked.Exchange(ref _undo, null);
 
     /// <summary>
+    /// The undo record taken only while it is still <paramref name="expected"/> (2026-12-03, the review's #3: taken as the undo runs, never at its
+    /// plan, so a declined confirm or an Esc keeps it); false when another setup replaced it meanwhile.
+    /// </summary>
+    public bool TakeUndo(MonitorSetup expected) => ReferenceEquals(Interlocked.CompareExchange(ref _undo, null, expected), expected);
+
+    /// <summary>
     /// A setup's steps (<see cref="MonitorSetups.Steps"/>, <see cref="MonitorSetups.Back"/>) in one <see cref="MonitorCalls.Foreground"/> scope, each
     /// through <see cref="ApplyAsync"/> (no question: the caller asked first when the plan leaves no screen); a layout step is checked again against a
     /// fresh read and skipped when it would change nothing now (the primary after an Extend). A refused step is in the outcomes and the rest still run.
