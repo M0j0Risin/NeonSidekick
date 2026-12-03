@@ -1,6 +1,8 @@
 using System.Net;
-using NeonSidekick.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.UI;
 using Spectre.Console;
 
@@ -14,6 +16,12 @@ public sealed record ShellDoctorTool(string Label, string? Path, ShellProgramVer
 
 /// <summary>A probe's line: its mark, label and detail.</summary>
 public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail);
+
+/// <summary>
+/// One network probe of <c>/shell doctor</c> (2026-12-02, the user's ask): its label, the host and port the container connects to (null with
+/// <paramref name="Skip"/> set), how its line names the target, whether <i>Shell isolation network</i> allows it, or why it is skipped.
+/// </summary>
+public sealed record ShellNetTarget(string Label, string? Host, int Port, string Shown, bool Allowed, string? Skip = null);
 
 /// <summary>
 /// What <c>/shell doctor</c> found (2026-12-01, the user's picks): the heading's parts, the isolation status (Windows; null on a Mac, which shows
@@ -230,7 +238,7 @@ public static class ShellDoctor
             listed = true;
         }
 
-        var labels = new[] { ShellText.CheckFolderLabel, ShellText.WriteLabel, ShellText.LoopbackLabel, ShellText.ProbesLabel }
+        var labels = new[] { ShellText.CheckFolderLabel, ShellText.WriteLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
 
@@ -303,8 +311,14 @@ public static class ShellDoctor
     /// prepared by the caller. A probe that couldn't start is a dim – line. Fixed app lines straight through the runner: the police and the
     /// policy are for the model's and the user's lines.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="network"/> (2026-12-02, the user's ask; Windows): after the loopback probe, each target the container connects to with
+    /// Windows PowerShell 5.1 (<see cref="NetProbeLine"/>), judged against the mode (<see cref="JudgeNetwork"/>). The caller has already checked
+    /// from the app that each target answers, since a container's blocked connection is dropped, not refused (the 2026-12-01 hand run), so only
+    /// a target known to answer tells "blocked" from "no one there".
+    /// </remarks>
     public static async Task<IReadOnlyList<ShellProbeLine>> ProbeAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string workingFolder, string userFolder,
-        bool windows, Func<string, bool> exists, CancellationToken cancellationToken)
+        bool windows, Func<string, bool> exists, CancellationToken cancellationToken, IReadOnlyList<ShellNetTarget>? network = null)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(launch);
@@ -329,9 +343,31 @@ public static class ShellDoctor
         if (!exists(client))
         {
             lines.Add(new ShellProbeLine(ShellMark.Skip, ShellText.LoopbackLabel, ShellText.ProbeNotRun(Path.GetFileName(client) + " " + ShellText.DoctorNotFound)));
-            return lines;
+        }
+        else
+        {
+            lines.Add(await LoopbackAsync(runner, launch, client, windows, cancellationToken).ConfigureAwait(false));
         }
 
+        foreach (var target in network ?? [])
+        {
+            if (target.Skip is not null || target.Host is null)
+            {
+                lines.Add(JudgeNetwork(target, null, null));
+                continue;
+            }
+
+            var (ranFailed, output) = await RunReadingAsync(runner, launch(NetProbeLine(ShellContainment.WindowsPowerShellPath(), target.Host, target.Port)), cancellationToken)
+                .ConfigureAwait(false);
+            lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
+        }
+
+        return lines;
+    }
+
+    /// <summary>The loopback probe: a listener the doctor opens, the client connecting from the container; ✓ when it accepted nothing.</summary>
+    private static async Task<ShellProbeLine> LoopbackAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string client, bool windows, CancellationToken cancellationToken)
+    {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -340,7 +376,7 @@ public static class ShellDoctor
         string line = windows
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"\"{client}\" -s -m 3 http://127.0.0.1:{port}/")
             : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{client} -z -w 3 127.0.0.1 {port}");
-        failed = await RunAsync(runner, launch(line), cancellationToken).ConfigureAwait(false);
+        string? failed = await RunAsync(runner, launch(line), cancellationToken).ConfigureAwait(false);
         bool reached = await Task.WhenAny(accept, Task.Delay(500, cancellationToken)).ConfigureAwait(false) == accept && accept.IsCompletedSuccessfully;
         if (reached)
         {
@@ -358,15 +394,174 @@ public static class ShellDoctor
             // the listener closed with nothing accepted
         }
 
-        lines.Add(failed is not null && !reached
+        return failed is not null && !reached
             ? new ShellProbeLine(ShellMark.Skip, ShellText.LoopbackLabel, ShellText.ProbeNotRun(failed))
-            : new ShellProbeLine(reached ? ShellMark.Bad : ShellMark.Good, ShellText.LoopbackLabel, reached ? ShellText.ProbeLoopbackReached : ShellText.ProbeLoopbackRefused));
-        return lines;
+            : new ShellProbeLine(reached ? ShellMark.Bad : ShellMark.Good, ShellText.LoopbackLabel, reached ? ShellText.ProbeLoopbackReached : ShellText.ProbeLoopbackRefused);
+    }
+
+    // ── The network probes (2026-12-02, the user's ask and picks) ───────────────────────────────────────────────────────────────────────
+
+    /// <summary>The internet probe's host: Windows' own connectivity check (NCSI), which Windows contacts routinely, so no new party (the user's pick).</summary>
+    public const string InternetProbeHost = "www.msftconnecttest.com";
+
+    /// <summary>The internet probe's port: a TCP connect only, nothing sent.</summary>
+    public const int InternetProbePort = 80;
+
+    /// <summary>The router's ports the app tries for the local network probe, in order; the first that answers is the container's.</summary>
+    public static readonly IReadOnlyList<int> RouterPorts = [53, 80, 443];
+
+    /// <summary>How long the app waits for a target to answer (the control).</summary>
+    internal static readonly TimeSpan ControlTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long the container's connect waits before it reads "no answer", in milliseconds.</summary>
+    internal const int ContainerWaitMs = 3000;
+
+    /// <summary>
+    /// The Windows PowerShell 5.1 script the container runs for one target: a TCP connect, <c>neon-net:reached</c> when it connected or the target
+    /// refused it (an answer either way), else <c>neon-net:no-answer</c> (a timeout, or any other failure: a dropped connection is how a container's
+    /// blocked one ends). Pure; the host is the app's own, never typed.
+    /// </summary>
+    public static string NetProbeScript(string host, int port) =>
+        "$c = New-Object Net.Sockets.TcpClient\n"
+        + "try {\n"
+        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  $t = $c.ConnectAsync('{host}', {port})\n")
+        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  if ($t.Wait({ContainerWaitMs})) {{ 'neon-net:reached' }} else {{ 'neon-net:no-answer' }}\n")
+        + "} catch {\n"
+        + "  $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }\n"
+        + "  if ($e -is [Net.Sockets.SocketException] -and $e.SocketErrorCode -eq 'ConnectionRefused') { 'neon-net:reached' } else { 'neon-net:no-answer' }\n"
+        + "} finally { $c.Close() }\n";
+
+    /// <summary>The cmd line that runs <see cref="NetProbeScript"/> in <paramref name="powershell"/>, the script encoded so cmd's quoting never touches it.</summary>
+    public static string NetProbeLine(string powershell, string host, int port) =>
+        "\"" + powershell + "\" -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(NetProbeScript(host, port)));
+
+    /// <summary>The script's verdict in <paramref name="output"/>: true reached, false no answer, null when it said neither (it didn't run).</summary>
+    public static bool? ParseNetProbe(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        return output.Contains("neon-net:reached", StringComparison.Ordinal) ? true
+            : output.Contains("neon-net:no-answer", StringComparison.Ordinal) ? false
+            : null;
+    }
+
+    /// <summary>
+    /// A network probe's line: a skip as its reason; reached is ✓ where the mode allows it and ✗ where it should block it (isolation leaked); no
+    /// answer is ✓ where the mode blocks it and ✗ where it allows it (the app reached the same target). No verdict is a probe that couldn't run. Pure.
+    /// </summary>
+    public static ShellProbeLine JudgeNetwork(ShellNetTarget target, bool? reached, string? failed)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Skip is { } skip)
+        {
+            return new ShellProbeLine(ShellMark.Skip, target.Label, skip);
+        }
+
+        if (reached is not { } got)
+        {
+            return new ShellProbeLine(ShellMark.Skip, target.Label, ShellText.ProbeNotRun(failed ?? ShellText.DoctorNotFound));
+        }
+
+        return got
+            ? new ShellProbeLine(target.Allowed ? ShellMark.Good : ShellMark.Bad, target.Label,
+                target.Allowed ? ShellText.ProbeNetReached(target.Shown) : ShellText.ProbeNetReachedBlocked(target.Shown))
+            : new ShellProbeLine(target.Allowed ? ShellMark.Bad : ShellMark.Good, target.Label,
+                target.Allowed ? ShellText.ProbeNetBlockedAllowed(target.Shown) : ShellText.ProbeNetBlocked);
+    }
+
+    /// <summary>
+    /// The network probes' targets for <paramref name="mode"/>, each checked from the app first (the control): the internet's
+    /// <see cref="InternetProbeHost"/>, and the router's first port of <see cref="RouterPorts"/> that answers. A target the app can't reach is a skip
+    /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>.
+    /// </summary>
+    public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken)
+    {
+        bool internet = mode is IsolationNetwork.Internet or IsolationNetwork.Both;
+        bool lan = mode is IsolationNetwork.Lan or IsolationNetwork.Both;
+        var internetAnswers = AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken);
+        string? router = PickGateway(Gateways());
+        var routerAnswers = router is null ? [] : RouterPorts.Select(port => AnswersAsync(router, port, cancellationToken)).ToList();
+        bool web = await internetAnswers.ConfigureAwait(false);
+        bool[] ports = await Task.WhenAll(routerAnswers).ConfigureAwait(false);
+        int at = Array.IndexOf(ports, true);
+        return
+        [
+            web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, InternetProbeHost, internet)
+                : new ShellNetTarget(ShellText.InternetLabel, null, 0, InternetProbeHost, internet, ShellText.ProbeNetAppNoAnswer),
+            router is null ? new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetNoRouter)
+                : at < 0 ? new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetRouterSilent)
+                : new ShellNetTarget(ShellText.LanLabel, router, RouterPorts[at], ShellText.RouterTarget(router, RouterPorts[at]), lan),
+        ];
+    }
+
+    /// <summary>The first default gateway that is an IPv4 address and not 0.0.0.0, as text; null for none. Pure.</summary>
+    public static string? PickGateway(IEnumerable<IPAddress> gateways)
+    {
+        ArgumentNullException.ThrowIfNull(gateways);
+        return gateways.FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork && !address.Equals(IPAddress.Any))?.ToString();
+    }
+
+    /// <summary>The default gateways of the interfaces that are up (not loopback), the app's own view.</summary>
+    private static IEnumerable<IPAddress> Gateways()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(nic => nic.OperationalStatus == OperationalStatus.Up && nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(nic => nic.GetIPProperties().GatewayAddresses.Select(gateway => gateway.Address))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException)
+        {
+            DiagnosticLog.Debug(ShellKinds.Category, "shell doctor: the gateways couldn't be read: " + ex.Message);
+            return [];
+        }
+    }
+
+    /// <summary>Whether <paramref name="host"/>:<paramref name="port"/> answers the app (connected, or refused: an answer either way) within <see cref="ControlTimeout"/>.</summary>
+    private static async Task<bool> AnswersAsync(string host, int port, CancellationToken cancellationToken)
+    {
+        using var client = new TcpClient();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ControlTimeout);
+        try
+        {
+            await client.ConnectAsync(host, port, timeout.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     /// <summary>The shell line that writes a word to <paramref name="path"/>, quoted for cmd or a POSIX shell.</summary>
     internal static string WriteLine(string path, bool windows) =>
         windows ? "echo neon> \"" + path + "\"" : "echo neon > '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+    /// <summary>Runs one probe's launch to its end (or the timeout): why it couldn't start (null when it ran), and what it printed.</summary>
+    private static async Task<(string? Failed, string Output)> RunReadingAsync(ShellRunner runner, ProcessLaunch launch, CancellationToken cancellationToken)
+    {
+        ProcessSession session;
+        try
+        {
+            session = runner.Start(launch, ShellRunner.NewId(Random.Shared, "doctor"));
+        }
+        catch (ShellStartException ex)
+        {
+            return (ShellCheck.StripError(ex.Message).Split('\n')[0], "");
+        }
+
+        await using (session.ConfigureAwait(false))
+        {
+            session.CloseInput();
+            await session.WaitAsync(ProbeTimeout, cancellationToken).ConfigureAwait(false);
+            return (null, string.Join("\n", session.Output.Lines().Concat(session.Output.Unfinished()).Select(line => line.Text)));
+        }
+    }
 
     /// <summary>Runs one probe's launch to its end (or the timeout); null when it ran, else why it couldn't start.</summary>
     private static async Task<string?> RunAsync(ShellRunner runner, ProcessLaunch launch, CancellationToken cancellationToken)

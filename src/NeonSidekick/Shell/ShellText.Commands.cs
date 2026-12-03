@@ -309,6 +309,8 @@ public static partial class ShellText
     public const string CheckFolderLabel = "folder";
     public const string WriteLabel = "write";
     public const string LoopbackLabel = "loopback";
+    public const string InternetLabel = "internet";
+    public const string LanLabel = "lan";
 
     /// <summary>The inside write's pass and failure. Pinned.</summary>
     public const string ProbeWriteInside = "inside the working folder works";
@@ -321,6 +323,30 @@ public static partial class ShellText
     /// <summary>The loopback probe's pass and failure. Pinned.</summary>
     public const string ProbeLoopbackRefused = "refused";
     public const string ProbeLoopbackReached = "reached a local listener";
+
+    /// <summary>A network probe the mode allows, and it got through (2026-12-02). Pinned.</summary>
+    public static string ProbeNetReached(string target) => "reached " + target;
+
+    /// <summary>A network probe the mode should block, and it got through: isolation leaked. Pinned.</summary>
+    public static string ProbeNetReachedBlocked(string target) => "reached " + target + ", which the network mode should block";
+
+    /// <summary>A network probe the mode blocks, and it was blocked. Pinned.</summary>
+    public const string ProbeNetBlocked = "blocked";
+
+    /// <summary>A network probe the mode allows that got no answer, though the app reached the same target. Pinned.</summary>
+    public static string ProbeNetBlockedAllowed(string target) => "no answer from " + target + ", which the network mode allows";
+
+    /// <summary>The internet probe's skip: the app itself got no answer, so nothing can be judged. Pinned.</summary>
+    public const string ProbeNetAppNoAnswer = "skipped: no answer from the app either";
+
+    /// <summary>The local network probe's skip with no default gateway. Pinned.</summary>
+    public const string ProbeNetNoRouter = "skipped: no router found";
+
+    /// <summary>The local network probe's skip when the router answers none of the ports the app tries. Pinned.</summary>
+    public const string ProbeNetRouterSilent = "skipped: the router answered none of ports 53, 80 and 443";
+
+    /// <summary>How the local network probe's line names its target. Pinned.</summary>
+    public static string RouterTarget(string address, int port) => string.Create(CultureInfo.InvariantCulture, $"the router ({address}:{port})");
 
     /// <summary>A probe that couldn't run, and why. Pinned.</summary>
     public static string ProbeNotRun(string why) => "couldn't run: " + why;

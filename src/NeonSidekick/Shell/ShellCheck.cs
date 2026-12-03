@@ -18,7 +18,8 @@ public sealed record ShellCheckFacts(
     string? FolderReason = null,
     string? Unavailable = null,
     string? Program = null,
-    ShellProgramVerdict? ProgramVerdict = null);
+    ShellProgramVerdict? ProgramVerdict = null,
+    string? LineRefusal = null);
 
 /// <summary>
 /// <c>/shell check [--shell &lt;s&gt;] &lt;line&gt;</c> (2026-12-01, the user's pick): the checks in the order a real command meets them, the police
@@ -106,6 +107,11 @@ public static class ShellCheck
             {
                 Add(ShellMark.Bad, ShellText.CheckIsolationLabel, ShellText.CheckProgramRefused(facts.Program ?? "", refused.Note)
                     + (refused.Under is { } under ? "\n" + under : ""));
+            }
+            else if (facts.LineRefusal is { } line)
+            {
+                // The line itself, after the program (2026-12-02): a URL or file handed to the Windows shell.
+                Add(ShellMark.Bad, ShellText.CheckIsolationLabel, line == ShellText.IsolationShellOpen ? ShellText.CheckShellOpen : StripError(line));
             }
             else
             {

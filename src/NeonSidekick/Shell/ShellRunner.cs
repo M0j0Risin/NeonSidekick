@@ -165,6 +165,12 @@ public sealed class ShellRunner
             throw new ShellStartException(program);
         }
 
+        // A line that hands a URL or file to the Windows shell (2026-12-02): refused before it can raise a modal box and wait.
+        if (ShellKinds.TryParse(launch.Kind, out var shell) && ShellContainment.ShellOpenRefusal(launch.Label, shell) is { } open)
+        {
+            throw new ShellStartException(open);
+        }
+
         return launch;
     }
 

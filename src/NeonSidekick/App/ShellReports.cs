@@ -161,9 +161,11 @@ internal static class ShellReports
             return [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(ShellCheck.StripError(refused).Split('\n')[0]))];
         }
 
-        return await spinner.RunAsync(ShellText.ProbingLabel, () => ShellDoctor.ProbeAsync(inputs.Runner,
+        // The network probes on Windows (2026-12-02, the user's ask): a Mac's Seatbelt doesn't tell the internet from the local network, so not there yet.
+        return await spinner.RunAsync(ShellText.ProbingLabel, async () => await ShellDoctor.ProbeAsync(inputs.Runner,
             line => ShellCommandLine.For(kind, line, executable, root) with { Containment = containment },
-            root, host.UserFolder, host.Windows, host.FileExists, cancellationToken)).ConfigureAwait(false);
+            root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
+            host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false) : null).ConfigureAwait(false)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -207,6 +209,7 @@ internal static class ShellReports
         string? folderReason = null;
         string program = Path.GetFileName(executable);
         ShellProgramVerdict? verdict = null;
+        string? lineRefusal = null;
         if (effective.ShellIsolation)
         {
             var containment = ShellContainment.From(effective, request, files, host);
@@ -217,11 +220,12 @@ internal static class ShellReports
                 verdict = ShellDoctor.JudgeProgram(executable, want, ShellContainment.SystemFolders(), ShellContainment.ProgramFilesFolders(), host.FileExists, host.Access,
                     ShellContainment.WindowsPowerShellPath());
                 program = verdict.RunsAs ?? program;
+                lineRefusal = ShellContainment.ShellOpenRefusal(command, kind);   // as ShellRunner.CheckContainment refuses it (2026-12-02)
             }
         }
 
         DiagnosticLog.Debug(ShellKinds.Category, "shell check: a dry run of a " + request.Kind + " line");
-        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict));
+        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal));
     }
 
     /// <summary><c>/shell env</c>'s report: the withheld names set now, the overrides, and isolation's variables on Windows.</summary>

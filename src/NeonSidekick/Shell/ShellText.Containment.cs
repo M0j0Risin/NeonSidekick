@@ -178,6 +178,17 @@ public static partial class ShellText
     public static string IsolationStoreApp(string name) =>
         $"Error: {name} was installed from the Store; isolated commands need the regular installer's copy, or Windows PowerShell, so the command wasn't run.";
 
+    /// <summary>
+    /// The refusal for a line that hands a URL or file to the Windows shell to open in its app (2026-12-02, the user's hand run: cmd's
+    /// <c>start "" https://…</c> raised Windows' "cannot access" box on the desktop and waited 17 s for its OK; PowerShell's
+    /// <c>Start-Process</c> failed "Access is denied"). Pinned.
+    /// </summary>
+    public const string IsolationShellOpen =
+        "Error: opening a URL or file in its app can't work isolated (Windows refuses it, and may show an error box until someone clicks OK), so the command wasn't run. Use open_url for a web page, or the user can turn Shell isolation off on the Shell tab of /tools.";
+
+    /// <summary>The same for <c>/shell check</c>'s isolation line, short. Pinned.</summary>
+    public const string CheckShellOpen = "opening a URL or file in its app can't work isolated: use open_url, or turn isolation off";
+
     /// <summary>The refusal for an MSYS2 or Cygwin program (Git Bash and its tools), whose runtime can't start in the container. Pinned.</summary>
     public static string IsolationMsys(string name) =>
         $"Error: {name} runs on MSYS2 or Cygwin (as Git Bash does), whose runtime can't start isolated, so the command wasn't run. Use PowerShell or cmd, or the user can turn Shell isolation off on the Shell tab of /tools.";
@@ -191,8 +202,11 @@ public static partial class ShellText
     /// <summary>What the tools return when the turn was canceled while isolation set up the folder. Pinned.</summary>
     public const string IsolationPrepareCancelled = "Error: canceled while Shell isolation was setting up the working folder; the command wasn't run.";
 
-    /// <summary>Said before isolation's first grant: what it does to the user's files. Pinned.</summary>
-    public const string IsolationGrantsNotice = "Isolation gives the shell its own permission entry on every file in the working folder, and takes it out again when you turn it off or move away";
+    /// <summary>
+    /// Said before isolation's first grant and when it is turned on: what it does to the user's files, and (2026-12-02, the user's ask) where to see
+    /// what runs isolated. Pinned.
+    /// </summary>
+    public const string IsolationGrantsNotice = "Isolation adds its own permission entry to the working folder's files and removes it when you turn it off or move away. /shell doctor shows which of your tools run isolated and how to fix the rest.";
 
     /// <summary>The lower rule's and <c>/cmd</c>'s status while a first grant runs (propagation can take time). Pinned.</summary>
     public static string IsolationPreparing(string folder) => $"setting up Shell isolation for {folder}";

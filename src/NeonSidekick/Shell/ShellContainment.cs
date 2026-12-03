@@ -405,6 +405,124 @@ public sealed record ShellContainment
     internal static string Trim(string path) => path.Length > 3 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
 
     /// <summary>
+    /// <see cref="ShellText.IsolationShellOpen"/> when a segment of <paramref name="line"/> hands a URL or file to the Windows shell to open in
+    /// its app, which no app container may (2026-12-02, the user's hand run: cmd's <c>start "" https://…</c> raised a modal "cannot access" box
+    /// and waited for its OK), else null. Read as the police read a line (<see cref="CommandPrefix.Segments"/>, its tokens): cmd's <c>start</c>
+    /// and PowerShell's <c>Start-Process</c>/<c>start</c>/<c>saps</c> on a URL or a document (anything but a program's <c>.exe</c>, <c>.com</c>,
+    /// <c>.bat</c>, <c>.cmd</c>; a bare name runs a program), <c>Invoke-Item</c>/<c>ii</c>, <c>explorer</c> with an argument, <c>rundll32</c>
+    /// through <c>url.dll</c> or <c>shell32</c>, and a URL alone as a cmd command. A text check, as the police: a line that builds its target
+    /// gets past it, and then Windows still refuses. Bash is refused before this (MSYS2 can't start isolated). Pure.
+    /// </summary>
+    public static string? ShellOpenRefusal(string line, ShellKind shell)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (shell == ShellKind.Bash)
+        {
+            return null;
+        }
+
+        foreach (string segment in CommandPrefix.Segments(line, shell))
+        {
+            var tokens = CommandPrefix.Tokens(segment, shell, out _);
+            if (tokens.Count == 0)
+            {
+                continue;
+            }
+
+            string program = CommandPrefix.Program(tokens[0]);
+            var rest = tokens.Skip(1).Select(token => token.Trim('"', '\'')).ToList();
+            bool opens = program switch
+            {
+                "start" when shell == ShellKind.Cmd => CmdStartTarget(tokens.Skip(1).ToList()) is { } target && OpensInApp(target),
+                "start" or "start-process" or "saps" when shell == ShellKind.PowerShell => StartProcessTarget(rest) is { } target && OpensInApp(target),
+                "invoke-item" or "ii" when shell == ShellKind.PowerShell => rest.Count > 0,
+                "explorer" => rest.Count > 0,
+                "rundll32" => rest.Any(word => word.StartsWith("url.dll", StringComparison.OrdinalIgnoreCase) || word.StartsWith("shell32", StringComparison.OrdinalIgnoreCase)),
+                _ => shell == ShellKind.Cmd && IsUrl(tokens[0].Trim('"', '\'')),
+            };
+            if (opens)
+            {
+                return ShellText.IsolationShellOpen;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>cmd's <c>start</c> target from its raw words: past its <c>/x</c> options and the title (the first quoted word), the next word, unquoted; null for none.</summary>
+    private static string? CmdStartTarget(IReadOnlyList<string> words)
+    {
+        bool titled = false;
+        foreach (string word in words)
+        {
+            if (word.StartsWith('/'))
+            {
+                continue;
+            }
+
+            if (!titled && word.StartsWith('"'))
+            {
+                titled = true;   // start's first quoted word is the window's title
+                continue;
+            }
+
+            string target = word.Trim('"');
+            return target.Length == 0 ? null : target;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// <c>Start-Process</c>'s file: <c>-FilePath</c>'s value (or <c>-Path</c>, <c>-PSPath</c>, a prefix of either), else the first word that isn't a
+    /// parameter or a parameter's value. Null for none.
+    /// </summary>
+    private static string? StartProcessTarget(IReadOnlyList<string> words)
+    {
+        for (int i = 0; i < words.Count; i++)
+        {
+            string word = words[i];
+            if (!word.StartsWith('-'))
+            {
+                return word;
+            }
+
+            string name = word.TrimStart('-').ToLowerInvariant();
+            if (name.Length > 0 && ("filepath".StartsWith(name, StringComparison.Ordinal) || name is "path" or "pspath") && i + 1 < words.Count)
+            {
+                return words[i + 1];
+            }
+
+            if (!name.StartsWith("wait", StringComparison.Ordinal) && !name.StartsWith("nonew", StringComparison.Ordinal) && !name.StartsWith("passthru", StringComparison.Ordinal))
+            {
+                i++;   // a parameter with a value: its value isn't the file
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether <paramref name="target"/> opens in an app rather than running as a program: a URL, or a file whose extension isn't a program's.</summary>
+    private static bool OpensInApp(string target)
+    {
+        if (IsUrl(target))
+        {
+            return true;
+        }
+
+        string extension = Path.GetExtension(target.TrimEnd('\\', '/'));
+        return extension.Length > 1 && !(extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) || extension.Equals(".com", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".bat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A URL: a scheme of two or more letters and a colon (<c>https:</c>, <c>mailto:</c>, <c>ms-settings:</c>), never a drive (<c>C:</c>).</summary>
+    private static bool IsUrl(string word)
+    {
+        int colon = word.IndexOf(':', StringComparison.Ordinal);
+        return colon >= 2 && char.IsAsciiLetter(word[0]) && word[..colon].All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '.');
+    }
+
+    /// <summary>
     /// The refusal for running <paramref name="executable"/> isolated on Windows (2026-11-30, the shell sandboxing plan's §4), or null: a Store
     /// app's execution alias (under a <c>WindowsApps</c> folder) can't be granted; a program outside Windows' own folders and Program Files
     /// (which grant <c>ALL APPLICATION PACKAGES</c> read), the working folder and every read folder is refused naming its folder, rather than

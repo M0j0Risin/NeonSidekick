@@ -294,13 +294,17 @@ public sealed partial class BackgroundJobs
         Interlocked.CompareExchange(ref _slots[(int)kind], null, job);
     }
 
-    /// <summary>The job's task ended (on the pool): its slot freed, its end queued and the read nudged — unless it was dropped.</summary>
+    /// <summary>
+    /// The job's task ended (on the pool): its end queued, its slot freed and the read nudged — unless it was dropped. The end is queued before the
+    /// slot frees (2026-12-02, a gate flake: <see cref="Running"/> read false while <see cref="DrainAsync"/> found nothing yet), so "not running"
+    /// always means its end is there to drain.
+    /// </summary>
     private void Complete(Job job, Task task)
     {
-        Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
         var outcome = Outcome(job, task);
         if (job.Dropped || job.AppToken.IsCancellationRequested)
         {
+            Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
             LogEnd(job, outcome.End, dropped: true);
             job.Cts.Dispose();
             return;
@@ -309,6 +313,7 @@ public sealed partial class BackgroundJobs
         LogEnd(job, outcome.End, dropped: false);
         job.Cts.Dispose();
         _done.Enqueue((job.OnDone, outcome));
+        Interlocked.CompareExchange(ref _slots[(int)job.Kind], null, job);
         _signal();
     }
 
