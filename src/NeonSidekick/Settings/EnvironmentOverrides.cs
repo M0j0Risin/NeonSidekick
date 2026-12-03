@@ -122,7 +122,7 @@ public sealed class EnvironmentOverrides
         [PrivateVariable] = App.SettingsField.PrivateAtStart,
         [ShellNativeVariable] = App.SettingsField.ShellPreferNative,
         [ShellIsolationVariable] = App.SettingsField.ShellIsolation,
-        [ShellWatchVariable] = App.SettingsField.ShellPoliceWatch,
+        [ShellWatchVariable] = App.SettingsField.ShellPolice,   // the row's watch value since 2026-12-02
         [ObsidianVaultVariable] = App.SettingsField.ObsidianVault,
         [ComfyUrlVariable] = App.SettingsField.ComfyUrl,
         [ClaudeCodeExeVariable] = App.SettingsField.ClaudeCodeExecutable,
@@ -215,7 +215,7 @@ public sealed class EnvironmentOverrides
     /// <summary>Context-window override in tokens, or null when unset or not a positive whole number.</summary>
     public int? LlmContextLength => ReadTokens(LlmContextVariable);
 
-    /// <summary>Shell command policy override as one of <see cref="Shell.CommandPolicy.Names"/> (lowercased), or null when unset or not a mode (2026-09-21: the way a scripted headless run says <c>yolo</c>).</summary>
+    /// <summary>Shell policy override as one of <see cref="Shell.CommandPolicy.Names"/> (lowercased), or null when unset or not a mode (2026-09-21: the way a scripted headless run says <c>yolo</c>).</summary>
     public string? ShellCommandPolicy => ReadCommandPolicy(CommandPolicyVariable);
 
     /// <summary>

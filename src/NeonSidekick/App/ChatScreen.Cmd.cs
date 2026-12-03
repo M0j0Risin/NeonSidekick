@@ -18,7 +18,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/cmd [--shell &lt;shell&gt;] &lt;command&gt;</c> (2026-10-09, the user's ask): a shell line typed by the user, run in the
     /// working directory, its output drawn live in the transcript. It passes what <c>run_command</c>'s line passes (the user's
-    /// call): <c>Shell command policy</c> off refuses, the police (<see cref="ShellPoliceChecks"/>) refuse whatever the policy, and
+    /// call): <c>Shell policy</c> off refuses, the police (<see cref="ShellPoliceChecks"/>) refuse whatever the policy, and
     /// under <c>ask</c> the gate puts a line not on the allow list to the approval pane — <c>Shell prefer native tools</c> alone is
     /// left out, being the model's guidance. The wait is <c>run_command</c>'s default (<c>Shell timeout (s)</c> within the
     /// foreground cap); ESC kills the line and everything it started. Then the pair goes into the history, tagged

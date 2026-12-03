@@ -144,7 +144,7 @@ public partial class ChatScreenTests
     /// </summary>
     /// <summary>
     /// The screen hands the Tool bar page its own answer for <c>bar:</c> (2026-11-08, the review: <c>ToolbarDrawn</c>, the row's parts): 🔒 and
-    /// 👮 alone under <c>Shell command policy</c> <c>off</c> draw on the slab since 2026-11-23 (the user's ask), so <c>/toolbar edit</c> reads shown.
+    /// 👮 alone under <c>Shell policy</c> <c>off</c> draw on the slab since 2026-11-23 (the user's ask), so <c>/toolbar edit</c> reads shown.
     /// </summary>
     [Fact]
     public async Task Toolbar_TheBarButton_ReadsShown_ForTheLockAndTheOfficer_UnderThePolicyOff()

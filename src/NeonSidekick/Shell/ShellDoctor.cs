@@ -102,7 +102,9 @@ public static class ShellDoctor
 
     /// <summary>
     /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the grants with their access and
-    /// state, the purge hint while isolation is off and a container is left, and the live holders; one line when there is no container yet. On a
+    /// state, the purge hint while isolation is off and a container is left, and the other live copies holding it (2026-12-02, the user's call:
+    /// this copy went, it said nothing; another copy's line explains a grant that isn't yours and a refused purge); one line when there is no
+    /// container yet. On a
     /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
     /// Since 2026-12-01 (plan purrfect-sleeping-plum item #5) the container, its folder and each grant copy their full value
     /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ with each when
@@ -159,6 +161,9 @@ public static class ShellDoctor
             });
         }
 
+        // A blank before the grants (2026-12-02, the user's ask): the container's two rows apart from what it may reach. The isolation page's
+        // footer drops it (ShellIsolationView.Lines), headless drops every blank.
+        lines.Add(ShellReportLine.Blank);
         if (status.Grants.Count == 0)
         {
             lines.Add(ShellText.FactLine(ShellText.GrantedLabel, StatusCells, [ShellText.NoGrants], [], dimLast: true, copyGlyphs: copyGlyphs));
@@ -185,11 +190,10 @@ public static class ShellDoctor
             lines.Add(ShellText.DimFactLine(StatusCells, ShellText.PurgeHint, copyGlyphs));
         }
 
-        for (int i = 0; i < status.Holders.Count; i++)
+        var others = status.Holders.Where(holder => !holder.Self).ToList();
+        for (int i = 0; i < others.Count; i++)
         {
-            var holder = status.Holders[i];
-            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", StatusCells, [holder.Self ? ShellText.ThisCopy(holder.Pid) : ShellText.AnotherCopy(holder.Pid)], [],
-                copyGlyphs: copyGlyphs));
+            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", StatusCells, [ShellText.AnotherCopy(others[i].Pid)], [], copyGlyphs: copyGlyphs));
         }
 
         return lines;
@@ -203,6 +207,8 @@ public static class ShellDoctor
     /// under that (<see cref="ShellText.DoctorCommandLine"/>, which copies the command). The plain rows keep the <see cref="PathCells"/> cut.
     /// Since 2026-12-02 (the user's asks) a blank line goes between each checklist entry (the folder, each tool, each probe), never between an
     /// entry and its note or fix, and the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
+    /// A tool's row copies its program's folder, not the program (later on 2026-12-02, the user's ask: the folder is what <i>Shell isolation read
+    /// folders</i> takes, pasted); the row still shows the program's full path.
     /// </summary>
     public static ShellReport Build(ShellDoctorFacts facts, bool copyGlyphs = false)
     {
@@ -258,7 +264,7 @@ public static class ShellDoctor
             }
 
             var verdict = tool.Verdict ?? new ShellProgramVerdict(ShellMark.Good, "");
-            PathRow(verdict.Mark, tool.Label, path, path);
+            PathRow(verdict.Mark, tool.Label, path, Path.GetDirectoryName(path) is { Length: > 0 } folder ? folder : path);   // the folder to paste (2026-12-02)
             if (verdict.Note.Length > 0)
             {
                 lines.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad, copyGlyphs));

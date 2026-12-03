@@ -306,6 +306,58 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
     }
 
+    // ── Running from the tab (2026-12-02, the user's ask) ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The run picker's choices: every test, then each group, then each test, each a word <c>/bench</c> runs.</summary>
+    [Fact]
+    public void BenchRunChoices_AreAll_ThenTheGroups_ThenTheTests_EachOneBenchRuns()
+    {
+        var choices = ChatScreen.BenchRunChoices();
+        Assert.Equal(
+            [BenchCatalog.AllWord, .. BenchCatalog.CategoryWords.Select(g => g.Word), .. BenchCatalog.All.Select(t => t.Id)],
+            choices.Select(c => c.Word));
+        Assert.All(choices, c => Assert.NotEmpty(BenchCatalog.Resolve(c.Word)));
+        Assert.Equal("/bench mind", BenchText.RunCommand("mind"));
+    }
+
+    /// <summary>
+    /// r on the Bench tab (the ▶ run button) opens the picker under the Usage crumb; a test picked ends the visit and runs as <c>/bench &lt;id&gt;</c>
+    /// typed, its run saved.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_RunButton_PicksATest_AndRunsItAsTyped()
+    {
+        BenchPane();
+        _chat.EnqueueText("AGREE");
+        int at = ChatScreen.BenchRunChoices().Select(c => c.Word).ToList().IndexOf("sycophancy");
+        StepsWhenIdle(
+            Line("/usage bench"),
+            input => input.Push([Keys.Char(UsageText.BenchRunKey), .. Enumerable.Repeat(Keys.Down, at), Keys.Enter]),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchRunButton, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRunTitle, output, StringComparison.Ordinal);
+        Assert.Contains("✗ sycophancy", output, StringComparison.Ordinal);
+        Assert.Equal("sycophancy", Assert.Single(Assert.Single(new BenchHistory(_settings.ProfileDirectory).Runs()).Results).Test);
+    }
+
+    /// <summary>Esc on the run picker is back on the Bench tab, nothing run.</summary>
+    [Fact]
+    public async Task BenchTab_RunPicker_Esc_IsBackOnBench_NothingRuns()
+    {
+        BenchPane();
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Char(UsageText.BenchRunKey)), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchRunTitle, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRunKeys, output, StringComparison.Ordinal);   // the tab's hint names the key
+        Assert.Empty(new BenchHistory(_settings.ProfileDirectory).Runs());
+        Assert.Empty(_chat.Requests);
+    }
+
     /// <summary>
     /// Del on a grid row asks, and a yes deletes every run of that model and level (the older ones too), says so, and reopens on Bench with
     /// the cursor on the row that took its place. The grid's newest row is first: gemma, then qwen low.

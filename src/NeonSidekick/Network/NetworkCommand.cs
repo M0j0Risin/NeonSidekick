@@ -7,11 +7,11 @@ namespace NeonSidekick.Network;
 public sealed record NetworkCommandResult(IReadOnlyList<string> Lines, bool Failed, string? Note = null);
 
 /// <summary>
-/// <c>/net ping|trace|port|dns|tls|certs …</c> (2026-10-15, the admin-tools plan): the user's own hand over the same checks the tools make
+/// <c>/net ping|trace|port|dns|tls|http …</c> (2026-10-15, the admin-tools plan; <c>certs</c> until 2026-12-02): the user's own hand over the same checks the tools make
 /// (<see cref="NetworkChecks"/>) — never judged by <c>Network tools reach</c>, the host lists or the turn's budget, and working whether the
 /// tools are on or not; when the model's call would have been refused, a dim note says so. Its forms:
 /// <c>ping &lt;host&gt; [count]</c>, <c>trace &lt;host&gt; [names]</c>, <c>port &lt;host&gt; &lt;ports&gt;</c>, <c>dns &lt;name&gt; [type] [server]</c>,
-/// <c>tls &lt;host&gt; [port] [starttls]</c>, <c>certs [store] [user|machine] [filter]</c>. The screen shows the lines on the info pane, headless
+/// <c>tls &lt;host&gt; [port] [starttls]</c>, <c>http &lt;url&gt; [head] [browser] [nofollow]</c>. The screen shows the lines on the info pane, headless
 /// prints them, the Web UI as a list card.
 /// </summary>
 public static class NetworkCommand
@@ -101,28 +101,6 @@ public static class NetworkCommand
 
                 answer = await NetworkChecks.HttpAsync(access, null, rest[0], flags.Contains("head"), !flags.Contains("nofollow"), flags.Contains("browser"), cancellationToken).ConfigureAwait(false);
                 break;
-            case "certs":
-                string store = "My";
-                System.Security.Cryptography.X509Certificates.StoreLocation? location = null;   // none named: the store's default (CertificateStores.DefaultLocation)
-                var filter = new List<string>();
-                foreach (string word in rest)
-                {
-                    if (CertificateStores.StoreName(word) is { } named && filter.Count == 0)
-                    {
-                        store = named;
-                    }
-                    else if (CertificateStores.Location(word) is { } where && filter.Count == 0)
-                    {
-                        location = where;
-                    }
-                    else
-                    {
-                        filter.Add(word);
-                    }
-                }
-
-                answer = NetworkChecks.Certificates(access, store, location ?? CertificateStores.DefaultLocation(store), filter.Count == 0 ? null : string.Join(' ', filter), null, NetworkChecks.MaxCertLimit);
-                break;
             default:
                 return Usage();
         }
@@ -132,7 +110,7 @@ public static class NetworkCommand
         return new NetworkCommandResult(lines, failed, answer.ModelNote);
     }
 
-    /// <summary>Completion after <c>/net</c>: the verbs; after <c>dns &lt;name&gt;</c> the types; after <c>certs</c> the stores and locations.</summary>
+    /// <summary>Completion after <c>/net</c>: the verbs; after <c>dns &lt;name&gt;</c> the types.</summary>
     public static IReadOnlyList<CompletionItem> Complete(string argText)
     {
         ArgumentNullException.ThrowIfNull(argText);
@@ -153,7 +131,6 @@ public static class NetworkCommand
             "trace" when words == 2 => ["names"],
             // The words not typed yet (2026-11-17, the review's #54): each is taken once.
             "http" when words >= 2 => new[] { "head", "browser", "nofollow" }.Except(argText[..last].Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase),
-            "certs" => CertificateStores.StoreWords.Concat(CertificateStores.LocationWords),
             _ => [],
         };
         return MentionCompleter.Matches(pool.Select(w => new CompletionItem(head + w, "")).ToList(), argText);

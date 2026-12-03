@@ -746,7 +746,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Ralph loop's check line for <paramref name="plan"/> (2026-10-18, the pane's caption and the page's body): its checks (the presentation's,
-    /// else the file's header), the reviewer, the budget, and the warning under <c>Shell command policy</c> ask; since later on 2026-10-18 the plan's
+    /// else the file's header), the reviewer, the budget, and the warning under <c>Shell policy</c> ask; since later on 2026-10-18 the plan's
     /// fit problems after them (<see cref="PlanFit.Shape"/>), so the pane says them before its Ralph row is picked; since 2026-10-21 the steps only a
     /// person can check (<see cref="PlanFit.ByHandSteps"/>), in words true of either way of carrying the plan out.
     /// </summary>

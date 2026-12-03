@@ -56,11 +56,11 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 
 | Variable | Overrides | Accepts |
 |---|---|---|
-| `NEONSIDEKICK_COMMAND_POLICY` | *Shell command policy* (`--yolo` wins) | `off`, `ask`, `yolo`. Headless under `ask`, only allow-listed commands run. |
+| `NEONSIDEKICK_COMMAND_POLICY` | *Shell policy* (`--yolo` wins) | `off`, `ask`, `yolo`. Headless under `ask`, only allow-listed commands run. |
 | `NEONSIDEKICK_SHELL_POLICE` | *Shell police* (`--no-police` wins) | on/off |
 | `NEONSIDEKICK_SHELL_NATIVE` | *Shell prefer native tools* | on/off |
 | `NEONSIDEKICK_SHELL_ISOLATION` | *Shell isolation* | on/off |
-| `NEONSIDEKICK_SHELL_WATCH` | *Shell police watch* (`--no-police` turns it off). Windows only ([Mac](MAC.md#shell-isolation)). | on/off |
+| `NEONSIDEKICK_SHELL_WATCH` | The watch of *Shell police* (`on` makes it `strict`; `--no-police` turns it off). Windows only ([Mac](MAC.md#shell-isolation)). | on/off |
 
 ## Claude
 

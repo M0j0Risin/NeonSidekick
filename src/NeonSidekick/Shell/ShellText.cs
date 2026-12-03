@@ -426,7 +426,7 @@ public static partial class ShellText
     // ── Errors (every one starts with Error:) ────────────────────────────────
 
     public const string CommandRequired = "Error: command is required";
-    public const string PolicyOff = "Error: Shell command policy is off: no command runs";
+    public const string PolicyOff = "Error: Shell policy is off: no command runs";
 
     public static string Denied(CommandRequest request)
     {
@@ -447,7 +447,7 @@ public static partial class ShellText
     {
         ArgumentNullException.ThrowIfNull(allowed);
         string list = allowed.Count == 0 ? "none" : string.Join(", ", allowed);
-        return $"Error: the command was not run: there was no screen to ask the user on (Shell command policy is ask; {App.SidekickOptions.YoloFlag}, {Settings.EnvironmentOverrides.CommandPolicyVariable}=yolo or the profile's Shell allowed commands would let it run). Allowed prefixes: {list}. Do not retry it or work around the refusal; tell the user what could not run";
+        return $"Error: the command was not run: there was no screen to ask the user on (Shell policy is ask; {App.SidekickOptions.YoloFlag}, {Settings.EnvironmentOverrides.CommandPolicyVariable}=yolo or the profile's Shell allowed commands would let it run). Allowed prefixes: {list}. Do not retry it or work around the refusal; tell the user what could not run";
     }
 
     /// <summary>
@@ -459,7 +459,7 @@ public static partial class ShellText
         ArgumentNullException.ThrowIfNull(language);
         ArgumentNullException.ThrowIfNull(allowed);
         string list = allowed.Count == 0 ? "none" : string.Join(", ", allowed);
-        return $"Error: the {language} script was not run: there was no screen to ask the user on (Shell command policy is ask; {App.SidekickOptions.AllowFlag} {ScriptPrefix(language)} or {App.SidekickOptions.YoloFlag} would let it run). Allowed prefixes: {list}. Do not retry it or work around the refusal; tell the user what could not run";
+        return $"Error: the {language} script was not run: there was no screen to ask the user on (Shell policy is ask; {App.SidekickOptions.AllowFlag} {ScriptPrefix(language)} or {App.SidekickOptions.YoloFlag} would let it run). Allowed prefixes: {list}. Do not retry it or work around the refusal; tell the user what could not run";
     }
 
     /// <summary>
@@ -499,7 +499,7 @@ public static partial class ShellText
     public const string ForbiddenHead = "Error: forbidden by the shell police";
 
     /// <summary>
-    /// What the model is told when a <c>Shell police forbidden strings</c> entry tripped (2026-10-03): refused, by the user, and
+    /// What the model is told when a <c>Shell police forbidden</c> entry tripped (2026-10-03): refused, by the user, and
     /// not to be worked around — never the string (the user's call: a named string is one to spell around), never the setting.
     /// The user reads the string on the 👮 line (<see cref="ForbiddenShown"/>). Pinned.
     /// </summary>
@@ -1021,16 +1021,16 @@ public static partial class ShellText
     public const string CmdUsage = "/cmd takes a shell line: /cmd [--bg] [--shell <shell>] <command>";
 
     /// <summary>
-    /// <c>/cmd</c> while <c>Shell command policy</c> is <c>off</c> (the user's pick: off means no shell at all, the user's line
+    /// <c>/cmd</c> while <c>Shell policy</c> is <c>off</c> (the user's pick: off means no shell at all, the user's line
     /// included). Pinned.
     /// </summary>
-    public const string CmdPolicyOff = "Shell command policy is off: no command runs. /tools shell sets it to ask or yolo.";
+    public const string CmdPolicyOff = "Shell policy is off: no command runs. /tools shell sets it to ask or yolo.";
 
     /// <summary>The user's line, denied on the approval pane (or ESC there). Pinned.</summary>
     public const string CmdDenied = "not run: denied";
 
     /// <summary>The user's line under <c>ask</c> with no pane to ask on, and not on the allow list. Pinned.</summary>
-    public const string CmdNotAskable = "not run: Shell command policy is ask and there is no pane to ask on; the profile's Shell allowed commands or yolo would let it run";
+    public const string CmdNotAskable = "not run: Shell policy is ask and there is no pane to ask on; the profile's Shell allowed commands or yolo would let it run";
 
     /// <summary>The spinner's label while the line runs: <c>running in powershell…</c>. Pinned.</summary>
     public static string CmdRunning(string kind) => $"running in {kind}…";

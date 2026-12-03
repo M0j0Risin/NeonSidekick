@@ -43,7 +43,7 @@ From top to bottom:
 * **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/browse`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
 * **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
-* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), 🕶️ while the conversation is [private](#private-conversations) (a double-click clears it, as `/clear`, after a yes), and 🫧 while [Shell isolation](SETTINGS.md#shell-isolation) is on and *Shell command policy* isn't `off` (a double-click opens its row in `/tools`).
+* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), 🕶️ while the conversation is [private](#private-conversations) (a double-click clears it, as `/clear`, after a yes), and 🫧 while [Shell isolation](SETTINGS.md#shell-isolation) is on and *Shell policy* isn't `off` (a double-click opens its row in `/tools`).
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
 * **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
@@ -91,7 +91,7 @@ From top to bottom:
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them.
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
-* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path, or an `icacls` line's command.
+* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*), or an `icacls` line's command.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
 * **The mouse:** a double-click selects a word, and on the `›` the whole draft.
@@ -156,7 +156,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a skill with files, History, Tool calls, Tool results, Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures or a tool under them prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
-| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -182,7 +182,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
 | *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · `c` or Shift+Del clears all (asks) · type to filter |
 | *Shell isolation* | `p` removes the profile's container and its caches (asks; Windows, once one exists); the container, its grants and the network show under the choices |
-| *Shell police forbidden strings* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
+| *Shell police forbidden* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
 | `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
 | `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File browser/tree mode* · `e` *Image edit mode* · `v` *Obsidian vault* · `a` *Advisor list* · `p` *Print default printer* |
 | `/tools` › Files › Video | `p` *Video files play in* |
@@ -415,8 +415,8 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 📣 | always | `/prompts` |
 | ⏳ | dark while *Queue mode* is `off` | `/queue` |
 | 🙋 | dark while *Ask user* is off | `/tools ask` |
-| 🔒 / 🚀 / 🚫 | *Shell command policy* `ask` / `yolo` / `off` | `/shell policy` |
-| 👮 / 🥷 / 🕵️ | *Shell police* on / off / on with *Shell police watch* (Windows only); dark while the policy is `off` | `/shell police` |
+| 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
+| 👮 / 🥷 / 🕵️ | *Shell police* `on` / `off` / `strict` (Windows only); dark while the policy is `off` | `/shell police` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |

@@ -1312,7 +1312,6 @@ public sealed class AppSettings : IDisposable
         NetworkMaxPortsPerTurn = source.NetworkMaxPortsPerTurn,
         NetworkAllowedHosts = [.. source.NetworkAllowedHosts],
         NetworkDeniedHosts = [.. source.NetworkDeniedHosts],
-        NetworkCertificateStores = source.NetworkCertificateStores,
         ServiceTools = source.ServiceTools,
         ServiceWrites = source.ServiceWrites,
         ServiceComputersOffered = source.ServiceComputersOffered is null ? null : [.. source.ServiceComputersOffered],

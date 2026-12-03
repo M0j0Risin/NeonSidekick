@@ -63,10 +63,6 @@ public static class NetworkText
 
     public static string BadStartTls(string word) => $"Error: starttls '{Short(word)}' is not one of {string.Join(", ", TlsPreamble.Words.Keys)}.";
 
-    public static string BadStore(string word) => $"Error: store '{Short(word)}' is not one of {string.Join(", ", CertificateStores.StoreWords)}.";
-
-    public static string BadLocation(string word) => $"Error: location '{Short(word)}' is not user or machine.";
-
     public const string NoPinger = "Error: there is no way to send a ping here.";
 
     public const string NoTrace = "Error: route tracing is not available here.";
@@ -149,9 +145,6 @@ public static class NetworkText
 
     /// <summary>The whole lookup took too long (2026-10-23, I5). Pinned.</summary>
     public const string DnsTookTooLong = "no DNS server answered within the lookup's time limit";
-
-    /// <summary>A certificate store that took too long to read (2026-10-23, R10). Pinned.</summary>
-    public const string CertsTimedOut = "Error: the certificate store took too long to read and was left.";
 
     /// <summary>The LDAP server ended the session before StartTLS (a Notice of Disconnection, 2026-10-23, P12). Pinned.</summary>
     public static string LdapDisconnected(int port) => $"Error: the LDAP server on port {port.ToString(CultureInfo.InvariantCulture)} ended the session (a notice of disconnection) before StartTLS.";
@@ -312,19 +305,13 @@ public static class NetworkText
 
     public static string StoreUnreadable(string store, string location, string detail) => $"Error: the {location} {store} store could not be read: {Short(detail)}";
 
-    /// <summary>A store's certificates that would not read (a malformed one), left out of the list.</summary>
-    public static string CertificatesUnreadable(int count) => $"  {count.ToString(CultureInfo.InvariantCulture)} certificate{(count == 1 ? "" : "s")} in this store could not be read and {(count == 1 ? "is" : "are")} not listed.";
-
     /// <summary>A certificate whose alternative names would not read.</summary>
     public const string NamesUnreadable = "  names: the certificate's alternative names could not be read (malformed)";
-
-    /// <summary>Why <c>net_certs</c> is not offered with the network tools on. Pinned.</summary>
-    public const string CertStoresOffReason = "Network certificate stores is off";
 
     // ── /net ────────────────────────────────────────────────────────────────
 
     /// <summary><c>/net</c>'s verbs, in the order completion offers them.</summary>
-    public static readonly IReadOnlyList<string> Verbs = ["ping", "trace", "port", "dns", "tls", "http", "certs"];
+    public static readonly IReadOnlyList<string> Verbs = ["ping", "trace", "port", "dns", "tls", "http"];   // certs went on 2026-12-02 with net_certs (the user's call)
 
     /// <summary>The completion note beside a verb. Pinned.</summary>
     public static string VerbNote(string verb) => verb switch
@@ -335,12 +322,11 @@ public static class NetworkText
         "dns" => "look a name up",
         "tls" => "a TLS handshake and its certificate",
         "http" => "whether a site answers, and its redirects",
-        "certs" => "a certificate store",
         _ => "",
     };
 
     /// <summary><c>/net</c> with no verb or one it does not know. Pinned.</summary>
-    public const string Usage = "Usage: /net ping <host> [count] · trace <host> [names] · port <host> <ports> · dns <name> [type] [server] · tls <host> [<port> [starttls]] · http <url> [head] [browser] [nofollow] · certs [store] [user|machine] [filter]";
+    public const string Usage = "Usage: /net ping <host> [count] · trace <host> [names] · port <host> <ports> · dns <name> [type] [server] · tls <host> [<port> [starttls]] · http <url> [head] [browser] [nofollow]";
 
     // ── --network-check ─────────────────────────────────────────────────────
 

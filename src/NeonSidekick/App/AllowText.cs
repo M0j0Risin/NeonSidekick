@@ -86,8 +86,8 @@ public static class AllowText
     public const string AdvisorOff = "the advisors are off";
     public const string AdvisorConfirmOff = "Advisor confirm is off";
     public const string McpOff = "MCP servers are off";
-    public const string CodePolicyOff = "Shell command policy is off";
-    public const string CodePolicyYolo = "Shell command policy is yolo, so scripts already run";
+    public const string CodePolicyOff = "Shell policy is off";
+    public const string CodePolicyYolo = "Shell policy is yolo, so scripts already run";
 
     /// <summary>The reason for a <c>code:&lt;language&gt;</c> whose language is off (2026-11-24): <c>python isn't on in Shell code languages</c>.</summary>
     public static string LanguageOff(string language) => language + " isn't on in Shell code languages";

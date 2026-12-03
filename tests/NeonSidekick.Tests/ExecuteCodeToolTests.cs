@@ -140,7 +140,7 @@ public sealed class ExecuteCodeToolTests : IDisposable
         Assert.Equal(["code:powershell"], request.Prefixes);
         Assert.Equal("powershell", request.Kind);
         _settings.ShellCommandPolicy = "off";
-        Assert.Equal("Error: Shell command policy is off: no command runs", await Invoke(("language", "powershell"), ("code", "Write-Output 1")));
+        Assert.Equal("Error: Shell policy is off: no command runs", await Invoke(("language", "powershell"), ("code", "Write-Output 1")));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class ExecuteCodeToolTests : IDisposable
     [Fact]
     public async Task ForbiddenStrings_AnywhereInTheScript_AreRefusedBeforeTheGate()
     {
-        // Shell police forbidden strings (2026-10-03): a line break counts as one space, so the words split over two lines still match.
+        // Shell police forbidden (2026-10-03): a line break counts as one space, so the words split over two lines still match.
         _settings.ShellPoliceForbiddenStrings = ["Remove-Item -Recurse"];
         var answer = await _tool.InvokeAsync(Args(("language", "powershell"), ("code", "Write-Output 1\nremove-item\n  -recurse build")));
         var shown = Assert.IsType<ToolShownResult>(answer);

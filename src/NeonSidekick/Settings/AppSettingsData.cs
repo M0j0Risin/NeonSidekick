@@ -2786,13 +2786,13 @@ public sealed class AppSettingsData
     public int EventLogScanLimit { get; set; } = DefaultEventLogScanLimit;
 
     // ─── Network checks ─────────────────────────────────────────────────────────
-    // The network tools and /net (2026-10-15, the admin-tools plan: ping, trace, ports, DNS, TLS and the certificate stores, in-process —
+    // The network tools and /net (2026-10-15, the admin-tools plan: ping, trace, ports, DNS and TLS, in-process (the certificate stores until 2026-12-02) —
     // no process-start site, no shipped DLL; the Mac too). On /tools › Admin's Network menu, its first (Core's, after Web, until 2026-10-16).
 
     /// <summary>
     /// Whether a turn offers the network tools (2026-10-15): <c>net_dns</c>, <c>net_ping</c>, <c>net_trace</c>, <c>net_port</c>,
-    /// <c>net_tls</c> and <c>net_http</c> (2026-11-16), read-only, judged by <see cref="NetworkToolsReach"/> and the host lists; <c>net_certs</c> too with
-    /// <see cref="NetworkCertificateStores"/>. Read at each turn. Off by default, as every tool group. No variable. <c>/net</c> works either way.
+    /// <c>net_tls</c> and <c>net_http</c> (2026-11-16), read-only, judged by <see cref="NetworkToolsReach"/> and the host lists (<c>net_certs</c> and its
+    /// <c>NetworkCertificateStores</c> switch went on 2026-12-02, the user's call; a saved key is ignored). Read at each turn. Off by default, as every tool group. No variable. <c>/net</c> works either way.
     /// </summary>
     public bool NetworkTools { get; set; }
 
@@ -2825,12 +2825,6 @@ public sealed class AppSettingsData
 
     /// <summary>The hosts the network tools never check (2026-10-15): the allowed list's forms; a match refuses whatever else allows it. No variable.</summary>
     public List<string> NetworkDeniedHosts { get; set; } = [];
-
-    /// <summary>
-    /// Whether <c>net_certs</c> is offered with the network tools (2026-10-15, the user's call: its own switch, so the connection checks never
-    /// expose personal certificates' subjects and emails). Off by default. <c>/net certs</c> works either way. No variable.
-    /// </summary>
-    public bool NetworkCertificateStores { get; set; }
 
     // ─── Windows services ───────────────────────────────────────────────────────
     // The services tools and /services (2026-10-15, the admin-tools plan: the Service Control Manager in-process over advapi32; Windows only).
@@ -3060,7 +3054,7 @@ public sealed class AppSettingsData
     /// The prefixes (<see cref="Shell.CommandPrefix"/>: <c>git status</c>, <c>dotnet build</c>, <c>python</c>)
     /// the user allowed for good on the approval pane (2026-09-21, <c>Allow … always</c>): lower case,
     /// sorted ordinal, no duplicates, the <see cref="ToolsDisabled"/> shape. A command every one of whose
-    /// prefixes is here runs without asking under <c>Shell command policy</c> = <c>ask</c>; the session's own
+    /// prefixes is here runs without asking under <c>Shell policy</c> = <c>ask</c>; the session's own
     /// allows live in the process, not here. Read at each judgement; the Shell tab's list adds, removes or clears them.
     /// No variable.
     /// </summary>

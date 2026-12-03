@@ -33,7 +33,7 @@ public static class ToolsText
 
     /// <summary>
     /// <c>/tools &lt;group&gt;</c>'s words (2026-10-03, the user's ask: the toolbar's tool switches): each lands on its group's switch in the
-    /// pane since 2026-12-01 (the user's ask; its own page until then) — <c>shell</c> on <c>Shell command policy</c>, <c>advisors</c> on the
+    /// pane since 2026-12-01 (the user's ask; its own page until then) — <c>shell</c> on <c>Shell policy</c>, <c>advisors</c> on the
     /// <c>/settings</c> › Advisors row, which <c>/tools</c> has none of. In the toolbar's order; each is also
     /// its toolbar item's id but <see cref="ShoppingSwitchWord"/>, <see cref="TimersSwitchWord"/>, <see cref="ClockSwitchWord"/>, <see cref="HelpSwitchWord"/>,
     /// <see cref="MonitorsSwitchWord"/>, <see cref="SessionsSwitchWord"/> and <see cref="SkillsSwitchWord"/>, last (<c>sessions</c> is 💾's id too and <c>skills</c> 🎓's,
@@ -55,7 +55,7 @@ public static class ToolsText
     public const string ShoppingSwitchWord = "shopping";
 
     /// <summary>
-    /// <c>/tools shell</c>'s word: lands on <c>Shell command policy</c>. 🐚's id until 2026-12-01, when the item left the strip (the user's pick),
+    /// <c>/tools shell</c>'s word: lands on <c>Shell policy</c>. 🐚's id until 2026-12-01, when the item left the strip (the user's pick),
     /// as <see cref="ShoppingSwitchWord"/> is no item's. Pinned.
     /// </summary>
     public const string ShellSwitchWord = "shell";
@@ -387,7 +387,6 @@ public static class ToolsText
     /// <summary>Whether <paramref name="field"/> has a row on a system with <paramref name="backends"/> (<see cref="ShownFields(int, bool, Shell.ShellBackends)"/>). Pure.</summary>
     public static bool FieldHere(SettingsField field, bool windows, Shell.ShellBackends backends) => field switch
     {
-        SettingsField.ShellPoliceWatch => backends.HasFlag(Shell.ShellBackends.Watch),
         SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork => backends.HasFlag(Shell.ShellBackends.Isolation),
         SettingsField.ShellIsolationReadFolders => windows && backends.HasFlag(Shell.ShellBackends.Isolation),
         _ => true,
@@ -397,7 +396,7 @@ public static class ToolsText
     /// Whether menu <paramref name="menu"/>'s switch (a <see cref="MenuTitles"/> index) is on in <paramref name="saved"/> (2026-10-16, the user's
     /// ask: the strip draws a menu whose switch is off dim and italic, <see cref="MenuTab.Off"/>, so one sees what is off without opening
     /// each): its first row (<see cref="SettingsMenu.ToolsTabFields"/>) when that is a switch, read as the row draws it; Shell's
-    /// <c>Shell command policy</c> on unless <c>off</c> (<see cref="Shell.CommandPolicy.TryParse"/>, not <c>Resolve</c>, so drawing logs no
+    /// <c>Shell policy</c> on unless <c>off</c> (<see cref="Shell.CommandPolicy.TryParse"/>, not <c>Resolve</c>, so drawing logs no
     /// warning; an unknown word reads off, as <c>Resolve</c> falls back to it); null for Options (<see cref="SettingsField.ToolsDollarMention"/>
     /// is a mention's switch, not a group's) and any menu without one. Only the menu's own switch counts: not <c>LLM offer tools</c>, not a
     /// tool turned off on Offered, not "needs Windows". Pure.
@@ -415,7 +414,7 @@ public static class ToolsText
 
     /// <summary>
     /// Whether switch <paramref name="field"/> is on in <paramref name="saved"/>, read as its row draws it (2026-10-25, lifted out of
-    /// <see cref="MenuSwitchOn"/> for <c>neon_help</c>'s tool answers): <c>Shell command policy</c> on unless <c>off</c>, a toggle by
+    /// <see cref="MenuSwitchOn"/> for <c>neon_help</c>'s tool answers): <c>Shell policy</c> on unless <c>off</c>, a toggle by
     /// <see cref="SettingsMenu.IsOn"/>; null for a field that is no switch. Pure.
     /// </summary>
     public static bool? SwitchOn(SettingsField field, AppSettingsData saved)

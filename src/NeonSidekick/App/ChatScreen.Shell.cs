@@ -88,6 +88,9 @@ internal sealed partial class ChatScreen
                 return SettingsChanges.None;
             case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
+            case ShellVerb.PoliceSet when parsed.Value == ShellText.PoliceStrict && !ShellBackends.Here.HasFlag(ShellBackends.Watch):
+                sink.Error(ShellText.PoliceStrictNotHere);   // 2026-12-02: no watch on a Mac
+                return SettingsChanges.None;
             case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet:
                 await _menu.SetFromCommandAsync(parsed.Field!.Value, parsed.Value, ConfirmAsync, cancellationToken).ConfigureAwait(false);
                 return SettingsChanges.None;
@@ -136,7 +139,7 @@ internal sealed partial class ChatScreen
         {
             ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off"],
             ShellText.PolicyWord => ShellCommand.PolicyWords,
-            ShellText.PoliceWord => ShellText.PoliceWords,
+            ShellText.PoliceWord => [.. ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch))],
             _ => [],
         };
         return rest.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(values.Select(value => new CompletionItem(head + value, ShellText.DescribeValue(word, value))).ToList(), argText);

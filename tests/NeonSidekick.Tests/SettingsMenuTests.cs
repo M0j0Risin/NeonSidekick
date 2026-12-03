@@ -1115,7 +1115,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.FileDeletesToRecycleBin, // later on 2026-10-15: deletes to the Recycle bin (/tools › Files › File, second)
                 SettingsField.WebUiSignInMode,    // later on 2026-10-15: how /webui browser signs the default browser in (/tools › Core › Web; /settings › Client › Web UI as Web UI sign in mode since 2026-11-20)
                 // later still on 2026-10-15, the admin-tools plan: the four admin families together (Admin › Network, Services, Tasks, Directory; Network on Core until 2026-10-16)
-                SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts, SettingsField.NetworkCertificateStores,
+                SettingsField.NetworkTools, SettingsField.NetworkToolsReach, SettingsField.NetworkMaxHostsPerTurn, SettingsField.NetworkMaxPortsPerTurn, SettingsField.NetworkAllowedHosts, SettingsField.NetworkDeniedHosts,
                 SettingsField.ServiceTools, SettingsField.ServiceWrites, SettingsField.ServiceComputersOffered,
                 SettingsField.TaskTools, SettingsField.TaskWrites, SettingsField.TaskComputersOffered,
                 SettingsField.DirectoryTools, SettingsField.DirectoryDomainsOffered,
@@ -1163,7 +1163,6 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.TimerLoopPriority,   // 2026-11-29, a timer's prompt during a run
                 SettingsField.MonitorProfileSetup,   // 2026-11-30, the saved monitor setup applied when the profile loads
                 SettingsField.SkillEditor,   // 2026-11-30, skill_editor's switch on /tools › Core › Skills
-                SettingsField.ShellPoliceWatch,   // 2026-11-30, the shell sandboxing plan: the descendant watch (Windows)
                 SettingsField.ShellIsolation,   // the opt-in isolation and its two rows
                 SettingsField.ShellIsolationNetwork,
                 SettingsField.ShellIsolationReadFolders,
@@ -1537,14 +1536,14 @@ public partial class SettingsMenuTests : IDisposable
         // The shell rows (2026-09-21): the Shell tab (between Git and Web that day, between Files and Ask since later on) — the policy (the group's switch, a picker), the allowed list, the default shell (a picker), then the three typed caps,
         // the languages and their timeout (the tool bridge's toggle and its tool-call cap below them from later that day until 2026-10-23); none a reconnect. The outside-paths police (2026-09-22) sits third, under the list it guards beside.
         // Shell prefer native tools (2026-09-26) sits under the police, the other guard in front of the gate; the forbidden strings (2026-10-03) between them, the police's own list.
-        Assert.Equal(new[] { SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellPoliceWatch, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds }, ToolsMenuTests.TabFields(ToolsText.ShellTabTitle));
+        Assert.Equal(new[] { SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds }, ToolsMenuTests.TabFields(ToolsText.ShellTabTitle));
         Assert.Equal("Shell police", SettingsMenu.FieldName(SettingsField.ShellPolice));
-        Assert.True(SettingsMenu.IsToggle(SettingsField.ShellPolice));
+        Assert.False(SettingsMenu.IsToggle(SettingsField.ShellPolice));   // a picker since 2026-12-02: off, on, strict
         Assert.False(SettingsMenu.IsLlmField(SettingsField.ShellPolice));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ShellPolice, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShellPolice, new AppSettingsData { ShellPolice = false }, _settings.ProfileDirectory));
-        Assert.Equal("shell police enabled", SettingsMenu.ToggleDescribe(SettingsField.ShellPolice, true));
-        Assert.Equal("shell police disabled", SettingsMenu.ToggleDescribe(SettingsField.ShellPolice, false));
+        Assert.Equal("shell police enabled", NeonSidekick.Shell.ShellText.DescribePolice(NeonSidekick.Shell.ShellText.PoliceOn));
+        Assert.Equal("shell police disabled", NeonSidekick.Shell.ShellText.DescribePolice(NeonSidekick.Shell.ShellText.PoliceOff));
         Assert.Equal("Shell code languages", SettingsMenu.FieldName(SettingsField.ShellCodeLanguages));
         Assert.Equal("Shell code default timeout (s)", SettingsMenu.FieldName(SettingsField.ShellCodeTimeoutSeconds));
         Assert.Equal("powershell, python, node", SettingsMenu.FieldValue(SettingsField.ShellCodeLanguages, data, _settings.ProfileDirectory));
@@ -1554,7 +1553,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("must be 1 to 3600 seconds", SettingsMenu.ShellCodeTimeoutSecondsRangeError);
         Assert.Equal("[[x]] python     [#9A8BB8]a .py through python.exe[/]", SettingsMenu.CodeLanguageLabel("python", enabled: true, installed: true));   // the marks escaped for markup
         Assert.Equal("[[ ]] node       [#9A8BB8]a .js through node.exe — not found[/]", SettingsMenu.CodeLanguageLabel("node", enabled: false, installed: false));
-        Assert.Equal("Shell command policy", SettingsMenu.FieldName(SettingsField.ShellCommandPolicy));
+        Assert.Equal("Shell policy", SettingsMenu.FieldName(SettingsField.ShellCommandPolicy));
         Assert.Equal("Shell allowed commands", SettingsMenu.FieldName(SettingsField.ShellCommandAllowed));
         Assert.Equal("Shell default shell", SettingsMenu.FieldName(SettingsField.ShellDefault));
         Assert.Equal("Shell default timeout (s)", SettingsMenu.FieldName(SettingsField.ShellTimeoutSeconds));
@@ -1563,7 +1562,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("Shell prefer native tools", SettingsMenu.FieldName(SettingsField.ShellPreferNative));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ShellPreferNative, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShellPreferNative, new AppSettingsData { ShellPreferNative = false }, _settings.ProfileDirectory));
-        Assert.Equal([SettingsField.ShellPolice, SettingsField.ShellPoliceWatch, SettingsField.ShellIsolation, SettingsField.ShellPreferNative], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.IsToggle));
+        Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellPreferNative], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.IsToggle));   // the police a picker since 2026-12-02 (off, on, watch)
         Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.RefusedMidTurn));   // only the isolation rows (2026-11-30): a foreground isolated command isn't cut off under a reply
         Assert.Equal("ask", SettingsMenu.FieldValue(SettingsField.ShellCommandPolicy, data, _settings.ProfileDirectory));
         Assert.Equal("none", SettingsMenu.FieldValue(SettingsField.ShellCommandAllowed, data, _settings.ProfileDirectory));
@@ -1579,9 +1578,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("must be 1 to 3600 seconds", SettingsMenu.ShellTimeoutSecondsRangeError);
         Assert.Equal("must be 10 to 3600 seconds", SettingsMenu.ShellForegroundCapSecondsRangeError);
         Assert.Equal("must be 2000 to 500000 chars", SettingsMenu.ShellOutputMaxCharsRangeError);
-        Assert.Equal("ask  [#9A8BB8]you approve each command not on the allow list[/]", SettingsMenu.CommandPolicyLabel("ask"));
-        Assert.Equal("yolo [#9A8BB8]commands run unasked; the shell police still checks[/]", SettingsMenu.CommandPolicyLabel("yolo"));
-        Assert.Equal("off  [#9A8BB8]no shell or script tool is offered[/]", SettingsMenu.CommandPolicyLabel("off"));
+        Assert.Equal("🔒 ask  [#9A8BB8]you approve each command not on the allow list[/]", SettingsMenu.CommandPolicyLabel("ask"));   // the toolbar's glyph first (2026-12-02)
+        Assert.Equal("🚀 yolo [#9A8BB8]commands run unasked; the shell police still checks[/]", SettingsMenu.CommandPolicyLabel("yolo"));
+        Assert.Equal("🚫 off  [#9A8BB8]no shell or script tool is offered[/]", SettingsMenu.CommandPolicyLabel("off"));
         Assert.Equal("bash       [#9A8BB8]Git Bash, when bash.exe is found — not found[/]", SettingsMenu.ShellLabel("bash", installed: false));
         Assert.Equal("cmd        [#9A8BB8]cmd.exe: batch syntax[/]", SettingsMenu.ShellLabel("cmd", installed: true));
         Assert.Equal("Shell allowed commands: git push removed", SettingsMenu.PrefixRemovedNotice("git push"));
@@ -1918,7 +1917,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(21, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.OptionsTabTitle)));   // the Options tab (index 7 since SQL, 2026-09-23): "Tool collapse count" (2026-09-22; "$-mention enabled", 19, the Options tab's one row from later on 2026-09-19)
         Assert.Equal(30, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.WebTabTitle)));   // "Web metasearch Brave API key" (2026-11-07, the user's name); "Web browser botcheck window", 29 (2026-10-13); "Web browser network mode", 26, until then (the Web-prefixed labels, later still on 2026-09-19; "Web search max results", 24, before)
         Assert.Equal(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.FileMenuTitle)));   // "File checkpoints per file (MB)" since 2026-10-28; "File deletes to Recycle bin" from later on 2026-10-15; "File view image max images" (the File-prefixed labels, later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, from 2026-09-17 until it went; "Tree max length", 17, before)
-        Assert.Equal(32, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.ShellTabTitle)));   // "Shell police forbidden strings" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
+        Assert.Equal(32, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.ShellTabTitle)));   // "Shell police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
         Assert.Equal(30, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.AskTabTitle)));   // "Ask max choices per question"
         Assert.Equal(24, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.GitTabTitle)));   // "GitLib log max commits" (2026-09-30; "Git native log max commits", 28, from later on 2026-09-21; "Git log max commits", 21, from 2026-09-20)
         Assert.Equal(34, SettingsMenu.LabelWidthOf(SettingsMenu.SkillsTabFields[0]));   // "External skills (.agents\\skills)"
@@ -3774,7 +3773,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.StartsWith("(", cwd);
         Assert.EndsWith(@"\profiles\neon\files)", cwd);
         // The rows and the footer, then blank rows to the tallest tab's height (Common since its Ralph loop run, 2026-10-18), then the rule.
-        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Chat) + "\n \n" + MenuLayout.Heading("Who and where", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n" + "  Check for updates at start   on\n" + MenuLayout.Heading("Input line", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            empty\n  Keep message history         on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Emoji picker                 on\n  MIDI input                   off\n" + MenuLayout.Heading("Transcript", 240) + "\n  Transcript markdown          on\n  Paste preview lines          25 lines\n  Show image thumbnails        on\n  Image thumbnail size         small\n  Copy user prompt             on\n  User line style              bold\n  Reply footer                 off\n  Web footer                   off\n" + MenuLayout.Heading("Screen", 240) + "\n  Theme                        synthwave\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Show header                  on\n  Working directory in header  off\n  Menus max height             full\n" + MenuLayout.Heading("Outside apps", 240) + "\n  Draft editor                 (default .txt editor)\n  Image viewer                 (built-in viewer)\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Chat) + "\n \n" + MenuLayout.Heading("Who and where", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n" + "  Check for updates at start   on\n  \n" + MenuLayout.Heading("Input line", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            empty\n  Keep message history         on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Emoji picker                 on\n  MIDI input                   off\n  \n" + MenuLayout.Heading("Transcript", 240) + "\n  Transcript markdown          on\n  Paste preview lines          25 lines\n  Show image thumbnails        on\n  Image thumbnail size         small\n  Copy user prompt             on\n  User line style              bold\n  Reply footer                 off\n  Web footer                   off\n  \n" + MenuLayout.Heading("Screen", 240) + "\n  Theme                        synthwave\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Show header                  on\n  Working directory in header  off\n  Menus max height             full\n  \n" + MenuLayout.Heading("Outside apps", 240) + "\n  Draft editor                 (default .txt editor)\n  Image viewer                 (built-in viewer)\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
         Assert.DoesNotContain("File /tree max entries", Output);   // the Files tab's since 2026-09-15
         Assert.DoesNotContain("LLM URL", Output);
         Assert.False(pane.OverlayOpen);
@@ -3818,20 +3817,20 @@ public partial class SettingsMenuTests : IDisposable
 
         // Each tab under the strip, padded to its own column (26, 26, 32, 19, 26; Common 32 until its plan, Ralph and audit rows went to Automation, 2026-10-21), the whole tab in view, nothing of another tab on it.
         // Every tab headed since later on 2026-10-10 (the user's ask), Sessions' save thinking up in the Saving run.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         // The Web UI tab (2026-10-14, the user's ask): the switch, the port and the reach under Server; since 2026-10-16 (the user's ask) what the
         // page may do under Guardrails and which tabs it shows under Tabs ("The page" held both until then); the connection details off since then; the bot check control on under them since 2026-10-17; the reach local since 2026-11-08.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Server", 120) + "\n▸ Web UI                     off\n  Web UI port                8765\n  Web UI reach               local\n  Web UI HTTPS address       auto\n  Web UI sign in mode        one-time-link\n  \n" + MenuLayout.Heading("Guardrails", 120) + "\n  Web UI commands            off\n  Web UI connection details  off\n  Web UI bot check control   off\n  \n" + MenuLayout.Heading("Tabs", 120) + "\n  Web UI profile theme       on\n  Web UI chat controls       on\n  Web UI voice controls      off\n  Web UI home controls       off\n  Web UI shopping controls   off\n  Web UI video controls      off\n", 120);
         // The Toolbars tab (2026-11-21, the user's ask and headings): Chat's Tool bars run as it was, Bars then Order, padded to Performance bar (15) and the gap.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         18 of 49\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar         off\n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Bars", 120) + "\n▸ Hints bar        auto\n  Status bar       default\n  Tool bar         18 of 49\n  Performance bar  CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX · led\n  Home bar         off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order    default\n", 120);
         // The Common tab (2026-10-10, the user's call; the LLM tab before): whole names, no row starting "Common ", in the LLM tab's five runs (2026-10-01, the user's call).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM one local model       on\n" + MenuLayout.Heading("How it answers", 120) + "\n  LLM reasoning             none\n  LLM show thinking         on\n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL                   (probe local ports)\n  LLM model                 (first listed)\n  LLM one local model       on\n  \n" + MenuLayout.Heading("How it answers", 120) + "\n  LLM reasoning             none\n  LLM show thinking         on\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  LLM offer tools           on\n  LLM max tool iterations   10000 round trips\n  LLM request timeout (s)   3600\n  LLM turn timeout (s)      21600\n  \n" + MenuLayout.Heading("Context", 120) + "\n  LLM context length        (from the server)\n  LLM mid-turn usage        last-known\n  LLM max turns             auto\n  LLM auto compact (%)      90 %\n  LLM compact mode          summary\n  LLM compact keep recent   2 turns\n  LLM compact show summary  off\n  LLM tool compact mode     compact\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  LLM max images            20 pictures\n  LLM max images (MB)       24 MB\n  LLM fun verbs             off\n", 120);
         // The Http tab (2026-10-10): the six rows only an OpenAI-compatible HTTP server reads, whole names too, in three runs.
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          chars\n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM server scan mode            local\n  LLM API key                     em•••\n  \n" + MenuLayout.Heading("Thinking", 120) + "\n  LLM preserve thinking           off\n  LLM reasoning estimate          chars\n  \n" + MenuLayout.Heading("Sampling", 120) + "\n  LLM sampling                    (server defaults)\n  LLM sampling from Hugging Face  off\n", 120);
         // The Automation tab (2026-10-21, the user's ask): plan mode's gap review, the Ralph loop and code audits, off Common, padded to 29 (28 until Code audit low keeps streak, 2026-11-17; 32 until the rows lost "LLM " later on 2026-10-21).
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Gap review", 120) + "\n▸ Plan gap max passes          5 passes\n  Plan gap clean passes        1 pass\n  Plan gap ask user            on\n  Plan gap stop tone           silent\n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean passes      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n", 120);
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output         on\n  Source         http\n  HTTP URL       http://localhost:8880/v1\n" + MenuLayout.Heading("Voices", 120) + "\n  Voice preview  on\n  Voice preset   neon\n  Voice          af_heart\n  Voice 2        am_eric\n  Voice mix (%)  80 % / 20 %\n  Speed          1.2\n", 120);
-        AssertTabEnds("\n \n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input                     off\n  Destination               chat\n  Push-to-talk key          F4\n  Whisper model             ggml-base.en.bin\n" + MenuLayout.Heading("Wake word", 120) + "\n  Wake                      off\n  Wake phrase               hey neon\n  Vosk model                vosk-model-small-en-us-0.15\n" + MenuLayout.Heading("Interruptions", 120) + "\n  Interrupt                 off\n  Interrupt echo guard (%)  100 %\n  Interrupt hold (ms)       200 ms\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Gap review", 120) + "\n▸ Plan gap max passes          5 passes\n  Plan gap clean passes        1 pass\n  Plan gap ask user            on\n  Plan gap stop tone           silent\n  \n" + MenuLayout.Heading("Ralph loop", 120) + "\n  Ralph loop reviewer          any\n  Ralph loop checkpoint        off\n  Ralph loop max passes        auto (3 a step)\n  Ralph loop max step passes   4 passes\n  Ralph loop check timeout     600 s\n  Ralph loop token budget      no budget\n  Ralph loop stop tone         silent\n  \n" + MenuLayout.Heading("Code audit", 120) + "\n  Code audit max passes        5 passes\n  Code audit clean passes      1 pass\n  Code audit low keeps streak  off\n  Code audit ask user          on\n  Code audit focus             all\n  Code audit web research      off\n  Code audit pass tool calls   40 tool calls\n  Code audit stop tone         silent\n  \n" + MenuLayout.Heading("Gap reviews and audits", 120) + "\n  Confirm focus by change      off\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output         on\n  Source         http\n  HTTP URL       http://localhost:8880/v1\n  \n" + MenuLayout.Heading("Voices", 120) + "\n  Voice preview  on\n  Voice preset   neon\n  Voice          af_heart\n  Voice 2        am_eric\n  Voice mix (%)  80 % / 20 %\n  Speed          1.2\n", 120);
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input                     off\n  Destination               chat\n  Push-to-talk key          F4\n  Whisper model             ggml-base.en.bin\n  \n" + MenuLayout.Heading("Wake word", 120) + "\n  Wake                      off\n  Wake phrase               hey neon\n  Vosk model                vosk-model-small-en-us-0.15\n  \n" + MenuLayout.Heading("Interruptions", 120) + "\n  Interrupt                 off\n  Interrupt echo guard (%)  100 %\n  Interrupt hold (ms)       200 ms\n", 120);
         Assert.DoesNotContain("Ask user", Output);   // /tools' since 2026-09-19
         Assert.DoesNotContain("File tools", Output);
         Assert.DoesNotContain("Web tools", Output);
@@ -4475,7 +4474,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.False(_settings.Current.TtsVoicePreview);
         Assert.Contains("\n" + Head(SettingsTab.Tts) + "\n  · TTS voice preview: off\n", Output);
-        Assert.Contains("\n  HTTP URL       http://localhost:8880/v1\n" + MenuLayout.Heading("Voices", 120) + "\n▸ Voice preview  off\n  Voice preset   neon\n  Voice          af_heart\n", Output);
+        Assert.Contains("\n  HTTP URL       http://localhost:8880/v1\n  \n" + MenuLayout.Heading("Voices", 120) + "\n▸ Voice preview  off\n  Voice preset   neon\n  Voice          af_heart\n", Output);
         pane.Dispose();
     }
 
@@ -4997,7 +4996,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(30, _settings.Current.SessionRetentionDays);
         // The seven rows padded to the tab's own column (28) in the user's order (the show-name picker under the naming mode, the tool above the search cap; save thinking last
         // from 2026-09-28, under the logging switch since 2026-10-10), in three runs since 2026-10-10, then the picker's page, then the notices on the status line.
-        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
+        AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging           on\n  Session save thinking     off\n  Session retention (days)  forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Session naming mode       model-written\n  Session show name         all\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start          off\n  Private pictures          ask\n  Private log text          hide\n  Private learning          off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Session naming mode")) + "\n \n  first-line     the session is named after its first sent line\n▸ model-written  the model writes a short title after the first turn\n", 120);
         Assert.Contains("\n  · Session retention (days): 30 days\n", Output);
         Assert.Contains("\n▸ Session retention (days)  30 days\n", Output);
@@ -5597,7 +5596,7 @@ public partial class SettingsMenuTests : IDisposable
 
     /// <summary>
     /// The Tool bar page's <c>bar:</c> reads what the row draws (2026-11-08, the review), not what is checked: an item checked but not
-    /// offered on this system (a Mac's 🧩 or 📅) draws nothing, so it reads hidden. 🔒 and 👮 alone under <c>Shell command policy</c>
+    /// offered on this system (a Mac's 🧩 or 📅) draws nothing, so it reads hidden. 🔒 and 👮 alone under <c>Shell policy</c>
     /// <c>off</c> were the case until 2026-11-23, when they began to draw on the slab (the user's ask).
     /// </summary>
     [Fact]
@@ -5619,7 +5618,7 @@ public partial class SettingsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// 🔒 and 👮 alone under <c>Shell command policy</c> <c>off</c> draw on the slab (2026-11-23, the user's ask), so <c>bar:</c> reads shown;
+    /// 🔒 and 👮 alone under <c>Shell policy</c> <c>off</c> draw on the slab (2026-11-23, the user's ask), so <c>bar:</c> reads shown;
     /// <c>h</c> still does what <c>/toolbar</c> does (the user's pick), the two kept in the last list.
     /// </summary>
     [Fact]
@@ -5641,7 +5640,7 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
     }
 
-    /// <summary>With <c>Shell command policy</c> <c>ask</c> the same two draw, so <c>bar:</c> reads shown (2026-11-08, the review).</summary>
+    /// <summary>With <c>Shell policy</c> <c>ask</c> the same two draw, so <c>bar:</c> reads shown (2026-11-08, the review).</summary>
     [Fact]
     public async Task OnThePane_ShowToolbar_TheBarButton_ReadsShown_WhenTheLockAndTheOfficerDraw()
     {
@@ -6158,8 +6157,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Null(general[0]);
         Assert.Equal(SettingsField.Profile, general[1]);
         Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Chat], general.OfType<SettingsField>());
-        Assert.Equal(5, general.Count(r => r is null));   // five since Tool bars became the Toolbars tab, 2026-11-21 (the sixth from later on 2026-10-12)
-        Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Tts].Count + 2, SettingsMenu.TabRows((int)SettingsTab.Tts).Count);   // two headings there (none until later on 2026-10-10)
+        Assert.Equal(9, general.Count(r => r is null));   // five headings since Tool bars became the Toolbars tab, 2026-11-21 (the sixth from later on 2026-10-12), and a gap before each but the first (2026-12-02)
+        Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Tts].Count + 3, SettingsMenu.TabRows((int)SettingsTab.Tts).Count);   // two headings there (none until later on 2026-10-10) and the gap between them (2026-12-02)
         Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Tts], SettingsMenu.TabRows((int)SettingsTab.Tts).OfType<SettingsField>());
         Assert.Equal(1, SettingsMenu.RowOf((int)SettingsTab.Chat, SettingsField.Profile));
         Assert.Equal(-1, SettingsMenu.RowOf((int)SettingsTab.Chat, SettingsField.LlmUrl));
@@ -6200,7 +6199,7 @@ public partial class SettingsMenuTests : IDisposable
             Assert.All(sections, s => Assert.Contains(s.First, fields));
             var rows = SettingsMenu.SectionedRows(fields, sections);
             Assert.Equal(fields, rows.OfType<SettingsField>());
-            Assert.Equal(sections.Count, rows.Count(r => r is null));
+            Assert.Equal((2 * sections.Count) - 1, rows.Count(r => r is null));   // each heading, and a gap before each but the first (2026-12-02)
         });
 
         // A few by name.
@@ -6227,10 +6226,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Null(SettingsMenu.SectionedField(ask, askSections, 0));
         Assert.Equal(SettingsField.AskUser, SettingsMenu.SectionedField(ask, askSections, 1));
         Assert.Equal(SettingsField.AskRepeatGuard, SettingsMenu.SectionedField(ask, askSections, 2));
-        Assert.Null(SettingsMenu.SectionedField(ask, askSections, 3));
-        Assert.Equal(SettingsField.AskMaxQuestions, SettingsMenu.SectionedField(ask, askSections, 4));
-        Assert.Equal(SettingsField.AskMaxChoices, SettingsMenu.SectionedField(ask, askSections, 5));
-        Assert.Null(SettingsMenu.SectionedField(ask, askSections, 6));
+        Assert.Null(SettingsMenu.SectionedField(ask, askSections, 3));   // the gap (2026-12-02)
+        Assert.Null(SettingsMenu.SectionedField(ask, askSections, 4));   // the Limits heading
+        Assert.Equal(SettingsField.AskMaxQuestions, SettingsMenu.SectionedField(ask, askSections, 5));
+        Assert.Equal(SettingsField.AskMaxChoices, SettingsMenu.SectionedField(ask, askSections, 6));
+        Assert.Null(SettingsMenu.SectionedField(ask, askSections, 7));
         Assert.Null(SettingsMenu.SectionedField(ask, askSections, -1));
         Assert.Equal(ask.Cast<SettingsField?>(), SettingsMenu.SectionedRows(ask, null));
     }

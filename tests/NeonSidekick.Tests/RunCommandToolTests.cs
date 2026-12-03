@@ -123,7 +123,7 @@ public sealed class RunCommandToolTests : IDisposable
     [Fact]
     public async Task ForbiddenStrings_AreRefusedBeforeTheGate_EvenUnderYolo_TheModelNeverToldWhich()
     {
-        // Shell police forbidden strings (2026-10-03): case and spacing ignored, refused before the gate (yolo here, so nothing would ask anyway).
+        // Shell police forbidden (2026-10-03): case and spacing ignored, refused before the gate (yolo here, so nothing would ask anyway).
         _settings.ShellPoliceForbiddenStrings = ["rd /s", "format"];
         var answer = await _tool.InvokeAsync(Args(("command", "RD   /S /Q build")));
         var shown = Assert.IsType<ToolShownResult>(answer);
@@ -306,7 +306,7 @@ public sealed class RunCommandToolTests : IDisposable
         Assert.Equal("Error: '2' is not one of true, false for 'notify'", await Invoke(("command", "dir"), ("notify", 2)));
         Assert.Equal("Error: the command is longer than 8,000 characters; put it in a script file and run that", await Invoke(("command", new string('x', 8001)), ("shell", "powershell")));
         _settings.ShellCommandPolicy = "off";
-        Assert.Equal("Error: Shell command policy is off: no command runs", await Invoke(("command", "dir")));
+        Assert.Equal("Error: Shell policy is off: no command runs", await Invoke(("command", "dir")));
     }
 
     [WindowsFact]

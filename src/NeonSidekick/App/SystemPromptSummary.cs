@@ -36,7 +36,7 @@ namespace NeonSidekick.App;
 /// <param name="McpTools">How many of their tools the next turn offers (the ones switched off on <c>/mcp</c> left out).</param>
 /// <param name="GitEnabled">The setting <c>GitLib tools</c> (2026-09-20, the GitLib tab of <c>/tools</c>; <c>Git tools</c> on the Git tab until 2026-09-21, <c>Git native tools</c> until 2026-09-30).</param>
 /// <param name="GitTools">How many git tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.GitRule"/> while any is.</param>
-/// <param name="ShellEnabled">Whether the setting <c>Shell command policy</c> is not <c>off</c> (2026-09-21, the Shell tab of <c>/tools</c>): the group's switch.</param>
+/// <param name="ShellEnabled">Whether the setting <c>Shell policy</c> is not <c>off</c> (2026-09-21, the Shell tab of <c>/tools</c>): the group's switch.</param>
 /// <param name="ShellTools">How many shell tools the next turn offers (the ones switched off on <c>/tools</c> left out); the rules carry <see cref="Assistant.ShellRule"/> while any is.</param>
 /// <param name="ShellPolice">The setting <c>Shell police</c> (2026-09-22): off, the shell rule is <see cref="Assistant.ShellRuleUnpoliced"/>, which says a command starts in the working directory and no more.</param>
 /// <param name="ObsidianEnabled">Whether the vault tools may be offered (2026-09-22): the setting <c>Obsidian tools</c> on and <c>Obsidian vault</c> naming a folder with <c>.obsidian</c> — the group's switch (<see cref="ChatScreen.ObsidianOffered"/>).</param>
@@ -188,7 +188,7 @@ public sealed record SystemPromptFacts(
         SettingsField.TimerTools => this with { TimersEnabled = false },
         SettingsField.ClockTools => this with { ClockEnabled = false },
         SettingsField.HelpTools => this with { HelpTools = 0 },
-        SettingsField.NetworkTools => this with { Admin = Admin & ~(AdminRules.Network | AdminRules.NetworkCerts | AdminRules.NetworkEcho) },
+        SettingsField.NetworkTools => this with { Admin = Admin & ~(AdminRules.Network | AdminRules.NetworkEcho) },
         SettingsField.ServiceTools => this with { Admin = Admin & ~(AdminRules.Services | AdminRules.ServiceWrites | AdminRules.ServiceStartTypes) },
         SettingsField.TaskTools => this with { Admin = Admin & ~(AdminRules.Tasks | AdminRules.TaskWrites) },
         SettingsField.DirectoryTools => this with { Admin = Admin & ~(AdminRules.Directory | AdminRules.DirectoryLockout) },
@@ -408,8 +408,8 @@ public static partial class SystemPromptSummary
     /// <summary>The tail of the Git group while the setting <c>GitLib tools</c> is off (2026-09-20; renamed 2026-09-21 and again 2026-09-30). Pinned.</summary>
     public const string GitOffSuffix = "gitlib tools is off";
 
-    /// <summary>The tail of the Shell group while the setting <c>Shell command policy</c> is <c>off</c> (2026-09-21). Pinned.</summary>
-    public const string ShellOffSuffix = "Shell command policy is off";
+    /// <summary>The tail of the Shell group while the setting <c>Shell policy</c> is <c>off</c> (2026-09-21). Pinned.</summary>
+    public const string ShellOffSuffix = "Shell policy is off";
 
     /// <summary>The tail of the Obsidian group while the vault tools cannot be offered: the switch off, or no vault set (2026-09-22). Pinned.</summary>
     public const string ObsidianOffSuffix = "Obsidian tools is off or no vault is set";
@@ -1049,7 +1049,7 @@ public static partial class SystemPromptSummary
 
         if (shell is not null)
         {
-            // The shell tools (2026-09-21): after the git tools; offered while the setting Shell command policy is not off, which is the group's switch row.
+            // The shell tools (2026-09-21): after the git tools; offered while the setting Shell policy is not off, which is the group's switch row.
             string shellNote = !shellEnabled ? NotOffered(ShellOffSuffix) : standing;
             // execute_code rides only with an interpreter to run (2026-09-21): the row stays, dim, with its reason — the download_file shape.
             var codeNotes = !codeAvailable && shell.Any(t => t is ExecuteCodeTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [ExecuteCodeTool.ToolName] = NotOffered(NoInterpreterSuffix) } : null;
@@ -1129,7 +1129,7 @@ public static partial class SystemPromptSummary
         foreach (var spec in admin ?? [])
         {
             // The admin families (2026-10-15, the admin-tools plan): network, services, tasks, the directory, after the event logs; each with its own
-            // off reason and, when on, its note (no domain configured) and its tools' notes (a write not offered, net_certs off, no ping here).
+            // off reason and, when on, its note (no domain configured) and its tools' notes (a write not offered, no ping here).
             string note = !spec.Enabled ? NotOffered(spec.OffReason) : standing;
             groups.Add(Group(spec.Title, spec.Tools, note, spec.Enabled && toolsEnabled, spec.Switch, disabled, spec.ToolNotes is null ? null : new Dictionary<string, string>(spec.ToolNotes, StringComparer.Ordinal)));
         }

@@ -14,6 +14,9 @@ internal sealed partial class ChatScreen
     private UsageText.BenchStop? _usageReturnKey;
     private int _usageReturnIndex = -1;
 
+    // The run button closed the pane (2026-12-02): the visit's loop opens the run picker, not a delete.
+    private bool _usageBenchRun;
+
     /// <summary>
     /// Whether <c>/bench</c> is running a test now (2026-11-28, pass 6 of the gap review): the run appends to the same <c>tests.json</c>, and
     /// each caller makes its own <see cref="BenchHistory"/>, so its lock doesn't serialize a run against a delete; the Bench tab's Del, Backspace
@@ -60,9 +63,14 @@ internal sealed partial class ChatScreen
     /// Enter on a biggest session (2026-11-29, the user's ask): the visit ends and <c>/sessions &lt;id&gt;</c> runs as typed, with its own
     /// questions: pended to the idle line, or under a reply deferred to its end with the deferred notice, as /usage's compact jump.
     /// </summary>
-    private void UsageRestoreSession(long id)
+    private void UsageRestoreSession(long id) => UsageRunAsTyped("/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// <paramref name="text"/> run as typed when the visit ends (2026-12-02, from <see cref="UsageRestoreSession"/> for the run button too): pended
+    /// to the idle line, or under a reply deferred to its end with the deferred notice.
+    /// </summary>
+    private void UsageRunAsTyped(string text)
     {
-        string text = "/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var submitted = new SubmittedLine(text, text, [], text);
         if (_turnRunning)
         {
@@ -123,6 +131,51 @@ internal sealed partial class ChatScreen
 
         return Task.FromResult(InfoStopResult.Close);
     }
+
+    /// <summary>
+    /// The Bench tab's <see cref="UsageText.BenchRunButton"/> (2026-12-02, the user's ask): always drawn; <see cref="UsageText.BenchRunKey"/> or a
+    /// click closes the pane for the run picker (<see cref="UsageBenchPickAsync"/>), the cursor's stop kept to come back to; refused while a
+    /// run goes.
+    /// </summary>
+    private InfoButton UsageBenchRunButton(ReplyRun reply) => new(
+        UsageText.BenchRunButton,
+        new InfoKey(UsageText.BenchRunKey),
+        () => true,
+        stop =>
+        {
+            if (_benchRunning)
+            {
+                new UsageStatusSink(UsageSink(reply), _info).Notice(BenchText.NotWhileRunning);
+                return InfoStopResult.Stay;
+            }
+
+            var targets = _benchLayout?.Targets ?? [];
+            _usageReturnKey = stop >= 0 && stop < targets.Count ? targets[stop] : null;
+            _usageReturnIndex = stop;
+            _usageBenchRun = true;
+            return InfoStopResult.Close;
+        });
+
+    /// <summary>
+    /// The run picker (2026-12-02): what <c>/bench</c> takes, every test first, then each group, then each test, the word padded and its note dim.
+    /// The word picked, or null for Esc.
+    /// </summary>
+    private async Task<string?> UsageBenchPickAsync(CancellationToken cancellationToken)
+    {
+        var choices = BenchRunChoices();
+        int width = choices.Max(c => c.Word.Length) + 2;
+        var rows = choices.Select(c => Spectre.Console.Markup.Escape(c.Word.PadRight(width)) + Theme.DimMarkup(Spectre.Console.Markup.Escape(c.Note))).ToList();
+        int? picked = await _menu.ChooseAsync(new MenuPage(UsageText.BenchRunTitle, rows, SettingsMenu.PickKeys), cancellationToken).ConfigureAwait(false);
+        return picked is int at && at >= 0 && at < choices.Count ? choices[at].Word : null;
+    }
+
+    /// <summary>The run picker's choices in order (2026-12-02): <c>all</c>, each group's word, each test's id, with <c>/bench</c>'s completion notes. Pure.</summary>
+    internal static IReadOnlyList<(string Word, string Note)> BenchRunChoices() =>
+    [
+        (BenchCatalog.AllWord, BenchText.AllNote),
+        .. BenchCatalog.CategoryWords.Select(g => (g.Word, BenchText.GroupNote(g.Category))),
+        .. BenchCatalog.All.Select(t => (t.Id, t.Name)),
+    ];
 
     /// <summary>
     /// The Bench tab's <see cref="UsageText.BenchDeleteAllButton"/> (2026-11-28): drawn while runs are saved, Shift+Del or a click closes the pane for

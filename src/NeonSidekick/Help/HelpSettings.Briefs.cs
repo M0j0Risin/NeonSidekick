@@ -249,9 +249,8 @@ public static partial class HelpSettings
         // /tools › Core › Shell
         SettingsField.ShellCommandPolicy => "Shell commands for the model: off offers no shell tools; ask needs your approval for commands not on the allowed list; yolo runs commands unasked, though the shell police still checks.",
         SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
-        SettingsField.ShellPolice => "Refuses shell commands that reach outside the working directory or into places like .git or the app's home. Turning it off asks first and drops the forbidden strings, the watch and database rules too.",
+        SettingsField.ShellPolice => "on refuses shell commands that reach outside the working directory or into .git or the app's home; strict also watches the programs a command starts (Windows). off asks first.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while Shell police is on. A tripwire: for a real sandbox, see Shell isolation.",
-        SettingsField.ShellPoliceWatch => "Also reads the programs a shell command starts and stops the command when one breaks the police's rules. A tripwire that may miss.",   // its row shows only on Windows, so the brief needn't say so
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; 🫧 marks it.",
         SettingsField.ShellIsolationNetwork => "What an isolated command may reach: none, internet, lan or both. Loopback and Docker stay closed; lan and both also accept local connections.",
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
@@ -367,7 +366,6 @@ public static partial class HelpSettings
         SettingsField.NetworkMaxPortsPerTurn => "The most different host:port pairs the network tools may check in one turn (1–256). Past it, calls are refused.",
         SettingsField.NetworkAllowedHosts => "The hosts the network tools may check: names, wildcard names or address blocks (10.20.0.0/16). Empty allows anything the reach admits.",
         SettingsField.NetworkDeniedHosts => "Hosts the network tools never check, in the same forms as the allowed list. A match always wins.",
-        SettingsField.NetworkCertificateStores => "Also offers net_certs, which lists this machine's certificate stores (subjects, issuers, end dates). Nothing is exported.",
 
         // /tools › Admin › EventLog
         SettingsField.EventLogTools => "Gives the model read-only event log tools over the computers offered in Event log computers and the .evtx files in the working directory.",

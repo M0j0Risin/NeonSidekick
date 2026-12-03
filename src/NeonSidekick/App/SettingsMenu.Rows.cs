@@ -158,7 +158,7 @@ internal sealed partial class SettingsMenu
         [(SettingsField.ShoppingTools, "The list")],
         [(SettingsField.EventLogTools, "Access"), (SettingsField.EventLogComputersOffered, "Computers"), (SettingsField.EventLogMaxEvents, "Searches")],
         [(SettingsField.TimerTools, "Timers"), (SettingsField.TimerCommandPriority, "Timed prompts")],
-        [(SettingsField.NetworkTools, "Access"), (SettingsField.NetworkMaxHostsPerTurn, "Budget"), (SettingsField.NetworkAllowedHosts, "Hosts"), (SettingsField.NetworkCertificateStores, "Certificates")],
+        [(SettingsField.NetworkTools, "Access"), (SettingsField.NetworkMaxHostsPerTurn, "Budget"), (SettingsField.NetworkAllowedHosts, "Hosts")],
         [(SettingsField.ServiceTools, "Access"), (SettingsField.ServiceComputersOffered, "Computers")],
         [(SettingsField.TaskTools, "Access"), (SettingsField.TaskComputersOffered, "Computers")],
         [(SettingsField.DirectoryTools, "Access"), (SettingsField.DirectoryDomainsOffered, "Domains")],
@@ -214,7 +214,9 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// <paramref name="fields"/> as a pane shows them under <paramref name="sections"/> (<see cref="FieldsTab"/>'s rows): each field,
     /// a null before one a section starts at — the heading's row. The <c>/settings</c> tabs' map since 2026-10-10 the other panes'
-    /// menus' too (<see cref="ToolsMenuSections"/>, <see cref="SkillsMenuSections"/>, <see cref="McpMenuSections"/>). Pure.
+    /// menus' too (<see cref="ToolsMenuSections"/>, <see cref="SkillsMenuSections"/>, <see cref="McpMenuSections"/>). A heading after
+    /// the first row has a second null before it, the blank gap (2026-12-02, the user's ask: the tabs spaced as <c>/tools</c>' Offered
+    /// tab's groups). Pure.
     /// </summary>
     public static IReadOnlyList<SettingsField?> SectionedRows(IReadOnlyList<SettingsField> fields, IReadOnlyList<(SettingsField First, string Title)>? sections)
     {
@@ -224,6 +226,11 @@ internal sealed partial class SettingsMenu
         {
             if (sections is not null && sections.Any(s => s.First == field))
             {
+                if (list.Count > 0)
+                {
+                    list.Add(null);   // the gap
+                }
+
                 list.Add(null);
             }
 

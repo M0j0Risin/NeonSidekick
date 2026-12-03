@@ -218,7 +218,7 @@ public sealed class ProcessTool : AIFunction
                     return ShellText.DataRequired;
                 }
 
-                // The forbidden strings first (Shell police forbidden strings, 2026-10-03), under the police's own switch: a shell's stdin is a command line too.
+                // The forbidden strings first (Shell police forbidden, 2026-10-03), under the police's own switch: a shell's stdin is a command line too.
                 var effective = _effective();
                 if (effective.ShellPolice && ForbiddenStrings.Find(data, effective.ShellPoliceForbiddenStrings) is { } forbidden)
                 {

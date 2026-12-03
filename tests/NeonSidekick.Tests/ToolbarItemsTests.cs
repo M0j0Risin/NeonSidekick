@@ -161,7 +161,7 @@ public sealed class ToolbarItemsTests
         // 🐚 Shell until it left the strip (2026-12-01, the user's pick: the policy slot says off, ask and yolo): a saved one is dropped, in the checks and the order.
         Assert.Equal(["files"], ToolbarItems.Resolve(["shell", "files"]));
         Assert.DoesNotContain("shell", ToolbarItems.Order(["shell", "files"]));
-        Assert.Equal("[[x]] 🔒  Shell command policy    " + Theme.DimMarkup("/shell policy"), ToolbarItems.Label("cmdlist", true));   // "Shell allowed commands" and /tools shell allowed until 2026-12-01
+        Assert.Equal("[[x]] 🔒  Shell policy            " + Theme.DimMarkup("/shell policy"), ToolbarItems.Label("cmdlist", true));   // "Shell allowed commands" and /tools shell allowed until 2026-12-01
         Assert.Equal("[[ ]] 👮  Shell police            " + Theme.DimMarkup("/shell police"), ToolbarItems.Label("police", false));
         // The tool switches, the log and the viewers (2026-10-03, the user's names).
         Assert.Equal("[[x]] 📁  Files                   " + Theme.DimMarkup("/tools files"), ToolbarItems.Label("files", true));

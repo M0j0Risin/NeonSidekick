@@ -60,7 +60,7 @@ public interface IRalphVerifier
 /// The Ralph loop's check runner (2026-10-18, the user's pick: an app-run verify command is the most foolproof check there is): <c>/cmd</c>'s launch
 /// (<see cref="ShellCommandLine.For"/> on the shell snapshotted at approval, started by <see cref="ShellRunner.Start"/> — <b>no new process-start
 /// site</b>), an id <c>verify_…</c>, the timeout and Esc killing it with <c>run_command</c>'s grace for the pumps to drain, the result its exit code
-/// and its last <see cref="RalphLog.TailLines"/> lines. The approval of the plan is the command's consent, under <c>Shell command policy</c> ask and
+/// and its last <see cref="RalphLog.TailLines"/> lines. The approval of the plan is the command's consent, under <c>Shell policy</c> ask and
 /// yolo alike (no approval pane); <see cref="Refusal"/> holds the police and the policy (<c>off</c> runs nothing: the steps go unchecked).
 /// </summary>
 public sealed class RalphVerifier : IRalphVerifier
@@ -80,7 +80,7 @@ public sealed class RalphVerifier : IRalphVerifier
     }
 
     /// <summary>
-    /// Why <paramref name="command"/> may not run as a check: <c>Shell command policy</c> off (null result in <paramref name="off"/>: no check, the
+    /// Why <paramref name="command"/> may not run as a check: <c>Shell policy</c> off (null result in <paramref name="off"/>: no check, the
     /// steps unchecked), the police's refusal, a shell that is not installed, or a PowerShell command too long to pass; null when it may.
     /// <paramref name="missingScriptsPass"/> is the start's pre-check alone (<see cref="ShellPoliceChecks.ScriptChecks"/>): nothing runs there.
     /// </summary>

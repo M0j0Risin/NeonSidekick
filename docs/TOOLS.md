@@ -65,7 +65,7 @@ The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't 
 
 ### Shell
 
-Under *Shell command policy*. Commands run in the working directory, guarded by *Shell command policy* and *Shell police* ([Shell guards](SETTINGS.md#shell-guards)).
+Under *Shell policy*. Commands run in the working directory, guarded by *Shell policy* and *Shell police* ([Shell guards](SETTINGS.md#shell-guards)).
 
 * `/cmd` runs your own line through the same guards, limits and isolation ([Your own shell line](COMMANDS.md#your-own-shell-line)); for an uncontained shell, use `/terminal`.
 * `/shell doctor` shows which tools run isolated and how to fix one that doesn't; `/shell check <line>` shows what a line would meet ([Shell commands](COMMANDS.md#shell-commands)).
@@ -75,7 +75,7 @@ Under *Shell command policy*. Commands run in the working directory, guarded by 
 * **On a Mac,** a daemon a command starts can slip away, and a command that asks at the terminal (a `sudo` password) fails at once.
 * **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
 * **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+.). The app's own admin tools are unaffected.
-* **The watch** (*Shell police watch*, Windows only, off by default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
+* **The watch** (*Shell police* `strict`, Windows only, not the default): also reads the programs a command starts and stops it when one breaks the police's rules. A tripwire that may miss a short-lived program, never a guarantee.
 * **What only isolation holds:** a program Windows starts for a command (a UAC prompt's Yes, Task Scheduler, WMI, Explorer) runs outside the limits and the watch. Elevation requests and WMI process starts are on the starter forbidden list.
 * **Isolation** (*Shell isolation*, off by default): a command can write only in the working directory and reach no local server or Docker; results say `isolated` ([Shell isolation](SETTINGS.md#shell-isolation)). It covers the app's shell tools on any server, not MCP servers or the `/claude` command.
 * **What fails isolated on Windows:** cmd's `dir`, `vol` and `tree` (they read the drive's root), `ping`, WMI cmdlets such as `Test-NetConnection` and `Get-CimInstance`, and Git Bash with its tools. PowerShell's `Get-ChildItem` lists folders, and `curl.exe` tests a connection. A Store-installed pwsh can't run isolated, so isolated commands use Windows PowerShell 5.1.
@@ -584,7 +584,7 @@ Checks on the network, and on computers' own records and machinery.
 
 ### Network
 
-Under *Network tools*. Small checks on one host at a time: is it up, what does it resolve to, is the port open, when does its certificate end. On a Mac, ping and trace reach IPv4 only and `net_certs` reads two stores ([MAC.md](MAC.md#what-works)).
+Under *Network tools*. Small checks on one host at a time: is it up, what does it resolve to, is the port open, when does its certificate end. On a Mac, ping and trace reach IPv4 only ([MAC.md](MAC.md#what-works)).
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -594,7 +594,6 @@ Under *Network tools*. Small checks on one host at a time: is it up, what does i
 | `net_port` | `host, ports` | Whether TCP ports (16 at most) are open, refused or silent, on every address the host has. |
 | `net_tls` | `host, port?, server_name?, starttls?` | A TLS handshake (port 443 by default): protocol, cipher, the certificate's names, issuer and days left, and what's wrong with its chain. Mail, LDAP and RDP ports speak their preamble first. |
 | `net_http` | `url, method?, follow?, browser?` | Whether a web address answers: the status, HTTP version, a few headers and each redirect (up to 10, each held to the reach, the lists and the blocked ports). No page, cookies or credentials; an untrusted certificate is reported, not refused. |
-| `net_certs` | `store?, location?, filter?, expiring_within_days?, limit?` | One of the certificate stores on the app's computer, soonest to end first; nothing exported. Only with *Network certificate stores* on. |
 
 * **One host per call:** a name or an address (`net_http` takes one web address). For the others, a range, block, list, URL, `host:port` or short-form address (`10.1`) is refused.
 * **Where they may go:** *Network tools reach*, *Network tools allowed hosts* and *Network tools denied hosts* ([Network settings](SETTINGS.md#network)).
@@ -811,7 +810,7 @@ The same tools, `/ad` and `--ad-check`, read-only as on Windows.
 
 ### What the shell may not do while these are on
 
-While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell police* refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell command policy* says.
+While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell police* refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
 
 * **Refused,** changing:
   * a service (`sc stop`, `net stop`, `Restart-Service`, a `ServiceController`'s `.Stop()`, WMI's `StopService`, its registry key…)

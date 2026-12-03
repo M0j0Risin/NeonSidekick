@@ -332,7 +332,7 @@ public enum SlashCommand
     /// </summary>
     EventLog,
 
-    /// <summary><c>/net ping|trace|port|dns|tls|certs …</c> (2026-10-15, the admin-tools plan): the network checks by the user's own hand (<see cref="Network.NetworkCommand"/>), never judged by the reach, the lists or the budget.</summary>
+    /// <summary><c>/net ping|trace|port|dns|tls|http …</c> (2026-10-15, the admin-tools plan): the network checks by the user's own hand (<see cref="Network.NetworkCommand"/>), never judged by the reach, the lists or the budget.</summary>
     Net,
 
     /// <summary><c>/services [computer:x] [state:…] [words]</c> (2026-10-15): a computer's services on a pane, start/stop/restart/start type under <c>readwrite</c>. Windows only.</summary>
@@ -450,7 +450,7 @@ public enum SlashCommand
     /// <summary>
     /// <c>/shell</c> (2026-12-01, the user's ask and picks): the shell's guards in one command. Bare, the Tools pane on its Shell tab;
     /// <c>doctor</c>, <c>check [--shell &lt;s&gt;] &lt;line&gt;</c> and <c>env</c> report in the transcript; <c>isolation on|off|purge</c>,
-    /// <c>policy off|ask|yolo</c> and <c>police on|off</c> set (yolo and police off ask first, purge asks too); bare <c>isolation</c>,
+    /// <c>policy off|ask|yolo</c> and <c>police off|on|strict</c> set (yolo and police off ask first, purge asks too); bare <c>isolation</c>,
     /// <c>policy</c> and <c>police</c> land on their rows, as the toolbar's items do. Never in the conversation.
     /// </summary>
     Shell,
@@ -561,7 +561,7 @@ public static class SlashCommands
             new("/draft", "write the next message in your editor"),
             new("/echo", "print a line as a reply"),
             new(EventLog.EventLogCommand.Word, OperatingSystem.IsMacOS() ? "read this Mac's logs" : "read Windows' event logs"),   // a Mac's own since 2026-10-18
-            new(Network.NetworkCommand.Word, "check hosts, sites, ports, DNS and certs"),
+            new(Network.NetworkCommand.Word, "check hosts, sites, ports, DNS and TLS"),
             new("/services", OperatingSystem.IsMacOS() ? "none on a Mac (Windows services)" : "list, start and stop Windows services"),   // the Mac's words since 2026-10-22; lower-case first, 40 cells at most, later that day
             new("/tasks", OperatingSystem.IsMacOS() ? "none on a Mac (Windows' scheduled tasks)" : "list and run scheduled tasks"),
             new("/ad", "look up Active Directory accounts"),

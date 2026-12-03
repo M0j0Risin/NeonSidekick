@@ -17,7 +17,7 @@ public enum CommandPolicyMode
 }
 
 /// <summary>
-/// The setting <c>Shell command policy</c> (2026-09-21): the three words the operator picks from
+/// The setting <c>Shell policy</c> (2026-09-21): the three words the operator picks from
 /// (<c>off</c>, <c>ask</c>, <c>yolo</c>) and their mapping to <see cref="CommandPolicyMode"/>, the
 /// <see cref="Web.NetworkMode"/> shape. It is the Shell group's switch: <c>off</c> offers no shell
 /// tool and drops the rule sentence, as <c>GitLib tools</c> off does for git. <see cref="Resolve"/> is

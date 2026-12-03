@@ -89,7 +89,9 @@ internal static partial class HelpStartup
     /// the free-word search never lead to a row that isn't there.
     /// </summary>
     public static IReadOnlyList<string> Variables(bool windows) =>
-        EnvironmentOverrides.AllVariables.Where(v => !EnvironmentOverrides.Fields.TryGetValue(v, out var field) || ToolsText.FieldHere(field, windows, Shell.ShellBackends.For(windows))).ToList();
+        EnvironmentOverrides.AllVariables.Where(v => !EnvironmentOverrides.Fields.TryGetValue(v, out var field) || ToolsText.FieldHere(field, windows, Shell.ShellBackends.For(windows)))
+            // The watch's variable names Shell police, a row on every system, since 2026-12-02; the watch itself is Windows' alone.
+            .Where(v => v != EnvironmentOverrides.ShellWatchVariable || Shell.ShellBackends.For(windows).HasFlag(Shell.ShellBackends.Watch)).ToList();
 
     [GeneratedRegex(@"^\s*(?<syntax>\S.*?)\s{2,}(?<text>\S.*)$")]
     private static partial Regex UsageLine();

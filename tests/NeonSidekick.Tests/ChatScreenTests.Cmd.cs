@@ -141,7 +141,7 @@ public partial class ChatScreenTests
         Assert.Contains(Header("echo hi"), output);
     }
 
-    /// <summary>Shell command policy off refuses the user's line too (the user's pick), naming where to change it.</summary>
+    /// <summary>Shell policy off refuses the user's line too (the user's pick), naming where to change it.</summary>
     [WindowsFact]
     public async Task Cmd_UnderOff_IsRefused_NothingRuns()
     {

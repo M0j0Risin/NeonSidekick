@@ -47,7 +47,7 @@ public sealed class ShellIsolationView
     /// <summary>The footer's lines now: the status block, then the network mode.</summary>
     public IReadOnlyList<string> Lines()
     {
-        var lines = ShellDoctor.StatusLines(Status, Size, _isolationOn).Select(line => line.Plain.StartsWith(ShellText.ReportMargin, StringComparison.Ordinal) ? line.Plain[ShellText.ReportMargin.Length..] : line.Plain).ToList();
+        var lines = ShellDoctor.StatusLines(Status, Size, _isolationOn).Where(line => !line.IsBlank).Select(line => line.Plain.StartsWith(ShellText.ReportMargin, StringComparison.Ordinal) ? line.Plain[ShellText.ReportMargin.Length..] : line.Plain).ToList();
         lines.Add(TextCellsPad(ShellText.NetworkLabel) + IsolationNetworks.Name(_network));
         return lines;
     }

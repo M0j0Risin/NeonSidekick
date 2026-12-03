@@ -490,27 +490,18 @@ internal sealed class ToolsMenu
         }
     }
 
-    /// <summary>What a landing on <c>Shell police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value, <c>Shell police: on</c>. Pinned.</summary>
+    /// <summary>
+    /// What a landing on <c>Shell police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value,
+    /// <c>Shell police: strict</c> (off, on or strict since 2026-12-02, when the watch's own line went). Pinned.
+    /// </summary>
     public static string PoliceLine(AppSettingsData saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        return SettingsMenu.FieldName(SettingsField.ShellPolice) + ": " + (saved.ShellPolice ? "on" : "off");
+        return SettingsMenu.FieldName(SettingsField.ShellPolice) + ": " + Shell.ShellText.PoliceMode(saved.ShellPolice, saved.ShellPoliceWatch, Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Watch));
     }
 
     /// <summary>
-    /// What <c>/tools shell police</c> prints after <see cref="PoliceLine"/> without the pane (2026-11-30, the shell sandboxing plan): the watch's
-    /// row and its value, <c>Shell police watch: off</c>; null where the watch has no backend (off Windows), so nothing is printed there. Pinned.
-    /// </summary>
-    public static string? WatchLine(AppSettingsData saved, Shell.ShellBackends backends)
-    {
-        ArgumentNullException.ThrowIfNull(saved);
-        return backends.HasFlag(Shell.ShellBackends.Watch)
-            ? SettingsMenu.FieldName(SettingsField.ShellPoliceWatch) + ": " + (saved.ShellPoliceWatch ? "on" : "off")
-            : null;
-    }
-
-    /// <summary>
-    /// The <c>Shell police forbidden strings</c> list as plain lines for a console without the pane (2026-10-03, after
+    /// The <c>Shell police forbidden</c> list as plain lines for a console without the pane (2026-10-03, after
     /// <see cref="PoliceLine"/> on <c>/police</c>, <c>/tools shell police</c> since 2026-10-09): the row's name as a heading, each string indented under it,
     /// <see cref="SettingsMenu.NoAllowedCommandsRow"/> while there is none — <see cref="AllowedCommandLines"/>' shape. Pinned.
     /// </summary>
@@ -533,8 +524,8 @@ internal sealed class ToolsMenu
 
     /// <summary>
     /// What a landing on <paramref name="field"/> prints without the pane (2026-12-01, the toolbar landing, in place of the straight pages'
-    /// paneless lines): <c>Shell command policy</c> its value then the allowed commands (<see cref="AllowedCommandLines"/>, the session's
-    /// <paramref name="session"/> first), <c>Shell police</c> its value, the watch's and the forbidden strings, any other row its plain
+    /// paneless lines): <c>Shell policy</c> its value then the allowed commands (<see cref="AllowedCommandLines"/>, the session's
+    /// <paramref name="session"/> first), <c>Shell police</c> its value (off, on or strict) and the forbidden strings, any other row its plain
     /// <c>Name: value</c> line (a group's switch as <see cref="ToolsText.SwitchStateLine"/>). Pure.
     /// </summary>
     public static IEnumerable<string> LandingLines(SettingsField field, AppSettingsData saved, string profileDirectory, IReadOnlyList<string>? session = null)
@@ -552,10 +543,6 @@ internal sealed class ToolsMenu
                 break;
             case SettingsField.ShellPolice:
                 yield return PoliceLine(saved);
-                if (WatchLine(saved, Shell.ShellBackends.Here) is { } watch)
-                {
-                    yield return watch;
-                }
 
                 foreach (var line in ForbiddenStringLines(saved))
                 {

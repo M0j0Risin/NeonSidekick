@@ -328,7 +328,7 @@ public sealed class ShellContainer : IDisposable
     /// <summary>
     /// Records the loaded profile and what isolation wants there (null while it is off), and queues its reconcile: the screen's and headless's
     /// call at start and on every settings change (an <c>AppSettings.Changed</c> handler, which only queues). A switch passes the old profile too,
-    /// which is reconciled for this copy's leaving. <paramref name="hold"/> (2026-12-01, the user's pick: <i>Shell command policy</i> off, when no
+    /// which is reconciled for this copy's leaving. <paramref name="hold"/> (2026-12-01, the user's pick: <i>Shell policy</i> off, when no
     /// shell command can run) leaves the loaded profile's record as it is: nothing granted ahead, nothing taken out, so an off-and-on of the
     /// policy never walks the tree twice; the reconcile after the policy comes back on catches up.
     /// </summary>
@@ -374,7 +374,7 @@ public sealed class ShellContainer : IDisposable
         {
             if (hold && !_disposed)
             {
-                DiagnosticLog.Debug(ShellKinds.Category, "isolation: held for " + profileFolder + " (Shell command policy is off)");
+                DiagnosticLog.Debug(ShellKinds.Category, "isolation: held for " + profileFolder + " (Shell policy is off)");
             }
 
             return;

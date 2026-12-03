@@ -32,7 +32,7 @@ namespace NeonSidekick.App;
 /// <c>neon</c> when neither is set (2026-10-16).</param>
 /// <param name="Yolo"><c>--yolo</c>: every shell command and script runs without asking, this launch only
 /// (2026-09-26, the user's ask: a scripted run named the policy only through <c>NEONSIDEKICK_COMMAND_POLICY</c>, awkward
-/// to set for one command in PowerShell or cmd). <see cref="ApplyTo"/> sets <c>Shell command policy</c> to <c>yolo</c>, so it
+/// to set for one command in PowerShell or cmd). <see cref="ApplyTo"/> sets <c>Shell policy</c> to <c>yolo</c>, so it
 /// outranks the variable and the saved setting and is never saved; every mode, the screen included (no approval pane
 /// this launch). The path police is a setting of its own and still applies (the user's call) unless <see cref="NoPolice"/>.</param>
 /// <param name="NoPolice"><c>--no-police</c>: <c>Shell police</c> off for this launch (2026-09-26, the user's

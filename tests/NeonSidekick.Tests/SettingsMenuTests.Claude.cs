@@ -32,8 +32,8 @@ public partial class SettingsMenuTests
         Assert.True(SettingsMenu.IsLlmField(SettingsField.ClaudeCodeServer));
         // The runs (later on 2026-10-10, the user's ask): what both read, the server's, /claude's, the API's.
         Assert.Equal(["Claude Code", "Claude Code server", "/claude command", "Anthropic API"], SettingsMenu.TabSections[SettingsTab.Anthropic].Select(s => s.Title));
-        Assert.Equal([null, SettingsField.ClaudeCodeExecutable, null, SettingsField.ClaudeCodeServer, null, SettingsField.ClaudeCodePermissions],
-            SettingsMenu.TabRows((int)SettingsTab.Anthropic).Take(6));
+        Assert.Equal([null, SettingsField.ClaudeCodeExecutable, null, null, SettingsField.ClaudeCodeServer, null, null, SettingsField.ClaudeCodePermissions],
+            SettingsMenu.TabRows((int)SettingsTab.Anthropic).Take(8));   // a gap before each heading but the first (2026-12-02)
     }
 
     [Fact]

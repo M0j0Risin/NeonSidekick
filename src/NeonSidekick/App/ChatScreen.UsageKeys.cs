@@ -238,6 +238,7 @@ internal sealed partial class ChatScreen
         _usageOffGroups = null;
         _usageReturnKey = null;
         _usageReturnIndex = -1;
+        _usageBenchRun = false;
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
         // One held visit (2026-11-29, the user's ask): History's yes/no, Thinking's page and Bench's delete questions open at the Usage
         // pane's height, and the pane comes back at it, with no frame of the bare input line between.
@@ -252,6 +253,21 @@ internal sealed partial class ChatScreen
                 // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first.
                 await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened).ConfigureAwait(false);
                 reopened = true;
+                // The Bench tab's run button (2026-12-02, the user's ask): its picker; a pick ends the visit and runs /bench <word> as typed, Esc is
+                // back on Bench.
+                if (_usageBenchRun)
+                {
+                    _usageBenchRun = false;
+                    if (await UsageBenchPickAsync(cancellationToken).ConfigureAwait(false) is { } word)
+                    {
+                        UsageRunAsTyped(Bench.BenchText.RunCommand(word));
+                        break;
+                    }
+
+                    tab = UsageText.BenchTabIndex;
+                    continue;
+                }
+
                 // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
                 if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex, Key: InfoStopKey.Enter } restore && UsageBenchSession(restore.Stop) is { } sessionId)
                 {
@@ -293,6 +309,7 @@ internal sealed partial class ChatScreen
             _benchLayout = null;
             _usageReturnKey = null;
             _usageReturnIndex = -1;
+            _usageBenchRun = false;
             _usageSwitchedOff.Clear();
             _usageSkillsOff.Clear();
             _usageExpanded.Clear();

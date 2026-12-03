@@ -3,7 +3,7 @@ using System.Text;
 namespace NeonSidekick.Shell;
 
 /// <summary>
-/// The shell police's second rule (2026-10-03, the user's idea): <c>Shell police forbidden strings</c>, a list the user keeps, and
+/// The shell police's second rule (2026-10-03, the user's idea): <c>Shell police forbidden</c>, a list the user keeps, and
 /// a <c>run_command</c> line, <c>execute_code</c> script or <c>process</c> write that contains one of them is refused before the gate
 /// is asked. Loose on purpose (the user's call): case ignored and every run of whitespace — spaces, tabs, line breaks — read as
 /// one space on both sides, so <c>rm -rf</c> catches <c>RM   -RF</c> and a script's <c>rm</c> and <c>-rf</c> on two lines; an

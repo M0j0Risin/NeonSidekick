@@ -156,7 +156,7 @@ public class HeadlessAllowancesTests
         Assert.Equal("3 scripts were refused (--allow code:node,code:python allows them)", AllowText.ScriptsRefusedSummary(3, ["code:node", "code:python"]));
         Assert.Equal("--allow code lets this run's scripts run: code:python, code:node", AllowText.ScriptsAllowedLogLine(["code:python", "code:node"]));
         Assert.Equal(
-            "Error: the python script was not run: there was no screen to ask the user on (Shell command policy is ask; --allow code:python or --yolo would let it run). Allowed prefixes: none. Do not retry it or work around the refusal; tell the user what could not run",
+            "Error: the python script was not run: there was no screen to ask the user on (Shell policy is ask; --allow code:python or --yolo would let it run). Allowed prefixes: none. Do not retry it or work around the refusal; tell the user what could not run",
             Shell.ShellText.ScriptNotAskable("python", []));
     }
 }

@@ -3,7 +3,7 @@ namespace NeonSidekick.Files;
 /// <summary>
 /// What the model's <c>open</c> tool may hand to the shell (2026-10-22, review G1 and P6, the fix plan's D1, the user's call: an allow-list,
 /// not a deny-list). <c>open</c> shell-executed any file in the sandbox, so <c>write_file x.bat</c> then <c>open x.bat</c> ran a program past
-/// <c>Shell command policy</c>, the approval pane and the shell police alike (a <c>.vbs</c>, <c>.js</c>, <c>.hta</c>, <c>.lnk</c>, <c>.msi</c>
+/// <c>Shell policy</c>, the approval pane and the shell police alike (a <c>.vbs</c>, <c>.js</c>, <c>.hta</c>, <c>.lnk</c>, <c>.msi</c>
 /// the same; on a Mac a <c>.command</c> or an <c>.app</c>). Now only folders and files whose extension is on one list — documents,
 /// pictures, PDFs, audio and video, plain text and data, source code a double-click opens in an editor — open; everything else, an
 /// extension nobody listed or none at all included, is refused with a sentence naming its kind and pointing at the user's own

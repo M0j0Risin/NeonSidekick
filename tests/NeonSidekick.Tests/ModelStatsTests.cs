@@ -89,7 +89,7 @@ public sealed class ModelStatsTests : IDisposable
             Assert.Equal("", rows[heading + 3].Text);   // one blank line before the notes
             string notes = string.Join(" ", rows.Skip(heading + 4).Select(r => r.Text));
             Assert.Contains(UsageText.ModelsUntaggedNote, notes);
-            Assert.Contains(UsageText.ModelsFewNote, notes);
+            Assert.DoesNotContain("too few to judge", notes, StringComparison.Ordinal);   // the dim row explains itself since 2026-12-02 (the user's call)
             int modelWidth = Math.Max(UsageText.ModelsModelMin, width - UsageText.FiguresWidth(stats));
             Assert.Equal(width < 120 ? UsageText.CutMiddle(longId, modelWidth) : longId, longRow[..modelWidth].TrimEnd());
             Assert.Equal(width < 120, rows.Any(r => r.Text == "  " + longId && r.Dim) || (width < longId.Length + 2 && notes.Replace(" ", "").Contains(longId, StringComparison.Ordinal)));   // a cut id written whole, indented under its label
@@ -189,7 +189,7 @@ public sealed class ModelStatsTests : IDisposable
             new("/cmd", 2, 1, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
         };
 
-        Assert.DoesNotContain(UsageText.ModelsFewNote, UsageText.ModelsRows(stats, logging: true, 120).Select(r => r.Text));
+        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120), r => r.Text.Contains("too few to judge", StringComparison.Ordinal));
     }
 
     /// <summary>Only side turns (2026-11-23): never "No saved turns yet", untrue with turns saved; alone since 2026-11-28. No turns at all still is.</summary>

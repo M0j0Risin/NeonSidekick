@@ -58,9 +58,9 @@ internal static class HelpInterface
 
     // The state icons the row draws besides the checklist's (2026-10-25); dark under the policy off since 2026-11-23 (the user's ask); 🚫 for the
     // policy off and 🕵️ for the watch since 2026-12-01 (the toolbar item's landing). Pinned.
-    public const string LockLine = "Its icon: 🔒 while Shell command policy is ask, 🚀 while it is yolo (commands run unasked), 🚫 while it is off.";
-    public const string PoliceLine = "Its icon: 👮 while Shell police is on, 🥷 while it is off; dark while Shell command policy is off.";
-    public const string PoliceWatchLine = "🕵️ while Shell police watch is on too.";
+    public const string LockLine = "Its icon: 🔒 while Shell policy is ask, 🚀 while it is yolo (commands run unasked), 🚫 while it is off.";
+    public const string PoliceLine = "Its icon: 👮 while Shell police is on, 🥷 while it is off; dark while Shell policy is off.";
+    public const string PoliceStrictLine = "🕵️ while Shell police is strict.";
 
     /// <summary>The settings row that shows or hides each bar (the rows carry the bars' names).</summary>
     private static SettingsField RowOf(string id) => id switch
@@ -136,7 +136,7 @@ internal static class HelpInterface
             sb.Append("\n  ").Append(PoliceLine);
             if (windows)
             {
-                sb.Append(' ').Append(PoliceWatchLine);   // the watch is Windows only
+                sb.Append(' ').Append(PoliceStrictLine);   // the watch is Windows only
             }
         }
 

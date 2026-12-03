@@ -262,7 +262,7 @@ public sealed class ShellCommandsTests : IDisposable
         [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false)]);
 
     [Fact]
-    public void StatusLines_AContainer_ShowsItsGrantsAndHolders()
+    public void StatusLines_AContainer_ShowsItsGrants_AndTheOtherCopiesHoldingIt()
     {
         var lines = ShellDoctor.StatusLines(Status(), "238 KB", isolationOn: true);
         string text = string.Join("\n", lines.Select(line => line.Plain));
@@ -271,8 +271,11 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains("238 KB", text);
         Assert.Contains(ShellText.GrantWrite, text);
         Assert.Contains(ShellText.GrantRead, text);
-        Assert.Contains(ShellText.ThisCopy(42), text);
+        Assert.DoesNotContain("pid 42", text);   // this copy isn't listed (2026-12-02)
+        Assert.Contains(ShellText.HoldersLabel, text);
         Assert.Contains(ShellText.AnotherCopy(7), text);
+        Assert.DoesNotContain(ShellText.HoldersLabel,   // this copy alone: no Holders line
+            string.Join("\n", ShellDoctor.StatusLines(Status() with { Holders = [new ShellStatusHolder(42, Self: true)] }, "238 KB", isolationOn: true).Select(line => line.Plain)));
         Assert.DoesNotContain(ShellText.PurgeHint, text);   // isolation on: no hint
         Assert.DoesNotContain(lines, line => line.Warning);
     }
@@ -353,7 +356,10 @@ public sealed class ShellCommandsTests : IDisposable
         return at < 0 ? -1 : NeonSidekick.UI.TextCells.Width(drawn[..at]);
     }
 
-    /// <summary>Each path row copies its full value, a fix's command line its whole command; notes, blanks, probes, holders and a tool not found nothing.</summary>
+    /// <summary>
+    /// Each path row copies its full value (a tool's row its program's folder, later on 2026-12-02: what the read folders take), a fix's command
+    /// line its whole command; notes, blanks, probes, holders and a tool not found nothing.
+    /// </summary>
     [Fact]
     public void Doctor_Build_EachPathRow_CopiesItsFullValue_TheFixsLine_ItsCommand()
     {
@@ -362,11 +368,11 @@ public sealed class ShellCommandsTests : IDisposable
         var copies = report.Lines.Where(line => line.Copy is not null).Select(line => line.Copy).ToList();
 
         Assert.Equal([status.ContainerName, status.ContainerFolder, status.Grants[0].Folder, status.Grants[1].Folder,
-            Path.Combine(_base, "work"), Path.Combine(SystemFolder, "powershell.exe"), longPath, node, command], copies);
+            Path.Combine(_base, "work"), SystemFolder, Path.GetDirectoryName(longPath), Path.GetDirectoryName(node), command], copies);
         Assert.All(report.Lines.Where(line => line.Copy is null && !line.IsBlank),
             line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(line, 200)));   // no copy: no ⧉
         Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.DoctorNotFound, StringComparison.Ordinal));
-        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.ThisCopy(42), StringComparison.Ordinal));
+        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.AnotherCopy(7), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -378,8 +384,8 @@ public sealed class ShellCommandsTests : IDisposable
     {
         var (report, longPath, node, command) = GlyphDoctor(copyGlyphs: false);
         var lines = report.Lines.ToList();
-        int python = lines.FindIndex(line => line.Copy == longPath);
-        int nodeRow = lines.FindIndex(line => line.Copy == node);
+        int python = lines.FindIndex(line => line.Copy == Path.GetDirectoryName(longPath));   // a tool's row copies its folder (2026-12-02)
+        int nodeRow = lines.FindIndex(line => line.Copy == Path.GetDirectoryName(node));
         int pathColumn = ShellText.ReportMargin.Length + 2 + "powershell".Length + 2;
         string indent = new(' ', pathColumn);
 
@@ -389,7 +395,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(indent + "└ " + ShellText.DoctorNeedsAdmin, lines[nodeRow + 1].Plain);
         Assert.Equal(indent + "  " + command, lines[nodeRow + 2].Plain);
         Assert.True(lines[nodeRow].Warning && lines[nodeRow + 1].Warning && lines[nodeRow + 2].Warning);
-        int powershell = lines.FindIndex(line => line.Copy == Path.Combine(SystemFolder, "powershell.exe"));
+        int powershell = lines.FindIndex(line => line.Copy == SystemFolder);
         Assert.Equal(python, powershell + 2);   // no note: a blank, then the next tool's row (2026-12-02)
         Assert.True(lines[powershell + 1].IsBlank);
         int folder = lines.FindLastIndex(line => line.Copy == Path.Combine(_base, "work"));   // the folder row, after the status block's grant
@@ -406,14 +412,14 @@ public sealed class ShellCommandsTests : IDisposable
     {
         var (report, _, _, command) = GlyphDoctor(copyGlyphs: true);
         var lines = report.Lines.ToList();
-        int statusEnd = lines.FindIndex(line => line.IsBlank);
+        int statusEnd = StatusEnd(lines);
         bool IsEntry(ShellReportLine line) => !line.IsBlank && line.Copy != command && !line.Plain.TrimStart().StartsWith("└", StringComparison.Ordinal);
         var entries = Enumerable.Range(statusEnd + 1, lines.Count - statusEnd - 1).Where(i => IsEntry(lines[i])).ToList();
 
         Assert.Equal(6, entries.Count);   // the folder, powershell, python, node, npm, the probe
         Assert.All(entries, i => Assert.True(lines[i - 1].IsBlank, lines[i].Plain));
         Assert.DoesNotContain(Enumerable.Range(1, lines.Count - 1), i => lines[i].IsBlank && lines[i - 1].IsBlank);
-        int nodeRow = lines.FindIndex(line => line.Copy is { } copy && copy.EndsWith("node.exe", StringComparison.Ordinal));
+        int nodeRow = lines.FindIndex(line => line.Copy is not null && line.Plain.Contains("node.exe", StringComparison.Ordinal));
         Assert.False(lines[nodeRow + 1].IsBlank);   // its note
         Assert.False(lines[nodeRow + 2].IsBlank);   // its fix
     }
@@ -457,7 +463,7 @@ public sealed class ShellCommandsTests : IDisposable
     public void Doctor_Build_TheGlyphsLineUp_AtEveryWidth(int width)
     {
         var (report, longPath, _, command) = GlyphDoctor(copyGlyphs: true);
-        int blank = report.Lines.ToList().FindIndex(line => line.IsBlank);   // the status block's end
+        int blank = StatusEnd(report.Lines);
         var statusRows = report.Lines.Take(blank).Where(line => line.Copy is not null).ToList();
         var pathRows = report.Lines.Skip(blank).Where(line => line.Copy is not null && line.Copy != command).ToList();
 
@@ -466,7 +472,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Single(statusRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
         Assert.Single(pathRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
         Assert.All(statusRows.Concat(pathRows), line => Assert.True(GlyphColumn(Drawn(line, width)) > 0));
-        string python = Drawn(pathRows.Single(line => line.Copy == longPath), width);
+        string python = Drawn(pathRows.Single(line => line.Copy == Path.GetDirectoryName(longPath)), width);
         Assert.Equal(width >= 200, python.Contains(longPath, StringComparison.Ordinal));
 
         // Each value starts two cells after its ⧉: the copy is what follows.
@@ -506,7 +512,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.All(bare.Lines, line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(line, 200)));
         Assert.All(glyphs.Lines, line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, line.Plain));
         Assert.Equal(bare.Lines.Select(line => line.Plain), glyphs.Lines.Select(line => line.Plain));
-        var python = bare.Lines.Single(line => line.Copy == longPath);
+        var python = bare.Lines.Single(line => line.Copy == Path.GetDirectoryName(longPath));
         Assert.EndsWith(ShellText.ShortPath(longPath, ShellDoctor.PathCells), python.Plain, StringComparison.Ordinal);
         Assert.Contains(longPath, Drawn(python, 300), StringComparison.Ordinal);   // drawn whole where it fits
     }
@@ -521,7 +527,15 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(bare.Select(line => line.Plain), glyphs.Select(line => line.Plain));
         Assert.Equal(bare.Select(line => line.Warning), glyphs.Select(line => line.Warning));
         Assert.Contains("1 MB", Drawn(glyphs[0], 120), StringComparison.Ordinal);
-        Assert.Contains(ShellText.GrantPending, Drawn(glyphs[2], 120), StringComparison.Ordinal);
+        Assert.True(bare[2].IsBlank);   // the blank before Granted (2026-12-02)
+        Assert.Contains(ShellText.GrantPending, Drawn(glyphs[3], 120), StringComparison.Ordinal);
+    }
+
+    /// <summary>The status block's end in a doctor's report with a container: the blank after it, the second (the first stands before Granted, 2026-12-02).</summary>
+    private static int StatusEnd(IReadOnlyList<ShellReportLine> lines)
+    {
+        var list = lines.ToList();
+        return list.FindIndex(list.FindIndex(line => line.IsBlank) + 1, line => line.IsBlank);
     }
 
     // ── the environment ──

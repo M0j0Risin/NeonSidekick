@@ -1815,7 +1815,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// The ghost text on the empty input row: drawn dim after the glyph while the draft is empty,
     /// the pane idle (no spinner) and no overlay open — never in an overlay's input slot — and
     /// gone with the first key; empty = none (the default). Cut to the row (<see cref="PlaceholderRow"/>).
-    /// The screen puts <c>Type a message or /help for more info</c> there. Disabled: nothing.
+    /// The screen puts <c>Type a message, or /help · /settings · /tools · /usage</c> there. Disabled: nothing.
     /// </summary>
     public string Placeholder
     {

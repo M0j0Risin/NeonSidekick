@@ -4727,11 +4727,11 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         SettingsField.WorkingDirectory => _options.WorkingDirectory is not null ? SidekickOptions.CwdFlag : null,
         SettingsField.WebSearxngUrl => _environment.WebSearxngUrl is not null ? EnvironmentOverrides.SearxngUrlVariable : null,
         SettingsField.ShellCommandPolicy => _options.Yolo ? SidekickOptions.YoloFlag : _environment.ShellCommandPolicy is not null ? EnvironmentOverrides.CommandPolicyVariable : null,
-        SettingsField.ShellPolice => _options.NoPolice ? SidekickOptions.NoPoliceFlag : _environment.ShellPolice is not null ? EnvironmentOverrides.ShellPoliceVariable : null,
+        SettingsField.ShellPolice => _options.NoPolice ? SidekickOptions.NoPoliceFlag : _environment.ShellPolice is not null ? EnvironmentOverrides.ShellPoliceVariable
+            : _environment.ShellWatch is not null ? EnvironmentOverrides.ShellWatchVariable : null,   // the watch is the row's third value since 2026-12-02
         SettingsField.PrivateAtStart => _options.Private ? SidekickOptions.PrivateFlag : _environment.Private is not null ? EnvironmentOverrides.PrivateVariable : null,
         SettingsField.ShellPreferNative => _environment.ShellNative is not null ? EnvironmentOverrides.ShellNativeVariable : null,
         SettingsField.ShellIsolation => _environment.ShellIsolation is not null ? EnvironmentOverrides.ShellIsolationVariable : null,
-        SettingsField.ShellPoliceWatch => _options.NoPolice ? SidekickOptions.NoPoliceFlag : _environment.ShellWatch is not null ? EnvironmentOverrides.ShellWatchVariable : null,
         SettingsField.ObsidianVault => _environment.ObsidianVault is not null ? EnvironmentOverrides.ObsidianVaultVariable : null,
         SettingsField.ComfyUrl => _environment.ComfyUrl is not null ? EnvironmentOverrides.ComfyUrlVariable : null,
         SettingsField.ClaudeCodeExecutable => _environment.ClaudeCodeExecutable is not null ? EnvironmentOverrides.ClaudeCodeExeVariable : null,

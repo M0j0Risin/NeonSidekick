@@ -367,7 +367,7 @@ public static class ThemeText
     public const string PreviewMenuValue = "on";
     public const string PreviewHint = "Esc to cancel · 1.2k tokens · ";
     public const string PreviewTrailer = " gemma-4";
-    public const string PreviewPlaceholder = "Type a message or /help for more info";
+    public const string PreviewPlaceholder = App.ChatScreen.InputPlaceholder;   // the input row's own (2026-12-02)
 
     /// <summary>The preview's notice line, naming the theme shown.</summary>
     public static string PreviewNotice(string name) => "· Theme: " + name;

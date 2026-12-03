@@ -36,7 +36,7 @@ public static partial class ShellPoliceChecks
             return null;
         }
 
-        // The forbidden strings first (Shell police forbidden strings, 2026-10-03): the model is told it was refused, never which string.
+        // The forbidden strings first (Shell police forbidden, 2026-10-03): the model is told it was refused, never which string.
         if (ForbiddenStrings.Find(command, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ForbiddenLogLine(request, forbidden));

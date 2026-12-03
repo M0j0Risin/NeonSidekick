@@ -59,8 +59,40 @@ public static partial class ShellText
     /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
     public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
 
-    /// <summary><c>/shell police</c>'s words after it.</summary>
-    public static readonly string[] PoliceWords = ["on", "off"];
+    /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>on</c>, <c>watch</c> (2026-12-02, the user's names: the police row's three values).</summary>
+    public static readonly string[] PoliceWords = [PoliceOff, PoliceOn, PoliceStrict];
+
+    // ── Shell police's three values (2026-12-02, the user's ask: Shell police and Shell police watch one row) ──────────────────
+
+    /// <summary>The police off: no checks. Pinned.</summary>
+    public const string PoliceOff = "off";
+
+    /// <summary>The police on: the forbidden strings and the path, database and admin checks. Pinned.</summary>
+    public const string PoliceOn = "on";
+
+    /// <summary>The police on with the watch: the programs a command starts read too (Windows only). Pinned.</summary>
+    public const string PoliceStrict = "strict";   // "watch" until later on 2026-12-02 (the user's pick: on watches too)
+
+    /// <summary>
+    /// The police row's value from its two stored switches (<c>ShellPolice</c>, <c>ShellPoliceWatch</c>, both kept so no profile changes): <c>off</c>
+    /// while the police is off, <c>watch</c> with the watch on where it can run (<paramref name="watchHere"/>), else <c>on</c>. Pure.
+    /// </summary>
+    public static string PoliceMode(bool police, bool watch, bool watchHere) => !police ? PoliceOff : watch && watchHere ? PoliceStrict : PoliceOn;
+
+    /// <summary>The values offered where <paramref name="watchHere"/> says whether the watch can run: <c>watch</c> only there. Pure.</summary>
+    public static IReadOnlyList<string> PoliceModes(bool watchHere) => watchHere ? PoliceWords : [PoliceOff, PoliceOn];
+
+    /// <summary>What each value does, for the picker and the completion. Pinned.</summary>
+    public static string DescribePolice(string mode) => mode switch
+    {
+        PoliceOff => "shell police disabled",   // the user's wording, 2026-10-03
+        PoliceOn => "shell police enabled",
+        PoliceStrict => "enabled, and the programs a command starts are read and stopped on a hit",
+        _ => "",
+    };
+
+    /// <summary><c>/shell police watch</c> where the watch can't run (a Mac): what isn't there, and the choices that are. Pinned.</summary>
+    public const string PoliceStrictNotHere = "There's no strict police on this system: Shell police takes off or on here.";
 
     /// <summary>Completion's note for each of <see cref="SubWords"/>. Pinned.</summary>
     public static string DescribeWord(string word) => word switch
@@ -69,8 +101,8 @@ public static partial class ShellText
         CheckWord => "a dry run through the shell's guards",
         EnvWord => "what a shell command's environment holds",
         IsolationWord => "Shell isolation: on, off or purge",
-        PolicyWord => "Shell command policy: off, ask or yolo",
-        PoliceWord => "Shell police: on or off",
+        PolicyWord => "Shell policy: off, ask or yolo",
+        PoliceWord => "Shell police: off, on or strict",
         _ => "",
     };
 
@@ -81,13 +113,14 @@ public static partial class ShellText
         (PolicyWord, "off") => "no shell commands",
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
+        (PoliceWord, _) => DescribePolice(value),
         (_, "on") => "turn it on",
         (_, "off") => "turn it off",
         _ => "",
     };
 
     /// <summary>
-    /// The line the toolbar's policy slot (🚫, 🔒, 🚀) runs on a double-click (2026-12-01, the user's pick): lands on <c>Shell command policy</c> in
+    /// The line the toolbar's policy slot (🚫, 🔒, 🚀) runs on a double-click (2026-12-01, the user's pick): lands on <c>Shell policy</c> in
     /// <c>/tools</c> › Core › Shell. Pinned.
     /// </summary>
     public const string PolicyLandingLine = Word + " " + PolicyWord;
@@ -114,7 +147,7 @@ public static partial class ShellText
     public const string PolicyUsage = "/shell policy takes off, ask or yolo, or nothing for its row.";
 
     /// <summary><c>/shell police</c> with a word it doesn't take. Pinned.</summary>
-    public const string PoliceUsage = "/shell police takes on or off, or nothing for its row.";
+    public const string PoliceUsage = "/shell police takes off, on or strict, or nothing for its row.";
 
     /// <summary>A bare <c>/shell check</c>, or one with options and no line. Pinned.</summary>
     public const string CheckUsage = "/shell check takes a shell line: /shell check [--shell <shell>] <line>.";
@@ -187,10 +220,7 @@ public static partial class ShellText
     /// <summary>The dim hint under a leftover container while isolation is off. Pinned.</summary>
     public const string PurgeHint = "/shell isolation purge removes the container and its caches";
 
-    /// <summary>A holder that is this copy. Pinned.</summary>
-    public static string ThisCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"this copy (pid {pid})");
-
-    /// <summary>A holder that is another copy. Pinned.</summary>
+    /// <summary>A holder that is another copy (the only kind listed since 2026-12-02; this copy's own line went). Pinned.</summary>
     public static string AnotherCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"another copy (pid {pid})");
 
     /// <summary>A grant's state. Pinned.</summary>
@@ -242,8 +272,8 @@ public static partial class ShellText
     /// <summary>A Store <c>pwsh</c> an isolated command runs as Windows PowerShell 5.1. Pinned.</summary>
     public const string DoctorStoreFallback = "runs as Windows PowerShell 5.1 isolated";
 
-    /// <summary>The probes' skip while Shell command policy is off (2026-12-01): no shell command runs, so nothing is granted for them. Pinned.</summary>
-    public const string DoctorProbesPolicyOff = "skipped: Shell command policy is off, so no shell command runs";
+    /// <summary>The probes' skip while Shell policy is off (2026-12-01): no shell command runs, so nothing is granted for them. Pinned.</summary>
+    public const string DoctorProbesPolicyOff = "skipped: Shell policy is off, so no shell command runs";
 
     /// <summary>The probes' skip on Windows while isolation is off. Pinned.</summary>
     public const string DoctorProbesSkipped = "skipped: they run in the container, and isolation is off";
@@ -255,7 +285,7 @@ public static partial class ShellText
     public const string DoctorNeedsFolder = "add its folder to Shell isolation read folders";
 
     /// <summary>A program in a Program Files folder with its own permissions: the icacls line goes under it.</summary>
-    public const string DoctorNeedsAdmin = "needs an administrator once:";
+    public const string DoctorNeedsAdmin = "needs administrator";   // "needs an administrator once:" until 2026-12-02 (the user's wording)
 
     /// <summary>A Store install (an execution alias).</summary>
     public const string DoctorStoreApp = "installed from the Store: use the regular installer's copy";

@@ -20,8 +20,6 @@ public static class NetworkChecks
     public const int DefaultHops = 30;
     public const int MaxHops = 30;
     public const int MaxPortsPerCall = 16;
-    public const int DefaultCertLimit = 50;
-    public const int MaxCertLimit = 500;
 
     /// <summary>The wait for one echo.</summary>
     public static readonly TimeSpan EchoTimeout = TimeSpan.FromSeconds(2);
@@ -523,16 +521,6 @@ public static class NetworkChecks
     /// <summary>A budget that fired: the whole check's (its 30 s ran out) or the hop's (no answer within 10 s).</summary>
     private static string OutOfTime(CancellationTokenSource whole) =>
         whole.IsCancellationRequested ? NetworkText.HttpOutOfTime(HttpProbe.TotalTimeout) : NetworkText.HttpTimedOut(HttpProbe.HopTimeout);
-
-    /// <summary><c>net_certs</c>: a store read, narrowed and listed.</summary>
-    public static NetworkAnswer Certificates(NetworkAccess access, string store, System.Security.Cryptography.X509Certificates.StoreLocation location, string? filter, int? expiring, int limit)
-    {
-        ArgumentNullException.ThrowIfNull(access);
-        var listing = CertificateStores.Read(store, location);
-        var now = access.Time.GetUtcNow();
-        var shown = CertificateStores.Narrow(listing.Certificates, filter, expiring, now);
-        return new NetworkAnswer(NetworkRender.Certificates(listing, shown, limit, filter, expiring, now, access.Time.LocalTimeZone));
-    }
 
     /// <summary>The address an echo goes to first: the first IPv4 for a pinger without IPv6, else the first.</summary>
     private static IPAddress Preferred(IReadOnlyList<IPAddress> addresses, IPinger pinger) =>

@@ -1,4 +1,4 @@
-# Shell police forbidden strings: what a new profile starts with, and what r restores (/tools › Core › Shell).
+# Shell police forbidden: what a new profile starts with, and what r restores (/tools › Core › Shell).
 # One string per line; matching ignores case and reads every run of spaces as one, and an entry starting with a letter
 # matches only at the start of a word. A line starting with # is a comment.
 # [all] applies on every system, [windows] and [mac] on theirs. Embedded at build time (police/strings.txt):

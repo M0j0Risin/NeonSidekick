@@ -138,9 +138,14 @@ public partial class SidekickAppTests
 
         foreach (var (variable, field) in EnvironmentOverrides.Fields)
         {
-            // The two shell switches read null where their backend is missing (2026-11-30): the watch off Windows, isolation off Windows and macOS.
-            if ((field == SettingsField.ShellPoliceWatch && !ShellBackends.Here.HasFlag(ShellBackends.Watch))
-                || (field == SettingsField.ShellIsolation && !ShellBackends.Here.HasFlag(ShellBackends.Isolation)))
+            // The watch's variable names Shell police (its third value since 2026-12-02), which the police's own variable outranks here.
+            if (variable == EnvironmentOverrides.ShellWatchVariable)
+            {
+                continue;
+            }
+
+            // Isolation's switch reads null where its backend is missing (2026-11-30): off Windows and macOS.
+            if (field == SettingsField.ShellIsolation && !ShellBackends.Here.HasFlag(ShellBackends.Isolation))
             {
                 Assert.Null(app.OverriddenBy(field));
                 continue;

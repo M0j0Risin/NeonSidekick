@@ -115,8 +115,8 @@ public static class AdvisorRecent
     private static IEnumerable<(IReadOnlySet<string> Names, Func<FunctionCallContent, string> Line)> Withheld()
     {
         yield return (App.ChatScreen.EventLogToolNames, call => EventLog.EventLogText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.EventLogTool.LogArgument), Argument(call, Llm.Tools.EventLogEventTool.RecordArgument)));
-        // The admin families (2026-10-15, the admin-tools plan's item 10): services, tasks and the directory, and net_certs alone of the network
-        // tools — the user gave the certificate stores their own switch for privacy; the other network results are not withheld.
+        // The admin families (2026-10-15, the admin-tools plan's item 10): services, tasks and the directory; the network results are not withheld
+        // (net_certs was, until it went on 2026-12-02).
         yield return (App.ChatScreen.ServiceToolNames, call => Services.ServiceText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.ServiceTool.NameArgument)));
         yield return (App.ChatScreen.TaskToolNames, call => Tasks.TaskText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.TaskTool.PathArgument)));
         yield return (App.ChatScreen.DirectoryToolNames, call => ActiveDirectory.DirectoryText.WithheldFromAdvisor(call.Name, Argument(call, call.Name switch
@@ -125,12 +125,9 @@ public static class AdvisorRecent
             Llm.Tools.AdFindTool.ToolName => Llm.Tools.AdFindTool.KindArgument,
             _ => Llm.Tools.DirectoryTool.NameArgument,
         })));
-        yield return (CertificateToolNames, call => "(" + call.Name + ": read it with your own network tools)");
         // The database tools (2026-10-24, the database review's J2, decision DB4): a query's rows never reach an advisor's prompt.
         yield return (App.ChatScreen.DatabaseToolNames, call => Sql.SqlText.WithheldFromAdvisor(call.Name, Argument(call, Llm.Tools.SqlTool.ConnectionArgument) ?? Argument(call, Llm.Tools.SqliteTool.DatabaseArgument)));
     }
-
-    private static readonly IReadOnlySet<string> CertificateToolNames = new HashSet<string>(StringComparer.Ordinal) { Llm.Tools.NetCertsTool.ToolName };
 
     /// <summary>The stand-in line for <paramref name="call"/> when its family is withheld; null when the advisor may read its result.</summary>
     public static string? StandIn(FunctionCallContent call)

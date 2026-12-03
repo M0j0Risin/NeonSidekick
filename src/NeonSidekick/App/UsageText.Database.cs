@@ -35,10 +35,10 @@ public static partial class UsageText
     public const string DbNotRecorded = "not recorded";
 
     /// <summary>The hint on a biggest session's stop (2026-11-29).</summary>
-    public const string BenchSessionStopKeys = "Enter = restore";
+    public const string BenchSessionStopKeys = "Enter = restore · " + BenchRunKeys;   // the run button since 2026-12-02
 
     /// <summary>The same with the delete-all button's chord, while runs are saved.</summary>
-    public const string BenchSessionStopKeysWithDeleteAll = BenchSessionStopKeys + " · Shift+Del = delete all";
+    public const string BenchSessionStopKeysWithDeleteAll = BenchSessionStopKeys + " · Shift+Del = all";   // "all" alone since the run key joined (2026-12-02), to fit 119 cells
 
     private const int DbLabelCells = 10;
 

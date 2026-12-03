@@ -30,7 +30,7 @@ public partial class ChatScreenTests
     // ── the landings ──
 
     /// <summary>
-    /// Bare <c>/shell</c> lands on <i>Shell command policy</i>'s row in Tools › Core › Shell (2026-12-01, the user's pick), no edit started; ESC
+    /// Bare <c>/shell</c> lands on <i>Shell policy</i>'s row in Tools › Core › Shell (2026-12-01, the user's pick), no edit started; ESC
     /// closes the pane and nothing is saved.
     /// </summary>
     [Fact]
@@ -101,7 +101,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal("ask", _settings.Current.ShellCommandPolicy);
-        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "ask" }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says "Shell command policy: off, ask or yolo"
+        Assert.Contains("  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "ask" }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says "Shell policy: off, ask or yolo"
         Assert.DoesNotContain(SettingsMenu.YoloConfirmQuestion, output);
         Assert.Empty(_chat.Requests);
     }
@@ -463,7 +463,7 @@ public partial class ChatScreenTests
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.PurgeWord), ChatScreen.ShellChoices("isolation p", purge: true).Single().Note);
         Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
         Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
-        Assert.Equal(["police on", "police off"], ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));
+        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Select(m => "police " + m), ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));   // off, on, watch where it runs (2026-12-02)
         Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));
         Assert.Empty(ChatScreen.ShellChoices("doctor ", purge: false));
         Assert.Empty(ChatScreen.ShellChoices("env ", purge: false));

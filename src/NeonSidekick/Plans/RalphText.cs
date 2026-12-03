@@ -220,7 +220,7 @@ public static class RalphText
 
     /// <summary>
     /// The pane's check line (2026-10-18, <see cref="PlanPresentation.Checks"/>): the commands, the reviewer and the budget; <c>unchecked</c> with
-    /// neither command; with <c>Shell command policy</c> at ask, the warning that an unattended run stalls on its asks. Pinned. Since later on
+    /// neither command; with <c>Shell policy</c> at ask, the warning that an unattended run stalls on its asks. Pinned. Since later on
     /// 2026-10-18 <paramref name="problems"/> (<see cref="PlanFit.Shape"/>'s, never the no-check item: the line says <c>unchecked</c> and the reviewer
     /// already) follow, one part each, so the pane shows them before its row is picked; none, the line as before. <paramref name="byHand"/> (2026-10-21,
     /// <see cref="PlanFit.ByHandSteps"/>) adds <see cref="ByHandLine"/> last, worded for either way of carrying the plan out.
@@ -274,7 +274,7 @@ public static class RalphText
     public static string ByHandHeadlessNotice(int count) =>
         $"{Glyph} {ByHandLine(count)}, and headless cannot ask: the loop stops at the first one.";
 
-    /// <summary>The check line's tail under <c>Shell command policy</c> ask. Pinned.</summary>
+    /// <summary>The check line's tail under <c>Shell policy</c> ask. Pinned.</summary>
     public const string PolicyAsksWarning = "shell policy ask: an unattended loop waits on each command";
 
     /// <summary>The baseline run's busy label.</summary>
@@ -331,7 +331,7 @@ public static class RalphText
         $"{Glyph} The loop's checks: verify {(verify is null ? "none" : Cmd(verify))}, final {(final is null ? "none" : Cmd(final))}.";
 
     /// <summary>
-    /// Headless under <c>Shell command policy</c> ask (2026-10-19, the review): a check not on the allow list is refused, as <c>run_command</c>'s
+    /// Headless under <c>Shell policy</c> ask (2026-10-19, the review): a check not on the allow list is refused, as <c>run_command</c>'s
     /// would be, since nobody can be asked. Pinned.
     /// </summary>
     public static string HeadlessAskRefusedError(string command) =>
@@ -345,14 +345,14 @@ public static class RalphText
         $"The check {Cmd(command)} was refused: {reason.TrimEnd('.')}. The Ralph loop stops.";
 
     /// <summary>The policy turned <c>off</c> while a loop ran (2026-10-19): its next check is refused and the loop stops. Pinned.</summary>
-    public const string PolicyOffNowReason = "Shell command policy is off now";
+    public const string PolicyOffNowReason = "Shell policy is off now";
 
     /// <summary>
-    /// A loop started under <c>Shell command policy</c> off (2026-10-19, the second review: the screen and headless each built it inline, and it
+    /// A loop started under <c>Shell policy</c> off (2026-10-19, the second review: the screen and headless each built it inline, and it
     /// read "…ask or yolo.: the steps go unchecked."): no check runs this run, and a resume under ask or yolo runs the plan's again. Pinned.
     /// </summary>
     public const string PolicyOffUncheckedNotice =
-        Glyph + " Shell command policy is off, so the steps go unchecked this run; a resume with it on runs the plan's checks. /tools shell sets it to ask or yolo.";
+        Glyph + " Shell policy is off, so the steps go unchecked this run; a resume with it on runs the plan's checks. /tools shell sets it to ask or yolo.";
 
     /// <summary>The 🔁 line a recorded <c>finish_step</c> writes: its outcome and summary, cut at 200 characters. Pinned.</summary>
     public static string FinishStepLine(RalphOutcome outcome, string summary)

@@ -16,7 +16,7 @@ public enum AllowKind
     Advisor,
     Mcp,
 
-    /// <summary><c>execute_code</c> scripts under <i>Shell command policy</i> <c>ask</c> (2026-11-24, the user's choice): a script is never saved, so a run allows its own.</summary>
+    /// <summary><c>execute_code</c> scripts under <i>Shell policy</i> <c>ask</c> (2026-11-24, the user's choice): a script is never saved, so a run allows its own.</summary>
     Code,
 
     /// <summary><c>favorite_copy</c> (2026-11-29, the picture favorites plan's G9).</summary>

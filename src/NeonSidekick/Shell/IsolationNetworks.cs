@@ -21,7 +21,7 @@ public enum IsolationNetwork
 
 /// <summary>
 /// <see cref="AppSettingsData.ShellIsolationNetwork"/>'s words (2026-11-30, the shell sandboxing plan): parsed by a pure
-/// <see cref="TryParse"/>, an unknown word warning and reading <c>none</c>, the closed choice, as an unknown <i>Shell command policy</i> reads
+/// <see cref="TryParse"/>, an unknown word warning and reading <c>none</c>, the closed choice, as an unknown <i>Shell policy</i> reads
 /// <c>off</c> (<see cref="CommandPolicy.Resolve"/>).
 /// </summary>
 public static class IsolationNetworks

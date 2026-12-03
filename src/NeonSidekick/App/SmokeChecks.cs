@@ -229,7 +229,6 @@ public static partial class SmokeChecks
         results.Add(ProbeDns());
         results.Add(OperatingSystem.IsMacOS() ? ProbeDnsService() : new SmokeCheck("net:dnssd", true, "skipped: not macOS"));
         results.Add(ProbeTls());
-        results.Add(ProbeCertStore());
         results.Add(OperatingSystem.IsWindows() ? ProbeServices() : new SmokeCheck("services:scm", true, "skipped: not Windows"));
         results.Add(OperatingSystem.IsWindows() ? ProbeServicesRemote() : new SmokeCheck("services:remote", true, "skipped: not Windows"));
         results.Add(OperatingSystem.IsWindows() ? ProbeTasks() : new SmokeCheck("tasks:com", true, "skipped: not Windows"));

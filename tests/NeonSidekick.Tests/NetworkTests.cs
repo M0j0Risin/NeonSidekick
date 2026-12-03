@@ -551,31 +551,11 @@ public sealed class NetworkTests
         Assert.Equal("expired 3 days ago", NetworkRender.DaysLeft(View(now.AddDays(-2.5)), now));
     }
 
-    /// <summary>
-    /// With no location named, a store is the user's, but a Mac's <c>root</c> is the machine's, the system's trust (2026-10-18, the Mac
-    /// pass: .NET's user Root on a Mac is the account's own trust settings, empty as a rule). On a Mac it reads real roots.
-    /// </summary>
     [Fact]
-    public void DefaultLocation_IsTheUsers_ButAMacsRootIsTheSystemsTrust()
-    {
-        var user = System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser;
-        var machine = System.Security.Cryptography.X509Certificates.StoreLocation.LocalMachine;
-        Assert.Equal(user, CertificateStores.DefaultLocation("My"));
-        Assert.Equal(user, CertificateStores.DefaultLocation("CA"));
-        Assert.Equal(OperatingSystem.IsMacOS() ? machine : user, CertificateStores.DefaultLocation("Root"));
-        if (OperatingSystem.IsMacOS())
-        {
-            Assert.NotEmpty(CertificateStores.Read("Root", CertificateStores.DefaultLocation("Root")).Certificates);
-        }
-    }
-
-    [Fact]
-    public void Offered_CertsBehindTheirSwitch_PingBehindAPinger()
+    public void Offered_PingBehindAPinger()
     {
         var tools = ChatScreen.NetworkTools(Access(), new NetworkBudget());
-        Assert.DoesNotContain(ChatScreen.NetworkToolsFor(tools, _settings, _pinger), t => t is NetCertsTool);
-        _settings.NetworkCertificateStores = true;
-        Assert.Contains(ChatScreen.NetworkToolsFor(tools, _settings, _pinger), t => t is NetCertsTool);
+        Assert.Equal(6, ChatScreen.NetworkToolsFor(tools, _settings, _pinger).Count);   // net_certs went on 2026-12-02
         Assert.DoesNotContain(ChatScreen.NetworkToolsFor(tools, _settings, null), t => t is NetPingTool or NetTraceTool);
         Assert.All(tools, t => Assert.Contains(t.Name, Plans.PlanTools.ReadOnly));
     }
@@ -587,8 +567,6 @@ public sealed class NetworkTests
         string rules = Assistant.DefaultRules(markdown: false, tools: true, admin: AdminRules.Network | AdminRules.NetworkEcho);
         Assert.Contains(Assistant.NetworkRule, rules);
         Assert.Contains(Assistant.NetworkRuleNoEcho, Assistant.DefaultRules(markdown: false, tools: true, admin: AdminRules.Network));
-        Assert.DoesNotContain(Assistant.NetworkCertsRule, rules);
-        Assert.Contains(Assistant.NetworkCertsRule, Assistant.DefaultRules(markdown: false, tools: true, admin: AdminRules.Network | AdminRules.NetworkCerts));
         Assert.DoesNotContain(Assistant.NetworkRule, Assistant.DefaultRules(markdown: false, tools: true));
     }
 

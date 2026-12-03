@@ -14,7 +14,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// One admin family's group as <c>/tools</c> and <c>/sysprompt</c> list it (2026-10-15, the admin-tools plan): its title, its tools, whether it
 /// is offered, the reason when it is not, its note when it is (a directory with no domain), and its tools' own notes (a write not offered and
-/// why, <c>net_certs</c> behind its switch, no ping here). <see cref="SystemPromptSummary.ToolGroups"/> makes a group of each.
+/// why, no ping here). <see cref="SystemPromptSummary.ToolGroups"/> makes a group of each.
 /// </summary>
 /// <remarks>Its <c>OnNote</c> went on 2026-10-23 (the admin review's R16): only the bots' groups had set one.</remarks>
 public sealed record AdminGroupSpec(string Title, IReadOnlyList<AIFunction> Tools, bool Enabled, string OffReason, SettingsField Switch, IReadOnlyDictionary<string, string>? ToolNotes = null);
@@ -117,7 +117,6 @@ internal sealed partial class ChatScreen
         new NetPortTool(access, budget),
         new NetTlsTool(access, budget),
         new NetHttpTool(access, budget),
-        new NetCertsTool(access, budget),
     ];
 
     /// <summary>
@@ -190,7 +189,7 @@ internal sealed partial class ChatScreen
 
     public static readonly IReadOnlySet<string> NetworkToolNames = new HashSet<string>(StringComparer.Ordinal)
     {
-        NetDnsTool.ToolName, NetPingTool.ToolName, NetTraceTool.ToolName, NetPortTool.ToolName, NetTlsTool.ToolName, NetHttpTool.ToolName, NetCertsTool.ToolName,
+        NetDnsTool.ToolName, NetPingTool.ToolName, NetTraceTool.ToolName, NetPortTool.ToolName, NetTlsTool.ToolName, NetHttpTool.ToolName,
     };
 
     public static readonly IReadOnlySet<string> ServiceToolNames = new HashSet<string>(StringComparer.Ordinal)
@@ -232,13 +231,12 @@ internal sealed partial class ChatScreen
     private bool DirectoryHere => _directory.System is not null;
 
     /// <summary>
-    /// What a turn may offer of the network tools: <c>net_certs</c> only with <c>Network certificate stores</c> on (the user's call), ping and
-    /// trace only with a pinger (trace only where a hop's answer reaches it). Pure.
+    /// What a turn may offer of the network tools: ping and trace only with a pinger (trace only where a hop's answer reaches it); <c>net_certs</c>
+    /// behind its own switch went on 2026-12-02. Pure.
     /// </summary>
     public static IReadOnlyList<AIFunction> NetworkToolsFor(IReadOnlyList<AIFunction> tools, AppSettingsData effective, IPinger? pinger) =>
         tools.Where(t => t switch
         {
-            NetCertsTool => effective.NetworkCertificateStores,
             NetPingTool => pinger is not null,
             NetTraceTool => pinger is { CanTrace: true },
             _ => true,
@@ -345,17 +343,12 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The network tools a turn leaves out and why, as notes (2026-10-25, out of <see cref="AdminGroups"/> so headless's <c>neon_help</c> live line
-    /// says the same): <c>net_certs</c> under <c>Network certificate stores</c> off, ping with no pinger, trace with none that traces. Pure.
+    /// says the same): ping with no pinger, trace with none that traces. Pure.
     /// </summary>
     public static Dictionary<string, string> NetworkToolNotes(AppSettingsData effective, IPinger? pinger)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var notes = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!effective.NetworkCertificateStores)
-        {
-            notes[NetCertsTool.ToolName] = SystemPromptSummary.NotOffered(NetworkText.CertStoresOffReason);
-        }
-
         if (pinger is null)
         {
             notes[NetPingTool.ToolName] = SystemPromptSummary.NotOffered(ToolsText.NoPingReason);

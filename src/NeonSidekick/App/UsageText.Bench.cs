@@ -87,8 +87,24 @@ public static partial class UsageText
     /// <summary>The Bench tab built once (2026-11-28): its content, each stop's first line in it, and what each stop stands for.</summary>
     public sealed record BenchLayoutResult(IRenderable Content, IReadOnlyList<int> Stops, IReadOnlyList<BenchStop> Targets);
 
-    /// <summary>The Bench stop's keys for the hint (2026-11-28, Item #8). Pinned by the hint's fit test.</summary>
-    public const string BenchStopKeys = "Del = delete · Shift+Del = delete all";
+    /// <summary>The Bench stop's keys for the hint (2026-11-28, Item #8; the run button's first since 2026-12-02). Pinned by the hint's fit test.</summary>
+    public const string BenchStopKeys = BenchRunKeys + " · Del = delete · Shift+Del = all";   // "all" alone since the run key joined, to fit 119 cells
+
+    /// <summary>
+    /// The Bench tab's run button (2026-12-02, the user's ask: <c>/bench</c>'s runs from the tab): on the strip before
+    /// <see cref="BenchDeleteAllButton"/>; <see cref="BenchRunKey"/> or a click opens a picker of what <c>/bench</c> takes (every test, a group,
+    /// one test), and the pick runs as <c>/bench &lt;word&gt;</c> typed.
+    /// </summary>
+    public const string BenchRunButton = "▷ run";   // hollow: ▶ is the stops' cursor
+
+    /// <summary>The run button's key, bare (Shift+R starts a find).</summary>
+    public const char BenchRunKey = 'r';
+
+    /// <summary>The run button's key in the hints: the stops' and, with none in view, the tab's own part.</summary>
+    public const string BenchRunKeys = "r = run";
+
+    /// <summary>The run picker's title, under the pane's crumb.</summary>
+    public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";
 
     /// <summary>
     /// The Bench tab's delete-all button (2026-11-28, Item #8): on the strip after the titles while runs are saved; Shift+Del presses it.

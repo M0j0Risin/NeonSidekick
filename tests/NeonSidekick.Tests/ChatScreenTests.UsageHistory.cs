@@ -44,7 +44,7 @@ public partial class ChatScreenTests
         var steps = new List<Action<ScriptedInput>> { Line("a"), Line("b"), Line("/usage") };
         steps.AddRange(Enumerable.Repeat(Key(Keys.Down), HistoryDowns));   // onto History
         // Open it; Messages, Tool calls, Tool results (closed since 2026-11-30), then Turns; open Turns, onto #1 and Enter.
-        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 4), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Down), Key(Keys.Enter)]);   // past the opening's dim row
+        steps.AddRange([Key(Keys.Enter), .. Enumerable.Repeat(Key(Keys.Down), 4), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter)]);   // #1, the first row (the opening's dim row went 2026-12-02)
         steps.AddRange([Key(Keys.Escape), Line("/exit")]);   // Esc leaves the picker, nothing rewound
         StepsWhenIdle([.. steps]);
 
@@ -54,7 +54,7 @@ public partial class ChatScreenTests
         Assert.Contains("= move · " + UsageText.KeyRewind, output, StringComparison.Ordinal);
         Assert.Contains(RewindText.Title, output, StringComparison.Ordinal);
         Assert.Contains(_session.History.Messages, m => m.Text == "b");   // nothing rewound
-        Assert.Contains("  " + UsageText.OpeningTurnLabel[..10], output, StringComparison.Ordinal);   // the opening pair's row first
+        Assert.DoesNotContain("before the first tu", output, StringComparison.Ordinal);   // the opening pair rides #1 (2026-12-02)
     }
 
     /// <summary>

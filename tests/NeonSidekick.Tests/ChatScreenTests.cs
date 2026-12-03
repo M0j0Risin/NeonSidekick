@@ -2992,10 +2992,10 @@ public partial class ChatScreenTests : IDisposable
 
     private static string MemoryPaneTitle(MemoryAccess mode) => MemoryMenu.Title + " │ " + string.Join(" · ", MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title)) + " ";   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
     /// <summary>The Shell tab's policy row under the cursor, as a landing on it draws it (2026-12-01): the label padded to the tab's column, then <paramref name="value"/>.</summary>
-    private static string PolicyRowLanded(string value) => "\n▸ Shell command policy            " + value + "\n";
+    private static string PolicyRowLanded(string value) => "\n▸ Shell policy                    " + SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
     /// <summary>The Shell tab's police row under the cursor, as a landing on it draws it (2026-12-01).</summary>
-    private static string PoliceRowLanded(string value) => "\n▸ Shell police                    " + value + "\n";
+    private static string PoliceRowLanded(string value) => "\n▸ Shell police                    " + SettingsMenu.ValueGlyph(SettingsField.ShellPolice, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
     private static readonly string PoliceTitle = ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.FieldName(SettingsField.ShellPolice);   // /police, the officer (2026-09-22); the strings button from 2026-10-03 until 2026-12-01 (a plain on/off since); the Core crumb since 2026-12-01 (Enter on the row: /shell police and the officer land there)
 
@@ -5027,12 +5027,12 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled    on\n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
+        Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell command policy            ask\n  Shell allowed commands          none\n" + HeadingRow("── Police") + "\n  Shell police                    on\n  Shell police forbidden strings  none\n  Shell police watch              off\n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);
+        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
+        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 on\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -5087,12 +5087,12 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled    on\n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
+        Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                      on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell command policy            ask\n  Shell allowed commands          none\n" + HeadingRow("── Police") + "\n  Shell police                    on\n  Shell police forbidden strings  none\n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
+        Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
+        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 on\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -10832,7 +10832,7 @@ public partial class ChatScreenTests : IDisposable
         _geometry = new ScreenGeometry(() => null, () => 100);
         StepsWhenIdle(
             Line("/shell police"),
-            input => input.Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter),   // the page; off picked, yes to the question (2026-10-02): saved, back on the row
+            input => input.Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Char('y'), Keys.Enter),   // the page; off picked (the row above on, 2026-12-02), yes to the question (2026-10-02): saved, back on the row
             Key(Keys.Escape),                                      // the pane closed
             Line("/shell police"),
             input => input.Push(Keys.Enter, Keys.Escape, Keys.Escape),   // opened on "off", back unchanged, closed
@@ -10842,10 +10842,8 @@ public partial class ChatScreenTests : IDisposable
 
         string page = "\n" + Titled(PoliceTitle) + "\n \n";
         Assert.True(output.Split(page).Length - 1 >= 2, output);   // each opening drew it (a save redraws it too)
-        string on = "on  " + SettingsMenu.ToggleDescribe(SettingsField.ShellPolice, true);
-        string off = "off " + SettingsMenu.ToggleDescribe(SettingsField.ShellPolice, false);
-        Assert.Contains(page + "▸ " + on + "\n  " + off + "\n", output);    // the first time on "on"
-        Assert.Contains(page + "  " + on + "\n▸ " + off + "\n", output);    // the second on "off"
+        Assert.Contains(page + ToolsMenuTests.PoliceRows(ShellText.PoliceOn), output);    // the first time on "on"
+        Assert.Contains(page + ToolsMenuTests.PoliceRows(ShellText.PoliceOff), output);   // the second on "off"
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", output);   // off asks first (2026-10-02)
         Assert.Empty(_chat.Requests);
@@ -10917,7 +10915,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  · " + ToolsText.SwitchStateLine(SettingsField.SqlTools, _settings.Current) + "\n", output);
         Assert.Equal("SQL tools: off", ToolsText.SwitchStateLine(SettingsField.SqlTools, new AppSettingsData { SqlTools = false }));
         // The policy's landing (2026-12-01): its line, then the allowed list (the policy's line alone from 2026-11-23 until then); no police after it.
-        Assert.Contains("  · Shell command policy: ask\n  · Shell allowed commands\n", output);
+        Assert.Contains("  · Shell policy: ask\n  · Shell allowed commands\n", output);
         Assert.DoesNotContain("  · Shell police", output);
         // Windows' words pinned on every system, and the message built from this system's (2026-10-22: a Mac leaves out services and tasks).
         Assert.Equal("/tools takes one of ask, shell, files, image, web, advisors, docker, eventlog, network, services, tasks, directory, obsidian, sql, oracle, mysql, sqlite, duckdb, postgres, unc, ha, comfy, camera, print, shopping, timers, clock, help, monitors, sessions, skills, or nothing for the pane.", "/tools takes one of " + string.Join(", ", ToolsText.SwitchWordsFor(windows: true)) + ", or nothing for the pane.");
@@ -11057,12 +11055,12 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · Shell command policy: ask\n  · Shell allowed commands\n  ·   dotnet build\n  ·   git push\n", output);   // the none row: ToolsMenuTests
+        Assert.Contains("  · Shell policy: ask\n  · Shell allowed commands\n  ·   dotnet build\n  ·   git push\n", output);   // the none row: ToolsMenuTests
         Assert.Empty(_chat.Requests);
     }
 
     /// <summary>
-    /// The toolbar's lock follows Shell command policy at each draw (later still on 2026-09-21):
+    /// The toolbar's lock follows Shell policy at each draw (later still on 2026-09-21):
     /// 🚫 under off (2026-12-01, the user's pick; the closed lock on the slab from 2026-11-23, none until then), a pair on a blank /settings — the
     /// open lock under yolo, whose pair lands on the policy's row in the Tools pane (2026-12-01; the allowed-commands list until then); the change on the Tools
     /// pane shows once that pane closes. Memory and the police off here (2026-09-22), so the lock's
@@ -11163,7 +11161,7 @@ public partial class ChatScreenTests : IDisposable
             input => { input.PushClick(Tb(ChatScreen.CmdAskToolGlyph), 103); input.PushClick(Tb(ChatScreen.CmdAskToolGlyph), 103); },    // 🔒 still behind the disk: the policy's row (the list until 2026-12-01) (+3 since ⏳, 2026-10-13) (+3 since 📣, 2026-10-14) (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
             Key(Keys.Escape),
             Line("/tools"),
-            input => input.Push([.. Enumerable.Repeat(Keys.Right, ToolsMenuTests.LeafIndex(ToolsText.ShellTabTitle)), Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]),   // the Shell tab's third row, Shell police: its page on "on", off picked and confirmed (2026-10-02); the pane closed: the officer gone
+            input => input.Push([.. Enumerable.Repeat(Keys.Right, ToolsMenuTests.LeafIndex(ToolsText.ShellTabTitle)), Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter, Keys.Char('y'), Keys.Enter, Keys.Escape]),   // the Shell tab's third row, Shell police: its page on "on", off (the row above since 2026-12-02) picked and confirmed (2026-10-02); the pane closed: the officer gone
             input => { input.PushClick(Tb(ChatScreen.NinjaToolGlyph), 103); input.PushClick(Tb(ChatScreen.NinjaToolGlyph), 103); },    // 🥷 now (2026-10-02): the police's row again (+3 since ⏳, 2026-10-13) (+3 since 📣, 2026-10-14) (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
             Key(Keys.Escape),
             Line("/exit"));
@@ -11600,7 +11598,7 @@ public partial class ChatScreenTests : IDisposable
     // ── The bottom pane ─────────────────────────────────────────────────────
 
     [Fact]
-    public void InputPlaceholder_IsPinned() => Assert.Equal("Type a message or /help for more info", ChatScreen.InputPlaceholder);
+    public void InputPlaceholder_IsPinned() => Assert.Equal("Type a message, or /help · /settings · /tools · /usage", ChatScreen.InputPlaceholder);
 
     [Fact]
     public async Task WithGeometry_TheInputRowIsPinnedToTheLastRows_AndTheTranscriptFlowsAbove()
@@ -12864,7 +12862,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("hi", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
     }
 
-    /// <summary>The toolbar's glyphs, in the user's order, name their commands (2026-09-21): the six pane words (the sessions' later that day) and the chart's /usage (2026-09-29, the seventh), then the disk while Memory is on (2026-09-22) /memory, the lock Shell command policy turns — closed under ask, open under yolo, none under off (later still on 2026-09-21), either /cmdlist (/tools shell allowed since 2026-10-09) — and the officer while Shell police is on (2026-09-22), /police (/tools shell police); nothing for anything else (the path's line is /cwd browse); every glyph two cells, whole under the pane's walk at either cell, the columns after the chart moving with the disk.</summary>
+    /// <summary>The toolbar's glyphs, in the user's order, name their commands (2026-09-21): the six pane words (the sessions' later that day) and the chart's /usage (2026-09-29, the seventh), then the disk while Memory is on (2026-09-22) /memory, the lock Shell policy turns — closed under ask, open under yolo, none under off (later still on 2026-09-21), either /cmdlist (/tools shell allowed since 2026-10-09) — and the officer while Shell police is on (2026-09-22), /police (/tools shell police); nothing for anything else (the path's line is /cwd browse); every glyph two cells, whole under the pane's walk at either cell, the columns after the chart moving with the disk.</summary>
     [Fact]
     public void ToolbarWord_IsPinned()
     {
@@ -27329,7 +27327,7 @@ public partial class ChatScreenTests : IDisposable
     public void AToolbarGlyphsNote_NamesItsItem_AndItsState()
     {
         var shown = new AppSettingsData { ShellCommandPolicy = "ask", WebTools = false };
-        Assert.Equal("🔒 Shell command policy: ask · double-click or right-click to open", ChatScreen.ToolbarGlyphNote(ChatScreen.CmdAskToolGlyph, shown));   // 🐚's "Shell: ask" until 2026-12-01
+        Assert.Equal("🔒 Shell policy: ask · double-click or right-click to open", ChatScreen.ToolbarGlyphNote(ChatScreen.CmdAskToolGlyph, shown));   // 🐚's "Shell: ask" until 2026-12-01
         Assert.Equal(ChatScreen.WebToolGlyph + " Web: off · " + ToolbarItems.GlyphClickNote, ChatScreen.ToolbarGlyphNote(ChatScreen.WebToolGlyph, shown));
         Assert.Equal(ChatScreen.SettingsToolGlyph + " Settings · " + ToolbarItems.GlyphClickNote, ChatScreen.ToolbarGlyphNote(ChatScreen.SettingsToolGlyph, shown));
         Assert.Equal(ChatScreen.MemoryToolGlyph + " Memory: read-only · " + ToolbarItems.GlyphClickNote, ChatScreen.ToolbarGlyphNote(ChatScreen.MemoryToolGlyph, shown));   // the default since 2026-11-20

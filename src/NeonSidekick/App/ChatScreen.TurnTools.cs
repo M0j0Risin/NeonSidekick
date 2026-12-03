@@ -102,7 +102,7 @@ internal sealed record TurnToolInputs
     /// <summary>Whether a ticked event-log computer lies beyond this one, on Windows (2026-10-23, N3: the 4740 pointer's gate).</summary>
     public bool EventLogRemote { get; init; }
 
-    /// <summary>The network tools (2026-10-15, the admin-tools plan): offered while <see cref="NetworkEnabled"/> (<c>Network tools</c>); <c>net_certs</c> cut by the caller unless <c>Network certificate stores</c> is on.</summary>
+    /// <summary>The network tools (2026-10-15, the admin-tools plan): offered while <see cref="NetworkEnabled"/> (<c>Network tools</c>); ping and trace cut by the caller where no pinger is.</summary>
     public IReadOnlyList<AIFunction>? Network { get; init; }
     public bool NetworkEnabled { get; init; }
 
@@ -334,7 +334,7 @@ internal sealed partial class ChatScreen
         // The git tools right after the file tools (2026-09-20): the sandbox's tools together, the setting GitLib tools a per-group offer.
         bool git = inputs.GitEnabled && gitTools is { Count: > 0 };
         tools = git ? [.. tools, .. gitTools!] : tools;
-        // The shell tools right after the git tools (2026-09-21): the setting Shell command policy is the group's switch; execute_code rides only with an interpreter to run.
+        // The shell tools right after the git tools (2026-09-21): the setting Shell policy is the group's switch; execute_code rides only with an interpreter to run.
         shellTools = shellTools is null ? null : ShellToolsFor(shellTools);
         bool shell = inputs.ShellEnabled && shellTools is { Count: > 0 };
         tools = shell ? [.. tools, .. shellTools!] : tools;
@@ -383,12 +383,12 @@ internal sealed partial class ChatScreen
         bool lockoutSearch = eventLog && eventLogTools!.Any(t => t is EventLogSearchTool) && inputs.EventLogRemote;
         tools = eventLog ? [.. tools, .. eventLogTools!] : tools;
         // The admin families after the event logs (2026-10-15, the admin-tools plan): network, services, tasks, the directory, each its switch;
-        // their sentences ride as one AdminRules value (the write sentences while a change tool is left, the certificate one with net_certs).
+        // their sentences ride as one AdminRules value (the write sentences while a change tool is left).
         var admin = AdminRules.None;
         if (inputs.NetworkEnabled && networkTools is { Count: > 0 })
         {
             tools = [.. tools, .. networkTools];
-            admin |= AdminRules.Network | (networkTools.Any(t => t is NetCertsTool) ? AdminRules.NetworkCerts : AdminRules.None)
+            admin |= AdminRules.Network
                 | (networkTools.Any(t => t is NetPingTool) ? AdminRules.NetworkEcho : AdminRules.None);
         }
 

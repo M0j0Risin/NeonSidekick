@@ -46,7 +46,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
   - the model's Docker changes, `print_file` under *Print action policy* `ask`, `neon_advisor` under *Advisor confirm*;
   - Home Assistant calls outside the safe services under *Home Assistant action policy* `ask`;
   - MCP tools that would ask, by their server's `"ask"` ([TOOLS.md](TOOLS.md#mcp-servers));
-  - `execute_code` scripts under *Shell command policy* `ask`;
+  - `execute_code` scripts under *Shell policy* `ask`;
   - `favorite_copy`, which asks every call;
   - `shopping_clear` with `all`, which `--allow` doesn't cover.
 - **No Browser window:** a web tool that meets a bot check reports it.
@@ -170,7 +170,7 @@ They need no server unless the row says so.
 - **An audit** starts a new session (`/code-audit` and `resume`) and prints each `present_audit` call as any tool's, and at its end the way on: `/code-audit fix <name>` (plan mode on the open findings) and `/code-audit open <name>`. `open`, `fix` and `resume` work as on the screen.
 - **`/plan ralph [<name>] [<passes>]`** runs a [Ralph loop](COMMANDS.md#ralph-loop); typing it is the consent. Each pass is sent without waiting, echoed as its short line, with `[notice]` lines for its checks, and the line after the loop starts a new session.
 - **A plan that may not suit a loop** gets a `[notice]`, and the loop goes on. One with no `- [ ]` steps under `## Steps` is refused with an `[error]`.
-- **A Ralph loop names its checks** in a `[notice]` before running any. Under *Shell command policy* `ask` a check runs only if it's on the allow list, as `run_command`'s would (on the PC, approving the plan is the yes); `NEONSIDEKICK_COMMAND_POLICY=yolo` runs it.
+- **A Ralph loop names its checks** in a `[notice]` before running any. Under *Shell policy* `ask` a check runs only if it's on the allow list, as `run_command`'s would (on the PC, approving the plan is the yes); `NEONSIDEKICK_COMMAND_POLICY=yolo` runs it.
 - **A Ralph loop starts with its `verify:` check pending** when it fails on the project first:
   - It prints the check's output, then tries the check after each step that changes files: from its first pass it checks every step, else it runs once at the end.
   - A check whose script isn't there yet is skipped.
@@ -229,7 +229,7 @@ Special servers for `--url`:
 
 ## Running "yolo": every shell command allowed
 
-The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (`off`, `ask` or `yolo`), then the profile's *Shell command policy*. Neither the flag nor the variable is saved.
+The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (`off`, `ask` or `yolo`), then the profile's *Shell policy*. Neither the flag nor the variable is saved.
 
 - `off` (the default): no shell tools.
 - `ask`: with no screen to ask on, only commands on the profile's *Shell allowed commands* run. Scripts are never saved there: one runs only with `--allow code` or `code:<language>`.
@@ -237,7 +237,7 @@ The run's shell policy comes from `--yolo`, then `NEONSIDEKICK_COMMAND_POLICY` (
 - **`yolo` does not turn off the shell police.** With *Shell police* on (the default), these are still refused and count toward exit code 3:
   - a path outside the working directory;
   - `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file, the app's home or a release package's install folder, moving or copying a folder onto `.agents`, and deleting or moving a folder holding the install or the home ([TOOLS.md](TOOLS.md));
-  - the *Shell police forbidden strings* (disk wipes, shutdown, `push --force`, `reset --hard`…; see [Shell guards](SETTINGS.md#shell-guards));
+  - the *Shell police forbidden* (disk wipes, shutdown, `push --force`, `reset --hard`…; see [Shell guards](SETTINGS.md#shell-guards));
   - reaching a database some other way while its tools are on.
 
 ```powershell

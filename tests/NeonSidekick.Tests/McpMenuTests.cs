@@ -417,7 +417,7 @@ public partial class McpMenuTests : IAsyncDisposable
 
         Assert.False(_settings.Current.McpServers);
         Assert.Equal(45, _settings.Current.McpConnectTimeoutSeconds);
-        AssertTabEnds("\n" + Titled(Strip) + "\n \n" + Heading("── Servers") + "\n▸ MCP servers enabled      on\n  MCP connect timeout (s)  30\n" + Heading("── Pictures") + "\n  MCP keep in sessions     off\n", 100);
+        AssertTabEnds("\n" + Titled(Strip) + "\n \n" + Heading("── Servers") + "\n▸ MCP servers enabled      on\n  MCP connect timeout (s)  30\n  \n" + Heading("── Pictures") + "\n  MCP keep in sessions     off\n", 100);
         Assert.Contains(McpText.Label + " › MCP servers", Output);
         Assert.Contains("no MCP server is started; the pane still lists the config", Output);
         Assert.Contains("  · MCP servers enabled: off\n", Output);

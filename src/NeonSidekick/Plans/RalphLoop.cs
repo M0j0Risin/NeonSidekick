@@ -103,7 +103,7 @@ public sealed record FinishReport(RalphOutcome Outcome, string Summary, IReadOnl
 /// plan, the working directory's root, the checks (<paramref name="FinalOnly"/>: the step check is pending, since 2026-11-24 — it failed before the
 /// loop, is tried after each step and adopted the first time it passes, <see cref="RalphLoop.Adopt"/>; never passing, it runs once at the end), the shell, the reviewer, the checkpoint, the cap setting, the passes a step may take, the check timeout, the token budget, and the pass
 /// number to count on from (<see cref="RalphLog.PassCount"/> + 1 on a resume). <paramref name="Unchecked"/> (2026-10-19, the second review: a start
-/// under <c>Shell command policy</c> off saved the plan's checks as none, so a resume after the policy came back ran none either) is this run's
+/// under <c>Shell policy</c> off saved the plan's checks as none, so a resume after the policy came back ran none either) is this run's
 /// "the steps go unchecked": no check runs, while <paramref name="Verify"/> and <paramref name="Final"/> keep the approved commands for the stored
 /// state and the log.
 /// </summary>

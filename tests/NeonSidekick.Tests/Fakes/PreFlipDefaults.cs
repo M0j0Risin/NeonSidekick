@@ -5,7 +5,7 @@ namespace NeonSidekick.Tests.Fakes;
 /// <summary>
 /// The settings whose defaults moved under scripts written before, put back as they were — for the fixtures whose scripts were
 /// written against the old defaults. The eight that went off by default on 2026-09-29 (the user's call: the file, web, Obsidian,
-/// SQL, ComfyUI and Home Assistant tools, <c>Shell command policy</c> <c>off</c> and <c>LLM server scan mode</c> <c>disabled</c>;
+/// SQL, ComfyUI and Home Assistant tools, <c>Shell policy</c> <c>off</c> and <c>LLM server scan mode</c> <c>disabled</c>;
 /// the scripts offer every tool group, <c>ask</c>, the <c>local</c> scan finding the stub on port 1234), then two on 2026-10-21
 /// (the user's calls): <c>Embedded servers enabled</c> off (the embedded scripts were written with it on) and <c>Plan gap max
 /// passes</c> 50 (the gap scripts' messages say "of 5" and run to that limit), and later that day <c>Welcome splash</c> <c>off</c>

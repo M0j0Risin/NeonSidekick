@@ -236,7 +236,7 @@ public static class Theme
     public static Style SelectedText => s_current[ThemeStyleSlot.SelectedText];
     /// <summary>A pasted block's placeholder on the input row (<c>[Pasted text #1 +49 lines]</c>): violet, so it reads as a thing and not as typed text.</summary>
     public static Style PasteLabel => s_current[ThemeStyleSlot.PasteLabel];
-    /// <summary>The ghost text on the empty input row (<c>Type a message or /help for more info</c>): a step dimmer than the hint row (the user's call, 2026-09-14), never the user's colour.</summary>
+    /// <summary>The ghost text on the empty input row (<c>Type a message, or /help · /settings · /tools · /usage</c>): a step dimmer than the hint row (the user's call, 2026-09-14), never the user's colour.</summary>
     public static Style Placeholder => s_current[ThemeStyleSlot.Placeholder];
 
     // ── The styled transcript (UI/Markdown, `Transcript markdown`) ──────────

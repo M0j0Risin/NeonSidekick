@@ -407,26 +407,30 @@ public class UsageContextPartsTests
         Assert.Equal(history.Tokens, parts.Sum(r => r.Tokens));
     }
 
+    /// <summary>
+    /// The turns add up to History, the largest marked, the summary's row dim; the opening pair joins the first row (2026-12-02, the user's call:
+    /// its "before the first turn" row went).
+    /// </summary>
     [Fact]
-    public void Turns_SumToHistory_TheLargestMarked_TheSummaryAndOpeningRowsDim()
+    public void Turns_SumToHistory_TheLargestMarked_TheSummaryRowDim_TheOpeningInTheFirst()
     {
         var summary = new ContextTurn(null, 200);
         var facts = HistoryFacts(turnsOpen: true, turns: [summary, new ContextTurn(First, 1_800), new ContextTurn(Second, 900)], opening: true);
         var history = UsageText.ContextRows(facts).Single(r => r.Kind == ContextRowKind.History);
         var turns = UnderHistory(facts).Where(r => r.Kind == ContextRowKind.HistoryTurn).ToList();
-        Assert.Equal(UsageText.OpeningTurnLabel, turns[0].Label);
-        Assert.Equal(UsageText.SummaryTurnLabel, turns[1].Label);
-        Assert.True(turns[0].Off && turns[1].Off);
+        Assert.Equal(3, turns.Count);
+        Assert.Equal(UsageText.SummaryTurnLabel, turns[0].Label);
+        Assert.True(turns[0].Off);
         Assert.Null(turns[0].RewindBack);
-        Assert.Null(turns[1].RewindBack);
-        Assert.StartsWith("#1 ", turns[2].Label, StringComparison.Ordinal);
-        Assert.Equal(2, turns[2].RewindBack);   // turn 1 of 2: two back
-        Assert.Equal(1, turns[3].RewindBack);
-        Assert.EndsWith(UsageText.LargestNote, turns[2].Note, StringComparison.Ordinal);
-        Assert.DoesNotContain(UsageText.LargestNote, turns[3].Note, StringComparison.Ordinal);
+        Assert.True(turns[0].Tokens > 200);   // the opening joined it
+        Assert.StartsWith("#1 ", turns[1].Label, StringComparison.Ordinal);
+        Assert.Equal(2, turns[1].RewindBack);   // turn 1 of 2: two back
+        Assert.Equal(1, turns[2].RewindBack);
+        Assert.EndsWith(UsageText.LargestNote, turns[1].Note, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.LargestNote, turns[2].Note, StringComparison.Ordinal);
         Assert.Equal(history.Tokens, turns.Sum(r => r.Tokens));
-        Assert.Equal(UsageText.KeyRewind, UsageText.StopKeysFor(turns[2], false, anyOpen: false));
-        Assert.Equal("", UsageText.StopKeysFor(turns[1], false, anyOpen: false));
+        Assert.Equal(UsageText.KeyRewind, UsageText.StopKeysFor(turns[1], false, anyOpen: false));
+        Assert.Equal("", UsageText.StopKeysFor(turns[0], false, anyOpen: false));
     }
 
     [Fact]

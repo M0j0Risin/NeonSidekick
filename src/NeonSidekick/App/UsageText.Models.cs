@@ -124,8 +124,7 @@ public static partial class UsageText
     /// <summary>Added to <see cref="ModelsEmpty"/> while Session logging is off.</summary>
     public const string ModelsLoggingOff = "Session logging is off, so new turns aren't saved.";
 
-    /// <summary>The note under the table for a model with fewer than <see cref="ModelsFewTurns"/> turns, which shows dim.</summary>
-    public static string ModelsFewNote => "Dim rows: fewer than " + ModelsFewTurns.ToString(CultureInfo.InvariantCulture) + " turns, too few to judge by.";
+
 
     /// <summary>The note under the table once a turn from before the per-turn model counted under its session's model.</summary>
     public const string ModelsUntaggedNote = "Turns saved without a model count under their session's model.";   // no version named (2026-11-22, #140, #71)
@@ -213,12 +212,8 @@ public static partial class UsageText
             rows.Add((Row(shown, Figures(stat), widths, modelWidth), stat.Turns < ModelsFewTurns, marked ? shown : null));
         }
 
+        // A model with fewer than ModelsFewTurns turns still shows dim; the note saying so went 2026-12-02 (the user's call).
         int notes = rows.Count;
-        if (stats.Any(s => s.Turns < ModelsFewTurns))
-        {
-            Wrapped(ModelsFewNote);
-        }
-
         if (stats.Any(s => s.Untagged > 0))
         {
             Wrapped(ModelsUntaggedNote);

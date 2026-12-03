@@ -550,14 +550,13 @@ The tools most profiles use, and the pane's own options.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Shell command policy | How the model may run shell commands: `off` (no shell tools), `ask` (anything not on the allowed list asks first) or `yolo` (runs unasked; the shell police still checks). See [Shell guards](#shell-guards). | `off` |
+| Shell policy | How the model may run shell commands: `off` (no shell tools), `ask` (anything not on the allowed list asks first) or `yolo` (runs unasked; the shell police still checks). See [Shell guards](#shell-guards). | `off` |
 | Shell allowed commands | Command prefixes allowed for good (`git status`, `dotnet build`); *Allow … always* or the list's add row adds one, never a script. Entries that aren't commands are dropped as the profile loads; the list also shows this session's allows ([Pane keys](INTERFACE.md#pane-keys)). | empty |
-| Shell police | Refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). Turning it off asks first, and stops the forbidden strings, the watch and database rules too. | on |
-| Shell police forbidden strings | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
-| Shell police watch | Windows only ([Mac](MAC.md#shell-isolation)). Also reads the programs a command starts and stops it when one breaks the police's rules; a tripwire that may miss. Needs *Shell police*. | off |
+| Shell police | `on` refuses a command, script or process input naming a path outside the working directory or a [trusted file](TOOLS.md#shell). `strict` (Windows only, [Mac](MAC.md#shell-isolation)) also watches the programs a command starts and stops it when one breaks the rules; a tripwire that may miss. `off` asks first, and stops the forbidden strings and database rules too. | `on` |
+| Shell police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Shell isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | off |
 | Shell isolation network | What an isolated command may reach: `none`, `internet`, `lan` or `both`. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
-| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. | none |
+| Shell isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, or `b` to browse. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. | none |
 | Shell prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Shell default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
 | Shell default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
@@ -587,7 +586,7 @@ The tools most profiles use, and the pane's own options.
 * **The working folder:** `cmd` runs a program there only by its path (`.\build.bat`), as PowerShell does, never by its bare name.
 * **Every command in the line** must be allowed: each part of a pipe or `&&` chain, and each command a substitution runs. A substitution the app can't read always asks.
 * **Path police:** refuses an absolute path (`C:\…`, a UNC share, `/etc/hosts`), a `..` that climbs out, `~` or a folder variable (`%USERPROFILE%`, `$HOME`, `!TEMP!`), named or read by call (`os.environ['TEMP']`, `Env:TEMP`), in switches and URLs too. The transcript shows 👮.
-* **What the police sees:** only the text written, not what runs, so a computed path gets past it. With *Shell police watch* on (Windows only), the programs a command starts are read too, as a tripwire that may miss. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
+* **What the police sees:** only the text written, not what runs, so a computed path gets past it. With *Shell police* at `strict` (Windows only), the programs a command starts are read too, as a tripwire that may miss. `--no-police` and `NEONSIDEKICK_SHELL_POLICE` override it; `--yolo` doesn't.
 * **Forbidden strings:** while the police is on, a line holding a listed string is refused, even under `yolo` and even when it only searches for it. Case is ignored and runs of spaces count as one (`rm -rf` catches `RM   -RF`). A tripwire, not a sandbox.
   * **The starter list:** actions that do harm anywhere, such as `reset --hard`, `push --force`, `| iex` and `.ssh/id_`; on Windows also `Format-Volume` and `diskpart`, on a Mac `diskutil erase` and `dump-keychain`.
   * **Stricter entries you can add:** `rm -rf`, `Remove-Item -Recurse -Force`, `git clean`, `taskkill /f`, upload sites (`pastebin.com`, `ngrok`), and on a Mac `osascript` or `.zshrc`.
@@ -604,7 +603,7 @@ The tools most profiles use, and the pane's own options.
 
 * **What it covers:** `run_command` and its background runs, `execute_code`, `/cmd` and the Ralph loop's checks, whatever the server. MCP servers and the `/claude` command aren't isolated.
 * **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Shell isolation read folders*; no local servers, no Docker. The model is told, and each result says `isolated`.
-* **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell command policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
+* **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
 * **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).
@@ -792,13 +791,12 @@ See [Network](TOOLS.md#network).
 
 | Setting | What it does | Default |
 |---|---|---|
-| Network tools | Offers `net_dns`, `net_ping`, `net_trace`, `net_port`, `net_tls` and `net_http` (and `net_certs` with *Network certificate stores*), one host a call, held to the reach, host lists and turn budget. `/net` works either way. | off |
+| Network tools | Offers `net_dns`, `net_ping`, `net_trace`, `net_port`, `net_tls` and `net_http`, one host a call, held to the reach, host lists and turn budget. `/net` works either way. | off |
 | Network tools reach | What a host may resolve to: `same-as-web` follows *Web browser network mode*; `internet`, `lan` or `both` for these tools alone. | `same-as-web` |
 | Network tools max hosts per turn | Distinct hosts (by address) the model's calls may reach in one turn, advisors' included (1–64). A Ralph run, `/loop` or camera watch gets this many for the whole run. | 8 |
 | Network tools max ports per turn | Distinct ports `net_port`, `net_tls` and `net_http` may try in one turn (1–256); one budget for a whole automation run. | 32 |
 | Network tools allowed hosts | If set, the only hosts reached: names, `*.corp.example` wildcards or address blocks (`10.20.0.0/16`). A bad entry is refused as you type. | empty (anything the reach admits) |
 | Network tools denied hosts | Hosts never reached, in the same forms (a name by its addresses too); wins over the allowed list. | empty |
-| Network certificate stores | Also offers `net_certs`, which lists one certificate store on the app's computer (nothing exported). On a Mac `my` is your login keychain, `root` the system's trust. | off |
 
 #### EventLog
 

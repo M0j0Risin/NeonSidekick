@@ -212,7 +212,7 @@ public partial class ToolsMenuTests
         Assert.Equal(["SQL", "MySQL", "PostgreSQL", "Oracle", "SQLite", "DuckDB"], page.Tabs![database].SubTabs!.Select(t => t.Title));
         Assert.Equal(OperatingSystem.IsWindows() ? ["Camera", "Screen", "Monitors", "Print"] : ["Camera", "Screen", "Print"], page.Tabs[media].SubTabs!.Select(t => t.Title));   // Monitors later on 2026-10-23;   // the user's order since 2026-10-16; ComfyUI and YouTube on Integrations since 2026-10-10
         Assert.Equal(3, page.Sub);
-        Assert.Equal(TabFields(ToolsText.OracleTabTitle).Count + SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OracleTabTitle)].Count, page.Rows.Count);   // its headings too (2026-10-10)
+        Assert.Equal(TabFields(ToolsText.OracleTabTitle).Count + (2 * SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OracleTabTitle)].Count) - 1, page.Rows.Count);   // its headings too (2026-10-10), and a gap before each but the first (2026-12-02)
         Assert.Null(page.Tabs[database].Shown.Footer!(0));   // the first heading says nothing
         Assert.Equal(SettingsMenu.FieldFooter(SettingsField.OracleTools).Text, page.Tabs[database].Shown.Footer!(1)!.Text);
         Assert.Null(page.Tabs[database].Shown.Footer!(page.Rows.Count));

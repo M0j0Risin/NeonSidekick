@@ -185,7 +185,7 @@ public static class SkillInstallText
     {
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(source);
-        return $"{Clean(candidate.Name)} from {Clean(source.Label)}: {Count(candidate.Files.Count)} {(candidate.Files.Count == 1 ? "file" : "files")}, {FileText.Size(candidate.Bytes)}. Nothing runs on install; its scripts run only through run_command, under your Shell command policy.";
+        return $"{Clean(candidate.Name)} from {Clean(source.Label)}: {Count(candidate.Files.Count)} {(candidate.Files.Count == 1 ? "file" : "files")}, {FileText.Size(candidate.Bytes)}. Nothing runs on install; its scripts run only through run_command, under your Shell policy.";
     }
 
     /// <summary>The typed-answer path's question, where no pane opens.</summary>
@@ -290,7 +290,7 @@ public static class SkillInstallText
         if (scripts.Count > 0)
         {
             sb.Append("- Contains scripts: ").Append(Clean(string.Join(", ", scripts.Take(10)))).Append(scripts.Count > 10 ? ", …" : "")
-                .Append(" — they run only through run_command, under your Shell command policy\n");
+                .Append(" — they run only through run_command, under your Shell policy\n");
         }
 
         if (candidate.Body.Length > 0)

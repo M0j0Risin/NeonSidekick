@@ -142,13 +142,6 @@ public static partial class SmokeChecks
         }
     }
 
-    /// <summary><c>net:certstore</c>: the user's My store opened read-only and listed.</summary>
-    public static SmokeCheck ProbeCertStore()
-    {
-        var listing = CertificateStores.Read("My", StoreLocation.CurrentUser);
-        return new SmokeCheck("net:certstore", listing.Error is null, listing.Error ?? listing.Certificates.Count.ToString(CultureInfo.InvariantCulture) + " certificates in the user's My store");
-    }
-
     /// <summary><c>services:scm</c>: the services enumerated, EventLog's configuration and status read, and a missing service's 1060 worded.</summary>
     [SupportedOSPlatform("windows")]
     public static SmokeCheck ProbeServices()

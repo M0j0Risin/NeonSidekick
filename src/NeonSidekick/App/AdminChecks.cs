@@ -38,8 +38,6 @@ internal static partial class AdminChecks
         string url = new UriBuilder(Uri.UriSchemeHttps, host).Uri.AbsoluteUri;
         var http = await NetworkChecks.HttpAsync(access, null, url, head: true, follow: false, browser: false, cancellationToken).ConfigureAwait(false);
         checks.Add(new SmokeCheck("net:http", HttpStatusLine().IsMatch(First(http.Text)), First(http.Text)));
-        var store = CertificateStores.Read("My", System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser);
-        checks.Add(new SmokeCheck("net:certstore", store.Error is null, store.Error ?? $"{store.Certificates.Count.ToString(CultureInfo.InvariantCulture)} certificates in the user's My store"));
         return Report(console, "NETWORK", checks);
     }
 

@@ -1015,9 +1015,12 @@ public static partial class UsageText
 
             var each = turns.Select(t => S(t.Tokens)).ToList();
             long opening = total - each.Sum();
-            if (!facts.HistoryOpening && each.Count > 0)
+            if (each.Count > 0)
             {
-                each[^1] = Math.Max(0, each[^1] + opening);   // no messages before the first turn: the last turn takes the rounding
+                // The opening pair (the clock, the working folder, the memories seeded before the first message) is the first turn's own, so it joins
+                // that row (2026-12-02, the user's call: its "before the first turn" row went); with none, the last turn takes the rounding.
+                int into = facts.HistoryOpening ? 0 : each.Count - 1;
+                each[into] = Math.Max(0, each[into] + opening);
                 opening = 0;
             }
 
@@ -1029,17 +1032,6 @@ public static partial class UsageText
                 {
                     largest = Math.Max(largest, each[i]);
                 }
-            }
-
-            if (facts.HistoryOpening)
-            {
-                long shown = Math.Max(0, opening);
-                rows.Add(new(OpeningTurnLabel, Approx(shown), "", ContextPiece.History, Sub: true, Tokens: shown, Off: true)
-                {
-                    Kind = ContextRowKind.HistoryTurn,
-                    Depth = 2,
-                    Parent = TurnsLabel,
-                });
             }
 
             bool marked = false;
@@ -1197,8 +1189,6 @@ public static partial class UsageText
     public const string LargestNote = "largest";
 
     public const string SummaryTurnLabel = "summary of earlier turns";
-
-    public const string OpeningTurnLabel = "before the first turn";
 
     public const string ByToolAfterReplyNote = "by tool after the reply";
 

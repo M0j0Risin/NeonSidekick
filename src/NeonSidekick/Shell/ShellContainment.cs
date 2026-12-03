@@ -113,7 +113,7 @@ public sealed record ShellIsolationWant(
 public sealed record ShellContainment
 {
     /// <summary>
-    /// Whether isolation's reconcile holds (2026-12-01, the user's pick): <i>Shell command policy</i> off, so no shell command can run; the grants
+    /// Whether isolation's reconcile holds (2026-12-01, the user's pick): <i>Shell policy</i> off, so no shell command can run; the grants
     /// are neither added ahead nor taken out (<see cref="ShellContainer.Loaded"/>), and 🫧 hides.
     /// </summary>
     public static bool Holds(AppSettingsData effective) => CommandPolicy.Resolve(effective) == CommandPolicyMode.Off;

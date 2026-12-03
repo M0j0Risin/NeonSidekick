@@ -75,14 +75,6 @@ public sealed class AdminWindowsTests
     }
 
     [WindowsFact]
-    public void Certificates_TheUsersStoreReads()
-    {
-        var listing = CertificateStores.Read(CertificateStores.StoreName("root")!, StoreLocation.CurrentUser);
-        Assert.Null(listing.Error);
-        Assert.NotEmpty(listing.Certificates);
-    }
-
-    [WindowsFact]
     public void DomainJoin_AnswersWithoutThrowing()
     {
         string? joined = DomainJoin.Current;

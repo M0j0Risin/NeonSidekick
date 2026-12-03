@@ -835,7 +835,7 @@ public sealed class ShellTests
         settings.ShellCommandPolicy = "off";
         var verdict = await gate.JudgeAsync(Request(), CancellationToken.None);
         Assert.False(verdict.Allowed);
-        Assert.Equal("Error: Shell command policy is off: no command runs", verdict.Error);
+        Assert.Equal("Error: Shell policy is off: no command runs", verdict.Error);
         Assert.Equal(0, asked);
     }
 
@@ -875,7 +875,7 @@ public sealed class ShellTests
         answers.Enqueue(null);   // never asked (no watcher)
         var unasked = await gate.JudgeAsync(Request("rm -rf x"), CancellationToken.None);
         Assert.False(unasked.Allowed);
-        Assert.Equal("Error: the command was not run: there was no screen to ask the user on (Shell command policy is ask; --yolo, NEONSIDEKICK_COMMAND_POLICY=yolo or the profile's Shell allowed commands would let it run). Allowed prefixes: dotnet build, git push. Do not retry it or work around the refusal; tell the user what could not run", unasked.Error);
+        Assert.Equal("Error: the command was not run: there was no screen to ask the user on (Shell policy is ask; --yolo, NEONSIDEKICK_COMMAND_POLICY=yolo or the profile's Shell allowed commands would let it run). Allowed prefixes: dotnet build, git push. Do not retry it or work around the refusal; tell the user what could not run", unasked.Error);
 
         // The record (2026-09-26): the denial and the never-asked, not the approvals.
         Assert.Equal(["git push origin", "rm -rf x"], gate.Refusals);

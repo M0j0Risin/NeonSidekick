@@ -340,51 +340,6 @@ public static class NetworkRender
     /// <summary>A time as the lines write it, through the one formatter (2026-11-17, #157): a sub-millisecond time reads "&lt;1 ms" everywhere.</summary>
     private static string Ms(TimeSpan elapsed) => Ms(Math.Max(0, elapsed.TotalMilliseconds));
 
-    // ── Certificate stores ──────────────────────────────────────────────────
-
-    /// <summary>A store's certificates after the filter, soonest to end first, up to <paramref name="limit"/>.</summary>
-    public static string Certificates(CertificateListing listing, IReadOnlyList<CertificateView> shown, int limit, string? filter, int? expiring, DateTimeOffset now, TimeZoneInfo zone)
-    {
-        ArgumentNullException.ThrowIfNull(listing);
-        ArgumentNullException.ThrowIfNull(shown);
-        if (listing.Error is { } error)
-        {
-            return error;
-        }
-
-        var narrowed = new List<string>(2);
-        if (!string.IsNullOrWhiteSpace(filter))
-        {
-            narrowed.Add("filter \"" + filter.Trim() + "\"");
-        }
-
-        if (expiring is { } days)
-        {
-            narrowed.Add("ending within " + Count(days, "day"));
-        }
-
-        int listed = Math.Min(limit, shown.Count);
-        var answer = new Answer($"Certificates in the {listing.Location} {listing.Store} store: {listed.ToString(CultureInfo.InvariantCulture)} of {listing.Certificates.Count.ToString(CultureInfo.InvariantCulture)} shown"
-            + (narrowed.Count > 0 ? " (" + string.Join(", ", narrowed) + ")" : ""));
-        foreach (var certificate in shown.Take(limit))
-        {
-            answer.Line($"  {answer.Fence(certificate.Subject)} issued by {answer.Fence(certificate.Issuer)}; ends {EventLogText.Time(certificate.NotAfter, zone)} ({DaysLeft(certificate, now)}); private key: {(certificate.HasPrivateKey ? "yes" : "no")}; sha256 {certificate.Sha256}");
-        }
-
-        // The count of the lines that fit (S9).
-        answer.Retitle($"Certificates in the {listing.Location} {listing.Store} store: {(listed - answer.Left).ToString(CultureInfo.InvariantCulture)} of {listing.Certificates.Count.ToString(CultureInfo.InvariantCulture)} shown"
-            + (narrowed.Count > 0 ? " (" + string.Join(", ", narrowed) + ")" : ""));
-
-        answer.Extra(Math.Max(0, shown.Count - limit));
-        if (listing.Unreadable > 0)
-        {
-            answer.Line(NetworkText.CertificatesUnreadable(listing.Unreadable));
-        }
-
-        answer.LeftOut("certificates", "pass filter or expiring_within_days, or raise limit");
-        return answer.ToString();
-    }
-
     /// <summary><c>17 days left</c>, <c>ends today</c>, <c>expired 3 days ago</c>.</summary>
     public static string DaysLeft(CertificateView certificate, DateTimeOffset now)
     {

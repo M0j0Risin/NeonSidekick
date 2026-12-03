@@ -197,7 +197,7 @@ public static class ToolbarItems
         Memory => "Memory",
         Queue => "Queue",
         Ask => "Ask",
-        CmdList => "Shell command policy",   // "Shell allowed commands" until 2026-12-01: the slot is the policy's, 🚫/🔒/🚀
+        CmdList => "Shell policy",   // "Shell allowed commands" until 2026-12-01: the slot is the policy's, 🚫/🔒/🚀
         Police => "Shell police",
         Files => "Files",
         Image => "Image",

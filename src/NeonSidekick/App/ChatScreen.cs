@@ -124,7 +124,7 @@ public enum ProfileSection
     /// </summary>
     SavedPrompts,
 
-    /// <summary><c>policestrings [overwrite]</c> (2026-10-09, the user's ask): <c>Shell police forbidden strings</c>, added or replaced.</summary>
+    /// <summary><c>policestrings [overwrite]</c> (2026-10-09, the user's ask): <c>Shell police forbidden</c>, added or replaced.</summary>
     PoliceStrings,
 
     /// <summary>
@@ -470,7 +470,7 @@ internal sealed partial class ChatScreen
     public const string ThinkingLabel = "thinking";
 
     /// <summary>The ghost text on the empty idle input row (<see cref="ScreenPane.Placeholder"/>): dim, gone with the first key, never under the spinner. Pinned.</summary>
-    public const string InputPlaceholder = "Type a message or /help for more info";
+    public const string InputPlaceholder = "Type a message, or /help · /settings · /tools · /usage";   // "Type a message or /help for more info" until 2026-12-02 (the user's pick: the panes people look for)
 
     public const string ConnectingLabel = ConnectText.Connecting;
     public const string ServerSearchLabel = "looking for LLM servers";
@@ -1798,7 +1798,7 @@ internal sealed partial class ChatScreen
             // The toolbar under the hint row (2026-09-21): the pane glyphs, the working directory in
             // force (the resolved path, what /cwd prints and the banner shows) and the folder; read
             // per draw and on the tick, so a /cwd change or a changed Show toolbar shows at once —
-            // and the lock (later still that day) follows Shell command policy the same way; TryParse,
+            // and the lock (later still that day) follows Shell policy the same way; TryParse,
             // not Resolve: the draw must not warn on a hand-edited word, the turn does. The disk and
             // the officer (2026-09-22) follow Memory and Shell police the same way.
             Toolbar = ToolbarParts,
@@ -1821,7 +1821,7 @@ internal sealed partial class ChatScreen
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
             StripToggle = () => EffectiveView().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
             PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️
-            // 2026-11-30: 🫧 after 🕶️; hidden while Shell command policy is off (2026-12-01, the user's pick: no shell command runs, as 👮 goes dark)
+            // 2026-11-30: 🫧 after 🕶️; hidden while Shell policy is off (2026-12-01, the user's pick: no shell command runs, as 👮 goes dark)
             IsolationMark = () => EffectiveView() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e) && !Shell.ShellContainment.Holds(e),
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => EffectiveView().EmojiPicker,
@@ -2106,7 +2106,7 @@ internal sealed partial class ChatScreen
     /// system prompt later on 2026-09-21), which <see cref="UI.TextCells"/>
     /// counts as the terminal draws it and the pane's strip walk keeps with its glyph.
     /// <c>Show toolbar</c> in the settings hides the row. Pinned.
-    /// After the six a seventh comes and goes with <c>Shell command policy</c> (later still on
+    /// After the six a seventh comes and goes with <c>Shell policy</c> (later still on
     /// 2026-09-21, the user's ask): the closed lock under <c>ask</c>, the open one under <c>yolo</c>,
     /// nothing under <c>off</c> — the row reads the policy at each draw (<see cref="ToolbarStripFor"/>),
     /// so a change on the Tools pane swaps the lock as the pane closes. Either lock's double-click is
@@ -2152,12 +2152,12 @@ internal sealed partial class ChatScreen
     public const string CmdAskToolGlyph = "🔒";
 
     /// <summary>
-    /// The policy slot under <c>Shell command policy</c> <c>off</c> (2026-12-01, the user's pick: the allowed list's old 🚫 off button's glyph in
+    /// The policy slot under <c>Shell policy</c> <c>off</c> (2026-12-01, the user's pick: the allowed list's old 🚫 off button's glyph in
     /// place of the dark lock, drawn bright, so the slot tells off, ask and yolo apart). Pinned.
     /// </summary>
     public const string CmdOffToolGlyph = "🚫";
 
-    /// <summary>The lock item under <c>Shell command policy</c> <c>yolo</c>: a rocket (🔓 until 2026-11-23, the user's ask: yolo's one emoji everywhere). Pinned.</summary>
+    /// <summary>The lock item under <c>Shell policy</c> <c>yolo</c>: a rocket (🔓 until 2026-11-23, the user's ask: yolo's one emoji everywhere). Pinned.</summary>
     public const string CmdYoloToolGlyph = "🚀";
     public const string PoliceToolGlyph = "👮";
 
@@ -2553,13 +2553,9 @@ internal sealed partial class ChatScreen
     private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch = false) => id switch
     {
         ToolbarItems.Path or ToolbarItems.Model => null,
-        ToolbarItems.CmdList => policy switch
-        {
-            Shell.CommandPolicyMode.Yolo => CmdYoloToolGlyph,
-            Shell.CommandPolicyMode.Off => CmdOffToolGlyph,
-            _ => CmdAskToolGlyph,
-        },
-        ToolbarItems.Police => !police ? NinjaToolGlyph : watch ? WatchToolGlyph : PoliceToolGlyph,
+        // One mapping with the Shell tab's rows and pickers (2026-12-02, SettingsMenu.ValueGlyph).
+        ToolbarItems.CmdList => SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)),
+        ToolbarItems.Police => SettingsMenu.ValueGlyph(SettingsField.ShellPolice, !police ? Shell.ShellText.PoliceOff : watch ? Shell.ShellText.PoliceStrict : Shell.ShellText.PoliceOn),
         _ => ToolbarItems.Glyph(id),
     };
 
@@ -3635,7 +3631,8 @@ internal sealed partial class ChatScreen
                 StopKey = (stop, key) => UsageBenchStopKeyAsync(stop, key, reply),
                 InitialStop = UsageBenchInitialStop,
                 StopKeys = UsageBenchStopKeys,
-                Button = UsageBenchDeleteAllButton(reply),
+                Buttons = [UsageBenchRunButton(reply), UsageBenchDeleteAllButton(reply)],   // ▶ run since 2026-12-02 (the user's ask)
+                HintPart = UsageText.BenchRunKeys,   // with no stop in view
             },
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
             // keep their indices (Prompt 2 …), so every caller's index stays.
@@ -7323,7 +7320,7 @@ internal sealed partial class ChatScreen
     private bool CodeAvailable() => _shellTools.OfType<ExecuteCodeTool>().FirstOrDefault() is not { AvailableLanguages.Count: 0 };
 
     /// <summary>
-    /// Whether the shell group is offered (2026-09-21): the setting <c>Shell command policy</c> is not <c>off</c>, and (2026-11-30, the shell
+    /// Whether the shell group is offered (2026-09-21): the setting <c>Shell policy</c> is not <c>off</c>, and (2026-11-30, the shell
     /// sandboxing plan's fourth gap review) <c>Shell isolation</c>, when on, has a backend here: tools that refuse every call are withheld instead.
     /// </summary>
     public static bool ShellOffered(AppSettingsData effective) => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off && Shell.ShellContainment.Available(effective);
@@ -8560,7 +8557,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The shell tools (2026-09-21): <c>run_command</c>, <c>process</c> and <c>execute_code</c>, offered on every turn
-    /// while the setting <c>Shell command policy</c> is not <c>off</c> (headless too, where the gate has no asker and
+    /// while the setting <c>Shell policy</c> is not <c>off</c> (headless too, where the gate has no asker and
     /// the allow list alone decides); <c>execute_code</c> only while a language it may run is installed
     /// (<see cref="ShellToolsFor"/>). Each reads the settings in force at the call.
     /// </summary>
@@ -12989,7 +12986,7 @@ internal sealed partial class ChatScreen
         ("monitors", ProfileSection.Monitors, "the monitor input names, hidden inputs, PC inputs and setups, added (or replaced with overwrite)"),
         ("skills", ProfileSection.Skills, "the profile's skills, copied (one the target has is skipped)"),
         ("commands", ProfileSection.CustomCommands, "the profile's custom commands, copied (same-named files replaced with overwrite)"),   // 2026-10-30
-        ("policestrings", ProfileSection.PoliceStrings, "Shell police forbidden strings, added (or replaced with overwrite)"),
+        ("policestrings", ProfileSection.PoliceStrings, "Shell police forbidden, added (or replaced with overwrite)"),
         ("persona", ProfileSection.Persona, "persona.md, the persona (overwrite replaces the target's)"),
         ("operata", ProfileSection.Operata, "operata.md, the operating rules (overwrite replaces the target's)"),
         ("vocalia", ProfileSection.Vocalia, "vocalia.md, the voice directive (overwrite replaces the target's)"),

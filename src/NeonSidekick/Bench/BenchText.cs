@@ -587,6 +587,9 @@ public static partial class BenchText
     /// <summary>A delete from the Bench tab while <c>/bench</c> runs (it appends to the same file). Pinned.</summary>
     public const string NotWhileRunning = "Not while a bench run is going.";
 
+    /// <summary>The line the Bench tab's run picker runs as typed (2026-12-02): <c>/bench &lt;word&gt;</c>. Pure.</summary>
+    public static string RunCommand(string word) => "/bench " + word;
+
     /// <summary><c>/bench forget</c>'s argument note beside the word.</summary>
     public const string ForgetNote = "delete saved runs";
 

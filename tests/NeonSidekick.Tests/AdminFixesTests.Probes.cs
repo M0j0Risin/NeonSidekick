@@ -127,15 +127,6 @@ public sealed partial class AdminFixesTests
             NetworkRender.Trace("h", IPAddress.Loopback, 30, [new TraceHop(1, null, null, null, false, false)]));
     }
 
-    /// <summary>H10: a SHA-1 thumbprint finds a certificate.</summary>
-    [Fact]
-    public void H10_ASha1Thumbprint_Finds()
-    {
-        var now = DateTimeOffset.UnixEpoch;
-        var view = new CertificateView("CN=x", "CN=y", [], now, now.AddDays(1), "AAAA", "1", Sha1: "0123ABCD");
-        Assert.Single(CertificateStores.Narrow([view], "0123abcd", null, now));
-    }
-
     /// <summary>P14, C14: a quoted datagram must be ICMP, and a reply must carry our payload.</summary>
     [Fact]
     public void P14_C14_TheIcmpChecks()

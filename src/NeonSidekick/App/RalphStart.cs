@@ -20,7 +20,7 @@ internal interface IRalphStartHost
 
     Task TailAsync(string tail);
 
-    /// <summary>Why <paramref name="command"/> may not run now (the police, a shell not installed, headless's allow list); <paramref name="off"/> for <c>Shell command policy</c> off.</summary>
+    /// <summary>Why <paramref name="command"/> may not run now (the police, a shell not installed, headless's allow list); <paramref name="off"/> for <c>Shell policy</c> off.</summary>
     string? Refusal(string command, ShellKind shell, out bool off);
 
     /// <summary>The first script <paramref name="command"/> runs that isn't there yet (<see cref="RalphVerifier.MissingScript"/>); null when none.</summary>

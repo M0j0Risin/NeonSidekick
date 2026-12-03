@@ -91,13 +91,13 @@ public sealed class ForbiddenStringsTests
     [Fact]
     public void TheRow_NameAndValue()
     {
-        Assert.Equal("Shell police forbidden strings", SettingsMenu.FieldName(SettingsField.ShellPoliceForbiddenStrings));
+        Assert.Equal("Shell police forbidden", SettingsMenu.FieldName(SettingsField.ShellPoliceForbiddenStrings));
         Assert.Equal("none", SettingsMenu.Strings(0));
         Assert.Equal("1 string", SettingsMenu.Strings(1));
         Assert.Equal("3 strings", SettingsMenu.Strings(3));
         Assert.Equal("2 strings", SettingsMenu.FieldValue(SettingsField.ShellPoliceForbiddenStrings, new AppSettingsData { ShellPoliceForbiddenStrings = ["a", "b", "A"] }, ""));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShellPoliceForbiddenStrings));
-        Assert.Equal(["Shell police forbidden strings", "  Format", "  rm -rf"], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = ["rm -rf", "Format"] }));
+        Assert.Equal(["Shell police forbidden", "  Format", "  rm -rf"], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = ["rm -rf", "Format"] }));
     }
 
     [Fact]

@@ -56,7 +56,6 @@ internal sealed partial class SettingsMenu
             SettingsField.NetworkMaxPortsPerTurn => data.NetworkMaxPortsPerTurn.ToString(CultureInfo.InvariantCulture),
             SettingsField.NetworkAllowedHosts => HostListValue(data.NetworkAllowedHosts) + (data.NetworkAllowedHosts.Count == 0 ? " (anything the reach admits)" : ""),
             SettingsField.NetworkDeniedHosts => HostListValue(data.NetworkDeniedHosts),
-            SettingsField.NetworkCertificateStores => OnOff(data.NetworkCertificateStores),
             SettingsField.ServiceTools => OnOff(data.ServiceTools),
             SettingsField.ServiceWrites => OnOff(data.ServiceWrites),
             SettingsField.ServiceComputersOffered => ComputersOfferedValue(data.ServiceComputersOffered, ServiceConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,

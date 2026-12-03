@@ -16,7 +16,6 @@ public static partial class HelpMac
         [SettingsField.ShellDefault] = "The shell run_command uses when the call names none: zsh, bash or powershell (pwsh, when installed).",
         [SettingsField.FileDeletesToRecycleBin] = "Sends what the app deletes to the Trash, where it can be restored, except on network or FAT volumes. Off, they delete directly. A shell command's own deletes never follow it.",
         [SettingsField.DockerEnginePipe] = "The Docker engine's socket, such as /var/run/docker.sock. Empty finds it the way the docker command does.",
-        [SettingsField.NetworkCertificateStores] = "Also offers net_certs, which lists your login keychain or the system's trusted roots (subjects, issuers, end dates). Nothing is exported.",
         [SettingsField.EventLogTools] = "Gives the model read-only tools over this Mac's own logs (the unified log, crash reports, install.log) and .logarchive folders in the working directory.",
         [SettingsField.EventLogComputersOffered] = "What the event log tools may read: local, this Mac's own logs. Enter opens the list; Edit on local picks its logs and detail. Hide it and they read only .logarchive folders.",
         [SettingsField.DirectoryDomainsOffered] = "The domains the directory tools may read: both ad.json files. Enter edits, tests or deletes one. Until you offer one, none is read.",

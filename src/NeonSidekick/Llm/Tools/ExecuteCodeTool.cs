@@ -200,7 +200,7 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         var request = new CommandRequest(name, code, [ShellText.ScriptPrefix(name)], IsScript: true);
-        // The forbidden strings first (Shell police forbidden strings, 2026-10-03), anywhere in the script, under the police's own switch.
+        // The forbidden strings first (Shell police forbidden, 2026-10-03), anywhere in the script, under the police's own switch.
         if (effective.ShellPolice && ForbiddenStrings.Find(code, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ForbiddenLogLine(request, forbidden));

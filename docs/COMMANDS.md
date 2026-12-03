@@ -118,7 +118,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
-| `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell allowed commands* or *Shell police forbidden strings*. |
+| `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell allowed commands* or *Shell police forbidden*. |
 | `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Keep message history* off), the memories or your prompts. |
 | `/profile push\|pull persona <name> [overwrite]`, `/profile push\|pull operata <name> [overwrite]`, `/profile push\|pull vocalia <name> [overwrite]` | Copies `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (the spoken-reply directive). |
 | `/profile push\|pull avatar user\|model <name>` | Copies the *User avatar* or the *Model avatar*. |
@@ -136,8 +136,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
-| `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell command policy* or *Shell police*. |
-| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police on\|off` | Sets the setting; yolo and police off ask first. |
+| `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell policy* or *Shell police*. |
+| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|on\|strict` | Sets the setting; yolo and police off ask first. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
@@ -317,7 +317,6 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/net dns <name> [<type>] [<server>]` | Looks a name up: A (the default) and AAAA through the system's resolver; CNAME, MX, TXT, NS, SOA, PTR, SRV and CAA through the app's own client, or the server named. |
 | `/net tls <host> [<port> [smtp\|imap\|pop3\|ldap\|rdp\|none]]` | A TLS handshake (443 by default): protocol, cipher, the certificate's names, issuer, days left and chain problems; ports 25, 587, 143, 110, 389 and 3389 speak their preamble first. |
 | `/net http <url> [head] [browser] [nofollow]` | Whether a web address answers: status, redirects with their times, the HTTP version and a few headers; never the page. `browser` sends a browser's headers. |
-| `/net certs [<store>] [user\|machine] [<words>]` | One of the certificate stores on the app's computer (`my` by default), soonest to end first; nothing exported. On a Mac, `root` reads the system's trust unless `user` is named. |
 | `/eventlog` | The event logs of the app's computer (or the only offered one's) in a pane, a tab per log, newest first, in full text; an event opens with **copy** and **ask** (a draft about it). See [Event logs](TOOLS.md#event-logs). |
 | `/eventlog <log>\|<evtx-file> [<term>…] [<words>]` | A log (`app`, `sys`, `sec`, `setup`, `ps`) or an `.evtx` in the working directory, narrowed by `computer:`, `level:`, `id:`, `provider:`, `field:<Name>=<value>`, `since:`, `until:`, `audit:` and words. On a Mac: `system`, `crashes`, `install` or a `.logarchive`, with `level:`, `process:`, `subsystem:`, `category:`, `pid:`, `exclude:`, `since:`, `until:` ([on a Mac](TOOLS.md#event-logs-on-a-mac)). |
 | `/services [computer:<name>] [state:running\|stopped\|failed\|all] [<words>]` | A computer's services, a tab per state. Each opens with **copy**, **ask** and, on a `readwrite` computer, the actions `controlActions` allow, each asking; every [check](TOOLS.md#services) but *Service writes* applies. |
@@ -447,7 +446,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
   * The reviewer's diff is redacted; a secrets file (`.env`, a key) is named, never shown. A failed check unticks the step, its output going to the next pass.
   * **Only the app ticks boxes.** A pass's edits to the steps or the `verify:` and `final:` lines are undone, an added step removed; a stopped pass decides nothing. The plan as the pass left it stays in `as-left.md` beside the log; type a message to pause the loop before editing the plan.
   * After a crash or profile switch mid-pass, the plan is put back first; a pass that deleted unfinished steps blocks the start until you restore them. A plan revised, approved or run since is left as is (the start says so: check that step's box).
-* **The checks** are approved once with the loop; a resume runs only those, never a `verify:` line added since. The shell police judge each run again; a refusal, a check the watch stops, or *Shell command policy* turned `off`, stops the loop (a resume with it on runs the checks again).
+* **The checks** are approved once with the loop; a resume runs only those, never a `verify:` line added since. The shell police judge each run again; a refusal, a check the watch stops, or *Shell policy* turned `off`, stops the loop (a resume with it on runs the checks again).
   * Under `ask`, a pass's own commands still ask, so an unattended loop waits on each: allow what it needs, or use `yolo`.
 * **Before it starts,** a plan unfit for a loop asks "Start anyway?" on the PC and the Web UI; no leaves it presented. One with no `- [ ]` steps is refused.
   * Unfit: steps outside `## Steps`, one step in a long plan, steps with no `Done when:`, no check with the reviewer off, or too long to send whole (24,000 characters, or a quarter of a smaller window).
@@ -554,7 +553,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/cmd <command>` runs your line in the working directory, as the model's `run_command` would.
 
-* **The same checks:** *Shell command policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell allowed commands* asks. It also runs under the job limits, the watch and *Shell isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
+* **The same checks:** *Shell policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell allowed commands* asks. It also runs under the job limits, the watch and *Shell isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
 * **Time:** *Shell default timeout (s)*, at most *Shell max timeout (s)*. Esc stops the line and all it started.
 * **Output** past *Shell output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
 * **The model sees it**, tagged `[I ran in the shell (<shell>)]` and `[shell output]`. Plan mode doesn't stop `/cmd`.
@@ -625,7 +624,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
 * A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API. Nothing enters the conversation.
-* The last 50 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs; `/bench forget` or Del on the Bench tab deletes them.
+* The last 50 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs, and its ▷ run starts one; `/bench forget` or Del on the Bench tab deletes them.
 
 ### Imagine options
 

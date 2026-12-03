@@ -306,11 +306,10 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(SettingsMenu.ToolsTabFields[shell], windows);
         int forbidden = windows.ToList().IndexOf(SettingsField.ShellPoliceForbiddenStrings);
         Assert.Equal(
-            [SettingsField.ShellPoliceWatch, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative],
-            windows.Skip(forbidden + 1).Take(5));
+            [SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative],
+            windows.Skip(forbidden + 1).Take(4));   // the watch a value of Shell police since 2026-12-02, no row of its own
 
         var mac = ToolsText.ShownFields(shell, windows: false);
-        Assert.DoesNotContain(SettingsField.ShellPoliceWatch, mac);
         Assert.DoesNotContain(SettingsField.ShellIsolationReadFolders, mac);
         Assert.Contains(SettingsField.ShellIsolation, mac);
         Assert.Contains(SettingsField.ShellIsolationNetwork, mac);
@@ -319,20 +318,36 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.DoesNotContain(SettingsField.ShellIsolation, linux);
         Assert.DoesNotContain(SettingsField.ShellIsolationNetwork, linux);
         // With no isolation row the Isolation heading has nowhere to sit, so it isn't drawn.
-        Assert.Equal(SettingsMenu.ToolsMenuSections[shell].Count - 1, SettingsMenu.SectionedRows(linux, SettingsMenu.ToolsMenuSections[shell]).Count(r => r is null));
+        Assert.Equal((2 * (SettingsMenu.ToolsMenuSections[shell].Count - 1)) - 1, SettingsMenu.SectionedRows(linux, SettingsMenu.ToolsMenuSections[shell]).Count(r => r is null));   // the headings drawn, a gap before each but the first (2026-12-02)
 
         // Every other menu is its complete list, untouched.
         Assert.Same(SettingsMenu.ToolsTabFields[0], ToolsText.ShownFields(0, windows: false));
-        Assert.Null(ToolsText.TabAndSubOf(SettingsField.ShellPoliceWatch, windows: false));
-        Assert.NotNull(ToolsText.TabAndSubOf(SettingsField.ShellPoliceWatch, windows: true));
     }
 
+    /// <summary>
+    /// Shell police's three values from its two stored switches (2026-12-02, the user's names): off, on, strict, strict only where the watch can run;
+    /// a pick sets both switches.
+    /// </summary>
     [Fact]
-    public void TheWatchLine_PrintsWhereTheWatchIs()
+    public void ThePolice_ReadsOffOnOrWatch_FromItsTwoSwitches()
     {
-        Assert.Equal("Shell police watch: on", ToolsMenu.WatchLine(new AppSettingsData { ShellPoliceWatch = true }, ShellBackends.Watch | ShellBackends.Isolation));
-        Assert.Equal("Shell police watch: off", ToolsMenu.WatchLine(new AppSettingsData(), ShellBackends.Watch));
-        Assert.Null(ToolsMenu.WatchLine(new AppSettingsData { ShellPoliceWatch = true }, ShellBackends.Isolation));
+        Assert.Equal("off", ShellText.PoliceMode(police: false, watch: true, watchHere: true));
+        Assert.Equal("on", ShellText.PoliceMode(police: true, watch: false, watchHere: true));
+        Assert.Equal("strict", ShellText.PoliceMode(police: true, watch: true, watchHere: true));
+        Assert.Equal("on", ShellText.PoliceMode(police: true, watch: true, watchHere: false));   // a Mac: no watch
+        Assert.Equal(["off", "on", "strict"], ShellText.PoliceModes(watchHere: true));
+        Assert.Equal(["off", "on"], ShellText.PoliceModes(watchHere: false));
+        Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ShellPolice, new AppSettingsData(), "C:\\p"));   // the default
+
+        foreach (var (mode, police, watch) in new[] { ("off", false, false), ("on", true, false), ("strict", true, true) })
+        {
+            var data = new AppSettingsData { ShellPolice = !police, ShellPoliceWatch = !watch };
+            SettingsMenu.SetPolice(data, mode);
+            Assert.Equal((police, watch), (data.ShellPolice, data.ShellPoliceWatch));
+        }
+
+        Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Shell police: strict" : "Shell police: on", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
+        Assert.Equal("🥷 off    [#9A8BB8]shell police disabled[/]", SettingsMenu.ShellPoliceLabel("off"));   // the toolbar's glyph first (2026-12-02)
     }
 
     [Fact]

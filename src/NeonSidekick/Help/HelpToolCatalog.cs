@@ -121,7 +121,7 @@ internal static class HelpToolCatalog
         T(VideoControlTool.ToolName, ToolsText.VideoMenuTitle, SettingsField.VideoTools, "Controls the video file playing: play, pause, seek, volume, mute, its status, or close the player.", headless: false),
         // Shell
         T(RunCommandTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a command line in a shell on the user's computer and gives back its exit code and output.",
-            setup: "each line passes *Shell command policy* (ask, allowed list or yolo) and the shell police (*Shell police*), and runs isolated while *Shell isolation* is on"),
+            setup: "each line passes *Shell policy* (ask, allowed list or yolo) and the shell police (*Shell police*), and runs isolated while *Shell isolation* is on"),
         T(ProcessTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Lists, polls, reads, feeds or ends the background processes `run_command` started."),
         T(ExecuteCodeTool.ToolName, ShellGroup, SettingsField.ShellCommandPolicy, "Runs a script in a fresh process in the working directory and gives back what it printed.",
             setup: "needs an interpreter for one of the languages *Shell code languages* names; each script asks once or for the session; a headless run refuses it unless it has --allow code; runs isolated while *Shell isolation* is on"),
@@ -233,7 +233,6 @@ internal static class HelpToolCatalog
         T(NetPortTool.ToolName, ToolsText.NetworkMenuTitle, SettingsField.NetworkTools, "Checks whether TCP ports on one host are open, refused or silent.", setup: NetworkSetup),
         T(NetTlsTool.ToolName, ToolsText.NetworkMenuTitle, SettingsField.NetworkTools, "Connects to a TLS service and reports its protocol, cipher and certificate.", setup: NetworkSetup),
         T(NetHttpTool.ToolName, ToolsText.NetworkMenuTitle, SettingsField.NetworkTools, "Checks whether a web address answers: its status, each redirect with its time, the HTTP version and a few headers; never reads the page.", setup: NetworkSetup),
-        T(NetCertsTool.ToolName, ToolsText.NetworkMenuTitle, SettingsField.NetworkTools, "Lists the certificates in one of this machine's certificate stores; nothing is exported.", needs: [SettingsField.NetworkCertificateStores]),
         // Services (Windows only)
         T(ServiceListTool.ToolName, ToolsText.ServicesMenuTitle, SettingsField.ServiceTools, "Lists the Windows services on a computer with their states.", setup: ServiceSetup),
         T(ServiceInfoTool.ToolName, ToolsText.ServicesMenuTitle, SettingsField.ServiceTools, "Reads one Windows service in full: state, start type, account, program, recovery and dependencies.", setup: ServiceSetup),
