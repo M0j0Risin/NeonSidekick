@@ -77,7 +77,7 @@ public partial class ChatScreenTests
 
         if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
         {
-            Assert.Contains("\n▸ Shell isolation                 off\n", output);
+            Assert.Contains("\n▸ Shell isolation                 🦋 off\n", output);
         }
         else
         {
@@ -180,9 +180,9 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellPolice), "on"), output);
+        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellPolice), ShellText.PolicePatrol), output);   // "on" taken as patrol (2026-12-02)
         Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellCommandPolicy), "ask"), output);
-        Assert.Equal("Shell police is already on.", ShellText.AlreadyNotice("Shell police", "on"));
+        Assert.Equal("Shell police: already patrol", ShellText.AlreadyNotice("Shell police", "patrol"));   // "is already on." until 2026-12-02
         Assert.DoesNotContain("  · " + SettingsMenu.SavedNotice(SettingsField.ShellPolice, new AppSettingsData { ShellPolice = true }, _settings.ProfileDirectory) + "\n", output);   // as a notice: the completion's note says the same words
         Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, output);
         Assert.Equal(0, saves);
@@ -310,6 +310,45 @@ public partial class ChatScreenTests
         Assert.Contains("  ✗ " + ShellText.CheckNoBackground, output);
         Assert.Null(ShellHeadingRow(output, ShellText.CheckTitle));
         Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// Core › Shell's keys (2026-12-02, the user's ask): on the Shell tab <c>d</c> closes the pane and runs <c>/shell doctor</c> as typed, and <c>e</c>
+    /// <c>/shell env</c>; the tab's hint names both.
+    /// </summary>
+    [Fact]
+    public async Task TheShellTab_DRunsTheDoctor_ERunsEnv()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 60;
+        _console.Profile.Width = 200;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        StepsWhenIdle(Line("/shell"), Key(Keys.Char(ToolsText.ShellDoctorKey)), Line("/shell"), Key(Keys.Char(ToolsText.ShellEnvKey)), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(ToolsText.ShellTabKeys, output, StringComparison.Ordinal);
+        Assert.NotNull(ShellHeadingRow(output, ShellText.DoctorTitle));
+        Assert.Contains("NoDefaultCurrentDirectoryInExePath", output, StringComparison.Ordinal);   // the env report's rows (its heading row is redrawn away here)
+        Assert.Contains(ShellText.SetLabel, output, StringComparison.Ordinal);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>The keys are the Shell menu's alone: on another Core menu <c>d</c> runs nothing.</summary>
+    [Fact]
+    public void TheShellKeys_AreTiedToTheShellMenu()
+    {
+        var buttons = ToolsMenu.ShellButtons();
+        int menu = ToolsText.MenuIndex(ToolsText.ShellTabTitle);
+        int tab = ToolsText.TabOfMenu(menu);
+        int shellSub = ToolsText.ShownMenus(tab).ToList().IndexOf(menu);
+        int otherSub = shellSub == 0 ? 1 : 0;
+
+        Assert.Equal(0, MenuPane.ButtonFor(buttons, ToolsText.ShellDoctorKey, tab, shellSub));
+        Assert.Equal(1, MenuPane.ButtonFor(buttons, ToolsText.ShellEnvKey, tab, shellSub));
+        Assert.Null(MenuPane.ButtonFor(buttons, ToolsText.ShellDoctorKey, tab, otherSub));
+        Assert.Null(MenuPane.ButtonFor(buttons, ToolsText.ShellDoctorKey, tab + 1, 0));
+        Assert.Equal(["/shell doctor", "/shell env"], ToolsMenu.ShellButtonLines);
     }
 
     /// <summary><c>/shell env</c> (2026-12-01): its heading, then the variables every shell child gets, <c>NoDefaultCurrentDirectoryInExePath</c> among them.</summary>

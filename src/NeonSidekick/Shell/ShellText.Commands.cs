@@ -60,7 +60,7 @@ public static partial class ShellText
     public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
 
     /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>on</c>, <c>watch</c> (2026-12-02, the user's names: the police row's three values).</summary>
-    public static readonly string[] PoliceWords = [PoliceOff, PoliceOn, PoliceStrict];
+    public static readonly string[] PoliceWords = [PoliceOff, PolicePatrol, PoliceDetective];
 
     // ── Shell police's three values (2026-12-02, the user's ask: Shell police and Shell police watch one row) ──────────────────
 
@@ -68,31 +68,37 @@ public static partial class ShellText
     public const string PoliceOff = "off";
 
     /// <summary>The police on: the forbidden strings and the path, database and admin checks. Pinned.</summary>
-    public const string PoliceOn = "on";
+    public const string PolicePatrol = "patrol";   // "on" until later on 2026-12-02 (the user's pick, with detective: the officer's 👮 and the detective's 🕵️)
+
+    /// <summary>The old middle word, still taken by <c>/shell police</c> as patrol, never offered.</summary>
+    public const string PoliceOnAlias = "on";
 
     /// <summary>The police on with the watch: the programs a command starts read too (Windows only). Pinned.</summary>
-    public const string PoliceStrict = "strict";   // "watch" until later on 2026-12-02 (the user's pick: on watches too)
+    public const string PoliceDetective = "detective";   // "watch", then "strict", until later on 2026-12-02 (the user's picks)
+
+    /// <summary>The picker's word column: the longest word and a blank.</summary>
+    public const int PoliceWordCells = 10;
 
     /// <summary>
     /// The police row's value from its two stored switches (<c>ShellPolice</c>, <c>ShellPoliceWatch</c>, both kept so no profile changes): <c>off</c>
     /// while the police is off, <c>watch</c> with the watch on where it can run (<paramref name="watchHere"/>), else <c>on</c>. Pure.
     /// </summary>
-    public static string PoliceMode(bool police, bool watch, bool watchHere) => !police ? PoliceOff : watch && watchHere ? PoliceStrict : PoliceOn;
+    public static string PoliceMode(bool police, bool watch, bool watchHere) => !police ? PoliceOff : watch && watchHere ? PoliceDetective : PolicePatrol;
 
     /// <summary>The values offered where <paramref name="watchHere"/> says whether the watch can run: <c>watch</c> only there. Pure.</summary>
-    public static IReadOnlyList<string> PoliceModes(bool watchHere) => watchHere ? PoliceWords : [PoliceOff, PoliceOn];
+    public static IReadOnlyList<string> PoliceModes(bool watchHere) => watchHere ? PoliceWords : [PoliceOff, PolicePatrol];
 
     /// <summary>What each value does, for the picker and the completion. Pinned.</summary>
     public static string DescribePolice(string mode) => mode switch
     {
         PoliceOff => "shell police disabled",   // the user's wording, 2026-10-03
-        PoliceOn => "shell police enabled",
-        PoliceStrict => "enabled, and the programs a command starts are read and stopped on a hit",
+        PolicePatrol => "checks each command's text before it runs",
+        PoliceDetective => "checks the text, and watches the programs a command starts",
         _ => "",
     };
 
     /// <summary><c>/shell police watch</c> where the watch can't run (a Mac): what isn't there, and the choices that are. Pinned.</summary>
-    public const string PoliceStrictNotHere = "There's no strict police on this system: Shell police takes off or on here.";
+    public const string PoliceDetectiveNotHere = "There's no program watch on this system: Shell police takes off or patrol here.";
 
     /// <summary>Completion's note for each of <see cref="SubWords"/>. Pinned.</summary>
     public static string DescribeWord(string word) => word switch
@@ -102,7 +108,7 @@ public static partial class ShellText
         EnvWord => "what a shell command's environment holds",
         IsolationWord => "Shell isolation: on, off or purge",
         PolicyWord => "Shell policy: off, ask or yolo",
-        PoliceWord => "Shell police: off, on or strict",
+        PoliceWord => "Shell police: off, patrol or detective",
         _ => "",
     };
 
@@ -147,7 +153,7 @@ public static partial class ShellText
     public const string PolicyUsage = "/shell policy takes off, ask or yolo, or nothing for its row.";
 
     /// <summary><c>/shell police</c> with a word it doesn't take. Pinned.</summary>
-    public const string PoliceUsage = "/shell police takes off, on or strict, or nothing for its row.";
+    public const string PoliceUsage = "/shell police takes off, patrol or detective, or nothing for its row.";
 
     /// <summary>A bare <c>/shell check</c>, or one with options and no line. Pinned.</summary>
     public const string CheckUsage = "/shell check takes a shell line: /shell check [--shell <shell>] <line>.";
@@ -156,7 +162,7 @@ public static partial class ShellText
     public const string CheckNoBackground = "/shell check runs nothing, so it takes no --bg.";
 
     /// <summary>Setting a value a setting already has: <c>Shell isolation is already on.</c> Pinned.</summary>
-    public static string AlreadyNotice(string setting, string value) => $"{setting} is already {value}.";
+    public static string AlreadyNotice(string setting, string value) => $"{setting}: already {value}";   // the saved notice's shape since 2026-12-02 ("is already patrol" read badly)
 
     /// <summary>Headless, for the forms that need the screen. Pinned.</summary>
     public const string HeadlessPaneError = "/shell opens the Shell tab, which needs the interactive screen; headless runs /shell doctor, check and env.";
@@ -250,9 +256,19 @@ public static partial class ShellText
     /// <summary>The plain headings' glyph (the page, headless).</summary>
     public const string ReportGlyph = "🐚";
 
-    /// <summary>The doctor's right part: <c>isolation on · internet</c> or <c>isolation off</c>. Pinned.</summary>
+    /// <summary>
+    /// The doctor's right part: <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>. Pinned. The mode named as the network's, the
+    /// upper rule's 🫧 while isolation is on and <see cref="IsolationOffGlyph"/> while it's off, since 2026-12-02 (the user's asks: a bare
+    /// <c>both</c> didn't say what it was).
+    /// </summary>
     public static string DoctorRight(bool isolation, IsolationNetwork network) =>
-        isolation ? "isolation on" + Separator + IsolationNetworks.Name(network) : "isolation off";
+        isolation ? UI.ScreenPane.IsolationGlyph + " isolation on" + Separator + "network: " + IsolationNetworks.Name(network) : IsolationOffGlyph + " isolation off";
+
+    /// <summary>
+    /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). Only the doctor's heading wears it; the upper
+    /// rule marks isolation only while it's on. Two cells, emoji by default (no selector).
+    /// </summary>
+    public const string IsolationOffGlyph = "🦋";
 
     /// <summary>The parts' separator.</summary>
     public const string Separator = " · ";

@@ -145,6 +145,12 @@ public sealed record MenuButton(string Title, char? Key, bool On = false)
     public int? Tab { get; init; }
 
     /// <summary>
+    /// The one sub-tab of <see cref="Tab"/> this button's key works on (2026-12-02, <c>/tools</c> › Core › Shell's <c>d</c> and <c>e</c>, the user's
+    /// ask), for a group tab's menus; null for every sub-tab. Read only with <see cref="Tab"/> set.
+    /// </summary>
+    public int? Sub { get; init; }
+
+    /// <summary>
     /// A named key that presses this button (2026-11-20, the memory-remember review's #19, #20, #37: <c>/theme</c>'s → edit, a page's
     /// <c>RightButton</c> until then): typed unmodified on a stop row of a page that is no <see cref="MenuPage.Placeholder"/>, it returns the
     /// button's pick as <see cref="Key"/> does, a tabbed page's by the same rule (<see cref="MenuButton.Tab"/>, <see cref="MenuPage.TabButtons"/>).
@@ -1640,7 +1646,7 @@ public sealed class MenuPane : INoticeSink
     /// any of them (a tabbed one's by its tab too), else only one tied to the tab on show (<see cref="MenuButton.Tab"/>). Null for none.
     /// </summary>
     private static int? KeyedButton(MenuPage page, IReadOnlyList<MenuButton> buttons, char key) =>
-        ButtonFor(buttons, key, page.Tabs is null ? null : page.Tab) is int i && KeysOn(page, buttons[i]) ? i : null;
+        ButtonFor(buttons, key, page.Tabs is null ? null : page.Tab, page.Tabs is null ? null : page.Sub) is int i && KeysOn(page, buttons[i]) ? i : null;
 
     /// <summary>The button <paramref name="key"/> presses as its <see cref="MenuButton.NamedKey"/> on <paramref name="page"/>, by <see cref="KeyedButton"/>'s rule. Null for none.</summary>
     // Backspace stands in for Delete only with no filter text typed (review #4, 2026-11-29): with some, it erases a character.
@@ -1680,12 +1686,14 @@ public sealed class MenuPane : INoticeSink
     /// <see cref="ButtonFor(IReadOnlyList{MenuButton}, char)"/> on tab <paramref name="tab"/> of a tabbed page: a button tied to another tab is
     /// passed over (2026-11-20). Null <paramref name="tab"/> (a one-list page) passes none over. Pure.
     /// </summary>
-    public static int? ButtonFor(IReadOnlyList<MenuButton> buttons, char key, int? tab)
+    public static int? ButtonFor(IReadOnlyList<MenuButton> buttons, char key, int? tab, int? sub = null)
     {
         ArgumentNullException.ThrowIfNull(buttons);
         for (int i = 0; i < buttons.Count; i++)
         {
-            if (buttons[i].Key is { } k && char.ToLowerInvariant(k) == char.ToLowerInvariant(key) && (tab is null || buttons[i].Tab is null || buttons[i].Tab == tab))
+            // A button tied to a sub-tab (2026-12-02) answers only there; with no sub given (a plain tab), as before.
+            if (buttons[i].Key is { } k && char.ToLowerInvariant(k) == char.ToLowerInvariant(key) && (tab is null || buttons[i].Tab is null || buttons[i].Tab == tab)
+                && (tab is null || buttons[i].Tab is null || buttons[i].Sub is null || sub is null || buttons[i].Sub == sub))
             {
                 return i;
             }

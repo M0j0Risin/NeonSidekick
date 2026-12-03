@@ -188,7 +188,7 @@ public class ItemOrderTests
         // from 2026-10-13 until then, the first ahead of 📊 since 2026-11-07.
         Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Sessions, "divider:1", ToolbarItems.Profile, ToolbarItems.Themes, ToolbarItems.Usage, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
         Assert.Equal([ToolbarItems.Advisors, "divider:3", ToolbarItems.Commands], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Advisors).Take(3));   // neon's two dividers here are one
-        Assert.Equal([ToolbarItems.Police, "divider:6", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Police).Take(3));   // 🐚 after the officer until 2026-12-01
+        Assert.Equal([ToolbarItems.Police, ToolbarItems.Isolation, "divider:6", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Police).Take(4));   // 🫧 after the officer since 2026-12-02 (🐚 until 2026-12-01)
         Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.Path, ToolbarItems.Model], ToolbarItems.DefaultOrder[^6..]);
         Assert.Equal(ToolbarItems.Names.Length + 14, ToolbarItems.DefaultOrder.Length);
         Assert.Equal(ToolbarItems.Names.Order(StringComparer.Ordinal), ToolbarItems.DefaultOrder.Where(id => !ItemOrder.IsDivider(id)).Order(StringComparer.Ordinal));   // every item once

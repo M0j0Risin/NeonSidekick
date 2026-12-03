@@ -5032,7 +5032,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 on\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);
+        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 patrol\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 🦋 off\n  Shell isolation network         none\n  Shell isolation read folders    none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -5092,7 +5092,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools               off\n  Image edit quality        90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools            on\n  GitLib diff max lines   500 lines\n  GitLib log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  GitLib user email       (not set)\n  GitLib user name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 on\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 off\n  Shell isolation network         none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
+        Assert.Contains("\n▸ Shell policy                    🔒 ask\n  Shell allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Shell police                    👮 patrol\n  Shell police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Shell isolation                 🦋 off\n  Shell isolation network         none\n  \n" + HeadingRow("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
         Assert.Contains("\n▸ Web tools                     on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -10842,7 +10842,7 @@ public partial class ChatScreenTests : IDisposable
 
         string page = "\n" + Titled(PoliceTitle) + "\n \n";
         Assert.True(output.Split(page).Length - 1 >= 2, output);   // each opening drew it (a save redraws it too)
-        Assert.Contains(page + ToolsMenuTests.PoliceRows(ShellText.PoliceOn), output);    // the first time on "on"
+        Assert.Contains(page + ToolsMenuTests.PoliceRows(ShellText.PolicePatrol), output);    // the first time on "on"
         Assert.Contains(page + ToolsMenuTests.PoliceRows(ShellText.PoliceOff), output);   // the second on "off"
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", output);   // off asks first (2026-10-02)
@@ -10859,7 +10859,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · Shell police: on\n", output);
+        Assert.Contains("  · Shell police: patrol\n", output);
         Assert.Equal("Shell police: off", ToolsMenu.PoliceLine(new AppSettingsData { ShellPolice = false }));
         Assert.True(_settings.Current.ShellPolice);
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Shell, "police"));   // a landing: the row is never refused under a reply
@@ -11175,7 +11175,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.False(_settings.Current.ShellPolice);
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
-        string policeOn = PoliceRowLanded("on"), policeOff = PoliceRowLanded("off");
+        string policeOn = PoliceRowLanded("patrol"), policeOff = PoliceRowLanded("off");
         Assert.Equal(1, output.Split(memory).Length - 1);
         Assert.DoesNotContain(Titled(AllowedCommandsTitle), output);   // the lock's pair lands on the row, no list (2026-12-01)
         Assert.DoesNotContain(Titled(PoliceTitle), output[..output.IndexOf("› hi!", StringComparison.Ordinal)]);   // nor the officer's any page
@@ -12361,7 +12361,7 @@ public partial class ChatScreenTests : IDisposable
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
-        int police = output.IndexOf(PoliceRowLanded("on"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
+        int police = output.IndexOf(PoliceRowLanded("patrol"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
         int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
@@ -12433,7 +12433,7 @@ public partial class ChatScreenTests : IDisposable
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
-        int police = output.IndexOf(PoliceRowLanded("on"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
+        int police = output.IndexOf(PoliceRowLanded("patrol"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
         int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
@@ -12533,7 +12533,7 @@ public partial class ChatScreenTests : IDisposable
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
-        string police = PoliceRowLanded("on");     // the officer's landing (its page until 2026-12-01)
+        string police = PoliceRowLanded("patrol");     // the officer's landing (its page until 2026-12-01)
         int[] at = [output.IndexOf(tools, StringComparison.Ordinal), output.IndexOf(settings, StringComparison.Ordinal)];
         Assert.True(at[0] > 0 && at[1] > at[0], output);
         Assert.Equal(8, output.Split(tools).Length - 1);       // typed, the 🛠️ pair, under Help (under the system prompt until 🎭 went, 2026-11-07), under the lock's landing (later still on 2026-09-21), the 🛠️ pair before the officer's (2026-09-22); the lock's two landings and the officer's (2026-12-01)
@@ -12618,7 +12618,7 @@ public partial class ChatScreenTests : IDisposable
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
-        string police = PoliceRowLanded("on");     // the officer's landing (its page until 2026-12-01)
+        string police = PoliceRowLanded("patrol");     // the officer's landing (its page until 2026-12-01)
         int[] at = [output.IndexOf(tools, StringComparison.Ordinal), output.IndexOf(settings, StringComparison.Ordinal)];
         Assert.True(at[0] > 0 && at[1] > at[0], output);
         Assert.Equal(8, output.Split(tools).Length - 1);       // typed, the 🛠️ pair, under Help (under the system prompt until 🎭 went, 2026-11-07), under the lock's landing (later still on 2026-09-21), the 🛠️ pair before the officer's (2026-09-22); the lock's two landings and the officer's (2026-12-01)
@@ -12763,7 +12763,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("⚙️ 🚀", ChatScreen.ToolbarStripFor(Items("cmdlist", "settings"), CommandPolicyMode.Yolo, true));   // strip order, not the list's
         Assert.Equal("🚫 👮", ChatScreen.ToolbarStripFor(Items("cmdlist", "police"), CommandPolicyMode.Off, true));   // drawn under off since 2026-11-23 (the user's ask); 🚫 in the dark lock's place since 2026-12-01 (the user's pick)
         Assert.Equal("", ChatScreen.ToolbarStripFor(Items("path"), CommandPolicyMode.Ask, true));
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
         Assert.Equal("🌐", ChatScreen.ToolbarStripFor(Items("web", "shell"), CommandPolicyMode.Off, true));   // the switches always drawn; a saved 🐚 dropped since it went (2026-12-01)
         Assert.Equal("🪪 📄", ChatScreen.ToolbarStripFor(Items("log", "profile"), CommandPolicyMode.Ask, true));   // strip order (later on 2026-09-29; the rising chart's pair until 2026-10-14)
     }
@@ -12872,12 +12872,12 @@ public partial class ChatScreenTests : IDisposable
         const string Panes = "⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊";   // 🧮 Themes 2026-10-04; 📱 the Web UI 2026-10-14; 🪄 the custom commands 2026-11-01; 🎭 after 🪄 until it went, 2026-11-07; 🎹 MIDI 2026-11-12
         const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒";   // 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 " + Rest, ChatScreen.ToolbarStrip);   // the disk always drawn since later on 2026-10-03 (the user's ask); 🙋 after it, 2026-10-09; 📣 after the disk since 2026-10-14
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 🥷 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false));
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 👮 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, true));   // the officer under off again since 2026-11-23 (none from later on 2026-09-22), on the slab
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 👮 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true));   // the defaults
-        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 👮 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, true));
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false));
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, true));   // the officer under off again since 2026-11-23 (none from later on 2026-09-22), on the slab
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true));   // the defaults
+        Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚀 👮 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, true));
         Assert.Equal("📊", ChatScreen.UsageToolGlyph);
         Assert.Equal("💾", ChatScreen.MemoryToolGlyph);
         Assert.Equal("🙋", ChatScreen.AskToolGlyph);   // 2026-10-09, the user's ask

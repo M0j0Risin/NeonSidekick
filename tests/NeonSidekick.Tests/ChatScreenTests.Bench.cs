@@ -318,6 +318,27 @@ public partial class ChatScreenTests
             choices.Select(c => c.Word));
         Assert.All(choices, c => Assert.NotEmpty(BenchCatalog.Resolve(c.Word)));
         Assert.Equal("/bench mind", BenchText.RunCommand("mind"));
+        Assert.Equal(1 + BenchCatalog.CategoryWords.Count, ChatScreen.BenchRunGroupCount);
+    }
+
+    /// <summary>
+    /// Two lists (2026-12-02, the user's ask): the Groups heading over all and the categories, a blank line, the Tests heading over each test; each
+    /// row maps back to its choice, the headings and the blank to none.
+    /// </summary>
+    [Fact]
+    public void BenchRunRows_AreTwoHeadedLists_TheGroupsThenTheTests()
+    {
+        var choices = ChatScreen.BenchRunChoices();
+        int groups = ChatScreen.BenchRunGroupCount;
+        var (rows, headings, choiceOf) = ChatScreen.BenchRunRows(choices, groups);
+
+        Assert.Equal(choices.Count + 3, rows.Count);   // two headings and the blank
+        Assert.Equal([0, groups + 2], headings.Order());
+        Assert.Contains(UsageText.BenchRunGroupsHeading, rows[0], StringComparison.Ordinal);
+        Assert.Equal("", rows[groups + 1]);
+        Assert.Contains(UsageText.BenchRunTestsHeading, rows[groups + 2], StringComparison.Ordinal);
+        Assert.Equal([-1, .. Enumerable.Range(0, groups), -1, -1, .. Enumerable.Range(groups, choices.Count - groups)], choiceOf);
+        Assert.StartsWith(BenchCatalog.AllWord, Spectre.Console.Markup.Remove(rows[1]), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -339,8 +360,31 @@ public partial class ChatScreenTests
 
         Assert.Contains(UsageText.BenchRunButton, output, StringComparison.Ordinal);
         Assert.Contains(UsageText.BenchRunTitle, output, StringComparison.Ordinal);
+        Assert.Contains(SectionRule.Lead + " " + UsageText.BenchRunGroupsHeading, output, StringComparison.Ordinal);
+        Assert.Contains(SectionRule.Lead + " " + UsageText.BenchRunTestsHeading, output, StringComparison.Ordinal);
         Assert.Contains("✗ sycophancy", output, StringComparison.Ordinal);
         Assert.Equal("sycophancy", Assert.Single(Assert.Single(new BenchHistory(_settings.ProfileDirectory).Runs()).Results).Test);
+    }
+
+    /// <summary>
+    /// About the tests (2026-12-02, the user's ask): with no run saved the cursor starts on the first test's row; Enter opens its explanation in
+    /// place, its hint the open-or-close keys; Del there deletes nothing; and the delete-all button isn't drawn, no run being saved.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_ATestsRow_EnterOpensItsExplanation_DelDoesNothing()
+    {
+        BenchPane();
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Enter), Key(Keys.Delete), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchAboutHeading, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchAboutOpen + "grid", output, StringComparison.Ordinal);
+        Assert.Contains("A 15-clue logic puzzle", output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.AboutTellsLabel, output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchAboutStopKeys, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Delete ", output, StringComparison.Ordinal);   // no delete question
     }
 
     /// <summary>Esc on the run picker is back on the Bench tab, nothing run.</summary>

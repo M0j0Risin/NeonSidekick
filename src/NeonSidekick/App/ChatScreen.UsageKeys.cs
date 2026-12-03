@@ -239,6 +239,7 @@ internal sealed partial class ChatScreen
         _usageReturnKey = null;
         _usageReturnIndex = -1;
         _usageBenchRun = false;
+        _benchOpen.Clear();
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
         // One held visit (2026-11-29, the user's ask): History's yes/no, Thinking's page and Bench's delete questions open at the Usage
         // pane's height, and the pane comes back at it, with no frame of the bare input line between.
@@ -310,6 +311,7 @@ internal sealed partial class ChatScreen
             _usageReturnKey = null;
             _usageReturnIndex = -1;
             _usageBenchRun = false;
+            _benchOpen.Clear();
             _usageSwitchedOff.Clear();
             _usageSkillsOff.Clear();
             _usageExpanded.Clear();

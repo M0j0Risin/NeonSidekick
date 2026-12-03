@@ -24,8 +24,13 @@ public sealed class UsageBenchTests
         Results = results.Select(r => new BenchResult { Test = r.Test, Verdict = r.Verdict, Reason = "why", Seconds = 6 }).ToList(),
     };
 
-    private static List<string> Lines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current = null, int width = 140) =>
-        UsageText.BenchLines(runs, current, width).ToList();
+    /// <remarks>Up to About the tests (2026-12-02), the tab's last section since, which <c>BenchAboutTests</c> covers.</remarks>
+    private static List<string> Lines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current = null, int width = 140)
+    {
+        var lines = UsageText.BenchLines(runs, current, width).ToList();
+        int about = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchAboutHeading);
+        return about > 0 ? lines.Take(about - 1).ToList() : lines;   // less the blank row before it
+    }
 
     /// <summary>
     /// The grid row of <paramref name="model"/> at <paramref name="level"/> (2026-11-28, Item #7 of the /usage cleanup: two columns, no
@@ -316,9 +321,10 @@ public sealed class UsageBenchTests
         var layout = UsageText.BenchLayout(runs, null, width, r => Count(r, width));
         var drawn = Drawn(layout.Content, width);
 
-        Assert.Equal(6, layout.Stops.Count);   // three grid rows, three runs
+        int runStops = layout.Targets.Count(t => t.TestId is null);   // About the tests' stops come after (2026-12-02)
+        Assert.Equal(6, runStops);   // three grid rows, three runs
         Assert.Equal(layout.Stops.Count, layout.Targets.Count);
-        for (int i = 0; i < layout.Stops.Count; i++)
+        for (int i = 0; i < runStops; i++)
         {
             var target = layout.Targets[i];
             string line = drawn[layout.Stops[i]];
@@ -330,7 +336,7 @@ public sealed class UsageBenchTests
             }
         }
 
-        Assert.Equal(3, layout.Targets.Count(t => t.At is null));
+        Assert.Equal(3, layout.Targets.Count(t => t.At is null && t.TestId is null));
         Assert.Contains(layout.Targets, t => t.At is null && t.Model == "gemma" && t.Level is null);
         Assert.True(layout.Stops.SequenceEqual(layout.Stops.Order()), "the stops in order");
     }
@@ -355,10 +361,11 @@ public sealed class UsageBenchTests
         var layout = UsageText.BenchLayout(runs, null, width, Lines);
         var drawn = ScreenPane.RenderLines(layout.Content, console, width).Select(l => string.Concat(l.Select(s => s.Text))).ToList();
 
-        Assert.Equal(4, layout.Stops.Count);
+        int runStops = layout.Targets.Count(t => t.TestId is null);   // About the tests' stops come after (2026-12-02)
+        Assert.Equal(4, runStops);
         for (int i = 0; i < layout.Stops.Count; i++)
         {
-            Assert.Contains(layout.Targets[i].Model, drawn[layout.Stops[i]], StringComparison.Ordinal);
+            Assert.Contains(layout.Targets[i].TestId ?? layout.Targets[i].Model, drawn[layout.Stops[i]], StringComparison.Ordinal);   // a test's row by its id
         }
     }
 
@@ -366,8 +373,8 @@ public sealed class UsageBenchTests
     public void NoSavedRuns_NoStops()
     {
         var layout = UsageText.BenchLayout([], null, 100, r => Count(r, 100));
-        Assert.Empty(layout.Stops);
-        Assert.Empty(layout.Targets);
+        Assert.All(layout.Targets, target => Assert.NotNull(target.TestId));   // only About the tests' (2026-12-02): no run to stop on
+        Assert.Equal(layout.Stops.Count, layout.Targets.Count);
     }
 
     /// <summary>A stop deletes what it stands for: a grid row's runs at every age (<see cref="BenchGrid.SameRow"/>), or the one run.</summary>

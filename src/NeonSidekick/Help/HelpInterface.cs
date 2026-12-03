@@ -59,8 +59,9 @@ internal static class HelpInterface
     // The state icons the row draws besides the checklist's (2026-10-25); dark under the policy off since 2026-11-23 (the user's ask); 🚫 for the
     // policy off and 🕵️ for the watch since 2026-12-01 (the toolbar item's landing). Pinned.
     public const string LockLine = "Its icon: 🔒 while Shell policy is ask, 🚀 while it is yolo (commands run unasked), 🚫 while it is off.";
-    public const string PoliceLine = "Its icon: 👮 while Shell police is on, 🥷 while it is off; dark while Shell policy is off.";
-    public const string PoliceStrictLine = "🕵️ while Shell police is strict.";
+    public const string PoliceLine = "Its icon: 👮 while Shell police is on patrol, 🥷 while it is off; dark while Shell policy is off.";
+    public const string PoliceDetectiveLine = "🕵️ while it is detective.";
+    public const string IsolationLine = "Its icon: 🫧 while Shell isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
 
     /// <summary>The settings row that shows or hides each bar (the rows carry the bars' names).</summary>
     private static SettingsField RowOf(string id) => id switch
@@ -131,12 +132,16 @@ internal static class HelpInterface
         {
             sb.Append("\n  ").Append(LockLine);
         }
+        else if (id == ToolbarItems.Isolation)
+        {
+            sb.Append("\n  ").Append(IsolationLine);
+        }
         else if (id == ToolbarItems.Police)
         {
             sb.Append("\n  ").Append(PoliceLine);
             if (windows)
             {
-                sb.Append(' ').Append(PoliceStrictLine);   // the watch is Windows only
+                sb.Append(' ').Append(PoliceDetectiveLine);   // the watch is Windows only
             }
         }
 
@@ -226,6 +231,7 @@ internal static class HelpInterface
         Add(ChatScreen.CmdYoloToolGlyph, ToolbarItems.CmdList);
         Add(ChatScreen.CmdOffToolGlyph, ToolbarItems.CmdList);
         Add(ChatScreen.NinjaToolGlyph, ToolbarItems.Police);
+        Add(Shell.ShellText.IsolationOffGlyph, ToolbarItems.Isolation);   // 2026-12-02
         if (windows)
         {
             Add(ChatScreen.WatchToolGlyph, ToolbarItems.Police);

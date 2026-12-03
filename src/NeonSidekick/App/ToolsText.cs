@@ -310,6 +310,16 @@ public static class ToolsText
     /// <summary>The Skills menu's caption (2026-11-30): where the rest of the skills' settings are (all of reflection's since 2026-12-02).</summary>
     public const string SkillsMenuCaption = "Reflection, installing and trust: /skills";
 
+    /// <summary>
+    /// Core › Shell's keys (2026-12-02, the user's ask): <c>d</c> runs <c>/shell doctor</c> and <c>e</c> <c>/shell env</c> as typed, the pane closed
+    /// so the report lands in the transcript. Keys only: a tabbed pane's strip draws no buttons (it would lose the tabs' badges). Pinned.
+    /// </summary>
+    public const char ShellDoctorKey = 'd';
+    public const char ShellEnvKey = 'e';
+
+    /// <summary>The Shell menu's hint, its two keys named. Pinned by the hint's fit test.</summary>
+    public const string ShellTabKeys = "Enter = edit · Space = flip · d = doctor · e = env · ←/→ tabs · Esc = close";
+
     /// <summary>The tabs in strip order — Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Screen (2026-10-04), Obsidian, SQL, MySQL, Oracle, ClaudeCLI, Docker, HA, ComfyUI, GitLib, Options, the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04); before it (Camera after Ask since 2026-10-02; Docker after UNC since 2026-10-02; Home Assistant second to last, before Options, since later on 2026-10-01, the user's ask, and Print after Claude with it; Home Assistant after Claude from 2026-09-28 and Print after it later that day; Oracle after SQL, MySQL after Oracle and UNC after MySQL since 2026-09-30): Offered, Web, Files, Shell, Ask, Claude, Obsidian, ComfyUI, SQL, Oracle, Git (native), Options — the user's order since 2026-09-27 (Ask, Git (native), Obsidian, SQL, ComfyUI, Claude before); Options last since later on 2026-09-22 (the user's ask; second, after Offered, before); alphabetical before 2026-09-21; the last ten index <see cref="SettingsMenu.ToolsTabFields"/> one down until 2026-10-09.
     /// Since then (the user's call) the five database tabs are menus on one Database tab, where SQL stood, and Print, Camera, Screen,
     /// ComfyUI and YouTube menus on one Media tab, where Print stood: Offered, Ask, Web, Shell, Files, UNC, Media, Obsidian, Database, ClaudeCLI, Docker, HA,

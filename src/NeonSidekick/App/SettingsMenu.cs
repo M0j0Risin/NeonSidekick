@@ -3946,7 +3946,8 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The toolbar's glyph for a <c>Shell policy</c> or <c>Shell police</c> value (2026-12-02, the user's ask: the row, its picker and the toolbar's
-    /// slot show the same one): 🚫 off, 🔒 ask, 🚀 yolo; 🥷 off, 👮 on, 🕵️ strict. Null for another field or value. The toolbar reads it too
+    /// slot show the same one): 🚫 off, 🔒 ask, 🚀 yolo; 🥷 off, 👮 on, 🕵️ strict; Shell isolation's 🫧 on, 🦋 off (later that day, with its toolbar
+    /// slot). Null for another field or value. The toolbar reads it too
     /// (<c>ChatScreen.ToolbarGlyph</c>), so they can't drift apart. Pure.
     /// </summary>
     public static string? ValueGlyph(SettingsField field, string value) => field switch
@@ -3958,11 +3959,17 @@ internal sealed partial class SettingsMenu
             "yolo" => ChatScreen.CmdYoloToolGlyph,
             _ => null,
         },
+        SettingsField.ShellIsolation => value switch
+        {
+            "on" => UI.ScreenPane.IsolationGlyph,
+            "off" => Shell.ShellText.IsolationOffGlyph,
+            _ => null,
+        },
         SettingsField.ShellPolice => value switch
         {
             Shell.ShellText.PoliceOff => ChatScreen.NinjaToolGlyph,
-            Shell.ShellText.PoliceOn => ChatScreen.PoliceToolGlyph,
-            Shell.ShellText.PoliceStrict => ChatScreen.WatchToolGlyph,
+            Shell.ShellText.PolicePatrol => ChatScreen.PoliceToolGlyph,
+            Shell.ShellText.PoliceDetective => ChatScreen.WatchToolGlyph,
             _ => null,
         },
         _ => null,
@@ -8754,7 +8761,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// A shell guard set from <c>/shell</c> (2026-12-01, the user's ask: <c>/shell isolation on|off</c>, <c>/shell policy off|ask|yolo</c>,
-    /// <c>/shell police off|on|strict</c>), through the rows' own steps: yolo and police off asked first through <paramref name="confirm"/> (the pane, or
+    /// <c>/shell police off|patrol|detective</c>), through the rows' own steps: yolo and police off asked first through <paramref name="confirm"/> (the pane, or
     /// the typed confirmation without one); the save, its notice and the override reminder (<see cref="Apply"/>); isolation on says what a grant
     /// does once and tells the screen. The value it already has is said, nothing saved, the override still warned; compared as the allowed list's
     /// lit button compares, the saved word trimmed and exact, so a hand-edited word is replaced. True when it saved.
@@ -8841,7 +8848,9 @@ internal sealed partial class SettingsMenu
                     Footer = (_, _) => new MenuFooter(string.Join('\n', view.Lines())) { KeepLines = true },
                     FooterRows = IsolationFooterRows,
                 };
-                IReadOnlyList<MenuButton>? buttons = view.CanPurge && PurgeIsolation is not null ? [new MenuButton(IsolationPurgeButton, IsolationPurgeKey)] : null;
+                // None at all without a container, never null (2026-12-02, the user's hand run: null took the checklists' select all and none,
+                // and their keys would have purged).
+                IReadOnlyList<MenuButton> buttons = view.CanPurge && PurgeIsolation is not null ? [new MenuButton(IsolationPurgeButton, IsolationPurgeKey)] : [];
                 var pressed = await PickChecklistAsync(page, cursor, cancellationToken, buttons).ConfigureAwait(false);
                 if (pressed is { Button: >= 0 } button && PurgeIsolation is { } purge)
                 {
@@ -9428,7 +9437,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of an on/off picker: <c>on</c> or <c>off</c>, padded to four, and what it means for the field. Pinned.</summary>
     public static string ToggleLabel(SettingsField field, bool on) =>
-        Markup.Escape((on ? "on" : "off").PadRight(4)) + Theme.DimMarkup(ToggleDescribe(field, on));
+        Markup.Escape(Glyphed(ValueGlyph(field, on ? "on" : "off")) + (on ? "on" : "off").PadRight(4)) + Theme.DimMarkup(ToggleDescribe(field, on));   // a glyph first where the field has one (2026-12-02: Shell isolation's)
 
     /// <summary>
     /// What <c>on</c> and <c>off</c> mean for each on/off setting, one sentence each, after the word on
@@ -10840,7 +10849,7 @@ internal sealed partial class SettingsMenu
     internal Task<bool> EditShellPoliceAsync(CancellationToken cancellationToken) => PickShellPoliceAsync(_settings.Current, cancellationToken);
 
     /// <summary>A police picker row: the toolbar's glyph (2026-12-02), the value padded, then what it does, dim. Pinned.</summary>
-    public static string ShellPoliceLabel(string mode) => Markup.Escape(Glyphed(ValueGlyph(SettingsField.ShellPolice, mode)) + mode.PadRight(7)) + Theme.DimMarkup(Shell.ShellText.DescribePolice(mode));
+    public static string ShellPoliceLabel(string mode) => Markup.Escape(Glyphed(ValueGlyph(SettingsField.ShellPolice, mode)) + mode.PadRight(Shell.ShellText.PoliceWordCells)) + Theme.DimMarkup(Shell.ShellText.DescribePolice(mode));
 
     /// <summary>
     /// <paramref name="data"/>'s two police switches for <paramref name="mode"/> (2026-12-02): <c>off</c> both off, <c>on</c> the police alone,
@@ -10850,7 +10859,7 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(data);
         data.ShellPolice = mode != Shell.ShellText.PoliceOff;
-        data.ShellPoliceWatch = mode == Shell.ShellText.PoliceStrict;
+        data.ShellPoliceWatch = mode == Shell.ShellText.PoliceDetective;
     }
 
     /// <summary>The KV cache picker's rows in order: each fit target, then the fixed precisions. Pure.</summary>

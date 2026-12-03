@@ -126,7 +126,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.True(_settings.Current.ShellIsolation);
-        Assert.Contains("\n▸ Shell isolation                 on\n", output, StringComparison.Ordinal);
+        Assert.Contains("\n▸ Shell isolation                 🫧 on\n", output, StringComparison.Ordinal);
         Assert.DoesNotContain(SettingsMenu.SavedNotice(SettingsField.ShellIsolation, new AppSettingsData { ShellIsolation = false }, _settings.ProfileDirectory), output, StringComparison.Ordinal);
     }
 

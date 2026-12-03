@@ -17,6 +17,9 @@ internal sealed partial class ChatScreen
     // The run button closed the pane (2026-12-02): the visit's loop opens the run picker, not a delete.
     private bool _usageBenchRun;
 
+    // The tests opened in About the tests this visit (2026-12-02), by id.
+    private readonly HashSet<string> _benchOpen = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Whether <c>/bench</c> is running a test now (2026-11-28, pass 6 of the gap review): the run appends to the same <c>tests.json</c>, and
     /// each caller makes its own <see cref="BenchHistory"/>, so its lock doesn't serialize a run against a delete; the Bench tab's Del, Backspace
@@ -33,7 +36,7 @@ internal sealed partial class ChatScreen
     {
         int width = Math.Max(1, _pane.Profile.Width);
         var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count, UsageDatabaseStats(),
-            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()));   // Models at the top again (2026-11-30, the user's ask)
+            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()), _benchOpen);   // Models at the top again (2026-11-30, the user's ask)
         _benchLayout = layout;
         return layout.Content;
     }
@@ -54,10 +57,17 @@ internal sealed partial class ChatScreen
     private long? UsageBenchSession(int stop) =>
         _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].SessionId : null;
 
-    /// <summary>The Bench stop's hint (2026-11-29): a biggest session restores (the delete-all chord while runs are saved), the rest delete.</summary>
-    private string UsageBenchStopKeys(int stop) => UsageBenchSession(stop) is null
-        ? UsageText.BenchStopKeys
-        : _benchLayout?.Targets.Any(t => t.SessionId is null) == true ? UsageText.BenchSessionStopKeysWithDeleteAll : UsageText.BenchSessionStopKeys;
+    /// <summary>The test an About the tests stop stands for (2026-12-02), null for any other stop.</summary>
+    private string? UsageBenchTest(int stop) =>
+        _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].TestId : null;
+
+    /// <summary>
+    /// The Bench stop's hint (2026-11-29): a biggest session restores (the delete-all chord while runs are saved), a test's row opens or closes
+    /// (2026-12-02), the rest delete.
+    /// </summary>
+    private string UsageBenchStopKeys(int stop) => UsageBenchTest(stop) is not null ? UsageText.BenchAboutStopKeys
+        : UsageBenchSession(stop) is null ? UsageText.BenchStopKeys
+        : _benchLayout?.Targets.Any(t => t.IsRuns) == true ? UsageText.BenchSessionStopKeysWithDeleteAll : UsageText.BenchSessionStopKeys;
 
     /// <summary>
     /// Enter on a biggest session (2026-11-29, the user's ask): the visit ends and <c>/sessions &lt;id&gt;</c> runs as typed, with its own
@@ -111,6 +121,22 @@ internal sealed partial class ChatScreen
     /// <summary>A Bench stop's key: Del (or Backspace with no find typed) closes the pane for the delete's question, refused while a run goes.</summary>
     private Task<InfoStopResult> UsageBenchStopKeyAsync(int stop, InfoStopKey key, ReplyRun reply)
     {
+        // A test in About the tests (2026-12-02): Enter or Space opens or closes its explanation, in place; Del does nothing there.
+        if (UsageBenchTest(stop) is { } test)
+        {
+            if (key is not (InfoStopKey.Enter or InfoStopKey.Space))
+            {
+                return Task.FromResult(InfoStopResult.Ignored);
+            }
+
+            if (!_benchOpen.Remove(test))
+            {
+                _benchOpen.Add(test);
+            }
+
+            return Task.FromResult(InfoStopResult.Stay);
+        }
+
         // A biggest session (2026-11-29): Enter closes the pane to restore it, Del does nothing there.
         if (UsageBenchSession(stop) is not null)
         {
@@ -157,16 +183,56 @@ internal sealed partial class ChatScreen
         });
 
     /// <summary>
-    /// The run picker (2026-12-02): what <c>/bench</c> takes, every test first, then each group, then each test, the word padded and its note dim.
-    /// The word picked, or null for Esc.
+    /// The run picker (2026-12-02): what <c>/bench</c> takes in two lists (later that day, the user's ask), the groups and every test under
+    /// <see cref="UsageText.BenchRunGroupsHeading"/>, each test under <see cref="UsageText.BenchRunTestsHeading"/> (<see cref="BenchRunRows"/>), the
+    /// cursor on <c>all</c>. The word picked, or null for Esc.
     /// </summary>
     private async Task<string?> UsageBenchPickAsync(CancellationToken cancellationToken)
     {
         var choices = BenchRunChoices();
+        var (rows, headings, choiceOf) = BenchRunRows(choices, BenchRunGroupCount);
+        int? picked = await _menu.ChooseAsync(new MenuPage(UsageText.BenchRunTitle, rows, SettingsMenu.PickKeys) { Headings = headings }, cancellationToken,
+            choiceOf.ToList().IndexOf(0)).ConfigureAwait(false);
+        return picked is int row && row >= 0 && row < choiceOf.Count && choiceOf[row] is int at and >= 0 ? choices[at].Word : null;
+    }
+
+    /// <summary>How many of <see cref="BenchRunChoices"/> are groups: <c>all</c> and each category's word; the tests follow.</summary>
+    internal static int BenchRunGroupCount => 1 + BenchCatalog.CategoryWords.Count;
+
+    /// <summary>
+    /// The run picker's rows (2026-12-02, the user's ask: groups and single tests apart): the Groups heading over the first
+    /// <paramref name="groups"/> choices, a blank line, the Tests heading over the rest, each choice its word padded and its note dim; the
+    /// headings' rows, and each row's choice (-1 for a heading or the blank). Pure.
+    /// </summary>
+    internal static (IReadOnlyList<string> Rows, IReadOnlySet<int> Headings, IReadOnlyList<int> ChoiceOf) BenchRunRows(IReadOnlyList<(string Word, string Note)> choices, int groups)
+    {
+        ArgumentNullException.ThrowIfNull(choices);
         int width = choices.Max(c => c.Word.Length) + 2;
-        var rows = choices.Select(c => Spectre.Console.Markup.Escape(c.Word.PadRight(width)) + Theme.DimMarkup(Spectre.Console.Markup.Escape(c.Note))).ToList();
-        int? picked = await _menu.ChooseAsync(new MenuPage(UsageText.BenchRunTitle, rows, SettingsMenu.PickKeys), cancellationToken).ConfigureAwait(false);
-        return picked is int at && at >= 0 && at < choices.Count ? choices[at].Word : null;
+        var rows = new List<string>();
+        var headings = new HashSet<int>();
+        var choiceOf = new List<int>();
+        void Heading(string title)
+        {
+            headings.Add(rows.Count);
+            rows.Add(SectionRule.Markup(title));
+            choiceOf.Add(-1);
+        }
+
+        Heading(UsageText.BenchRunGroupsHeading);
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (i == groups)
+            {
+                rows.Add("");   // the gap before a heading, as the settings tabs (2026-12-02)
+                choiceOf.Add(-1);
+                Heading(UsageText.BenchRunTestsHeading);
+            }
+
+            rows.Add(Spectre.Console.Markup.Escape(choices[i].Word.PadRight(width)) + Theme.DimMarkup(Spectre.Console.Markup.Escape(choices[i].Note)));
+            choiceOf.Add(i);
+        }
+
+        return (rows, headings, choiceOf);
     }
 
     /// <summary>The run picker's choices in order (2026-12-02): <c>all</c>, each group's word, each test's id, with <c>/bench</c>'s completion notes. Pure.</summary>
@@ -184,7 +250,7 @@ internal sealed partial class ChatScreen
     private InfoButton UsageBenchDeleteAllButton(ReplyRun reply) => new(
         TextCells.Spaced(UsageText.BenchDeleteAllButton),   // measured and drawn alike where a selector sequence is drawn one cell (2026-11-29)
         new InfoKey(null, ConsoleKey.Delete, ConsoleModifiers.Shift),
-        () => _benchLayout is { } layout ? layout.Targets.Any(t => t.SessionId is null) : BenchRuns().Count > 0,   // a session row is no run (2026-11-29)
+        () => _benchLayout is { } layout ? layout.Targets.Any(t => t.IsRuns) : BenchRuns().Count > 0,   // a session row is no run (2026-11-29), nor a test's (2026-12-02)
         stop =>
         {
             if (_benchRunning)

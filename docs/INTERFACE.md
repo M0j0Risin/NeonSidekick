@@ -156,7 +156,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a skill with files, History, Tool calls, Tool results, Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures or a tool under them prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
-| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -186,6 +186,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
 | `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File browser/tree mode* · `e` *Image edit mode* · `v` *Obsidian vault* · `a` *Advisor list* · `p` *Print default printer* |
 | `/tools` › Files › Video | `p` *Video files play in* |
+| `/tools` › Core › Shell | `d` runs `/shell doctor`, `e` runs `/shell env` (the pane closes, the report lands in the transcript) |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
 | The connection lists (*SQL connections* … *UNC shares*, *Event log computers*, *Service computers*, *Task computers*, *Directory domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
@@ -416,7 +417,8 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | ⏳ | dark while *Queue mode* is `off` | `/queue` |
 | 🙋 | dark while *Ask user* is off | `/tools ask` |
 | 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
-| 👮 / 🥷 / 🕵️ | *Shell police* `on` / `off` / `strict` (Windows only); dark while the policy is `off` | `/shell police` |
+| 👮 / 🥷 / 🕵️ | *Shell police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
+| 🫧 / 🦋 | *Shell isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |

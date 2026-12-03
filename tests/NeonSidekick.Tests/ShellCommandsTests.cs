@@ -314,6 +314,20 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.DoctorRight(true, IsolationNetwork.None), report.HeadingPlain);
     }
 
+    /// <summary>
+    /// The doctor's heading names the network mode and wears the isolation glyph either way (2026-12-02, the user's asks): 🫧 on, 🦋 off; each two
+    /// cells, so the heading's right edge holds.
+    /// </summary>
+    [Fact]
+    public void Doctor_TheHeadingsRight_NamesTheNetwork_AndWearsItsGlyph()
+    {
+        Assert.Equal("🫧 isolation on · network: both", ShellText.DoctorRight(true, IsolationNetwork.Both));
+        Assert.Equal("🫧 isolation on · network: none", ShellText.DoctorRight(true, IsolationNetwork.None));
+        Assert.Equal("🦋 isolation off", ShellText.DoctorRight(false, IsolationNetwork.Both));
+        Assert.Equal(2, NeonSidekick.UI.TextCells.Width(ShellText.IsolationOffGlyph));
+        Assert.Equal(2, NeonSidekick.UI.TextCells.Width(NeonSidekick.UI.ScreenPane.IsolationGlyph));
+    }
+
     [Fact]
     public void Doctor_Build_SkippedProbes_AndARefusedFolder()
     {
@@ -452,7 +466,8 @@ public sealed class ShellCommandsTests : IDisposable
     }
 
     /// <summary>
-    /// The path column follows the width: every tool row's ⧉ in one column and every status row's in another, no line wider than the width less
+    /// The path column follows the width: every tool row's ⧉ and every status row's in one column (2026-12-02, the user's ask: two columns until
+    /// then, a cell or two apart), no line wider than the width less
     /// one, no path cut at 200, the long one cut at 100 and 60 with its ⧉ still drawn. Since 2026-12-02 (the user's ask) the ⧉ comes first,
     /// each value two cells after it, every value of a block in one column (a row that copies nothing too), and the fix's ⧉ under its note's └.
     /// </summary>
@@ -469,8 +484,7 @@ public sealed class ShellCommandsTests : IDisposable
 
         Assert.All(report.Lines, line => Assert.True(NeonSidekick.UI.TextCells.Width(Drawn(line, width)) <= width - 1, Drawn(line, width)));
         Assert.Equal(4, statusRows.Count);
-        Assert.Single(statusRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
-        Assert.Single(pathRows.Select(line => GlyphColumn(Drawn(line, width))).Distinct());
+        Assert.Single(statusRows.Concat(pathRows).Select(line => GlyphColumn(Drawn(line, width))).Distinct());   // one column for both blocks
         Assert.All(statusRows.Concat(pathRows), line => Assert.True(GlyphColumn(Drawn(line, width)) > 0));
         string python = Drawn(pathRows.Single(line => line.Copy == Path.GetDirectoryName(longPath)), width);
         Assert.Equal(width >= 200, python.Contains(longPath, StringComparison.Ordinal));

@@ -1972,7 +1972,7 @@ internal sealed partial class ChatScreen
             editorRoots: () => WithProjectNames(_skillRoots(), _catalog), draftReady: () => _session.Assistant is not null || _session.ShownUnloaded,
             draft: DraftSkillAsync, externalSkills: () => _effective().ExternalSkills);
         // The /tools pane (2026-09-19): the tool list over the live facts, the Ask / Files / Web rows through the settings menu.
-        _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane) { Opened = () => _toolsWalkPath = true };
+        _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane) { Opened = () => _toolsWalkPath = true, RunTyped = UsageRunAsTyped };   // RunTyped: Core › Shell's d and e (2026-12-02)
         // The /mcp pane (2026-09-20): the servers and their tools over the session's snapshot, the Options rows through the settings menu.
         _mcpMenu = new McpMenu(McpFacts, _mcp, settings, _menu, _flow, _menuPane, _openFile, _effective)
         {
@@ -2320,7 +2320,7 @@ internal sealed partial class ChatScreen
     /// the user's ask: "it always shows whether memory is on or off"). Pinned.
     /// </summary>
     public static readonly string ToolbarStrip = string.Join(GlyphSeparator, ToolbarItems.Names
-        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Path or ToolbarItems.Model))
+        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Isolation or ToolbarItems.Path or ToolbarItems.Model))
         .Select(ToolbarItems.Glyph));
 
     /// <summary>
@@ -2330,16 +2330,17 @@ internal sealed partial class ChatScreen
     /// (the user's ask; on the slab, <see cref="ToolbarItemOff"/>; none from 2026-09-22 until then); every other glyph always, the disk among them
     /// (its Memory switch shows as the slab). Every item checked (not the saved default, which narrowed on 2026-09-29). Pinned.
     /// </summary>
-    public static string ToolbarStripFor(Shell.CommandPolicyMode policy, bool police, bool watch = false) =>
-        ToolbarStripFor(ToolbarItems.Names.ToHashSet(StringComparer.Ordinal), policy, police, watch);
+    public static string ToolbarStripFor(Shell.CommandPolicyMode policy, bool police, bool watch = false, bool isolation = false) =>
+        ToolbarStripFor(ToolbarItems.Names.ToHashSet(StringComparer.Ordinal), policy, police, watch, isolation);
 
     /// <summary>
     /// The strip for the items Show toolbar checks (2026-09-29, the user's ask): each checked glyph in strip order, the lock
     /// and the officer (or the ninja, 2026-10-02) where their switches allow them; empty when none is. Pinned.
     /// </summary>
     /// <remarks><paramref name="watch"/> (2026-12-01): <c>Shell police watch</c> on where it has a backend, the officer then 🕵️.</remarks>
-    public static string ToolbarStripFor(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, bool watch = false) =>
-        ToolbarGlyphs(items, policy, police, static _ => false, watch: watch).Strip;
+    /// <remarks><paramref name="isolation"/> (2026-12-02): <c>Shell isolation</c> on, the isolation slot then 🫧, else 🦋.</remarks>
+    public static string ToolbarStripFor(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, bool watch = false, bool isolation = false) =>
+        ToolbarGlyphs(items, policy, police, static _ => false, watch: watch, isolation: isolation).Strip;
 
     /// <summary>
     /// Whether the police slot draws 🕵️ for <paramref name="shown"/> (2026-12-01): <c>Shell police watch</c> on and the watch backed here
@@ -2357,7 +2358,8 @@ internal sealed partial class ChatScreen
     public static (string Strip, IReadOnlyList<int> Off) ToolbarStripFor(IReadOnlySet<string> items, AppSettingsData shown, bool noToolsOffered = false)
     {
         ArgumentNullException.ThrowIfNull(shown);
-        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown));
+        return ToolbarGlyphs(items, ToolbarPolicy(shown), shown.ShellPolice, id => ToolbarItemOff(id, shown, noToolsOffered), ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight).All, ToolbarWatch(shown),
+            shown.ShellIsolation);
     }
 
     /// <summary>
@@ -2429,10 +2431,11 @@ internal sealed partial class ChatScreen
             return !(directoryHere ?? OperatingSystem.IsWindows()) || !shown.DirectoryTools;   // a Mac has one since 2026-10-18 (the screen says so)
         }
 
-        if (id == ToolbarItems.Police)
+        if (id is ToolbarItems.Police or ToolbarItems.Isolation)
         {
             // 2026-11-23, the user's ask: the officer on the slab under the policy off; the police switch itself shows only as the glyph
-            // (👮, 🕵️ or 🥷), never as the slab. The policy slot left the slab on 2026-12-01: 🚫 says off itself.
+            // (👮, 🕵️ or 🥷), never as the slab. The policy slot left the slab on 2026-12-01: 🚫 says off itself. The isolation slot the same
+            // (2026-12-02): under the policy off isolation holds nothing, its own switch shown as 🫧 or 🦋.
             return ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off;
         }
 
@@ -2458,6 +2461,7 @@ internal sealed partial class ChatScreen
     {
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
+        UI.ScreenPane.IsolationGlyph or Shell.ShellText.IsolationOffGlyph => ToolbarItems.Isolation,   // 2026-12-02
         _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Model) && ToolbarItems.Glyph(id) == glyph),
     };
 
@@ -2481,7 +2485,8 @@ internal sealed partial class ChatScreen
         string? state = id switch
         {
             ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
-            ToolbarItems.Police => !shown.ShellPolice ? ToolbarItems.OffWord : ToolbarWatch(shown) ? ToolbarItems.WatchingState : ToolbarItems.OnWord,
+            ToolbarItems.Police => !shown.ShellPolice ? Shell.ShellText.PoliceOff : ToolbarWatch(shown) ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol,   // its picker's words (2026-12-02)
+            ToolbarItems.Isolation => shown.ShellIsolation ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-12-02
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14
@@ -2517,7 +2522,8 @@ internal sealed partial class ChatScreen
     /// The one walk the strips share, over <paramref name="order"/> (the user's, 2026-10-12; <see cref="ToolbarItems.Names"/> when
     /// null): the glyphs drawn and the places of the ones <paramref name="off"/> names.
     /// </summary>
-    private static (string Strip, IReadOnlyList<int> Off) ToolbarGlyphs(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, Func<string, bool> off, IReadOnlyList<string>? order = null, bool watch = false)
+    private static (string Strip, IReadOnlyList<int> Off) ToolbarGlyphs(IReadOnlySet<string> items, Shell.CommandPolicyMode policy, bool police, Func<string, bool> off, IReadOnlyList<string>? order = null, bool watch = false,
+        bool isolation = false)
     {
         ArgumentNullException.ThrowIfNull(items);
         var glyphs = new List<string>();
@@ -2529,7 +2535,7 @@ internal sealed partial class ChatScreen
                 continue;
             }
 
-            if (ToolbarGlyph(id, policy, police, watch) is not { } glyph)
+            if (ToolbarGlyph(id, policy, police, watch, isolation) is not { } glyph)
             {
                 continue;
             }
@@ -2550,12 +2556,14 @@ internal sealed partial class ChatScreen
     /// Under the policy <c>off</c> the officer or the ninja still draw, on the off slab (<see cref="ToolbarItemOff"/>, 2026-11-23, the user's ask), and the
     /// policy slot 🚫, bright (2026-12-01, the user's pick; the dark lock until then). 🕵️ for the officer while <paramref name="watch"/> (2026-12-01).
     /// </summary>
-    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch = false) => id switch
+    /// <remarks>The isolation slot (2026-12-02, the user's ask): 🫧 while <paramref name="isolation"/>, 🦋 (<see cref="Shell.ShellText.IsolationOffGlyph"/>) while not.</remarks>
+    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch = false, bool isolation = false) => id switch
     {
+        ToolbarItems.Isolation => SettingsMenu.ValueGlyph(SettingsField.ShellIsolation, isolation ? "on" : "off"),   // one mapping with the row and its picker
         ToolbarItems.Path or ToolbarItems.Model => null,
         // One mapping with the Shell tab's rows and pickers (2026-12-02, SettingsMenu.ValueGlyph).
         ToolbarItems.CmdList => SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)),
-        ToolbarItems.Police => SettingsMenu.ValueGlyph(SettingsField.ShellPolice, !police ? Shell.ShellText.PoliceOff : watch ? Shell.ShellText.PoliceStrict : Shell.ShellText.PoliceOn),
+        ToolbarItems.Police => SettingsMenu.ValueGlyph(SettingsField.ShellPolice, !police ? Shell.ShellText.PoliceOff : watch ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol),
         _ => ToolbarItems.Glyph(id),
     };
 
@@ -2962,6 +2970,7 @@ internal sealed partial class ChatScreen
         AskToolGlyph => ToolsText.SwitchLine(ToolbarItems.Ask),
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ShellText.PoliceLandingLine,
+        ScreenPane.IsolationGlyph or ShellText.IsolationOffGlyph => ShellText.IsolationLandingLine,   // 2026-12-02: its row
         FilesToolGlyph => ToolsText.SwitchLine(ToolbarItems.Files),
         ImageToolGlyph => ToolsText.SwitchLine(ToolbarItems.Image),
         WebToolGlyph => ToolsText.SwitchLine(ToolbarItems.Web),

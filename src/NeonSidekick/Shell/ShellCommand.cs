@@ -33,7 +33,7 @@ public enum ShellVerb
     /// <summary>Bare <c>/shell police</c>: lands on <i>Shell police</i>'s row.</summary>
     PoliceLand,
 
-    /// <summary><c>/shell police off|on|strict</c> (strict since 2026-12-02).</summary>
+    /// <summary><c>/shell police off|patrol|detective</c> (since 2026-12-02; <c>on</c> still taken as patrol).</summary>
     PoliceSet,
 
     /// <summary>A word <c>/shell</c> doesn't know: <see cref="ShellCommandArgs.Value"/> is the usage line to print.</summary>
@@ -107,7 +107,8 @@ public static class ShellCommand
                 return value switch
                 {
                     "" => new ShellCommandArgs(ShellVerb.PoliceLand),
-                    ShellText.PoliceOff or ShellText.PoliceOn or ShellText.PoliceStrict => new ShellCommandArgs(ShellVerb.PoliceSet, value),   // strict: 2026-12-02
+                    ShellText.PoliceOff or ShellText.PolicePatrol or ShellText.PoliceDetective => new ShellCommandArgs(ShellVerb.PoliceSet, value),
+                    ShellText.PoliceOnAlias => new ShellCommandArgs(ShellVerb.PoliceSet, ShellText.PolicePatrol),   // the old word (2026-12-02)   // strict: 2026-12-02
                     _ => Usage(ShellText.PoliceUsage),
                 };
             default:

@@ -85,6 +85,8 @@ public partial class ChatScreenTests
     /// <summary>
     /// 📷 on the lower rule (2026-11-25, the user's ask: on the status bar, unchecking Status hid it): drawn while the camera is live with Status
     /// unchecked, and a double-click there is <c>/camera off</c> — the live view let go, the notice said.
+    /// The clicks wait until the rule shows 📷 (2026-12-02: run alone, nothing redrew the rule between the camera going live and the clicks, so
+    /// the pane knew no item there and they fell on nothing; in the app its tick redraws it, and a person clicks only what is drawn).
     /// </summary>
     [Fact]
     public async Task TheLowerRulesCamera_ShowsWithStatusUnchecked_AndADoubleClickLetsItGo()
@@ -98,7 +100,17 @@ public partial class ChatScreenTests
         _liveView = (_, _) => view;
         StepsWhenIdle(
             Key(Keys.CtrlAlt(ConsoleKey.V)),
-            input => { input.PushClick(238, 101); input.PushClick(238, 101); },   // 📷 alone on the lower rule: the space after it at the right edge
+            input => _ = Task.Run(async () =>
+            {
+                // The pane's tick redraws the rule, as it does in the app; the tests' clock is manual, so it steps a tick at a time until 📷 is drawn.
+                await WaitUntilAsync(() =>
+                {
+                    _time.Advance(ScreenPane.Tick);
+                    return Output.Contains(" " + CameraText.Glyph + " ", StringComparison.Ordinal);
+                });
+                input.PushClick(238, 101);   // 📷 alone on the lower rule: the space after it at the right edge
+                input.PushClick(238, 101);
+            }),
             Line("/exit"));
 
         string output = await RunAsync();

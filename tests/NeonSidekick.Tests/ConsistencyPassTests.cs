@@ -67,6 +67,7 @@ public class ConsistencyPassTests
         InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › Automata › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
+        ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
         InfoPane.StopsHint(UsageText.BenchSessionStopKeysWithDeleteAll),   // a biggest session's stop (2026-11-29)
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)

@@ -240,8 +240,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        string[] drawn = ["settings", "tools", "sessions", "|", "profile", "themes", "usage", "|", "memory", "skills", "advisors", "|", "commands", "prompts", "queue", "|", "files", "web", "webui", "|", "cmdlist", "police", "shell"];
-        Assert.Contains("\n" + string.Join(" ", drawn.Select(id => id == "|" ? ScreenPane.DividerGlyph : ToolbarItems.Glyph(id))) + " ", output);   // ⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚
+        string[] drawn = ["settings", "tools", "sessions", "|", "profile", "themes", "usage", "|", "memory", "skills", "advisors", "|", "commands", "prompts", "queue", "|", "files", "web", "webui", "|", "cmdlist", "police", "isolation"];   // 🫧/🦋 after the officer since 2026-12-02 (🐚 until it went)
+        Assert.Contains("\n" + string.Join(" ", drawn.Select(id => id == "|" ? ScreenPane.DividerGlyph : id == "isolation" ? NeonSidekick.Shell.ShellText.IsolationOffGlyph : ToolbarItems.Glyph(id))) + " ", output);   // ⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚
     }
 
     /// <summary>

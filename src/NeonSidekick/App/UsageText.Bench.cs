@@ -76,13 +76,28 @@ public static partial class UsageText
     /// </summary>
     /// <remarks>Since 2026-11-29 (the Session database section) a stop may stand for one of the biggest sessions (<see cref="SessionId"/>):
     /// Enter restores it, and it matches no run, so no delete can reach runs through it.</remarks>
-    public sealed record BenchStop(string Model, string? Level, DateTimeOffset? At = null, long? SessionId = null)
+    /// <remarks>Since 2026-12-02 (About the tests) a stop may stand for a test's explanation (<see cref="TestId"/>): Enter or Space opens or closes it, and
+    /// it matches no run either.</remarks>
+    public sealed record BenchStop(string Model, string? Level, DateTimeOffset? At = null, long? SessionId = null, string? TestId = null)
     {
         /// <summary>Whether <paramref name="run"/> is what this stop deletes.</summary>
-        public bool Matches(BenchRun run) => SessionId is null && At is { } at
+        public bool Matches(BenchRun run) => TestId is null && (SessionId is null && At is { } at
             ? run.At == at && run.Model.Equals(Model, StringComparison.OrdinalIgnoreCase)
-            : SessionId is null && BenchGrid.SameRow(run, Model, Level);
+            : SessionId is null && BenchGrid.SameRow(run, Model, Level));
+
+        /// <summary>Whether it stands for saved runs (a grid row or a recent run), the stops a delete reaches.</summary>
+        public bool IsRuns => SessionId is null && TestId is null;
     }
+
+    /// <summary>The Bench tab's last section (2026-12-02, the user's ask: at the very bottom). Pinned.</summary>
+    public const string BenchAboutHeading = "About the tests";
+
+    /// <summary>The hint on a test's row in About the tests. Pinned by the hint's fit test.</summary>
+    public const string BenchAboutStopKeys = "Enter = open or close · " + BenchRunKeys;
+
+    /// <summary>A closed and an open test row's mark: a code block's fold glyphs (<see cref="ToolGroupText.CollapsedGlyph"/>, the user's ask).</summary>
+    public const string BenchAboutClosed = ToolGroupText.CollapsedGlyph + " ";
+    public const string BenchAboutOpen = ToolGroupText.ExpandedGlyph + " ";
 
     /// <summary>The Bench tab built once (2026-11-28): its content, each stop's first line in it, and what each stop stands for.</summary>
     public sealed record BenchLayoutResult(IRenderable Content, IReadOnlyList<int> Stops, IReadOnlyList<BenchStop> Targets);
@@ -106,6 +121,10 @@ public static partial class UsageText
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";
 
+    /// <summary>The run picker's two lists' headings (2026-12-02, the user's ask): every test and each category, then single tests. Pinned.</summary>
+    public const string BenchRunGroupsHeading = "Groups";
+    public const string BenchRunTestsHeading = "Tests";
+
     /// <summary>
     /// The Bench tab's delete-all button (2026-11-28, Item #8): on the strip after the titles while runs are saved; Shift+Del presses it.
     /// The can with U+FE0F since 2026-11-29 (the user's ask: the bare U+1F5D1 was painted two cells over its one, hiding the space and
@@ -118,8 +137,8 @@ public static partial class UsageText
     /// Models table at the top (2026-11-30); null leaves it out.
     /// </summary>
     public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database = null,
-        ModelsFacts? models = null) =>
-        new Rows(BenchRows(runs, current, width, database, models).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+        ModelsFacts? models = null, IReadOnlySet<string>? openTests = null) =>
+        new Rows(BenchRows(runs, current, width, database, models, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
 
     /// <summary>
     /// The tab with its row cursor's stops (2026-11-28, Item #8 of the /usage cleanup): every grid row and every Recent runs line, nothing
@@ -127,10 +146,10 @@ public static partial class UsageText
     /// the rows before it draw (review 5, pass 5): a blank row draws none and a dim note may wrap, so rows are not lines.
     /// </summary>
     public static BenchLayoutResult BenchLayout(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        Func<IRenderable, int> lines, SessionDbStats? database = null, ModelsFacts? models = null)
+        Func<IRenderable, int> lines, SessionDbStats? database = null, ModelsFacts? models = null, IReadOnlySet<string>? openTests = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var rows = BenchRows(runs, current, width, database, models);
+        var rows = BenchRows(runs, current, width, database, models, openTests);
         var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
@@ -156,9 +175,10 @@ public static partial class UsageText
         SessionDbStats? database = null, ModelsFacts? models = null) =>
         BenchRows(runs, current, width, database, models).Select(r => r.Plain);
 
-    /// <remarks>The Session database section (2026-11-29) follows on every path, after a blank row, when <paramref name="database"/> is given.</remarks>
+    /// <remarks>The Session database section (2026-11-29) follows on every path, after a blank row, when <paramref name="database"/> is given; About
+    /// the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id.</remarks>
     private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database,
-        ModelsFacts? models)
+        ModelsFacts? models, IReadOnlySet<string>? openTests = null)
     {
         var rows = BenchRowsAbove(runs, current, width, models);
         if (database is not null)
@@ -167,7 +187,48 @@ public static partial class UsageText
             rows.AddRange(DatabaseRows(database, Math.Max(1, width)));
         }
 
+        rows.Add(new BenchRow("", new Text("")));
+        rows.AddRange(AboutRows(openTests ?? new HashSet<string>()));
         return rows;
+    }
+
+    /// <summary>
+    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name dim, then a row per test, a stop, drawn as a code
+    /// block's label (its fold glyph, id and title in <see cref="Theme.MarkdownCodeLabel"/>); an open test's explanation under it
+    /// (<see cref="BenchText.About"/>) as a code block's body, one slab in <see cref="Theme.MarkdownCodeBlock"/> indented under the title, the
+    /// three parts wrapped, the second and third led by their bold label.
+    /// </summary>
+    private static IEnumerable<BenchRow> AboutRows(IReadOnlySet<string> open)
+    {
+        yield return new BenchRow(SectionRule.Lead + " " + BenchAboutHeading, new SectionRule(SectionRule.Markup(BenchAboutHeading)));
+        int idWidth = BenchCatalog.All.Max(t => t.Id.Length) + 2;
+        string under = new(' ', BenchAboutClosed.Length + idWidth);
+        foreach (var group in BenchCatalog.All.GroupBy(t => t.Category))
+        {
+            string name = BenchText.GroupName(group.Key);
+            yield return new BenchRow(name, new Text(name, Theme.DimText));
+            foreach (var test in group)
+            {
+                bool isOpen = open.Contains(test.Id);
+                string mark = isOpen ? BenchAboutOpen : BenchAboutClosed;
+                string plain = mark + test.Id.PadRight(idWidth) + test.Title;
+                yield return new BenchRow(plain, new Markup(Theme.StyleMarkup(Theme.MarkdownCodeLabel, plain)), new BenchStop("", null, TestId: test.Id));
+                if (!isOpen)
+                {
+                    continue;
+                }
+
+                var (what, passes, tells) = BenchText.About(test.Id);
+                var slab = Theme.MarkdownCodeBlock;
+                var bold = new Style(slab.Foreground, slab.Background, Decoration.Bold);
+                var body = new Rows(
+                    new Paragraph(what, slab),
+                    new Paragraph(BenchText.AboutPassesLabel, bold).Append(passes, slab),
+                    new Paragraph(BenchText.AboutTellsLabel, bold).Append(tells, slab));
+                string plainBody = string.Join("\n", under + what, under + BenchText.AboutPassesLabel + passes, under + BenchText.AboutTellsLabel + tells);
+                yield return new BenchRow(plainBody, new Indented(new UI.Markdown.PaddedSlab(body, slab), under.Length));
+            }
+        }
     }
 
     /// <remarks>From 2026-11-29 (the user's ask) without In use, which was the Context tab's Models: the Tests rule first, over

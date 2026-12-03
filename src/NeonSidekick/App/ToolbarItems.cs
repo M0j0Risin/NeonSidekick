@@ -51,6 +51,7 @@ public static class ToolbarItems
     public const string Ask = "ask";           // 2026-10-09, the user's ask: 🙋, the Ask user switch (/tools ask), between the disk and the lock (on by default since 2026-11-07)
     public const string CmdList = "cmdlist";
     public const string Police = "police";
+    public const string Isolation = "isolation";   // 2026-12-02, the user's ask: 🫧 on, 🦋 off, after the police; lands on Shell isolation's row
 
     // The tool switches (2026-10-03, the user's ask): each lands on its group's switch in /tools (/tools <group>; its own page until
     // 2026-12-01), and is drawn on the off slab while the switch is off. Each id is the group's /tools word (ToolsText.SwitchWords).
@@ -105,7 +106,7 @@ public static class ToolbarItems
     /// </summary>
     public static readonly string[] Names =
     [
-        Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police,
+        Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police, Isolation,
         Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
         Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Model,
     ];
@@ -121,7 +122,7 @@ public static class ToolbarItems
     /// 2026-09-29, every item before; a profile that saved the defaults as null follows. In <see cref="Names"/> order, which
     /// <see cref="Save"/> compares by. Pinned.
     /// </summary>
-    public static readonly string[] Defaults = [Settings, Profile, Themes, WebUi, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, CmdList, Police, Files, Web, Advisors, Path];
+    public static readonly string[] Defaults = [Settings, Profile, Themes, WebUi, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, CmdList, Police, Isolation, Files, Web, Advisors, Path];   // Isolation since 2026-12-02
 
     /// <summary>
     /// The glyph an item draws on the checklist (the lock's closed one for <see cref="CmdList"/>; the folder for the path
@@ -145,6 +146,7 @@ public static class ToolbarItems
         Ask => ChatScreen.AskToolGlyph,
         CmdList => ChatScreen.CmdAskToolGlyph,
         Police => ChatScreen.PoliceToolGlyph,
+        Isolation => UI.ScreenPane.IsolationGlyph,
         Files => ChatScreen.FilesToolGlyph,
         Image => ChatScreen.ImageToolGlyph,
         Web => ChatScreen.WebToolGlyph,
@@ -199,6 +201,7 @@ public static class ToolbarItems
         Ask => "Ask",
         CmdList => "Shell policy",   // "Shell allowed commands" until 2026-12-01: the slot is the policy's, 🚫/🔒/🚀
         Police => "Shell police",
+        Isolation => "Shell isolation",
         Files => "Files",
         Image => "Image",
         Web => "Web",
@@ -256,6 +259,7 @@ public static class ToolbarItems
         Queue => SlashCommands.QueueWord,
         CmdList => Shell.ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell (/tools shell allowed|police until then)
         Police => Shell.ShellText.PoliceLandingLine,
+        Isolation => Shell.ShellText.IsolationLandingLine,   // 2026-12-02: its row in /tools › Core › Shell
         Log => ChatScreen.LogToolLine,
         Process => Viewer.ProcessWindowText.Word,
         ComfyView => ChatScreen.ComfyViewToolLine,
@@ -367,7 +371,7 @@ public static class ToolbarItems
         [Memory, Skills, Advisors],
         [Commands, Prompts, Queue],
         [Files, Web, WebUi],
-        [CmdList, Police],
+        [CmdList, Police, Isolation],   // 🫧 with the shell group since 2026-12-02
         [Process, Log],
         [Comfy, ComfyView, ComfyThumbs, Favorites],
         [Midi, Camera, Print],
@@ -417,7 +421,6 @@ public static class ToolbarItems
     public const string OffWord = "off";
 
     /// <summary>The police slot's state while the watch is on too (2026-12-01, 🕵️): its one-click note says so. Pinned.</summary>
-    public const string WatchingState = "on, watch on";
 
     /// <summary><c>/toolbar edit</c> (2026-10-12, the user's ask, as <c>/homebar edit</c>): the <c>Toolbar</c> row's checklist. Pinned.</summary>
     public const string EditWord = "edit";

@@ -83,7 +83,7 @@ Elsewhere:
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and the session database's size, coverage and biggest sessions. |
+| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, the session database's size, coverage and biggest sessions, and what each test checks. |
 | `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
@@ -137,7 +137,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
 | `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell policy* or *Shell police*. |
-| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|on\|strict` | Sets the setting; yolo and police off ask first. |
+| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective` | Sets the setting; yolo and police off ask first. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |

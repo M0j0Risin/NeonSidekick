@@ -170,12 +170,15 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         Assert.Contains(lines, l => l.StartsWith("Biggest     #388", StringComparison.Ordinal));
 
         var layout = UsageText.BenchLayout([], null, 120, _ => 1, database: Sample());
-        Assert.Equal([388L, 7L], layout.Targets.Select(t => t.SessionId!.Value));
+        Assert.Equal([388L, 7L], layout.Targets.Where(t => t.SessionId is not null).Select(t => t.SessionId!.Value));   // About the tests' stops after them (2026-12-02)
 
         var unreadable = UsageText.BenchLines([], null, 120, database: SessionDbStats.Unreadable).ToList();
-        Assert.Equal(UsageText.BenchDatabaseUnreadable, unreadable[^1]);
+        Assert.Equal(UsageText.BenchDatabaseUnreadable, unreadable[AboutAt(unreadable) - 2]);   // the section's last line, then a blank, then About the tests
         Assert.DoesNotContain(UsageText.BenchDatabaseHeading, string.Join("\n", UsageText.BenchLines([], null, 120)));   // none given: left out
     }
+
+    /// <summary>Where About the tests' heading is: the section after the database's since 2026-12-02.</summary>
+    private static int AboutAt(List<string> lines) => lines.FindIndex(line => line.Contains(UsageText.BenchAboutHeading, StringComparison.Ordinal));
 
     [Fact]
     public void AnEmptyStore_ShowsFile_Holds_AndKept_Only()
@@ -184,7 +187,7 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         var lines = UsageText.BenchLines([], null, 120, database: empty).ToList();
         int heading = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading);
 
-        Assert.Equal(3, lines.Count - heading - 1);
+        Assert.Equal(3, AboutAt(lines) - heading - 2);   // up to the blank before About the tests (2026-12-02)
         Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.DbMeasuredLabel, StringComparison.Ordinal));
     }
 

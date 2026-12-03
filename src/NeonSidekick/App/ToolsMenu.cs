@@ -122,6 +122,7 @@ internal sealed class ToolsMenu
         return MenuPage.Tabbed(ToolsText.Label, tabs, tab, SettingsMenu.TabKeys) with
         {
             SpaceToggles = true,
+            Buttons = ShellButtons(),   // Core › Shell's d and e (2026-12-02), keys only there
             TabCursors = [ToolsText.FirstToolRow(offered), .. Enumerable.Repeat(0, tabs.Length - 1)],
             // The Offered tab's band says the cursor's tool (2026-10-05): a heading, a gap, the off line and the no-match row name none.
             // A group's menus say their own rows (2026-10-10, each sub-tab's Footer).
@@ -152,6 +153,7 @@ internal sealed class ToolsMenu
                 Footer = row => SettingsMenu.SectionedField(fields, sections, row) is { } field ? menu.FieldFooter(field, saved) : null,
                 Off = switches[i] == false,
                 Caption = ToolsText.MenuTitles[m] == ToolsText.SkillsMenuTitle ? ToolsText.SkillsMenuCaption : null,   // 2026-11-30
+                Hint = ToolsText.MenuTitles[m] == ToolsText.ShellTabTitle ? ToolsText.ShellTabKeys : null,   // d and e (2026-12-02)
             };
         }).ToList();
         var known = switches.OfType<bool>().ToList();
@@ -225,6 +227,32 @@ internal sealed class ToolsMenu
     /// <c>/shell</c>'s bare forms on theirs): its tab and menu shown, the cursor on it, no edit run. A row this system's pane doesn't draw opens
     /// on Offered, as with none.
     /// </param>
+    /// <summary>
+    /// Core › Shell's two keys (2026-12-02, the user's ask): <see cref="ToolsText.ShellDoctorKey"/> and <see cref="ToolsText.ShellEnvKey"/>, tied to that
+    /// menu's tab and sub-tab, hidden (no strip to draw them on). Their order is <see cref="ShellButtonLines"/>'. Pinned.
+    /// </summary>
+    internal static IReadOnlyList<MenuButton> ShellButtons()
+    {
+        int menu = ToolsText.MenuIndex(ToolsText.ShellTabTitle);
+        int tab = ToolsText.TabOfMenu(menu);
+        var menus = ToolsText.ShownMenus(tab);
+        int? sub = menus.Count > 1 ? menus.ToList().IndexOf(menu) : null;
+        return
+        [
+            new MenuButton(Shell.ShellText.DoctorWord, ToolsText.ShellDoctorKey) { Hidden = true, Tab = tab, Sub = sub },
+            new MenuButton(Shell.ShellText.EnvWord, ToolsText.ShellEnvKey) { Hidden = true, Tab = tab, Sub = sub },
+        ];
+    }
+
+    /// <summary>The lines <see cref="ShellButtons"/> run, in order: <c>/shell doctor</c> and <c>/shell env</c>.</summary>
+    internal static readonly string[] ShellButtonLines = [Shell.ShellText.Word + " " + Shell.ShellText.DoctorWord, Shell.ShellText.Word + " " + Shell.ShellText.EnvWord];
+
+    /// <summary>
+    /// Runs a line as typed once the pane has closed (2026-12-02, Core › Shell's <c>d</c> and <c>e</c>): the screen's, pended to the idle line or
+    /// deferred under a reply as a typed one is. Null: the keys do nothing (a host with no screen).
+    /// </summary>
+    public Action<string>? RunTyped { get; set; }
+
     public async Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at = null)
     {
         var changes = SettingsChanges.None;
@@ -284,6 +312,18 @@ internal sealed class ToolsMenu
                 {
                     Sink.Notice(SettingsMenu.ReplyEndedNotice);   // the reply ended under the pane (2026-10-12): every row open now
                     kept = facts;
+                    continue;
+                }
+
+                if (pick.Button is int pressed and >= 0 && pressed < ShellButtonLines.Length)
+                {
+                    // Core › Shell's d or e (2026-12-02, the user's ask): the pane closes and the report runs as typed, landing in the transcript.
+                    if (RunTyped is { } run)
+                    {
+                        run(ShellButtonLines[pressed]);
+                        return changes;
+                    }
+
                     continue;
                 }
 
@@ -492,7 +532,7 @@ internal sealed class ToolsMenu
 
     /// <summary>
     /// What a landing on <c>Shell police</c> prints without the pane (<c>/tools shell police</c> until 2026-12-01): the row's name and its value,
-    /// <c>Shell police: strict</c> (off, on or strict since 2026-12-02, when the watch's own line went). Pinned.
+    /// <c>Shell police: detective</c> (off, patrol or detective since 2026-12-02, when the watch's own line went). Pinned.
     /// </summary>
     public static string PoliceLine(AppSettingsData saved)
     {
@@ -525,7 +565,7 @@ internal sealed class ToolsMenu
     /// <summary>
     /// What a landing on <paramref name="field"/> prints without the pane (2026-12-01, the toolbar landing, in place of the straight pages'
     /// paneless lines): <c>Shell policy</c> its value then the allowed commands (<see cref="AllowedCommandLines"/>, the session's
-    /// <paramref name="session"/> first), <c>Shell police</c> its value (off, on or strict) and the forbidden strings, any other row its plain
+    /// <paramref name="session"/> first), <c>Shell police</c> its value (off, patrol or detective) and the forbidden strings, any other row its plain
     /// <c>Name: value</c> line (a group's switch as <see cref="ToolsText.SwitchStateLine"/>). Pure.
     /// </summary>
     public static IEnumerable<string> LandingLines(SettingsField field, AppSettingsData saved, string profileDirectory, IReadOnlyList<string>? session = null)

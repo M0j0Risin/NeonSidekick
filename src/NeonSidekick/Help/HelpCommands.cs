@@ -547,7 +547,7 @@ public static class HelpCommands
             new("/shell isolation [on|off]", "Turn *Shell isolation* on or off; turning it on says what it does to the working directory's permissions. Alone, it opens the tools pane on that row, where Enter shows its status. Under a reply it waits for the reply."),
             new("/shell isolation purge", "Remove the profile's isolation container and its caches after a yes naming the size; isolated background commands stop and the grants come out. The next isolated command makes a new one. Refused while another copy of the app uses it. Windows only."),
             new("/shell policy [off|ask|yolo]", "Set *Shell policy*; yolo asks first. Alone, it opens the tools pane on that row. The toolbar's 🚫, 🔒 and 🚀 run it."),
-            new("/shell police [off|on|strict]", "Set the shell police: off, on, or strict (Windows: also watches the programs a command starts); off asks first. Alone, it opens the tools pane on that row. The toolbar's 👮, 🕵️ and 🥷 run it."),
+            new("/shell police [off|patrol|detective]", "Set the shell police: off, patrol (checks each command's text), or detective (Windows: also watches the programs a command starts); off asks first. Alone, it opens the tools pane on that row. The toolbar's 👮, 🕵️ and 🥷 run it."),
         ]),
         new("/shopping",
         [

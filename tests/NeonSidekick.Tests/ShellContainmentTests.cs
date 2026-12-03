@@ -332,22 +332,22 @@ public sealed class ShellContainmentTests : IDisposable
     public void ThePolice_ReadsOffOnOrWatch_FromItsTwoSwitches()
     {
         Assert.Equal("off", ShellText.PoliceMode(police: false, watch: true, watchHere: true));
-        Assert.Equal("on", ShellText.PoliceMode(police: true, watch: false, watchHere: true));
-        Assert.Equal("strict", ShellText.PoliceMode(police: true, watch: true, watchHere: true));
-        Assert.Equal("on", ShellText.PoliceMode(police: true, watch: true, watchHere: false));   // a Mac: no watch
-        Assert.Equal(["off", "on", "strict"], ShellText.PoliceModes(watchHere: true));
-        Assert.Equal(["off", "on"], ShellText.PoliceModes(watchHere: false));
-        Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ShellPolice, new AppSettingsData(), "C:\\p"));   // the default
+        Assert.Equal("patrol", ShellText.PoliceMode(police: true, watch: false, watchHere: true));
+        Assert.Equal("detective", ShellText.PoliceMode(police: true, watch: true, watchHere: true));
+        Assert.Equal("patrol", ShellText.PoliceMode(police: true, watch: true, watchHere: false));   // a Mac: no watch
+        Assert.Equal(["off", "patrol", "detective"], ShellText.PoliceModes(watchHere: true));   // off, on, strict until later on 2026-12-02
+        Assert.Equal(["off", "patrol"], ShellText.PoliceModes(watchHere: false));
+        Assert.Equal("patrol", SettingsMenu.FieldValue(SettingsField.ShellPolice, new AppSettingsData(), "C:\\p"));   // the default
 
-        foreach (var (mode, police, watch) in new[] { ("off", false, false), ("on", true, false), ("strict", true, true) })
+        foreach (var (mode, police, watch) in new[] { ("off", false, false), ("patrol", true, false), ("detective", true, true) })
         {
             var data = new AppSettingsData { ShellPolice = !police, ShellPoliceWatch = !watch };
             SettingsMenu.SetPolice(data, mode);
             Assert.Equal((police, watch), (data.ShellPolice, data.ShellPoliceWatch));
         }
 
-        Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Shell police: strict" : "Shell police: on", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
-        Assert.Equal("🥷 off    [#9A8BB8]shell police disabled[/]", SettingsMenu.ShellPoliceLabel("off"));   // the toolbar's glyph first (2026-12-02)
+        Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Shell police: detective" : "Shell police: patrol", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
+        Assert.Equal("🥷 off       [#9A8BB8]shell police disabled[/]", SettingsMenu.ShellPoliceLabel("off"));   // the toolbar's glyph first (2026-12-02)
     }
 
     [Fact]
