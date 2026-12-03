@@ -869,14 +869,14 @@ internal sealed partial class ChatScreen
     private int _privateClearOnIdle;
 
     /// <summary>
-    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does; 🫧 lands on
-    /// the <c>Shell isolation</c> row in Tools › Core › Shell (later on 2026-12-01, the user's pick, in place of switching it off), through
-    /// <c>/shell isolation</c>'s dispatch. True when the dispatch ended the screen.
+    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does (🫧 landed
+    /// on the <c>Shell isolation</c> row until 2026-12-02, when the toolbar's isolation item took its place). True when the dispatch ended the screen.
     /// </summary>
-    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken) =>
-        mark == UpperRuleMark.Private
-            ? await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false)
-            : await HandleAsync(NeonSidekick.Shell.ShellText.IsolationLandingLine, [], cancellationToken).ConfigureAwait(false);
+    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken)
+    {
+        _ = mark;   // 🕶️, the one mark left
+        return await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// 🕶️'s clear (2026-12-01, the user's ask: <c>/clear</c> from the mark, with its confirmation): a yes/no first, unless <c>/clear</c>'s own pictures
@@ -908,7 +908,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// 🕶️'s double-click under a reply (2026-12-01): the clear held for the idle line, said once (a second does nothing), so it never stops the
-    /// reply as a typed <c>/clear</c> would. 🫧's lands on its row instead (the watcher returns its line). Notices go through the queue the camera's click uses.
+    /// reply as a typed <c>/clear</c> would. Notices go through the queue the camera's click uses.
     /// </summary>
     private void RuleMarkWatched(UpperRuleMark mark)
     {

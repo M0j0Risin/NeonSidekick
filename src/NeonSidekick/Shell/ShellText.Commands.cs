@@ -134,7 +134,7 @@ public static partial class ShellText
     /// <summary>The line the police slot (👮, 🕵️, 🥷) runs: lands on <c>Shell police</c>. Pinned.</summary>
     public const string PoliceLandingLine = Word + " " + PoliceWord;
 
-    /// <summary>The line the upper rule's 🫧 runs on a double-click: lands on <c>Shell isolation</c>. Pinned.</summary>
+    /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell isolation</c>. Pinned.</summary>
     public const string IsolationLandingLine = Word + " " + IsolationWord;
 
     /// <summary>The help's summary. Pinned (40 cells at most).</summary>
@@ -258,7 +258,7 @@ public static partial class ShellText
 
     /// <summary>
     /// The doctor's right part: <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>. Pinned. The mode named as the network's, the
-    /// upper rule's 🫧 while isolation is on and <see cref="IsolationOffGlyph"/> while it's off, since 2026-12-02 (the user's asks: a bare
+    /// toolbar's 🫧 while isolation is on and <see cref="IsolationOffGlyph"/> while it's off, since 2026-12-02 (the user's asks: a bare
     /// <c>both</c> didn't say what it was).
     /// </summary>
     public static string DoctorRight(bool isolation, IsolationNetwork network) =>

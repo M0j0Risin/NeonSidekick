@@ -1820,9 +1820,7 @@ internal sealed partial class ChatScreen
             // The upper rule's 🎞️ (2026-10-03, the user's ask; a toggle since 2026-11-25, the user's ask: a click closes the strip as its
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
             StripToggle = () => EffectiveView().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
-            PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️
-            // 2026-11-30: 🫧 after 🕶️; hidden while Shell policy is off (2026-12-01, the user's pick: no shell command runs, as 👮 goes dark)
-            IsolationMark = () => EffectiveView() is var e && e.ShellIsolation && Shell.ShellContainment.Available(e) && !Shell.ShellContainment.Holds(e),
+            PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️ (🫧 after it until 2026-12-02: the toolbar's isolation item now)
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => EffectiveView().EmojiPicker,
             Placeholder = InputPlaceholder,
@@ -2557,7 +2555,7 @@ internal sealed partial class ChatScreen
     /// policy slot 🚫, bright (2026-12-01, the user's pick; the dark lock until then). 🕵️ for the officer while <paramref name="watch"/> (2026-12-01).
     /// </summary>
     /// <remarks>The isolation slot (2026-12-02, the user's ask): 🫧 while <paramref name="isolation"/>, 🦋 (<see cref="Shell.ShellText.IsolationOffGlyph"/>) while not.</remarks>
-    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch = false, bool isolation = false) => id switch
+    private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch, bool isolation) => id switch
     {
         ToolbarItems.Isolation => SettingsMenu.ValueGlyph(SettingsField.ShellIsolation, isolation ? "on" : "off"),   // one mapping with the row and its picker
         ToolbarItems.Path or ToolbarItems.Model => null,
@@ -2845,7 +2843,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
-            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
+            _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), shown.ShellIsolation) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
 
         // A divider only between two drawn items of its side (later on 2026-10-13, ItemOrder.ShownDividers).
@@ -3969,15 +3967,9 @@ internal sealed partial class ChatScreen
 
             if (_pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
             {
-                // The upper rule's 🕶️ or 🫧 under the reply (2026-12-01, the user's ask): the clear held for the idle line, as 📌's unpin is;
-                // 🫧 lands on the Shell isolation row (later on 2026-12-01), the Tools pane over the reply as a toolbar switch's is.
+                // The upper rule's 🕶️ under the reply (2026-12-01, the user's ask): the clear held for the idle line, as 📌's unpin is.
                 if (_queuedClicks.Second(InputLine.UpperRuleMarkPairKey(ruleMark)))
                 {
-                    if (ruleMark == UpperRuleMark.Isolated)
-                    {
-                        return ShellText.IsolationLandingLine;
-                    }
-
                     RuleMarkWatched(ruleMark);
                 }
 
@@ -13742,8 +13734,8 @@ internal sealed partial class ChatScreen
 
                         break;
                     case InputResult.RuleMark ruleMark:
-                        // A double-click on the upper rule's 🕶️ or 🫧 (2026-12-01, the user's ask): /clear's private path after a yes, or
-                        // Shell isolation switched as its row's Space does; no transcript row, the draft back after.
+                        // A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask): /clear's private path after a yes; no transcript
+                        // row, the draft back after.
                         _timers.Acknowledge();
                         DisarmExit();
                         if (await RuleMarkAsync(ruleMark.Mark, cancellationToken).ConfigureAwait(false))

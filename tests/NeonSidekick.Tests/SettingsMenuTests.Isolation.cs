@@ -48,4 +48,24 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.IsolationPurgeButton, Output, StringComparison.Ordinal);
         Assert.DoesNotContain(SettingsMenu.SelectAllButton, Output, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Turning isolation on marks its notice shown before the save (2026-12-02, the user's hand run: the notice twice): the save starts the
+    /// first grant at once, and that grant's own notice raced the command's. By /shell isolation on and by the row's flip alike.
+    /// </summary>
+    [Fact]
+    public async Task TurningIsolationOn_MarksItsNoticeShown_BeforeTheSave()
+    {
+        var seen = new List<bool>();
+        _menu.IsolationTurnedOn = () => seen.Add(_settings.Current.ShellIsolation);
+        _settings.Update(d => d.ShellIsolation = false);
+
+        await _menu.SetFromCommandAsync(SettingsField.ShellIsolation, "on", (_, _) => Task.FromResult(true), CancellationToken.None);
+        Assert.True(_settings.Current.ShellIsolation);
+        _settings.Update(d => d.ShellIsolation = false);
+        Assert.True(await _menu.FlipAsync(SettingsField.ShellIsolation, CancellationToken.None));
+
+        Assert.True(_settings.Current.ShellIsolation);
+        Assert.Equal([false, false], seen);   // each time while it was still off
+    }
 }

@@ -80,8 +80,8 @@ public abstract record InputResult
     public sealed record LowerRuleItem(LowerRuleKind Kind, string Draft) : InputResult;
 
     /// <summary>
-    /// A double-click on the upper rule's 🕶️ or 🫧 (2026-12-01, the user's ask, <see cref="ScreenPane.UpperRuleMarkAt"/>): the screen clears the
-    /// private conversation or switches isolation off; <see cref="Draft"/> as <see cref="HintRow"/>'s.
+    /// A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask, <see cref="ScreenPane.UpperRuleMarkAt"/>; 🫧 too until 2026-12-02): the
+    /// screen clears the private conversation; <see cref="Draft"/> as <see cref="HintRow"/>'s.
     /// </summary>
     public sealed record RuleMark(UpperRuleMark Mark, string Draft) : InputResult;
 

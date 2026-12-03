@@ -1467,7 +1467,7 @@ public sealed partial class InputLine
             }
             else if (pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
             {
-                // The upper rule's 🕶️ or 🫧 (2026-12-01, the user's ask): a double-click hands the mark to the screen, the draft back after.
+                // The upper rule's 🕶️ (2026-12-01, the user's ask): a double-click hands the mark to the screen, the draft back after.
                 _anchor = -1;
                 if (hintClicks.Second(UpperRuleMarkPairKey(ruleMark)))
                 {

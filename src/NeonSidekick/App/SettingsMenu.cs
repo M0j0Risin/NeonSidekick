@@ -8802,11 +8802,18 @@ internal sealed partial class SettingsMenu
         }
 
         bool on = value == "on";
+        bool isolationOn = field == SettingsField.ShellIsolation && on;
+        if (isolationOn)
+        {
+            // Marked shown before the save (2026-12-02, the user's hand run: the notice twice): the save starts the first grant at once,
+            // whose own notice raced this one.
+            IsolationTurnedOn?.Invoke();
+        }
+
         Apply(field, data => SetToggle(field, data, on));
-        if (field == SettingsField.ShellIsolation && on)
+        if (isolationOn)
         {
             Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
-            IsolationTurnedOn?.Invoke();
         }
 
         return true;
@@ -9065,6 +9072,13 @@ internal sealed partial class SettingsMenu
     private async Task<bool> SetToggleAsync(SettingsField field, AppSettingsData saved, bool on, CancellationToken cancellationToken)
     {
         bool takesInterrupt = field == SettingsField.SttWake && !on && saved.SttInterrupt;
+        bool isolationOn = field == SettingsField.ShellIsolation && on;
+        if (isolationOn)
+        {
+            // Marked shown before the save, which starts the first grant at once (2026-12-02, the notice twice).
+            IsolationTurnedOn?.Invoke();
+        }
+
         Apply(field, data =>
         {
             SetToggle(field, data, on);
@@ -9086,12 +9100,11 @@ internal sealed partial class SettingsMenu
             Theme.UseRuleGradient(on);
         }
 
-        if (field == SettingsField.ShellIsolation && on)
+        if (isolationOn)
         {
             // What a grant does to the user's files, said before it happens (2026-11-30, the shell sandboxing plan's §4): once a run, shared with the
-            // first grant's own notice.
+            // first grant's own notice (marked shown above).
             Sink.Notice(Shell.ShellText.IsolationGrantsNotice);
-            IsolationTurnedOn?.Invoke();
         }
 
         if (field == SettingsField.ThemedBackground)

@@ -92,6 +92,9 @@ public static partial class UsageText
     /// <summary>The Bench tab's last section (2026-12-02, the user's ask: at the very bottom). Pinned.</summary>
     public const string BenchAboutHeading = "About the tests";
 
+    /// <summary>What a test's row is indented under its category in About the tests (2026-12-02, the user's ask: the categories stand out).</summary>
+    public const string BenchAboutIndent = "  ";
+
     /// <summary>The hint on a test's row in About the tests. Pinned by the hint's fit test.</summary>
     public const string BenchAboutStopKeys = "Enter = open or close · " + BenchRunKeys;
 
@@ -193,25 +196,34 @@ public static partial class UsageText
     }
 
     /// <summary>
-    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name dim, then a row per test, a stop, drawn as a code
-    /// block's label (its fold glyph, id and title in <see cref="Theme.MarkdownCodeLabel"/>); an open test's explanation under it
-    /// (<see cref="BenchText.About"/>) as a code block's body, one slab in <see cref="Theme.MarkdownCodeBlock"/> indented under the title, the
-    /// three parts wrapped, the second and third led by their bold label.
+    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name (bold in <see cref="Theme.SectionHeading"/>, a blank
+    /// row before each but the first, since later that day: dim, they didn't stand out), then a row per test indented
+    /// <see cref="BenchAboutIndent"/>, a stop, drawn as a code block's label (its fold glyph, id and title in <see cref="Theme.MarkdownCodeLabel"/>);
+    /// an open test's explanation under it (<see cref="BenchText.About"/>) as a code block's body, one slab in <see cref="Theme.MarkdownCodeBlock"/>
+    /// indented under the title, the three parts wrapped, the second and third led by their bold label.
     /// </summary>
     private static IEnumerable<BenchRow> AboutRows(IReadOnlySet<string> open)
     {
         yield return new BenchRow(SectionRule.Lead + " " + BenchAboutHeading, new SectionRule(SectionRule.Markup(BenchAboutHeading)));
         int idWidth = BenchCatalog.All.Max(t => t.Id.Length) + 2;
-        string under = new(' ', BenchAboutClosed.Length + idWidth);
+        string under = new(' ', BenchAboutIndent.Length + BenchAboutClosed.Length + idWidth);
+        var category = Theme.SectionHeading.Combine(new Style(decoration: Decoration.Bold));
+        bool first = true;
         foreach (var group in BenchCatalog.All.GroupBy(t => t.Category))
         {
+            if (!first)
+            {
+                yield return new BenchRow("", new Text(""));
+            }
+
+            first = false;
             string name = BenchText.GroupName(group.Key);
-            yield return new BenchRow(name, new Text(name, Theme.DimText));
+            yield return new BenchRow(name, new Text(name, category));
             foreach (var test in group)
             {
                 bool isOpen = open.Contains(test.Id);
                 string mark = isOpen ? BenchAboutOpen : BenchAboutClosed;
-                string plain = mark + test.Id.PadRight(idWidth) + test.Title;
+                string plain = BenchAboutIndent + mark + test.Id.PadRight(idWidth) + test.Title;
                 yield return new BenchRow(plain, new Markup(Theme.StyleMarkup(Theme.MarkdownCodeLabel, plain)), new BenchStop("", null, TestId: test.Id));
                 if (!isOpen)
                 {

@@ -50,9 +50,12 @@ public class BenchAboutTests
         int heading = lines.FindIndex(line => line.Contains(UsageText.BenchAboutHeading, StringComparison.Ordinal));
         Assert.True(heading > 0);
         Assert.All(BenchCatalog.All, test =>
-            Assert.Contains(lines.Skip(heading), line => line.StartsWith(UsageText.BenchAboutClosed + test.Id, StringComparison.Ordinal) && line.EndsWith(test.Title, StringComparison.Ordinal)));
-        Assert.DoesNotContain(lines, line => line.StartsWith(UsageText.BenchAboutOpen, StringComparison.Ordinal));
-        Assert.Equal(BenchCatalog.All.Count + BenchCatalog.All.Select(t => t.Category).Distinct().Count() + 1, lines.Count - heading);   // the heading, each category, each test
+            Assert.Contains(lines.Skip(heading), line => line.StartsWith(UsageText.BenchAboutIndent + UsageText.BenchAboutClosed + test.Id, StringComparison.Ordinal) && line.EndsWith(test.Title, StringComparison.Ordinal)));
+        Assert.DoesNotContain(lines, line => line.StartsWith(UsageText.BenchAboutIndent + UsageText.BenchAboutOpen, StringComparison.Ordinal));
+        int categories = BenchCatalog.All.Select(t => t.Category).Distinct().Count();
+        Assert.Equal(BenchCatalog.All.Count + categories + 1 + (categories - 1), lines.Count - heading);   // the heading, each category, each test, a blank between categories
+        Assert.All(BenchCatalog.All.Select(t => BenchText.GroupName(t.Category)).Distinct().Skip(1), name =>
+            Assert.Equal("", lines[lines.IndexOf(name) - 1]));   // a blank row before each category but the first (2026-12-02)
 
         var layout = UsageText.BenchLayout([], null, 120, _ => 1);
         Assert.Equal(BenchCatalog.All.Select(t => t.Id), layout.Targets.Select(t => t.TestId));
@@ -72,7 +75,7 @@ public class BenchAboutTests
         Assert.Contains(BenchText.AboutPassesLabel, text, StringComparison.Ordinal);
         Assert.Contains(UsageText.BenchAboutClosed + "grid", text, StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.BenchAboutOpen + "grid", text, StringComparison.Ordinal);
-        Assert.Contains(lines, line => line.StartsWith(UsageText.BenchAboutClosed + "mind", StringComparison.Ordinal));   // the plain lines: closed
+        Assert.Contains(lines, line => line.StartsWith(UsageText.BenchAboutIndent + UsageText.BenchAboutClosed + "mind", StringComparison.Ordinal));   // the plain lines: closed
     }
 
     private static IEnumerable<string> ScreenText(Spectre.Console.Rendering.IRenderable content)

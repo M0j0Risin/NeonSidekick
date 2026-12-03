@@ -12788,6 +12788,20 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
+    /// The drawn toolbar's isolation slot follows Shell isolation (2026-12-02, the user's hand run: 🦋 drawn with isolation on, the pane's
+    /// parts never passing the state): 🫧 on, 🦋 off, on the slab only under the policy off.
+    /// </summary>
+    [Fact]
+    public void TheDrawnToolbar_IsolationSlot_FollowsShellIsolation()
+    {
+        string Drawn(AppSettingsData shown) => ChatScreen.ToolbarPartsFor(ToolbarItems.Resolve([ToolbarItems.Isolation]), shown, "", "", "").Left
+            .Single(i => i.Kind == ScreenPane.ToolbarItemKind.Glyph).Text;
+
+        Assert.Equal(ScreenPane.IsolationGlyph, Drawn(new AppSettingsData { ShellCommandPolicy = "yolo", ShellIsolation = true }));
+        Assert.Equal(NeonSidekick.Shell.ShellText.IsolationOffGlyph, Drawn(new AppSettingsData { ShellCommandPolicy = "yolo", ShellIsolation = false }));
+    }
+
+    /// <summary>
     /// Show toolbar with the chart and the path checked (2026-09-29): the row is those two alone, the chart at column 0
     /// opening Usage and the path the folder picker.
     /// </summary>

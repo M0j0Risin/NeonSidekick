@@ -251,7 +251,7 @@ public static partial class HelpSettings
         SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
         SettingsField.ShellPolice => "patrol refuses shell commands that reach outside the working directory or into .git or the app's home; detective also watches the programs a command starts (Windows). off asks first.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while Shell police is on. A tripwire: for a real sandbox, see Shell isolation.",
-        SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; 🫧 marks it.",
+        SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
         SettingsField.ShellIsolationNetwork => "What an isolated command may reach: none, internet, lan or both. Loopback and Docker stay closed; lan and both also accept local connections.",
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",

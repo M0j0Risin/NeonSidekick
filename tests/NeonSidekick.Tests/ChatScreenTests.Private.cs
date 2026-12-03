@@ -105,31 +105,6 @@ public partial class ChatScreenTests
         }
     }
 
-    /// <summary>
-    /// A double-click on the upper rule's 🫧 (2026-12-01, the user's ask) runs <see cref="NeonSidekick.Shell.ShellText.IsolationLandingLine"/>: the Tools pane on
-    /// <c>Shell isolation</c>'s row, nothing switched (it switched isolation off for part of that day).
-    /// </summary>
-    [Fact]
-    public async Task ADoubleClickOnTheIsolationMark_LandsOnTheIsolationRow()
-    {
-        _settings.Update(d => { d.TtsOutput = false; d.ShellIsolation = true; });
-        if (!NeonSidekick.Shell.ShellContainment.Available(_settings.Current))
-        {
-            return;   // no backend here, so no 🫧 to click
-        }
-
-        _console.Profile.Height = 40;
-        _geometry = new ScreenGeometry(() => null, () => 100);
-        int x = ScreenPane.UpperRule("", folds: false, _console.Profile.Width, isolated: true).IsolatedColumn;
-        StepsWhenIdle(input => { input.PushClick(x, 99); input.PushClick(x, 99); }, Key(Keys.Escape), Line("/exit"));
-
-        string output = await RunAsync();
-
-        Assert.True(_settings.Current.ShellIsolation);
-        Assert.Contains("\n▸ Shell isolation                 🫧 on\n", output, StringComparison.Ordinal);
-        Assert.DoesNotContain(SettingsMenu.SavedNotice(SettingsField.ShellIsolation, new AppSettingsData { ShellIsolation = false }, _settings.ProfileDirectory), output, StringComparison.Ordinal);
-    }
-
     /// <summary>A private turn, its line and the <c>/private</c> line itself reach neither the sessions nor the input-line history.</summary>
     [Fact]
     public async Task Private_OnAFreshConversation_KeepsItsTurnsAndLinesOutOfTheStore()
