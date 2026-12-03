@@ -60,7 +60,7 @@ internal sealed partial class ChatScreen
                 return g with { ToolList = list, Tokens = g.AllToolsOff ? g.Tokens : list.Where(t => !t.Off).Sum(t => t.Tokens) };
             }).ToList();
             facts = facts with { SwitchedOff = [.. _usageSwitchedOff, .. emptied], OffGroups = offGroups, Expanded = new HashSet<string>(_usageExpanded, StringComparer.Ordinal) };
-            facts = facts with { SkillParts = UsageSkillsNow(facts.SkillParts) };
+            facts = facts with { SkillParts = UsageSkillsNow(facts.SkillParts, facts.HistorySkillLoads ?? []) };
             _usageOrder ??= UsageText.OrderOf(facts);
             return facts with { Order = _usageOrder };
         });
@@ -69,21 +69,13 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Skills section's skills this visit (2026-11-29): the catalog's, then the ones turned off from the tab since it opened (kept in their
-    /// place, dimmed); with the section open each one's files are looked for, and an open skill's rows read (Item #17).
+    /// place, dimmed); each one on with what the history holds of it (2026-12-02, the user's ask: only what's loaded; the skill's files read
+    /// from disk until then).
     /// </summary>
-    private List<ContextSkill> UsageSkillsNow(IReadOnlyList<ContextSkill> sent)
+    private List<ContextSkill> UsageSkillsNow(IReadOnlyList<ContextSkill> sent, IReadOnlyList<ContextSkillLoad> loads)
     {
         var skills = sent.Concat(_usageSkillsOff.Values.Where(off => sent.All(s => s.Name != off.Name))).ToList();
-        if (!_usageExpanded.Contains(UsageText.SkillsSectionKey))
-        {
-            return skills;
-        }
-
-        return [.. skills.Select(s => s.Off ? s : s with
-        {
-            HasFiles = Skills.SkillCatalog.Resources(s.Skill, out _).Count > 0,
-            Files = _usageExpanded.Contains(UsageText.SkillKey(s.Name)) ? UsageSkillFiles(s.Skill) : null,
-        })];
+        return [.. skills.Select(s => s.Off ? s : s with { Loads = [.. loads.Where(l => string.Equals(l.Skill, s.Name, StringComparison.Ordinal))] })];
     }
 
     /// <summary>The skills turned off from the Context tab this visit (2026-11-29), by name: listed in their place until the visit ends.</summary>
@@ -129,7 +121,7 @@ internal sealed partial class ChatScreen
         lines.Notice(Skills.SkillRecordText.DisableSetNotice(skill.Name, off));
         if (off)
         {
-            _usageSkillsOff[skill.Name] = row with { Off = true, Files = null, HasFiles = false };
+            _usageSkillsOff[skill.Name] = row with { Off = true, Loads = [] };
             _usageExpanded.Remove(UsageText.SkillKey(skill.Name));
         }
         else
@@ -175,7 +167,13 @@ internal sealed partial class ChatScreen
                 at = rows.FindIndex(r => r.Kind == ContextRowKind.HistoryPart && r.Part == part);
             }
 
-            if (at < 0 && back.Kind is ContextRowKind.HistoryTool or ContextRowKind.HistoryPart)
+            if (at < 0 && back.Kind == ContextRowKind.HistorySkill)
+            {
+                // Back to load_skill's row (2026-12-02), a skill's loads all pruned.
+                at = rows.FindIndex(r => r.Kind == ContextRowKind.HistoryTool && r.Parent == UsageText.ToolResultsLabel && r.HistoryToolName == back.Parent);
+            }
+
+            if (at < 0 && back.Kind is ContextRowKind.HistoryTool or ContextRowKind.HistoryPart or ContextRowKind.HistorySkill)
             {
                 at = rows.FindIndex(r => r.Kind == ContextRowKind.History);
             }
@@ -207,7 +205,7 @@ internal sealed partial class ChatScreen
                 { UnderOff: true } or { Kind: ContextRowKind.OffGroups } => (ContextRowKind.OffGroups, UsageText.OffLabel),
                 { Kind: ContextRowKind.Tool, Parent: { } group } => (ContextRowKind.Group, group),
                 { Kind: ContextRowKind.Section or ContextRowKind.Skill or ContextRowKind.SkillFile or ContextRowKind.Pinned } => (ContextRowKind.Prompt, UsageText.PromptLabel),
-                { Kind: ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistoryTurn } => (ContextRowKind.History, UsageText.HistoryLabel),
+                { Kind: ContextRowKind.HistoryPart or ContextRowKind.HistoryTool or ContextRowKind.HistorySkill or ContextRowKind.HistoryTurn } => (ContextRowKind.History, UsageText.HistoryLabel),
                 { Kind: ContextRowKind.Picture } => (ContextRowKind.Pictures, UsageText.PicturesLabel),
                 _ => (at.Kind, at.Label),
             };
@@ -646,7 +644,7 @@ internal sealed partial class ChatScreen
                 // The Skills tab, at the skill's heading (2026-11-29, the user's pick); the directive at its top.
                 return InfoStopResult.ShowTab(UsageText.SkillsTabIndex, row.Skill is { } read ? SectionRule.Lead + " " + read.Name : null);
             case ContextRowKind.SkillFile when row.Skill is { } owner:
-                if (row.File is { Path: null, More: false })
+                if (row.File is { Path: null })
                 {
                     return InfoStopResult.ShowTab(UsageText.SkillsTabIndex, SectionRule.Lead + " " + owner.Name);
                 }
@@ -681,6 +679,16 @@ internal sealed partial class ChatScreen
                 }
 
                 return InfoStopResult.Stay;
+            case ContextRowKind.HistoryTool when row.Expandable:
+                // load_skill's row opens by skill (2026-12-02, the user's ask).
+                UsageToggle(UsageText.HistorySkillsKey);
+                return InfoStopResult.Stay;
+            case ContextRowKind.HistorySkill:
+                // A skill's row closes load_skill's, the cursor on it, as a tool row closes its part.
+                _usageExpanded.Remove(UsageText.HistorySkillsKey);
+                _usageFacts = null;
+                int loadsAt = UsageStopsOf(UsageFactsNow()).FindIndex(r => r.Kind == ContextRowKind.HistoryTool && r.Parent == UsageText.ToolResultsLabel && r.HistoryToolName == row.HistoryToolName);
+                return loadsAt >= 0 ? InfoStopResult.StayAt(loadsAt) : InfoStopResult.Stay;
             case ContextRowKind.HistoryTool:
                 // A tool row closes its part, the cursor on it, as a tool row closes its group (2026-11-30).
                 var part = row.Parent == UsageText.ToolCallsLabel ? HistoryPartKind.ToolCalls : HistoryPartKind.ToolResults;
@@ -850,6 +858,7 @@ internal sealed partial class ChatScreen
                 // Space on History (2026-12-01, the user's ask), the only way it closes the pane.
                 return await UsageCompactJumpAsync(cancellationToken).ConfigureAwait(false);
             case ContextRowKind.HistoryTool:
+            case ContextRowKind.HistorySkill:
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
                 await UsagePruneAsync(reply, UsagePruneScope(row), cancellationToken).ConfigureAwait(false);
                 return UsageText.ContextTabIndex;
@@ -911,10 +920,16 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// What a row's Space prunes (2026-11-30, the user's picks): Tool results every tool's results, Tool calls every tool's long arguments,
-    /// a tool's row its parent's target of that tool alone (<c>""</c> for <c>other</c>).
+    /// a tool's row its parent's target of that tool alone (<c>""</c> for <c>other</c>); a skill's row under load_skill that skill's results
+    /// (2026-12-02, the user's ask).
     /// </summary>
     internal static PruneScope UsagePruneScope(ContextRow row)
     {
+        if (row.Kind == ContextRowKind.HistorySkill)
+        {
+            return new PruneScope(PruneTarget.Results, Llm.Tools.LoadSkillTool.ToolName) { Skill = row.Label };
+        }
+
         bool calls = row.Kind == ContextRowKind.HistoryTool ? row.Parent == UsageText.ToolCallsLabel : row.Part == HistoryPartKind.ToolCalls;
         var target = calls ? PruneTarget.Arguments : PruneTarget.Results;
         return new PruneScope(target, row.Kind == ContextRowKind.HistoryTool ? row.HistoryToolName ?? "" : null);

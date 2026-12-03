@@ -90,6 +90,7 @@ public static partial class UsageText
             case ContextRowKind.Tool when row.Tool is { } tool:
                 return tool.Withheld ? ContextSpace.Withheld : !tool.Switchable ? ContextSpace.ToolNoSwitch : ContextSpace.ToolFlip;
             case ContextRowKind.HistoryTool:
+            case ContextRowKind.HistorySkill:
             case ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults:
             case ContextRowKind.Pictures:
             case ContextRowKind.Picture:
@@ -194,12 +195,13 @@ public static partial class UsageText
             ContextRowKind.Tool => KeyCollapse,
             ContextRowKind.Section => row.Expandable ? row.Expanded ? KeyCollapse : KeyExpand : KeyRead,
             ContextRowKind.Skill => row.Expandable ? row.Expanded ? KeyCollapse : KeyExpand : KeyRead,
-            ContextRowKind.SkillFile => row.File is { Path: null, More: false } ? KeyRead : KeyCollapse,
+            ContextRowKind.SkillFile => row.File is { Path: null } ? KeyRead : KeyCollapse,
             ContextRowKind.Tools => KeyToolsTab,
             ContextRowKind.History => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.HistoryPart when row.Part is HistoryPartKind.Turns => row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.HistoryPart when row.Part is HistoryPartKind.ToolCalls or HistoryPartKind.ToolResults => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
-            ContextRowKind.HistoryTool => KeyCollapse,
+            ContextRowKind.HistoryTool => !row.Expandable ? KeyCollapse : row.Expanded ? KeyCollapse : KeyExpand,   // load_skill opens by skill (2026-12-02)
+            ContextRowKind.HistorySkill => KeyCollapse,
             ContextRowKind.Pictures => !row.Expandable ? null : row.Expanded ? KeyCollapse : KeyExpand,
             ContextRowKind.Picture => KeyCollapse,
             ContextRowKind.HistoryTurn => row.RewindBack is null ? null : KeyRewind,

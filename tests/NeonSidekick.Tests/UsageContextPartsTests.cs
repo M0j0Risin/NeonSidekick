@@ -65,27 +65,88 @@ public class UsageContextPartsTests
         Assert.Equal(0, off.Tokens);
     }
 
+    /// <summary>
+    /// A skill the history holds says so and opens into what it holds, dimmed with "in history" (2026-12-02, the user's ask: only what's
+    /// actually loaded); one only listed says nothing and doesn't open. SKILL.md's Enter reads, a file's closes; neither has a Space.
+    /// </summary>
     [Fact]
-    public void ASkillWithFiles_OpensIntoSkillMdThenItsFiles_DimmedWithWhenTheyCost()
+    public void ALoadedSkill_SaysSo_AndOpensIntoWhatTheHistoryHolds()
     {
         var skill = new ContextSkill(SkillNamed("code-review"), 300)
         {
-            HasFiles = true,
-            Files = [new ContextSkillFile(null, 600), new ContextSkillFile("references/a.md", 250), new ContextSkillFile("references/b.bin", 0, "not text"), new ContextSkillFile(null, 0, More: true)],
+            Loads = [new ContextSkillLoad("code-review", null, 2, 600), new ContextSkillLoad("code-review", "references/a.md", 1, 250)],
         };
-        var facts = SkillFacts(skill) with { Expanded = new HashSet<string> { UsageText.PromptLabel, UsageText.SkillsSectionKey, UsageText.SkillKey("code-review") } };
+        var facts = SkillFacts(skill, new ContextSkill(SkillNamed("plain"), 50)) with
+        {
+            Expanded = new HashSet<string> { UsageText.PromptLabel, UsageText.SkillsSectionKey, UsageText.SkillKey("code-review") },
+        };
         var rows = UsageText.ContextRows(facts);
-        var files = rows.Where(r => r.Kind == ContextRowKind.SkillFile).ToList();
-        Assert.Equal([SkillCatalog.FileName, "references/a.md", "references/b.bin", UsageText.MoreFilesRow], files.Select(r => r.Label));
-        Assert.All(files, r => Assert.True(r.Off && r.Depth == 3));
-        Assert.Equal([UsageText.OnLoadNote, UsageText.OnReadNote, "not text", ""], files.Select(r => r.Note));
-        Assert.Equal("", files[2].Value);
-        Assert.Null(files[0].Share);
+        var loaded = rows.Single(r => r.Kind == ContextRowKind.Skill && r.Label == "code-review");
+        Assert.True(loaded.Expandable && loaded.Expanded);
+        Assert.Equal("loaded ×2", loaded.Detail);
+        Assert.Equal(300, loaded.Tokens);   // the catalog line's, so the section still adds up
 
-        // Closed, or a skill without files, opens into nothing.
-        var shut = UsageText.ContextRows(SkillFacts(skill));
-        Assert.DoesNotContain(shut, r => r.Kind == ContextRowKind.SkillFile);
-        Assert.False(UsageText.ContextRows(SkillFacts(new ContextSkill(SkillNamed("plain"), 50))).Single(r => r.Label == "plain").Expandable);
+        var files = rows.Where(r => r.Kind == ContextRowKind.SkillFile).ToList();
+        Assert.Equal([SkillCatalog.FileName, "references/a.md"], files.Select(r => r.Label));
+        Assert.All(files, r => Assert.True(r.Off && r.Depth == 3));
+        Assert.Equal([UsageText.InHistoryNote(2), UsageText.InHistoryNote(1)], files.Select(r => r.Note));
+        Assert.Equal([600L, 250L], files.Select(r => r.Tokens));
+        Assert.Equal(UsageText.KeyRead, UsageText.StopKeysFor(files[0], false, anyOpen: false));
+        Assert.Equal(UsageText.KeyCollapse, UsageText.StopKeysFor(files[1], false, anyOpen: false));
+        Assert.All(files, f => Assert.Equal(UsageText.ContextSpace.None, UsageText.SpaceFor(f, replyRunning: false)));
+
+        var plain = rows.Single(r => r.Label == "plain");
+        Assert.False(plain.Expandable);
+        Assert.Equal("", plain.Detail);
+
+        // Closed, it shows nothing under it.
+        Assert.DoesNotContain(UsageText.ContextRows(SkillFacts(skill)), r => r.Kind == ContextRowKind.SkillFile);
+    }
+
+    [Fact]
+    public void SkillLoadedDetail_AndInHistoryNote_AreTheirWords()
+    {
+        Assert.Equal("", UsageText.SkillLoadedDetail([]));
+        Assert.Equal("loaded", UsageText.SkillLoadedDetail([new ContextSkillLoad("s", null, 1, 10)]));
+        Assert.Equal("loaded ×2", UsageText.SkillLoadedDetail([new ContextSkillLoad("s", null, 2, 10), new ContextSkillLoad("s", "a.md", 1, 5)]));
+        Assert.Equal("file read", UsageText.SkillLoadedDetail([new ContextSkillLoad("s", "a.md", 3, 10)]));
+        Assert.Equal("2 files read", UsageText.SkillLoadedDetail([new ContextSkillLoad("s", "a.md", 1, 10), new ContextSkillLoad("s", "b.md", 1, 10)]));
+        Assert.Equal("in history", UsageText.InHistoryNote(1));
+        Assert.Equal("in history ×3", UsageText.InHistoryNote(3));
+    }
+
+    /// <summary>Tool results' load_skill row opens by skill, largest first (2026-12-02, the user's ask); a skill's Space prunes it alone.</summary>
+    [Fact]
+    public void LoadSkillsResults_OpenBySkill_AndASkillsSpacePrunesThatSkill()
+    {
+        var facts = HistoryFacts(resultsOpen: true, tools: [new ContextHistoryTool(Llm.Tools.LoadSkillTool.ToolName, 3, 800), new ContextHistoryTool("read_file", 4, 200)]) with
+        {
+            HistorySkillLoads = [new ContextSkillLoad("a", null, 1, 200), new ContextSkillLoad("b", null, 1, 500), new ContextSkillLoad("b", "x.md", 1, 100)],
+        };
+        var rows = UsageText.ContextRows(facts);
+        var load = rows.Single(r => r.Kind == ContextRowKind.HistoryTool && r.HistoryToolName == Llm.Tools.LoadSkillTool.ToolName);
+        Assert.True(load.Expandable);
+        Assert.False(load.Expanded);
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyExpand, UsageText.StopKeysFor(load, false, anyOpen: false));
+        Assert.False(rows.Single(r => r.Kind == ContextRowKind.HistoryTool && r.HistoryToolName == "read_file").Expandable);
+        Assert.DoesNotContain(rows, r => r.Kind == ContextRowKind.HistorySkill);
+
+        var open = facts with { Expanded = new HashSet<string>(facts.Expanded) { UsageText.HistorySkillsKey } };
+        var skills = UsageText.ContextRows(open).Where(r => r.Kind == ContextRowKind.HistorySkill).ToList();
+        Assert.Equal(["b", "a"], skills.Select(r => r.Label));
+        Assert.Equal(["2 results", "1 result"], skills.Select(r => r.Detail));
+        Assert.All(skills, r => Assert.Equal(3, r.Depth));
+        Assert.Equal(UsageText.ContextSpace.Prune, UsageText.SpaceFor(skills[0], replyRunning: false));
+        Assert.Equal(UsageText.ContextSpace.NotNow, UsageText.SpaceFor(skills[0], replyRunning: true));
+        Assert.Equal(UsageText.KeyPrune + " · " + UsageText.KeyCollapse, UsageText.StopKeysFor(skills[0], false, anyOpen: false));
+
+        var scope = ChatScreen.UsagePruneScope(skills[0]);
+        Assert.Equal(new PruneScope(PruneTarget.Results, Llm.Tools.LoadSkillTool.ToolName) { Skill = "b" }, scope);
+        Assert.Equal("b's skill loads", UsageText.PruneScopeWords(scope));
+        Assert.Contains("from skill b;", UsageText.NothingToPruneNotice(scope, 2), StringComparison.Ordinal);
+
+        // Mid-reply (no loads read), the row doesn't open.
+        Assert.False(UsageText.ContextRows(facts with { HistorySkillLoads = null }).Single(r => r.HistoryToolName == Llm.Tools.LoadSkillTool.ToolName).Expandable);
     }
 
     [Fact]

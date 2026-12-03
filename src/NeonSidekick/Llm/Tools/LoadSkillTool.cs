@@ -150,24 +150,38 @@ public sealed class LoadSkillTool : AIFunction
     public static string Note(string result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        const string content = "<skill_content name=\"";
-        const string file = "<skill_file skill=\"";
-        if (result.StartsWith(content, StringComparison.Ordinal))
+        return Loaded(result) switch
         {
-            string name = Attribute(result, content.Length);
-            return $"loaded skill '{name}' ({result.Length.ToString("N0", CultureInfo.InvariantCulture)} characters)";
+            { Path: null } loaded => $"loaded skill '{loaded.Skill}' ({result.Length.ToString("N0", CultureInfo.InvariantCulture)} characters)",
+            { } read => $"read {read.Path} of skill '{read.Skill}'",
+            null => result,
+        };
+    }
+
+    private const string ContentOpen = "<skill_content name=\"";
+    private const string FileOpen = "<skill_file skill=\"";
+
+    /// <summary>
+    /// The skill and the file a successful result holds (2026-12-02, the user's ask: <c>/usage</c> › Context shows only what's loaded):
+    /// <c>(name, null)</c> for its instructions (<c>&lt;skill_content name="…"&gt;</c>), <c>(name, path)</c> for a bundled file
+    /// (<c>&lt;skill_file skill="…" path="…"&gt;</c>), null for any other text, a pruned stub or an error. Pure.
+    /// </summary>
+    public static (string Skill, string? Path)? Loaded(string result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.StartsWith(ContentOpen, StringComparison.Ordinal))
+        {
+            return (Attribute(result, ContentOpen.Length), null);
         }
 
-        if (result.StartsWith(file, StringComparison.Ordinal))
+        if (result.StartsWith(FileOpen, StringComparison.Ordinal))
         {
-            string name = Attribute(result, file.Length);
             const string path = "\" path=\"";
             int at = result.IndexOf(path, StringComparison.Ordinal);
-            string relative = at < 0 ? "" : Attribute(result, at + path.Length);
-            return $"read {relative} of skill '{name}'";
+            return (Attribute(result, FileOpen.Length), at < 0 ? "" : Attribute(result, at + path.Length));
         }
 
-        return result;
+        return null;
     }
 
     private static string Attribute(string text, int from)

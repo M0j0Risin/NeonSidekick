@@ -1873,6 +1873,43 @@ public class ConversationCompactorTests
         return ConversationCompactor.PruneScoped(plan, scope, protectSkills).Messages;
     }
 
+    /// <summary>
+    /// One skill's prune (2026-12-02, the user's ask: Space on /usage' load_skill › a skill): that skill's instructions and file reads in the
+    /// older turns, never another skill's; a protected skill is kept as by every prune. <see cref="NeonSidekick.App.ChatScreen.UsageSkillLoads"/> reads them back.
+    /// </summary>
+    [Fact]
+    public void PruneScoped_OneSkill_StubsThatSkillsLoadsAlone()
+    {
+        string body = "<skill_content name=\"a\">\n" + Long(800) + "\n</skill_content>";
+        string file = "<skill_file skill=\"a\" path=\"x.md\">\n" + Long(700) + "\n</skill_file>";
+        string other = "<skill_content name=\"b\">\n" + Long(900) + "\n</skill_content>";
+        List<ChatMessage> turns =
+        [
+            User("one"),
+            Call("s1", "load_skill"), SkillResult("s1", body),
+            Call("s2", "load_skill"), SkillResult("s2", file),
+            Call("s3", "load_skill"), SkillResult("s3", other),
+            Assistant("reply one"),
+            User("two"),
+            Assistant("reply two"),
+        ];
+        var scope = new PruneScope(PruneTarget.Results, "load_skill") { Skill = "a" };
+
+        var after = ConversationCompactor.PruneScoped(ConversationCompactor.Split(turns, keepRecent: 1), scope, protectSkills: false).Messages;
+        Assert.StartsWith("(", ResultIn(after, "s1"), StringComparison.Ordinal);
+        Assert.StartsWith("(", ResultIn(after, "s2"), StringComparison.Ordinal);
+        Assert.Equal(other, ResultIn(after, "s3"));
+
+        var kept = ConversationCompactor.PruneScoped(ConversationCompactor.Split(turns, keepRecent: 1), scope, protectSkills: true).Messages;
+        Assert.Equal(body, ResultIn(kept, "s1"));
+        Assert.True(ConversationCompactor.PruneKeptSkills(turns, 1, scope));
+
+        var loads = NeonSidekick.App.ChatScreen.UsageSkillLoads(turns);
+        Assert.Equal([("a", (string?)null, 1), ("a", "x.md", 1), ("b", null, 1)], loads.Select(l => (l.Skill, l.Path, l.Count)));
+        Assert.Equal(body.Length / ConversationCompactor.CharsPerToken, loads[0].Tokens);
+        Assert.DoesNotContain(NeonSidekick.App.ChatScreen.UsageSkillLoads(after), l => l.Skill == "a");   // a stub holds nothing
+    }
+
     [Fact]
     public void PruneScoped_OneToolsResults_StubsThoseAlone()
     {

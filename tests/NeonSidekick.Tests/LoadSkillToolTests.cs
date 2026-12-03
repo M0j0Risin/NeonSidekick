@@ -119,6 +119,9 @@ public class LoadSkillToolTests : IDisposable
         string file = await Invoke(("name", "haiku"), ("file", "references/forms.md"));
         Assert.Equal("<skill_file skill=\"haiku\" path=\"references/forms.md\">\n5-7-5\n</skill_file>", file);
         Assert.Equal("read references/forms.md of skill 'haiku'", LoadSkillTool.Note(file));
+        Assert.Equal(("haiku", "references/forms.md"), LoadSkillTool.Loaded(file));   // what /usage reads back (2026-12-02)
+        Assert.Equal(("haiku", (string?)null), LoadSkillTool.Loaded(await Invoke(("name", "haiku"))));
+        Assert.Null(LoadSkillTool.Loaded("Error: skill 'haiku' has no file 'references/gone.md'"));
         Assert.Equal("Error: skill 'haiku' has no file 'references/gone.md'", await Invoke(("name", "haiku"), ("file", "references/gone.md")));
         Assert.Equal("Error: '../../secret.txt' is outside the folder of skill 'haiku'; every path must stay inside it", await Invoke(("name", "haiku"), ("file", "../../secret.txt")));
         Assert.Equal("Error: 'references' in skill 'haiku' is a folder, not a file", await Invoke(("name", "haiku"), ("file", "references")));

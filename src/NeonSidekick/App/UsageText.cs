@@ -755,7 +755,8 @@ public static partial class UsageText
 
         // The Skills section's rows (2026-11-29, the user's ask and picks): the directive first, its figure the section less the skills on, so
         // the rows add up to the section; then a row a skill in the visit's first order (largest first, ties by name), one turned off from
-        // here dimmed with no figure; a skill with files opens into SKILL.md and each file, dimmed, their cost on load or read (Item #17).
+        // here dimmed with no figure. Since 2026-12-02 (the user's ask: only what's actually loaded) a skill the history holds says so and
+        // opens into its SKILL.md and the files read, dimmed (they count in History), each its size there; one only listed doesn't open.
         void SkillRows(long section)
         {
             var listed = Ordered(facts.SkillParts, s => s.Name, s => s.Tokens, order?.Skills).ToList();
@@ -768,10 +769,10 @@ public static partial class UsageText
             });
             foreach (var skill in listed)
             {
-                bool canOpen = !skill.Off && skill.HasFiles;
+                bool canOpen = !skill.Off && skill.Loads.Count > 0;
                 bool open = canOpen && facts.Expanded.Contains(SkillKey(skill.Name));
                 long own = skill.Off ? 0 : S(skill.Tokens);
-                rows.Add(new(skill.Name, skill.Off ? "" : Approx(own), skill.Off ? SkillOffNote : Note(own, ""), ContextPiece.Prompt, Sub: true, Tokens: own, Off: skill.Off)
+                rows.Add(new(skill.Name, skill.Off ? "" : Approx(own), skill.Off ? SkillOffNote : Note(own, SkillLoadedDetail(skill.Loads)), ContextPiece.Prompt, Sub: true, Tokens: own, Off: skill.Off)
                 {
                     Kind = ContextRowKind.Skill,
                     Depth = 2,
@@ -785,17 +786,17 @@ public static partial class UsageText
                     continue;
                 }
 
-                foreach (var file in skill.Files ?? [])
+                foreach (var load in skill.Loads)
                 {
-                    string label = file.More ? MoreFilesRow : CutMiddle(file.Path ?? SkillCatalog.FileName, Math.Max(8, LabelCap - 3 * SubIndent));
-                    string note = file.More ? "" : file.Refused ?? (file.Path is null ? OnLoadNote : OnReadNote);
-                    rows.Add(new(label, file.Refused is null && !file.More ? Approx(file.Tokens) : "", note, ContextPiece.Prompt, Sub: true, Tokens: file.Tokens, Off: true)
+                    string label = CutMiddle(load.Path ?? SkillCatalog.FileName, Math.Max(8, LabelCap - 3 * SubIndent));
+                    long tokens = S(load.Tokens);
+                    rows.Add(new(label, Approx(tokens), InHistoryNote(load.Count), ContextPiece.Prompt, Sub: true, Tokens: tokens, Off: true)
                     {
                         Kind = ContextRowKind.SkillFile,
                         Depth = 3,
                         Parent = skill.Name,
                         Skill = skill,
-                        File = file,
+                        File = load,
                     });
                 }
             }
@@ -983,12 +984,40 @@ public static partial class UsageText
                 for (int i = 0; i < listed.Count; i++)
                 {
                     string name = listed[i].Tool.Length == 0 ? OtherToolLabel : listed[i].Tool;
+                    // load_skill's results open by skill (2026-12-02, the user's ask).
+                    bool skills = parent == ToolResultsLabel && listed[i].Tool == Llm.Tools.LoadSkillTool.ToolName && facts.HistorySkillLoads is { Count: > 0 };
+                    bool skillsOpen = skills && facts.Expanded.Contains(HistorySkillsKey);
                     rows.Add(new(name, Approx(scaled[i]), Note(scaled[i], Plural(listed[i].Count, one, many)), ContextPiece.History, Sub: true, Tokens: scaled[i])
                     {
                         Kind = ContextRowKind.HistoryTool,
                         Depth = 2,
                         Parent = parent,
                         HistoryToolName = listed[i].Tool,
+                        Expandable = skills,
+                        Expanded = skillsOpen,
+                    });
+                    if (skillsOpen)
+                    {
+                        SkillLoadRows(facts.HistorySkillLoads!);
+                    }
+                }
+            }
+
+            // A skill's row under load_skill (2026-12-02): its instructions and files together, largest first; Space prunes that skill's.
+            void SkillLoadRows(IReadOnlyList<ContextSkillLoad> loads)
+            {
+                var bySkill = loads.GroupBy(l => l.Skill, StringComparer.Ordinal)
+                    .Select(g => (Skill: g.Key, Count: g.Sum(l => l.Count), Tokens: g.Sum(l => l.Tokens)))
+                    .OrderByDescending(s => s.Tokens).ThenBy(s => s.Skill, StringComparer.Ordinal);
+                foreach (var (skill, count, tokens) in bySkill)
+                {
+                    long scaled = S(tokens);
+                    rows.Add(new(skill, Approx(scaled), Note(scaled, Plural(count, "result", "results")), ContextPiece.History, Sub: true, Tokens: scaled)
+                    {
+                        Kind = ContextRowKind.HistorySkill,
+                        Depth = 3,
+                        Parent = Llm.Tools.LoadSkillTool.ToolName,
+                        HistoryToolName = Llm.Tools.LoadSkillTool.ToolName,
                     });
                 }
             }
@@ -1105,6 +1134,9 @@ public static partial class UsageText
 
     internal const string HistoryResultsKey = "\u0001history/results";
 
+    /// <summary>Tool results' load_skill row's expansion key (2026-12-02, the user's ask: it opens by skill).</summary>
+    internal const string HistorySkillsKey = "\u0001history/results/load_skill";
+
     /// <summary>Pictures' expansion key (2026-12-01, the user's ask: Pictures opens into each picture).</summary>
     internal const string PicturesKey = "\u0001pictures";
 
@@ -1217,6 +1249,11 @@ public static partial class UsageText
             return "the pictures";   // 2026-12-01, the Pictures row
         }
 
+        if (scope.Skill is { } skill)
+        {
+            return skill + "'s skill loads";   // 2026-12-02, a skill's row under load_skill
+        }
+
         string what = scope.Target == PruneTarget.Results ? "results" : "long arguments";
         return scope.Tool switch
         {
@@ -1231,7 +1268,7 @@ public static partial class UsageText
     {
         ArgumentNullException.ThrowIfNull(scope);
         string what = scope.Target switch { PruneTarget.Results => "a bulky result", PruneTarget.Pictures => "a picture", _ => "a long argument" };
-        string whose = scope.Tool switch
+        string whose = scope.Skill is { } skill ? " from skill " + skill : scope.Tool switch
         {
             null => "",
             "" => " with no call",
@@ -1252,25 +1289,30 @@ public static partial class UsageText
     /// <summary>Space on a skill read from <c>.claude</c> (2026-11-29): it has no off switch. Pinned.</summary>
     public static string SkillNoSwitchNotice(string name) => "(" + name + " is read from .claude and has no off switch here)";
 
-    /// <summary>A skill file row's note (2026-11-29, Item #17): when its cost comes, at the load or at a read. Pinned.</summary>
-    public const string OnLoadNote = "on load";
-
-    public const string OnReadNote = "on read";
-
-    /// <summary>The last file row past <see cref="SkillCatalog.MaxResources"/> (2026-11-29). Pinned.</summary>
-    public const string MoreFilesRow = "… more files";
-
-    /// <summary>A file the read refuses, in a word or two (2026-11-29, Item #17). Pinned.</summary>
-    public static string SkillFileRefused(SkillCatalog.ReadOutcome outcome) => outcome switch
+    /// <summary>
+    /// A skill row's detail (2026-12-02, the user's ask: loaded versus only described): what the history holds of it, <c>loaded</c>,
+    /// <c>loaded ×2</c> (its instructions twice), else <c>file read</c> or <c>2 files read</c>, else nothing. Pinned.
+    /// </summary>
+    public static string SkillLoadedDetail(IReadOnlyList<ContextSkillLoad> loads)
     {
-        SkillCatalog.ReadOutcome.Missing => "missing",
-        SkillCatalog.ReadOutcome.NotText => "not text",
-        SkillCatalog.ReadOutcome.TooBig => "too big",
-        SkillCatalog.ReadOutcome.IsDirectory => "a folder",
-        SkillCatalog.ReadOutcome.NotListed => "not trusted",
-        SkillCatalog.ReadOutcome.Unparseable => "unreadable",
-        _ => "can't be read",
-    };
+        ArgumentNullException.ThrowIfNull(loads);
+        int body = loads.Where(l => l.Path is null).Sum(l => l.Count);
+        if (body > 0)
+        {
+            return body == 1 ? "loaded" : "loaded ×" + body.ToString(CultureInfo.InvariantCulture);
+        }
+
+        int files = loads.Count(l => l.Path is not null);
+        return files switch
+        {
+            0 => "",
+            1 => "file read",
+            _ => files.ToString(CultureInfo.InvariantCulture) + " files read",
+        };
+    }
+
+    /// <summary>A loaded SKILL.md's or file's row note (2026-12-02): <c>in history</c>, <c>in history ×2</c> when held twice. Pinned.</summary>
+    public static string InHistoryNote(int count) => count > 1 ? "in history ×" + count.ToString(CultureInfo.InvariantCulture) : "in history";
 
     /// <summary>
     /// The tree's column headings (2026-11-29, the user's ask and pick; In use's look). Pinned. The label column has no heading since
@@ -1887,7 +1929,7 @@ public enum ContextRowKind
     /// <summary>A row under the open Skills section (2026-11-29): the directive (<see cref="ContextRow.Skill"/> null) or a skill.</summary>
     Skill,
 
-    /// <summary>A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="ContextSkillFile.Path"/> null) or a file.</summary>
+    /// <summary>A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="ContextSkillLoad.Path"/> null) or a file, as the history holds them since 2026-12-02.</summary>
     SkillFile,
 
     /// <summary>One of History's parts (<see cref="ContextRow.Part"/>).</summary>
@@ -1895,6 +1937,9 @@ public enum ContextRowKind
 
     /// <summary>A tool's row under Tool results, or under Tool calls since 2026-11-30 (told apart by <see cref="ContextRow.Parent"/>).</summary>
     HistoryTool,
+
+    /// <summary>A skill's row under Tool results › load_skill (2026-12-02, the user's ask): its label the skill's name.</summary>
+    HistorySkill,
 
     /// <summary>A turn under Turns (<see cref="ContextRow.RewindBack"/> null on the summary and opening rows).</summary>
     HistoryTurn,
@@ -1950,24 +1995,21 @@ public sealed record ContextOrder(IReadOnlyList<string> Groups, IReadOnlyDiction
 
 /// <summary>
 /// A skill in the Context tab's Skills section (2026-11-29, the user's ask): the skill, its catalog entry's tokens and whether it was turned
-/// off from the tab this visit; since Item #17 whether it has files beside its SKILL.md (by <see cref="SkillCatalog.Resources"/>, what
-/// <c>load_skill</c> lists), and, for an open one, the rows under it.
+/// off from the tab this visit; since 2026-12-02 what the history holds of it (the files on disk, read for an open skill, until then).
 /// </summary>
 public sealed record ContextSkill(Skill Skill, long Tokens, bool Off = false)
 {
     public string Name => Skill.Name;
 
-    public bool HasFiles { get; init; }
-
-    /// <summary>SKILL.md first, then the files, read for an open skill only; null while it is closed.</summary>
-    public IReadOnlyList<ContextSkillFile>? Files { get; init; }
+    /// <summary>Its SKILL.md first, then the files read from it, as the history holds them (2026-12-02); empty for none.</summary>
+    public IReadOnlyList<ContextSkillLoad> Loads { get; init; } = [];
 }
 
 /// <summary>
-/// A row under an open skill (2026-11-29, Item #17): its SKILL.md (<see cref="Path"/> null, what <c>load_skill</c> returns) or a file (what
-/// reading it returns), its tokens, or the reason a read refuses it; <see cref="More"/> the last row past the listing's cap.
+/// What the history holds of a skill (2026-12-02, the user's ask: only what's loaded): its SKILL.md (<see cref="Path"/> null, the
+/// instructions <c>load_skill</c> returned) or a file read from it, how many times, and their tokens there together.
 /// </summary>
-public sealed record ContextSkillFile(string? Path, long Tokens, string? Refused = null, bool More = false);
+public sealed record ContextSkillLoad(string Skill, string? Path, int Count, long Tokens);
 
 /// <summary>The pieces of the Context tab, each with its color on the bar and its row.</summary>
 public enum ContextPiece
@@ -2008,8 +2050,8 @@ public sealed record ContextRow(string Label, string Value, string Note, Context
     /// <summary>The skill a Skills section row is or sits under (2026-11-29); null on the directive.</summary>
     public ContextSkill? Skill { get; init; }
 
-    /// <summary>A skill's file row's file (2026-11-29, Item #17).</summary>
-    public ContextSkillFile? File { get; init; }
+    /// <summary>A skill's file row's load (2026-11-29, Item #17; what the history holds since 2026-12-02).</summary>
+    public ContextSkillLoad? File { get; init; }
 
     /// <summary>Which of History's parts a <see cref="ContextRowKind.HistoryPart"/> row is (2026-11-29, Item #31).</summary>
     public HistoryPartKind? Part { get; init; }
@@ -2083,6 +2125,9 @@ public sealed record ContextFacts(
 
     /// <summary>History's tool calls by tool (2026-11-30, the user's pick); null mid-reply, as <see cref="HistoryTools"/> is.</summary>
     public IReadOnlyList<ContextHistoryTool>? HistoryCallTools { get; init; }
+
+    /// <summary>What the history holds of each skill (2026-12-02, the user's ask), by skill and file; null mid-reply, as <see cref="HistoryTools"/> is.</summary>
+    public IReadOnlyList<ContextSkillLoad>? HistorySkillLoads { get; init; }
 
     /// <summary>History's turns, oldest first (2026-11-29); null mid-reply.</summary>
     public IReadOnlyList<ContextTurn>? HistoryTurns { get; init; }

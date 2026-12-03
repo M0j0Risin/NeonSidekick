@@ -76,6 +76,7 @@ internal sealed partial class ChatScreen
             SkillParts = UsageSkillParts(promptFacts),
             HistoryTools = parts?.Tools,
             HistoryCallTools = parts?.CallTools,
+            HistorySkillLoads = parts?.SkillLoads,
             HistoryTurns = parts?.Turns,
             HistoryPictures = parts?.Pictures,
             PinnedRow = pinnedRow,
@@ -250,10 +251,6 @@ internal sealed partial class ChatScreen
 
         return emptied;
     }
-    /// <summary>
-    /// The Skills section's skills (2026-11-29, the user's ask): each skill in the catalog the turn sends, its tokens its own catalog entry's
-    /// (the catalog with it less the empty one); none while the block isn't sent. Files aren't read here (<see cref="UsageSkillFiles"/>).
-    /// </summary>
     /// <summary>History's parts read at idle (2026-11-29, Item #31): by tool, by turn, the calls and results counted and a prune's dry run.</summary>
     private sealed record UsageHistoryParts(
         IReadOnlyList<ContextHistoryTool> Tools, IReadOnlyList<ContextTurn> Turns, bool Opening, int Calls, int Results, long PruneFrees)
@@ -263,6 +260,9 @@ internal sealed partial class ChatScreen
 
         /// <summary>The pictures, oldest first (2026-12-01, the user's ask: Pictures opens into each one).</summary>
         public IReadOnlyList<ContextPicture> Pictures { get; init; } = [];
+
+        /// <summary>What it holds of each skill (2026-12-02, the user's ask: only what's loaded).</summary>
+        public IReadOnlyList<ContextSkillLoad> SkillLoads { get; init; } = [];
     }
 
     /// <summary>
@@ -293,7 +293,33 @@ internal sealed partial class ChatScreen
         {
             CallTools = callTools,
             Pictures = UsagePictures(list, spans, effective.LlmCompactKeepRecent),
+            SkillLoads = UsageSkillLoads(list),
         };
+    }
+
+    /// <summary>
+    /// What the history holds of each skill (2026-12-02, the user's ask: only what's loaded): every <c>load_skill</c> result by its skill and
+    /// file (<see cref="Llm.Tools.LoadSkillTool.Loaded"/>; a pruned stub or an error is none), by skill, SKILL.md first, then the files by path;
+    /// how many and their tokens together. Pure.
+    /// </summary>
+    internal static List<ContextSkillLoad> UsageSkillLoads(IReadOnlyList<ChatMessage> list)
+    {
+        var found = new Dictionary<(string Skill, string? Path), (int Count, long Chars)>();
+        foreach (var message in list.Where(m => m.Role == ChatRole.Tool))
+        {
+            foreach (var content in message.Contents)
+            {
+                if (content is FunctionResultContent { Result: string text } && Llm.Tools.LoadSkillTool.Loaded(text) is { } loaded)
+                {
+                    found.TryGetValue(loaded, out var was);
+                    found[loaded] = (was.Count + 1, was.Chars + text.Length);
+                }
+            }
+        }
+
+        return [.. found
+            .OrderBy(f => f.Key.Skill, StringComparer.Ordinal).ThenBy(f => f.Key.Path is not null).ThenBy(f => f.Key.Path, StringComparer.Ordinal)
+            .Select(f => new ContextSkillLoad(f.Key.Skill, f.Key.Path, f.Value.Count, (long)(f.Value.Chars / ConversationCompactor.CharsPerToken)))];
     }
 
     /// <summary>
@@ -332,6 +358,10 @@ internal sealed partial class ChatScreen
         return pictures;
     }
 
+    /// <summary>
+    /// The Skills section's skills (2026-11-29, the user's ask): each skill in the catalog the turn sends, its tokens its own catalog entry's
+    /// (the catalog with it less the empty one); none while the block isn't sent. What the history holds of each comes after (2026-12-02).
+    /// </summary>
     private static List<ContextSkill> UsageSkillParts(SystemPromptFacts facts)
     {
         if (!SystemPromptSummary.SkillsSent(facts))
@@ -341,36 +371,6 @@ internal sealed partial class ChatScreen
 
         int empty = Skills.SkillsPrompt.Catalog([]).Length;
         return [.. SystemPromptSummary.SkillsShown(facts).Select(s => new ContextSkill(s, (long)((Skills.SkillsPrompt.Catalog([s]).Length - empty) / ConversationCompactor.CharsPerToken)))];
-    }
-
-    /// <summary>
-    /// A skill's rows under it (2026-11-29, Item #17, the user's pick): its SKILL.md at what <c>load_skill</c> returns (with its own arguments,
-    /// the project form included), then each file it lists at what reading it returns, or the read's refusal; past the cap a last row.
-    /// Read only for an open skill, when the facts are built.
-    /// </summary>
-    private static List<ContextSkillFile> UsageSkillFiles(Skills.Skill skill)
-    {
-        var rows = new List<ContextSkillFile>();
-        var resources = Skills.SkillCatalog.Resources(skill, out bool more);
-        var body = Skills.SkillCatalog.ReadBody(skill);
-        rows.Add(body.Outcome == Skills.SkillCatalog.ReadOutcome.Ok
-            ? new ContextSkillFile(null, Skills.SkillText.Content(skill.Name, body.Text, skill.Directory, resources, more, body.Truncated,
-                project: skill.Scope == Skills.SkillScope.Project).Length / ConversationCompactor.CharsPerToken)
-            : new ContextSkillFile(null, 0, UsageText.SkillFileRefused(body.Outcome)));
-        foreach (string relative in resources)
-        {
-            var read = Skills.SkillCatalog.ReadResource(skill, relative);
-            rows.Add(read.Outcome == Skills.SkillCatalog.ReadOutcome.Ok
-                ? new ContextSkillFile(relative, Skills.SkillText.File(skill.Name, relative, read.Text, read.Truncated).Length / ConversationCompactor.CharsPerToken)
-                : new ContextSkillFile(relative, 0, UsageText.SkillFileRefused(read.Outcome)));
-        }
-
-        if (more)
-        {
-            rows.Add(new ContextSkillFile(null, 0, More: true));
-        }
-
-        return rows;
     }
 
     /// <summary>The system prompt's sections in it, as estimated tokens.</summary>

@@ -699,12 +699,22 @@ public static partial class ConversationCompactor
         var names = CallNames(plan.Older);
         return plan.Older.Where(m => m.Role == ChatRole.Tool).SelectMany(m => m.Contents).OfType<FunctionResultContent>().Any(result =>
             result.Result is string { Length: > PruneThreshold } && !Assistant.IsOpeningCallId(result.CallId)
-            && ConversationHistory.IsSkillResult(result) && InScope(scope, names, result.CallId));
+            && ConversationHistory.IsSkillResult(result) && InScope(scope, names, result));
     }
 
-    /// <summary>Whether the result of <paramref name="callId"/> is <paramref name="scope"/>'s tool's: any with no tool named, <c>""</c> a result with no call.</summary>
-    private static bool InScope(PruneScope scope, IReadOnlyDictionary<string, string>? names, string? callId)
+    /// <summary>
+    /// Whether <paramref name="result"/> is <paramref name="scope"/>'s tool's: any with no tool named, <c>""</c> a result with no call; with
+    /// <see cref="PruneScope.Skill"/> (2026-12-02) also that skill's (<see cref="Tools.LoadSkillTool.Loaded"/>).
+    /// </summary>
+    private static bool InScope(PruneScope scope, IReadOnlyDictionary<string, string>? names, FunctionResultContent result)
     {
+        if (scope.Skill is { } skill
+            && !(result.Result is string text && Tools.LoadSkillTool.Loaded(text) is { } loaded && string.Equals(loaded.Skill, skill, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        string? callId = result.CallId;
         if (scope.Tool is null)
         {
             return true;
@@ -905,7 +915,7 @@ public static partial class ConversationCompactor
                 if (message.Contents[i] is FunctionResultContent { Result: string text } result
                     && text.Length > PruneThreshold && !Assistant.IsOpeningCallId(result.CallId)
                     && !(protectSkills && ConversationHistory.IsSkillResult(result))
-                    && (scope is null || InScope(scope, names, result.CallId)))
+                    && (scope is null || InScope(scope, names, result)))
                 {
                     rebuilt ??= new List<AIContent>(message.Contents);
                     rebuilt[i] = new FunctionResultContent(result.CallId, PrunedStub(text.Length));

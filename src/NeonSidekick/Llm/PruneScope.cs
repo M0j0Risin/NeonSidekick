@@ -20,4 +20,11 @@ public enum PruneTarget
 /// One row's prune (2026-11-30): its <see cref="Target"/>, of one <see cref="Tool"/> or, null, of every tool; <c>""</c> for results whose
 /// call isn't in the history (the <c>other</c> row). The older turns only, as every prune (<see cref="ConversationCompactor.PruneScoped"/>).
 /// </summary>
-public sealed record PruneScope(PruneTarget Target, string? Tool);
+public sealed record PruneScope(PruneTarget Target, string? Tool)
+{
+    /// <summary>
+    /// One skill's <c>load_skill</c> results only (2026-12-02, the user's ask: Space on <c>/usage</c>' History › Tool results › load_skill ›
+    /// a skill): its instructions and the files read from it, <see cref="Tool"/> being <c>load_skill</c>; null for every result of the tool.
+    /// </summary>
+    public string? Skill { get; init; }
+}
