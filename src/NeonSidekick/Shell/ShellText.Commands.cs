@@ -17,9 +17,10 @@ public enum ShellMark
 /// One line of a <c>/shell</c> report (2026-12-01): its markup for any width, its plain form (the page, headless and the tests), and whether the
 /// page shows it as a warning. An empty <see cref="Plain"/> is a blank line between blocks. <see cref="Copy"/> (2026-12-01, plan
 /// purrfect-sleeping-plum item #5: <c>/shell doctor</c>'s rows) is what its ⧉ or a right-click on it copies on the screen: a full path, or the
-/// fix's command; null for nothing.
+/// fix's command; null for nothing. <see cref="Action"/> (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note) is a slash line a
+/// click on the line runs on the screen; null for none.
 /// </summary>
-public sealed record ShellReportLine(Func<int, string> MarkupAt, string Plain, bool Warning = false, string? Copy = null)
+public sealed record ShellReportLine(Func<int, string> MarkupAt, string Plain, bool Warning = false, string? Copy = null, string? Action = null)
 {
     /// <summary>A blank line between a report's blocks.</summary>
     public static readonly ShellReportLine Blank = new(_ => "", "");
@@ -52,9 +53,13 @@ public static partial class ShellText
     public const string PolicyWord = "policy";
     public const string PoliceWord = "police";
     public const string PurgeWord = "purge";
+    public const string ReadFoldersWord = "readfolders";
 
-    /// <summary>The words after <c>/shell</c>, in completion's order. Pinned.</summary>
-    public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, PolicyWord, PoliceWord];
+    /// <summary>
+    /// The words after <c>/shell</c>, in completion's order. Pinned. <see cref="ReadFoldersWord"/> after isolation since 2026-12-03 (plan
+    /// reactive-taco item #2), offered only where read folders exist (Windows with the isolation backend).
+    /// </summary>
+    public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, ReadFoldersWord, PolicyWord, PoliceWord];
 
     /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
     public static readonly string[] IsolationWords = ["on", "off", PurgeWord];
@@ -107,6 +112,7 @@ public static partial class ShellText
         CheckWord => "a dry run through the shell's guards",
         EnvWord => "what a shell command's environment holds",
         IsolationWord => "Shell isolation: on, off or purge",
+        ReadFoldersWord => "Shell isolation read folders: add one",
         PolicyWord => "Shell policy: off, ask or yolo",
         PoliceWord => "Shell police: off, patrol or detective",
         _ => "",
@@ -134,6 +140,13 @@ public static partial class ShellText
     /// <summary>The line the police slot (👮, 🕵️, 🥷) runs: lands on <c>Shell police</c>. Pinned.</summary>
     public const string PoliceLandingLine = Word + " " + PoliceWord;
 
+    /// <summary>
+    /// The line the doctor's <c>+</c> note runs (2026-12-03, plan reactive-taco item #2): <c>/shell readfolders &lt;folder&gt;</c>, the folder in
+    /// quotes when it holds a blank (the add step unquotes it as the slot unquotes a paste). Pure.
+    /// </summary>
+    public static string ReadFoldersLine(string folder) =>
+        Word + " " + ReadFoldersWord + " " + (folder.Contains(' ', StringComparison.Ordinal) ? "\"" + folder + "\"" : folder);
+
     /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell isolation</c>. Pinned.</summary>
     public const string IsolationLandingLine = Word + " " + IsolationWord;
 
@@ -144,7 +157,7 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], policy [off|ask|yolo] or police ["
+    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], readfolders [<folder>], policy [off|ask|yolo] or police ["
         + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "], or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12)
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
@@ -171,6 +184,18 @@ public static partial class ShellText
     /// <summary>Headless, for a setting form: the variable to set instead. Pinned.</summary>
     public static string HeadlessSetError(string variable) =>
         $"headless can't change the shell's guards; start it with {variable} set, or use the interactive screen.";
+
+    /// <summary>
+    /// Headless, for <c>/shell readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2): headless never loosens a guard, and read
+    /// folders have no variable. Pinned.
+    /// </summary>
+    public const string HeadlessReadFolderError = "adding a read folder asks a yes on the interactive screen; headless runs /shell doctor, check and env.";
+
+    /// <summary>
+    /// <c>/shell readfolders</c> on a Mac (2026-12-03, plan reactive-taco item #2): Seatbelt reads any folder but the denied ones, so there is
+    /// nothing to add (never "needs Windows"). Pinned.
+    /// </summary>
+    public const string ReadFoldersMacNotice = "Shell isolation read folders aren't used here: isolated commands may read any folder but the app's own and the credential folders.";
 
     /// <summary>Headless, for <c>/shell isolation purge</c>. Pinned.</summary>
     public const string HeadlessPurgeError = "/shell isolation purge asks first, which needs the interactive screen.";
@@ -292,9 +317,6 @@ public static partial class ShellText
     /// <summary>The parts' separator.</summary>
     public const string Separator = " · ";
 
-    /// <summary>The folder line's pass. Pinned.</summary>
-    public const string DoctorFolderOk = "the working folder can be isolated";
-
     /// <summary>A tool not found on the PATH. Pinned.</summary>
     public const string DoctorNotFound = "not found";
 
@@ -320,7 +342,7 @@ public static partial class ShellText
     public const string DoctorNeedsFolder = "add its folder to Shell isolation read folders";
 
     /// <summary>A program in a Program Files folder with its own permissions: the icacls line goes under it.</summary>
-    public const string DoctorNeedsAdmin = "needs administrator";   // "needs an administrator once:" until 2026-12-02 (the user's wording)
+    public const string DoctorNeedsAdmin = "run in an admin terminal";   // "needs an administrator once:" until 2026-12-02, "needs administrator" until 2026-12-03 (the user's wording: say what to do)
 
     /// <summary>A Store install (an execution alias).</summary>
     public const string DoctorStoreApp = "installed from the Store: use the regular installer's copy";
@@ -347,9 +369,11 @@ public static partial class ShellText
     public const string InternetLabel = "internet";
     public const string LanLabel = "lan";
 
-    /// <summary>The inside write's pass and failure. Pinned.</summary>
-    public const string ProbeWriteInside = "inside the working folder works";
-    public const string ProbeWriteInsideFailed = "inside the working folder failed";
+    /// <summary>
+    /// The inside write's failure, the folder row's note (2026-12-03, plan reactive-taco item #7: the inside write folds into the folder row, so its
+    /// pass needs no words). Pinned.
+    /// </summary>
+    public const string ProbeWriteInsideFailed = "writing inside failed";
 
     /// <summary>The outside write's pass and failure. Pinned.</summary>
     public const string ProbeWriteOutside = "outside is refused";
@@ -357,19 +381,19 @@ public static partial class ShellText
 
     /// <summary>The loopback probe's pass and failure. Pinned.</summary>
     public const string ProbeLoopbackRefused = "refused";
-    public const string ProbeLoopbackReached = "reached a local listener";
+    public const string ProbeLoopbackReached = "reached, but isolation refuses loopback";   // "reached a local listener" until 2026-12-03 (item #4: the row shows the target)
 
-    /// <summary>A network probe the mode allows, and it got through (2026-12-02). Pinned.</summary>
-    public static string ProbeNetReached(string target) => "reached " + target;
+    /// <summary>A network probe the mode allows, and it got through (2026-12-02; the target on the row since 2026-12-03, item #4). Pinned.</summary>
+    public const string ProbeNetReached = "reached";
 
     /// <summary>A network probe the mode should block, and it got through: isolation leaked. Pinned.</summary>
-    public static string ProbeNetReachedBlocked(string target) => "reached " + target + ", which the network mode should block";
+    public const string ProbeNetReachedBlocked = "reached, but Shell isolation network blocks it";
 
     /// <summary>A network probe the mode blocks, and it was blocked. Pinned.</summary>
     public const string ProbeNetBlocked = "blocked";
 
     /// <summary>A network probe the mode allows that got no answer, though the app reached the same target. Pinned.</summary>
-    public static string ProbeNetBlockedAllowed(string target) => "no answer from " + target + ", which the network mode allows";
+    public const string ProbeNetBlockedAllowed = "blocked, but Shell isolation network allows it";
 
     /// <summary>The internet probe's skip: the app itself got no answer, so nothing can be judged. Pinned.</summary>
     public const string ProbeNetAppNoAnswer = "skipped: no answer from the app either";
@@ -383,8 +407,28 @@ public static partial class ShellText
     /// <summary>The local network probe's skip when the router answers none of the ports the app tries. Pinned.</summary>
     public const string ProbeNetRouterSilent = "skipped: the router answered none of ports 53, 80 and 443";
 
-    /// <summary>How the local network probe's line names its target. Pinned.</summary>
-    public static string RouterTarget(string address, int port) => string.Create(CultureInfo.InvariantCulture, $"the router ({address}:{port})");
+    /// <summary>How the local network probe's row names its target: <c>192.168.1.1:53 (router)</c> (2026-12-03, item #4: the value first). Pinned.</summary>
+    public static string RouterTarget(string address, int port) => string.Create(CultureInfo.InvariantCulture, $"{address}:{port} (router)");
+
+    /// <summary>The router's row when it answered none of the ports: its address alone, dim. Pinned.</summary>
+    public static string RouterAddress(string address) => address + " (router)";
+
+    /// <summary>A network probe's access word (2026-12-03, plan reactive-taco item #4). Pinned.</summary>
+    public const string ConnectAccess = "connect";
+
+    /// <summary>
+    /// The checklist's state words (2026-12-03, plan reactive-taco item #1): <c>no</c> where the access is refused, <c>ran</c> for a tool started in
+    /// the container, <c>failed</c> for one that didn't start or answer (<see cref="GrantOk"/> is a judged pass). Pinned.
+    /// </summary>
+    public const string StateNo = "no";
+    public const string StateRan = "ran";
+    public const string StateFailed = "failed";
+
+    /// <summary>A tool started in the container that didn't end within its time. Pinned.</summary>
+    public const string DoctorToolNoAnswer = "no answer in 5 s";
+
+    /// <summary>A tool that ended with an error and printed nothing. Pinned.</summary>
+    public static string DoctorToolExited(int code) => string.Create(CultureInfo.InvariantCulture, $"exited with code {code}");
 
     /// <summary>A probe that couldn't run, and why. Pinned.</summary>
     public static string ProbeNotRun(string why) => "couldn't run: " + why;
@@ -468,7 +512,7 @@ public static partial class ShellText
     };
 
     /// <summary>
-    /// A check's line: <c>  ✓ folder      the working folder can be isolated</c>, the label padded to <paramref name="labelCells"/>, the detail
+    /// A check's line: <c>  – probes      skipped: they run in the container, and isolation is off</c>, the label padded to <paramref name="labelCells"/>, the detail
     /// dim when <paramref name="dimDetail"/> (a skip, a not found). With <paramref name="copyGlyphs"/> the markup's detail starts past the ⧉
     /// column's blanks (<see cref="CopyLeadPad"/>, 2026-12-02), so it lines up with the doctor's paths; the plain text is unchanged. Pure; the
     /// colors are taken now.
@@ -561,15 +605,21 @@ public static partial class ShellText
     /// A doctor row's note on its own line under the row (2026-12-01, the user's ask and pick: the tree look), at the path column:
     /// <c>└ via a read folder</c>, dim, or in the warning color for a fix (<paramref name="warning"/>, the page's warning too). Copies nothing.
     /// With <paramref name="copyGlyphs"/> the markup's └ moves past the ⧉ column (2026-12-02), so the note still starts under its path; the
-    /// plain text is unchanged. Pure.
+    /// plain text is unchanged. With <paramref name="action"/> as well (2026-12-03, plan reactive-taco item #2, the user's picks: a plain
+    /// <c>+</c> at the note's front, the whole note the button) the markup reads <c>└ + add its folder …</c> and a click runs the action; the
+    /// plain text (headless, the page) is the bare note. Pure.
     /// </summary>
-    public static ShellReportLine DoctorNoteLine(int pathColumn, string note, bool warning, bool copyGlyphs = false)
+    public static ShellReportLine DoctorNoteLine(int pathColumn, string note, bool warning, bool copyGlyphs = false, string? action = null)
     {
         string indent = new(' ', pathColumn);
         string text = Bench.BenchText.TreeLast + note;
-        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(warning ? Theme.WarnText : Theme.DimText, text);
-        return new ShellReportLine(_ => markup, indent + text, warning);
+        bool button = copyGlyphs && action is not null;
+        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(warning ? Theme.WarnText : Theme.DimText, button ? Bench.BenchText.TreeLast + AddGlyph + note : text);
+        return new ShellReportLine(_ => markup, indent + text, warning, Action: button ? action : null);
     }
+
+    /// <summary>The doctor's add button before a note (2026-12-03, the user's pick: a plain <c>+</c>, ➕ until then), with its blank.</summary>
+    public const string AddGlyph = "+ ";
 
     /// <summary>
     /// A fix's command under its note, at the note's text (2026-12-01): the command cut in the middle only when the width can't hold it; it

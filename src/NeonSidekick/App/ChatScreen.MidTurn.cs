@@ -321,7 +321,7 @@ internal sealed partial class ChatScreen
         // (a banner block can't land inside a streaming reply, and a running isolated command keeps its grants).
         SlashCommand.Shell => ShellCommand.Parse(args) switch
         {
-            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand } => MidTurnClass.Pane,
+            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet, Asks: true } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.Usage } => MidTurnClass.Quick,
             _ => MidTurnClass.Deferred,

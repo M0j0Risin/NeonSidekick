@@ -3523,15 +3523,21 @@ public sealed partial class SidekickApp
         {
             case Shell.ShellVerb.Usage:
                 return ["[error] " + parsed.Value];
-            // A system with no backend, or a Mac's purge, says so as a notice (2026-12-03, the review's #81), as the screen does.
-            case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
+            // A system with no backend, or a Mac's purge, says so as a notice (2026-12-03, the review's #81), as the screen does. A Mac's
+            // readfolders too (2026-12-03, plan reactive-taco item #2), first, as the screen orders it.
+            case Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd when !inputs.Host.Windows:
+                return ["[notice] " + Shell.ShellText.ReadFoldersMacNotice];
+            case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
+                when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.IsolationNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.PurgeNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.PurgeMacNotice];
-            case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand:
+            case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.ReadFoldersLand:
                 return ["[error] " + Shell.ShellText.HeadlessPaneError];
+            case Shell.ShellVerb.ReadFolderAdd:
+                return ["[error] " + Shell.ShellText.HeadlessReadFolderError];   // headless never loosens a guard, and read folders have no variable
             case Shell.ShellVerb.Purge:
                 return ["[error] " + Shell.ShellText.HeadlessPurgeError];
             case Shell.ShellVerb.IsolationSet:

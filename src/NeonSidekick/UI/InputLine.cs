@@ -93,6 +93,12 @@ public abstract record InputResult
     public sealed record BrowsePath(string Path, string Draft) : InputResult;
 
     /// <summary>
+    /// A transcript line's action clicked (2026-12-03, plan reactive-taco item #2: <c>/shell doctor</c>'s <c>+</c> note): the screen runs
+    /// <see cref="Line"/> as a typed command; <see cref="Draft"/> as <see cref="BrowsePath"/>'s. Only from the chat line's own read.
+    /// </summary>
+    public sealed record RunLine(string Line, string Draft) : InputResult;
+
+    /// <summary>
     /// A command chord on the chat line (2026-09-30, the user's ask: <see cref="Keys.ShortcutLine"/>): <see cref="Line"/> is
     /// the command it stands for, run as the typed one; <see cref="Draft"/> as <see cref="HintRow"/>'s. <see cref="Midi"/> (2026-11-12):
     /// a MIDI button's line, flashed as it runs.
@@ -556,6 +562,7 @@ public sealed partial class InputLine
     {
         ScreenPane.HintZone.Strip => 8 + hit.Column,
         ScreenPane.HintZone.Path => ScreenPane.HintPathKey,   // later on 2026-10-12: its number would be the strip's first column's
+        ScreenPane.HintZone.PathMark => ScreenPane.HintPathMarkKey,   // 2026-12-03: as the path's
         _ => (int)hit.Zone,
     };
 
@@ -587,7 +594,7 @@ public sealed partial class InputLine
     /// What two clicks on the upper rule's session name must share to pair (2026-09-28): between the toolbar's keys (a column
     /// each, down from −5) and the pictures' (<see cref="PicturePairKey"/>, from −1 000 000 down), so it is no other part's. The fixed
     /// keys beside it (<see cref="ScreenPane.ToolbarModelKey"/> −500 002, <see cref="ScreenPane.HintPathKey"/> −500 003,
-    /// <see cref="ScreenPane.ToolbarMarkKey"/> −500 004, <see cref="ScreenPane.HintTimersKey"/> −500 005) are each their own; the off-pane hint
+    /// <see cref="ScreenPane.ToolbarMarkKey"/> −500 004, <see cref="ScreenPane.HintTimersKey"/> −500 005, <see cref="ScreenPane.HintPathMarkKey"/> −500 006) are each their own; the off-pane hint
     /// keys sit at −300 000 and −400 000, the lower rule's at −600 000 (2026-11-24, the last-7 review's #18). Pinned.
     /// </summary>
     public const int RuleTitlePairKey = -500_000;

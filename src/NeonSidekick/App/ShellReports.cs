@@ -76,7 +76,9 @@ internal static class ShellReports
 
     /// <summary>
     /// <c>/shell doctor</c>'s report: the status and size, the working folder and tools judged as if isolation were on, then the probes while it is on
-    /// (Windows) or always (a Mac: Seatbelt wraps one launch and leaves nothing behind).
+    /// (Windows) or always (a Mac: Seatbelt wraps one launch and leaves nothing behind). Since 2026-12-03 (plan reactive-taco item #1) each ✓ tool
+    /// found is started in the container after the probes, and the status is read again after them: the probes' prepare is what grants a read
+    /// folder just added (gap review pass 12), so the Granted block shows what the tools ran with.
     /// </summary>
     public static async Task<ShellReport> DoctorAsync(ShellReportInputs inputs, IShellSpinner spinner, CancellationToken cancellationToken)
     {
@@ -120,8 +122,9 @@ internal static class ShellReports
         Tool("node", interpreters.Locate(CodeLanguage.Node));
         Tool("npm", interpreters.Find("npm"));
 
-        IReadOnlyList<ShellProbeLine>? probes = null;
+        ShellDoctorProbes? probes = null;
         string? skipped = null;
+        IReadOnlyList<ShellDoctorTool> checkedTools = tools;
         if (!host.Backends.HasFlag(ShellBackends.Isolation))
         {
             skipped = ShellText.DoctorProbesNoBackend;
@@ -136,15 +139,25 @@ internal static class ShellReports
         }
         else
         {
-            probes = await ProbesAsync(inputs, asIf, spinner, cancellationToken).ConfigureAwait(false);
+            (probes, checkedTools) = await ProbesAsync(inputs, asIf, spinner, tools, cancellationToken).ConfigureAwait(false);
+            status = await StatusAsync(inputs, cancellationToken).ConfigureAwait(false);
+            if (status?.ContainerFolder is { } after)
+            {
+                size = FileText.Size(await spinner.RunAsync(ShellText.MeasuringLabel, () => Task.Run(() => ShellContainer.FolderBytes(after), cancellationToken)).ConfigureAwait(false));
+            }
         }
 
         return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
-            status, size, folderReason, judged.Unavailable, tools, probes, skipped), inputs.CopyGlyphs);
+            status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped, probes?.InsideWrote, probes?.InsideNotRun), inputs.CopyGlyphs);
     }
 
-    /// <summary>The doctor's probes: the container prepared as any start's, then three short isolated launches (cmd on Windows, the login shell on a Mac).</summary>
-    private static async Task<IReadOnlyList<ShellProbeLine>> ProbesAsync(ShellReportInputs inputs, AppSettingsData isolated, IShellSpinner spinner, CancellationToken cancellationToken)
+    /// <summary>
+    /// The doctor's probes: the container prepared as any start's, then short isolated launches (cmd on Windows, the login shell on a Mac), then each
+    /// ✓ tool started through the same launch (2026-12-03, plan reactive-taco item #1). When it gives up early (no shell, no working folder, a
+    /// refused prepare) it has one skip line and the tools come back as they went in, judged.
+    /// </summary>
+    private static async Task<(ShellDoctorProbes Probes, IReadOnlyList<ShellDoctorTool> Tools)> ProbesAsync(ShellReportInputs inputs, AppSettingsData isolated,
+        IShellSpinner spinner, IReadOnlyList<ShellDoctorTool> tools, CancellationToken cancellationToken)
     {
         var host = inputs.Host;
         var interpreters = inputs.Interpreters;
@@ -152,7 +165,8 @@ internal static class ShellReports
         var kind = host.Windows ? ShellKind.Cmd : interpreters.Locate(ShellKind.Zsh) is not null ? ShellKind.Zsh : ShellKind.Bash;
         if (interpreters.Locate(kind) is not { } executable || !Directory.Exists(root))
         {
-            return [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(Directory.Exists(root) ? ShellKinds.Name(kind) + " " + ShellText.DoctorNotFound : root + " " + ShellText.DoctorNotFound))];
+            return (new ShellDoctorProbes(null, null, [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel,
+                ShellText.ProbeNotRun(Directory.Exists(root) ? ShellKinds.Name(kind) + " " + ShellText.DoctorNotFound : root + " " + ShellText.DoctorNotFound))]), tools);
         }
 
         var containment = ShellContainment.From(isolated, new CommandRequest(ShellKinds.Name(kind), ShellText.ProbingLabel, []), inputs.Files, host);
@@ -161,14 +175,18 @@ internal static class ShellReports
             : null;
         if (refused is not null)
         {
-            return [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(ShellCheck.StripError(refused).Split('\n')[0]))];
+            return (new ShellDoctorProbes(null, null, [new ShellProbeLine(ShellMark.Skip, ShellText.ProbesLabel, ShellText.ProbeNotRun(ShellCheck.StripError(refused).Split('\n')[0]))]), tools);
         }
 
         // The network probes on Windows (2026-12-02, the user's ask): a Mac's Seatbelt doesn't tell the internet from the local network, so not there yet.
-        return await spinner.RunAsync(ShellText.ProbingLabel, async () => await ShellDoctor.ProbeAsync(inputs.Runner,
-            line => ShellCommandLine.For(kind, line, executable, root) with { Containment = containment },
-            root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
-            host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false) : null).ConfigureAwait(false)).ConfigureAwait(false);
+        ProcessLaunch Launch(string line) => ShellCommandLine.For(kind, line, executable, root) with { Containment = containment };
+        return await spinner.RunAsync(ShellText.ProbingLabel, async () =>
+        {
+            var probes = await ShellDoctor.ProbeAsync(inputs.Runner, Launch, root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
+                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false) : null).ConfigureAwait(false);
+            var started = await ShellDoctor.ProbeToolsAsync(inputs.Runner, Launch, tools, host.Windows, ShellDoctor.ToolProbeTimeout, cancellationToken).ConfigureAwait(false);
+            return (probes, started);
+        }).ConfigureAwait(false);
     }
 
     /// <summary>

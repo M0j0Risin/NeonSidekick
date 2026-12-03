@@ -133,7 +133,7 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart. A server on this Mac that listens on every address stays reachable at its network address.
 * **A denylist:** it blocks what it names, so a determined program may find another way out.
 * **Not on a Mac:** the job limits, the watch, the admin drop and *Shell isolation read folders*. A command's process group is still stopped whole.
-* **`/shell`:** there is no container, so no `/shell isolation purge`; `/shell doctor` runs its probes whether isolation is on or off, and `/shell env` shows the private temp's variables.
+* **`/shell`:** no container, so no `/shell isolation purge`; `/shell doctor` runs its probes and starts each tool whether isolation is on or off; `/shell env` shows the private temp's variables.
 
 ## SQL Server sign-in
 

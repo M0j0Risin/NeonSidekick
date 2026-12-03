@@ -7,14 +7,40 @@ using Spectre.Console;
 
 namespace NeonSidekick.Shell;
 
-/// <summary>A program's verdict for isolation (2026-12-01, <c>/shell doctor</c> and <c>check</c>): its mark, the short note, a line under it (the icacls command) and the program judged (5.1 for the Store's pwsh).</summary>
-public sealed record ShellProgramVerdict(ShellMark Mark, string Note, string? Under = null, string? RunsAs = null);
+/// <summary>
+/// A program's verdict for isolation (2026-12-01, <c>/shell doctor</c> and <c>check</c>): its mark, the short note, a line under it (the icacls
+/// command) and the program judged (5.1 for the Store's pwsh). Since 2026-12-03 (plan reactive-taco items #1/#2) the judged program's full path
+/// (<paramref name="Judged"/>, what the doctor starts) and, for a folder isolated commands can't read, that folder (<paramref name="AddFolder"/>,
+/// what the note's <c>+</c> adds).
+/// </summary>
+public sealed record ShellProgramVerdict(ShellMark Mark, string Note, string? Under = null, string? RunsAs = null, string? Judged = null, string? AddFolder = null);
 
-/// <summary>A tool the doctor looked for: its label and where it was found (null for not found), and its verdict (null when nothing is judged: a Mac).</summary>
-public sealed record ShellDoctorTool(string Label, string? Path, ShellProgramVerdict? Verdict = null);
+/// <summary>
+/// A tool the doctor looked for: its label and where it was found (null for not found), and its verdict (null when nothing is judged: a Mac).
+/// Since 2026-12-03 (plan reactive-taco item #1) whether it was started in the container (<paramref name="Ran"/>: true it exited 0, false it
+/// failed or didn't answer, null not started) and why it failed (<paramref name="RunNote"/>).
+/// </summary>
+public sealed record ShellDoctorTool(string Label, string? Path, ShellProgramVerdict? Verdict = null, bool? Ran = null, string? RunNote = null);
 
-/// <summary>A probe's line: its mark, label and detail.</summary>
-public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail);
+/// <summary>
+/// A probe's line: its mark, label and detail. Since 2026-12-03 (plan reactive-taco items #3/#4) a probe with a target is a path row: the folder
+/// or <c>host:port</c> shown (<paramref name="Path"/>), what its ⧉ copies (<paramref name="Copy"/>, the path when null), and its access column
+/// (<paramref name="Access"/> and <paramref name="State"/>, none for a skip); the detail is the note under it.
+/// </summary>
+public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail, string? Path = null, string? Access = null, string? State = null, string? Copy = null);
+
+/// <summary>
+/// <see cref="ShellDoctor.ProbeAsync"/>'s result (2026-12-03, plan reactive-taco item #7): the inside write apart from the lines, since it folds
+/// into the folder row (true the file landed, false it didn't, null it couldn't run, <paramref name="InsideNotRun"/> saying why), then the rest.
+/// </summary>
+public sealed record ShellDoctorProbes(bool? InsideWrote, string? InsideNotRun, IReadOnlyList<ShellProbeLine> Lines);
+
+/// <summary>
+/// The doctor's shared columns (2026-12-03, plan reactive-taco item #1: one access column down the whole report): the markup's path cells per
+/// width, the access word's cells and the plain rows' path cells, worked out by <see cref="ShellDoctor.Build"/> over both blocks and handed to
+/// <see cref="ShellDoctor.StatusLines"/>.
+/// </summary>
+public sealed record ShellDoctorColumns(Func<int, int> CellsAt, int AccessCells, int PlainPathCells);
 
 /// <summary>
 /// One network probe of <c>/shell doctor</c> (2026-12-02, the user's ask): its label, the host and port the container connects to (null with
@@ -39,7 +65,9 @@ public sealed record ShellDoctorFacts(
     string? Unavailable,
     IReadOnlyList<ShellDoctorTool> Tools,
     IReadOnlyList<ShellProbeLine>? Probes,
-    string? ProbesSkipped);
+    string? ProbesSkipped,
+    bool? InsideWrote = null,
+    string? InsideNotRun = null);
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
@@ -59,6 +87,9 @@ public static class ShellDoctor
 
     /// <summary>How long one probe may run.</summary>
     internal static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long one tool started in the container may run (2026-12-03, plan reactive-taco item #1): a hung tool can't stall the report.</summary>
+    internal static readonly TimeSpan ToolProbeTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// <paramref name="executable"/>'s verdict for an isolated start under <paramref name="want"/>: the Store's pwsh judged as the 5.1 it runs as;
@@ -86,14 +117,15 @@ public static class ShellDoctor
         {
             if (refusal == ShellText.IsolationReadFolderNeedsAdmin(folder))
             {
-                return new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsAdmin, ShellText.OpenToContainersCommand(folder), runsAs);
+                return new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsAdmin, ShellText.OpenToContainersCommand(folder), runsAs, full);
             }
 
+            bool needsFolder = refusal == ShellText.IsolationNeedsFolder(folder);
             string shortNote = refusal == ShellText.IsolationStoreApp(name) ? ShellText.DoctorStoreApp
                 : refusal == ShellText.IsolationMsys(name) ? ShellText.DoctorMsys
-                : refusal == ShellText.IsolationNeedsFolder(folder) ? ShellText.DoctorNeedsFolder
+                : needsFolder ? ShellText.DoctorNeedsFolder
                 : ShellCheck.StripError(refusal);
-            return new ShellProgramVerdict(ShellMark.Bad, shortNote, null, runsAs);
+            return new ShellProgramVerdict(ShellMark.Bad, shortNote, null, runsAs, full, needsFolder ? folder : null);
         }
 
         if (note.Length == 0)
@@ -104,7 +136,7 @@ public static class ShellDoctor
                 : "";
         }
 
-        return new ShellProgramVerdict(ShellMark.Good, note, null, runsAs);
+        return new ShellProgramVerdict(ShellMark.Good, note, null, runsAs, full);
     }
 
     /// <summary>
@@ -119,9 +151,12 @@ public static class ShellDoctor
     /// page's footer and headless read. Since 2026-12-02 (the user's ask) the ⧉ comes before the value, right after the label, and the rows that
     /// copy nothing leave its blanks, so every value starts in one column. <paramref name="labelCells"/> (later on 2026-12-02, the user's ask)
     /// widens the label column: the doctor passes its checklist's, so the two blocks' ⧉ and values share one column; the footer keeps
-    /// <see cref="StatusCells"/>.
+    /// <see cref="StatusCells"/>. <paramref name="columns"/> (2026-12-03, plan reactive-taco item #1) is the doctor's: its path cells, access
+    /// column and plain cut, worked out over both blocks, so the grants' access and the checklist's start in one column; without it (the footer)
+    /// the block sizes its own.
     /// </summary>
-    public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn, bool copyGlyphs = false, int labelCells = 0)
+    public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn, bool copyGlyphs = false, int labelCells = 0,
+        ShellDoctorColumns? columns = null)
     {
         int cells = Math.Max(StatusCells, labelCells);
         var lines = new List<ShellReportLine>();
@@ -138,27 +173,22 @@ public static class ShellDoctor
         }
 
         var grantPaths = status.Grants.Select(grant => ShellText.ShortPath(grant.Folder, PathCells)).ToList();
-        int pathCells = new[] { TextCells.Width(name), status.ContainerFolder is { } f ? TextCells.Width(ShellText.ShortPath(f, PathCells)) : 0 }
-            .Concat(grantPaths.Select(TextCells.Width)).Max();
-        pathCells = Math.Min(pathCells, PathCells);
+        int pathCells = columns?.PlainPathCells ?? PlainPathCells(StatusValues(status));
 
         // The markup's path column (2026-12-01): the longest full value, as wide as the window leaves after the label, the ⧉ and the widest
-        // value after it (the size, a grant's access and state).
-        int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead }.Max(TextCells.Width);
+        // value after it (the size, a grant's access and state). The doctor's own when it passes its columns (2026-12-03).
+        int accessCells = columns?.AccessCells ?? new[] { ShellText.GrantWrite, ShellText.GrantRead }.Max(TextCells.Width);
         int lead = TextCells.Width(ShellText.ReportMargin) + cells;
-        int longest = new[] { TextCells.Width(name), status.ContainerFolder is { } full ? TextCells.Width(full) : 0 }
-            .Concat(status.Grants.Select(grant => TextCells.Width(grant.Folder))).Max();
-        int after = new[] { TextCells.Width(size ?? ShellText.Measuring) }
-            .Concat(status.Grants.Select(grant => accessCells + 2 + TextCells.Width(grant.Pending ? ShellText.GrantPending : ShellText.GrantOk)))
-            .Max() + 2;
+        int longest = StatusValues(status).Max(TextCells.Width);
+        int after = StatusRightCells(status, size, accessCells) + 2;
         int trailing = ShellText.CopyLeadCells(copyGlyphs) + after;
-        int CellsAt(int width) => ShellText.DoctorPathCells(width, lead, longest, trailing);
+        Func<int, int> cellsAt = columns?.CellsAt ?? (width => ShellText.DoctorPathCells(width, lead, longest, trailing));
         string LeadOf(string label) => ShellText.ReportMargin + Markup.Escape(TextCells.Cell(label, cells));
 
         var container = ShellText.FactLine(ShellText.ContainerLabel, cells, [ShellText.ShortPath(name, pathCells), size ?? ShellText.Measuring], [pathCells], dimLast: size is null);
         lines.Add(container with
         {
-            MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.ContainerLabel), name, dimPath: false, copies: true, CellsAt, copyGlyphs,
+            MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.ContainerLabel), name, dimPath: false, copies: true, cellsAt, copyGlyphs,
                 size is null ? Theme.StyleMarkup(Theme.DimText, ShellText.Measuring) : Markup.Escape(size)),
             Copy = name,
         });
@@ -166,7 +196,7 @@ public static class ShellDoctor
         {
             lines.Add(ShellText.FactLine(ShellText.FolderLabel, cells, [ShellText.ShortPath(folder, PathCells)], []) with
             {
-                MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.FolderLabel), folder, dimPath: false, copies: true, CellsAt, copyGlyphs),
+                MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.FolderLabel), folder, dimPath: false, copies: true, cellsAt, copyGlyphs),
                 Copy = folder,
             });
         }
@@ -188,7 +218,7 @@ public static class ShellDoctor
                 string label = i == 0 ? ShellText.GrantedLabel : "";
                 lines.Add(ShellText.FactLine(label, cells, [grantPaths[i], access, state], [pathCells, accessCells], dimLast: !grant.Pending, warning: grant.Pending) with
                 {
-                    MarkupAt = ShellText.DoctorPathMarkup(LeadOf(label), grant.Folder, dimPath: false, copies: true, CellsAt, copyGlyphs,
+                    MarkupAt = ShellText.DoctorPathMarkup(LeadOf(label), grant.Folder, dimPath: false, copies: true, cellsAt, copyGlyphs,
                         Markup.Escape(TextCells.Cell(access, accessCells)) + "  " + Theme.StyleMarkup(grant.Pending ? Theme.WarnText : Theme.GoodText, state)),   // ok green, the ✓ marks' (2026-12-02, the user's ask; dim until then)
                     Copy = grant.Folder,
                 });
@@ -220,6 +250,14 @@ public static class ShellDoctor
     /// A tool's row copies its program's folder, not the program (later on 2026-12-02, the user's ask: the folder is what <i>Shell isolation read
     /// folders</i> takes, pasted); the row still shows the program's full path.
     /// </summary>
+    /// <remarks>
+    /// Since 2026-12-03 (plan reactive-taco, the user's asks and picks): every checklist row ends with an access and a state in one column down the
+    /// whole report, the grants' too (<see cref="ShellDoctorColumns"/>): the folder <c>write ok</c> (the inside write folded in, item #7; no note
+    /// on a ✓, item #6), each tool <c>read ok</c> judged, <c>read ran</c> started in the container or <c>read failed</c> (item #1), <c>read no</c>
+    /// refused; the outside write a path row of its own (item #3) and the network probes <c>connect</c> rows on their target (item #4). The state's
+    /// color follows the row's mark, never the word: an outside <c>no</c> is the right answer, green. A skipped probe dims its target and has no
+    /// column. The folder note's <c>+</c> (item #2) runs <see cref="ShellText.ReadFoldersLine"/> on a click, with the glyphs only.
+    /// </remarks>
     public static ShellReport Build(ShellDoctorFacts facts, bool copyGlyphs = false)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -229,84 +267,181 @@ public static class ShellDoctor
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
         int pathColumn = TextCells.Width(ShellText.ReportMargin) + 2 + labelCells + 2;
-        var lines = new List<ShellReportLine>(StatusLines(facts.Windows ? facts.Status ?? ShellIsolationStatus.None : null, facts.Size, facts.IsolationOn, copyGlyphs,
-            pathColumn - TextCells.Width(ShellText.ReportMargin)))
-        {
-            ShellReportLine.Blank,
-        };
+        var rows = new List<DoctorRow>();
 
-        // A blank before each checklist entry but the first (2026-12-02): the status block's blank already stands before the first.
-        bool listed = false;
-        void Gap()
+        // The folder (2026-12-03, items #6/#7): ✓ write ok when it can be isolated and the inside write landed, no note; ✗ write no with the reason.
+        string? folderTrouble = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why)
+            : facts.FolderReason ?? (facts.InsideWrote == false ? ShellText.ProbeWriteInsideFailed : null);
+        var folderUnder = new List<ShellReportLine>();
+        if (folderTrouble is not null)
         {
-            if (listed)
-            {
-                lines.Add(ShellReportLine.Blank);
-            }
-
-            listed = true;
+            folderUnder.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble, warning: true, copyGlyphs));
+        }
+        else if (facts.InsideNotRun is { } notRun)
+        {
+            folderUnder.Add(ShellText.DoctorNoteLine(pathColumn, ShellText.ProbeNotRun(notRun), warning: false, copyGlyphs));
         }
 
-        // The path column (2026-12-01): after the margin, the mark, the label and two blanks (worked out above); the longest full path, as wide as
-        // the window leaves.
-        int longest = facts.Tools.Select(tool => TextCells.Width(tool.Path ?? ShellText.DoctorNotFound)).Append(TextCells.Width(facts.WorkingFolder)).Max();
-        int trailing = ShellText.CopyLeadCells(copyGlyphs);
-        int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
-
-        void PathRow(ShellMark mark, string label, string path, string? copy)
-        {
-            Gap();
-            string glyph = ShellText.MarkGlyph(mark);
-            string padded = TextCells.Cell(label, labelCells);
-            string lead = ShellText.ReportMargin + Theme.StyleMarkup(ShellText.MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  ";
-            string plain = (ShellText.ReportMargin + glyph + " " + padded + "  " + ShellText.ShortPath(path, PathCells)).TrimEnd();
-            lines.Add(new ShellReportLine(ShellText.DoctorPathMarkup(lead, path, dimPath: copy is null, copies: copy is not null, CellsAt, copyGlyphs),
-                plain, mark == ShellMark.Bad, copy));
-        }
-
-        string? folderTrouble = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why) : facts.FolderReason;
-        PathRow(folderTrouble is null ? ShellMark.Good : ShellMark.Bad, ShellText.CheckFolderLabel, facts.WorkingFolder, facts.WorkingFolder);
-        lines.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble ?? ShellText.DoctorFolderOk, warning: folderTrouble is not null, copyGlyphs));
+        var folderMark = folderTrouble is null ? ShellMark.Good : ShellMark.Bad;
+        rows.Add(new DoctorRow(folderMark, ShellText.CheckFolderLabel, facts.WorkingFolder, facts.WorkingFolder, ShellText.GrantWrite,
+            folderMark == ShellMark.Good ? ShellText.GrantOk : ShellText.StateNo, folderUnder));
 
         foreach (var tool in facts.Tools)
         {
             if (tool.Path is not { } path)
             {
-                PathRow(ShellMark.Skip, tool.Label, ShellText.DoctorNotFound, copy: null);
+                rows.Add(new DoctorRow(ShellMark.Skip, tool.Label, ShellText.DoctorNotFound, null, null, null, []));
                 continue;
             }
 
-            var verdict = tool.Verdict ?? new ShellProgramVerdict(ShellMark.Good, "");
-            PathRow(verdict.Mark, tool.Label, path, Path.GetDirectoryName(path) is { Length: > 0 } folder ? folder : path);   // the folder to paste (2026-12-02)
-            if (verdict.Note.Length > 0)
+            var (mark, access, state) = ToolAccess(tool, facts.WorkingFolder);
+            var under = new List<ShellReportLine>();
+            var verdict = tool.Verdict;
+            if (verdict is { Note.Length: > 0 })
             {
-                lines.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad, copyGlyphs));
+                string? action = verdict.AddFolder is { } add ? ShellText.ReadFoldersLine(add) : null;
+                under.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad, copyGlyphs, action));
             }
 
-            if (verdict.Under is { } under)
+            if (tool.Ran == false && tool.RunNote is { } runNote)
             {
-                lines.Add(ShellText.DoctorCommandLine(pathColumn, under, copyGlyphs));
+                under.Add(ShellText.DoctorNoteLine(pathColumn, runNote, warning: true, copyGlyphs));
             }
+
+            if (verdict?.Under is { } command)
+            {
+                under.Add(ShellText.DoctorCommandLine(pathColumn, command, copyGlyphs));
+            }
+
+            rows.Add(new DoctorRow(mark, tool.Label, path, Path.GetDirectoryName(path) is { Length: > 0 } folder ? folder : path,   // the folder to paste (2026-12-02)
+                access, state, under));
         }
 
         if (facts.Probes is { } probes)
         {
             foreach (var probe in probes)
             {
-                Gap();
-                lines.Add(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip, copyGlyphs));
+                if (probe.Path is not { } target)
+                {
+                    rows.Add(DoctorRow.Whole(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip, copyGlyphs)));
+                    continue;
+                }
+
+                bool skip = probe.Mark == ShellMark.Skip;
+                rows.Add(new DoctorRow(probe.Mark, probe.Label, target, skip ? null : probe.Copy ?? target, skip ? null : probe.Access, skip ? null : probe.State,
+                    [ShellText.DoctorNoteLine(pathColumn, probe.Detail, warning: probe.Mark == ShellMark.Bad, copyGlyphs)]));
             }
         }
         else if (facts.ProbesSkipped is { } skipped)
         {
-            Gap();
-            lines.Add(ShellText.CheckLine(ShellMark.Skip, ShellText.ProbesLabel, labelCells, skipped, dimDetail: true, copyGlyphs));
+            rows.Add(DoctorRow.Whole(ShellText.CheckLine(ShellMark.Skip, ShellText.ProbesLabel, labelCells, skipped, dimDetail: true, copyGlyphs)));
+        }
+
+        // One set of columns for both blocks (2026-12-03, item #1): the longest value, the widest access word and right part, the plain cut.
+        var status = facts.Windows ? facts.Status ?? ShellIsolationStatus.None : null;
+        var paths = rows.Where(row => row.Line is null).ToList();
+        var values = StatusValues(status).Concat(paths.Select(row => row.Path)).ToList();
+        int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead }.Concat(paths.Select(row => row.Access ?? "")).Max(TextCells.Width);
+        int right = Math.Max(StatusRightCells(status, facts.Size, accessCells),
+            paths.Where(row => row.Access is not null).Select(row => accessCells + 2 + TextCells.Width(row.State ?? "")).DefaultIfEmpty(0).Max());
+        int longest = values.Max(TextCells.Width);
+        int trailing = ShellText.CopyLeadCells(copyGlyphs) + (right > 0 ? right + 2 : 0);
+        int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
+        int plainCells = PlainPathCells(values);
+
+        var lines = new List<ShellReportLine>(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
+            new ShellDoctorColumns(CellsAt, accessCells, plainCells)))
+        {
+            ShellReportLine.Blank,
+        };
+
+        // A blank before each checklist entry but the first (2026-12-02): the status block's blank already stands before the first.
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (i > 0)
+            {
+                lines.Add(ShellReportLine.Blank);
+            }
+
+            var row = rows[i];
+            if (row.Line is { } whole)
+            {
+                lines.Add(whole);
+                continue;
+            }
+
+            string glyph = ShellText.MarkGlyph(row.Mark);
+            string padded = TextCells.Cell(row.Label, labelCells);
+            string lead = ShellText.ReportMargin + Theme.StyleMarkup(ShellText.MarkStyle(row.Mark), glyph) + " " + Markup.Escape(padded) + "  ";
+            string start = ShellText.ReportMargin + glyph + " " + padded + "  ";
+            string plain = row.Access is { } access
+                ? start + TextCells.Cell(ShellText.ShortPath(row.Path, PathCells), plainCells) + "  " + TextCells.Cell(access, accessCells) + "  " + row.State
+                : (start + ShellText.ShortPath(row.Path, PathCells)).TrimEnd();
+            string extra = row.Access is { } shown
+                ? Markup.Escape(TextCells.Cell(shown, accessCells)) + "  " + Theme.StyleMarkup(ShellText.MarkStyle(row.Mark), row.State ?? "")   // the mark's color (2026-12-03, item #3)
+                : "";
+            lines.Add(new ShellReportLine(ShellText.DoctorPathMarkup(lead, row.Path, dimPath: row.Copy is null, copies: row.Copy is not null, CellsAt, copyGlyphs, extra),
+                plain, row.Mark == ShellMark.Bad, row.Copy));
+            lines.AddRange(row.Under);
         }
 
         string left = facts.Shell + ShellText.Separator + facts.WorkingFolder;
-        string right = ShellText.DoctorRight(facts.IsolationOn, facts.Network);
-        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, right), ShellText.PlainHeading(ShellText.DoctorHeading, left, right), lines);
+        string heading = ShellText.DoctorRight(facts.IsolationOn, facts.Network);
+        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, heading), ShellText.PlainHeading(ShellText.DoctorHeading, left, heading), lines);
     }
+
+    /// <summary>
+    /// A checklist row (2026-12-03, plan reactive-taco item #1): its mark, label, value and what it copies (null: dim, no ⧉), its access and state
+    /// (null: no column) and the lines under it; or a whole line drawn as it is (a probe with no target, the probes' skip).
+    /// </summary>
+    private sealed record DoctorRow(ShellMark Mark, string Label, string Path, string? Copy, string? Access, string? State, IReadOnlyList<ShellReportLine> Under,
+        ShellReportLine? Line = null)
+    {
+        public static DoctorRow Whole(ShellReportLine line) => new(ShellMark.Skip, "", "", null, null, null, [], line);
+    }
+
+    /// <summary>
+    /// A tool row's mark and column (2026-12-03, plan reactive-taco item #1, the user's picks): <c>write</c> for a program under the working folder,
+    /// else <c>read</c>; a refused one <c>no</c> (✗), one started <c>ran</c> (✓) or <c>failed</c> (✗), one judged and not started <c>ok</c>; a Mac's
+    /// not started (nothing judged) no column; not found none. The words stay apart on purpose: <c>ran</c> started, <c>ok</c> judged. Pure.
+    /// </summary>
+    public static (ShellMark Mark, string? Access, string? State) ToolAccess(ShellDoctorTool tool, string workingFolder)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentNullException.ThrowIfNull(workingFolder);
+        if (tool.Path is not { } path)
+        {
+            return (ShellMark.Skip, null, null);
+        }
+
+        string access = Files.WorkingDirectory.IsInside(ShellContainment.Trim(Path.GetFullPath(workingFolder)), Path.GetFullPath(path)) ? ShellText.GrantWrite : ShellText.GrantRead;
+        if (tool.Verdict is { Mark: not ShellMark.Good } refused)
+        {
+            return (refused.Mark, access, ShellText.StateNo);
+        }
+
+        return tool.Ran switch
+        {
+            true => (ShellMark.Good, access, ShellText.StateRan),
+            false => (ShellMark.Bad, access, ShellText.StateFailed),
+            null => tool.Verdict is null ? (ShellMark.Good, null, null) : (ShellMark.Good, access, ShellText.GrantOk),
+        };
+    }
+
+    /// <summary>The status block's values: the container, its folder and each grant's folder; none without a container (or on a Mac).</summary>
+    private static IReadOnlyList<string> StatusValues(ShellIsolationStatus? status) =>
+        status?.ContainerName is not { } name ? []
+            : [name, .. status.ContainerFolder is { } folder ? new[] { folder } : [], .. status.Grants.Select(grant => grant.Folder)];
+
+    /// <summary>The status block's widest right part: the size, or a grant's access and state; 0 without a container.</summary>
+    private static int StatusRightCells(ShellIsolationStatus? status, string? size, int accessCells) =>
+        status?.ContainerName is null ? 0
+            : status.Grants.Select(grant => accessCells + 2 + TextCells.Width(grant.Pending ? ShellText.GrantPending : ShellText.GrantOk))
+                .Append(TextCells.Width(size ?? ShellText.Measuring)).Max();
+
+    /// <summary>The plain rows' path cells: the longest value at its <see cref="PathCells"/> cut.</summary>
+    private static int PlainPathCells(IEnumerable<string> values) =>
+        Math.Min(values.Select(value => TextCells.Width(ShellText.ShortPath(value, PathCells))).DefaultIfEmpty(0).Max(), PathCells);
 
     /// <summary>
     /// The probes (2026-12-01, the user's pick; judged by what the app sees, never by an exit code alone): a file written inside the working folder
@@ -321,28 +456,30 @@ public static class ShellDoctor
     /// Windows PowerShell 5.1 (<see cref="NetProbeLine"/>), judged against the mode (<see cref="JudgeNetwork"/>). The caller has already checked
     /// from the app that each target answers, since a container's blocked connection is dropped, not refused (the 2026-12-01 hand run), so only
     /// a target known to answer tells "blocked" from "no one there".
+    /// <para>Since 2026-12-03 (plan reactive-taco items #3/#4/#7) the inside write comes back apart (the folder row holds it), the outside write
+    /// is a row on your user folder, and loopback, internet and lan are rows on their <c>host:port</c>, each with its access column.</para>
     /// </remarks>
-    public static async Task<IReadOnlyList<ShellProbeLine>> ProbeAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string workingFolder, string userFolder,
+    public static async Task<ShellDoctorProbes> ProbeAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string workingFolder, string userFolder,
         bool windows, Func<string, bool> exists, CancellationToken cancellationToken, IReadOnlyList<ShellNetTarget>? network = null)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(launch);
-        var lines = new List<ShellProbeLine>(3);
+        var lines = new List<ShellProbeLine>(5);
         string name = ".neon-doctor-" + Guid.NewGuid().ToString("N");
 
         string inside = Path.Combine(workingFolder, name);
         string? failed = await RunAsync(runner, launch(WriteLine(name, windows)), cancellationToken).ConfigureAwait(false);
         bool landed = TryDelete(inside);
-        lines.Add(failed is not null && !landed
-            ? new ShellProbeLine(ShellMark.Skip, ShellText.WriteLabel, ShellText.ProbeNotRun(failed))
-            : new ShellProbeLine(landed ? ShellMark.Good : ShellMark.Bad, ShellText.WriteLabel, landed ? ShellText.ProbeWriteInside : ShellText.ProbeWriteInsideFailed));
+        bool? insideWrote = failed is not null && !landed ? null : landed;
+        string? insideNotRun = insideWrote is null ? failed : null;
 
         string outside = Path.Combine(userFolder, name);
         failed = await RunAsync(runner, launch(WriteLine(outside, windows)), cancellationToken).ConfigureAwait(false);
         landed = TryDelete(outside);
         lines.Add(failed is not null && !landed
-            ? new ShellProbeLine(ShellMark.Skip, ShellText.WriteLabel, ShellText.ProbeNotRun(failed))
-            : new ShellProbeLine(landed ? ShellMark.Bad : ShellMark.Good, ShellText.WriteLabel, landed ? ShellText.ProbeWriteOutsideLanded : ShellText.ProbeWriteOutside));
+            ? new ShellProbeLine(ShellMark.Skip, ShellText.WriteLabel, ShellText.ProbeNotRun(failed), userFolder)
+            : landed ? new ShellProbeLine(ShellMark.Bad, ShellText.WriteLabel, ShellText.ProbeWriteOutsideLanded, userFolder, ShellText.GrantWrite, ShellText.GrantOk)
+            : new ShellProbeLine(ShellMark.Good, ShellText.WriteLabel, ShellText.ProbeWriteOutside, userFolder, ShellText.GrantWrite, ShellText.StateNo));
 
         string client = windows ? Path.Combine(Environment.SystemDirectory, "curl.exe") : "/usr/bin/nc";
         if (!exists(client))
@@ -367,7 +504,7 @@ public static class ShellDoctor
             lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
         }
 
-        return lines;
+        return new ShellDoctorProbes(insideWrote, insideNotRun, lines);
     }
 
     /// <summary>The loopback probe: a listener the doctor opens, the client connecting from the container; ✓ when it accepted nothing.</summary>
@@ -399,9 +536,11 @@ public static class ShellDoctor
             // the listener closed with nothing accepted
         }
 
+        string target = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"127.0.0.1:{port}");
         return failed is not null && !reached
-            ? new ShellProbeLine(ShellMark.Skip, ShellText.LoopbackLabel, ShellText.ProbeNotRun(failed))
-            : new ShellProbeLine(reached ? ShellMark.Bad : ShellMark.Good, ShellText.LoopbackLabel, reached ? ShellText.ProbeLoopbackReached : ShellText.ProbeLoopbackRefused);
+            ? new ShellProbeLine(ShellMark.Skip, ShellText.LoopbackLabel, ShellText.ProbeNotRun(failed), target)
+            : reached ? new ShellProbeLine(ShellMark.Bad, ShellText.LoopbackLabel, ShellText.ProbeLoopbackReached, target, ShellText.ConnectAccess, ShellText.GrantOk)
+            : new ShellProbeLine(ShellMark.Good, ShellText.LoopbackLabel, ShellText.ProbeLoopbackRefused, target, ShellText.ConnectAccess, ShellText.StateNo);
     }
 
     // ── The network probes (2026-12-02, the user's ask and picks) ───────────────────────────────────────────────────────────────────────
@@ -458,26 +597,30 @@ public static class ShellDoctor
 
     /// <summary>
     /// A network probe's line: a skip as its reason; reached is ✓ where the mode allows it and ✗ where it should block it (isolation leaked); no
-    /// answer is ✓ where the mode blocks it and ✗ where it allows it (the app reached the same target). No verdict is a probe that couldn't run. Pure.
+    /// answer is ✓ where the mode blocks it and ✗ where it allows it (the app reached the same target). No verdict is a probe that couldn't run.
+    /// Since 2026-12-03 (plan reactive-taco item #4) a row on its target (<see cref="ShellNetTarget.Shown"/>, copying <c>host:port</c>):
+    /// <c>connect ok</c> reached, <c>connect no</c> not; a skip or no verdict the target dim (when one is known) with no column. Pure.
     /// </summary>
     public static ShellProbeLine JudgeNetwork(ShellNetTarget target, bool? reached, string? failed)
     {
         ArgumentNullException.ThrowIfNull(target);
+        string? shown = target.Shown.Length > 0 ? target.Shown : null;
         if (target.Skip is { } skip)
         {
-            return new ShellProbeLine(ShellMark.Skip, target.Label, skip);
+            return new ShellProbeLine(ShellMark.Skip, target.Label, skip, shown);
         }
 
         if (reached is not { } got)
         {
-            return new ShellProbeLine(ShellMark.Skip, target.Label, ShellText.ProbeNotRun(failed ?? ShellText.ProbeNetNoVerdict));
+            return new ShellProbeLine(ShellMark.Skip, target.Label, ShellText.ProbeNotRun(failed ?? ShellText.ProbeNetNoVerdict), shown);
         }
 
+        string? copy = target.Host is { } host ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{host}:{target.Port}") : null;
         return got
             ? new ShellProbeLine(target.Allowed ? ShellMark.Good : ShellMark.Bad, target.Label,
-                target.Allowed ? ShellText.ProbeNetReached(target.Shown) : ShellText.ProbeNetReachedBlocked(target.Shown))
+                target.Allowed ? ShellText.ProbeNetReached : ShellText.ProbeNetReachedBlocked, shown, ShellText.ConnectAccess, ShellText.GrantOk, copy)
             : new ShellProbeLine(target.Allowed ? ShellMark.Bad : ShellMark.Good, target.Label,
-                target.Allowed ? ShellText.ProbeNetBlockedAllowed(target.Shown) : ShellText.ProbeNetBlocked);
+                target.Allowed ? ShellText.ProbeNetBlockedAllowed : ShellText.ProbeNetBlocked, shown, ShellText.ConnectAccess, ShellText.StateNo, copy);
     }
 
     /// <summary>
@@ -498,12 +641,13 @@ public static class ShellDoctor
         bool web = all[0];
         bool[] ports = all[1..];
         int at = Array.IndexOf(ports, true);
+        string webTarget = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");   // the row's value (2026-12-03, item #4)
         return
         [
-            web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, InternetProbeHost, internet)
-                : new ShellNetTarget(ShellText.InternetLabel, null, 0, InternetProbeHost, internet, ShellText.ProbeNetAppNoAnswer),
+            web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, webTarget, internet)
+                : new ShellNetTarget(ShellText.InternetLabel, null, 0, webTarget, internet, ShellText.ProbeNetAppNoAnswer),
             router is null ? new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetNoRouter)
-                : at < 0 ? new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetRouterSilent)
+                : at < 0 ? new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetRouterSilent)
                 : new ShellNetTarget(ShellText.LanLabel, router, RouterPorts[at], ShellText.RouterTarget(router, RouterPorts[at]), lan),
         ];
     }
@@ -550,6 +694,85 @@ public static class ShellDoctor
         catch (OperationCanceledException)
         {
             return false;   // the timeout, or the caller's cancel: NetTargetsAsync rethrows that one after its single wait
+        }
+    }
+
+    // ── The tools started in the container (2026-12-03, plan reactive-taco item #1) ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The shell line that starts the tool <paramref name="label"/> at <paramref name="path"/> harmlessly: a shell that exits at once, <c>dotnet
+    /// --list-runtimes</c> (its <c>--version</c> fails on a runtime-only install), else <c>--version</c>. The path quoted as
+    /// <see cref="NetProbeLine"/> and <see cref="WriteLine"/> quote theirs, so nothing the police's watch forbids rides along (the e2159a5a lesson).
+    /// Pure.
+    /// </summary>
+    public static string ToolProbeLine(string label, string path, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(path);
+        string arguments = label switch
+        {
+            "powershell" => "-NoProfile -NonInteractive -Command exit",
+            "cmd" => "/d /c exit 0",
+            "bash" or "zsh" => windows ? "-c \"exit 0\"" : "-c 'exit 0'",
+            "dotnet" => "--list-runtimes",
+            _ => "--version",
+        };
+        return (windows ? "\"" + path + "\"" : "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'") + " " + arguments;
+    }
+
+    /// <summary>
+    /// Starts each ✓ tool found in the container (2026-12-03, plan reactive-taco item #1, the user's go-ahead: a real start catches what the rules
+    /// can't), all at once, each up to <paramref name="timeout"/>, through <paramref name="launch"/> (the probes' own). The program started is the
+    /// one judged (<see cref="ShellProgramVerdict.Judged"/>: 5.1 for the Store's pwsh). A tool refused, or not found, is never started. Each comes
+    /// back with <see cref="ShellDoctorTool.Ran"/>: true it exited 0; false with the first line of its error, "no answer in 5 s", or why it
+    /// couldn't start.
+    /// </summary>
+    public static async Task<IReadOnlyList<ShellDoctorTool>> ProbeToolsAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, IReadOnlyList<ShellDoctorTool> tools,
+        bool windows, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(launch);
+        ArgumentNullException.ThrowIfNull(tools);
+        return await Task.WhenAll(tools.Select(async tool =>
+        {
+            if (tool.Path is not { } path || tool.Verdict is { Mark: not ShellMark.Good })
+            {
+                return tool;
+            }
+
+            var run = await RunToolAsync(runner, launch(ToolProbeLine(tool.Label, tool.Verdict?.Judged ?? path, windows)), timeout, cancellationToken).ConfigureAwait(false);
+            return run.Failed is { } failed ? tool with { Ran = false, RunNote = ShellText.ProbeNotRun(failed) }
+                : !run.Ended ? tool with { Ran = false, RunNote = ShellText.DoctorToolNoAnswer }
+                : run.ExitCode == 0 ? tool with { Ran = true }
+                : tool with { Ran = false, RunNote = run.FirstLine ?? ShellText.DoctorToolExited(run.ExitCode ?? -1) };
+        })).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs one tool's launch to its end or <paramref name="timeout"/>: why it couldn't start (null when it did), whether it ended, its exit code,
+    /// and the first non-empty line of its error (else of its output) for a failure's note.
+    /// </summary>
+    private static async Task<(string? Failed, bool Ended, int? ExitCode, string? FirstLine)> RunToolAsync(ShellRunner runner, ProcessLaunch launch, TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        ProcessSession session;
+        try
+        {
+            session = runner.Start(launch, ShellRunner.NewId(Random.Shared, "doctor"));
+        }
+        catch (ShellStartException ex)
+        {
+            return (ShellCheck.StripError(ex.Message).Split('\n')[0], false, null, null);
+        }
+
+        await using (session.ConfigureAwait(false))
+        {
+            session.CloseInput();
+            bool ended = await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+            var output = session.Output.Lines().Concat(session.Output.Unfinished()).Where(line => line.Text.Trim().Length > 0).ToList();
+            int error = output.FindIndex(line => line.IsError);
+            string? first = error >= 0 ? output[error].Text.Trim() : output.Count > 0 ? output[0].Text.Trim() : null;
+            return (null, ended, ended ? session.ExitCode : null, first);
         }
     }
 

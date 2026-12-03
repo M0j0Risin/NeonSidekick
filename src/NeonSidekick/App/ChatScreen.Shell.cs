@@ -44,7 +44,7 @@ internal sealed partial class ChatScreen
         {
             SlashCommand.Tools when args.Trim().Length > 0 => ToolsText.SwitchFieldHere(args),
             SlashCommand.Comfy when args.Trim().Length == 0 => ToolsText.SwitchField(ToolbarItems.Comfy),
-            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand } landing => landing.Field,
+            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
             _ => null,
         };
         return field is { } landed && ToolsText.TabAndSubOf(landed) is not null ? landed : null;
@@ -83,11 +83,17 @@ internal sealed partial class ChatScreen
             case ShellVerb.Tab when !_pane.Enabled:
                 sink.Notice(ShellText.Usage);
                 return SettingsChanges.None;
-            case ShellVerb.IsolationLand or ShellVerb.IsolationSet when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
+            case ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd when !IsolationHost.Windows:
+                sink.Notice(ShellText.ReadFoldersMacNotice);   // 2026-12-03 (plan reactive-taco item #2): Seatbelt reads any folder but the denied ones
+                return SettingsChanges.None;
+            case ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
                 sink.Notice(ShellText.IsolationNoBackendNotice);   // 2026-12-03 (the review's #13): a fact about the system, not an error
                 return SettingsChanges.None;
-            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand:
+            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
+            case ShellVerb.ReadFolderAdd:
+                await AddReadFolderAsync(parsed.Value, sink, cancellationToken).ConfigureAwait(false);
+                return SettingsChanges.None;
             case ShellVerb.PoliceSet when parsed.Value == ShellText.PoliceDetective && !IsolationHost.Backends.HasFlag(ShellBackends.Watch):
                 sink.Error(ShellText.PoliceDetectiveNotHere);   // 2026-12-02: no watch on a Mac
                 return SettingsChanges.None;
@@ -114,16 +120,40 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
-    /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure.
+    /// <c>/shell readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2, the user's picks: what the doctor's <c>+</c> note runs):
+    /// the yes/no, cursor on No; a yes adds the folder through the list's own step (<see cref="SettingsMenu.AddReadFolder"/>: the same checks and
+    /// notices) and, when it added, runs <c>/shell doctor</c> again so the tool's row shows the result. A no says kept; a duplicate or a refusal
+    /// says why and runs nothing more.
     /// </summary>
-    internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge, bool? watch = null)
+    private async Task AddReadFolderAsync(string typed, INoticeSink sink, CancellationToken cancellationToken)
+    {
+        string folder = SettingsMenu.UnquotePath(typed);
+        if (!await ConfirmAsync(SettingsMenu.AddReadFolderQuestion(folder), cancellationToken).ConfigureAwait(false))
+        {
+            sink.Notice(KeptNotice);
+            return;
+        }
+
+        if (_menu.AddReadFolder(folder, sink))
+        {
+            WriteShellReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
+        }
+    }
+
+    /// <summary>
+    /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
+    /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure. <paramref name="readFolders"/> (2026-12-03, plan
+    /// reactive-taco item #2) offers <c>readfolders</c> only where read folders exist: Windows with the isolation backend by default.
+    /// </summary>
+    internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge, bool? watch = null, bool? readFolders = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         int space = argText.IndexOf(' ', StringComparison.Ordinal);
         if (space < 0)
         {
-            return MentionCompleter.Matches(ShellText.SubWords.Select(word => new CompletionItem(word, ShellText.DescribeWord(word))).ToList(), argText);
+            bool folders = readFolders ?? (ShellHost.Here.Windows && ShellBackends.Here.HasFlag(ShellBackends.Isolation));
+            return MentionCompleter.Matches(ShellText.SubWords.Where(word => folders || word != ShellText.ReadFoldersWord)
+                .Select(word => new CompletionItem(word, ShellText.DescribeWord(word))).ToList(), argText);
         }
 
         string word = argText[..space].ToLowerInvariant();
@@ -175,7 +205,7 @@ internal sealed partial class ChatScreen
                     continue;
                 }
 
-                _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain, line.Copy);
+                _transcript.MarkupLine(line.MarkupAt, line.Warning ? WebUi.FeedKind.Warning : WebUi.FeedKind.Notice, line.Plain, line.Copy, line.Action);
             }
         }
     }

@@ -36,6 +36,15 @@ public enum ShellVerb
     /// <summary><c>/shell police off|patrol|detective</c> (since 2026-12-02; <c>on</c> still taken as patrol).</summary>
     PoliceSet,
 
+    /// <summary>Bare <c>/shell readfolders</c>: lands on <i>Shell isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2).</summary>
+    ReadFoldersLand,
+
+    /// <summary>
+    /// <c>/shell readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell isolation read folders</i> and runs the doctor again (2026-12-03,
+    /// plan reactive-taco item #2: what the doctor's <c>+</c> note runs); the folder as typed, case kept, in <see cref="ShellCommandArgs.Value"/>.
+    /// </summary>
+    ReadFolderAdd,
+
     /// <summary>A word <c>/shell</c> doesn't know: <see cref="ShellCommandArgs.Value"/> is the usage line to print.</summary>
     Usage,
 }
@@ -49,14 +58,15 @@ public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "")
         ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PolicySet => App.SettingsField.ShellCommandPolicy,
         ShellVerb.PoliceLand or ShellVerb.PoliceSet => App.SettingsField.ShellPolice,
         ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.Purge => App.SettingsField.ShellIsolation,
+        ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd => App.SettingsField.ShellIsolationReadFolders,
         _ => null,
     };
 
     /// <summary>Whether the form only reads (the transcript reports): the Web UI runs these, headless prints them.</summary>
     public bool Reads => Verb is ShellVerb.Doctor or ShellVerb.Check or ShellVerb.Env;
 
-    /// <summary>Whether the form asks a yes/no first (yolo, police off, purge), so it needs a pane or a typed answer.</summary>
-    public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb == ShellVerb.Purge;
+    /// <summary>Whether the form asks a yes/no first (yolo, police off, purge, a read folder's add), so it needs a pane or a typed answer.</summary>
+    public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb is ShellVerb.Purge or ShellVerb.ReadFolderAdd;
 }
 
 /// <summary>
@@ -111,6 +121,8 @@ public static class ShellCommand
                     ShellText.PoliceOnAlias => new ShellCommandArgs(ShellVerb.PoliceSet, ShellText.PolicePatrol),   // the old word (2026-12-02)   // strict: 2026-12-02
                     _ => Usage(ShellText.PoliceUsage),
                 };
+            case ShellText.ReadFoldersWord:
+                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.ReadFoldersLand) : new ShellCommandArgs(ShellVerb.ReadFolderAdd, rest);   // the folder's own case
             default:
                 return Usage(ShellText.Usage);
         }

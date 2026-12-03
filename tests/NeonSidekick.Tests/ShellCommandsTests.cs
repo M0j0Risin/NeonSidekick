@@ -39,6 +39,10 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy Ask", ShellVerb.PolicySet, "ask")]
     [InlineData("police", ShellVerb.PoliceLand, "")]
     [InlineData("police off", ShellVerb.PoliceSet, "off")]
+    [InlineData("readfolders", ShellVerb.ReadFoldersLand, "")]
+    [InlineData(@"readfolders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
+    [InlineData(@"READFOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
+    [InlineData(@"readfolders ""C:\Program Files\X""", ShellVerb.ReadFolderAdd, @"""C:\Program Files\X""")]   // unquoted by the add step
     public void Parse_ReadsEachForm(string args, ShellVerb verb, string value)
     {
         var parsed = ShellCommand.Parse(args);
@@ -74,6 +78,11 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(ShellCommand.Parse("police on").Asks);
         Assert.True(ShellCommand.Parse("isolation purge").Asks);
         Assert.False(ShellCommand.Parse("isolation on").Asks);
+        Assert.True(ShellCommand.Parse(@"readfolders C:\X").Asks);   // its yes/no (2026-12-03, item #2)
+        Assert.False(ShellCommand.Parse("readfolders").Asks);
+        Assert.False(ShellCommand.Parse(@"readfolders C:\X").Reads);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("readfolders").Field);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"readfolders C:\X").Field);
 
         Assert.True(ShellCommand.Parse("doctor").Reads);
         Assert.True(ShellCommand.Parse("check x").Reads);
@@ -307,7 +316,7 @@ public sealed class ShellCommandsTests : IDisposable
             ShellIsolationStatus.None, null, null, null, tools, probes, null));
         string text = Plain(report);
 
-        Assert.Contains(ShellText.DoctorFolderOk, text);
+        Assert.Contains(ShellText.GrantWrite + "  " + ShellText.GrantOk, text);   // the folder row's column, no note (2026-12-03, items #1/#6)
         Assert.Contains("icacls y", text);
         Assert.Contains(ShellText.DoctorNotFound, text);
         Assert.Contains(ShellText.LoopbackLabel, text);
@@ -337,7 +346,7 @@ public sealed class ShellCommandsTests : IDisposable
         string text = Plain(report);
 
         Assert.Contains("too broad", text);
-        Assert.DoesNotContain(ShellText.DoctorFolderOk, text);
+        Assert.Contains(ShellText.GrantWrite + "  " + ShellText.StateNo, text);   // a refused folder: write no (2026-12-03)
         Assert.Contains(ShellText.DoctorProbesSkipped, text);
     }
 
@@ -414,8 +423,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(python, powershell + 2);   // no note: a blank, then the next tool's row (2026-12-02)
         Assert.True(lines[powershell + 1].IsBlank);
         int folder = lines.FindLastIndex(line => line.Copy == Path.Combine(_base, "work"));   // the folder row, after the status block's grant
-        Assert.Equal(indent + "└ " + ShellText.DoctorFolderOk, lines[folder + 1].Plain);
-        Assert.Equal(indent, Spectre.Console.Markup.Remove(lines[folder + 1].MarkupAt(200))[..pathColumn]);
+        Assert.True(lines[folder + 1].IsBlank);   // a ✓ folder has no note (2026-12-03, plan reactive-taco item #6)
     }
 
     /// <summary>
@@ -528,7 +536,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.All(glyphs.Lines, line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, line.Plain));
         Assert.Equal(bare.Lines.Select(line => line.Plain), glyphs.Lines.Select(line => line.Plain));
         var python = bare.Lines.Single(line => line.Copy == Path.GetDirectoryName(longPath));
-        Assert.EndsWith(ShellText.ShortPath(longPath, ShellDoctor.PathCells), python.Plain, StringComparison.Ordinal);
+        Assert.Contains(ShellText.ShortPath(longPath, ShellDoctor.PathCells), python.Plain, StringComparison.Ordinal);   // the access column after it since 2026-12-03
         Assert.Contains(longPath, Drawn(python, 300), StringComparison.Ordinal);   // drawn whole where it fits
     }
 
@@ -551,6 +559,205 @@ public sealed class ShellCommandsTests : IDisposable
     {
         var list = lines.ToList();
         return list.FindIndex(list.FindIndex(line => line.IsBlank) + 1, line => line.IsBlank);
+    }
+
+    // ── the doctor's columns, tool starts, probe rows and the + note (2026-12-03, plan we-re-going-to-start-reactive-taco) ──
+
+    /// <summary>
+    /// <see cref="ShellDoctor.ToolAccess"/> (item #1): <c>write</c> under the working folder, else <c>read</c>; a refused tool <c>no</c> (✗), one
+    /// started <c>ran</c> (✓) or <c>failed</c> (✗), one judged and not started <c>ok</c>; a Mac's unjudged, unstarted tool and a missing one no column.
+    /// </summary>
+    [Fact]
+    public void ToolAccess_ReadsEachCase()
+    {
+        string work = Path.Combine(_base, "work");
+        string outside = Path.Combine(ProgramFiles, "git", "git.exe");
+        var good = new ShellProgramVerdict(ShellMark.Good, "");
+
+        Assert.Equal((ShellMark.Good, ShellText.GrantRead, ShellText.GrantOk), ShellDoctor.ToolAccess(new("git", outside, good), work));
+        Assert.Equal((ShellMark.Good, ShellText.GrantWrite, ShellText.GrantOk), ShellDoctor.ToolAccess(new("python", Path.Combine(work, ".venv", "python.exe"), good), work));
+        Assert.Equal((ShellMark.Good, ShellText.GrantRead, ShellText.StateRan), ShellDoctor.ToolAccess(new("git", outside, good, Ran: true), work));
+        Assert.Equal((ShellMark.Bad, ShellText.GrantRead, ShellText.StateFailed), ShellDoctor.ToolAccess(new("git", outside, good, Ran: false, RunNote: "boom"), work));
+        Assert.Equal((ShellMark.Bad, ShellText.GrantRead, ShellText.StateNo),
+            ShellDoctor.ToolAccess(new("node", outside, new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder)), work));
+        Assert.Equal((ShellMark.Good, (string?)null, (string?)null), ShellDoctor.ToolAccess(new("git", outside), work));   // a Mac, probes skipped
+        Assert.Equal((ShellMark.Good, ShellText.GrantRead, ShellText.StateRan), ShellDoctor.ToolAccess(new("git", outside, Ran: true), work));   // a Mac, started
+        Assert.Equal((ShellMark.Skip, (string?)null, (string?)null), ShellDoctor.ToolAccess(new("npm", null), work));
+    }
+
+    /// <summary>A program outside every folder: its verdict carries the folder to add (item #2), the admin's and the others' never.</summary>
+    [Fact]
+    public void Judge_ANeedsFolderVerdict_CarriesTheFolderToAdd_AndTheJudgedPath()
+    {
+        string exe = Path.Combine(_base, "tools", "x.exe");
+        var verdict = Judge(exe, Want());
+
+        Assert.Equal(Path.Combine(_base, "tools"), verdict.AddFolder);
+        Assert.Equal(exe, verdict.Judged);
+        Assert.Null(Judge(Path.Combine(SystemFolder, "cmd.exe"), Want()).AddFolder);
+    }
+
+    /// <summary>A doctor whose tools were started (item #1): one ran, one failed with a note, one refused with the + note, and two probe rows (items #3/#4).</summary>
+    private (ShellReport Report, string Python) StartedDoctor(bool copyGlyphs, bool? insideWrote = true, string? insideNotRun = null)
+    {
+        string python = Path.Combine(_base, "Python313", "python.exe");
+        var tools = new List<ShellDoctorTool>
+        {
+            new("powershell", Path.Combine(SystemFolder, "powershell.exe"), new ShellProgramVerdict(ShellMark.Good, ""), Ran: true),
+            new("git", Path.Combine(ProgramFiles, "Git", "cmd", "git.exe"), new ShellProgramVerdict(ShellMark.Good, ""), Ran: false, RunNote: "boom"),
+            new("python", python, new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder, AddFolder: Path.GetDirectoryName(python))),
+        };
+        var probes = new List<ShellProbeLine>
+        {
+            new(ShellMark.Good, ShellText.WriteLabel, ShellText.ProbeWriteOutside, Path.Combine(_base, "user"), ShellText.GrantWrite, ShellText.StateNo),
+            new(ShellMark.Good, ShellText.LoopbackLabel, ShellText.ProbeLoopbackRefused, "127.0.0.1:52814", ShellText.ConnectAccess, ShellText.StateNo),
+        };
+        var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
+            Status(), "238 KB", null, null, tools, probes, null, insideWrote, insideNotRun), copyGlyphs);
+        return (report, python);
+    }
+
+    /// <summary>
+    /// One column down the whole report (item #1, review 2's pass 2): every access word starts in one cell, the grants' and the checklist's alike,
+    /// <c>connect</c> widening it; in the drawn rows at 200 and 120, and in the plain text.
+    /// </summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(120)]
+    public void Doctor_Build_TheAccessWords_StandInOneColumn_ConnectWideningIt(int width)
+    {
+        var (report, _) = StartedDoctor(copyGlyphs: true);
+        string[] words = [ShellText.GrantWrite, ShellText.GrantRead, ShellText.ConnectAccess];
+
+        static int? AccessAt(string row, string[] words)
+        {
+            foreach (string word in words)
+            {
+                int at = row.LastIndexOf("  " + word + " ", StringComparison.Ordinal);
+                if (at >= 0)
+                {
+                    return NeonSidekick.UI.TextCells.Width(row[..(at + 2)]);
+                }
+            }
+
+            return null;
+        }
+
+        var drawn = report.Lines.Where(line => line.Copy is not null).Select(line => AccessAt(Drawn(line, width), words)).Where(at => at is not null).ToList();
+        Assert.True(drawn.Count >= 7, drawn.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));   // two grants, the folder, three tools, two probes
+        Assert.Single(drawn.Distinct());
+        var plain = report.Lines.Where(line => line.Copy is not null).Select(line => AccessAt(line.Plain, words)).Where(at => at is not null).ToList();
+        Assert.Single(plain.Distinct());
+        Assert.Contains(report.Lines, line => line.Plain.EndsWith(ShellText.GrantWrite + new string(' ', ShellText.ConnectAccess.Length - ShellText.GrantWrite.Length) + "  " + ShellText.GrantOk, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The tool rows (item #1): ran ✓ <c>read ran</c>, failed ✗ <c>read failed</c> with its note under it in the warning color, refused ✗
+    /// <c>read no</c>; a state's color follows the mark (item #3: green on ✓, the warning on ✗).
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_TheToolRows_ReadRanFailedAndNo_TheStateColoredByTheMark()
+    {
+        var (report, python) = StartedDoctor(copyGlyphs: true);
+        var lines = report.Lines.ToList();
+        int powershell = lines.FindIndex(line => line.Copy == SystemFolder);
+        int git = lines.FindIndex(line => line.Copy == Path.Combine(ProgramFiles, "Git", "cmd"));
+        int py = lines.FindLastIndex(line => line.Copy == Path.GetDirectoryName(python));   // the tool row, after the status block's grant of the same folder
+
+        Assert.EndsWith(ShellText.GrantRead + "     " + ShellText.StateRan, lines[powershell].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(ShellText.ReportMargin + "✓", lines[powershell].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(ShellText.StateFailed, lines[git].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(ShellText.ReportMargin + "✗", lines[git].Plain, StringComparison.Ordinal);
+        Assert.True(lines[git].Warning);
+        Assert.EndsWith("└ boom", lines[git + 1].Plain, StringComparison.Ordinal);
+        Assert.True(lines[git + 1].Warning);
+        Assert.EndsWith(ShellText.StateNo, lines[py].Plain, StringComparison.Ordinal);
+        Assert.Contains(NeonSidekick.UI.Theme.StyleMarkup(ShellText.MarkStyle(ShellMark.Good), ShellText.StateRan), lines[powershell].MarkupAt(200), StringComparison.Ordinal);
+        Assert.Contains(NeonSidekick.UI.Theme.StyleMarkup(ShellText.MarkStyle(ShellMark.Bad), ShellText.StateFailed), lines[git].MarkupAt(200), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The read-folder note (item #2): with the pane it leads with <c>+</c> and carries <c>/shell readfolders "&lt;folder&gt;"</c> as its action;
+    /// without (headless, the page) no <c>+</c> and no action, its plain text the same either way; the admin's note never has one.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_TheReadFolderNote_LeadsWithAPlus_AndCarriesItsLine_OnlyWithThePane()
+    {
+        var (glyphs, python) = StartedDoctor(copyGlyphs: true);
+        var (bare, _) = StartedDoctor(copyGlyphs: false);
+        string folder = Path.GetDirectoryName(python)!;
+        var note = glyphs.Lines.Single(line => line.Action is not null);
+
+        Assert.Equal(ShellText.ReadFoldersLine(folder), note.Action);
+        Assert.Contains("└ " + ShellText.AddGlyph + ShellText.DoctorNeedsFolder, Drawn(note, 200), StringComparison.Ordinal);
+        Assert.EndsWith("└ " + ShellText.DoctorNeedsFolder, note.Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(bare.Lines, line => line.Action is not null);
+        Assert.Equal(bare.Lines.Select(line => line.Plain), glyphs.Lines.Select(line => line.Plain));
+        Assert.DoesNotContain(GlyphDoctor(copyGlyphs: true).Report.Lines, line => line.Action is not null);   // node's admin note: no +
+    }
+
+    /// <summary>The click's line: the folder bare, or quoted when it holds a space (item #2).</summary>
+    [Fact]
+    public void ReadFoldersLine_QuotesAFolderWithASpace()
+    {
+        Assert.Equal(@"/shell readfolders C:\Python313", ShellText.ReadFoldersLine(@"C:\Python313"));
+        Assert.Equal(@"/shell readfolders ""C:\Program Files\X""", ShellText.ReadFoldersLine(@"C:\Program Files\X"));
+    }
+
+    /// <summary>
+    /// The inside write folds into the folder row (items #6/#7): ✓ <c>write ok</c> with no note when it landed; ✗ <c>write no</c> with
+    /// <c>writing inside failed</c> when it didn't; ✓ with a dim note when that one launch couldn't run; and no inside <c>write</c> row ever.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_TheInsideWrite_FoldsIntoTheFolderRow()
+    {
+        string work = Path.Combine(_base, "work");
+        int FolderRow(ShellReport report) => report.Lines.ToList().FindLastIndex(line => line.Copy == work);
+
+        var (landed, _) = StartedDoctor(copyGlyphs: false);
+        int row = FolderRow(landed);
+        Assert.EndsWith(ShellText.GrantOk, landed.Lines[row].Plain, StringComparison.Ordinal);
+        Assert.True(landed.Lines[row + 1].IsBlank);
+
+        var (failed, _) = StartedDoctor(copyGlyphs: false, insideWrote: false);
+        row = FolderRow(failed);
+        Assert.EndsWith(ShellText.StateNo, failed.Lines[row].Plain, StringComparison.Ordinal);
+        Assert.True(failed.Lines[row].Warning);
+        Assert.EndsWith("└ " + ShellText.ProbeWriteInsideFailed, failed.Lines[row + 1].Plain, StringComparison.Ordinal);
+
+        var (notRun, _) = StartedDoctor(copyGlyphs: false, insideWrote: null, insideNotRun: "Access is denied");
+        row = FolderRow(notRun);
+        Assert.EndsWith(ShellText.GrantOk, notRun.Lines[row].Plain, StringComparison.Ordinal);
+        Assert.EndsWith("└ " + ShellText.ProbeNotRun("Access is denied"), notRun.Lines[row + 1].Plain, StringComparison.Ordinal);
+        Assert.False(notRun.Lines[row + 1].Warning);
+
+        Assert.Single(landed.Lines, line => line.Plain.Contains(ShellText.WriteLabel + " ", StringComparison.Ordinal) && line.Copy is not null && line.Copy != work);   // the outside one alone
+    }
+
+    /// <summary>
+    /// A probe with a target is a path row (items #3/#4): the target with its ⧉, the access and state, the sentence a note under it; a skipped one
+    /// dim with no ⧉ and no column, its reason the note.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_AProbeWithATarget_IsAPathRow_ASkippedOneDimWithNoColumn()
+    {
+        var probes = new List<ShellProbeLine>
+        {
+            new(ShellMark.Good, ShellText.LoopbackLabel, ShellText.ProbeLoopbackRefused, "127.0.0.1:52814", ShellText.ConnectAccess, ShellText.StateNo),
+            new(ShellMark.Skip, ShellText.LanLabel, ShellText.ProbeNetRouterSilent, ShellText.RouterAddress("192.168.1.1")),
+        };
+        var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
+            ShellIsolationStatus.None, null, null, null, [], probes, null), copyGlyphs: true);
+        var lines = report.Lines.ToList();
+        int loopback = lines.FindIndex(line => line.Copy == "127.0.0.1:52814");
+        int lan = lines.FindIndex(line => line.Plain.Contains("192.168.1.1 (router)", StringComparison.Ordinal));
+
+        Assert.EndsWith(ShellText.ConnectAccess + "  " + ShellText.StateNo, lines[loopback].Plain, StringComparison.Ordinal);
+        Assert.EndsWith("└ " + ShellText.ProbeLoopbackRefused, lines[loopback + 1].Plain, StringComparison.Ordinal);
+        Assert.Null(lines[lan].Copy);
+        Assert.DoesNotContain(ShellText.ConnectAccess, lines[lan].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(lines[lan], 200));
+        Assert.EndsWith("└ " + ShellText.ProbeNetRouterSilent, lines[lan + 1].Plain, StringComparison.Ordinal);
     }
 
     // ── the environment ──
@@ -657,6 +864,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy", ShellText.HeadlessPaneError)]
     [InlineData("police", ShellText.HeadlessPaneError)]
     [InlineData("isolation", ShellText.HeadlessPaneError)]
+    [InlineData("readfolders", ShellText.HeadlessPaneError)]
+    [InlineData(@"readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
     [InlineData("isolation purge", ShellText.HeadlessPurgeError)]
     [InlineData("nope", ShellText.Usage)]
     public async Task Headless_TheScreensForms_AreErrors(string args, string error)
@@ -707,6 +916,9 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation on", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"readfolders C:\X", Inputs(NoBackendHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders /x", Inputs(MacHost), CancellationToken.None));
     }
 
     /// <summary>Headless detective names the watch's variable (2026-12-03, the review's #14), and says it isn't there where the watch can't run.</summary>

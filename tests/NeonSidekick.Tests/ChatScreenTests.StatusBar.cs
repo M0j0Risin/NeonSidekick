@@ -137,7 +137,7 @@ public partial class ChatScreenTests
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         string mark = ChatScreen.ModelMark("llama", _settings.Current.LlmReasoning);
-        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.SettingsToolGlyph, cwd, "llama", mark, 239), output);
+        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.SettingsToolGlyph, Pathed(cwd), "llama", mark, 239), output);
         Assert.Contains(ScreenPane.ToolbarModelSeparator + ScreenPane.TrailerText("llama", mark), output);
         Assert.Contains(Titled(SettingsMenu.ReasoningTitle), output);
         Assert.Contains(Titled(SettingsMenu.ServerTitle), output);
@@ -193,7 +193,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
-        string left = ChatScreen.SettingsToolGlyph + " " + cwd;
+        string left = ChatScreen.SettingsToolGlyph + " " + Pathed(cwd);
         Assert.Contains("\n" + left + new string(' ', 119 - TextCells.Width(left) - 2) + ChatScreen.ToolsToolGlyph, output);
         Assert.Contains(ToolsText.Label + " │ ", output);
     }
@@ -212,7 +212,7 @@ public partial class ChatScreenTests
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);
         StepsWhenIdle(
-            input => { input.PushClick(237, 102); input.PushClick(237, 102); },   // the path ends on the last cell
+            input => { input.PushClick(233, 102); input.PushClick(233, 102); },   // the path, before its isolation mark on the last cells (2026-12-03)
             Key(Keys.Escape),
             Line("/exit"));
 

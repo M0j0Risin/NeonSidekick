@@ -10,36 +10,55 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public class ShellDoctorNetworkTests
 {
-    private static ShellNetTarget Target(bool allowed) => new(ShellText.InternetLabel, ShellDoctor.InternetProbeHost, 80, ShellDoctor.InternetProbeHost, allowed);
+    private const string Shown = "www.msftconnecttest.com:80";
 
+    private static ShellNetTarget Target(bool allowed) => new(ShellText.InternetLabel, ShellDoctor.InternetProbeHost, 80, Shown, allowed);
+
+    /// <summary>
+    /// Since 2026-12-03 (plan reactive-taco item #4) each probe is a row on its target with <c>connect ok|no</c>, the note without the target; the
+    /// mark says whether that's right for the mode (an allowed reach and a blocked no-answer are both ✓).
+    /// </summary>
     [Fact]
     public void Judge_Reached_IsGoodWhereAllowed_AndALeakWhereBlocked()
     {
         var allowed = ShellDoctor.JudgeNetwork(Target(allowed: true), reached: true, failed: null);
-        Assert.Equal((ShellMark.Good, ShellText.ProbeNetReached(ShellDoctor.InternetProbeHost)), (allowed.Mark, allowed.Detail));
+        Assert.Equal((ShellMark.Good, ShellText.ProbeNetReached, Shown, ShellText.ConnectAccess, ShellText.GrantOk, Shown),
+            (allowed.Mark, allowed.Detail, allowed.Path, allowed.Access, allowed.State, allowed.Copy));
 
         var leak = ShellDoctor.JudgeNetwork(Target(allowed: false), reached: true, failed: null);
-        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetReachedBlocked(ShellDoctor.InternetProbeHost)), (leak.Mark, leak.Detail));
+        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetReachedBlocked, ShellText.GrantOk), (leak.Mark, leak.Detail, leak.State));
     }
 
     [Fact]
     public void Judge_NoAnswer_IsGoodWhereBlocked_AndBadWhereAllowed()
     {
         var blocked = ShellDoctor.JudgeNetwork(Target(allowed: false), reached: false, failed: null);
-        Assert.Equal((ShellMark.Good, ShellText.ProbeNetBlocked), (blocked.Mark, blocked.Detail));
+        Assert.Equal((ShellMark.Good, ShellText.ProbeNetBlocked, ShellText.StateNo), (blocked.Mark, blocked.Detail, blocked.State));
 
         var missing = ShellDoctor.JudgeNetwork(Target(allowed: true), reached: false, failed: null);
-        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetBlockedAllowed(ShellDoctor.InternetProbeHost)), (missing.Mark, missing.Detail));
+        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetBlockedAllowed, ShellText.StateNo), (missing.Mark, missing.Detail, missing.State));
     }
 
+    /// <summary>A skip or no verdict: the target dim when one is known (here the router's address alone), no column.</summary>
     [Fact]
     public void Judge_ASkip_OrNoVerdict_IsADimLine()
     {
         var skipped = ShellDoctor.JudgeNetwork(new ShellNetTarget(ShellText.LanLabel, null, 0, "", Allowed: true, ShellText.ProbeNetNoRouter), null, null);
-        Assert.Equal((ShellMark.Skip, ShellText.LanLabel, ShellText.ProbeNetNoRouter), (skipped.Mark, skipped.Label, skipped.Detail));
+        Assert.Equal((ShellMark.Skip, ShellText.LanLabel, ShellText.ProbeNetNoRouter, (string?)null, (string?)null), (skipped.Mark, skipped.Label, skipped.Detail, skipped.Path, skipped.Access));
+
+        var silent = ShellDoctor.JudgeNetwork(new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress("192.168.1.1"), Allowed: true, ShellText.ProbeNetRouterSilent), null, null);
+        Assert.Equal(("192.168.1.1 (router)", (string?)null), (silent.Path, silent.Access));
 
         var notRun = ShellDoctor.JudgeNetwork(Target(allowed: true), reached: null, failed: "Access is denied");
-        Assert.Equal((ShellMark.Skip, ShellText.ProbeNotRun("Access is denied")), (notRun.Mark, notRun.Detail));
+        Assert.Equal((ShellMark.Skip, ShellText.ProbeNotRun("Access is denied"), Shown, (string?)null), (notRun.Mark, notRun.Detail, notRun.Path, notRun.Access));
+    }
+
+    /// <summary>The router's row: its target with <c>(router)</c>, its ⧉ copying the bare <c>host:port</c>.</summary>
+    [Fact]
+    public void Judge_TheRouter_ShowsItsTarget_AndCopiesHostAndPort()
+    {
+        var lan = ShellDoctor.JudgeNetwork(new ShellNetTarget(ShellText.LanLabel, "192.168.1.1", 53, ShellText.RouterTarget("192.168.1.1", 53), Allowed: false), reached: false, failed: null);
+        Assert.Equal(("192.168.1.1:53 (router)", "192.168.1.1:53", ShellMark.Good), (lan.Path, lan.Copy, lan.Mark));
     }
 
     [Theory]
@@ -85,6 +104,27 @@ public class ShellDoctorNetworkTests
     {
         Assert.Equal(("www.msftconnecttest.com", 80), (ShellDoctor.InternetProbeHost, ShellDoctor.InternetProbePort));
         Assert.Equal([53, 80, 443], ShellDoctor.RouterPorts);
-        Assert.Equal("the router (192.168.1.1:53)", ShellText.RouterTarget("192.168.1.1", 53));
+        Assert.Equal("192.168.1.1:53 (router)", ShellText.RouterTarget("192.168.1.1", 53));
+    }
+
+    /// <summary>
+    /// The tools' start lines (2026-12-03, plan reactive-taco item #1; the e2159a5a lesson: the police's watch reads the doctor's own launches):
+    /// each tool's harmless line, the path quoted as the other probes quote theirs, and no default forbidden string in any of them.
+    /// </summary>
+    [Fact]
+    public void TheToolLines_AreHarmless_QuotedAsTheProbes_AndHoldNoForbiddenString()
+    {
+        Assert.Equal("\"C:\\Windows\\System32\\cmd.exe\" /d /c exit 0", ShellDoctor.ToolProbeLine("cmd", @"C:\Windows\System32\cmd.exe", windows: true));
+        Assert.Equal("\"C:\\pf\\dotnet\\dotnet.exe\" --list-runtimes", ShellDoctor.ToolProbeLine("dotnet", @"C:\pf\dotnet\dotnet.exe", windows: true));
+        Assert.Equal("'/opt/it'\\''s/node' --version", ShellDoctor.ToolProbeLine("node", "/opt/it's/node", windows: false));
+        Assert.Equal("'/bin/zsh' -c 'exit 0'", ShellDoctor.ToolProbeLine("zsh", "/bin/zsh", windows: false));
+        string[] labels = ["powershell", "cmd", "bash", "zsh", "git", "dotnet", "python", "node", "npm"];
+        foreach (string label in labels)
+        {
+            string windows = ShellDoctor.ToolProbeLine(label, @"C:\Program Files\Tool\" + label + ".exe", windows: true);
+            Assert.Null(ForbiddenStrings.Find(windows, [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.WindowsDefaults]));
+            string mac = ShellDoctor.ToolProbeLine(label, "/opt/homebrew/bin/" + label, windows: false);
+            Assert.Null(ForbiddenStrings.Find(mac, [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.MacDefaults]));
+        }
     }
 }

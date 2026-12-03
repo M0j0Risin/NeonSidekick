@@ -123,6 +123,7 @@ public static partial class HelpMac
         ["/commands"] = HelpCommands.CommandsForm(mac: true),   // a convert's delete names the Trash row (2026-11-29, #15)
         ["/skills"] = HelpCommands.SkillsForm(mac: true),
         ["/shell isolation purge"] = "A Mac's isolation keeps no container between commands, so there is nothing to remove; it says so.",
+        ["/shell readfolders [<folder>]"] = "A Mac's isolation reads any folder but the app's own and the credential folders, so there is nothing to add; it says so.",
         ["/shell police [off|patrol|detective]"] = "Set the shell police: off or patrol (detective is not on a Mac); off asks first. Alone, it opens the tools pane on that row. The toolbar's 👮 and 🥷 run it.",
         ["/rewind [<n>] files"] = "The same, the cursor on **Conversation and files**: revert the files those turns changed as well. Files you changed since are asked about: restore over them (yours to the Trash first) or skip them.",
         ["/undo [<n>]"] = "Put back the files the last turn (or the last n turns) changed through the file tools, the conversation kept; it lists the files and asks first. Files changed since are asked about: restore over them (yours to the Trash first) or skip them. Files a turn made go to the Trash. Only turns the model still sees can be undone, and Ralph passes and botchat turns aren't checkpointed; shell commands, git, shares, the vault, databases and MCP tools aren't undone. The next message tells the model what came back. There is no redo.",

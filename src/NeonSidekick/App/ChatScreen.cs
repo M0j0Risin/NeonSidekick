@@ -2846,9 +2846,10 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(shown);
         var sides = ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight);
         var policy = ToolbarPolicy(shown);
+        string pathMark = IsolationPathMark(shown, host);
         ScreenPane.ToolbarItem? ItemOf(string id) => id switch
         {
-            ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
+            ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path, pathMark) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
             _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
@@ -2859,6 +2860,23 @@ internal sealed partial class ChatScreen
                 .Select(id => ItemOrder.IsDivider(id) ? ScreenPane.ToolbarItem.DividerOf() : ItemOf(id)!.Value)];
 
         return new ScreenPane.ToolbarParts(Side(sides.Left), Side(sides.Right));
+    }
+
+    /// <summary>
+    /// The isolation mark after the working directory (2026-12-03, plan reactive-taco item #8, the user's ask and picks: as the reasoning mark
+    /// follows the model): 🫧 while <i>Shell isolation</i> is on, 🦋 while it's off; none while <i>Shell policy</i> is off (the toolbar's own parse,
+    /// <see cref="ToolbarPolicy"/>, never a warning for a hand-edited word) and none where isolation isn't available here (no backend: never
+    /// <see cref="Shell.ShellContainment.Available"/>, which is true whenever isolation is off). Pure.
+    /// </summary>
+    public static string IsolationPathMark(AppSettingsData shown, Shell.ShellHost? host)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off || Shell.ShellContainment.Unavailability(host ?? Shell.ShellHost.Here) is not null)
+        {
+            return "";
+        }
+
+        return shown.ShellIsolation ? ScreenPane.IsolationGlyph : ShellText.IsolationOffGlyph;
     }
 
     /// <summary>The working directory as the tool bar and the hint row show it (the profile folder as <c>~</c>, 2026-10-04; shared later on 2026-10-12).</summary>
@@ -2899,6 +2917,7 @@ internal sealed partial class ChatScreen
             ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
             ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
             ScreenPane.HintZone.Path => CwdBrowseLine,
+            ScreenPane.HintZone.PathMark => ShellText.IsolationLandingLine,   // 2026-12-03: the isolation mark after it, as the toolbar's Isolation item
             ScreenPane.HintZone.Row or ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
             _ => null,
         },
@@ -3226,7 +3245,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.Status => ScreenPane.HintSlot.Strip,
                 // An armed hint takes the text sections' place; the model and the working directory pinned right keep theirs (2026-10-13).
                 StatusBarItems.Model when armed is null || right => ScreenPane.HintSlot.Model,
-                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it
+                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective()), IsolationPathMark(EffectiveView(), IsolationHost)),   // --cwd may override it; its isolation mark (2026-12-03)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
                 StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : ""),
@@ -3931,6 +3950,14 @@ internal sealed partial class ChatScreen
                 _queuedClicks.Reset();
                 CopyCodeBlock(code, codeRow);
                 return null;
+            }
+
+            if (_pane.TryHitRowAction(click.X, click.Y, out string rowLine))
+            {
+                // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell readfolders line, which the mid-turn
+                // policy holds for the idle line (read folders change only there), as a typed one.
+                _queuedClicks.Reset();
+                return rowLine;
             }
 
             if (_pane.TryToggleToolGroupAt(click.X, click.Y))
@@ -13680,6 +13707,7 @@ internal sealed partial class ChatScreen
                                 ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
                                 ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
                                 ScreenPane.HintZone.Path => CwdBrowseLine,   // the working directory (later on 2026-10-12), as the tool bar's path
+                                ScreenPane.HintZone.PathMark => ShellText.IsolationLandingLine,   // its isolation mark (2026-12-03), as the toolbar's Isolation item
                                 ScreenPane.HintZone.Usage => SlashCommands.UsageWord,
                                 _ => SlashCommands.SettingsWord,
                             };
@@ -13759,6 +13787,17 @@ internal sealed partial class ChatScreen
                         _timers.Acknowledge();
                         DisarmExit();
                         if (await HandleAsync(BrowsePathLine(browse.Path), [], cancellationToken).ConfigureAwait(false))
+                        {
+                            return 0;
+                        }
+
+                        break;
+                    case InputResult.RunLine run:
+                        // A transcript line's action clicked (2026-12-03, plan reactive-taco item #2: the doctor's + note): its slash line through
+                        // the dispatch as a typed one, no transcript row, the draft back after, as BrowsePath's.
+                        _timers.Acknowledge();
+                        DisarmExit();
+                        if (await HandleAsync(run.Line, [], cancellationToken).ConfigureAwait(false))
                         {
                             return 0;
                         }

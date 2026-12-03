@@ -132,6 +132,12 @@ public sealed class Scrollback
         public string? RowCopy;
 
         /// <summary>
+        /// The slash line a click on this line's text runs (2026-12-03, plan reactive-taco item #2: <c>/shell doctor</c>'s <c>+</c> note, which
+        /// runs <c>/shell readfolders &lt;folder&gt;</c>). Null on most lines.
+        /// </summary>
+        public string? RowAction;
+
+        /// <summary>
         /// The line starts a message (2026-11-01, message jumps): a sent line, or a reply's first committed row — set by the first line of
         /// a write made with <see cref="StartsMessage"/> that takes visible text, or by a run's or a block's summary opened with it.
         /// </summary>
@@ -545,6 +551,49 @@ public sealed class Scrollback
                 return;
             }
         }
+    }
+
+    /// <summary>
+    /// The last closed line marked with <paramref name="action"/>, the slash line a click on its text runs (2026-12-03, plan reactive-taco item #2:
+    /// the doctor's <c>+</c> note), shaped as <see cref="SetLastLineRowCopy"/>.
+    /// </summary>
+    public void SetLastLineRowAction(string action)
+    {
+        for (int i = _lines.Count - 1; i >= 0; i--)
+        {
+            if (_lines[i].Closed)
+            {
+                _lines[i].RowAction = action;
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The slash line store row <paramref name="row"/>'s line runs on a click (<see cref="Line.RowAction"/>), and whether the row is the line's
+    /// first (a wrapped note's later rows hold no └); null on a line without one.
+    /// </summary>
+    public string? RowActionAt(int row, out bool first)
+    {
+        first = false;
+        if (row < 0)
+        {
+            return null;
+        }
+
+        int at = 0;
+        foreach (var line in _lines)
+        {
+            if (row < at + line.Rows)
+            {
+                first = row == at;
+                return line.RowAction;
+            }
+
+            at += line.Rows;
+        }
+
+        return null;
     }
 
     // The first line of the last reply drawn, counted as _frontDropped counts (2026-11-02, review P1-2): a trim or a clear moves past it alone.
@@ -1241,6 +1290,7 @@ public sealed class Scrollback
             // A row's copy (2026-12-01) carried only when every part holds the same one; the doctor marks a line after its write is merged,
             // so its parts hold none. A live reply's rows never merge (they come with no reflow source), so Line.CodeLabel needs no carry.
             RowCopy = lines.Select(line => line.RowCopy).Distinct().ToList() is [{ } rowCopy] ? rowCopy : null,
+            RowAction = lines.Select(line => line.RowAction).Distinct().ToList() is [{ } rowAction] ? rowAction : null,   // as RowCopy (2026-12-03)
             MessageStart = lines[0].MessageStart,
         };
         foreach (var line in _lines.GetRange(_lines.Count - count, count))

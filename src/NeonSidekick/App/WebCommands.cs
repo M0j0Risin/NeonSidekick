@@ -190,7 +190,7 @@ public static class WebCommands
             SlashCommand.Shell => Shell.ShellCommand.Parse(args) switch
             {
                 { Reads: true } or { Verb: Shell.ShellVerb.Usage } => WebCommandVerdict.Run,
-                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand } =>
+                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.ReadFoldersLand } =>
                     Pane(text.Length == 0 ? word : word + " " + FirstWord(text), Shell.ShellText.WebWorks),
                 _ => Refused(WebUiText.ShellGuardsPcOnly(word + " " + FirstWord(text))),
             },

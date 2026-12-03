@@ -407,6 +407,109 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(report, e => e.Text.Length == 0);
     }
 
+    // ── /shell readfolders <folder> (2026-12-03, plan we-re-going-to-start-reactive-taco item #2: what the doctor's + note runs) ──
+
+    /// <summary>
+    /// <c>/shell readfolders "&lt;folder&gt;"</c> with a yes: the folder unquoted and saved with the list's notice, then the doctor runs again; with a
+    /// no, kept and no report; a folder already listed says so with no report. Where this system has isolation (a Windows backend).
+    /// </summary>
+    [WindowsFact]
+    public async Task ShellReadFolders_AYesAdds_AndRunsTheDoctor_ANoKeeps_ADuplicateSaysSo()
+    {
+        if (!ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            return;
+        }
+
+        var added = Directory.CreateTempSubdirectory("neon-read add-");
+        var refused = Directory.CreateTempSubdirectory("neon-read-no-");
+        try
+        {
+            ShellPaneFixture();
+            _console.Profile.Width = 240;
+            _settings.Update(d => d.ShellCommandPolicy = "off");   // the doctor's probes skipped: nothing spawned
+            string kept = Path.Combine(_dir, "kept");
+            _settings.Update(d => d.ShellIsolationReadFolders = [kept]);
+            StepsWhenIdle(
+                Line(ShellText.ReadFoldersLine(added.FullName)),
+                input => input.Push(Keys.Char('y'), Keys.Enter),
+                Line("/shell readfolders " + refused.FullName),
+                Key(Keys.Escape),
+                Line("/shell readfolders " + kept),
+                input => input.Push(Keys.Char('y'), Keys.Enter),
+                Line("/exit"));
+
+            string output = await RunAsync();
+
+            Assert.Equal([kept, added.FullName], _settings.Current.ShellIsolationReadFolders);
+            Assert.Contains(SettingsMenu.AddReadFolderQuestion(added.FullName), output);
+            int notice = output.IndexOf(SettingsMenu.ReadFolderAddedNotice(added.FullName), StringComparison.Ordinal);
+            Assert.True(notice > 0, output);
+            Assert.True(output.IndexOf(ShellText.DoctorTitle, StringComparison.Ordinal) > notice);   // the rerun after the add (the pane's close redraws it later)
+            Assert.Contains("  · " + ChatScreen.KeptNotice, output);
+            Assert.Contains(SettingsMenu.ReadFolderDuplicateNotice(kept), output);
+            Assert.Empty(_chat.Requests);
+        }
+        finally
+        {
+            added.Delete();
+            refused.Delete();
+        }
+    }
+
+    /// <summary>
+    /// A click on a line's row action at the idle line (the doctor's <c>+</c> note) runs its line as a typed command: here the add's yes/no, an
+    /// Esc keeping the list; where the list isn't used, the notice that says so. Nothing is sent.
+    /// </summary>
+    [Fact]
+    public async Task AClickOnARowAction_RunsItsLine_AsATypedCommand()
+    {
+        ShellPaneFixture();
+        PaneOf40Rows();
+        _console.Profile.Width = 200;
+        string folder = Path.Combine(_dir, "tools");
+        int row = -1;
+        StepsWhenIdle(
+            input =>
+            {
+                var pane = _running!.PaneForTests;
+                pane.Write(new WidthMarkup(_ => "    └ + " + ShellText.DoctorNeedsFolder));
+                pane.MarkLastLineRowAction(ShellText.ReadFoldersLine(folder));
+                row = Enumerable.Range(50, 50).First(y => pane.TryHitRowAction(6, y, out _));
+                input.PushClick(10, row);
+            },
+            Key(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(row > 0);
+        bool listUsed = OperatingSystem.IsWindows() && ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation);
+        Assert.Contains(listUsed ? SettingsMenu.AddReadFolderQuestion(folder)
+            : ShellHost.Here.Windows ? ShellText.IsolationNoBackendNotice : ShellText.ReadFoldersMacNotice, output);
+        Assert.Empty(_settings.Current.ShellIsolationReadFolders);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>Bare <c>/shell readfolders</c> lands on <i>Shell isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
+    [WindowsFact]
+    public async Task ShellReadFolders_Bare_LandsOnItsRow()
+    {
+        if (!ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            return;
+        }
+
+        ShellPaneFixture();
+        _console.Profile.Width = 200;
+        StepsWhenIdle(Line("/shell readfolders"), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.ShellIsolationReadFolders), output);
+        Assert.Empty(_settings.Current.ShellIsolationReadFolders);
+    }
+
     // ── under a reply ──
 
     /// <summary>
@@ -478,6 +581,8 @@ public partial class ChatScreenTests
     [InlineData("isolation on", MidTurnClass.Deferred)]
     [InlineData("isolation off", MidTurnClass.Deferred)]
     [InlineData("isolation purge", MidTurnClass.Deferred)]
+    [InlineData("readfolders", MidTurnClass.Pane)]                // 2026-12-03, item #2: the landing as isolation's
+    [InlineData(@"readfolders C:\X", MidTurnClass.Deferred)]     // its yes/no at the idle line
     public void MidTurnPolicy_ClassesEachShellForm(string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Shell, args));
 
@@ -490,8 +595,11 @@ public partial class ChatScreenTests
     [Fact]
     public void ShellChoices_OffersTheWords_TheValues_AndChecksShellOption()
     {
-        var words = ChatScreen.ShellChoices("", purge: false);
+        var words = ChatScreen.ShellChoices("", purge: false, readFolders: true);
         Assert.Equal(ShellText.SubWords, words.Select(i => i.Text));
+        Assert.Equal(ShellText.SubWords.Where(w => w != ShellText.ReadFoldersWord), ChatScreen.ShellChoices("", purge: false, readFolders: false).Select(i => i.Text));   // a Mac, no backend (2026-12-03)
+        Assert.Equal(["readfolders"], ChatScreen.ShellChoices("rea", purge: false, readFolders: true).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ShellChoices("readfolders ", purge: false, readFolders: true));   // no values
         Assert.Equal(ShellText.DescribeWord(ShellText.PolicyWord), words.Single(i => i.Text == ShellText.PolicyWord).Note);
         Assert.Equal(["policy", "police"], ChatScreen.ShellChoices("po", purge: false).Select(i => i.Text));
         Assert.Empty(ChatScreen.ShellChoices("doctor", purge: false));   // the word whole: nothing left to offer

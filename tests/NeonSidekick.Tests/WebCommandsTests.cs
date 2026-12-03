@@ -437,6 +437,8 @@ public sealed class WebCommandsTests
         Assert.Equal(WebUiText.OpensPane("/shell policy", Shell.ShellText.WebWorks), WebCommands.Check("/shell policy", On).Reason);
         Assert.Equal(WebUiText.OpensPane("/shell police", Shell.ShellText.WebWorks), WebCommands.Check("/shell police", On).Reason);
         Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation", On).Reason);
+        Assert.Equal(WebUiText.OpensPane("/shell readfolders", Shell.ShellText.WebWorks), WebCommands.Check("/shell readfolders", On).Reason);   // 2026-12-03, item #2
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell readfolders"), WebCommands.Check(@"/shell readfolders C:\X", On).Reason);
 
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy yolo", On).Reason);
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy off", On).Reason);

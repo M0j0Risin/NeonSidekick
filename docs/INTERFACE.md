@@ -92,6 +92,7 @@ From top to bottom:
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them.
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
 * **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*), or an `icacls` line's command.
+* **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell isolation read folders* after a yes, and runs the doctor again.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
 * **The mouse:** a double-click selects a word, and on the `›` the whole draft.
@@ -397,6 +398,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 | the model name | `/server` |
 | the reasoning icon | `/reasoning` |
 | the working directory | `/cwd browse` |
+| the isolation icon after the working directory | `/shell isolation` |
 | the tokens or spinner | `/usage` |
 | 👥 (after a botchat) | `/botchat --resume` |
 | blank space (a right-click too) | `/settings` |
@@ -428,7 +430,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 🎞️ 🪟 | always | the [picture viewer](#the-picture-viewer); the [thumbnail browser](#the-thumbnail-browser) (ComfyUI's folder) |
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 ⭐ 🛒 | always | `/youtube list`, `/browser list`, `/shopping` |
-| the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
+| the working directory (`~` for your user folder) and its 🫧 / 🦋 | pinned right; the icon while the policy isn't off | `/cwd browse`; the icon `/shell isolation` |
 | **Model name** and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
 | blank space | — | `/settings` |
 

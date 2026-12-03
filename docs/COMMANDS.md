@@ -140,6 +140,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective` | Sets the setting; yolo and police off ask first. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
+| `/shell readfolders [<folder>]` | Opens *Shell isolation read folders*, or adds a read folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
@@ -564,11 +565,13 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While isolation is on, probes run in the container: a write inside, a write outside and a local connection, and on Windows a connection to the internet (`www.msftconnecttest.com`) and to your router, each judged by *Shell isolation network* once the app has reached the same target. ⧉ (or a right-click) on a row copies its full path or the fix's command.
+* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While the probes run, each tool found is also started in the container.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell isolation network*.
+* **`/shell readfolders [<folder>]`:** alone, opens *Shell isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it.
-* **Under a reply,** `policy` and `police` apply at once; the reports, the purge and `isolation on|off` wait for it to end. The Web UI runs only the three reports.
+* **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding a read folder wait for it to end. The Web UI runs only the three reports.
 
 ### Loops
 

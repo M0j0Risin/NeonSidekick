@@ -4176,6 +4176,12 @@ internal sealed partial class SettingsMenu
     /// <summary>The yes/no before a read folder goes. Pinned.</summary>
     public static string RemoveReadFolderQuestion(string folder) => $"Remove {folder} from the read folders? Isolated commands can no longer read it.";
 
+    /// <summary>
+    /// The yes/no before <c>/shell readfolders &lt;folder&gt;</c> adds one (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note),
+    /// <see cref="RemoveReadFolderQuestion"/>'s twin. Pinned.
+    /// </summary>
+    public static string AddReadFolderQuestion(string folder) => $"Add {folder} to the read folders? Isolated commands can then read and run programs from it.";
+
     /// <summary>The notice after a read folder is added. Pinned.</summary>
     public static string ReadFolderAddedNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " added";
 
@@ -10524,28 +10530,43 @@ internal sealed partial class SettingsMenu
                 continue;   // nothing chosen (the picker's "" is the profile's folder, never a read folder): back on the list
             }
 
-            string full = Path.IsPathFullyQualified(typed) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(typed)) : typed;
-            if (_settings.Current.ShellIsolationReadFolders.Any(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase)))
-            {
-                Sink.Notice(ReadFolderDuplicateNotice(full));
-                continue;
-            }
-
-            if (Shell.ShellContainment.ReadFolderReason(full, Shell.ShellHost.Here, Shell.ShellContainment.SystemFolders(), Directory.Exists) is { } reason)
-            {
-                Sink.Notice(ReadFolderRefusedNotice(full, reason));
-                if (reason == Shell.ShellText.ReadFolderNeedsAdmin)
-                {
-                    Sink.Notice("  " + Shell.ShellText.OpenToContainersCommand(full));   // its own row, to copy (2026-12-01, the user's ask)
-                }
-
-                continue;
-            }
-
-            _settings.Update(d => d.ShellIsolationReadFolders = [.. d.ShellIsolationReadFolders, full]);
-            Sink.Notice(ReadFolderAddedNotice(full));
-            changed = true;
+            changed |= AddReadFolder(typed, Sink);
         }
+    }
+
+    /// <summary>
+    /// The read folders' add step (2026-12-03, plan reactive-taco item #2: shared by the list's add slot and <c>/shell readfolders &lt;folder&gt;</c>,
+    /// which the doctor's <c>+</c> note runs): <paramref name="typed"/> unquoted as a paste is, made full when it is fully qualified (a relative
+    /// entry kept as typed), then refused as a duplicate (case ignored) or by <see cref="Shell.ShellContainment.ReadFolderReason"/> (the
+    /// icacls line on its own row for one that needs an administrator), else saved; each with its notice to <paramref name="sink"/>. Whether it
+    /// added.
+    /// </summary>
+    internal bool AddReadFolder(string typed, INoticeSink sink)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        ArgumentNullException.ThrowIfNull(sink);
+        string unquoted = UnquotePath(typed);
+        string full = Path.IsPathFullyQualified(unquoted) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(unquoted)) : unquoted;
+        if (_settings.Current.ShellIsolationReadFolders.Any(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase)))
+        {
+            sink.Notice(ReadFolderDuplicateNotice(full));
+            return false;
+        }
+
+        if (Shell.ShellContainment.ReadFolderReason(full, Shell.ShellHost.Here, Shell.ShellContainment.SystemFolders(), Directory.Exists) is { } reason)
+        {
+            sink.Notice(ReadFolderRefusedNotice(full, reason));
+            if (reason == Shell.ShellText.ReadFolderNeedsAdmin)
+            {
+                sink.Notice("  " + Shell.ShellText.OpenToContainersCommand(full));   // its own row, to copy (2026-12-01, the user's ask)
+            }
+
+            return false;
+        }
+
+        _settings.Update(d => d.ShellIsolationReadFolders = [.. d.ShellIsolationReadFolders, full]);
+        sink.Notice(ReadFolderAddedNotice(full));
+        return true;
     }
 
     /// <summary>
