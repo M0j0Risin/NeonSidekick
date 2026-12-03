@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using NeonSidekick.Shell;
 
 namespace NeonSidekick.Tests;
@@ -50,18 +49,25 @@ public class ShellDoctorNetworkTests
     [InlineData("", null)]
     public void Parse_ReadsTheScriptsVerdict(string output, bool? expected) => Assert.Equal(expected, ShellDoctor.ParseNetProbe(output));
 
+    /// <summary>
+    /// The line runs the script as plain <c>-Command</c> text (2026-12-02, the user's hand run: the encoded form was stopped by the police's watch
+    /// under <i>strict</i>, <c>-EncodedCommand</c> being a forbidden string): one line, nothing cmd reads, and no default forbidden string at all.
+    /// </summary>
     [Fact]
-    public void TheLine_RunsTheEncodedScript_ForItsTarget()
+    public void TheLine_RunsThePlainScript_ForItsTarget_AndHoldsNoForbiddenString()
     {
+        string script = ShellDoctor.NetProbeScript("192.168.1.1", 53);
         string line = ShellDoctor.NetProbeLine(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "192.168.1.1", 53);
 
-        Assert.StartsWith("\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive -EncodedCommand ", line, StringComparison.Ordinal);
-        string script = Encoding.Unicode.GetString(Convert.FromBase64String(line[(line.LastIndexOf(' ') + 1)..]));
-        Assert.Equal(ShellDoctor.NetProbeScript("192.168.1.1", 53), script);
+        Assert.Equal("\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive -Command \"" + script + "\"", line);
         Assert.Contains("ConnectAsync('192.168.1.1', 53)", script, StringComparison.Ordinal);
         Assert.Contains("$t.Wait(" + ShellDoctor.ContainerWaitMs.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")", script, StringComparison.Ordinal);
         Assert.Contains("'ConnectionRefused'", script, StringComparison.Ordinal);   // a refusal is an answer: the target is there
-        Assert.DoesNotContain('"', script);   // nothing cmd could take for its own quoting, though encoded anyway
+        Assert.DoesNotContain('\n', script);
+        Assert.Equal(-1, script.IndexOfAny(['"', '&', '|', '<', '>', '^', '%']));   // nothing cmd reads inside -Command "…"
+        Assert.Null(ForbiddenStrings.Find(line, [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.WindowsDefaults]));
+        Assert.Null(ForbiddenStrings.Find(ShellDoctor.NetProbeLine(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", ShellDoctor.InternetProbeHost, 80),
+            [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.WindowsDefaults]));
     }
 
     [Fact]

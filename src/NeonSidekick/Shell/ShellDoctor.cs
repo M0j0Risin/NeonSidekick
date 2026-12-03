@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.UI;
 using Spectre.Console;
@@ -417,23 +416,26 @@ public static class ShellDoctor
     internal const int ContainerWaitMs = 3000;
 
     /// <summary>
-    /// The Windows PowerShell 5.1 script the container runs for one target: a TCP connect, <c>neon-net:reached</c> when it connected or the target
-    /// refused it (an answer either way), else <c>neon-net:no-answer</c> (a timeout, or any other failure: a dropped connection is how a container's
-    /// blocked one ends). Pure; the host is the app's own, never typed.
+    /// The Windows PowerShell 5.1 script the container runs for one target, on one line: a TCP connect, <c>neon-net:reached</c> when it connected or
+    /// the target refused it (an answer either way), else <c>neon-net:no-answer</c> (a timeout, or any other failure: a dropped connection is how a
+    /// container's blocked one ends). No double quote and nothing cmd reads (<c>&amp; | &lt; &gt; ^ %</c>), so it rides <c>-Command "…"</c> as
+    /// written. Pure; the host is the app's own, never typed.
     /// </summary>
     public static string NetProbeScript(string host, int port) =>
-        "$c = New-Object Net.Sockets.TcpClient\n"
-        + "try {\n"
-        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  $t = $c.ConnectAsync('{host}', {port})\n")
-        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  if ($t.Wait({ContainerWaitMs})) {{ 'neon-net:reached' }} else {{ 'neon-net:no-answer' }}\n")
-        + "} catch {\n"
-        + "  $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }\n"
-        + "  if ($e -is [Net.Sockets.SocketException] -and $e.SocketErrorCode -eq 'ConnectionRefused') { 'neon-net:reached' } else { 'neon-net:no-answer' }\n"
-        + "} finally { $c.Close() }\n";
+        "$c = New-Object Net.Sockets.TcpClient; try { "
+        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"$t = $c.ConnectAsync('{host}', {port}); ")
+        + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"if ($t.Wait({ContainerWaitMs})) {{ 'neon-net:reached' }} else {{ 'neon-net:no-answer' }} ")
+        + "} catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; "
+        + "if ($e -is [Net.Sockets.SocketException] -and $e.SocketErrorCode -eq 'ConnectionRefused') { 'neon-net:reached' } else { 'neon-net:no-answer' } "
+        + "} finally { $c.Close() }";
 
-    /// <summary>The cmd line that runs <see cref="NetProbeScript"/> in <paramref name="powershell"/>, the script encoded so cmd's quoting never touches it.</summary>
+    /// <summary>
+    /// The cmd line that runs <see cref="NetProbeScript"/> in <paramref name="powershell"/> as plain <c>-Command</c> text (2026-12-02: encoded at
+    /// first, which the police's watch stopped under <i>strict</i>, <c>-EncodedCommand</c> being a forbidden string; plain text is also what the
+    /// watch can read).
+    /// </summary>
     public static string NetProbeLine(string powershell, string host, int port) =>
-        "\"" + powershell + "\" -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(NetProbeScript(host, port)));
+        "\"" + powershell + "\" -NoProfile -NonInteractive -Command \"" + NetProbeScript(host, port) + "\"";
 
     /// <summary>The script's verdict in <paramref name="output"/>: true reached, false no answer, null when it said neither (it didn't run).</summary>
     public static bool? ParseNetProbe(string output)
@@ -458,7 +460,7 @@ public static class ShellDoctor
 
         if (reached is not { } got)
         {
-            return new ShellProbeLine(ShellMark.Skip, target.Label, ShellText.ProbeNotRun(failed ?? ShellText.DoctorNotFound));
+            return new ShellProbeLine(ShellMark.Skip, target.Label, ShellText.ProbeNotRun(failed ?? ShellText.ProbeNetNoVerdict));
         }
 
         return got

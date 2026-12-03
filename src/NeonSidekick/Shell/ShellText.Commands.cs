@@ -339,6 +339,9 @@ public static partial class ShellText
     /// <summary>The internet probe's skip: the app itself got no answer, so nothing can be judged. Pinned.</summary>
     public const string ProbeNetAppNoAnswer = "skipped: no answer from the app either";
 
+    /// <summary>A network probe that ran but printed neither verdict (stopped, or its PowerShell failed; the log says which). Pinned.</summary>
+    public const string ProbeNetNoVerdict = "the probe gave no verdict (the log says why)";
+
     /// <summary>The local network probe's skip with no default gateway. Pinned.</summary>
     public const string ProbeNetNoRouter = "skipped: no router found";
 
