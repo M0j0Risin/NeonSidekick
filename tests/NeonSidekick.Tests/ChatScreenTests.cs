@@ -12382,7 +12382,7 @@ public partial class ChatScreenTests : IDisposable
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
-        int sessions = output.IndexOf("\n" + Titled(SessionsMenu.Title) + "\n", StringComparison.Ordinal);
+        int sessions = output.IndexOf("\n" + Titled(UsageSessionsPaneTitle) + "\n", StringComparison.Ordinal);
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
@@ -12454,7 +12454,7 @@ public partial class ChatScreenTests : IDisposable
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
-        int sessions = output.IndexOf("\n" + Titled(SessionsMenu.Title) + "\n", StringComparison.Ordinal);
+        int sessions = output.IndexOf("\n" + Titled(UsageSessionsPaneTitle) + "\n", StringComparison.Ordinal);
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
@@ -12553,7 +12553,7 @@ public partial class ChatScreenTests : IDisposable
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
-        string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
+        string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
         string skills = "\n" + Titled(SkillsText.Label + " │ Offered · Reflection · Options ") + "\n";
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
@@ -12638,7 +12638,7 @@ public partial class ChatScreenTests : IDisposable
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
-        string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
+        string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
         string skills = "\n" + Titled(SkillsText.Label + " │ Offered · Reflection · Options ") + "\n";
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
@@ -13283,7 +13283,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+B", "resume the last botchat · during one, end it at once", "/botchat --resume"),   // 2026-10-11, the user's ask
             new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"),
             new("Ctrl+Alt+D", "open the MCP pane", "/mcp"),
-            new("Ctrl+Alt+E", "open the sessions pane", "/sessions"),   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+            new("Ctrl+Alt+E", "open /usage on its Sessions tab", "/sessions"),   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
             new("Ctrl+Alt+H", "open the theme picker", "/theme"),   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
             new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", "/botchat --kill"),   // 2026-10-11, the user's ask
             new("Ctrl+Alt+L", "start a background learning turn", "/learn"),   // 2026-11-30, the user's ask
@@ -15005,7 +15005,7 @@ public partial class ChatScreenTests : IDisposable
                     PushDoubleClick(Tb(ChatScreen.SessionsToolGlyph), ToolbarUnder(ToolsText.Label));           // 💬 under it (later on 2026-09-21): closed, the Sessions opened (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
                     break;
                 case 4:
-                    PushDoubleClick(234, ToolbarUnder(SessionsMenu.Title));            // the path under it: closed, nothing opened
+                    PushDoubleClick(234, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened
                     break;
                 case 5:
                     Scripted().PushClick(ToolbarBlank(), 103);                  // the blanks at the busy row: the settings
@@ -15026,7 +15026,7 @@ public partial class ChatScreenTests : IDisposable
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
-        string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
+        string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
         int at = output.IndexOf(tools, StringComparison.Ordinal);
@@ -15065,7 +15065,7 @@ public partial class ChatScreenTests : IDisposable
                     PushDoubleClick(Tb(ChatScreen.SessionsToolGlyph), ToolbarUnder(ToolsText.Label));           // 💬 under it (later on 2026-09-21): closed, the Sessions opened (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
                     break;
                 case 4:
-                    PushDoubleClick(234, ToolbarUnder(SessionsMenu.Title));            // the path under it: closed, nothing opened
+                    PushDoubleClick(234, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened
                     break;
                 case 5:
                     Scripted().PushClick(ToolbarBlank(), 103);                  // the blanks at the busy row: the settings
@@ -15086,7 +15086,7 @@ public partial class ChatScreenTests : IDisposable
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
-        string sessions = "\n" + Titled(SessionsMenu.Title) + "\n";
+        string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
         string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
         int at = output.IndexOf(tools, StringComparison.Ordinal);
@@ -16179,7 +16179,7 @@ public partial class ChatScreenTests : IDisposable
             if (_chat.Requests.Count == 2 && i == 1)
             {
                 PushLine("/sessions");   // the pane over the reply
-                await UntilAsync(() => Output.Contains(SessionsMenu.Title, StringComparison.Ordinal), ct);
+                await UntilAsync(() => Output.Contains(UsageSessionsPaneTitle, StringComparison.Ordinal), ct);
             }
         };
         LinesWhenIdle("hi", "again", "/exit");
@@ -20515,7 +20515,9 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(Titled(SessionsMenu.Title) + "\n \n▸ #" + id + "  ", output);
+        int tab = output.IndexOf(Titled(UsageSessionsPaneTitle) + "\n", StringComparison.Ordinal);   // /usage › Sessions since 2026-12-04
+        Assert.True(tab >= 0, output);
+        Assert.Contains(InfoPane.StopPointer + "#" + id + "  ", output[tab..], StringComparison.Ordinal);
         Assert.DoesNotContain("› /sessions", output);
         Assert.Equal("keep", UserText(Assert.Single(_chat.Requests)));
     }
@@ -20539,7 +20541,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
-        Assert.Contains("\n" + Titled(SessionsMenu.Title) + "\n", output);
+        Assert.Contains("\n" + Titled(UsageSessionsPaneTitle) + "\n", output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
         Assert.Single(_chat.Requests);
         Assert.Equal(1, _session.History.TurnCount);
@@ -20586,7 +20588,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.DoesNotContain(Titled(SessionsMenu.Title), output);
+        Assert.DoesNotContain(Titled(UsageSessionsPaneTitle), output);
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));
         Assert.Null(Keys.ShortcutLine(Keys.Ctrl(ConsoleKey.Y)));
         Assert.Empty(_chat.Requests);
@@ -20645,7 +20647,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("keep", UserText(Assert.Single(_chat.Requests)));
         Assert.True(_settings.Current.ShowHeader);
         Assert.DoesNotContain(HeaderToggle.Notice(false), output);
-        Assert.DoesNotContain(Titled(SessionsMenu.Title), output);
+        Assert.DoesNotContain(Titled(UsageSessionsPaneTitle), output);
     }
 
     [Fact]
@@ -26291,7 +26293,10 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         using var store = OpenSessions();
         var summary = store.Load(id)!.Summary;
-        Assert.Contains(rule + "\n" + Titled(SessionsMenu.Title) + "\n \n▸ #" + id + "  " + SessionText.Moment(summary.UpdatedAt, _time.LocalTimeZone) + "  1 turn  How do I wire the Vosk model?\n" + MenuLayout.Footer(SessionsMenu.Footer(summary, current: false, _time.LocalTimeZone), 240) + rule + "\n" + SessionsMenu.Keys + "\n", output);   // the keys on the Hints bar (2026-10-14)   // the session whole under the list (2026-10-07)
+        // The /usage pane on its Sessions tab since 2026-12-04: the row, and its keys on the Hints bar.
+        Assert.Contains(rule + "\n" + Titled(UsageSessionsPaneTitle) + "\n", output);
+        Assert.Contains("#" + id + "  " + SessionText.Moment(summary.UpdatedAt, _time.LocalTimeZone) + "  1 turn  How do I wire the Vosk model?", output);
+        Assert.Contains(InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true), output);
         Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(summary)) + "\n \n▸ restore  ", output);
         Assert.Contains("  · " + ChatScreen.SessionRestoredNotice(summary, _time.LocalTimeZone), output);
         Assert.Contains("Pass the folder to the detector.", output);

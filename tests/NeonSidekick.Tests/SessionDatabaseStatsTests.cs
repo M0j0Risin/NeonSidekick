@@ -156,47 +156,39 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         Assert.DoesNotContain("2026-11-27", narrow[0].Plain);   // the date goes first
     }
 
+    /// <summary>
+    /// The section (the Sessions tab's since 2026-12-04, Bench's until then): its heading, then File, Holds, Kept and Measured, the week and the
+    /// biggest sessions; after the tab's list, its biggest sessions stops for their own sessions; the unreadable store says so.
+    /// </summary>
     [Fact]
-    public void TheSection_FollowsTheTab_WithItsStops_OrSaysItCantBeRead()
+    public void TheSection_FollowsTheList_WithItsStops_OrSaysItCantBeRead()
     {
-        var lines = UsageText.BenchLines([], null, 120, database: Sample(), about: true).ToList();
-        int heading = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading);
-        Assert.True(heading > 0, string.Join("\n", lines));
-        Assert.StartsWith("File        48.2 MB", lines[heading + 1]);
-        Assert.StartsWith("Holds       412 sessions", lines[heading + 2]);
-        Assert.StartsWith("Kept        logging on · forever", lines[heading + 3]);
-        Assert.StartsWith("Measured    model 90%", lines[heading + 4]);
+        var lines = UsageText.SessionsDatabaseLines(Sample(), 120).ToList();
+        Assert.Equal(SectionRule.Lead + " " + UsageText.SessionsDatabaseHeading, lines[0]);
+        Assert.StartsWith("File        48.2 MB", lines[1]);
+        Assert.StartsWith("Holds       412 sessions", lines[2]);
+        Assert.StartsWith("Kept        logging on · forever", lines[3]);
+        Assert.StartsWith("Measured    model 90%", lines[4]);
         Assert.Contains(lines, l => l.StartsWith("Turns/week  ", StringComparison.Ordinal));
         Assert.Contains(lines, l => l.StartsWith("Biggest     #388", StringComparison.Ordinal));
 
-        var layout = UsageText.BenchLayout([], null, 120, _ => 1, database: Sample());
-        Assert.Equal([388L, 7L], layout.Targets.Where(t => t.SessionId is not null).Select(t => t.SessionId!.Value));   // About the tests' stops after them (2026-12-02)
+        var layout = UsageText.SessionsLayout([], null, null, false, "", TimeZoneInfo.Utc, Sample(), 120, _ => 1);
+        Assert.Equal([388L, 7L], layout.Targets);   // the empty list's row is no stop; the biggest sessions are
+        Assert.Equal(0, layout.Kept);
 
-        var unreadable = UsageText.BenchLines([], null, 120, database: SessionDbStats.Unreadable, about: true).ToList();
-        Assert.Equal(UsageText.BenchDatabaseUnreadable, unreadable[AboutAt(unreadable) - 2]);   // the section's last line, then a blank, then About the tests
-        Assert.DoesNotContain(UsageText.BenchDatabaseHeading, string.Join("\n", UsageText.BenchLines([], null, 120)));   // none given: left out
+        var unreadable = UsageText.SessionsDatabaseLines(SessionDbStats.Unreadable, 120).ToList();
+        Assert.Equal([SectionRule.Lead + " " + UsageText.SessionsDatabaseHeading, UsageText.BenchDatabaseUnreadable], unreadable);
+        Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, string.Join('\n', UsageText.BenchLines([], null, 120, about: true)));   // Bench's no more
     }
-
-    /// <summary>Where About the tests' heading is: the section after the database's since 2026-12-02.</summary>
-    private static int AboutAt(List<string> lines) => lines.FindIndex(line => line.Contains(UsageText.BenchAboutHeading, StringComparison.Ordinal));
 
     [Fact]
     public void AnEmptyStore_ShowsFile_Holds_AndKept_Only()
     {
         var empty = new SessionDbStats(4096, 0, 0, 0, 0, null, null, 0, 0, 0, 0, new int[14], []) { Today = new DateOnly(2026, 11, 29) };
-        var lines = UsageText.BenchLines([], null, 120, database: empty, about: true).ToList();
-        int heading = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading);
+        var lines = UsageText.SessionsDatabaseLines(empty, 120).ToList();
 
-        Assert.Equal(3, AboutAt(lines) - heading - 2);   // up to the blank before About the tests (2026-12-02)
+        Assert.Equal(4, lines.Count);   // the heading, File, Holds, Kept
         Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.DbMeasuredLabel, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void ASessionStop_MatchesNoRun()
-    {
-        var stop = new UsageText.BenchStop("", null, null, 5);
-        var run = new Bench.BenchRun { At = DateTimeOffset.UnixEpoch, Model = "" };
-        Assert.False(stop.Matches(run));
     }
 
     /// <summary>

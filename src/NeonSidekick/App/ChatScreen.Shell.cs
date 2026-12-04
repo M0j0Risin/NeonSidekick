@@ -56,13 +56,20 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether the line off a pane ends there (<see cref="SameCommandLine"/>), with the Tools pane's rule (2026-12-01, the user's pick): over an
-    /// open Tools pane, a line that lands on a row closes the pane when the cursor was on that row, and otherwise reopens it there.
+    /// open Tools pane, a line that lands on a row closes the pane when the cursor was on that row, and otherwise reopens it there. The /usage
+    /// pane's the same way (2026-12-04): over it, 💬's <c>/sessions</c> (or Ctrl+Alt+E) closes it when the Sessions tab was shown, and otherwise
+    /// reopens it there, whether <c>/usage</c> or <c>/sessions</c> opened it.
     /// </summary>
     private bool SamePaneLine(SlashCommand nextCommand, string nextArgs, SlashCommand command, string args)
     {
         if (ToolsLanding(nextCommand, nextArgs) is { } field && OpensTools(command, args))
         {
             return _toolsMenu.ClosedOn == field;
+        }
+
+        if (OpensSessionsTab(nextCommand, nextArgs) && OpensUsagePane(command, args))
+        {
+            return _info.LastTab == UsageText.SessionsTabIndex;
         }
 
         return nextCommand == command && string.Equals(nextArgs.Trim(), args.Trim(), StringComparison.OrdinalIgnoreCase);

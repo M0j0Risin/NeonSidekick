@@ -394,33 +394,34 @@ public static partial class UsageText
     // ── The tabs from /sys (2026-11-07, the user's ask: one pane for what the model is sent) ──
 
     /// <summary>
-    /// The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then. The third since
-    /// 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: the two usage tabs together, Bench second), 1 until then.
+    /// The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then. The third from
+    /// 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: the two usage tabs together, Bench second), 1 until then; the fourth since
+    /// 2026-12-04 (the Sessions tab after Context), as every Automata leaf moved one on.
     /// </summary>
-    public const int PromptTabIndex = 2;
+    public const int PromptTabIndex = 3;
 
-    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then; the fourth since 2026-11-28.</summary>
-    public const int ToolsTabIndex = 3;
+    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then; the fifth since 2026-12-04.</summary>
+    public const int ToolsTabIndex = 4;
 
-    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then; the fifth since 2026-11-28.</summary>
-    public const int SkillsTabIndex = 4;
+    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then; the sixth since 2026-12-04.</summary>
+    public const int SkillsTabIndex = 5;
 
     /// <summary>
     /// The Memory tab's index (2026-11-28, Item #9 of the /usage cleanup, the user's call): what memory sends and costs, read-only; a section of
     /// the Prompt tab until then. Automata's fourth sub-tab.
     /// </summary>
-    public const int MemoryTabIndex = 5;
+    public const int MemoryTabIndex = 6;
 
     /// <summary>
     /// The Project tab's index (2026-11-28, Item #18 of the /usage cleanup, the user's ask): the working folder's notes file, read-only; a
     /// section of the Prompt tab until then. Automata's fifth sub-tab.
     /// </summary>
-    public const int ProjectTabIndex = 6;
+    public const int ProjectTabIndex = 7;
 
     /// <summary>
     /// The root tab that holds Prompt, Tools, Skills, Memory and Project as sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's
     /// call): the root strip reads <c>Context · Bench · Automata</c>, what this conversation uses, what each model scored, and what makes up the
-    /// request the model gets. Pinned.
+    /// request the model gets (<c>Context · Sessions · Bench · Automata</c> since 2026-12-04). Pinned.
     /// </summary>
     public const string AutomataTabTitle = "Automata";
 
@@ -480,7 +481,7 @@ public static partial class UsageText
     public const string ProjectHint = "/project-init to draft";
 
     /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07). Pinned.</summary>
-    public const string UsageError = "/usage takes context, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19
+    public const string UsageError = "/usage takes context, sessions, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04
 
     // ── /usage sysprompt (2026-11-23, the user's ask: the word theirs, over "export") ─────────────
 

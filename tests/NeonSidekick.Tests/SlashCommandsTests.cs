@@ -98,6 +98,20 @@ public class SlashCommandsTests
         Assert.Equal((SlashCommand.Tools, "web"), SlashCommands.Parse("/tools web"));
     }
 
+    /// <summary>
+    /// <c>/usage sessions …</c> is <c>/sessions …</c> at the parser (2026-12-04, the /sessions picker folded into /usage): every reader of
+    /// Parse (the idle line, the mid-turn policy, the Web UI, headless) treats the two alike; a longer word is no fold.
+    /// </summary>
+    [Fact]
+    public void Parse_UsageSessions_IsSessions()
+    {
+        Assert.Equal((SlashCommand.Session, ""), SlashCommands.Parse("/usage sessions"));
+        Assert.Equal((SlashCommand.Session, "here"), SlashCommands.Parse("/usage SESSIONS here"));
+        Assert.Equal((SlashCommand.Session, "purge 12"), SlashCommands.Parse("/USAGE sessions purge 12"));
+        Assert.Equal((SlashCommand.Usage, "sessionsx"), SlashCommands.Parse("/usage sessionsx"));
+        Assert.Equal((SlashCommand.Usage, "bench"), SlashCommands.Parse("/usage bench"));
+    }
+
     [Fact]
     public void Parse_SkillsTakesTheRestOfTheLine_TheHandlerJudgesIt()
     {

@@ -420,7 +420,7 @@ public class NeonHelpTests
         Assert.Equal("Key Ctrl+H: open the help (/help)", Invoke("ctrl+h"));   // the command back in brackets on one line (its own column on the tab since 2026-10-05)
         // The line's undo, worded "on the line" apart from /undo's files, and /sessions' new chord (2026-11-29).
         Assert.Equal("Key Ctrl+Z: undo the last edit on the line (a word at a time" + (OperatingSystem.IsMacOS() ? "; Cmd+Z is the terminal's)" : ")"), Invoke("ctrl+z"));
-        Assert.Equal("Key Ctrl+Alt+E: open the sessions pane (/sessions)", Invoke("ctrl+alt+e"));
+        Assert.Equal("Key Ctrl+Alt+E: open /usage on its Sessions tab (/sessions)", Invoke("ctrl+alt+e"));
     }
 
     [Fact]

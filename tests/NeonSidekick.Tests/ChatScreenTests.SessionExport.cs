@@ -117,7 +117,8 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// An export that throws is an error line on the slash form and on the Sessions pane alike (2026-10-30, review F10/F11: the pane awaited
-    /// the export bare), logged, and the pane stays open.
+    /// the export bare), logged, and the pane stays open. Since 2026-12-04 the row page is the /usage Sessions tab's: its error is said after
+    /// the page, where the reopened tab shows it (its status line redrawn, so it is counted as there, not as twice).
     /// </summary>
     [Fact]
     public async Task Session_Export_ALoadThatThrows_IsAnError_OnTheSlashFormAndThePane()
@@ -135,7 +136,11 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(2, output.Split("  ✗ " + SessionText.ExportFailedError(id)).Length - 1);
+        string error = "  ✗ " + SessionText.ExportFailedError(id);
+        int slash = output.IndexOf(error, StringComparison.Ordinal);
+        int page = output.IndexOf(" › " + SessionsMenu.ExportWord, StringComparison.Ordinal);   // the format page's title
+        Assert.InRange(slash, 0, page);   // the slash form's, before the page opened
+        Assert.True(output.IndexOf(error, page, StringComparison.Ordinal) > page);   // and the pane's, after
         Assert.False(Directory.Exists(ExportsFolder) && Directory.EnumerateFileSystemEntries(ExportsFolder).Any());
     }
 }

@@ -224,8 +224,10 @@ internal sealed partial class ChatScreen
     /// over the first.
     /// </summary>
     /// <remarks>A <c>scrollTo</c> parameter (2026-11-29, <c>/usage models</c>' line) went with the word on 2026-11-30.</remarks>
-    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken)
+    /// <param name="sessionsHere">The Sessions tab's 📁 here as the visit opens (2026-12-04, <c>/sessions here</c>).</param>
+    private async Task ShowUsagePaneAsync(int tab, ReplyRun reply, CancellationToken cancellationToken, bool sessionsHere = false)
     {
+        UsageSessionsReset(sessionsHere);
         _usageSwitchedOff.Clear();
         _usageSkillsOff.Clear();
         _usageModelStats = null;
@@ -249,8 +251,10 @@ internal sealed partial class ChatScreen
             {
                 _usageFacts = null;
                 _benchLayout = null;
-                // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first.
-                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened).ConfigureAwait(false);
+                // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first. Under a reply the
+                // pane is built again when it ends (2026-12-04, the picker's way): the Sessions tab's picks open, the turn's row shows.
+                await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened,
+                    stale: reply.Stale, staleNotice: SettingsMenu.ReplyEndedNotice).ConfigureAwait(false);
                 reopened = true;
                 // The Bench tab's run button (2026-12-02, the user's ask): its picker; a pick ends the visit and runs /bench <word> as typed, Esc is
                 // back on Bench.
@@ -267,14 +271,21 @@ internal sealed partial class ChatScreen
                     continue;
                 }
 
-                // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
-                if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex, Key: InfoStopKey.Enter } restore && UsageBenchSession(restore.Stop) is { } sessionId)
+                // The Sessions tab (2026-12-04): Enter's row page or Del's purge; a restore ends the visit (/sessions <id> as typed), else back on
+                // Sessions at the same row.
+                if (_info.ChosenStop is { Tab: UsageText.SessionsTabIndex } sessionsStop)
                 {
-                    // A biggest session's Enter (2026-11-29): the visit ends, /sessions <id> runs as typed.
-                    UsageRestoreSession(sessionId);
-                    break;
+                    if (await UsageSessionsActAsync(sessionsStop.Stop, sessionsStop.Key, reply, cancellationToken).ConfigureAwait(false) is { } restore)
+                    {
+                        UsageRestoreSession(restore);
+                        break;
+                    }
+
+                    tab = UsageText.SessionsTabIndex;
+                    continue;
                 }
 
+                // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
                 if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex } bench)
                 {
                     await UsageBenchDeleteAsync(bench.Stop, bench.Key, reply, cancellationToken).ConfigureAwait(false);
@@ -300,6 +311,7 @@ internal sealed partial class ChatScreen
         }
         finally
         {
+            UsageSessionsReset();
             _usageFacts = null;
             _usageModelStats = null;
             _usageLayout = null;

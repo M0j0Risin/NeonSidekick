@@ -121,7 +121,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
-* **Type to filter** on `/sessions`, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
+* **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
 * **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/tree`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
 * **Lettered buttons** (`/webui`, an `/ad` card, `/help`'s key check…): a letter presses its button; Shift+letter starts the filter or the find.
 * **Pasting** into a filter or a find (Ctrl+V or a right-click) adds its first line, up to 40 characters.
@@ -143,7 +143,6 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/rewind` | Enter rewinds to before the message |
 | `/rewind`'s files question | `f` conversation and files · `c` conversation only · Enter chooses · Esc cancels |
 | Files changed since (`/undo`, `/rewind … files`) | `r` restore over them (yours to the Recycle bin first) · `s` skip them · Esc cancels |
-| `/sessions` | Enter opens · type to filter |
 | `/plan open` | Enter opens (with `--chat`, to talk it through) · `o` open · `c` talk it through · `l` [Ralph loop](COMMANDS.md#ralph-loop) (outside plan mode) · type to filter |
 | `/plan edit` | Enter opens the file in its default app · type to filter |
 | The plan approval pane | `a` approve & run · `f` clear context & run · `l` Ralph loop · `r` keep refining · `g` close gaps · `c` cancel plan · Esc keeps refining |
@@ -154,10 +153,11 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/project-init`'s questions (which file, a long file, a new conversation) | Enter chooses · Esc cancels |
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
-| Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find · Esc closes |
+| Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
+| `/usage` › Sessions | ↑/↓ the sessions and the biggest sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
-| `/usage` › Bench | ↑/↓ the grid's rows, the recent runs and the biggest sessions · Enter on a biggest session restores it · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -320,7 +320,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+B | `/botchat --resume` | ends a running botchat at once, else waits |
 | Ctrl+Alt+C | `/clear` | stops it first |
 | Ctrl+Alt+D | `/mcp` | over it |
-| Ctrl+Alt+E | `/sessions` | over it |
+| Ctrl+Alt+E | `/sessions` (`/usage` › Sessions) | over it |
 | Ctrl+Alt+H | `/theme` | waits |
 | Ctrl+Alt+K | `/botchat --kill` (the extra embedded servers a botchat left) | waits |
 | Ctrl+Alt+L | `/learn` | waits |
@@ -868,8 +868,8 @@ With *Web UI commands* on (off by default), the page sends slash commands too. T
 | Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code-audit …`, `/project-init [<focus> ...]`, `/claude`, `/advisor`, `/help <words>`, `/imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/msgclear`, `/undo [<n>]`, `/shell doctor\|check\|env`, `/monitor use\|back\|undo\|save\|rename\|delete\|profile` | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code-audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitor list`, bare `/monitor use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy status`, `/comfy offered` | A card with the lines; Close |
-| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export`, `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage`, `/midi`, `/settings export\|import`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
-| Page | bare `/prompts`, `/sessions`, `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI commands* off) |
+| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/settings export\|import`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
+| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, `/advisor list`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.

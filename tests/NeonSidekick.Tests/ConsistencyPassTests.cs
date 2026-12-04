@@ -69,7 +69,9 @@ public class ConsistencyPassTests
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
-        InfoPane.StopsHint(UsageText.BenchSessionStopKeysWithDeleteAll),   // a biggest session's stop (2026-11-29)
+        InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
+        InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering
+        InfoPane.FilterHint(UsageText.SessionsHereKeys, "", cursor: false),   // no stop in view
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
         PrivateText.PicturesHint, PrivateText.EndHint, PrivateText.ClearHint,   // the private pictures question and the end's and /clear's three rows (2026-11-30)
         PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.Bin), PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.VaultTrash),   // the private delete card (2026-12-03)

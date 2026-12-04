@@ -485,18 +485,17 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(indent + "  " + command, lines[nodeRow + 2].Plain);
         Assert.True(lines[nodeRow].Warning && lines[nodeRow + 1].Warning && lines[nodeRow + 2].Warning);
         int powershell = lines.FindIndex(line => line.Copy == SystemFolder);
-        Assert.Equal(python, powershell + 2);   // no note: a blank, then the next tool's row (2026-12-02)
-        Assert.True(lines[powershell + 1].IsBlank);
+        Assert.Equal(python, powershell + 1);   // no note: the next tool's row right under it (2026-12-04; a blank between until then)
         int folder = lines.FindLastIndex(line => line.Copy == Path.Combine(_base, "work"));   // the folder row, after the status block's grant
-        Assert.True(lines[folder + 1].IsBlank);   // a ✓ folder has no note (2026-12-03, plan reactive-taco item #6)
+        Assert.False(lines[folder + 1].IsBlank);   // a ✓ folder has no note (2026-12-03, plan reactive-taco item #6), and the next entry follows
     }
 
     /// <summary>
-    /// A blank line between each checklist entry (2026-12-02, the user's ask): before every row after the status block (the folder, each tool
-    /// found or not, each probe), never inside an entry (a row, its note, its fix), and never two blanks together.
+    /// The checklist's entries run together (2026-12-04, the user's ask; a blank before each from 2026-12-02 until then): the status block's
+    /// blank stands before the first entry, and no blank comes after it, between entries or inside one (a row, its note, its fix).
     /// </summary>
     [Fact]
-    public void Doctor_Build_ABlankBetweenEachChecklistEntry_NoneInsideOne()
+    public void Doctor_Build_NoBlankBetweenChecklistEntries()
     {
         var (report, _, _, command) = GlyphDoctor(copyGlyphs: true);
         var lines = report.Lines.ToList();
@@ -505,23 +504,23 @@ public sealed class ShellCommandsTests : IDisposable
         var entries = Enumerable.Range(statusEnd + 1, lines.Count - statusEnd - 1).Where(i => IsEntry(lines[i])).ToList();
 
         Assert.Equal(6, entries.Count);   // the folder, powershell, python, node, npm, the probe
-        Assert.All(entries, i => Assert.True(lines[i - 1].IsBlank, lines[i].Plain));
-        Assert.DoesNotContain(Enumerable.Range(1, lines.Count - 1), i => lines[i].IsBlank && lines[i - 1].IsBlank);
+        Assert.Equal(statusEnd + 1, entries[0]);   // the status block's blank right before the first
+        Assert.DoesNotContain(Enumerable.Range(statusEnd + 1, lines.Count - statusEnd - 1), i => lines[i].IsBlank);
         int nodeRow = lines.FindIndex(line => line.Copy is not null && line.Plain.Contains("node.exe", StringComparison.Ordinal));
         Assert.False(lines[nodeRow + 1].IsBlank);   // its note
         Assert.False(lines[nodeRow + 2].IsBlank);   // its fix
     }
 
-    /// <summary>The skipped-probes line is an entry of its own, after a blank.</summary>
+    /// <summary>The skipped-probes line is an entry of its own, right under the one before it (2026-12-04; after a blank until then).</summary>
     [Fact]
-    public void Doctor_Build_TheSkippedProbes_ComeAfterABlank()
+    public void Doctor_Build_TheSkippedProbes_FollowThePreviousEntry()
     {
         var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", _base, true, false, IsolationNetwork.None,
             ShellIsolationStatus.None, null, null, null, [], null, ShellText.DoctorProbesSkipped));
         var lines = report.Lines.ToList();
         int skipped = lines.FindIndex(line => line.Plain.Contains(ShellText.DoctorProbesSkipped, StringComparison.Ordinal));
 
-        Assert.True(lines[skipped - 1].IsBlank);
+        Assert.False(lines[skipped - 1].IsBlank);
     }
 
     /// <summary>A refused working folder: its path still copies, its reason the warning note under it.</summary>
@@ -801,7 +800,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.EndsWith(ShellText.GrantOk, landed.Lines[row].Plain, StringComparison.Ordinal);
         Assert.EndsWith("└ wrote " + ProbeFile, landed.Lines[row + 1].Plain, StringComparison.Ordinal);
         Assert.False(landed.Lines[row + 1].Warning);
-        Assert.True(landed.Lines[row + 2].IsBlank);
+        Assert.True(row + 2 >= landed.Lines.Count || !landed.Lines[row + 2].IsBlank);   // the next entry right under it (2026-12-04)
 
         var (failed, _) = StartedDoctor(copyGlyphs: false, insideWrote: false);
         row = FolderRow(failed);
@@ -976,7 +975,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.EndsWith("└ ran -NoProfile -NonInteractive -Command exit", lines[powershell + 1].Plain, StringComparison.Ordinal);
         Assert.EndsWith("└ " + ShellText.DoctorIsolatedAsPowerShell51, lines[powershell + 2].Plain, StringComparison.Ordinal);
         Assert.False(lines[powershell + 2].Warning);
-        Assert.True(lines[powershell + 3].IsBlank);
+        Assert.Equal(cmd, powershell + 3);   // the next tool right under its notes (2026-12-04; a blank between until then)
 
         Assert.EndsWith("└ ran /d /c exit 0", lines[cmd + 1].Plain, StringComparison.Ordinal);
         Assert.EndsWith("└ isolated: would run, in a system folder", lines[cmd + 2].Plain, StringComparison.Ordinal);

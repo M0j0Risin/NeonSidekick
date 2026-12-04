@@ -58,21 +58,27 @@ public partial class SessionsMenuTests : IDisposable
         return id;
     }
 
-    /// <summary>The menu over a console without geometry: the pane is disabled, so the list prints as lines.</summary>
-    private SessionsMenu NoPaneMenu()
+    /// <summary>The row page's lines (2026-12-04: the Sessions tab passes its own sink), kept by kind.</summary>
+    private sealed class Lines : INoticeSink
     {
-        var pane = new ScreenPane(_console, null, _time);
-        var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
-        return new SessionsMenu(_store, () => _current, new TranscriptRenderer(_console), new MenuPane(pane, keys), new InputLine(pane, keys), _time, _purged.Add, Export);
+        public List<string> Notices { get; } = [];
+
+        public List<string> Errors { get; } = [];
+
+        public void Notice(string text) => Notices.Add(text);
+
+        public void Warning(string text) => Notices.Add(text);
+
+        public void Error(string text) => Errors.Add(text);
     }
 
-    /// <summary>The menu over a pane with geometry: the list is a level of the pane, every notice its status line.</summary>
+    /// <summary>The menu over a pane with geometry: the row page a level of the pane.</summary>
     private (SessionsMenu Menu, ScreenPane Pane) PaneMenu()
     {
         _console.Profile.Height = 40;
         var pane = new ScreenPane(_console, new ScreenGeometry(() => null), _time) { Hint = () => "idle" };
         var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
-        var menu = new SessionsMenu(_store, () => _current, new TranscriptRenderer(pane), new MenuPane(pane, keys), new InputLine(pane, keys), _time, _purged.Add, Export);
+        var menu = new SessionsMenu(_store, new TranscriptRenderer(pane), new MenuPane(pane, keys), new InputLine(pane, keys), _purged.Add, Export);
         pane.Show();
         return (menu, pane);
     }
@@ -81,143 +87,76 @@ public partial class SessionsMenuTests : IDisposable
 
     private static string Titled(string row, int width = 100) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
-    /// <summary>A list row as the pane prints it: the id and the count padded to the list's widths, the moment, two spaces, the title.</summary>
-    private string Row(long id, string moment, int turns, string title, bool current = false, int idWidth = 0, int turnsWidth = 0) =>
-        ("#" + id).PadRight(idWidth) + "  " + moment + "  " + SessionText.Turns(turns).PadRight(turnsWidth) + "  " + title + (current ? "  " + SessionsMenu.CurrentNote : "");
-
+    /// <summary>The row page (2026-12-04, the Sessions tab's Enter): its four rows under the session's title; restore hands the id back, the pane closed.</summary>
     [Fact]
-    public async Task Empty_OpensThePane_OnItsOneDimRow_AndEscapeClosesIt()
-    {
-        // The pane opens on no sessions too (2026-10-07, the consistency pass; it printed the notice and stayed shut before).
-        var (menu, pane) = PaneMenu();
-        int flow = pane.FlowRow;
-        Push(Keys.Escape);
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
-
-        Assert.Contains("▸ " + SessionsMenu.EmptyNotice + "\n", _console.Output);
-        Assert.Contains("\n" + MenuPane.EmptyKeys + "\n", _console.Output);
-        Assert.False(pane.OverlayOpen);
-        Assert.Equal(flow, pane.FlowRow);
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task WithoutThePane_TheListPrints_AndNothingElse()
-    {
-        long a = Seed("first");
-        long b = Seed("second");
-        _current = b;
-        var menu = NoPaneMenu();
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
-
-        Assert.Contains("  · 1. #" + b + " · 2026-09-11 14:06 · 1 turn · second (this conversation)", _console.Output);
-        Assert.Contains("  · 2. #" + a + " · 2026-09-11 14:05 · 1 turn · first", _console.Output);
-        Assert.DoesNotContain(SessionsMenu.Keys, _console.Output);
-    }
-
-    /// <summary>Typing narrows the list (2026-10-07): the caption counts what is left, the first ESC clears the text, the next closes.</summary>
-    [Fact]
-    public async Task OnThePane_TypingFilters_TheFirstEscClears_TheNextCloses()
-    {
-        Seed("first", 3);
-        Seed("second");
-        var (menu, pane) = PaneMenu();
-        Push(Keys.Char('f'), Keys.Char('i'), Keys.Escape, Keys.Escape);
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
-
-        Assert.Contains(MenuFilter.Caption("fi", 1, 2), _console.Output);
-        Assert.Contains(MenuFilter.Hint(SessionsMenu.Keys, "fi"), _console.Output);
-        Assert.False(pane.OverlayOpen);
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task OnThePane_TheListIsTheOverlay_NewestFirst_TheCurrentMarked_AndEscapeClosesIt()
-    {
-        long a = Seed("first", 3);
-        long b = Seed("second");
-        _current = b;
-        var (menu, pane) = PaneMenu();
-        int flow = pane.FlowRow;
-        Push(Keys.Escape);
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
-
-        // The columns line up: `1 turn` padded to `3 turns`' width (2026-09-18, the user's ask).
-        Assert.Contains(Rule(100) + "\n" + Titled(SessionsMenu.Title) + "\n \n▸ " + Row(b, "2026-09-11 14:06", 1, "second", current: true, turnsWidth: 7) + "\n  " + Row(a, "2026-09-11 14:05", 3, "first") + "\n" + MenuLayout.Footer(SessionsMenu.Footer(_store.Summary(b)!, current: true, _time.LocalTimeZone), 100) + Rule(100) + "\n" + SessionsMenu.Keys + "\n", _console.Output);
-        Assert.Contains("\n▸ #" + b + "  2026-09-11 14:06  1 turn   second  " + SessionsMenu.CurrentNote + "\n  #" + a + "  2026-09-11 14:05  3 turns  first\n", _console.Output);
-        Assert.False(pane.OverlayOpen);
-        Assert.Equal(flow, pane.FlowRow);
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task OnThePane_EnterOpensTheRowPage_AndRestoreHandsTheIdBack()
+    public async Task RowPage_ShowsItsRows_AndRestoreHandsTheIdBack_ThePaneClosed()
     {
         long a = Seed("first");
         long b = Seed("second");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Enter);   // first's row page
-        Push(Keys.Enter);              // restore
+        var lines = new Lines();
+        Push(Keys.Enter);   // restore
 
-        Assert.Equal(a, await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Restore, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         HeldRows.AssertContains("\n" + Titled(SessionsMenu.RowTitle(_store.Load(a)!.Summary)) + "\n \n▸ restore  load it into the transcript and go on from there\n  rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", Rule(100) + "\n" + SessionsMenu.RowKeys + "\n", _console.Output);
         Assert.False(pane.OverlayOpen);
         Assert.Equal(b, _store.List(0)[0].Id);   // nothing changed in the store
+        Assert.Empty(lines.Notices);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_RestoreOfTheCurrent_IsANotice_AndEscBacksOutOfTheRowPage()
+    public async Task RowPage_RestoreOfTheCurrent_IsANotice_AndEscIsNothing()
     {
         long a = Seed("first");
-        _current = a;
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Enter);   // the row page, restore
-        Push(Keys.Enter, Keys.Escape);  // the row page again, back to the list
+        var lines = new Lines();
+        Push(Keys.Enter);
+
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: true, lines, CancellationToken.None));
+        Assert.Equal([SessionsMenu.CurrentNotice], lines.Notices);
+
         Push(Keys.Escape);
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
-
-        Assert.Contains("\n" + Titled(SessionsMenu.Title) + "\n  · " + SessionsMenu.CurrentNotice + "\n▸ " + Row(a, "2026-09-11 14:05", 1, "first", current: true) + "\n", _console.Output);
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: true, lines, CancellationToken.None));
+        Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_RenameReadsTheTitleInTheSlot_AndTheListReshowsIt()
+    public async Task RowPage_RenameReadsTheTitleInTheSlot_AndSaysSo()
     {
         long a = Seed("first");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Enter);   // the row page, rename
+        var lines = new Lines();
+        Push(Keys.Down, Keys.Enter);   // rename
         Push(Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("Vosk notes");
-        Push(Keys.Enter, Keys.Escape);
+        Push(Keys.Enter);
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Changed, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         // The slot under the row page with the edit keys (the pre-filled title is typed into it in place, not part of the draw).
         HeldRows.AssertContains("\n▸ rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, _console.Output);
-        Assert.Contains("\n" + Titled(SessionsMenu.Title) + "\n  · " + SessionsMenu.RenamedNotice("Vosk notes") + "\n▸ " + Row(a, "2026-09-11 14:05", 1, "Vosk notes") + "\n", _console.Output);
+        Assert.Equal([SessionsMenu.RenamedNotice("Vosk notes")], lines.Notices);
         var summary = _store.Load(a)!.Summary;
         Assert.Equal(("Vosk notes", TitleSource.User), (summary.Title, summary.TitleSource));
+        Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_RenameEscKeepsTheTitle()
+    public async Task RowPage_RenameEscKeepsTheTitle()
     {
         long a = Seed("first");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape);
+        var lines = new Lines();
+        Push(Keys.Down, Keys.Enter, Keys.Escape);
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         Assert.Equal("first", _store.Load(a)!.Summary.Title);
-        Assert.DoesNotContain("(renamed:", _console.Output);
+        Assert.Empty(lines.Notices);
         pane.Dispose();
     }
 
@@ -275,94 +214,77 @@ public partial class SessionsMenuTests : IDisposable
     }
 
     [Fact]
-    public async Task OnThePane_PurgeAsksUnderTheList_YesRemoves_TheScreenIsTold()
+    public async Task RowPage_PurgeAsksUnderIt_YesRemoves_TheScreenIsTold()
     {
-        long a = Seed("first");
+        Seed("first");
         long b = Seed("second");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.End, Keys.Enter);   // second's row page, purge
-        Push(Keys.Down, Keys.Enter);              // Yes
-        Push(Keys.Escape);
+        var lines = new Lines();
+        Push(Keys.End, Keys.Enter);   // purge
+        Push(Keys.Down, Keys.Enter);  // Yes
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Changed, await menu.RowPageAsync(_store.Summary(b)!, current: false, lines, CancellationToken.None));
 
         HeldRows.AssertContains("\n" + Titled(SessionsMenu.PurgePrompt(new SessionSummary(b, _time.GetUtcNow(), _time.GetUtcNow(), "second", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys, _console.Output);
-        Assert.Contains("\n" + Titled(SessionsMenu.Title) + "\n  · " + SessionsMenu.PurgedNotice(b) + "\n▸ " + Row(a, "2026-09-11 14:05", 1, "first") + "\n", _console.Output);
+        Assert.Equal([SessionsMenu.PurgedNotice(b)], lines.Notices);
         Assert.Equal([b], _purged);
         Assert.Null(_store.Load(b));
+        Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_PurgeNo_Keeps_AndPurgingTheLastRow_ClosesWithTheEmptyNotice()
+    public async Task RowPage_PurgeNo_Keeps()
     {
         long a = Seed("only");
         var (menu, pane) = PaneMenu();
-        int flow = pane.FlowRow;
-        Push(Keys.Enter, Keys.End, Keys.Enter, Keys.Enter);   // purge → No
-        Push(Keys.Enter, Keys.End, Keys.Enter, Keys.Char('y'), Keys.Enter);   // purge → y, Yes
+        var lines = new Lines();
+        Push(Keys.End, Keys.Enter, Keys.Enter);   // purge → No
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
-        Assert.Contains("\n  · " + SessionsMenu.KeptNotice + "\n▸ " + Row(a, "2026-09-11 14:05", 1, "only") + "\n", _console.Output);
-        Assert.False(pane.OverlayOpen);
-        Assert.Contains("  · " + SessionsMenu.EmptyNotice + "\n", _console.Output);
-        Assert.Equal(flow + 1, pane.FlowRow);
-        Assert.Equal(0, _store.Count);
+        Assert.Equal([SessionsMenu.KeptNotice], lines.Notices);
+        Assert.Equal(1, _store.Count);
+        Assert.Empty(_purged);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_ExportAsksTheFormat_UnderTheRowPage_AndSaysTheNoticeOnTheStatusLine()
+    public async Task RowPage_ExportAsksTheFormat_UnderTheRowPage_AndSaysTheNotice()
     {
         long a = Seed("first");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // the row page's export
-        Push(Keys.Down, Keys.Enter);                          // HTML
-        Push(Keys.Escape);
+        var lines = new Lines();
+        Push(Keys.Down, Keys.Down, Keys.Enter);   // export
+        Push(Keys.Down, Keys.Enter);              // HTML
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         var summary = _store.Summary(a)!;
         Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(summary) + " › " + SessionsMenu.ExportWord) + "\n", _console.Output);
         Assert.Contains("HTML     " + SessionText.ExportHtmlNote, _console.Output);
         Assert.Equal([(a, SessionExportFormat.Html)], _exported);
-        Assert.Contains("  · " + SessionText.ExportedNotice(a, "x.html") + "\n", _console.Output);
-        // The status line says the export is at work before its result (2026-10-30, review F101: a behavior, where a pin held the words).
-        int exporting = _console.Output.IndexOf("  · " + SessionsMenu.ExportingNotice, StringComparison.Ordinal);
-        Assert.InRange(exporting, 0, _console.Output.IndexOf("  · " + SessionText.ExportedNotice(a, "x.html"), StringComparison.Ordinal) - 1);
-        Assert.Equal(1, _store.Count);   // the list stays
+        Assert.Equal([SessionText.ExportedNotice(a, "x.html")], lines.Notices);
+        Assert.Equal(1, _store.Count);
         pane.Dispose();
     }
 
     [Fact]
-    public async Task OnThePane_ExportEsc_WritesNothing_AndAnErrorIsTheStatusLine()
+    public async Task RowPage_ExportEsc_WritesNothing_AndAnErrorIsSaid()
     {
         long a = Seed("first");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Escape);   // export, then Esc on the format page
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);    // back on the list: export again, Markdown
-        Push(Keys.Escape);
-        _exportError = "Could not write x.md: no";
+        var lines = new Lines();
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Escape);   // export, then Esc on the format page
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
+        Assert.Empty(_exported);
 
-        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);    // export again, Markdown
+        _exportError = "Could not write x.md: no";
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         Assert.Equal([(a, SessionExportFormat.Markdown)], _exported);
-        Assert.Contains("  ✗ " + _exportError, _console.Output);
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task OnThePane_MidTurn_TheListShows_AndAPickIsRefused()
-    {
-        long a = Seed("first");
-        var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Escape);
-
-        Assert.Null(await menu.ShowAsync(CancellationToken.None, midTurn: true));
-
-        Assert.Contains("\n" + Titled(SessionsMenu.Title) + "\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n▸ " + Row(a, "2026-09-11 14:05", 1, "first") + "\n", _console.Output);
-        Assert.DoesNotContain(SessionsMenu.RowKeys, _console.Output);
+        Assert.Equal([_exportError], lines.Errors);
         pane.Dispose();
     }
 

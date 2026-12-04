@@ -1800,4 +1800,143 @@ public class InfoPaneTests : IDisposable
         Assert.Equal(2, info.LastTab);
         Assert.DoesNotContain(InfoPane.SubStripLead, Output, StringComparison.Ordinal);
     }
+
+    // ── A filter tab, a box under the list, a lit button, the reply's end (2026-12-04, /usage › Sessions) ──────────────────────────────────
+
+    /// <summary>
+    /// A tab of rows the host filters: its text held by the test as the host holds it, the content built from it (a row a word that holds it),
+    /// each row a stop; Enter closes; the box under the list names the cursor's row.
+    /// </summary>
+    private static InfoTab FilterTab(Func<string> get, Action<string> set, List<(int Stop, InfoStopKey Key)> told, Func<bool>? lit = null, Action? press = null)
+    {
+        string[] words = ["alpha", "beta", "gamma"];
+        string[] Kept() => words.Where(w => w.Contains(get(), StringComparison.Ordinal)).ToArray();
+        return new InfoTab("Rows", () => new Text(string.Join("\n", Kept().Select(w => "  " + w))))
+        {
+            Stops = () => Enumerable.Range(0, Kept().Length).ToList(),
+            StopKey = (stop, key) =>
+            {
+                told.Add((stop, key));
+                return Task.FromResult(key is InfoStopKey.Enter or InfoStopKey.Delete ? InfoStopResult.Close : InfoStopResult.Stay);
+            },
+            StopKeys = _ => "Enter = open · Del = purge",
+            Filter = new InfoFilter(get, set, () => get().Length == 0 ? null : MenuFilter.Caption(get(), Kept().Length, words.Length)),
+            Footer = stop => stop < Kept().Length ? new MenuFooter("box: " + Kept()[stop]) : null,
+            Button = press is null ? null : new InfoButton("here", new InfoKey(null, ConsoleKey.H, ConsoleModifiers.Alt), () => true, _ => { press(); return InfoStopResult.StayAt(0); }) { Lit = lit },
+        };
+    }
+
+    [Fact]
+    public async Task AFilterTab_TypingNarrows_TheCaptionCounts_TheFirstEscClears_TheNextCloses()
+    {
+        _console.Profile.Width = 140;
+        _console.Profile.Height = 30;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        string filter = "";
+        var told = new List<(int, InfoStopKey)>();
+        input.Push(Keys.Char('a'), Keys.Char('m'), Keys.Escape, Keys.Escape);
+
+        await new InfoPane(pane, keys).ShowAsync("/usage", [FilterTab(() => filter, f => filter = f, told)], 0, CancellationToken.None);
+
+        Assert.Contains(MenuFilter.Caption("am", 1, 3), Output);
+        Assert.Contains(InfoPane.StopPointer + "gamma", Output);
+        Assert.Contains(InfoPane.FilterHint("Enter = open · Del = purge", "am", cursor: true, tabs: false), Output);
+        Assert.EndsWith("Backspace = erase · Esc = clear filter", InfoPane.FilterHint("x", "am", cursor: true));
+        Assert.EndsWith("type = filter · Esc = close", InfoPane.FilterHint("x", "", cursor: true));
+        Assert.Equal("", filter);   // the first Esc cleared it
+        Assert.Empty(told);
+    }
+
+    /// <summary>Backspace on a filter erases it and never reaches the stop as Del, even held past the end; with none typed it is Del.</summary>
+    [Fact]
+    public async Task AFilterTab_BackspaceErases_AndOnlyAnEmptyFiltersIsDel()
+    {
+        _console.Profile.Width = 140;
+        _console.Profile.Height = 30;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        string filter = "";
+        var told = new List<(int, InfoStopKey)>();
+        input.Push(Keys.Char('b'), Keys.Backspace, Keys.Backspace, Keys.Escape);
+
+        await new InfoPane(pane, keys).ShowAsync("/usage", [FilterTab(() => filter, f => filter = f, told)], 0, CancellationToken.None);
+        Assert.Empty(told);
+
+        input.Push(Keys.Delete);
+        await new InfoPane(pane, keys).ShowAsync("/usage", [FilterTab(() => filter, f => filter = f, told)], 0, CancellationToken.None);
+        Assert.Equal([(0, InfoStopKey.Delete)], told);
+    }
+
+    /// <summary>Enter reaches the stop with a filter typed, the cursor's stop counted in the filtered rows; the box shows the cursor's row.</summary>
+    [Fact]
+    public async Task AFilterTab_EnterReachesTheStop_WhileFiltered_AndTheBoxFollowsTheCursor()
+    {
+        _console.Profile.Width = 140;
+        _console.Profile.Height = 30;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        string filter = "";
+        var told = new List<(int, InfoStopKey)>();
+        input.Push(Keys.Down, Keys.Char('m'), Keys.Enter);
+
+        var info = new InfoPane(pane, keys);
+        await info.ShowAsync("/usage", [FilterTab(() => filter, f => filter = f, told)], 0, CancellationToken.None);
+
+        Assert.Contains("box: beta", Output);   // the second row before the filter
+        Assert.Contains("box: gamma", Output);
+        Assert.Equal([(0, InfoStopKey.Enter)], told);   // the cursor back on the first row the filter kept
+        Assert.Equal("m", filter);
+    }
+
+    /// <summary>A tab's button lit while its state says so; Alt+H presses it.</summary>
+    [Fact]
+    public async Task ATabsButton_IsLitWhileOn_AndItsKeyPressesIt()
+    {
+        _console.Profile.Width = 140;
+        _console.Profile.Height = 30;
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        string filter = "";
+        bool on = false;
+        var told = new List<(int, InfoStopKey)>();
+        input.Push(new ConsoleKeyInfo('h', ConsoleKey.H, false, true, false), Keys.Escape);
+
+        await new InfoPane(pane, keys).ShowAsync("/usage", [FilterTab(() => filter, f => filter = f, told, () => on, () => on = !on)], 0, CancellationToken.None);
+
+        Assert.True(on);
+        Assert.Equal("", filter);   // Alt+H typed nothing into the filter
+        Assert.Contains("here", Output);
+    }
+
+    /// <summary>The reply's end (the stale token) rebuilds the shown tab and says so on the status line; the pane stays open.</summary>
+    [Fact]
+    public async Task TheStaleToken_RebuildsTheTab_AndSaysSo()
+    {
+        using var pane = Pane();
+        pane.Show();
+        int builds = 0;
+        var input = new ScriptedInput();
+        using var stale = new CancellationTokenSource();
+        input.OnWait = () =>
+        {
+            if (!stale.IsCancellationRequested)
+            {
+                stale.Cancel();
+                return;
+            }
+
+            input.Push(Keys.Escape);
+        };
+        var tab = new InfoTab("One", () => new Markup(++builds == 1 ? "before" : "after"));
+
+        await new InfoPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))).ShowAsync(InfoPane.Title, [tab], 0, CancellationToken.None, stale: stale.Token, staleNotice: "(the reply ended)");
+
+        Assert.Contains("after", Output);
+        Assert.Contains("(the reply ended)", Output);
+    }
 }

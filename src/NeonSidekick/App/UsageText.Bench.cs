@@ -13,6 +13,7 @@ namespace NeonSidekick.App;
 // /bench history (/usage bench opens the same tab). Since 2026-11-29 (the user's ask and picks) In use is the Context tab's Models section
 // (UsageText.Models.cs), so the tab is Tests, Recent runs and the Session database. Since 2026-11-30 (the user's ask and pick) In use is
 // back at the tab's top as Models, the model in use marked; Context keeps a one-model copy. /usage models (2026-11-21 to 2026-11-30) is gone.
+// Since 2026-12-04 (the user's ask) the Session database is the Sessions tab's.
 
 public static partial class UsageText
 {
@@ -20,10 +21,10 @@ public static partial class UsageText
     public const string BenchTabTitle = "Bench";
 
     /// <summary>
-    /// The Bench tab's index: the second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: <c>Context · Bench · Prompt …</c>,
-    /// the two usage tabs together); after Skills until then (2026-11-27, the last-3 review's #4).
+    /// The Bench tab's index: the third since 2026-12-04 (the Sessions tab before it); the second from 2026-11-28 (Item #6 of the /usage cleanup,
+    /// the user's ask: <c>Context · Bench · Prompt …</c>, the two usage tabs together); after Skills until then (2026-11-27, the last-3 review's #4).
     /// </summary>
-    public const int BenchTabIndex = 1;
+    public const int BenchTabIndex = 2;
 
     /// <summary>The word <c>/usage bench</c> takes (2026-11-27).</summary>
     public const string BenchWord = "bench";
@@ -74,19 +75,19 @@ public static partial class UsageText
     /// Recent runs line (that run's time and model). The row cursor's Del deletes it: the row's runs (<see cref="BenchGrid.SameRow"/>) or
     /// the one run.
     /// </summary>
-    /// <remarks>Since 2026-11-29 (the Session database section) a stop may stand for one of the biggest sessions (<see cref="SessionId"/>):
-    /// Enter restores it, and it matches no run, so no delete can reach runs through it.</remarks>
+    /// <remarks>From 2026-11-29 to 2026-12-04 a stop could stand for one of the Session database's biggest sessions; the section is the Sessions
+    /// tab's since.</remarks>
     /// <remarks>Since 2026-12-02 (About the tests) a stop may stand for a test's explanation (<see cref="TestId"/>): Enter or Space opens or closes it, and
-    /// it matches no run either.</remarks>
-    public sealed record BenchStop(string Model, string? Level, DateTimeOffset? At = null, long? SessionId = null, string? TestId = null)
+    /// it matches no run.</remarks>
+    public sealed record BenchStop(string Model, string? Level, DateTimeOffset? At = null, string? TestId = null)
     {
         /// <summary>Whether <paramref name="run"/> is what this stop deletes.</summary>
-        public bool Matches(BenchRun run) => TestId is null && (SessionId is null && At is { } at
+        public bool Matches(BenchRun run) => TestId is null && (At is { } at
             ? run.At == at && run.Model.Equals(Model, StringComparison.OrdinalIgnoreCase)
-            : SessionId is null && BenchGrid.SameRow(run, Model, Level));
+            : BenchGrid.SameRow(run, Model, Level));
 
         /// <summary>Whether it stands for saved runs (a grid row or a recent run), the stops a delete reaches.</summary>
-        public bool IsRuns => SessionId is null && TestId is null;
+        public bool IsRuns => TestId is null;
     }
 
     /// <summary>The Bench tab's last section (2026-12-02, the user's ask: at the very bottom). Pinned.</summary>
@@ -139,9 +140,9 @@ public static partial class UsageText
     /// The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none. <paramref name="models"/> puts the
     /// Models table at the top (2026-11-30); null leaves it out.
     /// </summary>
-    public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database = null,
+    public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
         ModelsFacts? models = null, IReadOnlySet<string>? openTests = null) =>
-        new Rows(BenchRows(runs, current, width, database, models, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+        new Rows(BenchRows(runs, current, width, models, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
 
     /// <summary>
     /// The tab with its row cursor's stops (2026-11-28, Item #8 of the /usage cleanup): every grid row and every Recent runs line, nothing
@@ -149,10 +150,10 @@ public static partial class UsageText
     /// the rows before it draw (review 5, pass 5): a blank row draws none and a dim note may wrap, so rows are not lines.
     /// </summary>
     public static BenchLayoutResult BenchLayout(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        Func<IRenderable, int> lines, SessionDbStats? database = null, ModelsFacts? models = null, IReadOnlySet<string>? openTests = null)
+        Func<IRenderable, int> lines, ModelsFacts? models = null, IReadOnlySet<string>? openTests = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var rows = BenchRows(runs, current, width, database, models, openTests);
+        var rows = BenchRows(runs, current, width, models, openTests);
         var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
@@ -178,21 +179,15 @@ public static partial class UsageText
     /// its rows open on the pane's keys, so here they were only closed headings. <paramref name="about"/> puts it back (the tests read the pane's rows so).
     /// </summary>
     public static IEnumerable<string> BenchLines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        SessionDbStats? database = null, ModelsFacts? models = null, bool about = false) =>
-        BenchRows(runs, current, width, database, models, about: about).Select(r => r.Plain);
+        ModelsFacts? models = null, bool about = false) =>
+        BenchRows(runs, current, width, models, about: about).Select(r => r.Plain);
 
-    /// <remarks>The Session database section (2026-11-29) follows on every path, after a blank row, when <paramref name="database"/> is given; About
-    /// the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id.</remarks>
-    private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, SessionDbStats? database,
+    /// <remarks>About the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id. The Session
+    /// database section came before it from 2026-11-29 to 2026-12-04, the Sessions tab's since.</remarks>
+    private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
         ModelsFacts? models, IReadOnlySet<string>? openTests = null, bool about = true)
     {
         var rows = BenchRowsAbove(runs, current, width, models);
-        if (database is not null)
-        {
-            rows.Add(new BenchRow("", new Text("")));
-            rows.AddRange(DatabaseRows(database, Math.Max(1, width)));
-        }
-
         if (about)
         {
             rows.Add(new BenchRow("", new Text("")));

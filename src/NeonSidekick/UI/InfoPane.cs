@@ -75,6 +75,19 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
     /// </summary>
     public IReadOnlyList<InfoTab>? SubTabs { get; init; }
 
+    /// <summary>
+    /// Typing filters the tab instead of finding in it (2026-12-04, <c>/usage</c> › Sessions, the user's pick): the host holds the text
+    /// (<see cref="InfoFilter"/>), so it outlives the pane's close and reopen within a visit, and the tab's <see cref="Content"/> reads it. Null for
+    /// the find, as every other tab.
+    /// </summary>
+    public InfoFilter? Filter { get; init; }
+
+    /// <summary>
+    /// The box under the tab's content for the cursor's stop (2026-12-04, <c>/usage</c> › Sessions' detail box, the menus' footer band): a rule and
+    /// <see cref="MenuPane.FooterRows"/> slab rows, kept while the cursor moves so the pane doesn't jump; null for none, as every other tab.
+    /// </summary>
+    public Func<int, MenuFooter?>? Footer { get; init; }
+
     /// <summary>A tab that holds <paramref name="subs"/> and nothing else (2026-11-28): its own content is never built.</summary>
     public static InfoTab Group(string title, IReadOnlyList<InfoTab> subs)
     {
@@ -166,7 +179,17 @@ public readonly record struct InfoKey(char? Char, ConsoleKey? Key = null, Consol
 /// (the content rebuilt with the cursor there), a stay, or a <see cref="InfoStopKind.Close"/> (<see cref="InfoPane.ChosenStop"/> with stop -1
 /// and <see cref="InfoStopKey.Button"/>).
 /// </summary>
-public sealed record InfoButton(string Title, InfoKey Key, Func<bool> Shown, Func<int, InfoStopResult> Press);
+public sealed record InfoButton(string Title, InfoKey Key, Func<bool> Shown, Func<int, InfoStopResult> Press)
+{
+    /// <summary>Drawn lit (<see cref="Theme.TabLit"/>) while true (2026-12-04, Sessions' <c>📁 here</c>): a switch that is on; null for idle always.</summary>
+    public Func<bool>? Lit { get; init; }
+}
+
+/// <summary>
+/// A tab's filter (2026-12-04, <see cref="InfoTab.Filter"/>): <paramref name="Get"/> and <paramref name="Set"/> the host's text, and
+/// <paramref name="Caption"/> the status line's dim count while one is typed (<see cref="MenuFilter.CaptionOrNull"/>), read after each build.
+/// </summary>
+public sealed record InfoFilter(Func<string> Get, Action<string> Set, Func<string?> Caption);
 
 /// <summary>
 /// A tab's toggle (2026-10-12, the user's ask: a "key check" action at the top of <c>/help</c>'s Keys tab that shows
@@ -260,6 +283,21 @@ public sealed class InfoPane
         string plain = tabs ? HintText : SingleTabHintText;
         return string.IsNullOrEmpty(part) ? plain : plain[..^"Esc = close".Length] + part + " · Esc = close";
     }
+
+    /// <summary>
+    /// The hint on a tab that filters (2026-12-04, <see cref="InfoTab.Filter"/>): with the cursor's row in view
+    /// <c>↑/↓ = move · keys · ←/→ = tabs · type = filter · Esc = close</c> (no PgUp/PgDn, as the menus' filtering lists have none, so the
+    /// filtering form fits 119 cells), else the scroll keys and <paramref name="keys"/> before the filter's; while a filter is typed
+    /// <see cref="MenuFilter.Hint"/> swaps the end for <see cref="MenuFilter.FilteringKeys"/>. Pure, pinned.
+    /// </summary>
+    public static string FilterHint(string keys, string filter, bool cursor, bool tabs = true)
+    {
+        string head = (cursor ? "↑/↓ = move · " : ScrollLead) + (string.IsNullOrEmpty(keys) ? "" : keys + " · ") + (tabs ? "←/→ = tabs · " : "");
+        return MenuFilter.Hint(head + MenuFilter.TypeAndCloseKeys, filter);
+    }
+
+    /// <summary>The rows the footer band takes under the content (2026-12-04, <see cref="InfoTab.Footer"/>): its rule and the slab.</summary>
+    public const int FooterBandRows = 1 + MenuPane.FooterRows;
 
     /// <summary>The cursor's mark in the margin of its row (2026-11-27): one cell and a space, where the row's indent was.</summary>
     public const string StopPointer = "▶ ";
@@ -630,7 +668,8 @@ public sealed class InfoPane
     // first titles (2026-10-14), a bar after each. off: the plain titles whose switch is off (2026-10-16), dim and italic.
     // buttons (2026-11-28, InfoTab.Button; a count since 2026-12-02, InfoTab.Buttons): the last titles are a tab's buttons, after a toggle's
     // when both, each drawn idle after a dim bar.
-    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0)
+    // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit.
+    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null)
     {
         int lead = actions?.Count ?? 0;
         ArgumentNullException.ThrowIfNull(label);
@@ -674,7 +713,7 @@ public sealed class InfoPane
 
             // The spaces either side are unstyled (2026-10-07): the underline sits under the title alone; the click still takes them.
             var style = i < lead ? (actions![i].Lit ? Theme.TabLit : Theme.TabIdle)
-                : isButton ? Theme.TabIdle
+                : isButton ? (litButtons is { } litOnes && i - (titles.Count - buttons) is int b && b < litOnes.Count && litOnes[b] ? Theme.TabLit : Theme.TabIdle)
                 : isToggle ? (toggle == true ? Theme.TabLit : Theme.TabIdle)
                 : off is not null && off.Contains(i) ? (active.Contains(i) ? Theme.TabActiveOff : Theme.TabOff)
                 : active.Contains(i) ? lit : Theme.TabIdle;
@@ -858,7 +897,13 @@ public sealed class InfoPane
     /// </param>
     /// <remarks>A <c>scrollTo</c> parameter (2026-11-29, <c>/usage models</c> opening Context at its Models rule) went with the word on
     /// 2026-11-30; a <see cref="InfoStopResult.ShowTab"/>'s scroll still goes through <see cref="_scrollTo"/>.</remarks>
-    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false)
+    /// <param name="stale">
+    /// Fires when what the tabs show has changed under the pane (2026-12-04, <c>/usage</c> under a reply: the reply ended, as
+    /// <see cref="MenuPane.PickAsync"/>'s <c>stale</c>): the shown tab is built again where it stood and the status line says
+    /// <paramref name="staleNotice"/>; the pane goes on reading. Default for none.
+    /// </param>
+    public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false,
+        CancellationToken stale = default, string? staleNotice = null)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -912,6 +957,7 @@ public sealed class InfoPane
         // when this closes, its height and all, instead of the input line for a frame.
         var under = _pane.CurrentOverlay;
         _mouse?.Invoke(true);
+        var live = stale.CanBeCanceled && !stale.IsCancellationRequested ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stale) : null;
         try
         {
             Show(label, tabs, active);
@@ -919,7 +965,23 @@ public sealed class InfoPane
             {
                 // A command chord (2026-10-01, the user's ask: as everywhere else) is done in place, or the pane backs out as
                 // on ESC and the screen runs it (KeySource.ReadPaneInputAsync).
-                var input = await _keys.ReadPaneInputAsync(_pane, cancellationToken).ConfigureAwait(false);
+                var input = await _keys.ReadPaneInputAsync(_pane, live?.Token ?? cancellationToken).ConfigureAwait(false);
+                if (input is null && live is not null && stale.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                {
+                    // What the tabs show changed under the pane (2026-12-04): built again where it stood, said once, and read on as before.
+                    live.Dispose();
+                    live = null;
+                    _content = null;
+                    _tallestWidth = -1;
+                    if (staleNotice is not null)
+                    {
+                        _status = (MenuPane.NoticeKind.Notice, staleNotice);
+                    }
+
+                    Show(label, tabs, active);
+                    continue;
+                }
+
                 if (input is null)
                 {
                     return;
@@ -1031,7 +1093,16 @@ public sealed class InfoPane
                         _clicks.Reset();
                         var shown = Shown(_roots);
                         var toggle = leaf.Toggle;
-                        if (click.Button == MouseButton.Right && !_noFind && _clipboard?.Invoke() is { } clip && MenuFilter.Pasted(_find, clip) is { } clipped)
+                        if (click.Button == MouseButton.Right && FilterOf(tabs, active) is { } clickFilter)
+                        {
+                            // Onto a tab's filter (2026-12-04), as the find takes it.
+                            if (_clipboard?.Invoke() is { } text && MenuFilter.Pasted(clickFilter.Get(), text) is { } onto)
+                            {
+                                SetFilter(clickFilter, onto);
+                                redraw = true;
+                            }
+                        }
+                        else if (click.Button == MouseButton.Right && !_noFind && _clipboard?.Invoke() is { } clip && MenuFilter.Pasted(_find, clip) is { } clipped)
                         {
                             _find = clipped;
                             _findMoved = true;
@@ -1088,6 +1159,18 @@ public sealed class InfoPane
                     _clicks.Reset();
                     first = Math.Clamp(_first - wheel.Notches * WheelLines, 0, Math.Max(0, _count - _shown));
                 }
+                else if (input is InputEvent.Paste onFilter && FilterOf(tabs, active) is { } pasteFilter)
+                {
+                    // Onto a tab's filter (2026-12-04), its first line, the filter's cap.
+                    _clicks.Reset();
+                    if (MenuFilter.Pasted(pasteFilter.Get(), onFilter.Text) is not { } onto)
+                    {
+                        continue;
+                    }
+
+                    SetFilter(pasteFilter, onto);
+                    redraw = true;
+                }
                 else if (input is InputEvent.Paste paste)
                 {
                     // Into the find (2026-10-14, the user's call: dropped until then): its first line, the typed find's cap.
@@ -1106,6 +1189,13 @@ public sealed class InfoPane
                     _clicks.Reset();
                     continue;
                 }
+                else if (Keys.IsCancel(k) && FilterOf(tabs, active) is { } escFilter && escFilter.Get().Length > 0)
+                {
+                    // The first ESC clears a tab's filter (2026-12-04), the menus' way; the next one closes.
+                    _clicks.Reset();
+                    SetFilter(escFilter, "");
+                    redraw = true;
+                }
                 else if (Keys.IsCancel(k) && _find.Length > 0)
                 {
                     // The first ESC clears a find (2026-10-07), the view staying where the find took it; the next one closes.
@@ -1122,6 +1212,22 @@ public sealed class InfoPane
                 {
                     _clicks.Reset();
                     next = StepFrom(active, step, whole: k.Key == ConsoleKey.Tab);
+                }
+                else if (FilterOf(tabs, active) is { } typedFilter && FilterEdit(typedFilter.Get(), k) is { } edited)
+                {
+                    // A tab's filter (2026-12-04): Backspace trims a typed one (never a stop's delete), a character goes on it (a space never first,
+                    // so a bare Space still reaches the stop), the keys already waiting with it; a Backspace that empties it holds Backspace off the
+                    // stops until another key, as an erased find does.
+                    _clicks.Reset();
+                    while (k.Key != ConsoleKey.Backspace
+                        && _keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && q.Key != ConsoleKey.Backspace && FilterEdit(edited, q) is not null) is InputEvent.Key { Info: var more })
+                    {
+                        edited = FilterEdit(edited, more)!;
+                    }
+
+                    _findErased = k.Key == ConsoleKey.Backspace && edited.Length == 0;
+                    SetFilter(typedFilter, edited);
+                    redraw = true;
                 }
                 else if (_find.Length == 0 && !ShiftedLetter(k) && FindChar(k) is char key && _actions.FirstOrDefault(a => char.ToLowerInvariant(a.Key) == char.ToLowerInvariant(key)) is { } action)
                 {
@@ -1193,7 +1299,7 @@ public sealed class InfoPane
                         redraw = true;
                     }
                 }
-                else if (!_noFind && FindChar(k) is char typed)
+                else if (!_noFind && FilterOf(tabs, active) is null && FindChar(k) is char typed)
                 {
                     // Typed: the find grows (2026-10-07; every other key was swallowed before), the keys already waiting with it.
                     _clicks.Reset();
@@ -1300,6 +1406,7 @@ public sealed class InfoPane
         }
         finally
         {
+            live?.Dispose();
             LastStop = _stopLines.Count > 0 ? _stop : -1;
             _visitTabs = null;
             _visitLabel = null;
@@ -1316,6 +1423,28 @@ public sealed class InfoPane
     /// <summary>Whether the cursor's stop is in the view: its keys answer only then.</summary>
     private bool StopInView(IReadOnlyList<InfoTab> tabs, int active) =>
         StopsShown(tabs, active) && _stop >= 0 && _stop < _stopLines.Count && _stopLines[_stop] >= _first && _stopLines[_stop] < _first + _shown;
+
+    /// <summary>The shown tab's filter (2026-12-04, <see cref="InfoTab.Filter"/>), null for a tab that finds, or one toggled to other content.</summary>
+    private InfoFilter? FilterOf(IReadOnlyList<InfoTab> tabs, int active) => _toggled.Contains(active) ? null : tabs[active].Filter;
+
+    /// <summary>
+    /// A key's edit of a tab's filter (2026-12-04): <see cref="MenuFilter.Edit"/> with Space a character, for a printable key typed bare, with
+    /// Shift or as AltGr (<see cref="FindChar"/>), or Backspace; null for any other key, and for a Backspace on an empty filter.
+    /// </summary>
+    private static string? FilterEdit(string filter, ConsoleKeyInfo key) =>
+        key.Key == ConsoleKey.Backspace ? (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == 0 ? MenuFilter.Edit(filter, key, spaceToggles: false) : null
+            : FindChar(key) is not null ? MenuFilter.Edit(filter, key, spaceToggles: false)
+            : null;
+
+    /// <summary>A tab's filter set (2026-12-04): the content built again at the first stop, the view at the top.</summary>
+    private void SetFilter(InfoFilter filter, string text)
+    {
+        filter.Set(text);
+        _content = null;
+        _stop = 0;
+        _stopSeeded = true;
+        _first = 0;
+    }
 
     /// <summary>
     /// Space or Enter on the cursor's stop: the tab's handler. True when it closed the pane (<see cref="ChosenStop"/> set); a stay rebuilds the
@@ -1602,7 +1731,7 @@ public sealed class InfoPane
         var buttons = leaf.ShownButtons();
         string[] all = StripTitles(titles, toggle, buttons);
         var strip = TabStripRows(label, all, Set(titles.Length == 0 ? -1 : root + _actions.Count), Theme.TabActive, width, null,
-            toggle: toggle is null ? null : toggled, actions: _actions, buttons: buttons.Count);
+            toggle: toggle is null ? null : toggled, actions: _actions, buttons: buttons.Count, litButtons: [.. buttons.Select(b => b.Lit?.Invoke() == true)]);
         _width = width;
 
         // The second strip (2026-11-28, InfoTab.SubTabs) under the first while a group is on show, its label the one the first strip cut;
@@ -1621,6 +1750,10 @@ public sealed class InfoPane
         stripLines.AddRange(second.Select(row => new FittedMarkup(row)));
         _stripRows = _firstStripRows + second.Count;
         int capacity = _pane.MenuContentRows(height, 0) - HeaderRows - (_firstStripRows - 1) - reserve;
+        // A tab's footer band (2026-12-04, InfoTab.Footer) comes out of the content's rows: the view, the cursor and the more row use the rest.
+        int band = leaf.Footer is not null && !toggled ? FooterBandRows : 0;
+        int whole = capacity;
+        capacity = Math.Max(1, capacity - band);
         if (_content is null || _contentTab != active || _contentWidth != width || _contentToggled != toggled)
         {
             _content = ScreenPane.RenderLines(toggled ? toggle!.Content() : leaf.Content(), _pane, width);
@@ -1682,12 +1815,12 @@ public sealed class InfoPane
         {
             // Every other tab built and laid out once a visit (the shown one is above), and again only when the width
             // moves: the scroll keys redraw on every press. A group's own content is never built: its sub-tabs are leaves (2026-11-28).
-            _tallest = _count;
+            _tallest = _count + band;
             for (int i = 0; i < tabs.Count; i++)
             {
                 if (i != active)
                 {
-                    _tallest = Math.Max(_tallest, ScreenPane.RenderLines(tabs[i].Content(), _pane, width).Count);
+                    _tallest = Math.Max(_tallest, ScreenPane.RenderLines(tabs[i].Content(), _pane, width).Count + (tabs[i].Footer is not null ? FooterBandRows : 0));
                 }
             }
 
@@ -1696,14 +1829,17 @@ public sealed class InfoPane
 
         bool more = _shown < _count;
         _moreShown = more;
-        int pad = Math.Min(Math.Max(_tallest, _count), Math.Max(0, capacity)) - (_shown + (more ? 1 : 0)) + (reserve - second.Count);
+        int pad = Math.Min(Math.Max(_tallest, _count + band), Math.Max(0, whole)) - (_shown + (more ? 1 : 0) + band) + (reserve - second.Count);
 
         // The spacer is a space, not an empty Text: Rows adds a line break only after a child that
         // rendered something, so an empty one would collapse the blank line. It holds the status line while one shows (2026-11-28),
         // one row cut to fit, so the click geometry under it holds.
         var lines = new List<IRenderable>(HeaderRows + _stripRows + _shown + Math.Max(0, pad));
         lines.AddRange(stripLines);
-        lines.Add(_status is { } status ? new FittedMarkup(MenuPane.StatusMarkup(status.Kind, status.Text)) : new Text(" "));
+        // A tab's filter caption (2026-12-04) under a message, back once the next key clears it.
+        lines.Add(_status is { } status ? new FittedMarkup(MenuPane.StatusMarkup(status.Kind, status.Text))
+            : FilterOf(tabs, active)?.Caption() is { } caption ? new FittedMarkup(Theme.DimMarkup(caption))
+            : new Text(" "));
         int h = _hits.FindIndex(hit => hit.Line >= _first);
         int cursorLine = StopInView(tabs, active) ? _stopLines[_stop] : -1;
         for (int i = 0; i < _shown; i++)
@@ -1729,13 +1865,28 @@ public sealed class InfoPane
             lines.Add(new Markup(Theme.DimMarkup(MenuPane.MoreHint(_first, _shown, content.Count))));
         }
 
+        if (band > 0)
+        {
+            // The cursor's stop described under the content (2026-12-04, the menus' footer band): a rule, then the slab, a row with nothing to say
+            // too, so the shape holds as the cursor moves; the cursor's stop, in view or not. A click there lands on no stop.
+            int slabWidth = Math.Max(1, width - 1);
+            var footer = _stopLines.Count > 0 && _stop >= 0 && _stop < _stopLines.Count ? leaf.Footer!(_stop) : null;
+            var rows = footer is null ? [] : MenuPane.FooterLines(footer, Math.Max(1, slabWidth - TextCells.Width(MenuPane.NoPointer)));
+            lines.Add(new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, slabWidth))).Overflow(Overflow.Crop));
+            for (int i = 0; i < MenuPane.FooterRows; i++)
+            {
+                lines.Add(new Markup(MenuPane.FooterSlabMarkup(i < rows.Count ? rows[i] : "", slabWidth)).Overflow(Overflow.Ellipsis));
+            }
+        }
+
         for (int i = 0; i < pad; i++)
         {
             lines.Add(new Text(" "));
         }
 
         bool many = tabs.Count > 1;
-        string hint = _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
+        string hint = FilterOf(tabs, active) is { } filter ? FilterHint(cursorLine >= 0 && leaf.StopKeys is { } filterKeys ? filterKeys(_stop) : leaf.HintPart ?? "", filter.Get(), cursorLine >= 0, many)
+            : _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
             : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
             : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: many, cells: width - 1, find: !_noFind, part: leaf.HintPart)
             : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1, part: leaf.HintPart)

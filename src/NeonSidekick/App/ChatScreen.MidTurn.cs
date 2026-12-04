@@ -76,10 +76,10 @@ internal sealed partial class ChatScreen
     private CancellationTokenSource _replyEnded = new();
 
     // What a pane the reply ended under handed back (2026-10-12), carried out as the pane closes (ApplyPaneHandoverAsync): the settings
-    // changes, an embedded model picked, a session to restore. Written on the watcher task, read on the turn task after the pane's await.
+    // changes, an embedded model picked. Written on the watcher task, read on the turn task after the pane's await. A session to restore went
+    // on 2026-12-04: the /usage Sessions tab's restore runs as a typed /sessions <id> (UsageRunAsTyped), queued to the reply's end.
     private SettingsChanges _handoverChanges;
     private EmbeddedLlm.EmbeddedModel? _handoverEmbedded;
-    private long? _handoverSession;
 
     // Set when the hand-over switched the profile or replaced the conversation: the turn's tail (the plan, the reflection) is about one gone.
     private bool _handoverReset;
@@ -711,16 +711,9 @@ internal sealed partial class ChatScreen
                 await RenameSessionAsync(cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Session:
-                // The list alone: every pick is refused there, so nothing comes back to restore.
-                {
-                    // Since 2026-10-12: a pick after the reply ended restores at the pane's close, as at the idle line.
-                    var reply = Reply;
-                    if (await _sessionsMenu.ShowAsync(cancellationToken, reply, here: ParseSessionArgs(args).Kind == SessionActionKind.Here).ConfigureAwait(false) is { } picked && !reply.Running)
-                    {
-                        _handoverSession = picked;
-                    }
-                }
-
+                // The /usage pane on its Sessions tab (2026-12-04; the picker alone until then): every pick is refused while the reply runs, and
+                // once it ends a restore runs as a typed /sessions <id>, queued to the turn's end.
+                await ShowUsagePaneAsync(UsageText.SessionsTabIndex, Reply, cancellationToken, ParseSessionArgs(args).Kind == SessionActionKind.Here).ConfigureAwait(false);
                 break;
             case SlashCommand.MsgClear:
                 // /msgclear (2026-09-25): the confirmation is a pane; the wipe is posted to the turn task.
@@ -1249,27 +1242,19 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The hand-over (2026-10-12, the user's ask): what a pane the reply ended under handed back, through the idle line's own code —
-    /// <see cref="ApplyMenuChangesAsync"/> for the settings changes and an embedded model picked, <see cref="RestoreSession"/> for a session.
+    /// <see cref="ApplyMenuChangesAsync"/> for the settings changes and an embedded model picked (a session to restore until 2026-12-04).
     /// True when the profile switched or the conversation was replaced (the turn's tail is about one that is gone). Nothing when nothing was handed.
     /// </summary>
     private async Task<bool> ApplyPaneHandoverAsync(CancellationToken cancellationToken, bool run = false)
     {
         var changes = _handoverChanges;
         var embedded = _handoverEmbedded;
-        long? session = _handoverSession;
-        (_handoverChanges, _handoverEmbedded, _handoverSession) = (SettingsChanges.None, null, null);
+        (_handoverChanges, _handoverEmbedded) = (SettingsChanges.None, null);
         // A theme change is no reset since 2026-11-16 (the repaint keeps the conversation, so the turn's tail still belongs to it).
         bool reset = changes.HasFlag(SettingsChanges.Profile) || changes.HasFlag(SettingsChanges.Conversation);
         if (changes != SettingsChanges.None || embedded is not null)
         {
             await ApplyMenuChangesAsync(changes, embedded, cancellationToken, run).ConfigureAwait(false);
-        }
-
-        if (session is { } id && await RestoreFlowAsync(id, cancellationToken).ConfigureAwait(false))
-        {
-            reset = true;   // only when the conversation was replaced (2026-10-13, the code review): the one on screen picked again keeps the tail
-            // Its folder offered before a queued line runs (2026-11-21, feature idea #4), so that line runs in the folder the answer left.
-            await OfferSessionFolderAsync(id, cancellationToken).ConfigureAwait(false);
         }
 
         return reset;

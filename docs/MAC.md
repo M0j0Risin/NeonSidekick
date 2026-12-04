@@ -72,7 +72,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 
 ### Keys & mouse
 
-* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too.
+* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too. On its Sessions tab ⌫ purges (asking) while no filter is typed, and Option+H presses 📁 here only with Option as Meta.
 * **Word keys.** Option+←/→ moves by word; Option+Delete deletes one.
 * **Message jumps.** Option+↑/↓ jumps between messages; so does Ctrl+↑/↓ unless Mission Control holds it (System Settings › Keyboard › Keyboard Shortcuts; `/keycheck` says when).
 * **No key for these.** Shift+F3 goes back in a find. Click the ☺ for the emoji picker (Ctrl+J arrives as a line break).
@@ -204,7 +204,7 @@ Not yet tried on a Mac:
 * **The menus marking the row under the pointer.** The same setting in Terminal.app.
 * **Moving settings between a PC and a Mac** (`/settings export` and `import`): keys left blank, the shell and forbidden commands made the Mac's, and a script's execute bit kept.
 * **An MCP sign-in** (the browser, the return to this computer and the Keychain), **an MCP tool's pictures**, and **`--prompt` with a pipe under zsh.**
-* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L.
+* **Undo and redo on the line** (Ctrl+Z, Ctrl+Y), and Ctrl+Option+E, H and L; Option+H on `/usage`'s Sessions tab.
 * **Shell isolation** with real toolchains, `open` and AppleScript refused, and the Docker socket refused under `internet`.
 
 Known limits:

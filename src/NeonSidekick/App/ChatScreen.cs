@@ -2966,13 +2966,14 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <see cref="SameCommandLine"/> with the Tools pane's rule (2026-12-01, the user's pick): a line that lands on a row over an open Tools pane
-    /// ends there only when the cursor was on that row (<see cref="SamePaneLine"/>); otherwise the pane reopens on the row.
+    /// ends there only when the cursor was on that row (<see cref="SamePaneLine"/>); otherwise the pane reopens on the row. The /usage pane's
+    /// since 2026-12-04: 💬's <c>/sessions</c> over it ends there only on the Sessions tab.
     /// </summary>
     private bool SameLineOffPane(string next, string current)
     {
         var (nextCommand, nextArgs) = ParseLine(next);
         var (command, args) = ParseLine(current);
-        return ToolsLanding(nextCommand, nextArgs) is not null && OpensTools(command, args)
+        return (ToolsLanding(nextCommand, nextArgs) is not null && OpensTools(command, args)) || (OpensSessionsTab(nextCommand, nextArgs) && OpensUsagePane(command, args))
             ? SamePaneLine(nextCommand, nextArgs, command, args)
             : SameCommandLine(next, current);
     }
@@ -3479,7 +3480,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+B", "resume the last botchat · during one, end it at once", BotChat.ResumeLine));
         rows.Add(new("Ctrl+Alt+C", "start a new conversation and clear the screen", "/clear"));
         rows.Add(new("Ctrl+Alt+D", "open the MCP pane", "/mcp"));
-        rows.Add(new("Ctrl+Alt+E", "open the sessions pane", SlashCommands.SessionsWord));   // 2026-11-29, the user's pick (plain Ctrl+Y until then)
+        rows.Add(new("Ctrl+Alt+E", "open /usage on its Sessions tab", SlashCommands.SessionsWord));   // 2026-11-29, the user's pick (plain Ctrl+Y until then); the Sessions tab since 2026-12-04
         rows.Add(new("Ctrl+Alt+H", "open the theme picker", "/theme"));   // 2026-11-29, the user's pick (plain Ctrl+Z until then)
         rows.Add(new("Ctrl+Alt+K", "stop the extra embedded servers a botchat left running", BotChat.KillLine));
         rows.Add(new("Ctrl+Alt+L", "start a background learning turn", "/learn"));   // 2026-11-30, the user's ask
@@ -3655,6 +3656,8 @@ internal sealed partial class ChatScreen
                 StopKeys = stop => UsageStopKeys(stop, reply),
                 Button = UsageCollapseButton(),
             },
+            // The stored conversations (2026-12-04, the user's ask: the /sessions picker as a tab, after Context): ChatScreen.UsageSessions.cs.
+            UsageSessionsInfoTab(reply),
             // The model scorecard (2026-11-21, feature idea #7): one grouped query when the tab is built, at the width of that build; the Bench tab
             // since 2026-11-27, with /bench's saved runs beside it; second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask).
             // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑️ delete all.
@@ -3668,7 +3671,7 @@ internal sealed partial class ChatScreen
                 HintPart = UsageText.BenchRunKeys,   // with no stop in view
             },
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
-            // keep their indices (Prompt 2 …), so every caller's index stays.
+            // are numbered on from Bench (Prompt 3 … since the Sessions tab, 2026-12-04), every caller reading them through UsageText's indices.
             InfoTab.Group(UsageText.AutomataTabTitle,
             [
                 // Rendered as Markdown, the exact text on the s toggle (2026-11-29, the user's pick).
@@ -3705,11 +3708,13 @@ internal sealed partial class ChatScreen
     /// scopes and the records. The pane ignores it.</para>
     /// <para>From 2026-11-29 a <c>models</c> parameter (the typed <c>/usage models</c>) opened the pane at the Models rule, and without it printed
     /// the Models lines alone; since 2026-11-30 (the user's ask) the word is gone, Models being Bench's again.</para>
-    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false)
+    /// <para><paramref name="sessionsHere"/> (2026-12-04, <c>/sessions here</c>): the Sessions tab's 📁 here as the pane opens; without the pane the
+    /// folder's sessions alone, under its title.</para>
+    private async Task ShowUsageAsync(int tab, CancellationToken cancellationToken, bool contextOnly = false, bool automata = false, bool sessionsHere = false)
     {
         if (_pane.Enabled)
         {
-            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken).ConfigureAwait(false);
+            await ShowUsagePaneAsync(tab, ReplyRun.Idle, cancellationToken, sessionsHere).ConfigureAwait(false);
             return;
         }
 
@@ -3722,13 +3727,47 @@ internal sealed partial class ChatScreen
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
             UsageText.MemoryTabIndex => SystemPromptSummary.MemoryLines(MemoryTabFacts()),
             UsageText.ProjectTabIndex => SystemPromptSummary.ProjectLines(ProjectTabFacts()),
-            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageDatabaseStats(), UsageModelsFacts(_sessions.ModelStats())),
+            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageModelsFacts(_sessions.ModelStats())),
+            UsageText.SessionsTabIndex => UsageSessionsLines(sessionsHere),
             _ when contextOnly => UsageText.ContextLines(ContextFacts()),
             _ => UsageLinesInOrder(),
         };
         foreach (var line in lines)
         {
             _transcript.Notice(line);
+        }
+    }
+
+    /// <summary>
+    /// The Sessions tab without the pane (2026-12-04; the bare <c>/sessions</c>' numbered list until then): the empty notice, or under
+    /// <c>here</c> the folder's title then its sessions, then the Session database section after a blank line, as Bench printed it.
+    /// </summary>
+    private IEnumerable<string> UsageSessionsLines(bool here)
+    {
+        string? root = _files.Root;
+        var all = _sessions.List(0);
+        var listed = here ? all.Where(s => Files.FolderMatch.Same(s.Cwd, root)).ToList() : all;
+        if (listed.Count == 0)
+        {
+            yield return here ? Sessions.SessionText.NoneHere : SessionsMenu.EmptyNotice;
+        }
+        else
+        {
+            if (here)
+            {
+                yield return SessionsMenu.HereTitleFor(root);
+            }
+
+            foreach (string line in SessionsMenu.ListLines(listed, _sessionId, _time.LocalTimeZone))
+            {
+                yield return line;
+            }
+        }
+
+        yield return "";
+        foreach (string line in UsageText.SessionsDatabaseLines(UsageDatabaseStats(), UsageBodyWidth()))
+        {
+            yield return line;
         }
     }
 
@@ -6260,6 +6299,13 @@ internal sealed partial class ChatScreen
             case SlashCommand.Usage:
                 // context (2026-11-01): the pane opened on its Context tab; prompt, tools and skills (2026-11-07, /sys' tabs folded in) in tab order.
                 // sysprompt (2026-11-23) after them, then conversation and to= once the word and a space are typed, and to= after conversation.
+                // sessions (2026-12-04) after context: once the word and a space are typed, /sessions' own list, the line kept /usage sessions ….
+                if (argText.StartsWith(UsageText.SessionsWord + " ", StringComparison.OrdinalIgnoreCase))
+                {
+                    string head = argText[..(UsageText.SessionsWord.Length + 1)];
+                    return [.. ArgumentItems(SlashCommands.SessionsWord, argText[head.Length..], sources).Select(item => item with { Text = head + item.Text })];
+                }
+
                 if (argText.StartsWith(UsageText.SyspromptWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     string sysprompt = UsageText.SyspromptWord + " ";
@@ -6292,6 +6338,7 @@ internal sealed partial class ChatScreen
                 return MentionCompleter.Matches(
                 [
                     new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
+                    new CompletionItem(UsageText.SessionsWord, UsageText.SessionsWordNote),   // 2026-12-04, the Sessions tab
                     new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
                     new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
@@ -7570,7 +7617,7 @@ internal sealed partial class ChatScreen
         // A purged session takes its file checkpoints with it (2026-10-28): subscribed before the retention purge below.
         _sessions.Purged += OnSessionsPurged;
         _sessionTools = SessionTools(_sessions, _effective, () => _sessionId, _time);
-        _sessionsMenu = new SessionsMenu(_sessions, () => _sessionId, _flow, _menuPane, _input, _time, id => { if (_sessionId == id) { ForgetSession(left: false); } }, ExportSessionCoreAsync, () => _files.Root);
+        _sessionsMenu = new SessionsMenu(_sessions, _flow, _menuPane, _input, UsageSessionPurged, ExportSessionCoreAsync);
         PurgeExpiredSessions();
         // The file checkpoints' sweep (2026-10-28): the age rule, gone folders' stores, purges a close cut short; in the background.
         SweepCheckpoints();
@@ -9637,7 +9684,11 @@ internal sealed partial class ChatScreen
         return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
     }
 
-    /// <summary><c>/sessions</c>: the pane (a <c>restore</c> picked there lands here), or the typed forms of <see cref="ParseSessionArgs"/>. At the idle line only (refused mid-turn with an argument; the pane alone mid-turn).</summary>
+    /// <summary>
+    /// <c>/sessions</c> (and <c>/usage sessions</c>, which the parser reads as it, 2026-12-04): the <c>/usage</c> pane on its Sessions tab (a
+    /// <c>restore</c> picked there runs as a typed <c>/sessions &lt;id&gt;</c> once the visit ends; the bare picker until 2026-12-04), or the typed
+    /// forms of <see cref="ParseSessionArgs"/>. At the idle line only (refused mid-turn with an argument; the pane alone mid-turn).
+    /// </summary>
     private async Task HandleSessionAsync(string args, CancellationToken cancellationToken)
     {
         var action = ParseSessionArgs(args);
@@ -9645,18 +9696,7 @@ internal sealed partial class ChatScreen
         {
             case SessionActionKind.Pane:
             case SessionActionKind.Here:
-                if (await _sessionsMenu.ShowAsync(cancellationToken, here: action.Kind == SessionActionKind.Here).ConfigureAwait(false) is { } picked)
-                {
-                    if (await RestoreFlowAsync(picked, cancellationToken).ConfigureAwait(false))
-                    {
-                        await OfferSessionFolderAsync(picked, cancellationToken).ConfigureAwait(false);
-                    }
-                }
-                else
-                {
-                    RefreshSessionTitle();   // the pane may have renamed this conversation
-                }
-
+                await ShowUsageAsync(UsageText.SessionsTabIndex, cancellationToken, sessionsHere: action.Kind == SessionActionKind.Here).ConfigureAwait(false);
                 break;
             case SessionActionKind.Restore:
                 if (await RestoreFlowAsync(action.Id, cancellationToken).ConfigureAwait(false))

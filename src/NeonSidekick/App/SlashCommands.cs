@@ -606,7 +606,7 @@ public static class SlashCommands
             new(Render.RenderCommand.Word, "view, browse or purge rendered pictures"),   // 2026-11-27
             new("/sampling", "tune the model's sampling"),
             new("/server", "pick or set the LLM server"),
-            new("/sessions", "restore, rename, export, purge sessions"),
+            new("/sessions", "the usage Sessions tab; purge, export"),   // the picker's own until 2026-12-04
             new("/settings", "edit, search, export and import settings", "//"),
             new(Shell.ShellText.Word, Shell.ShellText.HelpSummary),
             new("/shortcut", "put a launch shortcut on the desktop"),
@@ -624,7 +624,7 @@ public static class SlashCommands
             new("/tree", "show the working directory's tree"),
             new("/tts", "toggle speech output"),
             new(Updates.UpdateText.Word, "update the app from its GitHub releases"),
-            new("/usage", "context, bench, automata"),   // the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
+            new("/usage", "context, sessions, bench, automata"),   // sessions since 2026-12-04; the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
             new("/vault", "show the Obsidian vault's tree"),
             new("/view", "view images, folders, PDFs or videos"),
             new(Viewer.VideoFileCommand.Word, "play a video file, or control it"),
@@ -869,6 +869,13 @@ public static class SlashCommands
             _ => SlashCommand.Unknown,
         };
 
+        // /usage sessions is /sessions (2026-12-04, the user's ask: the picker a /usage tab, /sessions its shortcut), every form: read so here, once,
+        // every reader of the parse (the dispatch, the mid-turn policy, the Web UI's verdicts, headless) takes one for the other with no code of its own.
+        if (command == SlashCommand.Usage && FirstWord(args, out string sessionArgs) is { } word && string.Equals(word, UsageSessionsWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return (SlashCommand.Session, sessionArgs);
+        }
+
         if (command is not SlashCommand.Unknown && !TakesArgument(command) && args.Length > 0)
         {
             command = SlashCommand.Overloaded;
@@ -876,6 +883,9 @@ public static class SlashCommands
 
         return (command, args);
     }
+
+    /// <summary>The word after <c>/usage</c> that makes the line a <c>/sessions</c> one (2026-12-04, <see cref="UsageText.SessionsWord"/>).</summary>
+    private const string UsageSessionsWord = UsageText.SessionsWord;
 
     /// <summary>
     /// <see cref="Parse(string)"/> with the custom commands (2026-10-30): an <see cref="SlashCommand.Unknown"/> whose word

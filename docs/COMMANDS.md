@@ -70,8 +70,8 @@ Elsewhere:
 | `/commands` | Lists your custom commands, to use, move, copy, rename, edit, convert or clone as a skill, clone as a prompt, or delete; **new command…** starts one. |
 | `/commands new <name> [--global]` | Writes the template into the profile's `commands` folder (or the global one) and opens it in your editor. `--global` needs [*Global commands*](SETTINGS.md#custom-commands-commands). |
 | `/commands save <name> [--global]` | Saves the last message you typed (during a reply, the one it answers) as `/<name>`. A custom command's or the app's own message is refused. `--global` needs *Global commands*. |
-| `/sessions [<id>]` | Lists the stored sessions, or restores one with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. |
-| `/sessions here` | Lists only this folder's sessions, marked `this folder` on the full list. A session saved without a folder isn't listed. |
+| `/sessions [<id>]` | Opens `/usage` on its Sessions tab, or restores a session with its pictures (`#12` works too). A session from another folder offers to switch to it, which becomes this profile's working folder. `/sessions` is the shortcut for `/usage sessions`, every form. |
+| `/sessions here` | Opens the Sessions tab on this folder's sessions alone (📁 here switches); they're marked `this folder` on the full list. A session saved without a folder isn't listed. |
 | `/sessions purge <id>\|all`, `/sessions purge older <age>` | Deletes one stored session, all, or those older than an age (`30` days, `12h`, `1d 6h`), with their file checkpoints: those turns can't be undone. |
 | `/sessions title [<text>]`, `/rename [<name>]` | Renames the current session; alone, opens a box with its name. |
 | `/private [on\|off]` | Turns [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session after a yes; ending asks first. |
@@ -83,7 +83,8 @@ Elsewhere:
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, the session database's size, coverage and biggest sessions, and what each test checks. |
+| `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them, then the session database's size, coverage and biggest sessions. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
+| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and what each test checks. |
 | `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 

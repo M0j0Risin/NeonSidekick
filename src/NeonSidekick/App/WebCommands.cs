@@ -362,6 +362,15 @@ public static class WebCommands
     // The one word cut (2026-10-31, review P1-12: this was a copy of it).
     private static string FirstWord(string text) => SlashCommands.FirstWord(text);
 
-    /// <summary>The command's word as typed: the line's first word.</summary>
-    public static string Word(string line) => SlashCommands.FirstWord(line ?? "");
+    /// <summary>
+    /// The command's word as typed: the line's first word, and since 2026-12-04 <c>/usage sessions</c> whole for the <c>/sessions</c> it stands for
+    /// (<see cref="SlashCommands.Parse(string)"/>), so a refusal reads <c>/usage sessions purge</c>, not <c>/usage purge</c>.
+    /// </summary>
+    public static string Word(string line)
+    {
+        string word = SlashCommands.FirstWord(line ?? "", out string rest);
+        return string.Equals(word, "/usage", StringComparison.OrdinalIgnoreCase) && SlashCommands.Parse(line ?? "").Command == SlashCommand.Session
+            ? word + " " + SlashCommands.FirstWord(rest)
+            : word;
+    }
 }

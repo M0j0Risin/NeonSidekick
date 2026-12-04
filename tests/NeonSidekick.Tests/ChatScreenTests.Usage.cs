@@ -18,10 +18,13 @@ public partial class ChatScreenTests
     /// Context merged on 2026-11-27; Context, Bench and Automata since 2026-11-28, Items #6 and #19 of the /usage cleanup, the prompt's tabs
     /// Automata's sub-tabs).
     /// </summary>
-    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
+    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.SessionsTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
 
     /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
     private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
+
+    /// <summary>The strip on the Sessions tab (2026-12-04): its 📁 here button after the tabs.</summary>
+    private static string UsageSessionsPaneTitle => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SessionsHereButton + " ";
 
     /// <summary>
     /// Automata's second strip (2026-11-28, Item #19 of the /usage cleanup), as drawn at the tests' 240 columns with <paramref name="active"/>
@@ -186,6 +189,7 @@ public partial class ChatScreenTests
         Assert.Equal(
         [
             new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
+            new CompletionItem(UsageText.SessionsWord, UsageText.SessionsWordNote),   // 2026-12-04, /sessions folded in
             new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27; second since 2026-11-28
             new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // the root over the prompt's tabs (2026-11-28)
             new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),   // the three from /sys in tab order (2026-11-07)
@@ -196,7 +200,9 @@ public partial class ChatScreenTests
             new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
         ], ChatScreen.ArgumentItems("/usage", "", sources));
         Assert.Single(ChatScreen.ArgumentItems("/usage", "co", sources));
-        Assert.Equal([UsageText.SkillsWord, UsageText.SyspromptWord], ChatScreen.ArgumentItems("/usage", "s", sources).Select(i => i.Text));
+        Assert.Equal([UsageText.SessionsWord, UsageText.SkillsWord, UsageText.SyspromptWord], ChatScreen.ArgumentItems("/usage", "s", sources).Select(i => i.Text));
+        // After sessions, /sessions' own words, the line kept as typed (2026-12-04).
+        Assert.Contains(ChatScreen.ArgumentItems("/usage", "sessions h", sources), i => i.Text == UsageText.SessionsWord + " here");
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "x", sources));
     }
 

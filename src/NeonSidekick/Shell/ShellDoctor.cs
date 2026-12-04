@@ -267,8 +267,9 @@ public static class ShellDoctor
     /// with a dim ⧉ when <paramref name="copyGlyphs"/> (the screen's pane; never headless or the page), and copy it
     /// (<see cref="ShellReportLine.Copy"/>); a row's note goes on its own line under it (<see cref="ShellText.DoctorNoteLine"/>), a fix's command
     /// under that (<see cref="ShellText.DoctorCommandLine"/>, which copies the command). The plain rows keep the <see cref="PathCells"/> cut.
-    /// Since 2026-12-02 (the user's asks) a blank line goes between each checklist entry (the folder, each tool, each probe), never between an
-    /// entry and its note or fix, and the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
+    /// Since 2026-12-02 (the user's asks) a blank line went between each checklist entry (the folder, each tool, each probe), never between an
+    /// entry and its note or fix; since 2026-12-04 (the user's ask) the entries run together, the only blanks the one after the Folder row and the
+    /// one after the grants. Since 2026-12-02 the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
     /// A tool's row copies its program's folder, not the program (later on 2026-12-02, the user's ask: the folder is what <i>Shell isolation read
     /// folders</i> takes, pasted); the row still shows the program's full path. Since 2026-12-04 (the user's ask) the body starts with an
     /// <c>Isolation</c> row and, while it is on, a <c>Network</c> row; the heading holds the shell and the working folder alone.
@@ -401,14 +402,10 @@ public static class ShellDoctor
             new ShellDoctorColumns(CellsAt, accessCells, plainCells)));
         lines.Add(ShellReportLine.Blank);
 
-        // A blank before each checklist entry but the first (2026-12-02): the status block's blank already stands before the first.
+        // The checklist's entries run together (2026-12-04, the user's ask; a blank between each from 2026-12-02 until then): the status
+        // block's blank stands before the first, and the only other blank is the one before the grants.
         for (int i = 0; i < rows.Count; i++)
         {
-            if (i > 0)
-            {
-                lines.Add(ShellReportLine.Blank);
-            }
-
             var row = rows[i];
             if (row.Line is { } whole)
             {

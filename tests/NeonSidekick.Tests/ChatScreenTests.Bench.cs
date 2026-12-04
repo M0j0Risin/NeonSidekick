@@ -639,24 +639,4 @@ public partial class ChatScreenTests
         Assert.Equal(["forget my model medium"], ChatScreen.BenchForgetChoices("forget my model ", more).Select(c => c.Text));
         Assert.Empty(ChatScreen.BenchForgetChoices("forget my model medium ", more));
     }
-
-    /// <summary>
-    /// The Session database section (2026-11-29, the user's ask): with no runs its biggest session is the first stop, its hint Enter = restore,
-    /// no delete-all button; Del there does nothing; Enter ends the visit and restores the session as a typed /sessions would.
-    /// </summary>
-    [Fact]
-    public async Task BenchTab_ABiggestSession_EnterRestoresIt_DelDoesNothing()
-    {
-        BenchPane();
-        SeedSession();
-        StepsWhenIdle(Line("/usage bench"), Key(Keys.Delete), Key(Keys.Enter), Line("/exit"));
-
-        string output = await RunAsync();
-
-        Assert.Contains(SectionRule.Lead + " " + UsageText.BenchDatabaseHeading, output, StringComparison.Ordinal);
-        Assert.Contains(UsageText.BenchSessionStopKeys, output, StringComparison.Ordinal);
-        Assert.DoesNotContain(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
-        Assert.DoesNotContain("Delete", output, StringComparison.Ordinal);   // no question from Del
-        Assert.Contains("Pass the folder to the detector.", output, StringComparison.Ordinal);   // restored
-    }
 }

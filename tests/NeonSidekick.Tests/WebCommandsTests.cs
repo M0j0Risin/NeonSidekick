@@ -216,6 +216,10 @@ public sealed class WebCommandsTests
     [InlineData("/sessions purge all", WebCommandKind.Refused)]
     [InlineData("/sessions export", WebCommandKind.Refused)]
     [InlineData("/sessions foo", WebCommandKind.Refused)]
+    [InlineData("/usage sessions", WebCommandKind.Page)]   // 2026-12-04: /sessions' twin
+    [InlineData("/usage sessions 12", WebCommandKind.Run)]
+    [InlineData("/usage sessions purge 3", WebCommandKind.Refused)]
+    [InlineData("/usage bench", WebCommandKind.Refused)]
     [InlineData("/skills", WebCommandKind.Refused)]
     [InlineData("/youtube", WebCommandKind.Refused)]
     [InlineData("/queue clear", WebCommandKind.Refused)]
@@ -334,6 +338,8 @@ public sealed class WebCommandsTests
         Assert.Equal(WebUiText.OpensPane("/sessions", "/rename <name>"), WebCommands.Check("/sessions title", On).Reason);
         Assert.Equal(WebUiText.PcOnly("/sessions purge"), WebCommands.Check("/sessions purge 3", On).Reason);
         Assert.Equal(WebUiText.PcOnly("/sessions export"), WebCommands.Check("/sessions export", On).Reason);
+        Assert.Equal(WebUiText.PcOnly("/usage sessions purge"), WebCommands.Check("/usage sessions purge 3", On).Reason);   // named as typed (2026-12-04)
+        Assert.Equal(WebUiText.OpenSessions, WebCommands.Check("/usage sessions", On).Open);
         Assert.Equal(WebUiText.OpensPane("/sessions", "/sessions <id>|title <text>"), WebCommands.Check("/sessions foo", On).Reason);
         Assert.Equal(WebUiText.CommandsOff, WebCommands.Check("/sessions 12", On with { Commands = false }).Reason);
         Assert.Equal(WebUiText.CommandsOff, WebCommands.Check("/sessions", On with { Commands = false }).Reason);

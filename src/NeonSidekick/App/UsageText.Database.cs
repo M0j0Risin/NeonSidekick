@@ -3,17 +3,19 @@ using NeonSidekick.Files;
 using NeonSidekick.Sessions;
 using NeonSidekick.UI;
 using Spectre.Console;
+using Spectre.Console.Rendering;
 
 namespace NeonSidekick.App;
 
-// ── The Bench tab's Session database section (2026-11-29, the user's ask and picks: layout C, the file and free space, how much is
-// measured, retention and logging, the turns a week and the biggest sessions) ──────────────────────────────────────────────────────────
-// Below Recent runs, always shown: the profile's sessions.db itself. The biggest sessions are stops: Enter restores one (/sessions <id>).
+// ── The Session database section (2026-11-29, the user's ask and picks: layout C, the file and free space, how much is measured, retention
+// and logging, the turns a week and the biggest sessions) ───────────────────────────────────────────────────────────────────────────────
+// The profile's sessions.db itself. The Bench tab's, below Recent runs, until 2026-12-04 (the user's ask); since then the Sessions tab's, after
+// the list, while no filter is typed (UsageText.Sessions.cs). The biggest sessions are stops, as a list row is: Enter opens one, Del purges it.
 
 public static partial class UsageText
 {
-    /// <summary>The section's heading.</summary>
-    public const string BenchDatabaseHeading = "Session database";
+    /// <summary>The section's heading (Bench's until 2026-12-04, the Sessions tab's since).</summary>
+    public const string SessionsDatabaseHeading = "Session database";
 
     /// <summary>The one dim line while the store can't be read.</summary>
     public const string BenchDatabaseUnreadable = "sessions.db can't be read now";
@@ -33,12 +35,6 @@ public static partial class UsageText
 
     /// <summary>A share whose column this run hasn't got.</summary>
     public const string DbNotRecorded = "not recorded";
-
-    /// <summary>The hint on a biggest session's stop (2026-11-29).</summary>
-    public const string BenchSessionStopKeys = "Enter = restore · " + BenchRunKeys;   // the run button since 2026-12-02
-
-    /// <summary>The same with the delete-all button's chord, while runs are saved.</summary>
-    public const string BenchSessionStopKeysWithDeleteAll = BenchSessionStopKeys + " · Shift+Del = all";   // "all" alone since the run key joined (2026-12-02), to fit 119 cells
 
     private const int DbLabelCells = 10;
 
@@ -170,26 +166,29 @@ public static partial class UsageText
         return rows;
     }
 
+    /// <summary>A row of the section (2026-12-04, a Bench row until then): its plain text, what the pane draws, and the session it stands for (a biggest session's).</summary>
+    private sealed record DatabaseRow(string Plain, IRenderable Shown, long? Session = null);
+
     /// <summary>The section's rows (2026-11-29): the heading, then its lines; a biggest session's row a stop.</summary>
-    private static IEnumerable<BenchRow> DatabaseRows(SessionDbStats stats, int width)
+    private static IEnumerable<DatabaseRow> DatabaseRows(SessionDbStats stats, int width)
     {
-        yield return new BenchRow(SectionRule.Lead + " " + BenchDatabaseHeading, new SectionRule(SectionRule.Markup(BenchDatabaseHeading)));
+        yield return new DatabaseRow(SectionRule.Lead + " " + SessionsDatabaseHeading, new SectionRule(SectionRule.Markup(SessionsDatabaseHeading)));
         if (stats.IsUnreadable)
         {
-            yield return new BenchRow(BenchDatabaseUnreadable, new Text(BenchDatabaseUnreadable, Theme.DimText));
+            yield return new DatabaseRow(BenchDatabaseUnreadable, new Text(BenchDatabaseUnreadable, Theme.DimText));
             yield break;
         }
 
         string gap = new(' ', BenchGap);
         int room = Math.Max(1, width - DbLabelCells - BenchGap);
         static string Label(string label) => label + new string(' ', Math.Max(0, DbLabelCells - TextCells.Width(label)));
-        BenchRow Line(string label, string plainValue, string markupValue, UsageText.BenchStop? stop = null)
+        DatabaseRow Line(string label, string plainValue, string markupValue, long? session = null)
         {
             string plain = (Label(label) + gap + plainValue).TrimEnd();
-            return new BenchRow(plain, new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(Label(label)) + "[/]" + gap + markupValue), stop);
+            return new DatabaseRow(plain, new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(Label(label)) + "[/]" + gap + markupValue), session);
         }
 
-        BenchRow Plain(string label, string value) => Line(label, value, Markup.Escape(value));
+        DatabaseRow Plain(string label, string value) => Line(label, value, Markup.Escape(value));
 
         yield return Plain(DbFileLabel, DbFileValue(stats));
         yield return Plain(DbHoldsLabel, DbHoldsValue(stats));
@@ -199,18 +198,18 @@ public static partial class UsageText
             yield return Plain(DbMeasuredLabel, DbMeasuredValue(stats));
             if (DbWeeksValue(stats, room - 24) is { } weeks)
             {
-                yield return new BenchRow("", new Text(""));
+                yield return new DatabaseRow("", new Text(""));
                 yield return Line(DbWeeksLabel, weeks.Plain, weeks.Markup);
             }
         }
 
         if (stats.Sessions > 0 && stats.Biggest.Count > 0)
         {
-            yield return new BenchRow("", new Text(""));
+            yield return new DatabaseRow("", new Text(""));
             var rows = DbBiggestRows(stats.Biggest, room, stats.Zone);
             for (int i = 0; i < rows.Count; i++)
             {
-                yield return Line(i == 0 ? DbBiggestLabel : "", rows[i].Plain, rows[i].Markup, new BenchStop("", null, null, stats.Biggest[i].Id));
+                yield return Line(i == 0 ? DbBiggestLabel : "", rows[i].Plain, rows[i].Markup, stats.Biggest[i].Id);
             }
         }
     }

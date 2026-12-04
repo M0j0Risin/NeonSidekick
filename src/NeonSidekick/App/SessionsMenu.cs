@@ -6,25 +6,17 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The bare <c>/sessions</c> screen (2026-09-18): this profile's stored sessions on a
-/// <see cref="MenuPane"/> page, newest first, one row each — the id, the last turn's moment and the
-/// turn count dim, then the title, the conversation on screen marked. Enter or a double-click on a
-/// row opens the row page under the list (<see cref="RowTitle"/>): <c>restore</c> hands the id back
-/// to the screen (the pane closed; <see cref="ChatScreen"/> replays it), <c>rename</c> reads a new
-/// title in the pane's input slot (<see cref="MenuPane.EditAsync"/>), <c>export</c> asks Markdown or HTML
-/// and writes the session into the working folder (2026-10-30, the user's ask; <c>/sessions export</c>'s writer), <c>purge</c>
-/// removes the row after a yes/no confirmation kept under the list (the <see cref="SkillsMenu"/> shape). Mid-turn —
-/// the pane opens on the watcher task while a reply runs — the list shows and any pick is refused
-/// (<see cref="SettingsMenu.NotWhileReplyRunsNotice"/>). Every notice goes to the pane's status line
-/// while it is open, else to the transcript. Without the pane the list prints as numbered lines and
-/// nothing else (<see cref="MemoryMenu"/>'s fallback); the typed forms of <c>/sessions</c> do the rest.
+/// The sessions' rows and pages (2026-09-18, the bare <c>/sessions</c> screen until 2026-12-04, when the user folded its list into the
+/// <c>/usage</c> pane as the Sessions tab, <c>ChatScreen.UsageSessions.cs</c>): the list's row (<see cref="RowMarkup"/>, the id, the last turn's
+/// moment and the turn count dim, then the title, the conversation on screen marked), the box under it (<see cref="Footer"/>), the filter's
+/// match, and the row page (<see cref="RowPageAsync"/>, <see cref="RowTitle"/>) the tab's Enter opens on the menu pane: <c>restore</c> hands
+/// the id back to the screen, <c>rename</c> reads a new title in the pane's input slot (<see cref="MenuPane.EditAsync"/>), <c>export</c> asks
+/// Markdown or HTML and writes the session into the working folder (2026-10-30, the user's ask; <c>/sessions export</c>'s writer), <c>purge</c>
+/// removes the row after a yes/no confirmation kept under the row page. Without the pane the list prints as numbered lines
+/// (<see cref="ListLines"/>).
 /// <para>The rename box stands alone too (<see cref="RenameAsync"/>, 2026-09-28, the user's ask): a double-click on the
 /// session's name at the upper rule's right edge, or the bare <c>/sessions title</c>, opens the <c>rename</c> row on its
 /// own with the title in the slot — under a reply as at idle.</para>
-/// <para>Under the list (2026-10-07, the user's ask: a row cut at the edge lost the title's end and the mark of the conversation on
-/// screen), the cursor's session in full: its whole title, then when it started and last ran, its turns, its model and whether it
-/// is the one on screen (<see cref="Footer"/>). Typing narrows the list to the sessions whose title or model holds the text
-/// (<see cref="MenuFilter"/>), the first ESC clearing it.</para>
 /// </summary>
 internal sealed class SessionsMenu
 {
@@ -54,9 +46,6 @@ internal sealed class SessionsMenu
     public const string HtmlWord = SessionText.ExportHtmlWord;
     public static readonly IReadOnlyList<string> FormatWords = [MarkdownWord, HtmlWord];
 
-    /// <summary>The status line while an export is written.</summary>
-    public const string ExportingNotice = "(" + NoticeGlyphs.Session + SessionText.ExportingSpinner + "…)";
-
     /// <summary>What a declined confirmation says on the status line: the transcript's word.</summary>
     public const string KeptNotice = ChatScreen.KeptNotice;
 
@@ -64,34 +53,26 @@ internal sealed class SessionsMenu
     public static readonly IReadOnlyList<string> RowWords = [RestoreWord, RenameWord, ExportWord, PurgeWord];
 
     private readonly SessionStore _store;
-    private readonly Func<long?> _current;
     private readonly INoticeSink _transcript;
     private readonly MenuPane _pane;
     private readonly InputLine _input;
-    private readonly TimeProvider _time;
     private readonly Action<long> _purged;
     private readonly Func<long, SessionExportFormat, CancellationToken, Task<(string? Notice, string? Error)>> _export;
-    private readonly Func<string?> _root;
 
-    /// <param name="store">The profile's store; the list is read when the pane opens and again after every change.</param>
-    /// <param name="current">The session on screen (marked in the list, never restored); null before its first turn.</param>
-    /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
+    /// <param name="store">The profile's store: the row page's rename and purge, the rename box's title.</param>
+    /// <param name="transcript">Where the rename box's lines go: the screen's deferring sink, since it may open while a reply runs.</param>
     /// <param name="pane">The menu host in the bottom pane.</param>
     /// <param name="input">The line the rename is typed on, in the pane's slot.</param>
-    /// <param name="time">The clock whose local zone the moments are shown in.</param>
     /// <param name="purged">Told the id of every session purged here, so the screen can forget the current one.</param>
     /// <param name="export">Writes a session to a file: the screen's <c>/sessions export</c> without its spinner; its notice or error goes on the status line.</param>
-    /// <param name="root">The working folder in force (2026-11-21, feature idea #4): the rows of its sessions are marked, and <c>/sessions here</c> lists only them. Null marks none.</param>
-    public SessionsMenu(SessionStore store, Func<long?> current, INoticeSink transcript, MenuPane pane, InputLine input, TimeProvider time, Action<long> purged,
-        Func<long, SessionExportFormat, CancellationToken, Task<(string? Notice, string? Error)>> export, Func<string?>? root = null)
+    /// <remarks>The list's own facts (the session on screen, the clock, the working folder) went with the list on 2026-12-04: the Sessions tab reads its own.</remarks>
+    public SessionsMenu(SessionStore store, INoticeSink transcript, MenuPane pane, InputLine input, Action<long> purged,
+        Func<long, SessionExportFormat, CancellationToken, Task<(string? Notice, string? Error)>> export)
     {
-        _root = root ?? (() => null);
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _current = current ?? throw new ArgumentNullException(nameof(current));
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
         _pane = pane ?? throw new ArgumentNullException(nameof(pane));
         _input = input ?? throw new ArgumentNullException(nameof(input));
-        _time = time ?? throw new ArgumentNullException(nameof(time));
         _purged = purged ?? throw new ArgumentNullException(nameof(purged));
         _export = export ?? throw new ArgumentNullException(nameof(export));
     }
@@ -196,143 +177,7 @@ internal sealed class SessionsMenu
     public const string CurrentNotice = "(" + NoticeGlyphs.Session + "that is this conversation)";
 
     // ── Screen ──────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Shows the list; the id of the session the user picked <c>restore</c> for (the pane closed),
-    /// null when the pane closed any other way.
-    /// </summary>
-    /// <param name="midTurn">The pane opened while a reply runs: the list shows, a pick is refused.</param>
-    /// <param name="here"><c>/sessions here</c> (2026-11-21, feature idea #4): only the sessions of the folder in force.</param>
-    public Task<long?> ShowAsync(CancellationToken cancellationToken, bool midTurn = false, bool here = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn), here);
-
-    /// <summary>The list under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): its picks open when the reply ends, the pane saying so.</summary>
-    public async Task<long?> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, bool here = false)
-    {
-        var zone = _time.LocalTimeZone;
-        string title = here ? HereTitle : Title;
-        string empty = here ? SessionText.NoneHere : EmptyNotice;
-        var sessions = Listed(here);
-        if (sessions.Count == 0)
-        {
-            // The pane opens on the empty list too (2026-10-07, the consistency pass); without one, the line.
-            if (_pane.Enabled)
-            {
-                await _pane.ShowEmptyAsync(title, empty, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                _transcript.Notice(empty);
-            }
-
-            return null;
-        }
-
-        if (!_pane.Enabled)
-        {
-            if (here)
-            {
-                _transcript.Notice(HereTitleFor(_root()));
-            }
-
-            foreach (var line in ListLines(sessions, _current(), zone))
-            {
-                _transcript.Notice(line);
-            }
-
-            return null;
-        }
-
-        int cursor = 0;
-        string filter = "";
-        try
-        {
-            while (true)
-            {
-                long? current = _current();
-                var (idWidth, turnsWidth) = Widths(sessions);
-                // The rows under the filter (2026-10-07): the indices into the list, the cursor kept on the same session when it stays.
-                var shown = Enumerable.Range(0, sessions.Count).Where(i => Matches(filter, sessions[i])).ToList();
-                string? root = _root();
-                // Every row of the here view is this folder's: no mark on each (2026-11-22, the review's #110).
-                List<string> rows = shown.Count > 0 ? shown.Select(i => RowMarkup(sessions[i], sessions[i].Id == current, zone, idWidth, turnsWidth, !here && FolderMatch.Same(sessions[i].Cwd, root))).ToList() : [MenuFilter.NoMatchRow(filter)];
-                var page = new MenuPage(title, rows, MenuFilter.Hint(Keys, filter))
-                {
-                    Filter = filter,
-                    Caption = MenuFilter.CaptionOrNull(filter, shown.Count, sessions.Count),
-                    Footer = (_, row) => row < shown.Count ? Footer(sessions[shown[row]], sessions[shown[row]].Id == current, zone) : null,
-                };
-                var picked = await _pane.PickAsync(page, Math.Max(0, shown.IndexOf(cursor)), cancellationToken, stale: reply.Stale).ConfigureAwait(false);
-                if (picked is not { } pick)
-                {
-                    return null;
-                }
-
-                if (pick.Refresh)
-                {
-                    // The reply under the pane ended (2026-10-12): the list again on the same row, every pick open now.
-                    cursor = pick.Row >= 0 && pick.Row < shown.Count ? shown[pick.Row] : cursor;
-                    Sink.Notice(SettingsMenu.ReplyEndedNotice);
-                    continue;
-                }
-
-                if (pick.Filter is { } typed)
-                {
-                    filter = typed;
-                    cursor = -1;   // the first row left
-                    continue;
-                }
-
-                if (pick.Row < 0 || pick.Row >= shown.Count)
-                {
-                    continue;   // the no-match row
-                }
-
-                cursor = shown[pick.Row];
-                if (reply.Running)
-                {
-                    Sink.Notice(SettingsMenu.NotWhileReplyRunsNotice);
-                    continue;
-                }
-
-                var session = sessions[cursor];
-                var outcome = await PickRowAsync(session, session.Id == current, cancellationToken).ConfigureAwait(false);
-                if (outcome == RowOutcome.Restore)
-                {
-                    return session.Id;
-                }
-
-                if (outcome == RowOutcome.Changed)
-                {
-                    sessions = Listed(here);
-                    if (sessions.Count == 0)
-                    {
-                        _pane.Close();
-                        _transcript.Notice(empty);
-                        return null;
-                    }
-
-                    cursor = Math.Min(cursor, sessions.Count - 1);
-                }
-            }
-        }
-        finally
-        {
-            _pane.Close();
-        }
-    }
-
-    /// <summary>Every session, newest first; under <c>here</c> only the folder in force's (2026-11-21), a session saved before having none.</summary>
-    private IReadOnlyList<SessionSummary> Listed(bool here)
-    {
-        var all = _store.List(0);
-        if (!here)
-        {
-            return all;
-        }
-
-        string? root = _root();
-        return all.Where(s => FolderMatch.Same(s.Cwd, root)).ToList();
-    }
+    // The list loop (ShowAsync, 2026-09-18) went on 2026-12-04: the /usage pane's Sessions tab lists the sessions now.
 
     /// <summary>
     /// The rename box alone (2026-09-28, the user's ask: a double-click on the upper rule's session name, or the bare
@@ -366,7 +211,7 @@ internal sealed class SessionsMenu
     /// <paramref name="closeFirst"/> the pane closes before the store is asked, so the line lands in the transcript, not on
     /// a status line about to go.
     /// </summary>
-    private async Task<bool?> EditTitleAsync(MenuPage page, int row, SessionSummary session, CancellationToken cancellationToken, bool closeFirst = false)
+    private async Task<bool?> EditTitleAsync(MenuPage page, int row, SessionSummary session, CancellationToken cancellationToken, bool closeFirst = false, INoticeSink? notices = null)
     {
         var typed = await _pane.EditAsync(page with { Hint = SettingsMenu.EditKeys }, row, _input, session.Title, allowEmpty: false, cancellationToken).ConfigureAwait(false);
         if (closeFirst)
@@ -380,78 +225,95 @@ internal sealed class SessionsMenu
         }
 
         string title = SessionText.FirstLineTitle(text);
+        var sink = notices ?? Sink;
         if (_store.SetTitle(session.Id, title, TitleSource.User))
         {
-            Sink.Notice(RenamedNotice(title));
+            sink.Notice(RenamedNotice(title));
             return true;
         }
 
-        Sink.Error(RenameFailedError(session.Id));
+        sink.Error(RenameFailedError(session.Id));
         return false;
     }
 
-    private enum RowOutcome
+    /// <summary>What a row page did (2026-12-04, the Sessions tab's): nothing the list shows, a rename or purge it must read again, or a restore.</summary>
+    public enum RowOutcome
     {
         Nothing,
         Changed,
         Restore,
     }
 
-    /// <summary>The row page under the list, then the act; <see cref="RowOutcome.Changed"/> when the list is stale.</summary>
-    private async Task<RowOutcome> PickRowAsync(SessionSummary session, bool current, CancellationToken cancellationToken)
+    /// <summary>
+    /// The row page for <paramref name="session"/> (the list's until 2026-12-04, the Sessions tab's Enter since), then the act; its lines to
+    /// <paramref name="notices"/> (the tab's, which the reopened <c>/usage</c> pane shows), the export's at-work line to the pane's own status
+    /// line. <see cref="RowOutcome.Changed"/> when the list is stale. The pane is closed on every path, so the tab reopens over none.
+    /// </summary>
+    public async Task<RowOutcome> RowPageAsync(SessionSummary session, bool current, INoticeSink notices, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(RowTitle(session), RowWords.Select(RowPageRow).ToList(), RowKeys);
-        var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
-        if (picked is not { Row: var row })
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(notices);
+        try
         {
-            return RowOutcome.Nothing;
-        }
-
-        switch (RowWords[Math.Clamp(row, 0, RowWords.Count - 1)])
-        {
-            case RestoreWord:
-                if (current)
-                {
-                    Sink.Notice(CurrentNotice);
-                    return RowOutcome.Nothing;
-                }
-
-                return RowOutcome.Restore;
-
-            case RenameWord:
-                return await EditTitleAsync(page, row, session, cancellationToken).ConfigureAwait(false) is null ? RowOutcome.Nothing : RowOutcome.Changed;
-
-            case ExportWord:
-                await ExportAsync(session, cancellationToken).ConfigureAwait(false);
+            var page = new MenuPage(RowTitle(session), RowWords.Select(RowPageRow).ToList(), RowKeys);
+            var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
+            if (picked is not { Row: var row })
+            {
                 return RowOutcome.Nothing;
+            }
 
-            case PurgeWord:
-            default:
-                if (!await ConfirmAsync(PurgePrompt(session), cancellationToken).ConfigureAwait(false))
-                {
-                    Sink.Notice(KeptNotice);
+            switch (RowWords[Math.Clamp(row, 0, RowWords.Count - 1)])
+            {
+                case RestoreWord:
+                    if (current)
+                    {
+                        notices.Notice(CurrentNotice);
+                        return RowOutcome.Nothing;
+                    }
+
+                    return RowOutcome.Restore;
+
+                case RenameWord:
+                    return await EditTitleAsync(page, row, session, cancellationToken, notices: notices).ConfigureAwait(false) is null ? RowOutcome.Nothing : RowOutcome.Changed;
+
+                case ExportWord:
+                    await ExportAsync(session, notices, cancellationToken).ConfigureAwait(false);
                     return RowOutcome.Nothing;
-                }
 
-                if (_store.Purge(session.Id))
-                {
-                    _purged(session.Id);
-                    Sink.Notice(PurgedNotice(session.Id));
-                }
-                else
-                {
-                    Sink.Error(PurgeFailedError(session.Id));
-                }
+                case PurgeWord:
+                default:
+                    if (!await ConfirmAsync(PurgePrompt(session), cancellationToken).ConfigureAwait(false))
+                    {
+                        notices.Notice(KeptNotice);
+                        return RowOutcome.Nothing;
+                    }
 
-                return RowOutcome.Changed;
+                    if (_store.Purge(session.Id))
+                    {
+                        _purged(session.Id);
+                        notices.Notice(PurgedNotice(session.Id));
+                    }
+                    else
+                    {
+                        notices.Error(PurgeFailedError(session.Id));
+                    }
+
+                    return RowOutcome.Changed;
+            }
+        }
+        finally
+        {
+            _pane.Close();
         }
     }
 
     /// <summary>
-    /// The row page's <c>export</c> (2026-10-30): Markdown or HTML on a page under the row's, then the screen's writer awaited, the
-    /// status line saying it is at work and then the path or the error. Esc on the format page writes nothing. The list stays open.
+    /// The row page's <c>export</c> (2026-10-30): Markdown or HTML on a page under the row's, then the screen's writer awaited and the path or
+    /// the error said (to <paramref name="notices"/> since 2026-12-04). Esc on the format page writes nothing. The "Exporting…" status line went
+    /// with the list (2026-12-04): the pane draws its status only at its next show, which was the list's after the export, so it never showed
+    /// while the export ran.
     /// </summary>
-    private async Task ExportAsync(SessionSummary session, CancellationToken cancellationToken)
+    private async Task ExportAsync(SessionSummary session, INoticeSink notices, CancellationToken cancellationToken)
     {
         var page = new MenuPage(RowTitle(session) + " › " + ExportWord, FormatWords.Select(FormatRow).ToList(), RowKeys);
         var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
@@ -461,19 +323,18 @@ internal sealed class SessionsMenu
         }
 
         var format = FormatWords[Math.Clamp(row, 0, FormatWords.Count - 1)] == HtmlWord ? SessionExportFormat.Html : SessionExportFormat.Markdown;
-        Sink.Notice(ExportingNotice);
         var (notice, error) = await _export(session.Id, format, cancellationToken).ConfigureAwait(false);
         if (error is not null)
         {
-            Sink.Error(error);
+            notices.Error(error);
         }
         else if (notice is not null)
         {
-            Sink.Notice(notice);
+            notices.Notice(notice);
         }
     }
 
-    /// <summary>The yes/no page kept under the list (<see cref="SettingsMenu.ConfirmAsync"/>'s rows, keys and hotkeys, the cursor on No): true for Enter on Yes alone.</summary>
+    /// <summary>The yes/no page kept under the row page (<see cref="SettingsMenu.ConfirmAsync"/>'s rows, keys and hotkeys, the cursor on No): true for Enter on Yes alone.</summary>
     private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken)
     {
         var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys };

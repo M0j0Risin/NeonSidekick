@@ -35,45 +35,21 @@ internal sealed partial class ChatScreen
     private IRenderable UsageBenchTab()
     {
         int width = Math.Max(1, _pane.Profile.Width);
-        var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count, UsageDatabaseStats(),
-            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()), _benchOpen);   // Models at the top again (2026-11-30, the user's ask)
+        var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count,
+            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()), _benchOpen);   // Models at the top again (2026-11-30, the user's ask); the database is the Sessions tab's since 2026-12-04
         _benchLayout = layout;
         return layout.Content;
     }
-
-    /// <summary>
-    /// The Session database section's figures (2026-11-29, the user's ask), read when the tab is built: the unreadable sentinel while the
-    /// store can't be read, so the section says so rather than vanishing.
-    /// </summary>
-    private Sessions.SessionDbStats UsageDatabaseStats()
-    {
-        var effective = _effective();
-        return _sessions.DatabaseStats(_time.GetUtcNow(), effective.SessionRetentionDays, _time.LocalTimeZone) is { } stats
-            ? stats with { Logging = effective.SessionLogging }
-            : Sessions.SessionDbStats.Unreadable;
-    }
-
-    /// <summary>The biggest session a Bench stop stands for (2026-11-29), null for a grid row or a run.</summary>
-    private long? UsageBenchSession(int stop) =>
-        _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].SessionId : null;
 
     /// <summary>The test an About the tests stop stands for (2026-12-02), null for any other stop.</summary>
     private string? UsageBenchTest(int stop) =>
         _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].TestId : null;
 
     /// <summary>
-    /// The Bench stop's hint (2026-11-29): a biggest session restores (the delete-all chord while runs are saved), a test's row opens or closes
-    /// (2026-12-02), the rest delete.
+    /// The Bench stop's hint: a test's row opens or closes (2026-12-02), the rest delete. A biggest session's restore (2026-11-29) went with the
+    /// Session database to the Sessions tab on 2026-12-04.
     /// </summary>
-    private string UsageBenchStopKeys(int stop) => UsageBenchTest(stop) is not null ? UsageText.BenchAboutStopKeys
-        : UsageBenchSession(stop) is null ? UsageText.BenchStopKeys
-        : _benchLayout?.Targets.Any(t => t.IsRuns) == true ? UsageText.BenchSessionStopKeysWithDeleteAll : UsageText.BenchSessionStopKeys;
-
-    /// <summary>
-    /// Enter on a biggest session (2026-11-29, the user's ask): the visit ends and <c>/sessions &lt;id&gt;</c> runs as typed, with its own
-    /// questions: pended to the idle line, or under a reply deferred to its end with the deferred notice, as /usage's compact jump.
-    /// </summary>
-    private void UsageRestoreSession(long id) => UsageRunAsTyped("/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    private string UsageBenchStopKeys(int stop) => UsageBenchTest(stop) is not null ? UsageText.BenchAboutStopKeys : UsageText.BenchStopKeys;
 
     /// <summary>
     /// <paramref name="text"/> run as typed when the visit ends (2026-12-02, from <see cref="UsageRestoreSession"/> for the run button too): pended
@@ -135,12 +111,6 @@ internal sealed partial class ChatScreen
             }
 
             return Task.FromResult(InfoStopResult.Stay);
-        }
-
-        // A biggest session (2026-11-29): Enter closes the pane to restore it, Del does nothing there.
-        if (UsageBenchSession(stop) is not null)
-        {
-            return Task.FromResult(key == InfoStopKey.Enter ? InfoStopResult.Close : InfoStopResult.Ignored);
         }
 
         // Space and Enter do nothing on a Bench row, so nothing is rebuilt (2026-11-29, the review of 48472034's #45).
@@ -250,7 +220,7 @@ internal sealed partial class ChatScreen
     private InfoButton UsageBenchDeleteAllButton(ReplyRun reply) => new(
         TextCells.Spaced(UsageText.BenchDeleteAllButton),   // measured and drawn alike where a selector sequence is drawn one cell (2026-11-29)
         new InfoKey(null, ConsoleKey.Delete, ConsoleModifiers.Shift),
-        () => _benchLayout is { } layout ? layout.Targets.Any(t => t.IsRuns) : BenchRuns().Count > 0,   // a session row is no run (2026-11-29), nor a test's (2026-12-02)
+        () => _benchLayout is { } layout ? layout.Targets.Any(t => t.IsRuns) : BenchRuns().Count > 0,   // a test's row is no run (2026-12-02)
         stop =>
         {
             if (_benchRunning)
