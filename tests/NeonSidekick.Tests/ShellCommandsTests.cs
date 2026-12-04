@@ -22,11 +22,35 @@ public sealed class ShellCommandsTests : IDisposable
 
     // ── the parser ──
 
+    /// <summary>
+    /// The 2026-12-04 forms: <c>doctor --try</c> is the doctor with <see cref="ShellCommandArgs.Try"/>, which doesn't only read (it runs /cmd),
+    /// and <c>police &lt;name&gt; on|off</c> names its jurisdiction and maps to the jurisdiction's row, asking nothing.
+    /// </summary>
+    [Fact]
+    public void Parse_TheTry_AndTheJurisdiction()
+    {
+        var tried = ShellCommand.Parse("doctor --TRY");
+        Assert.True(tried.Try);
+        Assert.False(tried.Reads);
+        Assert.True(ShellCommand.Parse("doctor").Reads);
+
+        var set = ShellCommand.Parse("police Databases off");
+        Assert.Equal((ShellVerb.PoliceJurisdictionSet, "off", (PoliceJurisdiction?)PoliceJurisdiction.Databases), (set.Verb, set.Value, set.Jurisdiction));
+        Assert.Equal(NeonSidekick.App.SettingsField.ShellPoliceJurisdiction, set.Field);
+        Assert.False(set.Asks);
+        Assert.Equal(PoliceJurisdiction.Admin, ShellCommand.Parse("police admin on").Jurisdiction);
+        Assert.Equal(PoliceJurisdiction.Strings, ShellCommand.Parse("police strings on").Jurisdiction);
+        Assert.Equal(["strings", "databases", "admin"], ShellText.JurisdictionWords);   // contract words
+    }
+
     [Theory]
     [InlineData("", ShellVerb.Tab, "")]
     [InlineData("  ", ShellVerb.Tab, "")]
     [InlineData("doctor", ShellVerb.Doctor, "")]
     [InlineData("DOCTOR", ShellVerb.Doctor, "")]
+    [InlineData("doctor --try", ShellVerb.Doctor, "")]   // 2026-12-04: the try hint's click (its Try below)
+    [InlineData("police databases OFF", ShellVerb.PoliceJurisdictionSet, "off")]   // 2026-12-04: the jurisdiction (its name below)
+    [InlineData("police strings on", ShellVerb.PoliceJurisdictionSet, "on")]
     [InlineData("env", ShellVerb.Env, "")]
     [InlineData("check git status", ShellVerb.Check, "git status")]
     [InlineData("check --shell cmd dir", ShellVerb.Check, "--shell cmd dir")]
@@ -59,6 +83,11 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("isolation maybe", ShellText.IsolationUsage)]
     [InlineData("policy loose", ShellText.PolicyUsage)]
     [InlineData("police sometimes", ShellText.PoliceUsage)]
+    [InlineData("police databases", ShellText.PoliceUsage)]   // the jurisdiction needs on or off (2026-12-04)
+    [InlineData("police databases maybe", ShellText.PoliceUsage)]
+    [InlineData("police paths off", ShellText.PoliceAlwaysOn)]   // always checked while the police is on
+    [InlineData("police trusted off", ShellText.PoliceAlwaysOn)]
+    [InlineData("doctor --other", ShellText.Usage)]
     public void Parse_AWrongForm_IsItsUsageLine(string args, string usage)
     {
         var parsed = ShellCommand.Parse(args);
@@ -111,6 +140,22 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.CheckPoliceOk, Plain(report));
         Assert.Contains(ShellText.CheckPolicyAllowed, Plain(report));
         Assert.Contains(ShellText.CheckIsolationOk("powershell.exe"), Plain(report));
+    }
+
+    /// <summary>
+    /// A pass with part of the jurisdiction off says so (2026-12-04), so it isn't read as covering them: no forbidden-string claim with
+    /// Strings off, and the switched-off names after the separator.
+    /// </summary>
+    [Fact]
+    public void Check_APass_NamesTheJurisdictionsOff()
+    {
+        var off = ShellCheck.Build(Check(new CommandPreview(CommandPreviewKind.Allowed, null)) with { PoliceOff = [PoliceJurisdiction.Strings, PoliceJurisdiction.Databases] });
+
+        Assert.Contains(ShellText.CheckPoliceOkFor(strings: false, [PoliceJurisdiction.Strings, PoliceJurisdiction.Databases]), Plain(off));
+        Assert.DoesNotContain(ShellText.CheckPoliceOk, Plain(off));
+        Assert.Equal("no path outside · strings, databases off", ShellText.CheckPoliceOkFor(false, [PoliceJurisdiction.Strings, PoliceJurisdiction.Databases]));
+        Assert.Equal("no forbidden string, no path outside · admin off", ShellText.CheckPoliceOkFor(true, [PoliceJurisdiction.Admin]));
+        Assert.Equal(ShellText.CheckPoliceOk, ShellText.CheckPoliceOkFor(true, []));
     }
 
     [Fact]
@@ -271,22 +316,87 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(ShellText.OpenToContainersCommand(node), verdict.Under);
     }
 
+    /// <summary>
+    /// No container (2026-12-04, the user's picks): isolation on reads <see cref="ShellText.NoContainerYet"/> with the try hint under it while
+    /// commands run, and no hint with the policy off; isolation off reads <see cref="ShellText.NoContainer"/> alone. A Mac is Seatbelt's one line.
+    /// </summary>
     [Fact]
-    public void StatusLines_NoContainer_IsOneLine_AndAMacIsSeatbelt()
+    public void StatusLines_NoContainer_ReadsNone_TheTryHintOnlyWhileIsolatedCommandsRun_AndAMacIsSeatbelt()
     {
         var none = ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: true);
-        Assert.Single(none);
-        Assert.Contains(ShellText.NoContainerYet, none[0].Plain);
+        Assert.Equal(2, none.Count);
+        Assert.EndsWith(ShellText.NoContainerYet, none[0].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(Bench.BenchText.TreeLast + ShellText.ContainerTryHint, none[1].Plain, StringComparison.Ordinal);
+        Assert.Equal(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + Bench.BenchText.TreeLast + ShellText.ContainerTryHint, none[1].Plain);   // at the value column
+        Assert.Null(none[1].Action);   // no click without the pane
+
+        var policyOff = ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: true, commandsRun: false);
+        Assert.Single(policyOff);
+        Assert.EndsWith(ShellText.NoContainerYet, policyOff[0].Plain, StringComparison.Ordinal);
+
+        var off = ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: false);
+        Assert.Single(off);
+        Assert.EndsWith(ShellText.NoContainer, off[0].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(ShellText.NoContainerYet, off[0].Plain, StringComparison.Ordinal);
 
         var mac = ShellDoctor.StatusLines(null, null, isolationOn: true);
         Assert.Single(mac);
         Assert.Contains(ShellText.SeatbeltStatus, mac[0].Plain);
     }
 
-    private ShellIsolationStatus Status(bool pending = false) => new(
+    /// <summary>
+    /// The try hint with the glyphs (2026-12-04): dim at the ⧉ column, and a click runs <see cref="ShellText.ContainerTryCommand"/>; the doctor
+    /// shows it when its probes couldn't make the container.
+    /// </summary>
+    [Fact]
+    public void StatusLines_TheTryHint_RunsTheTryWithThePane()
+    {
+        var glyphs = ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: true, copyGlyphs: true);
+
+        Assert.Equal(ShellText.ContainerTryCommand, glyphs[1].Action);
+        Assert.Equal(glyphs[1].Plain, Drawn(glyphs[1], 120));   // the ⧉ column is the value column: no pad before it
+        Assert.Equal("/shell doctor --try", ShellText.ContainerTryCommand);
+        Assert.Equal("--try", ShellText.TryFlag);
+
+        var doctor = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
+            ShellIsolationStatus.None, null, null, null, [new ShellDoctorTool("powershell", null)], null, null), copyGlyphs: true);
+        Assert.Contains(doctor.Lines, line => line.Action == ShellText.ContainerTryCommand);
+        var policyOff = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
+            ShellIsolationStatus.None, null, null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesPolicyOff, CommandsRun: false), copyGlyphs: true);
+        Assert.DoesNotContain(policyOff.Lines, line => line.Plain.Contains(ShellText.ContainerTryHint, StringComparison.Ordinal));
+    }
+
+    /// <param name="others">Whether another copy holds it too (pid 7): no purge line or button then (2026-12-04, the user's pick).</param>
+    private ShellIsolationStatus Status(bool pending = false, bool others = true) => new(
         ShellContainer.NamePrefix + "abc", Path.Combine(_base, "AC"),
         [new ShellStatusGrant(Path.Combine(_base, "work"), Modify: true, Pending: pending), new ShellStatusGrant(Path.Combine(_base, "Python313"), Modify: false, Pending: false)],
-        [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false)]);
+        others ? [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false)] : [new ShellStatusHolder(42, Self: true)]);
+
+    /// <summary>
+    /// The other copies right under the folder (2026-12-04, the user's ask), no blank between, the blank then the grants after them; and with
+    /// isolation off no purge line, since the purge would refuse (the user's pick). The pid alone, the label saying what it is.
+    /// </summary>
+    [Fact]
+    public void StatusLines_TheHolders_SitUnderTheFolder_AndBlockThePurge()
+    {
+        var two = Status() with { Holders = [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false), new ShellStatusHolder(9, Self: false)] };
+        var lines = ShellDoctor.StatusLines(two, "1 MB", isolationOn: false, copyGlyphs: true);
+
+        Assert.StartsWith(ShellText.ReportMargin + ShellText.FolderLabel, lines[1].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(ShellText.ReportMargin + ShellText.HoldersLabel, lines[2].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(ShellText.HolderPid(7), lines[2].Plain, StringComparison.Ordinal);
+        Assert.Equal(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + ShellText.HolderPid(9), lines[3].Plain);
+        Assert.True(lines[4].IsBlank);
+        Assert.StartsWith(ShellText.ReportMargin + ShellText.GrantedLabel, lines[5].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, line => line.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Action == ShellText.PurgeCommand);
+        Assert.False(new ShellIsolationView(two, isolationOn: false, IsolationNetwork.None).CanPurge);
+        Assert.Equal("pid 18244", ShellText.HolderPid(18244));
+
+        var alone = ShellDoctor.StatusLines(Status(others: false), "1 MB", isolationOn: false, copyGlyphs: true);
+        Assert.Contains(alone, line => line.Action == ShellText.PurgeCommand);
+        Assert.True(new ShellIsolationView(Status(others: false), isolationOn: false, IsolationNetwork.None).CanPurge);
+    }
 
     [Fact]
     public void StatusLines_AContainer_ShowsItsGrants_AndTheOtherCopiesHoldingIt()
@@ -300,7 +410,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.GrantRead, text);
         Assert.DoesNotContain("pid 42", text);   // this copy isn't listed (2026-12-02)
         Assert.Contains(ShellText.HoldersLabel, text);
-        Assert.Contains(ShellText.AnotherCopy(7), text);
+        Assert.Contains(ShellText.HolderPid(7), text);
         Assert.DoesNotContain(ShellText.HoldersLabel,   // this copy alone: no Holders line
             string.Join("\n", ShellDoctor.StatusLines(Status() with { Holders = [new ShellStatusHolder(42, Self: true)] }, "238 KB", isolationOn: true).Select(line => line.Plain)));
         Assert.DoesNotContain(ShellText.PurgeLineText, text);   // isolation on: no purge line
@@ -311,7 +421,7 @@ public sealed class ShellCommandsTests : IDisposable
     [Fact]
     public void StatusLines_IsolationOff_HintsThePurge_AndAPendingGrantWarns()
     {
-        var lines = ShellDoctor.StatusLines(Status(pending: true), null, isolationOn: false);
+        var lines = ShellDoctor.StatusLines(Status(pending: true, others: false), null, isolationOn: false);
         string text = string.Join("\n", lines.Select(line => line.Plain));
 
         Assert.Contains(ShellText.PurgeLineText, text);
@@ -321,27 +431,28 @@ public sealed class ShellCommandsTests : IDisposable
 
     /// <summary>
     /// The purge line (2026-12-03, the user's asks): right under the container's rows, before the blank (index 2, or 1 with no container folder);
-    /// the command in <c>/help</c>'s color; drawn as its plain text without the pane, past the ⧉ column with it; a click runs the purge only with
-    /// the pane.
+    /// the command dim (2026-12-04, the user's ask; <c>/help</c>'s color until then); drawn as its plain text with or without the pane, in the
+    /// ⧉ column with it (2026-12-04, "all flush"); a click runs the purge only with the pane.
     /// </summary>
     [Fact]
-    public void StatusLines_ThePurgeLine_SitsUnderTheContainer_TheCommandInTheHelpColor_ClickableWithThePane()
+    public void StatusLines_ThePurgeLine_SitsUnderTheContainer_TheCommandDim_ClickableWithThePane()
     {
-        var bare = ShellDoctor.StatusLines(Status(), "1 MB", isolationOn: false);
-        var glyphs = ShellDoctor.StatusLines(Status(), "1 MB", isolationOn: false, copyGlyphs: true);
+        var bare = ShellDoctor.StatusLines(Status(others: false), "1 MB", isolationOn: false);
+        var glyphs = ShellDoctor.StatusLines(Status(others: false), "1 MB", isolationOn: false, copyGlyphs: true);
         string indent = ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells);
 
         Assert.Equal(indent + ShellText.PurgeLineText, bare[2].Plain);
         Assert.True(bare[3].IsBlank);
         Assert.Equal(bare[2].Plain, Drawn(bare[2], 120));
-        Assert.Equal(indent + ShellText.CopyLeadPad(true) + ShellText.PurgeLineText, Drawn(glyphs[2], 120));
-        Assert.Contains(NeonSidekick.UI.Theme.StyleMarkup(NeonSidekick.UI.Theme.HelpForm, ShellText.PurgeCommand), glyphs[2].MarkupAt(120), StringComparison.Ordinal);
+        Assert.Equal(indent + ShellText.PurgeLineText, Drawn(glyphs[2], 120));
+        Assert.Contains(NeonSidekick.UI.Theme.StyleMarkup(NeonSidekick.UI.Theme.DimText, " (" + ShellText.PurgeCommand + ")"), glyphs[2].MarkupAt(120), StringComparison.Ordinal);
+        Assert.DoesNotContain(NeonSidekick.UI.Theme.StyleMarkup(NeonSidekick.UI.Theme.HelpForm, ShellText.PurgeCommand), glyphs[2].MarkupAt(120), StringComparison.Ordinal);
         Assert.Null(bare[2].Action);
         Assert.Equal(ShellText.PurgeCommand, glyphs[2].Action);
         Assert.False(glyphs[2].Warning);
         Assert.Equal("🗑️ purge the container (/shell isolation purge)", ShellText.PurgeLineText);
 
-        var noFolder = ShellDoctor.StatusLines(Status() with { ContainerFolder = null }, null, isolationOn: false);
+        var noFolder = ShellDoctor.StatusLines(Status(others: false) with { ContainerFolder = null }, null, isolationOn: false);
         Assert.Equal(indent + ShellText.PurgeLineText, noFolder[1].Plain);
         Assert.DoesNotContain(ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: false), line => line.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
     }
@@ -385,13 +496,17 @@ public sealed class ShellCommandsTests : IDisposable
     public void Doctor_Build_IsolationAndItsNetwork_OpenTheBody()
     {
         string indent = ShellText.ReportMargin;
-        int cells = 2 + "powershell".Length + 2;   // the doctor's label column: the mark, "powershell" and the gap
+        int cells = ShellDoctor.StatusCells;   // the doctor's label column: the status block's since 2026-12-04 (its glyph labels made it the wider)
         var on = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null)).Lines;
 
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + "🫧 on", on[0].Plain);
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.NetworkLabel, cells) + "both", on[1].Plain);
-        Assert.StartsWith(indent + ShellText.ContainerLabel, on[2].Plain, StringComparison.Ordinal);
+        // One row (2026-12-04, the user's ask): the network joins it.
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
+        Assert.EndsWith(ShellText.Separator + ShellText.NetworkPrefix + "both", on[0].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
+        Assert.Equal("🫧 on · network: none", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+        Assert.Equal("🦋 off", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
 
         var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesSkipped)).Lines;
@@ -461,7 +576,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.All(report.Lines.Where(line => line.Copy is null && !line.IsBlank),
             line => Assert.DoesNotContain(NeonSidekick.UI.CodeFoldText.CopyGlyph, Drawn(line, 200)));   // no copy: no ⧉
         Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.DoctorNotFound, StringComparison.Ordinal));
-        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.AnotherCopy(7), StringComparison.Ordinal));
+        Assert.Contains(report.Lines, line => line.Copy is null && line.Plain.Contains(ShellText.HolderPid(7), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -475,7 +590,7 @@ public sealed class ShellCommandsTests : IDisposable
         var lines = report.Lines.ToList();
         int python = lines.FindIndex(line => line.Copy == Path.GetDirectoryName(longPath));   // a tool's row copies its folder (2026-12-02)
         int nodeRow = lines.FindIndex(line => line.Copy == Path.GetDirectoryName(node));
-        int pathColumn = ShellText.ReportMargin.Length + 2 + "powershell".Length + 2;
+        int pathColumn = ShellText.ReportMargin.Length + ShellDoctor.StatusCells;   // the status block's value column since 2026-12-04
         string indent = new(' ', pathColumn);
 
         Assert.Equal(indent + "└ " + ShellText.DoctorViaReadFolder, lines[python + 1].Plain);
@@ -571,12 +686,18 @@ public sealed class ShellCommandsTests : IDisposable
             Assert.NotEqual(' ', after[2]);
         }
 
-        // A row that copies nothing lines up with the paths: npm's "not found", the probe's detail.
-        int pathColumn = GlyphColumn(Drawn(pathRows[0], width)) + 2;
+        // A row that copies nothing starts in the ⧉ column (2026-12-04, the user's pick: "all flush"; under the paths' text until then): npm's
+        // "not found", the probe's detail, the Isolation row's glyph and a holder's pid.
+        int glyphColumn = GlyphColumn(Drawn(pathRows[0], width));
+        int pathColumn = glyphColumn + 2;
+        int StartOf(string drawn, string text) => NeonSidekick.UI.TextCells.Width(drawn[..drawn.IndexOf(text, StringComparison.Ordinal)]);
         string npm = Drawn(report.Lines.Single(line => line.Copy is null && line.Plain.Contains(ShellText.DoctorNotFound, StringComparison.Ordinal)), width);
-        Assert.Equal(pathColumn, NeonSidekick.UI.TextCells.Width(npm[..npm.IndexOf(ShellText.DoctorNotFound, StringComparison.Ordinal)]));
+        Assert.Equal(glyphColumn, StartOf(npm, ShellText.DoctorNotFound));
         string probe = Drawn(report.Lines.Single(line => line.Plain.Contains("refused", StringComparison.Ordinal)), width);
-        Assert.Equal(pathColumn, NeonSidekick.UI.TextCells.Width(probe[..probe.IndexOf("refused", StringComparison.Ordinal)]));
+        Assert.Equal(glyphColumn, StartOf(probe, "refused"));
+        Assert.Equal(glyphColumn, StartOf(Drawn(report.Lines[0], width), NeonSidekick.UI.ScreenPane.IsolationGlyph));
+        string holder = Drawn(report.Lines.Single(line => line.Plain.Contains(ShellText.HolderPid(7), StringComparison.Ordinal)), width);
+        Assert.Equal(glyphColumn, StartOf(holder, ShellText.HolderPid(7)));
 
         // The fix's ⧉ sits under its note's └, the command after it.
         var lines = report.Lines.ToList();
@@ -608,8 +729,8 @@ public sealed class ShellCommandsTests : IDisposable
     [Fact]
     public void StatusLines_PlainForms_AreTheSame_WithOrWithoutGlyphs()
     {
-        var bare = ShellDoctor.StatusLines(Status(pending: true), "1 MB", isolationOn: false);
-        var glyphs = ShellDoctor.StatusLines(Status(pending: true), "1 MB", isolationOn: false, copyGlyphs: true);
+        var bare = ShellDoctor.StatusLines(Status(pending: true, others: false), "1 MB", isolationOn: false);
+        var glyphs = ShellDoctor.StatusLines(Status(pending: true, others: false), "1 MB", isolationOn: false, copyGlyphs: true);
 
         Assert.Equal(bare.Select(line => line.Plain), glyphs.Select(line => line.Plain));
         Assert.Equal(bare.Select(line => line.Warning), glyphs.Select(line => line.Warning));
@@ -947,7 +1068,7 @@ public sealed class ShellCommandsTests : IDisposable
             new("npm", Path.Combine(ToolFolder, "npm.exe"), new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsFolder, AddFolder: ToolFolder), Ran(true)),
         };
         return ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.None,
-            Status(), "238 KB", folderReason, null, tools, null, ShellText.DoctorProbesSkipped, insideWrote, null, insideWrote is null ? null : ProbeFile), copyGlyphs);
+            Status(others: false), "238 KB", folderReason, null, tools, null, ShellText.DoctorProbesSkipped, insideWrote, null, insideWrote is null ? null : ProbeFile), copyGlyphs);
     }
 
     private static int RowOf(IReadOnlyList<ShellReportLine> lines, string label) =>
@@ -1208,7 +1329,8 @@ public sealed class ShellCommandsTests : IDisposable
         await view.Measured;
 
         Assert.False(view.CanPurge);   // isolation on: the page's purge only while it is off (2026-12-03, the user's pick)
-        Assert.True(new ShellIsolationView(Status(), isolationOn: false, IsolationNetwork.Internet).CanPurge);
+        Assert.True(new ShellIsolationView(Status(others: false), isolationOn: false, IsolationNetwork.Internet).CanPurge);
+        Assert.False(new ShellIsolationView(Status(), isolationOn: false, IsolationNetwork.Internet).CanPurge);   // another copy holds it (2026-12-04)
         Assert.Equal(FileText.Size(2048), view.Size);
         var lines = view.Lines();
         Assert.Contains(lines, line => line.Contains(FileText.Size(2048), StringComparison.Ordinal));
@@ -1225,6 +1347,12 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(view.CanPurge);
         Assert.Null(view.Size);
         Assert.Contains(view.Lines(), line => line.Contains(ShellText.NoContainerYet, StringComparison.Ordinal));
+        Assert.Contains(view.Lines(), line => line.Contains(ShellText.ContainerTryHint, StringComparison.Ordinal));   // plain text on the page (2026-12-04)
+        Assert.DoesNotContain(new ShellIsolationView(ShellIsolationStatus.None, isolationOn: true, IsolationNetwork.None, commandsRun: false).Lines(),
+            line => line.Contains(ShellText.ContainerTryHint, StringComparison.Ordinal));
+        var off = new ShellIsolationView(ShellIsolationStatus.None, isolationOn: false, IsolationNetwork.None).Lines();
+        Assert.Contains(off, line => line.EndsWith(ShellText.NoContainer, StringComparison.Ordinal) && line.StartsWith(ShellText.ContainerLabel, StringComparison.Ordinal));
+        Assert.DoesNotContain(off, line => line.Contains(ShellText.ContainerTryHint, StringComparison.Ordinal));
     }
 
     /// <summary>The page's footer leaves out the doctor's 🗑️ line (2026-12-03): the page has its own purge button.</summary>
@@ -1263,6 +1391,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("readfolders", ShellText.HeadlessPaneError)]
     [InlineData(@"readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
     [InlineData("isolation purge", ShellText.HeadlessPurgeError)]
+    [InlineData("police databases off", ShellText.HeadlessJurisdictionError)]   // no variable sets it (2026-12-04)
+    [InlineData("doctor --try", ShellText.HeadlessTryError)]   // headless has no /cmd (2026-12-04)
     [InlineData("nope", ShellText.Usage)]
     public async Task Headless_TheScreensForms_AreErrors(string args, string error)
     {

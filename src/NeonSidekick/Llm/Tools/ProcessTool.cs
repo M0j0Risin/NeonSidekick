@@ -219,8 +219,9 @@ public sealed class ProcessTool : AIFunction
                 }
 
                 // The forbidden strings first (Shell police forbidden, 2026-10-03), under the police's own switch: a shell's stdin is a command line too.
+                // Only while they're in its jurisdiction (2026-12-04, the user's ask; so are the database and admin tripwires below).
                 var effective = _effective();
-                if (effective.ShellPolice && ForbiddenStrings.Find(data, effective.ShellPoliceForbiddenStrings) is { } forbidden)
+                if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(data, effective.ShellPoliceForbiddenStrings) is { } forbidden)
                 {
                     var refused = new CommandRequest(session.Kind, data, []);
                     DiagnosticLog.Info(ShellKinds.Category, ShellText.ForbiddenLogLine(refused, forbidden));
@@ -236,7 +237,7 @@ public sealed class ProcessTool : AIFunction
 
                 // The SQLite police (2026-10-05), under Shell police while the SQLite tools are on: a process's stdin (a shell, a REPL) is read as a
                 // script, and so are the script files it runs.
-                if (effective.ShellPolice && _files.Databases?.Invoke() is { } databases)
+                if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases) && _files.Databases?.Invoke() is { } databases)
                 {
                     string? token = SqlitePolice.Find(PackageCommands.Strip(data), script: true, databases);
                     string? file = null;
@@ -262,7 +263,7 @@ public sealed class ProcessTool : AIFunction
                 }
 
                 // The server-database police (2026-10-05): a process's stdin, or a script file it runs, that reaches a server family whose tools are on.
-                if (effective.ShellPolice && _files.ServerDatabases?.Invoke() is { } servers && ServerDatabasePolice.Judge(data, scripts, servers) is { } server)
+                if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases) && _files.ServerDatabases?.Invoke() is { } servers && ServerDatabasePolice.Judge(data, scripts, servers) is { } server)
                 {
                     var refused = new CommandRequest(session.Kind, data, []);
                     DiagnosticLog.Info(ShellKinds.Category, ShellText.ServerDatabaseLogLine(refused, server.Family, server.Token, server.File));
@@ -271,7 +272,7 @@ public sealed class ProcessTool : AIFunction
                 }
 
                 // The admin police (2026-10-15, the admin-tools plan): a process's stdin, or a script file it runs, that changes a service, a task or the directory.
-                if (effective.ShellPolice && _files.AdminFamilies?.Invoke() is { } admin && AdminPolice.Judge(data, scripts, admin) is { } changed)
+                if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Admin) && _files.AdminFamilies?.Invoke() is { } admin && AdminPolice.Judge(data, scripts, admin) is { } changed)
                 {
                     var refused = new CommandRequest(session.Kind, data, []);
                     DiagnosticLog.Info(ShellKinds.Category, ShellText.AdminLogLine(refused, changed.Family, changed.Token, changed.File));

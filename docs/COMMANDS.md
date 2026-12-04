@@ -138,9 +138,10 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
 | `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell policy* or *Shell police*. |
-| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective` | Sets the setting; yolo and police off ask first. |
+| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
+| `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
 | `/shell readfolders [<folder>]` | Opens *Shell isolation read folders*, or adds a read folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
@@ -566,7 +567,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated.
+* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
 * **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell isolation network*.
 * **`/shell readfolders [<folder>]`:** alone, opens *Shell isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.

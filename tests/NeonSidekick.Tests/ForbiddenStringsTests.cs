@@ -100,6 +100,28 @@ public sealed class ForbiddenStringsTests
         Assert.Equal(["Shell police forbidden", "  Format", "  rm -rf"], ToolsMenu.ForbiddenStringLines(new AppSettingsData { ShellPoliceForbiddenStrings = ["rm -rf", "Format"] }));
     }
 
+    /// <summary>
+    /// The jurisdiction's row (2026-12-04): its value is the count whatever the police (so <c>IsChanged</c> stays false with all on and the
+    /// police off), and the plain line names what's off.
+    /// </summary>
+    [Fact]
+    public void TheJurisdictionRow_CountsAndNamesWhatsOff()
+    {
+        Assert.Equal("Shell police jurisdiction", SettingsMenu.FieldName(SettingsField.ShellPoliceJurisdiction));
+        Assert.Equal("all 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData(), ""));
+        Assert.Equal("all 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPolice = false }, ""));
+        Assert.Equal("4 of 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceDatabases = false }, ""));
+        Assert.Equal("2 of 5", SettingsMenu.FieldValue(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceStrings = false, ShellPoliceDatabases = false, ShellPoliceAdmin = false }, ""));
+        Assert.False(SettingsMenu.IsChanged(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPolice = false }, ""));
+        Assert.True(SettingsMenu.IsChanged(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceAdmin = false }, ""));
+
+        Assert.Equal("Shell police jurisdiction: all 5", ToolsMenu.JurisdictionLine(new AppSettingsData()));
+        Assert.Equal("Shell police jurisdiction: 4 of 5 (databases off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceDatabases = false }));
+        Assert.Equal("Shell police jurisdiction: 3 of 5 (strings, admin off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceAdmin = false }));
+        Assert.Equal(ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceAdmin = false }), SettingsMenu.SavedNotice(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceAdmin = false }, ""));
+        Assert.Equal(["Paths", "Trusted files", "Forbidden strings", "Databases", "Admin"], ShellText.PoliceJurisdictionNames);
+    }
+
     [Fact]
     public void Copy_DeepCopiesTheList()
     {

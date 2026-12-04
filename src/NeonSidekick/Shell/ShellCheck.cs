@@ -6,7 +6,8 @@ namespace NeonSidekick.Shell;
 /// What <c>/shell check</c> was handed (2026-12-01, the user's pick: a dry run through the police, the policy and isolation): the line and the
 /// <c>--shell</c> given, the police's verdict (null for none; <see cref="PoliceOn"/> false when they are off), the policy's preview, and
 /// isolation's: on or off, the folder's reason (<see cref="ShellContainment.FolderReason"/>' word), why it can't be had here, and the shell
-/// program's verdict. Gathered by the screen and headless; <see cref="ShellCheck.Build"/> is pure over it.
+/// program's verdict. Gathered by the screen and headless; <see cref="ShellCheck.Build"/> is pure over it. Since 2026-12-04
+/// <paramref name="PoliceOff"/>: the switchable jurisdictions not in force while the police is on (null: none), so a pass names them.
 /// </summary>
 public sealed record ShellCheckFacts(
     string Line,
@@ -19,7 +20,8 @@ public sealed record ShellCheckFacts(
     string? Unavailable = null,
     string? Program = null,
     ShellProgramVerdict? ProgramVerdict = null,
-    string? LineRefusal = null);
+    string? LineRefusal = null,
+    IReadOnlyList<PoliceJurisdiction>? PoliceOff = null);
 
 /// <summary>
 /// <c>/shell check [--shell &lt;s&gt;] &lt;line&gt;</c> (2026-12-01, the user's pick): the checks in the order a real command meets them, the police
@@ -55,8 +57,8 @@ public static class ShellCheck
             }
         }
 
-        // The police first, as the shell tools and /cmd meet them.
-        // A tripwire the police setting doesn't switch (the databases', the trusted files') still refuses with the police off.
+        // The police first, as the shell tools and /cmd meet them. With the police off nothing of theirs refuses (the database and trusted files
+        // tripwires are theirs too); with it on, a pass names the jurisdictions switched off (2026-12-04).
         if (facts.Policed is { } policed)
         {
             Add(ShellMark.Bad, ShellText.CheckPoliceLabel, policed.Shown ?? StripError(policed.ModelText));
@@ -67,7 +69,8 @@ public static class ShellCheck
         }
         else
         {
-            Add(ShellMark.Good, ShellText.CheckPoliceLabel, ShellText.CheckPoliceOk);
+            var off = facts.PoliceOff ?? [];
+            Add(ShellMark.Good, ShellText.CheckPoliceLabel, ShellText.CheckPoliceOkFor(!off.Contains(PoliceJurisdiction.Strings), off));
         }
 
         if (!marks.Contains(ShellMark.Bad))

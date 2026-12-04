@@ -542,6 +542,19 @@ internal sealed class ToolsMenu
     }
 
     /// <summary>
+    /// The police's jurisdiction as one line (2026-12-04, the user's ask): <c>Shell police jurisdiction: all 5</c>, or
+    /// <c>Shell police jurisdiction: 4 of 5 (databases off)</c> naming what's off. The paneless landing's line under <see cref="PoliceLine"/> and
+    /// the row's saved notice. Pinned.
+    /// </summary>
+    public static string JurisdictionLine(AppSettingsData saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var off = Shell.ShellPoliceChecks.Switchable.Where(which => !Shell.ShellPoliceChecks.SwitchOn(saved, which)).Select(Shell.ShellText.JurisdictionWord).ToList();
+        return SettingsMenu.FieldName(SettingsField.ShellPoliceJurisdiction) + ": " + Shell.ShellText.JurisdictionValue(SettingsMenu.JurisdictionCount(saved))
+            + (off.Count > 0 ? " (" + string.Join(", ", off) + " off)" : "");
+    }
+
+    /// <summary>
     /// The <c>Shell police forbidden</c> list as plain lines for a console without the pane (2026-10-03, after
     /// <see cref="PoliceLine"/> on <c>/police</c>, <c>/tools shell police</c> since 2026-10-09): the row's name as a heading, each string indented under it,
     /// <see cref="SettingsMenu.NoAllowedCommandsRow"/> while there is none — <see cref="AllowedCommandLines"/>' shape. Pinned.
@@ -584,6 +597,7 @@ internal sealed class ToolsMenu
                 break;
             case SettingsField.ShellPolice:
                 yield return PoliceLine(saved);
+                yield return JurisdictionLine(saved);   // 2026-12-04
 
                 foreach (var line in ForbiddenStringLines(saved))
                 {

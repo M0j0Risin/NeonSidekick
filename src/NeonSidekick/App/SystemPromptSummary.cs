@@ -153,7 +153,8 @@ public sealed record SystemPromptFacts(
     IReadOnlyList<Mcp.McpServerNote>? McpNotes = null,
     bool MemoryHere = false,
     int ProjectNotOffered = 0,
-    bool SkillEditor = true)
+    bool SkillEditor = true,
+    bool ShellPoliceDatabases = true)
 {
     /// <summary>
     /// These facts with the group <paramref name="group"/> switches turned off (2026-11-02, the review: the <c>/usage</c> Context tab's
@@ -236,6 +237,12 @@ public sealed record SystemPromptFacts(
 
     /// <summary>Whether that rule's head says the shell stays under the working directory (the police on, 2026-09-22); true without a shell rule, so the default holds (<see cref="Assistant.ShellRuleFor(bool)"/>).</summary>
     public bool Police => !Shell || ShellPolice;
+
+    /// <summary>
+    /// Whether the database rules keep their shell clause (2026-12-04, the police's jurisdiction): the police and its Databases check on; true
+    /// without a shell rule, as the real prompt keeps it.
+    /// </summary>
+    public bool DatabasesPoliced => !Shell || (ShellPolice && ShellPoliceDatabases);
 
     /// <summary>Whether the shell rule is followed by <see cref="Assistant.ShellNativeRule"/> (2026-09-26): a shell rule, and the setting on.</summary>
     public bool Native => Shell && ShellNative;
@@ -548,7 +555,7 @@ public static partial class SystemPromptSummary
 
         bool customRules = !string.IsNullOrWhiteSpace(facts.OperatingRules);
         string defaultLabel = !facts.ToolsEnabled ? $"default ({ToolsOffSuffix})" : !facts.FilesEnabled ? $"default ({FilesOffSuffix})" : "default";
-        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting);
+        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting, databasesPoliced: facts.DatabasesPoliced);
         sections.Add(new(
             OperataLabel,
             customRules ? $"{OperataFile.FileName} ({rules.Length.ToString(CultureInfo.InvariantCulture)} chars)" : defaultLabel,
@@ -691,6 +698,7 @@ public static partial class SystemPromptSummary
             git: facts.Git,
             shell: facts.Shell,
             police: facts.Police,
+            databasesPoliced: facts.DatabasesPoliced,
             obsidian: facts.Obsidian,
             obsidianDelete: facts.ObsidianDelete,
             sql: facts.Sql,

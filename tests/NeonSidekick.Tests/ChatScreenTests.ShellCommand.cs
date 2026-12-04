@@ -191,6 +191,37 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// <c>/shell police &lt;name&gt; on|off</c> (2026-12-04, the user's pick): sets one jurisdiction without a question, the notice naming
+    /// what's off; again says it's already so; with the police off it still saves and says nothing is checked; <c>paths</c> refuses.
+    /// </summary>
+    [Fact]
+    public async Task ShellPoliceJurisdiction_SetsOne_SaysAlready_AndNotesThePoliceOff()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(
+            Line("/shell police databases off"),
+            Line("/shell police databases off"),
+            Line("/shell police paths off"),
+            input => { _settings.Update(d => d.ShellPolice = false); PushLine(input, "/shell police admin off"); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.False(_settings.Current.ShellPoliceDatabases);
+        Assert.False(_settings.Current.ShellPoliceAdmin);
+        Assert.True(_settings.Current.ShellPoliceStrings);
+        Assert.Contains("  · Shell police jurisdiction: 4 of 5 (databases off)\n", output);
+        Assert.Contains("  · " + ShellText.AlreadyNotice(ShellText.JurisdictionSetting("databases"), "off"), output);
+        Assert.Equal("Shell police databases: already off", ShellText.AlreadyNotice(ShellText.JurisdictionSetting("databases"), "off"));
+        Assert.Contains(ShellText.PoliceAlwaysOn, output);
+        Assert.Contains("  · Shell police jurisdiction: 3 of 5 (databases, admin off)\n", output);
+        Assert.Contains("  · " + ShellText.JurisdictionPoliceOffNotice, output);
+        Assert.Equal(1, Occurrences(output, ShellText.JurisdictionPoliceOffNotice));   // only the save with the police off
+        Assert.DoesNotContain(SettingsMenu.PoliceOffConfirmQuestion, output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
     /// A setting a flag or variable overrides this launch (2026-12-01): <c>/shell policy off</c> still saves, then warns with the override's
     /// notice, as the row does.
     /// </summary>
@@ -384,7 +415,7 @@ public partial class ChatScreenTests
         string? heading = ShellHeadingRow(output, ShellText.DoctorTitle);
         Assert.NotNull(heading);
         Assert.DoesNotContain(ShellText.IsolationOffGlyph, heading, StringComparison.Ordinal);   // out of the heading since 2026-12-04
-        Assert.Contains(ShellText.DoctorIsolation(false), output, StringComparison.Ordinal);   // the body's Isolation row
+        Assert.Contains(ShellText.DoctorIsolation(false, IsolationNetwork.None), output, StringComparison.Ordinal);   // the body's Isolation row
         Assert.Contains(ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation) ? ShellText.DoctorProbesPolicyOff : ShellText.DoctorProbesNoBackend, output);
         Assert.False(_settings.Current.ShellIsolation);
         Assert.Empty(_chat.Requests);
@@ -577,6 +608,8 @@ public partial class ChatScreenTests
     [InlineData("police off", MidTurnClass.Pane)]
     [InlineData("policy ask", MidTurnClass.Quick)]
     [InlineData("police on", MidTurnClass.Quick)]
+    [InlineData("police databases off", MidTurnClass.Quick)]     // 2026-12-04: saved at once, as police <mode>
+    [InlineData("doctor --try", MidTurnClass.Deferred)]          // 2026-12-04: its /cmd at the idle line
     [InlineData("bogus", MidTurnClass.Quick)]
     [InlineData("doctor", MidTurnClass.Deferred)]
     [InlineData("check git status", MidTurnClass.Deferred)]
@@ -613,10 +646,24 @@ public partial class ChatScreenTests
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.PurgeWord), ChatScreen.ShellChoices("isolation p", purge: true).Single().Note);
         Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
         Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
-        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Select(m => "police " + m), ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));   // off, patrol, detective where it runs (2026-12-02)
+        // off, patrol, detective where it runs (2026-12-02), then the jurisdiction's three (2026-12-04)
+        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Concat(["strings", "databases", "admin"]).Select(m => "police " + m),
+            ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));
+        Assert.Equal(ShellText.DescribeValue(ShellText.PoliceWord, "databases"), ChatScreen.ShellChoices("police da", purge: false).Single().Note);
         Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));
-        Assert.Empty(ChatScreen.ShellChoices("doctor ", purge: false));
+        Assert.Equal(["doctor --try"], ChatScreen.ShellChoices("doctor ", purge: false).Select(i => i.Text));   // 2026-12-04
+        Assert.Empty(ChatScreen.ShellPageChoices("doctor "));   // the page refuses --try
+        Assert.Equal(["doctor"], ChatScreen.ShellPageChoices("doc").Select(i => i.Text));
         Assert.Empty(ChatScreen.ShellChoices("env ", purge: false));
+
+        // police <name> offers on and off, noted as one check's, never "shell police disabled" (2026-12-04); paths and trusted aren't offered.
+        var states = ChatScreen.ShellChoices("police databases ", purge: false);
+        Assert.Equal(["police databases on", "police databases off"], states.Select(i => i.Text));
+        Assert.Equal(ShellText.DescribeValue("databases", "off"), states[1].Note);
+        Assert.NotEqual(ShellText.DescribePolice(ShellText.PoliceOff), states[1].Note);
+        Assert.Equal(["police admin off"], ChatScreen.ShellChoices("police admin of", purge: false).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ShellChoices("police paths ", purge: false));
+        Assert.Empty(ChatScreen.ShellChoices("police databases off x", purge: false));
 
         Assert.Equal(["check " + ShellText.CmdShellOption], ChatScreen.ShellChoices("check ", purge: false).Select(i => i.Text));
         Assert.Equal(ShellKinds.Names.Select(n => "check --shell " + n), ChatScreen.ShellChoices("check --shell ", purge: false).Select(i => i.Text));

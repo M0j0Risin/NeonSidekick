@@ -203,8 +203,9 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         var request = new CommandRequest(name, code, [ShellText.ScriptPrefix(name)], IsScript: true);
-        // The forbidden strings first (Shell police forbidden, 2026-10-03), anywhere in the script, under the police's own switch.
-        if (effective.ShellPolice && ForbiddenStrings.Find(code, effective.ShellPoliceForbiddenStrings) is { } forbidden)
+        // The forbidden strings first (Shell police forbidden, 2026-10-03), anywhere in the script, under the police's own switch, while they're
+        // in its jurisdiction (2026-12-04, the user's ask; so are the database and admin tripwires below).
+        if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(code, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ForbiddenLogLine(request, forbidden));
             _gate.NoteRefused(request);
@@ -220,7 +221,7 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         // The SQLite police (2026-10-05), under Shell police while the SQLite tools are on: a script that reaches SQLite is refused whatever the policy.
-        if (effective.ShellPolice && _files.Databases?.Invoke() is { } databases && SqlitePolice.Find(code, script: true, databases) is { } sqlite)
+        if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases) && _files.Databases?.Invoke() is { } databases && SqlitePolice.Find(code, script: true, databases) is { } sqlite)
         {
             var (result, shown) = ShellText.FileDatabasePoliced(request, databases, sqlite, null);   // DuckDB's family too since 2026-10-25
             _gate.NoteRefused(request);
@@ -228,7 +229,7 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         // The server-database police (2026-10-05): a script that reaches a server family whose tools are on is refused whatever the policy.
-        if (effective.ShellPolice && _files.ServerDatabases?.Invoke() is { } servers && ServerDatabasePolice.Find(code, servers) is { } server)
+        if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases) && _files.ServerDatabases?.Invoke() is { } servers && ServerDatabasePolice.Find(code, servers) is { } server)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ServerDatabaseLogLine(request, server.Family, server.Token, null));
             _gate.NoteRefused(request);
@@ -236,7 +237,7 @@ public sealed class ExecuteCodeTool : AIFunction
         }
 
         // The admin police (2026-10-15, the admin-tools plan): a script that changes a service, a task or the directory while their tools are on.
-        if (effective.ShellPolice && _files.AdminFamilies?.Invoke() is { } admin && AdminPolice.Find(code, admin) is { } changed)
+        if (ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Admin) && _files.AdminFamilies?.Invoke() is { } admin && AdminPolice.Find(code, admin) is { } changed)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.AdminLogLine(request, changed.Family, changed.Token, null));
             _gate.NoteRefused(request);

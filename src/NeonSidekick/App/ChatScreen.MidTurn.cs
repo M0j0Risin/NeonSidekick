@@ -323,7 +323,8 @@ internal sealed partial class ChatScreen
         {
             { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet, Asks: true } => MidTurnClass.Pane,
-            { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.Usage } => MidTurnClass.Quick,
+            { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.PoliceJurisdictionSet or ShellVerb.Usage } => MidTurnClass.Quick,
+            // doctor --try (2026-12-04) waits too: its /cmd belongs at the idle line, where the deferred line runs with ReplyRun.Idle.
             _ => MidTurnClass.Deferred,
         },
         _ => MidTurnPolicy(command, args.Length > 0),

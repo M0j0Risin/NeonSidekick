@@ -107,10 +107,20 @@ internal sealed partial class ChatScreen
             case ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.IsolationSet:
                 await _menu.SetFromCommandAsync(parsed.Field!.Value, parsed.Value, ConfirmAsync, cancellationToken).ConfigureAwait(false);
                 return SettingsChanges.None;
+            case ShellVerb.PoliceJurisdictionSet:
+                _menu.SetJurisdictionFromCommand(parsed.Jurisdiction!.Value, parsed.Value == "on");   // 2026-12-04: no question, one check
+                return SettingsChanges.None;
             case ShellVerb.Purge:
                 await PurgeIsolationAsync(ConfirmAsync, sink, spinner: true, cancellationToken).ConfigureAwait(false);
                 return SettingsChanges.None;
             case ShellVerb.Doctor:
+                if (parsed.Try)
+                {
+                    // The try hint's click (2026-12-04, the user's pick): /cmd echo hi with its usual checks and output, then the doctor
+                    // whatever became of it (refused, denied, Esc), so the report shows why the container is still missing.
+                    await HandleCmdAsync(ShellText.ContainerTryLine, cancellationToken).ConfigureAwait(false);
+                }
+
                 WriteShellReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
                 return SettingsChanges.None;
             case ShellVerb.Check:
@@ -172,11 +182,24 @@ internal sealed partial class ChatScreen
                 .Select(item => item with { Text = head + item.Text }).ToList();
         }
 
+        // police <name> offers on and off (2026-12-04, the jurisdiction), noted by the name's own word: (PoliceWord, off) would read "shell
+        // police disabled", wrong for one check.
+        if (word == ShellText.PoliceWord && rest.IndexOf(' ', StringComparison.Ordinal) is int blank and > 0
+            && ShellText.JurisdictionOf(rest[..blank].ToLowerInvariant()) is not null)
+        {
+            string name = rest[..blank].ToLowerInvariant();
+            string nameHead = head + rest[..(blank + 1)];
+            string state = rest[(blank + 1)..];
+            return state.Contains(' ', StringComparison.Ordinal) ? []
+                : MentionCompleter.Matches(new[] { "on", "off" }.Select(value => new CompletionItem(nameHead + value, ShellText.DescribeValue(name, value))).ToList(), argText);
+        }
+
         string[] values = word switch
         {
             ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off"],
             ShellText.PolicyWord => ShellCommand.PolicyWords,
-            ShellText.PoliceWord => [.. ShellText.PoliceModes(watch ?? ShellBackends.Here.HasFlag(ShellBackends.Watch))],
+            ShellText.PoliceWord => [.. ShellText.PoliceModes(watch ?? ShellBackends.Here.HasFlag(ShellBackends.Watch)), .. ShellText.JurisdictionWords],
+            ShellText.DoctorWord => [ShellText.TryFlag],
             _ => [],
         };
         return rest.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(values.Select(value => new CompletionItem(head + value, ShellText.DescribeValue(word, value))).ToList(), argText);
@@ -192,6 +215,7 @@ internal sealed partial class ChatScreen
         string[] page = [ShellText.DoctorWord, ShellText.CheckWord, ShellText.EnvWord];
         return ShellChoices(argText, purge: false)
             .Where(item => page.Contains(item.Text.Split(' ', 2)[0], StringComparer.OrdinalIgnoreCase))
+            .Where(item => !item.Text.Contains(ShellText.TryFlag, StringComparison.OrdinalIgnoreCase))   // the page refuses doctor --try (2026-12-04)
             .ToList();
     }
 
@@ -235,7 +259,8 @@ internal sealed partial class ChatScreen
     {
         var effective = _effective();
         var status = await IsolationStatusAsync(CancellationToken.None).ConfigureAwait(false);
-        return new ShellIsolationView(status, effective.ShellIsolation, IsolationNetworks.Resolve(effective), ShellContainer.FolderBytes);
+        return new ShellIsolationView(status, effective.ShellIsolation, IsolationNetworks.Resolve(effective), ShellContainer.FolderBytes,
+            commandsRun: !ShellContainment.Holds(effective));   // the try hint only while Shell policy lets commands run (2026-12-04)
     }
 
     /// <summary>

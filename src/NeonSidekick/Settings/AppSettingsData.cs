@@ -3095,9 +3095,33 @@ public sealed class AppSettingsData
     /// Read at each call and at each turn's prompt, no reconnect. <see cref="EnvironmentOverrides.ShellPoliceVariable"/>
     /// outranks it for a launch, and <c>--no-police</c> outranks both (2026-09-26). <c>ShellPoliceOutsidePaths</c> ("Shell police
     /// outside paths") until 2026-10-05, renamed at the user's call as the switch over every police rule (the forbidden strings, the
-    /// SQLite rule); no migration, so a profile that had saved it off reads on again until it is switched off.
+    /// SQLite rule); no migration, so a profile that had saved it off reads on again until it is switched off. Since 2026-12-04 (the user's
+    /// ask) what it checks is its jurisdiction: paths and trusted files always while it is on, the forbidden strings
+    /// (<see cref="ShellPoliceStrings"/>), the databases (<see cref="ShellPoliceDatabases"/>) and the admin families
+    /// (<see cref="ShellPoliceAdmin"/>) each switchable; off, it stops every one.
     /// </summary>
     public bool ShellPolice { get; set; } = true;
+
+    /// <summary>
+    /// Whether the shell police enforces <see cref="ShellPoliceForbiddenStrings"/> (2026-12-04, the user's ask: the police's jurisdiction, on by
+    /// default; the list stays as it is either way). Under <see cref="ShellPolice"/>, so the police off, its variable and <c>--no-police</c>
+    /// stop it too. The <i>Police jurisdiction</i> row and <c>/shell police strings on|off</c> set it. An existing profile has no key, so it reads
+    /// on. No variable.
+    /// </summary>
+    public bool ShellPoliceStrings { get; set; } = true;
+
+    /// <summary>
+    /// Whether the shell police enforces the database tripwires (2026-12-04, the user's ask, on by default): the SQLite/DuckDB rule and the
+    /// server families' rule. Off, the model's database rules lose their "never a client or a script in the shell" clause; the file tools'
+    /// write guard on a database file isn't the police's and stays. Under <see cref="ShellPolice"/>. No variable.
+    /// </summary>
+    public bool ShellPoliceDatabases { get; set; } = true;
+
+    /// <summary>
+    /// Whether the shell police enforces the admin tripwires (2026-12-04, the user's ask, on by default): the services, tasks, directory and
+    /// event log families' changes. Under <see cref="ShellPolice"/>. No variable.
+    /// </summary>
+    public bool ShellPoliceAdmin { get; set; } = true;
 
     /// <summary>
     /// The strings the shell police refuses outright (2026-10-03, the user's idea): a <c>run_command</c> line, an
@@ -3105,7 +3129,8 @@ public sealed class AppSettingsData
     /// case ignored, every run of whitespace one space, so <c>rm -rf</c> catches <c>RM   -RF</c>) is refused before the gate
     /// is asked — <c>yolo</c> never skips it. Under the police's own switch (the user's call): enforced only while
     /// <see cref="ShellPolice"/> is on, so the police switched off, <see cref="EnvironmentOverrides.ShellPoliceVariable"/>
-    /// and <c>--no-police</c> stop it too. The model is told it was refused, never which string (the user's call: a named
+    /// and <c>--no-police</c> stop it too; and since 2026-12-04 only while <see cref="ShellPoliceStrings"/> keeps it in the police's
+    /// jurisdiction. The model is told it was refused, never which string (the user's call: a named
     /// string is one to spell around); the transcript's 👮 line and the log name it for the user. A tripwire, not a sandbox:
     /// a model that builds the text in pieces gets past it. Kept as typed, the user's case, no duplicates ignoring case
     /// (<see cref="Shell.ForbiddenStrings.Add"/>). Empty by default until 2026-10-08, when <see cref="Shell.ForbiddenStrings.Defaults"/>

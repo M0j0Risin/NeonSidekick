@@ -114,7 +114,7 @@ public static partial class ShellText
         IsolationWord => "Shell isolation: on, off or purge",
         ReadFoldersWord => "Shell isolation read folders: add one",
         PolicyWord => "Shell policy: off, ask or yolo",
-        PoliceWord => "Shell police: off, patrol or detective",
+        PoliceWord => "Shell police: off, patrol or detective, or what it checks",
         _ => "",
     };
 
@@ -125,6 +125,10 @@ public static partial class ShellText
         (PolicyWord, "off") => "no shell commands",
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
+        (DoctorWord, TryFlag) => "runs /cmd " + ContainerTryLine + ", then the doctor",
+        (PoliceWord, StringsWord) => "Shell police jurisdiction: the forbidden strings",
+        (PoliceWord, DatabasesWord) => "Shell police jurisdiction: the database tripwires",
+        (PoliceWord, AdminWord) => "Shell police jurisdiction: the admin tripwires",
         (PoliceWord, _) => DescribePolice(value),
         (_, "on") => "turn it on",
         (_, "off") => "turn it off",
@@ -157,8 +161,8 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor, check <line>, env, isolation [on|off|purge], readfolders [<folder>], policy [off|ask|yolo] or police ["
-        + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "], or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12)
+    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge], readfolders [<folder>], policy [off|ask|yolo], police ["
+        + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "] or police " + JurisdictionForms + " on|off, or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12); --try and the jurisdiction 2026-12-04
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
     public const string IsolationUsage = "/shell isolation takes on, off or purge, or nothing for its row.";
@@ -166,8 +170,72 @@ public static partial class ShellText
     /// <summary><c>/shell policy</c> with a word it doesn't take. Pinned.</summary>
     public const string PolicyUsage = "/shell policy takes off, ask or yolo, or nothing for its row.";
 
-    /// <summary><c>/shell police</c> with a word it doesn't take. Pinned.</summary>
-    public const string PoliceUsage = "/shell police takes off, patrol or detective, or nothing for its row.";
+    /// <summary><c>/shell police</c> with a word it doesn't take (the jurisdiction's form since 2026-12-04). Pinned.</summary>
+    public const string PoliceUsage = "/shell police takes off, patrol or detective, " + JurisdictionForms + " on|off, or nothing for its row.";
+
+    // ── The police's jurisdiction (2026-12-04, the user's ask) ───────────────
+
+    /// <summary>The switchable jurisdictions' words in <c>/shell police &lt;word&gt; on|off</c>. Pinned (contract words).</summary>
+    public const string StringsWord = "strings";
+    public const string DatabasesWord = "databases";
+    public const string AdminWord = "admin";
+
+    /// <summary>The three words as the usage lines spell them.</summary>
+    public const string JurisdictionForms = StringsWord + "|" + DatabasesWord + "|" + AdminWord;
+
+    /// <summary>The switchable words, in the checklist's order.</summary>
+    public static readonly string[] JurisdictionWords = [StringsWord, DatabasesWord, AdminWord];
+
+    /// <summary>The always-on jurisdictions' words: <c>/shell police paths off</c> is refused with <see cref="PoliceAlwaysOn"/>.</summary>
+    public static readonly string[] AlwaysJurisdictionWords = ["paths", "trusted"];
+
+    /// <summary>A switchable jurisdiction's word (lower case), or null.</summary>
+    public static PoliceJurisdiction? JurisdictionOf(string word) => word switch
+    {
+        StringsWord => PoliceJurisdiction.Strings,
+        DatabasesWord => PoliceJurisdiction.Databases,
+        AdminWord => PoliceJurisdiction.Admin,
+        _ => null,
+    };
+
+    /// <summary>A jurisdiction's command word (the always-on ones by their <see cref="AlwaysJurisdictionWords"/>).</summary>
+    public static string JurisdictionWord(PoliceJurisdiction jurisdiction) => jurisdiction switch
+    {
+        PoliceJurisdiction.Strings => StringsWord,
+        PoliceJurisdiction.Databases => DatabasesWord,
+        PoliceJurisdiction.Admin => AdminWord,
+        PoliceJurisdiction.Paths => "paths",
+        _ => "trusted",
+    };
+
+    /// <summary>The checklist's row names, in <see cref="PoliceJurisdiction"/>'s order. Pinned.</summary>
+    public static readonly string[] PoliceJurisdictionNames = ["Paths", "Trusted files", "Forbidden strings", "Databases", "Admin"];
+
+    /// <summary>The always-on rows' dim note in the checklist. Pinned.</summary>
+    public const string PoliceAlwaysNote = "always while the police is on";
+
+    /// <summary><c>/shell police paths off</c>, and a pick on a locked checklist row. Pinned.</summary>
+    public const string PoliceAlwaysOn = "paths and trusted files are always checked while the police is on";
+
+    /// <summary>The jurisdiction row's value: <c>all 5</c> or <c>4 of 5</c>, counting the always-on two. Pinned.</summary>
+    public static string JurisdictionValue(int on) =>
+        on == PoliceJurisdictionNames.Length ? "all " + PoliceJurisdictionNames.Length.ToString(CultureInfo.InvariantCulture)
+        : string.Create(CultureInfo.InvariantCulture, $"{on} of {PoliceJurisdictionNames.Length}");
+
+    /// <summary>The setting a <c>/shell police &lt;word&gt;</c> form names in its already notice: <c>Shell police databases</c>. Pure.</summary>
+    public static string JurisdictionSetting(string word) => "Shell police " + word;
+
+    /// <summary>The checklist's caption while the police isn't in force (it still opens, to set it ahead). Pinned.</summary>
+    public const string JurisdictionPoliceOffNote = "the police is off: nothing is checked";
+
+    /// <summary>After a jurisdiction form saved while the police isn't in force. Pinned.</summary>
+    public const string JurisdictionPoliceOffNotice = "saved; the police is off, so nothing is checked until it's on";
+
+    /// <summary>The forbidden list's caption while the strings are out of the police's jurisdiction. Pinned.</summary>
+    public const string StringsOffNote = "not checked: forbidden strings are off in the police's jurisdiction";
+
+    /// <summary>Headless, for <c>/shell police &lt;word&gt; on|off</c>: no variable sets it. Pinned.</summary>
+    public const string HeadlessJurisdictionError = "headless doesn't change the police's jurisdiction: set it in /tools › Core › Shell";
 
     /// <summary>A bare <c>/shell check</c>, or one with options and no line. Pinned.</summary>
     public const string CheckUsage = "/shell check takes a shell line: /shell check [--shell <shell>] <line>.";
@@ -246,18 +314,65 @@ public static partial class ShellText
 
     // ── The status block (the isolation page's footer and the doctor's head) ─
 
-    public const string ContainerLabel = "Container";
-    public const string FolderLabel = "Folder";
-    public const string GrantedLabel = "Granted";
-    public const string HoldersLabel = "Holders";
-    public const string NetworkLabel = "Network";
+    /// <summary>The container's row (🪣 since 2026-12-04, the user's ask: every status label leads with a glyph). Two cells, a surrogate pair.</summary>
+    public const string ContainerLabel = "🪣 Container";
+
+    /// <summary>The container folder's row (📁 since 2026-12-04, the user's ask).</summary>
+    public const string FolderLabel = "📁 Folder";
+
+    /// <summary>The grants' first row (🗝️ since 2026-12-04, the user's ask). Two cells by the 🗑️ rule (a pair and its selector).</summary>
+    public const string GrantedLabel = "🗝️ Granted";
+
+    /// <summary>
+    /// The other copies' first row (✊ since 2026-12-04, the user's ask), right under <see cref="FolderLabel"/> since then too. Two cells:
+    /// U+270A is in <c>TextCells</c>' wide list.
+    /// </summary>
+    public const string HoldersLabel = "✊ Holders";
+
+    /// <summary>
+    /// The <i>Shell isolation</i> page's network row (🌎 since 2026-12-04, the user's ask). The doctor's network joined its
+    /// <see cref="IsolationLabel"/> row that day (<see cref="DoctorIsolation"/>), so only the page uses it.
+    /// </summary>
+    public const string NetworkLabel = "🌎 Network";
+
+    /// <summary>The Mac's one status row. No glyph: it wasn't in the user's list (2026-12-04).</summary>
     public const string SeatbeltLabel = "Seatbelt";
 
-    /// <summary>The doctor's first row, whether isolation is on (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>).</summary>
-    public const string IsolationLabel = "Isolation";
+    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>; 🌎 the same day, the user's ask).</summary>
+    public const string IsolationLabel = "🌎 Isolation";
 
-    /// <summary>No container yet. Pinned.</summary>
-    public const string NoContainerYet = "none yet: one is made at the first isolated command";
+    /// <summary>
+    /// No container while isolation is on (reworded 2026-12-04, the user's wording; "none yet: one is made at the first isolated command" until
+    /// then). Pinned.
+    /// </summary>
+    public const string NoContainerYet = "none: created at the first isolated command";
+
+    /// <summary>
+    /// No container while isolation is off (2026-12-04, the user's pick: "made at the first isolated command" is out of place when nothing runs
+    /// isolated). Pinned.
+    /// </summary>
+    public const string NoContainer = "none";
+
+    /// <summary>
+    /// The hint under the isolation-on <see cref="NoContainerYet"/> line while <i>Shell policy</i> allows commands (2026-12-04, the user's ask; not
+    /// with the policy off, where <c>/cmd</c> is refused and the probes' skip already says why). <c>echo hi</c> runs in every default shell. Its
+    /// everyday home is the <i>Shell isolation</i> page's footer, as plain text. In the doctor it shows only when the probes couldn't make the
+    /// container (they run first and make it), so there its click (<see cref="ContainerTryCommand"/>) is a retry; the user's pick (2026-12-04) is
+    /// to keep it there, so don't "fix" its rare showing. Pinned.
+    /// </summary>
+    public const string ContainerTryHint = "try: /cmd " + ContainerTryLine;
+
+    /// <summary>The shell line <see cref="ContainerTryHint"/> names and <c>/shell doctor --try</c> runs through <c>/cmd</c>.</summary>
+    public const string ContainerTryLine = "echo hi";
+
+    /// <summary><c>/shell doctor</c>'s option that runs <see cref="ContainerTryLine"/> through <c>/cmd</c> first (2026-12-04, the user's pick). Pinned.</summary>
+    public const string TryFlag = "--try";
+
+    /// <summary>What a click on the doctor's <see cref="ContainerTryHint"/> line runs (2026-12-04, the user's pick): the try, then the doctor again. Pinned.</summary>
+    public const string ContainerTryCommand = Word + " " + DoctorWord + " " + TryFlag;
+
+    /// <summary>Headless, for <c>/shell doctor --try</c>: headless has no <c>/cmd</c> (2026-12-04). Pinned.</summary>
+    public const string HeadlessTryError = "headless runs no /cmd: use /shell doctor";
 
     /// <summary>The Mac's one status line. Pinned.</summary>
     public const string SeatbeltStatus = "the app's home, credential folders and Docker denied";
@@ -272,8 +387,11 @@ public static partial class ShellText
     public const string PurgeCommand = "/shell isolation purge";
     public const string PurgeLineText = PurgeGlyph + " " + PurgeLabel + " (" + PurgeCommand + ")";
 
-    /// <summary>A holder that is another copy (the only kind listed since 2026-12-02; this copy's own line went). Pinned.</summary>
-    public static string AnotherCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"another copy (pid {pid})");
+    /// <summary>
+    /// A holder that is another copy (the only kind listed since 2026-12-02; this copy's own line went): <c>pid 18244</c> since 2026-12-04 (the
+    /// user's ask: the <see cref="HoldersLabel"/> already says what it is; <c>another copy (pid 18244)</c> until then). Pinned.
+    /// </summary>
+    public static string HolderPid(int pid) => string.Create(CultureInfo.InvariantCulture, $"pid {pid}");
 
     /// <summary>A grant's state. Pinned.</summary>
     public const string GrantOk = "ok";
@@ -311,11 +429,16 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on</c> or <c>🦋 off</c>, the toolbar's glyphs. Pinned. Since 2026-12-04 (the user's ask: a
-    /// long working folder pushed it out of the heading) a row at the top of the body, with a <see cref="NetworkLabel"/> row under it while isolation
-    /// is on; until then the heading's right part, <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on · network: none</c> or <c>🦋 off</c>, the toolbar's glyphs. Pinned. Since 2026-12-04
+    /// (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row (2026-12-04,
+    /// the user's ask; its own Network row since earlier that day). Until then the heading's right part,
+    /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
-    public static string DoctorIsolation(bool isolation) => isolation ? UI.ScreenPane.IsolationGlyph + " on" : IsolationOffGlyph + " off";
+    public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
+        isolation ? UI.ScreenPane.IsolationGlyph + " on" + Separator + NetworkPrefix + IsolationNetworks.Name(network) : IsolationOffGlyph + " off";
+
+    /// <summary>The network's word in <see cref="DoctorIsolation"/>'s on form. Pinned.</summary>
+    public const string NetworkPrefix = "network: ";
 
     /// <summary>
     /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). The toolbar's Isolation item, its row and picker,
@@ -501,8 +624,19 @@ public static partial class ShellText
     public const string OutcomeAsks = "would ask you";
     public const string OutcomeRefused = "refused";
 
-    /// <summary>The police passed. Pinned.</summary>
+    /// <summary>The police passed, with every jurisdiction in force (<see cref="CheckPoliceOkFor"/>'s full form). Pinned.</summary>
     public const string CheckPoliceOk = "no forbidden string, no path outside";
+
+    /// <summary>
+    /// The police passed (2026-12-04, the jurisdiction): <c>no path outside</c>, led by <c>no forbidden string, </c> while the strings are checked,
+    /// then <c> · strings, databases off</c> naming what isn't, so a pass isn't read as covering them. Pinned.
+    /// </summary>
+    public static string CheckPoliceOkFor(bool strings, IReadOnlyList<PoliceJurisdiction> off)
+    {
+        ArgumentNullException.ThrowIfNull(off);
+        string ok = strings ? CheckPoliceOk : "no path outside";
+        return off.Count == 0 ? ok : ok + Separator + string.Join(", ", off.Select(JurisdictionWord)) + " off";
+    }
 
     /// <summary>The police are off. Pinned.</summary>
     public const string CheckPoliceOff = "off: nothing is checked";
@@ -567,15 +701,16 @@ public static partial class ShellText
 
     /// <summary>
     /// A check's line: <c>  – probes      skipped: Shell policy is off, so no shell command runs</c>, the label padded to <paramref name="labelCells"/>, the detail
-    /// dim when <paramref name="dimDetail"/> (a skip, a not found). With <paramref name="copyGlyphs"/> the markup's detail starts past the ⧉
-    /// column's blanks (<see cref="CopyLeadPad"/>, 2026-12-02), so it lines up with the doctor's paths; the plain text is unchanged. Pure; the
-    /// colors are taken now.
+    /// dim when <paramref name="dimDetail"/> (a skip, a not found). The detail starts in the ⧉ column (2026-12-04, the user's pick: "all flush";
+    /// past the ⧉ column's blanks with <paramref name="copyGlyphs"/> from 2026-12-02 until then), so <paramref name="copyGlyphs"/> changes nothing
+    /// here now; the plain text is the same either way. Pure; the colors are taken now.
     /// </summary>
     public static ShellReportLine CheckLine(ShellMark mark, string label, int labelCells, string detail, bool dimDetail = false, bool copyGlyphs = false)
     {
+        _ = copyGlyphs;
         string glyph = MarkGlyph(mark);
         string padded = TextCells.Cell(label, labelCells);
-        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  " + CopyLeadPad(copyGlyphs)
+        string markup = ReportMargin + Theme.StyleMarkup(MarkStyle(mark), glyph) + " " + Markup.Escape(padded) + "  "
             + (dimDetail ? Theme.StyleMarkup(Theme.DimText, detail) : Markup.Escape(detail));
         return new ShellReportLine(_ => markup, ReportMargin + glyph + " " + padded + "  " + detail, mark == ShellMark.Bad);
     }
@@ -590,16 +725,18 @@ public static partial class ShellText
 
     /// <summary>
     /// A fact's line: the label padded to <paramref name="labelCells"/> (blank under the first of a group), then the columns, each but the last
-    /// padded to its width; the last dim when <paramref name="dimLast"/>, the line a warning when <paramref name="warning"/>. With
-    /// <paramref name="copyGlyphs"/> the markup's first column starts past the ⧉ column's blanks (2026-12-02), as the copying rows' paths do. Pure.
+    /// padded to its width; the last dim when <paramref name="dimLast"/>, the line a warning when <paramref name="warning"/>. The first column
+    /// starts in the ⧉ column, where a copying row's ⧉ starts (2026-12-04, the user's pick: "all flush"; past the ⧉ column's blanks with
+    /// <paramref name="copyGlyphs"/> from 2026-12-02 until then), so <paramref name="copyGlyphs"/> changes nothing here now. Pure.
     /// </summary>
     public static ShellReportLine FactLine(string label, int labelCells, IReadOnlyList<string> columns, IReadOnlyList<int> widths, bool dimLast = false, bool warning = false,
         bool copyGlyphs = false)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(widths);
+        _ = copyGlyphs;
         var plain = new System.Text.StringBuilder(ReportMargin).Append(TextCells.Cell(label, labelCells));
-        var markup = new System.Text.StringBuilder(ReportMargin).Append(Markup.Escape(TextCells.Cell(label, labelCells))).Append(CopyLeadPad(copyGlyphs));
+        var markup = new System.Text.StringBuilder(ReportMargin).Append(Markup.Escape(TextCells.Cell(label, labelCells)));
         for (int i = 0; i < columns.Count; i++)
         {
             bool last = i == columns.Count - 1;
@@ -626,9 +763,10 @@ public static partial class ShellText
 
     /// <summary>
     /// A doctor row's path in its column, laid out per width (2026-12-01, the user's ask: the full path, copied with a click). With
-    /// <paramref name="copyGlyphs"/> the dim ⧉ and a blank come first when the row copies, two blanks when it doesn't (2026-12-02, the user's
-    /// ask: the ⧉ before the value, one column of them per block); then the path, cut in the middle only when the column can't hold it and
-    /// padded only when <paramref name="extra"/> follows after two blanks. Pure.
+    /// <paramref name="copyGlyphs"/> the dim ⧉ and a blank come first when the row copies (2026-12-02, the user's ask: the ⧉ before the value,
+    /// one column of them per block); a row that copies nothing starts its value where the ⧉ would be (2026-12-04, the user's pick: "all flush";
+    /// two blanks in its place until then). Then the path, cut in the middle only when the column can't hold it and padded only when
+    /// <paramref name="extra"/> follows after two blanks. Pure.
     /// </summary>
     public static Func<int, string> DoctorPathMarkup(string lead, string path, bool dimPath, bool copies, Func<int, int> pathCellsAt, bool copyGlyphs, string extra = "")
     {
@@ -641,7 +779,7 @@ public static partial class ShellText
                 shown = TextCells.Cell(shown, cells);
             }
 
-            string glyph = copyGlyphs && copies ? Theme.StyleMarkup(Theme.DimText, CopyLead) : CopyLeadPad(copyGlyphs);
+            string glyph = copyGlyphs && copies ? Theme.StyleMarkup(Theme.DimText, CopyLead) : "";
             return lead + glyph + (dimPath ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown)) + (extra.Length > 0 ? "  " + extra : "");
         };
     }
@@ -652,7 +790,10 @@ public static partial class ShellText
     /// <summary>The ⧉ column's cells before a doctor value (<see cref="CopyLead"/>), or none without the glyphs.</summary>
     public static int CopyLeadCells(bool copyGlyphs) => copyGlyphs ? TextCells.Width(CopyLead) : 0;
 
-    /// <summary>Blanks as wide as the ⧉ column, for a row that copies nothing (its value lines up with the paths), or none without the glyphs.</summary>
+    /// <summary>
+    /// Blanks as wide as the ⧉ column, for a note under a path (it starts under the path's text), or none without the glyphs. Since 2026-12-04
+    /// (the user's pick: "all flush") a value that copies nothing no longer takes them: it starts in the ⧉ column.
+    /// </summary>
     public static string CopyLeadPad(bool copyGlyphs) => new(' ', CopyLeadCells(copyGlyphs));
 
     /// <summary>
@@ -707,27 +848,30 @@ public static partial class ShellText
     }
 
     /// <summary>
-    /// A dim line at the facts' value column (the container folder's note), past the ⧉ column's blanks with
-    /// <paramref name="copyGlyphs"/> (2026-12-02; the plain text is unchanged). Pure.
+    /// A dim line at the facts' value column (the container folder's note, the doctor's <see cref="ContainerTryHint"/>), in the ⧉ column
+    /// (2026-12-04, the user's pick: "all flush"; past the ⧉ column's blanks with <paramref name="copyGlyphs"/> from 2026-12-02 until then). With
+    /// <paramref name="copyGlyphs"/> (the screen's pane) and <paramref name="action"/> a click runs the action (2026-12-04, the try hint); the plain
+    /// text is the same either way. Pure.
     /// </summary>
-    public static ShellReportLine DimFactLine(int labelCells, string text, bool copyGlyphs = false)
+    public static ShellReportLine DimFactLine(int labelCells, string text, bool copyGlyphs = false, string? action = null)
     {
         string indent = ReportMargin + new string(' ', labelCells);
-        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(Theme.DimText, text);
-        return new ShellReportLine(_ => markup, indent + text);
+        string markup = indent + Theme.StyleMarkup(Theme.DimText, text);
+        return new ShellReportLine(_ => markup, indent + text, Action: copyGlyphs ? action : null);
     }
 
     /// <summary>
     /// The purge line at the facts' value column (2026-12-03, the user's ask, in place of the dim hint): the 🗑️ (never dimmed: dimming a color
-    /// emoji does nothing), the label in the body color and the command in the one <c>/help</c> gives what you type. With
-    /// <paramref name="copyGlyphs"/> (the screen's pane) it lines up past the ⧉ column and a click runs <see cref="PurgeCommand"/>, which asks
-    /// first; the plain text (headless, the page) is <see cref="PurgeLineText"/> either way. Pure.
+    /// emoji does nothing), the label in the body color and the command dim (since 2026-12-04, the user's ask: the whole line is the button, so
+    /// the command is only a reminder; in <c>/help</c>'s command color until then). It starts in the ⧉ column (2026-12-04, the user's pick: "all
+    /// flush"). With <paramref name="copyGlyphs"/> (the screen's pane) a click runs <see cref="PurgeCommand"/>, which asks first; the plain text
+    /// (headless, the page) is <see cref="PurgeLineText"/> either way. Pure.
     /// </summary>
     public static ShellReportLine PurgeLine(int labelCells, bool copyGlyphs = false)
     {
         string indent = ReportMargin + new string(' ', labelCells);
-        string markup = indent + CopyLeadPad(copyGlyphs) + Markup.Escape(PurgeGlyph) + " " + Theme.StyleMarkup(Theme.Body, PurgeLabel)
-            + Theme.StyleMarkup(Theme.DimText, " (") + Theme.StyleMarkup(Theme.HelpForm, PurgeCommand) + Theme.StyleMarkup(Theme.DimText, ")");
+        string markup = indent + Markup.Escape(PurgeGlyph) + " " + Theme.StyleMarkup(Theme.Body, PurgeLabel)
+            + Theme.StyleMarkup(Theme.DimText, " (" + PurgeCommand + ")");
         return new ShellReportLine(_ => markup, indent + PurgeLineText, Action: copyGlyphs ? PurgeCommand : null);
     }
 

@@ -64,7 +64,9 @@ public sealed record ShellNetTarget(string Label, string? Host, int Port, string
 /// Seatbelt's line) and its size, the working folder's reason (<see cref="ShellContainment.FolderReason"/>' word) or why isolation can't be had
 /// here, the tools, and the probes or why they were skipped. Gathered by the screen and headless; <see cref="ShellDoctor.Build"/> is pure over it.
 /// Since 2026-12-03 (the user's asks) the file the inside write tried (<paramref name="InsideFile"/>) and the outside write's row
-/// (<paramref name="Outside"/>, null when it didn't run: isolation off, the probes skipped).
+/// (<paramref name="Outside"/>, null when it didn't run: isolation off, the probes skipped). Since 2026-12-04 (the user's ask) whether
+/// <i>Shell policy</i> lets commands run (<paramref name="CommandsRun"/>), which the no-container line's <see cref="ShellText.ContainerTryHint"/>
+/// follows.
 /// </summary>
 public sealed record ShellDoctorFacts(
     string Shell,
@@ -82,7 +84,8 @@ public sealed record ShellDoctorFacts(
     bool? InsideWrote = null,
     string? InsideNotRun = null,
     string? InsideFile = null,
-    ShellProbeLine? Outside = null);
+    ShellProbeLine? Outside = null,
+    bool CommandsRun = true);
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
@@ -159,11 +162,14 @@ public static class ShellDoctor
     }
 
     /// <summary>
-    /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the purge line while isolation is
-    /// off and a container is left (under the folder since 2026-12-03, <see cref="ShellText.PurgeLine"/>), the grants with their access and
-    /// state, and the other live copies holding it (2026-12-02, the user's call:
-    /// this copy went, it said nothing; another copy's line explains a grant that isn't yours and a refused purge); one line when there is no
-    /// container yet. On a
+    /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the other live copies holding it
+    /// (2026-12-02, the user's call: this copy went, it said nothing; another copy's line explains a grant that isn't yours and a refused purge;
+    /// right under the folder since 2026-12-04, the user's ask, after the grants until then), the purge line while isolation is off, a container
+    /// is left and no other copy holds it (under the folder since 2026-12-03, <see cref="ShellText.PurgeLine"/>; since 2026-12-04, the user's
+    /// pick: a purge another copy blocks isn't offered), then the grants with their access and state. With no container, one line: <c>none</c>
+    /// with isolation off, <see cref="ShellText.NoContainerYet"/> with it on, and under that <see cref="ShellText.ContainerTryHint"/> while
+    /// <paramref name="commandsRun"/> (2026-12-04, the user's asks: <i>Shell policy</i> isn't off), a click running
+    /// <see cref="ShellText.ContainerTryCommand"/> with <paramref name="copyGlyphs"/>. On a
     /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
     /// Since 2026-12-01 (plan purrfect-sleeping-plum item #5) the container, its folder and each grant copy their full value
     /// (<see cref="ShellReportLine.Copy"/>), and their markup lays the paths out per width, the dim ⧉ with each when
@@ -176,7 +182,7 @@ public static class ShellDoctor
     /// the block sizes its own.
     /// </summary>
     public static IReadOnlyList<ShellReportLine> StatusLines(ShellIsolationStatus? status, string? size, bool isolationOn, bool copyGlyphs = false, int labelCells = 0,
-        ShellDoctorColumns? columns = null)
+        ShellDoctorColumns? columns = null, bool commandsRun = true)
     {
         int cells = Math.Max(StatusCells, labelCells);
         var lines = new List<ShellReportLine>();
@@ -188,7 +194,13 @@ public static class ShellDoctor
 
         if (status.ContainerName is not { } name)
         {
-            lines.Add(ShellText.FactLine(ShellText.ContainerLabel, cells, [ShellText.NoContainerYet], [], dimLast: true, copyGlyphs: copyGlyphs));
+            lines.Add(ShellText.FactLine(ShellText.ContainerLabel, cells, [isolationOn ? ShellText.NoContainerYet : ShellText.NoContainer], [], dimLast: true,
+                copyGlyphs: copyGlyphs));
+            if (isolationOn && commandsRun)
+            {
+                lines.Add(ShellText.DimFactLine(cells, Bench.BenchText.TreeLast + ShellText.ContainerTryHint, copyGlyphs, ShellText.ContainerTryCommand));
+            }
+
             return lines;
         }
 
@@ -221,9 +233,17 @@ public static class ShellDoctor
             });
         }
 
+        // The other copies right under the folder (2026-12-04, the user's ask; after the grants until then), in the container's group: no blank.
+        var others = status.Holders.Where(holder => !holder.Self).ToList();
+        for (int i = 0; i < others.Count; i++)
+        {
+            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", cells, [ShellText.HolderPid(others[i].Pid)], [], copyGlyphs: copyGlyphs));
+        }
+
         // The purge line right under the container's rows while isolation is off (2026-12-03, the user's ask and the mockups they approved: the
-        // dim hint after the grants until then); a button in the screen's doctor.
-        if (!isolationOn)
+        // dim hint after the grants until then); a button in the screen's doctor. Not while another copy holds the container (2026-12-04, the
+        // user's pick): the purge refuses then (IsolationProfileInUse), so the offer only led to a refusal.
+        if (!isolationOn && others.Count == 0)
         {
             lines.Add(ShellText.PurgeLine(cells, copyGlyphs));
         }
@@ -252,17 +272,12 @@ public static class ShellDoctor
             }
         }
 
-        var others = status.Holders.Where(holder => !holder.Self).ToList();
-        for (int i = 0; i < others.Count; i++)
-        {
-            lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", cells, [ShellText.AnotherCopy(others[i].Pid)], [], copyGlyphs: copyGlyphs));
-        }
-
         return lines;
     }
 
     /// <summary>
-    /// The report for <paramref name="facts"/>: the status block, a blank line, the folder, the tools, the probes. Since 2026-12-01 (plan
+    /// The report for <paramref name="facts"/>: the isolation row, the status block (the container, its folder, the other copies holding it, the
+    /// purge line, a blank, the grants), a blank line, the folder, the tools, the probes. Since 2026-12-01 (plan
     /// purrfect-sleeping-plum item #5, the user's asks) the folder and each tool found show their full path in a column that follows the width,
     /// with a dim ⧉ when <paramref name="copyGlyphs"/> (the screen's pane; never headless or the page), and copy it
     /// (<see cref="ShellReportLine.Copy"/>); a row's note goes on its own line under it (<see cref="ShellText.DoctorNoteLine"/>), a fix's command
@@ -272,7 +287,8 @@ public static class ShellDoctor
     /// one after the grants. Since 2026-12-02 the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
     /// A tool's row copies its program's folder, not the program (later on 2026-12-02, the user's ask: the folder is what <i>Shell isolation read
     /// folders</i> takes, pasted); the row still shows the program's full path. Since 2026-12-04 (the user's ask) the body starts with an
-    /// <c>Isolation</c> row and, while it is on, a <c>Network</c> row; the heading holds the shell and the working folder alone.
+    /// <c>Isolation</c> row, its network joined to it while on (its own <c>Network</c> row earlier that day); the heading holds the shell and the
+    /// working folder alone.
     /// </summary>
     /// <remarks>
     /// Since 2026-12-03 (plan reactive-taco, the user's asks and picks): every checklist row ends with an access and a state in one column down the
@@ -295,6 +311,10 @@ public static class ShellDoctor
         var labels = new[] { ShellText.InsideLabel, ShellText.OutsideLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
+        // At least the status block's label column (2026-12-04: its glyph labels made it 15 cells, one past the checklist's with powershell): 4 is
+        // the mark, its blank and the two blanks after the label, so the path column below is the status block's value column, and every row's
+        // lead, note and ⧉ follow it.
+        labelCells = Math.Max(labelCells, StatusCells - 4);
         int pathColumn = TextCells.Width(ShellText.ReportMargin) + 2 + labelCells + 2;
         var rows = new List<DoctorRow>();
         ShellReportLine Note(string text, bool warning, string? action = null) => ShellText.DoctorNoteLine(pathColumn, text, warning, copyGlyphs, action);
@@ -389,17 +409,16 @@ public static class ShellDoctor
         int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
         int plainCells = PlainPathCells(values);
 
-        // Isolation and its network first (2026-12-04, the user's ask: a long working folder pushed them out of the heading's right edge), as
-        // fact rows at the status block's label column; the network only while isolation is on, as the heading had it.
+        // Isolation first (2026-12-04, the user's ask: a long working folder pushed it out of the heading's right edge), a fact row at the status
+        // block's label column; its network joined to it while on (later that day, the user's ask; a Network row of its own until then).
         int factCells = Math.Max(StatusCells, pathColumn - TextCells.Width(ShellText.ReportMargin));
-        var lines = new List<ShellReportLine> { ShellText.FactLine(ShellText.IsolationLabel, factCells, [ShellText.DoctorIsolation(facts.IsolationOn)], [], copyGlyphs: copyGlyphs) };
-        if (facts.IsolationOn)
+        var lines = new List<ShellReportLine>
         {
-            lines.Add(ShellText.FactLine(ShellText.NetworkLabel, factCells, [IsolationNetworks.Name(facts.Network)], [], copyGlyphs: copyGlyphs));
-        }
+            ShellText.FactLine(ShellText.IsolationLabel, factCells, [ShellText.DoctorIsolation(facts.IsolationOn, facts.Network)], [], copyGlyphs: copyGlyphs),
+        };
 
         lines.AddRange(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
-            new ShellDoctorColumns(CellsAt, accessCells, plainCells)));
+            new ShellDoctorColumns(CellsAt, accessCells, plainCells), facts.CommandsRun));
         lines.Add(ShellReportLine.Blank);
 
         // The checklist's entries run together (2026-12-04, the user's ask; a blank between each from 2026-12-02 until then): the status

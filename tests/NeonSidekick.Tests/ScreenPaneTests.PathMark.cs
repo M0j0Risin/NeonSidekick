@@ -118,6 +118,32 @@ public partial class ScreenPaneTests
     }
 
     /// <summary>
+    /// The doctor's try hint (2026-12-04): after the └ the first drawn element opens, a word as well as a <c>+</c>, so <c>└ try: /cmd echo hi</c>
+    /// answers from the <c>t</c> to the last <c>i</c>, never on the └ or the indent; the same words without a └ open nothing.
+    /// </summary>
+    [Fact]
+    public void ARowAction_AfterTheTree_AnswersFromItsFirstWord()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Show();
+        pane.Write(new Markup("a\n"));
+        pane.Write(new WidthMarkup(_ => "    └ try: /cmd echo hi"));
+        pane.MarkLastLineRowAction("/shell doctor --try");
+        pane.Write(new WidthMarkup(_ => "    try: /cmd echo hi"));
+        pane.MarkLastLineRowAction("/shell doctor --try");
+
+        int row = Enumerable.Range(60, 40).First(y => Enumerable.Range(0, 40).Any(x => pane.TryHitRowAction(x, y, out _)));
+        var hits = Enumerable.Range(0, 40).Where(x => pane.TryHitRowAction(x, row, out _)).ToList();
+        Assert.Equal(Enumerable.Range(6, "try: /cmd echo hi".Length), hits);
+        Assert.True(pane.TryHitRowAction(6, row, out string line));
+        Assert.Equal("/shell doctor --try", line);
+        Assert.False(pane.TryHitRowAction(4, row, out _));   // the └
+        Assert.False(pane.TryHitRowAction(1, row, out _));   // the indent
+        Assert.DoesNotContain(Enumerable.Range(0, 40), x => pane.TryHitRowAction(x, row + 1, out _));   // no └, no glyph: nothing opens
+    }
+
+    /// <summary>
     /// The doctor's 🗑️ line (2026-12-03, the user's ask): a row with no └ answers from the glyph, its first drawn character, to its last; the
     /// indent and the blanks past it don't; a glyph that isn't the row's first drawn character opens nothing.
     /// </summary>

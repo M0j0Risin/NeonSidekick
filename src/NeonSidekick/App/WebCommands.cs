@@ -189,6 +189,7 @@ public static class WebCommands
             // pane at the PC; purge and the setting forms never run from the page, so a phone never loosens the shell's guards.
             SlashCommand.Shell => Shell.ShellCommand.Parse(args) switch
             {
+                { Verb: Shell.ShellVerb.Doctor, Try: true } => Refused(WebUiText.ShellTryPcOnly),   // 2026-12-04: it runs /cmd first, never the page's
                 { Reads: true } or { Verb: Shell.ShellVerb.Usage } => WebCommandVerdict.Run,
                 { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.ReadFoldersLand } =>
                     Pane(text.Length == 0 ? word : word + " " + FirstWord(text), Shell.ShellText.WebWorks),

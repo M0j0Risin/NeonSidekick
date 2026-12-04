@@ -73,6 +73,45 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Null(ShellContainment.From(Settings(watch: true), null, Files(_base), Host(windows: false)).Watch);
     }
 
+    /// <summary>
+    /// The watch's snapshot holds only what's in the police's jurisdiction (2026-12-04, the user's ask): Strings off empties the list, Databases
+    /// off nulls both database guards, Admin off the admin guard; the trusted files stay.
+    /// </summary>
+    [Fact]
+    public void TheWatch_HoldsOnlyThePolicesJurisdiction()
+    {
+        var files = Files(_base);
+        files.Databases = () => DatabaseGuard.ByExtension;
+        files.ServerDatabases = () => new ServerDatabaseGuard([new("PostgreSQL", "postgres_query", "postgres_execute", ServerDatabasePolice.PostgresWords, ["pg01"])]);
+        files.AdminFamilies = () => new AdminGuard(true, true, true);
+
+        var all = ShellContainment.From(Settings(watch: true), null, files, Host(windows: true)).Watch!;
+        Assert.Equal(["canary"], all.Forbidden);
+        Assert.NotNull(all.Databases);
+        Assert.NotNull(all.Servers);
+        Assert.NotNull(all.Admin);
+
+        var strings = Settings(watch: true);
+        strings.ShellPoliceStrings = false;
+        var noStrings = ShellContainment.From(strings, null, files, Host(windows: true)).Watch!;
+        Assert.Empty(noStrings.Forbidden);
+        Assert.NotNull(noStrings.Databases);
+
+        var databases = Settings(watch: true);
+        databases.ShellPoliceDatabases = false;
+        var noDatabases = ShellContainment.From(databases, null, files, Host(windows: true)).Watch!;
+        Assert.Null(noDatabases.Databases);
+        Assert.Null(noDatabases.Servers);
+        Assert.NotNull(noDatabases.Admin);
+        Assert.Equal(["canary"], noDatabases.Forbidden);
+
+        var admin = Settings(watch: true);
+        admin.ShellPoliceAdmin = false;
+        var noAdmin = ShellContainment.From(admin, null, files, Host(windows: true)).Watch!;
+        Assert.Null(noAdmin.Admin);
+        Assert.NotNull(noAdmin.Databases);
+    }
+
     [Fact]
     public void IsolationOn_InTheProfilesFiles_IsAnAppContainer_WithTheUiLimitsAsked()
     {

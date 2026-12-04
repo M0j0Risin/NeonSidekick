@@ -1023,6 +1023,17 @@ public class SystemPromptSummaryTests : IDisposable
         Assert.DoesNotContain("under it", SystemPromptSummary.PromptSections(Facts(shellTools: 1, shellPolice: false))[1].Body);
         Assert.Equal(Assistant.DefaultRules(false, true, git: true, shell: true, police: false), SystemPromptSummary.PromptSections(Facts(gitTools: 11, shellTools: 1, shellPolice: false))[1].Body);
         Assert.Equal(Assistant.SystemPrompt(false, [], skills: [], shell: true, police: false), SystemPromptSummary.SystemPrompt(Facts(shellTools: 1, shellPolice: false)));
+
+        // The database rules' shell clause follows the Databases check (2026-12-04): dropped with it off or the police off, kept with no shell.
+        var sqlite = Facts(shellTools: 1) with { SqliteEnabled = true, SqliteTools = 2 };
+        Assert.True(sqlite.DatabasesPoliced);
+        Assert.Contains(Assistant.SqliteRule, SystemPromptSummary.SystemPrompt(sqlite));
+        Assert.False((sqlite with { ShellPoliceDatabases = false }).DatabasesPoliced);
+        Assert.Contains(Assistant.SqliteRuleUnpoliced, SystemPromptSummary.SystemPrompt(sqlite with { ShellPoliceDatabases = false }));
+        Assert.DoesNotContain(Assistant.SqliteRule, SystemPromptSummary.SystemPrompt(sqlite with { ShellPoliceDatabases = false }));
+        Assert.False((sqlite with { ShellPolice = false }).DatabasesPoliced);
+        Assert.True((sqlite with { ShellTools = 0, ShellPoliceDatabases = false }).DatabasesPoliced);
+        Assert.Contains(Assistant.SqliteRule, SystemPromptSummary.SystemPrompt(sqlite with { ShellTools = 0, ShellPoliceDatabases = false }));
         Assert.True(Facts(shellPolice: false).Police);   // the police rides the shell rule alone: no shell tool, the default holds
         Assert.False(Facts(shellTools: 1, shellPolice: false).Police);
         // Shell prefer native tools (2026-09-26): its sentence after the shell rule, as the turn sends it; nothing without a shell tool.

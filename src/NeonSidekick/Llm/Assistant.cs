@@ -261,20 +261,39 @@ public sealed class Assistant
         NeonSidekick.Llm.Tools.VaultDeleteTool.ToolName + " moves a note or attachment into the vault's .trash, where Obsidian can restore it; use it only when the user asks for a deletion.";
 
     /// <summary>
+    /// The database rules' last sentence after "Reach X" (2026-12-04, the police's jurisdiction): the server families' while the shell police's
+    /// Databases check is in force (the client or script refused), and without it (the tools still the way in). Pinned.
+    /// </summary>
+    public const string ClientReachPoliced = " only through these tools — never a client or a script in the shell, which are refused.";
+    public const string ClientReachUnpoliced = " only through these tools.";
+
+    /// <summary>
+    /// SQLite's and DuckDB's (2026-12-04): without the Databases check the file tools are still refused, by the write guard, which isn't the
+    /// police. Pinned.
+    /// </summary>
+    public const string FileReachPoliced = " only through these tools — never the shell, a script or the file tools, which are refused.";
+    public const string FileReachUnpoliced = " only through these tools — never the file tools, which are refused.";
+
+    /// <summary>
     /// The sentence the default rules gain while the SQL tools are offered (the setting <c>SQL tools</c> on and a
     /// connection in <c>sql.json</c>, 2026-09-23): appended after the vault sentences by <see cref="DefaultRules"/>.
     /// It says the dialect is T-SQL, that the tools only read, the order a question is worked in (find the table or the
     /// column, describe it, follow the keys, then one bounded SELECT; the indexes for a performance question — both
     /// named later that day) and that values go in as parameters. Pinned.
     /// </summary>
-    public const string SqlRule =
+    public const string SqlRule = SqlRuleBody + "Reach SQL Server" + ClientReachPoliced;
+
+    /// <summary><see cref="SqlRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string SqlRuleUnpoliced = SqlRuleBody + "Reach SQL Server" + ClientReachUnpoliced;
+
+    /// <summary><see cref="SqlRule"/>'s text before its reach sentence.</summary>
+    private const string SqlRuleBody =
         "The SQL tools read SQL Server (T-SQL: TOP, not LIMIT) on the user's named connections and never change data: " +
         NeonSidekick.Llm.Tools.SqlConnectionsTool.ToolName + " lists the connections, each one held to its own database (another database needs its own connection, which the user adds); " +
         NeonSidekick.Llm.Tools.SqlTablesTool.ToolName + " finds a table and " + NeonSidekick.Llm.Tools.SqlColumnsTool.ToolName + " a column, " +
         NeonSidekick.Llm.Tools.SqlDescribeTool.ToolName + " shows a table's columns, keys and constraints, " + NeonSidekick.Llm.Tools.SqlRelationshipsTool.ToolName + " the joins and " +
         NeonSidekick.Llm.Tools.SqlIndexesTool.ToolName + " the indexes with their use — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.SqlQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and TOP, values bound as @name through params. " +
-        "Reach SQL Server only through these tools — never a client or a script in the shell, which are refused.";
+        NeonSidekick.Llm.Tools.SqlQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and TOP, values bound as @name through params. ";
 
     /// <summary>
     /// The sentence the default rules gain while the Oracle tools are offered (the setting <c>Oracle tools</c> on and a
@@ -282,40 +301,55 @@ public sealed class Assistant
     /// twin — the dialect (FETCH FIRST, not TOP or LIMIT; <c>:name</c> binds; no trailing semicolon), that the tools only read,
     /// the order a question is worked in, and that unquoted names are upper case. Pinned.
     /// </summary>
-    public const string OracleRule =
+    public const string OracleRule = OracleRuleBody + "Reach Oracle" + ClientReachPoliced;
+
+    /// <summary><see cref="OracleRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string OracleRuleUnpoliced = OracleRuleBody + "Reach Oracle" + ClientReachUnpoliced;
+
+    /// <summary><see cref="OracleRule"/>'s text before its reach sentence.</summary>
+    private const string OracleRuleBody =
         "The Oracle tools read Oracle databases (Oracle SQL: FETCH FIRST n ROWS ONLY, not TOP or LIMIT; no trailing semicolon; unquoted names are upper case) on the user's named connections and never change data: " +
         NeonSidekick.Llm.Tools.OracleConnectionsTool.ToolName + " lists the connections, each one held to its own schema or the schemas the user listed (the first is current; name another's tables OE.ORDERS; another schema needs the user to add it); " +
         NeonSidekick.Llm.Tools.OracleTablesTool.ToolName + " finds a table and " + NeonSidekick.Llm.Tools.OracleColumnsTool.ToolName + " a column, " +
         NeonSidekick.Llm.Tools.OracleDescribeTool.ToolName + " shows a table's columns, keys and constraints, " + NeonSidekick.Llm.Tools.OracleRelationshipsTool.ToolName + " the joins and " +
         NeonSidekick.Llm.Tools.OracleIndexesTool.ToolName + " the indexes — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.OracleQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and FETCH FIRST, values bound as :name through params. " +
-        "Reach Oracle only through these tools — never a client or a script in the shell, which are refused.";
+        NeonSidekick.Llm.Tools.OracleQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and FETCH FIRST, values bound as :name through params. ";
 
     /// <summary>
     /// The sentence the default rules gain while the MySQL tools are offered (the setting <c>MySQL tools</c> on and a connection in
     /// <c>mysql.json</c>, 2026-09-30): appended after <see cref="OracleRule"/> by <see cref="DefaultRules"/>, its twin — the dialect
     /// (LIMIT, backticks, <c>@name</c> binds), that the tools only read, and the order a question is worked in. Pinned.
     /// </summary>
-    public const string MySqlRule =
+    public const string MySqlRule = MySqlRuleBody + "Reach MySQL" + ClientReachPoliced;
+
+    /// <summary><see cref="MySqlRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string MySqlRuleUnpoliced = MySqlRuleBody + "Reach MySQL" + ClientReachUnpoliced;
+
+    /// <summary><see cref="MySqlRule"/>'s text before its reach sentence.</summary>
+    private const string MySqlRuleBody =
         "The MySQL tools read MySQL and MariaDB databases (MySQL SQL: LIMIT n, not TOP; `backticks` for names) on the user's named connections and never change data: " +
         NeonSidekick.Llm.Tools.MySqlConnectionsTool.ToolName + " lists the connections, each one held to its own database (another database needs its own connection, which the user adds); " +
         NeonSidekick.Llm.Tools.MySqlTablesTool.ToolName + " finds a table and " + NeonSidekick.Llm.Tools.MySqlColumnsTool.ToolName + " a column, " +
         NeonSidekick.Llm.Tools.MySqlDescribeTool.ToolName + " shows a table's columns, keys and constraints, " + NeonSidekick.Llm.Tools.MySqlRelationshipsTool.ToolName + " the joins and " +
         NeonSidekick.Llm.Tools.MySqlIndexesTool.ToolName + " the indexes — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.MySqlQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. " +
-        "Reach MySQL only through these tools — never a client or a script in the shell, which are refused.";
+        NeonSidekick.Llm.Tools.MySqlQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. ";
 
     /// <summary>
     /// The sentence the default rules gain while the SQLite tools are offered (the setting <c>SQLite tools</c> on and a database named
     /// in <c>sqlite.json</c> or the sandbox's files allowed, 2026-10-04): appended after <see cref="MySqlRule"/> by
     /// <see cref="DefaultRules"/>, its twin — the dialect, that the tools only read, and the order a question is worked in. Pinned.
     /// </summary>
-    public const string SqliteRule =
+    public const string SqliteRule = SqliteRuleBody + "Reach SQLite" + FileReachPoliced;
+
+    /// <summary><see cref="SqliteRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string SqliteRuleUnpoliced = SqliteRuleBody + "Reach SQLite" + FileReachUnpoliced;
+
+    /// <summary><see cref="SqliteRule"/>'s text before its reach sentence.</summary>
+    private const string SqliteRuleBody =
         "The SQLite tools read SQLite database files (SQLite SQL: LIMIT n; \"double quotes\" for names) — the user's named databases, or a file in the working directory by its path — and never change data: " +
         NeonSidekick.Llm.Tools.SqliteDatabasesTool.ToolName + " lists the databases and " + NeonSidekick.Llm.Tools.SqliteTablesTool.ToolName + " a file's tables; " +
         NeonSidekick.Llm.Tools.SqliteDescribeTool.ToolName + " shows a table's columns, keys and indexes — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.SqliteQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. " +
-        "Reach SQLite only through these tools — never the shell, a script or the file tools, which are refused.";
+        NeonSidekick.Llm.Tools.SqliteQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. ";
 
     /// <summary>
     /// The sentence after <see cref="SqliteRule"/> while <c>sqlite_execute</c> is offered (2026-10-05, <c>SQLite mode</c>
@@ -333,13 +367,18 @@ public sealed class Assistant
     /// <see cref="DefaultRules"/>, its twin, adding the data files: named by their path in the working directory, <c>database</c> left out
     /// to query files alone, and the built-in readers. Pinned.
     /// </summary>
-    public const string DuckDbRule =
+    public const string DuckDbRule = DuckDbRuleBody + "Reach DuckDB" + FileReachPoliced;
+
+    /// <summary><see cref="DuckDbRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string DuckDbRuleUnpoliced = DuckDbRuleBody + "Reach DuckDB" + FileReachUnpoliced;
+
+    /// <summary><see cref="DuckDbRule"/>'s text before its reach sentence.</summary>
+    private const string DuckDbRuleBody =
         "The DuckDB tools read DuckDB database files (DuckDB SQL, close to PostgreSQL: LIMIT n; \"double quotes\" for names) — the user's named databases, or a file in the working directory by its path — " +
         "and the working directory's CSV, Parquet and JSON files by their paths (FROM 'data/orders.csv', or read_csv, read_parquet and read_json with a quoted path or a list of them; leave database out to query files alone), and never change data: " +
         NeonSidekick.Llm.Tools.DuckDbDatabasesTool.ToolName + " lists the databases and " + NeonSidekick.Llm.Tools.DuckDbTablesTool.ToolName + " a file's tables; " +
         NeonSidekick.Llm.Tools.DuckDbDescribeTool.ToolName + " shows a table's columns, keys and indexes — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.DuckDbQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as $name through params. " +
-        "Reach DuckDB only through these tools — never the shell, a script or the file tools, which are refused.";
+        NeonSidekick.Llm.Tools.DuckDbQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as $name through params. ";
 
     /// <summary>
     /// The sentence after <see cref="DuckDbRule"/> while <c>duckdb_execute</c> is offered (2026-10-25, <c>DuckDB mode</c> <c>read-write</c>),
@@ -391,14 +430,19 @@ public sealed class Assistant
     /// The sentence the default rules gain while the PostgreSQL tools are offered (the setting <c>PostgreSQL tools</c> on and a connection in
     /// <c>postgres.json</c>, 2026-10-04): appended after <see cref="SqliteRule"/> by <see cref="DefaultRules"/>, <see cref="MySqlRule"/>'s twin. Pinned.
     /// </summary>
-    public const string PostgresRule =
+    public const string PostgresRule = PostgresRuleBody + "Reach PostgreSQL" + ClientReachPoliced;
+
+    /// <summary><see cref="PostgresRule"/> while the shell police's Databases check isn't in force (2026-12-04, the user's pick: no shell clause). Pinned.</summary>
+    public const string PostgresRuleUnpoliced = PostgresRuleBody + "Reach PostgreSQL" + ClientReachUnpoliced;
+
+    /// <summary><see cref="PostgresRule"/>'s text before its reach sentence.</summary>
+    private const string PostgresRuleBody =
         "The PostgreSQL tools read PostgreSQL databases (PostgreSQL SQL: LIMIT n; \"double quotes\" for mixed-case names; schema.table) on the user's named connections and never change data: " +
         NeonSidekick.Llm.Tools.PostgresConnectionsTool.ToolName + " lists the connections, each one held to its own database (and to the schemas the user listed, when there are any; another needs the user to add it), and " +
         NeonSidekick.Llm.Tools.PostgresSchemasTool.ToolName + " a database's schemas; " + NeonSidekick.Llm.Tools.PostgresTablesTool.ToolName + " finds a table and " +
         NeonSidekick.Llm.Tools.PostgresColumnsTool.ToolName + " a column, " + NeonSidekick.Llm.Tools.PostgresDescribeTool.ToolName + " shows a table's columns, keys and constraints, " +
         NeonSidekick.Llm.Tools.PostgresRelationshipsTool.ToolName + " the joins and " + NeonSidekick.Llm.Tools.PostgresIndexesTool.ToolName + " the indexes — look before you query, never guess a column; " +
-        NeonSidekick.Llm.Tools.PostgresQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. " +
-        "Reach PostgreSQL only through these tools — never a client or a script in the shell, which are refused.";
+        NeonSidekick.Llm.Tools.PostgresQueryTool.ToolName + " runs one SELECT per call, kept small with WHERE and LIMIT, values bound as @name through params. ";
 
     /// <summary>
     /// The sentence the default rules gain while the UNC tools are offered (the setting <c>UNC tools</c> on and a share in
@@ -823,9 +867,9 @@ public sealed class Assistant
     /// (the setting <c>Shell prefer native tools</c>, 2026-09-26) when it names a group. <see cref="ObsidianDeleteRule"/> follows <see cref="ObsidianRule"/>
     /// with <paramref name="obsidianDelete"/> (<c>vault_delete</c> offered, later on 2026-09-22); <see cref="SqlRule"/> after them with <paramref name="sql"/> (2026-09-23), <see cref="OracleRule"/> after it with <paramref name="oracle"/> (2026-09-30), <see cref="MySqlRule"/> after that with <paramref name="mysql"/> (the same day), <see cref="HomeAssistantRule"/> after it with <paramref name="homeAssistant"/> (2026-09-28), <see cref="DockerRule"/> after it with <paramref name="docker"/> and <see cref="DockerWriteRule"/> with <paramref name="dockerWrite"/> (2026-10-02), <see cref="NeonAdvisorRule"/> after that with <paramref name="advisors"/> (2026-10-10; the Claude Code advisor tool's sentence stood there from 2026-09-27 until it was retired the same day). With <paramref name="markdown"/> false it is <see cref="OperatingRules"/> and its variants byte for byte.
     /// </summary>
-    public static string DefaultRules(bool markdown, bool tools, bool files = true, bool web = false, AskLimits? ask = null, bool sessions = false, bool download = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false) =>
+    public static string DefaultRules(bool markdown, bool tools, bool files = true, bool web = false, AskLimits? ask = null, bool sessions = false, bool download = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, bool databasesPoliced = true) =>
         tools
-            ? TextRule(markdown) + " " + ToolUseRule + " " + QuoteMarksRule + (clock ? " " + ClockRule : "") + (timers ? " " + TimerRule : "") + (files ? " " + (delete ? FileRule : FileRuleWithoutDelete) : "") + (images ? " " + ImageRule : "") + (shopping ? " " + ShoppingRule : "") + (help ? " " + HelpRule : "") + (web ? " " + WebRule : "") + (web && files && download ? " " + DownloadRule : "") + (git ? " " + GitRule : "") + (shell ? " " + ShellRuleFor(police) + NativeTail(native, files, git, web, sql, oracle, mysql, unc, sqlite, postgres, duckDb) : "") + (obsidian ? " " + ObsidianRule + (obsidianDelete ? " " + ObsidianDeleteRule : "") : "") + (sql ? " " + SqlRule + WriteTail(serverWrites, ServerWrites.Sql, SqlWriteRule) : "") + (oracle ? " " + OracleRule + WriteTail(serverWrites, ServerWrites.Oracle, OracleWriteRule) : "") + (mysql ? " " + MySqlRule + WriteTail(serverWrites, ServerWrites.MySql, MySqlWriteRule) : "") + (sqlite ? " " + SqliteRule + (sqliteWrite ? " " + SqliteWriteRule : "") : "") + (duckDb ? " " + DuckDbRule + (duckDbWrite ? " " + DuckDbWriteRule : "") : "") + (postgres ? " " + PostgresRule + WriteTail(serverWrites, ServerWrites.Postgres, PostgresWriteRule) : "") + (unc ? " " + UncRule + (uncFetch ? " " + UncFetchRule : "") + (uncWrite ? " " + UncWriteRule : "") : "") + (homeAssistant ? " " + HomeAssistantRule : "") + (docker ? " " + DockerRule + (dockerWrite ? " " + DockerWriteRule : "") : "") + (eventLog ? " " + EventLogRuleHere : "") + AdminTail(admin, eventLog) + (advisors ? " " + NeonAdvisorRule : "") + (ask is { } limits ? " " + AskRule(limits) : "") + (sessions ? " " + SessionRule : "") + (mcp ? " " + McpRule : "")
+            ? TextRule(markdown) + " " + ToolUseRule + " " + QuoteMarksRule + (clock ? " " + ClockRule : "") + (timers ? " " + TimerRule : "") + (files ? " " + (delete ? FileRule : FileRuleWithoutDelete) : "") + (images ? " " + ImageRule : "") + (shopping ? " " + ShoppingRule : "") + (help ? " " + HelpRule : "") + (web ? " " + WebRule : "") + (web && files && download ? " " + DownloadRule : "") + (git ? " " + GitRule : "") + (shell ? " " + ShellRuleFor(police) + NativeTail(native, files, git, web, sql, oracle, mysql, unc, sqlite, postgres, duckDb) : "") + (obsidian ? " " + ObsidianRule + (obsidianDelete ? " " + ObsidianDeleteRule : "") : "") + (sql ? " " + (databasesPoliced ? SqlRule : SqlRuleUnpoliced) + WriteTail(serverWrites, ServerWrites.Sql, SqlWriteRule) : "") + (oracle ? " " + (databasesPoliced ? OracleRule : OracleRuleUnpoliced) + WriteTail(serverWrites, ServerWrites.Oracle, OracleWriteRule) : "") + (mysql ? " " + (databasesPoliced ? MySqlRule : MySqlRuleUnpoliced) + WriteTail(serverWrites, ServerWrites.MySql, MySqlWriteRule) : "") + (sqlite ? " " + (databasesPoliced ? SqliteRule : SqliteRuleUnpoliced) + (sqliteWrite ? " " + SqliteWriteRule : "") : "") + (duckDb ? " " + (databasesPoliced ? DuckDbRule : DuckDbRuleUnpoliced) + (duckDbWrite ? " " + DuckDbWriteRule : "") : "") + (postgres ? " " + (databasesPoliced ? PostgresRule : PostgresRuleUnpoliced) + WriteTail(serverWrites, ServerWrites.Postgres, PostgresWriteRule) : "") + (unc ? " " + UncRule + (uncFetch ? " " + UncFetchRule : "") + (uncWrite ? " " + UncWriteRule : "") : "") + (homeAssistant ? " " + HomeAssistantRule : "") + (docker ? " " + DockerRule + (dockerWrite ? " " + DockerWriteRule : "") : "") + (eventLog ? " " + EventLogRuleHere : "") + AdminTail(admin, eventLog) + (advisors ? " " + NeonAdvisorRule : "") + (ask is { } limits ? " " + AskRule(limits) : "") + (sessions ? " " + SessionRule : "") + (mcp ? " " + McpRule : "")
             : TextRule(markdown);
 
     /// <summary>A family's write sentence after a space while <paramref name="writes"/> holds <paramref name="family"/> (2026-10-05), else nothing.</summary>
@@ -875,11 +919,11 @@ public sealed class Assistant
     /// the memory directive loses its save sentences (<see cref="MemoryPrompt.ReadOnlyDirective"/>). With <paramref name="globalSkills"/>
     /// false (2026-10-13, the profile's <c>Global skills</c> off) the skills block names no global scope (<see cref="Skills.SkillsPrompt.EditorSentenceProfileOnly"/>).
     /// </summary>
-    public static string SystemPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skills.Skill>? skills = null, bool markdown = false, bool sessions = false, bool download = true, bool recall = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, string? plan = null, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool save = true, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool globalSkills = true, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, IReadOnlyList<Mcp.McpServerNote>? mcpNotes = null, bool memoryHere = false, bool skillEditor = true)
+    public static string SystemPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skills.Skill>? skills = null, bool markdown = false, bool sessions = false, bool download = true, bool recall = true, bool delete = true, bool mcp = false, bool timers = true, bool git = false, bool shell = false, bool police = true, bool obsidian = false, bool obsidianDelete = false, bool sql = false, bool native = false, string? plan = null, bool homeAssistant = false, bool oracle = false, bool mysql = false, bool unc = false, bool uncFetch = false, bool uncWrite = false, bool docker = false, bool dockerWrite = false, bool help = false, bool sqlite = false, bool postgres = false, bool save = true, bool sqliteWrite = false, ServerWrites serverWrites = ServerWrites.None, bool images = false, bool advisors = false, bool shopping = false, bool globalSkills = true, bool eventLog = false, AdminRules admin = AdminRules.None, bool clock = true, bool duckDb = false, bool duckDbWrite = false, IReadOnlyList<Mcp.McpServerNote>? mcpNotes = null, bool memoryHere = false, bool skillEditor = true, bool databasesPoliced = true)
     {
         bool customPersona = !string.IsNullOrWhiteSpace(persona);
         bool customRules = !string.IsNullOrWhiteSpace(operatingRules);
-        string defaultRules = DefaultRules(markdown, tools, files, web, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, homeAssistant, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, serverWrites, images, advisors, shopping, eventLog, admin, clock: clock, duckDb: duckDb, duckDbWrite: duckDbWrite);
+        string defaultRules = DefaultRules(markdown, tools, files, web, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, homeAssistant, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, serverWrites, images, advisors, shopping, eventLog, admin, clock: clock, duckDb: duckDb, duckDbWrite: duckDbWrite, databasesPoliced: databasesPoliced);
         var sb = new StringBuilder((customPersona ? persona!.Trim() : DefaultPersona) + "\n\n" + (customRules ? operatingRules!.Trim() : defaultRules));
         if (project is not null)
         {

@@ -54,6 +54,9 @@ internal sealed record TurnToolInputs
     public IReadOnlyList<AIFunction>? Shell { get; init; }
     public bool ShellEnabled { get; init; }
     public bool ShellPolice { get; init; } = true;
+
+    /// <summary>Whether the police's Databases check is switched on (2026-12-04): with <see cref="ShellPolice"/>, the database rules keep their shell clause.</summary>
+    public bool ShellPoliceDatabases { get; init; } = true;
     public bool ShellNative { get; init; }
     public IReadOnlyList<AIFunction>? Obsidian { get; init; }
     public bool ObsidianEnabled { get; init; }
@@ -438,6 +441,8 @@ internal sealed partial class ChatScreen
         tools = advisors ? [.. tools, .. neonAdvisorTools!] : tools;
         // The shell rule's head says the shell stays under the working directory only while the setting Shell police is on (2026-09-22); off, it says a command starts there and no more.
         bool police = !shell || inputs.ShellPolice;
+        // The database rules' shell clause only while the police's Databases check is in force (2026-12-04, the user's pick); kept with no shell.
+        bool databasesPoliced = !shell || (inputs.ShellPolice && inputs.ShellPoliceDatabases);
         tools = (web, memoryEnabled) switch
         {
             (true, true) => [.. tools, .. webTools!, .. memoryTools],
@@ -468,7 +473,7 @@ internal sealed partial class ChatScreen
         tools = ask is not null ? [.. tools, .. askTools!] : tools;
         // … and the rules say so after the shell sentence, naming the groups offered.
         bool native = shell && inputs.ShellNative;
-        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite);
+        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite, DatabasesPoliced: databasesPoliced);
         return new TurnToolSet(
             tools,
             offered,

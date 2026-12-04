@@ -449,6 +449,9 @@ public sealed class WebCommandsTests
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy yolo", On).Reason);
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy off", On).Reason);
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell police"), WebCommands.Check("/shell police off", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell police"), WebCommands.Check("/shell police databases off", On).Reason);   // the jurisdiction (2026-12-04)
+        var tried = WebCommands.Check("/shell doctor --try", On);   // it runs /cmd first (2026-12-04)
+        Assert.Equal((WebCommandKind.Refused, WebUiText.ShellTryPcOnly), (tried.Kind, tried.Reason));
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation on", On).Reason);
         var purge = WebCommands.Check("/shell isolation purge", On);
         Assert.Equal((WebCommandKind.Refused, WebUiText.ShellGuardsPcOnly("/shell isolation")), (purge.Kind, purge.Reason));

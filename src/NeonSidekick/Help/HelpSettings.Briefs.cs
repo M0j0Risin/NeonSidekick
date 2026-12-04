@@ -251,7 +251,8 @@ public static partial class HelpSettings
         SettingsField.ShellCommandPolicy => "Shell commands for the model: off offers no shell tools; ask needs your approval for commands not on the allowed list; yolo runs commands unasked, though the shell police still checks.",
         SettingsField.ShellCommandAllowed => "Command prefixes that run without asking (git status, dotnet build…). The top row adds one; Enter on one removes it; c clears all.",
         SettingsField.ShellPolice => "patrol refuses shell commands that reach outside the working directory or into .git or the app's home; detective also watches the programs a command starts (Windows). off asks first.",
-        SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while Shell police is on. A tripwire: for a real sandbox, see Shell isolation.",
+        SettingsField.ShellPoliceJurisdiction => "What the shell police checks: paths and trusted files always; forbidden strings, databases and admin each on or off.",
+        SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Shell isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
         SettingsField.ShellIsolationNetwork => "What an isolated command may reach: none, internet, lan or both. Loopback and Docker stay closed; lan and both also accept local connections.",
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
@@ -426,7 +427,7 @@ public static partial class HelpSettings
         SettingsField.OracleQueryTimeoutSeconds => "The longest one Oracle statement may run on the server (1–600 s).",
 
         // /tools › Databases › SQLite
-        SettingsField.SqliteTools => "Gives the model SQLite tools over sqlite.json's databases; they only read unless SQLite mode is read-write. While on, file tools never change a SQLite file and Shell police blocks commands to it.",
+        SettingsField.SqliteTools => "Gives SQLite tools over sqlite.json's databases; they only read unless SQLite mode is read-write. While on, file tools never change a SQLite file and the police's Databases check blocks it.",
         SettingsField.SqliteMode => "read-only: the SQLite tools only read. read-write: sqlite_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.SqliteStatementsAllowed => "Under SQLite mode read-write, the kinds of statement sqlite_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.SqliteDatabasesOffered => "Your databases from both sqlite.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
@@ -436,7 +437,7 @@ public static partial class HelpSettings
         SettingsField.SqliteQueryTimeoutSeconds => "The longest one SQLite statement may run before it is interrupted (1–600 s).",
 
         // /tools › Databases › DuckDB
-        SettingsField.DuckDbTools => "Gives the model DuckDB tools over duckdb.json's databases; they only read unless DuckDB mode is read-write. While on, file tools never change a DuckDB file and Shell police blocks commands to it.",
+        SettingsField.DuckDbTools => "Gives DuckDB tools over duckdb.json's databases; they only read unless DuckDB mode is read-write. While on, file tools never change a DuckDB file and the police's Databases check blocks it.",
         SettingsField.DuckDbMode => "read-only: the DuckDB tools only read. read-write: duckdb_execute is offered too; each change asks you first and is committed as it runs.",
         SettingsField.DuckDbStatementsAllowed => "Under DuckDB mode read-write, the kinds of statement duckdb_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.DuckDbDatabasesOffered => "Your databases from both duckdb.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",

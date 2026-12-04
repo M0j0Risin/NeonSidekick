@@ -813,7 +813,7 @@ The same tools, `/ad` and `--ad-check`, read-only as on Windows.
 
 ### What the shell may not do while these are on
 
-While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell police* refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
+While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell police* (while *Shell police jurisdiction*'s Admin is on) refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
 
 * **Refused,** changing:
   * a service (`sc stop`, `net stop`, `Restart-Service`, a `ServiceController`'s `.Stop()`, WMI's `StopService`, its registry key…)
@@ -1047,7 +1047,7 @@ The SQLite tools read database **files**: no server, no password. Changes need o
 * **Reading** opens the file read-only, whatever the mode; a statement past *SQLite query timeout (s)*, or stopped with Esc, is interrupted.
 * **Always refused:** `ATTACH`/`DETACH`, `VACUUM INTO`, `writable_schema`, `sqlite_dbpage`, `load_extension()`, setting `schema_version`, and the pragmas that reach the whole app (`soft_heap_limit`, `hard_heap_limit`, `temp_store_directory`, `data_store_directory`).
 * **The rest of the app keeps out** while *SQLite tools* is on:
-  * The shell police refuses a command or script that reaches SQLite.
+  * The shell police refuses a command or script that reaches SQLite, while *Shell police jurisdiction*'s Databases is on.
   * The file tools never change a database file: one ending `.db`, `.db3`, `.sqlite`, `.sqlite3`, `.s3db`, `.sl3`, `.sl2` or `.sqlitedb`, any file that starts as a SQLite database, their journals, or one `sqlite.json` names. Nor do they delete or move a folder holding one. Reading and copying one still work.
 * **Creating a database:** `create: true` needs `create` ticked and *SQLite sandbox files* on; the file ends `.db`, `.sqlite`, `.sqlite3` or `.db3`, in an existing folder of the working directory. If the statement fails, the file is removed.
 
@@ -1071,7 +1071,7 @@ The DuckDB tools read DuckDB database **files** and the CSV, Parquet and JSON fi
 * **Nothing is ever installed or loaded**: no extension, no secret, no setting changed. A query may use up to a quarter of the computer's memory and 10 GB of temporary disk space.
 * **Always refused:** `ATTACH`/`DETACH`, `COPY`, `EXPORT`/`IMPORT`, `INSTALL`/`LOAD`, `SET`, SQL handed over as text (`query()`, `PREPARE`), `glob()`, and moving a sequence in a read.
 * **The rest of the app keeps out** while *DuckDB tools* is on:
-  * The shell police refuses a command or script that reaches DuckDB.
+  * The shell police refuses a command or script that reaches DuckDB, while *Shell police jurisdiction*'s Databases is on.
   * The file tools never change a DuckDB file: one ending `.duckdb` or `.ddb`, any file that starts as a DuckDB database, its `.wal`, or one `duckdb.json` names. Reading and copying one still work.
 * **Creating a database:** `create: true` needs `create` ticked and *DuckDB sandbox files* on; the file ends `.duckdb` or `.ddb`, in an existing folder of the working directory. If the statement fails, the file is removed. Load a data file with `CREATE TABLE t AS SELECT * FROM 'data.csv'`.
 

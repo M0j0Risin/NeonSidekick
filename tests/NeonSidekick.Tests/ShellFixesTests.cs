@@ -71,6 +71,84 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Equal(ShellText.ScriptTooLarge(SqlitePolice.MaxScriptBytes), ShellPoliceChecks.Judge(Request("python big.py && python missing.py"), "python big.py && python missing.py", _root, _files, effective, missingScriptsPass: true)!.ModelText);
     }
 
+    // ── the police's jurisdiction (2026-12-04, the user's ask) ──
+
+    /// <summary>Police off covers nothing; on, paths and trusted files always, the other three by their switches.</summary>
+    [Fact]
+    public void ThePolicesJurisdiction_CoversPathsAndTrustedAlways_TheOthersByTheirSwitch()
+    {
+        var all = Enum.GetValues<PoliceJurisdiction>();
+        Assert.All(all, which => Assert.True(ShellPoliceChecks.Covers(new AppSettingsData(), which)));
+        Assert.All(all, which => Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPolice = false }, which)));
+
+        var none = new AppSettingsData { ShellPoliceStrings = false, ShellPoliceDatabases = false, ShellPoliceAdmin = false };
+        Assert.True(ShellPoliceChecks.Covers(none, PoliceJurisdiction.Paths));
+        Assert.True(ShellPoliceChecks.Covers(none, PoliceJurisdiction.TrustedFiles));
+        Assert.All(ShellPoliceChecks.Switchable, which => Assert.False(ShellPoliceChecks.Covers(none, which)));
+
+        Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceStrings = false }, PoliceJurisdiction.Strings));
+        Assert.True(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceStrings = false }, PoliceJurisdiction.Databases));
+        Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceDatabases = false }, PoliceJurisdiction.Databases));
+        Assert.True(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceDatabases = false }, PoliceJurisdiction.Admin));
+        Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceAdmin = false }, PoliceJurisdiction.Admin));
+    }
+
+    /// <summary>
+    /// Each switch off lets its own check through, in the line and in a script it runs, and nothing else: with all three off a path outside,
+    /// <c>.git</c>, a missing script and one over 1 MB are still refused (they serve every jurisdiction, the always-on trusted files' too). With
+    /// each on, the same lines are refused as before.
+    /// </summary>
+    [Fact]
+    public void Judge_WithEachSwitchOff_LetsThatCheckThrough_AndKeepsThePathsAndTheScriptRefusals()
+    {
+        using var _ = WriteGuard.Configure(new WriteGuardFacts(() => null, () => null, () => [], () => null, () => false, () => null));
+        _files.Databases = () => DatabaseGuard.ByExtension;
+        _files.ServerDatabases = () => new ServerDatabaseGuard([new("PostgreSQL", "postgres_query", "postgres_execute", ServerDatabasePolice.PostgresWords, ["pg01"])]);
+        _files.AdminFamilies = () => new AdminGuard(true, true, true);
+        AppSettingsData Data(bool strings = true, bool databases = true, bool admin = true) =>
+            new() { ShellPoliceForbiddenStrings = ["neon-forbidden-marker"], ShellPoliceStrings = strings, ShellPoliceDatabases = databases, ShellPoliceAdmin = admin };
+        ShellPoliceRefusal? Judge(string line, AppSettingsData effective) =>
+            ShellPoliceChecks.Judge(new CommandRequest("powershell", line, []), line, _root, _files, effective);
+        File.WriteAllText(Path.Combine(_root, "s.py"), "print('neon-forbidden-marker')");
+
+        Assert.Equal(ShellText.Forbidden, Judge("echo neon-forbidden-marker", Data())!.ModelText);
+        Assert.Equal(ShellText.Forbidden, Judge("python s.py", Data())!.ModelText);
+        Assert.Equal(ShellText.SqlitePoliced, Judge("sqlite3 shop.db", Data())!.ModelText);
+        Assert.StartsWith(ShellText.ServerDatabaseHead, Judge("psql -h pg01", Data())!.ModelText, StringComparison.Ordinal);
+        Assert.Equal(ShellText.AdminPoliced(AdminPolice.ServicesFamily), Judge("sc stop Spooler", Data())!.ModelText);
+
+        Assert.Null(Judge("echo neon-forbidden-marker", Data(strings: false)));
+        Assert.Null(Judge("python s.py", Data(strings: false)));
+        Assert.Null(Judge("sqlite3 shop.db", Data(databases: false)));
+        Assert.Null(Judge("psql -h pg01", Data(databases: false)));
+        Assert.Null(Judge("sc stop Spooler", Data(admin: false)));
+        Assert.Equal(ShellText.SqlitePoliced, Judge("sqlite3 shop.db", Data(strings: false, admin: false))!.ModelText);   // only its own switch
+
+        var off = Data(strings: false, databases: false, admin: false);
+        Assert.True(ShellText.IsOutside(Judge("cat ~/notes.txt", off)!.ModelText));
+        Assert.Equal(ShellText.TrustedPoliced, Judge("cat .git/config", off)!.ModelText);
+        Assert.Equal(ShellText.ScriptMissing("missing.py"), Judge("python missing.py", off)!.ModelText);
+        File.WriteAllText(Path.Combine(_root, "big.py"), new string('#', (int)SqlitePolice.MaxScriptBytes + 1));
+        Assert.Equal(ShellText.ScriptTooLarge(SqlitePolice.MaxScriptBytes), Judge("python big.py", off)!.ModelText);
+
+        // execute_code's script files (CodeScripts) follow the same switches.
+        File.WriteAllText(Path.Combine(_root, "reach.py"), "import sqlite3\nsqlite3.connect('shop.db')");
+        var request = new CommandRequest("python", "exec(open('reach.py').read())", [], IsScript: true);
+        Assert.Equal(ShellText.SqlitePoliced, ShellPoliceChecks.CodeScripts(request, "python reach.py", _root, _files, Data())?.ModelText);
+        Assert.Null(ShellPoliceChecks.CodeScripts(request, "python reach.py", _root, _files, Data(databases: false)));
+    }
+
+    /// <summary>The file tools' write guard isn't the police: with Databases off it still refuses a database file (the delegate stays set).</summary>
+    [Fact]
+    public void TheWriteGuard_StillRefusesADatabaseFile_WithDatabasesOff()
+    {
+        _files.Databases = () => DatabaseGuard.ByExtension;
+        var effective = new AppSettingsData { ShellPoliceDatabases = false };
+
+        Assert.False(ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases));
+        Assert.Equal(FileOutcome.DatabaseProtected, _files.Resolve("shop.db", forWrite: true, out _));
+    }
+
     [Fact]
     public void TheForbiddenStrings_AreReadInAScriptTheLineRuns()
     {

@@ -7490,7 +7490,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// first <c>+</c> after the └ or anything after it up to the row's last drawn character; on a wrapped note's later rows, from its first drawn
     /// character. The └, the indent and the blanks past the text are false. Found by the characters drawn (a row is laid out anew on a resize),
     /// never a stored column. Since 2026-12-03 (the user's ask) a row with no └ opens at a <see cref="RowActionGlyphs"/> glyph that is its first
-    /// drawn character: the doctor's <c>🗑️ purge the container (/shell isolation purge)</c> line.
+    /// drawn character: the doctor's <c>🗑️ purge the container (/shell isolation purge)</c> line. Since 2026-12-04 (the doctor's
+    /// <c>└ try: /cmd echo hi</c> line, the user's ask) a row with a └ opens at the first character drawn after it, whatever it is: the
+    /// <c>+</c> of the notes is always that one, so they read as before.
     /// </summary>
     public bool TryHitRowAction(int x, int y, out string line)
     {
@@ -7541,7 +7543,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 bool shows = element.Trim().Length > 0;
                 tree |= element == "└";
                 bool opens = first
-                    ? start < 0 && (tree || !drawn) && RowActionGlyphs.Contains(element, StringComparer.Ordinal)
+                    ? start < 0 && (tree ? shows && element != "└" : !drawn && RowActionGlyphs.Contains(element, StringComparer.Ordinal))
                     : start < 0 && shows;
                 if (opens)
                 {

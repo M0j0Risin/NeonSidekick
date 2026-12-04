@@ -154,6 +154,25 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(Header("echo hi"), output);
     }
 
+    /// <summary>
+    /// <c>/shell doctor --try</c> (2026-12-04, the try hint's click): the <c>/cmd echo hi</c> first, then the doctor whatever came of it; here
+    /// the policy off (hermetic: the doctor starts no tools then) refuses the line, and the report still follows.
+    /// </summary>
+    [WindowsFact]
+    public async Task ShellDoctorTry_RunsTheCmdFirst_ThenTheDoctor_EvenWhenTheLineIsRefused()
+    {
+        _settings.Update(d => { d.ShellCommandPolicy = "off"; d.ShellDefault = "cmd"; d.ShellIsolation = false; });
+        CmdFixture("/shell doctor --try", ShellText.DoctorTitle);
+
+        string output = await RunAsync();
+
+        int refused = output.IndexOf(TranscriptRenderer.ErrorGlyph + ShellText.CmdPolicyOff, StringComparison.Ordinal);
+        int report = output.IndexOf(ShellText.DoctorTitle, StringComparison.Ordinal);
+        Assert.True(refused >= 0, output);
+        Assert.True(report > refused, output);
+        Assert.Empty(_chat.Requests);
+    }
+
     /// <summary>The police refuse a path outside the working directory whatever the policy, behind the officer, and the pane is never asked.</summary>
     [WindowsFact]
     public async Task Cmd_AnOutsidePath_IsRefusedByThePolice_EvenUnderYolo()

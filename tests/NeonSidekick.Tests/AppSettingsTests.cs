@@ -101,6 +101,9 @@ public class AppSettingsTests : IDisposable
         ShellPoliceForbiddenStrings = ["rm -rf", "Format"],
         ShellPreferNative = false,
         ShellPoliceWatch = true,
+        ShellPoliceStrings = false,
+        ShellPoliceDatabases = false,
+        ShellPoliceAdmin = false,
         ShellIsolation = true,
         ShellIsolationNetwork = "internet",
         ShellIsolationReadFolders = ["D:/tools"],
@@ -268,6 +271,9 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ShellPoliceForbiddenStrings, actual.ShellPoliceForbiddenStrings);
         Assert.Equal(expected.ShellPreferNative, actual.ShellPreferNative);
         Assert.Equal(expected.ShellPoliceWatch, actual.ShellPoliceWatch);
+        Assert.Equal(expected.ShellPoliceStrings, actual.ShellPoliceStrings);
+        Assert.Equal(expected.ShellPoliceDatabases, actual.ShellPoliceDatabases);
+        Assert.Equal(expected.ShellPoliceAdmin, actual.ShellPoliceAdmin);
         Assert.Equal(expected.ShellIsolation, actual.ShellIsolation);
         Assert.Equal(expected.ShellIsolationNetwork, actual.ShellIsolationNetwork);
         Assert.Equal(expected.ShellIsolationReadFolders, actual.ShellIsolationReadFolders);
@@ -490,6 +496,9 @@ public class AppSettingsTests : IDisposable
             d.ShellPoliceForbiddenStrings = [.. full.ShellPoliceForbiddenStrings];
             d.ShellPreferNative = full.ShellPreferNative;
             d.ShellPoliceWatch = full.ShellPoliceWatch;
+            d.ShellPoliceStrings = full.ShellPoliceStrings;
+            d.ShellPoliceDatabases = full.ShellPoliceDatabases;
+            d.ShellPoliceAdmin = full.ShellPoliceAdmin;
             d.ShellIsolation = full.ShellIsolation;
             d.ShellIsolationNetwork = full.ShellIsolationNetwork;
             d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
@@ -661,6 +670,9 @@ public class AppSettingsTests : IDisposable
                 d.ShellPoliceForbiddenStrings = [.. full.ShellPoliceForbiddenStrings];
                 d.ShellPreferNative = full.ShellPreferNative;
                 d.ShellPoliceWatch = full.ShellPoliceWatch;
+                d.ShellPoliceStrings = full.ShellPoliceStrings;
+                d.ShellPoliceDatabases = full.ShellPoliceDatabases;
+                d.ShellPoliceAdmin = full.ShellPoliceAdmin;
                 d.ShellIsolation = full.ShellIsolation;
                 d.ShellIsolationNetwork = full.ShellIsolationNetwork;
                 d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];

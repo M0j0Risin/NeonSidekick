@@ -119,5 +119,36 @@ public sealed class ServerDatabasePoliceTests : IDisposable
         {
             Assert.EndsWith($"Reach {name} only through these tools — never a client or a script in the shell, which are refused.", rule);
         }
+
+        // With the Databases check off (2026-12-04, the user's pick: drop the clause), the shell isn't named; the file tools still refuse.
+        foreach (var (rule, name) in new[] { (Assistant.SqlRuleUnpoliced, "SQL Server"), (Assistant.OracleRuleUnpoliced, "Oracle"), (Assistant.MySqlRuleUnpoliced, "MySQL"), (Assistant.PostgresRuleUnpoliced, "PostgreSQL") })
+        {
+            Assert.EndsWith($"Reach {name} only through these tools.", rule);
+        }
+        Assert.EndsWith("Reach SQLite only through these tools — never the shell, a script or the file tools, which are refused.", Assistant.SqliteRule);
+        Assert.EndsWith("Reach DuckDB only through these tools — never the shell, a script or the file tools, which are refused.", Assistant.DuckDbRule);
+        Assert.EndsWith("Reach SQLite only through these tools — never the file tools, which are refused.", Assistant.SqliteRuleUnpoliced);
+        Assert.EndsWith("Reach DuckDB only through these tools — never the file tools, which are refused.", Assistant.DuckDbRuleUnpoliced);
+        Assert.Equal(Assistant.SqlRule[..^Assistant.ClientReachPoliced.Length], Assistant.SqlRuleUnpoliced[..^Assistant.ClientReachUnpoliced.Length]);
+    }
+
+    /// <summary>The rules pick each family's twin by <c>databasesPoliced</c>: on by default, the clause gone with it off.</summary>
+    [Fact]
+    public void TheRules_DropTheShellClause_WithTheDatabasesCheckOff()
+    {
+        string on = Assistant.DefaultRules(false, true, shell: true, sql: true, sqlite: true, postgres: true, duckDb: true);
+        Assert.Contains(Assistant.SqlRule, on);
+        Assert.Contains(Assistant.SqliteRule, on);
+        Assert.Contains(Assistant.PostgresRule, on);
+        Assert.Contains(Assistant.DuckDbRule, on);
+
+        string off = Assistant.DefaultRules(false, true, shell: true, sql: true, sqlite: true, postgres: true, duckDb: true, databasesPoliced: false);
+        Assert.Contains(Assistant.SqlRuleUnpoliced, off);
+        Assert.Contains(Assistant.SqliteRuleUnpoliced, off);
+        Assert.Contains(Assistant.PostgresRuleUnpoliced, off);
+        Assert.Contains(Assistant.DuckDbRuleUnpoliced, off);
+        Assert.DoesNotContain(Assistant.ClientReachPoliced, off);
+        Assert.DoesNotContain(Assistant.FileReachPoliced, off);
+        Assert.Contains(Assistant.SqliteRuleUnpoliced, Assistant.SystemPrompt(false, [], sqlite: true, databasesPoliced: false));
     }
 }

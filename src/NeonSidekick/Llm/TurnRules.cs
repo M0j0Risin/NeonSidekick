@@ -6,6 +6,8 @@ namespace NeonSidekick.Llm;
 /// Which tool rules a turn's default operating rules carry (2026-10-04, the <c>/botchat</c> bots' tools): exactly the flags
 /// <c>Assistant.DefaultRules</c> takes, worked out once from the tools a turn offers (<c>ChatScreen.ComposeTurnTools</c>) so the main chat and a bot read
 /// them the same way. Memory, skills, the project notes and plan mode's directive are not here: each prompt decides those itself.
+/// <paramref name="DatabasesPoliced"/> (2026-12-04, the police's jurisdiction) keeps the database rules' shell clause; last, so the positional
+/// shapes still read the same.
 /// </summary>
 public sealed record TurnRules(
     bool Web = false,
@@ -43,9 +45,10 @@ public sealed record TurnRules(
     AdminRules Admin = AdminRules.None,
     bool Clock = true,
     bool DuckDb = false,
-    bool DuckDbWrite = false)
+    bool DuckDbWrite = false,
+    bool DatabasesPoliced = true)
 {
     /// <summary>The default operating rules for <paramref name="markdown"/>: <c>Assistant.DefaultRules</c> with these flags and tools on. Pure.</summary>
     public string DefaultRules(bool markdown) =>
-        Assistant.DefaultRules(markdown, tools: true, Files, Web, Ask, Sessions, Download, Delete, Mcp, Timers, Git, Shell, Police, Obsidian, ObsidianDelete, Sql, Native, HomeAssistant, Oracle, MySql, Unc, UncFetch, UncWrite, Docker, DockerWrite, Help, Sqlite, Postgres, Sqlite && SqliteWrite, ServerWrites, Images, Advisors, Shopping, EventLog, Admin, clock: Clock, duckDb: DuckDb, duckDbWrite: DuckDb && DuckDbWrite);
+        Assistant.DefaultRules(markdown, tools: true, Files, Web, Ask, Sessions, Download, Delete, Mcp, Timers, Git, Shell, Police, Obsidian, ObsidianDelete, Sql, Native, HomeAssistant, Oracle, MySql, Unc, UncFetch, UncWrite, Docker, DockerWrite, Help, Sqlite, Postgres, Sqlite && SqliteWrite, ServerWrites, Images, Advisors, Shopping, EventLog, Admin, clock: Clock, duckDb: DuckDb, duckDbWrite: DuckDb && DuckDbWrite, databasesPoliced: DatabasesPoliced);
 }

@@ -188,11 +188,13 @@ public sealed record ShellContainment
         ShellWatchPolice? watch = null;
         if (host.Backends.HasFlag(ShellBackends.Watch) && effective.ShellPoliceWatch && effective.ShellPolice)
         {
+            // Only what's in the police's jurisdiction (2026-12-04, the user's ask): the watch skips an empty list and a null guard.
+            bool databases = ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Databases);
             watch = new ShellWatchPolice(
-                [.. effective.ShellPoliceForbiddenStrings],
-                files.Databases?.Invoke(),
-                files.ServerDatabases?.Invoke(),
-                files.AdminFamilies?.Invoke(),
+                ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Strings) ? [.. effective.ShellPoliceForbiddenStrings] : [],
+                databases ? files.Databases?.Invoke() : null,
+                databases ? files.ServerDatabases?.Invoke() : null,
+                ShellPoliceChecks.Covers(effective, PoliceJurisdiction.Admin) ? files.AdminFamilies?.Invoke() : null,
                 host.AppHome() is { } home ? new TrustedFilesPolice.Guard(home, root, host.InstallFolder(), root) : null);
         }
 

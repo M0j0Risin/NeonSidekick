@@ -12,6 +12,20 @@ namespace NeonSidekick.Shell;
 public sealed record ShellPoliceRefusal(string ModelText, string? Shown);
 
 /// <summary>
+/// What the shell police checks (2026-12-04, the user's ask): <see cref="Paths"/> and <see cref="TrustedFiles"/> always while it is on, the other
+/// three each switchable (<see cref="AppSettingsData.ShellPoliceStrings"/>, <see cref="AppSettingsData.ShellPoliceDatabases"/>,
+/// <see cref="AppSettingsData.ShellPoliceAdmin"/>). The detective's program watch is how it enforces, not an area it covers.
+/// </summary>
+public enum PoliceJurisdiction
+{
+    Paths,
+    TrustedFiles,
+    Strings,
+    Databases,
+    Admin,
+}
+
+/// <summary>
 /// The police before the gate, in their order (2026-10-09, lifted out of <c>run_command</c> for <c>/cmd</c>, the user's ask: the
 /// user's own line passes the same checks): the forbidden strings (<see cref="ForbiddenStrings"/>), the SQLite police
 /// (<see cref="SqlitePolice"/>, while the SQLite tools are on), the server-database police (<see cref="ServerDatabasePolice"/>,
@@ -20,6 +34,59 @@ public sealed record ShellPoliceRefusal(string ModelText, string? Shown);
 /// </summary>
 public static partial class ShellPoliceChecks
 {
+    /// <summary>
+    /// Whether the police enforces <paramref name="jurisdiction"/> under <paramref name="effective"/> (2026-12-04, the user's ask): never with the
+    /// police off; paths and trusted files always while it is on; the others while their switch is on. Every check site asks it. Pure.
+    /// </summary>
+    public static bool Covers(AppSettingsData effective, PoliceJurisdiction jurisdiction)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return effective.ShellPolice && jurisdiction switch
+        {
+            PoliceJurisdiction.Strings => effective.ShellPoliceStrings,
+            PoliceJurisdiction.Databases => effective.ShellPoliceDatabases,
+            PoliceJurisdiction.Admin => effective.ShellPoliceAdmin,
+            _ => true,
+        };
+    }
+
+    /// <summary>Whether <paramref name="jurisdiction"/> is always checked while the police is on (paths, trusted files): the checklist's locked rows.</summary>
+    public static bool Always(PoliceJurisdiction jurisdiction) => jurisdiction is PoliceJurisdiction.Paths or PoliceJurisdiction.TrustedFiles;
+
+    /// <summary>The switchable jurisdictions, in the checklist's order.</summary>
+    public static readonly PoliceJurisdiction[] Switchable = [PoliceJurisdiction.Strings, PoliceJurisdiction.Databases, PoliceJurisdiction.Admin];
+
+    /// <summary>Whether <paramref name="data"/>'s switch for a switchable <paramref name="jurisdiction"/> is on (true for the always-on ones).</summary>
+    public static bool SwitchOn(AppSettingsData data, PoliceJurisdiction jurisdiction)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return jurisdiction switch
+        {
+            PoliceJurisdiction.Strings => data.ShellPoliceStrings,
+            PoliceJurisdiction.Databases => data.ShellPoliceDatabases,
+            PoliceJurisdiction.Admin => data.ShellPoliceAdmin,
+            _ => true,
+        };
+    }
+
+    /// <summary>Sets <paramref name="data"/>'s switch for a switchable <paramref name="jurisdiction"/>; the always-on ones have none.</summary>
+    public static void SetSwitch(AppSettingsData data, PoliceJurisdiction jurisdiction, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        switch (jurisdiction)
+        {
+            case PoliceJurisdiction.Strings:
+                data.ShellPoliceStrings = on;
+                break;
+            case PoliceJurisdiction.Databases:
+                data.ShellPoliceDatabases = on;
+                break;
+            case PoliceJurisdiction.Admin:
+                data.ShellPoliceAdmin = on;
+                break;
+        }
+    }
+
     /// <summary>
     /// The first check <paramref name="command"/> fails, run from <paramref name="workdir"/>; null when it passes them all, or the police are off.
     /// <paramref name="missingScriptsPass"/> lets a script that isn't there yet through (<see cref="ScriptChecks"/>).
@@ -36,18 +103,22 @@ public static partial class ShellPoliceChecks
             return null;
         }
 
-        // The forbidden strings first (Shell police forbidden, 2026-10-03): the model is told it was refused, never which string.
-        if (ForbiddenStrings.Find(command, effective.ShellPoliceForbiddenStrings) is { } forbidden)
+        // The forbidden strings first (Shell police forbidden, 2026-10-03): the model is told it was refused, never which string. Only while
+        // they're in the police's jurisdiction (2026-12-04).
+        if (Covers(effective, PoliceJurisdiction.Strings) && ForbiddenStrings.Find(command, effective.ShellPoliceForbiddenStrings) is { } forbidden)
         {
             DiagnosticLog.Info(ShellKinds.Category, ShellText.ForbiddenLogLine(request, forbidden));
             return new ShellPoliceRefusal(ShellText.Forbidden, ShellText.ForbiddenShown(forbidden));
         }
 
         // The line's script files, read once for every police and only if one needs them (2026-10-12).
+        // The database and admin tripwires only while they're in the police's jurisdiction (2026-12-04, the user's ask). The delegates stay set:
+        // the file tools' write guard reads Databases too, and isn't the police.
         var scripts = new Lazy<IReadOnlyList<(string Name, string Text)>>(() => SqlitePolice.ScriptFiles(command, workdir, files.Root));
-        var databases = files.Databases?.Invoke();
-        var servers = files.ServerDatabases?.Invoke();
-        var admin = files.AdminFamilies?.Invoke();
+        bool policeDatabases = Covers(effective, PoliceJurisdiction.Databases);
+        var databases = policeDatabases ? files.Databases?.Invoke() : null;
+        var servers = policeDatabases ? files.ServerDatabases?.Invoke() : null;
+        var admin = Covers(effective, PoliceJurisdiction.Admin) ? files.AdminFamilies?.Invoke() : null;
         if (ScriptChecks(request, command, workdir, files, effective, scripts, missingScriptsPass) is { } scripted)
         {
             return scripted;
@@ -123,7 +194,9 @@ public static partial class ShellPoliceChecks
             return new ShellPoliceRefusal(ShellText.ScriptTooLarge(SqlitePolice.MaxScriptBytes), ShellText.ScriptTooLargeShown(oversized));
         }
 
-        foreach (var (name, text) in scripts.Value)
+        // The early exit, the missing script and the oversized one stay on the police alone: they serve every jurisdiction's reading, the
+        // always-on trusted files' too (2026-12-04). The strings in a script only while they're in the jurisdiction.
+        foreach (var (name, text) in Covers(effective, PoliceJurisdiction.Strings) ? scripts.Value : [])
         {
             if (ForbiddenStrings.Find(text, effective.ShellPoliceForbiddenStrings) is { } forbidden)
             {
@@ -186,9 +259,10 @@ public static partial class ShellPoliceChecks
             return scripted;
         }
 
-        var databases = files.Databases?.Invoke();
-        var servers = files.ServerDatabases?.Invoke();
-        var admin = files.AdminFamilies?.Invoke();
+        bool policeDatabases = Covers(effective, PoliceJurisdiction.Databases);   // the jurisdiction (2026-12-04)
+        var databases = policeDatabases ? files.Databases?.Invoke() : null;
+        var servers = policeDatabases ? files.ServerDatabases?.Invoke() : null;
+        var admin = Covers(effective, PoliceJurisdiction.Admin) ? files.AdminFamilies?.Invoke() : null;
         foreach (var (name, text) in databases is null && servers is null && admin is null ? [] : scripts.Value)
         {
             if (databases is not null && SqlitePolice.Find(text, script: true, databases) is { } sqlite)

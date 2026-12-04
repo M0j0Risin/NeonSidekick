@@ -36,6 +36,12 @@ public enum ShellVerb
     /// <summary><c>/shell police off|patrol|detective</c> (since 2026-12-02; <c>on</c> still taken as patrol).</summary>
     PoliceSet,
 
+    /// <summary>
+    /// <c>/shell police strings|databases|admin on|off</c> (2026-12-04, the user's pick): one jurisdiction on or off, no question asked;
+    /// <see cref="ShellCommandArgs.Jurisdiction"/> the one, <see cref="ShellCommandArgs.Value"/> <c>on</c> or <c>off</c>.
+    /// </summary>
+    PoliceJurisdictionSet,
+
     /// <summary>Bare <c>/shell readfolders</c>: lands on <i>Shell isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2).</summary>
     ReadFoldersLand,
 
@@ -49,21 +55,29 @@ public enum ShellVerb
     Usage,
 }
 
-/// <summary>A parsed <c>/shell</c> line: the verb and its value (the setting's word, the line to check, or the usage line).</summary>
-public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "")
+/// <summary>
+/// A parsed <c>/shell</c> line: the verb and its value (the setting's word, the line to check, or the usage line). Since 2026-12-04
+/// <paramref name="Try"/> (<c>doctor --try</c>) and <paramref name="Jurisdiction"/> (<c>police &lt;name&gt; on|off</c>), last so the older
+/// shapes still read the same.
+/// </summary>
+public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "", bool Try = false, PoliceJurisdiction? Jurisdiction = null)
 {
     /// <summary>The setting a set or landing form is about; null for the others.</summary>
     public App.SettingsField? Field => Verb switch
     {
         ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PolicySet => App.SettingsField.ShellCommandPolicy,
         ShellVerb.PoliceLand or ShellVerb.PoliceSet => App.SettingsField.ShellPolice,
+        ShellVerb.PoliceJurisdictionSet => App.SettingsField.ShellPoliceJurisdiction,
         ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.Purge => App.SettingsField.ShellIsolation,
         ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd => App.SettingsField.ShellIsolationReadFolders,
         _ => null,
     };
 
-    /// <summary>Whether the form only reads (the transcript reports): the Web UI runs these, headless prints them.</summary>
-    public bool Reads => Verb is ShellVerb.Doctor or ShellVerb.Check or ShellVerb.Env;
+    /// <summary>
+    /// Whether the form only reads (the transcript reports): the Web UI runs these, headless prints them. A <c>doctor --try</c> runs a shell line
+    /// first (2026-12-04), so it doesn't.
+    /// </summary>
+    public bool Reads => (Verb is ShellVerb.Doctor && !Try) || Verb is ShellVerb.Check or ShellVerb.Env;
 
     /// <summary>Whether the form asks a yes/no first (yolo, police off, purge, a read folder's add), so it needs a pane or a typed answer.</summary>
     public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb is ShellVerb.Purge or ShellVerb.ReadFolderAdd;
@@ -96,7 +110,9 @@ public static class ShellCommand
         switch (word)
         {
             case ShellText.DoctorWord:
-                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.Doctor) : Usage(ShellText.Usage);
+                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.Doctor)
+                    : value == ShellText.TryFlag ? new ShellCommandArgs(ShellVerb.Doctor, Try: true)   // 2026-12-04: the try hint's click
+                    : Usage(ShellText.Usage);
             case ShellText.EnvWord:
                 return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.Env) : Usage(ShellText.Usage);
             case ShellText.CheckWord:
@@ -119,7 +135,7 @@ public static class ShellCommand
                     "" => new ShellCommandArgs(ShellVerb.PoliceLand),
                     ShellText.PoliceOff or ShellText.PolicePatrol or ShellText.PoliceDetective => new ShellCommandArgs(ShellVerb.PoliceSet, value),
                     ShellText.PoliceOnAlias => new ShellCommandArgs(ShellVerb.PoliceSet, ShellText.PolicePatrol),   // the old word (2026-12-02)   // strict: 2026-12-02
-                    _ => Usage(ShellText.PoliceUsage),
+                    _ => PoliceJurisdictionForm(value),
                 };
             case ShellText.ReadFoldersWord:
                 return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.ReadFoldersLand) : new ShellCommandArgs(ShellVerb.ReadFolderAdd, rest);   // the folder's own case
@@ -129,4 +145,23 @@ public static class ShellCommand
     }
 
     private static ShellCommandArgs Usage(string line) => new(ShellVerb.Usage, line);
+
+    /// <summary>
+    /// <c>police &lt;name&gt; on|off</c> (2026-12-04, the user's pick): a switchable jurisdiction and on or off; <c>paths</c> and <c>trusted</c>
+    /// refused with <see cref="ShellText.PoliceAlwaysOn"/>; anything else the police's usage line. <paramref name="value"/> is lower case.
+    /// </summary>
+    private static ShellCommandArgs PoliceJurisdictionForm(string value)
+    {
+        int blank = value.IndexOfAny([' ', '\t']);
+        string name = blank < 0 ? value : value[..blank];
+        string state = blank < 0 ? "" : value[(blank + 1)..].Trim();
+        if (ShellText.AlwaysJurisdictionWords.Contains(name, StringComparer.Ordinal))
+        {
+            return Usage(ShellText.PoliceAlwaysOn);
+        }
+
+        return ShellText.JurisdictionOf(name) is { } jurisdiction && state is "on" or "off"
+            ? new ShellCommandArgs(ShellVerb.PoliceJurisdictionSet, state, Jurisdiction: jurisdiction)
+            : Usage(ShellText.PoliceUsage);
+    }
 }

@@ -11,17 +11,20 @@ public sealed class ShellIsolationView
 {
     private readonly bool _isolationOn;
     private readonly IsolationNetwork _network;
+    private readonly bool _commandsRun;
     private string? _size;
 
     /// <param name="status">The status read (null on a Mac).</param>
     /// <param name="isolationOn">Whether isolation is on (the purge button shows while it is off).</param>
     /// <param name="network">The network mode in force.</param>
     /// <param name="measure">The container folder's bytes (<see cref="ShellContainer.FolderBytes"/>), run in the background; null measures nothing.</param>
-    public ShellIsolationView(ShellIsolationStatus? status, bool isolationOn, IsolationNetwork network, Func<string?, long>? measure = null)
+    /// <param name="commandsRun">Whether <i>Shell policy</i> lets commands run (2026-12-04): the no-container line's try hint shows only then.</param>
+    public ShellIsolationView(ShellIsolationStatus? status, bool isolationOn, IsolationNetwork network, Func<string?, long>? measure = null, bool commandsRun = true)
     {
         Status = status;
         _isolationOn = isolationOn;
         _network = network;
+        _commandsRun = commandsRun;
         if (status?.ContainerFolder is { } folder && measure is not null)
         {
             Measured = Task.Run(() => Volatile.Write(ref _size, FileText.Size(measure(folder))));
@@ -43,9 +46,10 @@ public sealed class ShellIsolationView
 
     /// <summary>
     /// Whether the page offers its purge (the button, <c>p</c>): a container to purge, and since 2026-12-03 (the user's pick) only while isolation
-    /// is off, the doctor's 🗑️ line's rule. <c>/shell isolation purge</c> typed still works either way.
+    /// is off, the doctor's 🗑️ line's rule; since 2026-12-04 (the user's pick: a purge another copy blocks isn't offered) only while no other copy
+    /// holds it, so the button and its hint are hidden then. <c>/shell isolation purge</c> typed still works either way, or says why it can't.
     /// </summary>
-    public bool CanPurge => Status?.ContainerName is not null && !_isolationOn;
+    public bool CanPurge => Status?.ContainerName is not null && !_isolationOn && Status.Holders.All(holder => holder.Self);
 
     /// <summary>
     /// The footer's lines now: the status block, then the network mode. The doctor's 🗑️ purge line is left out (2026-12-03): the page has its own
@@ -53,7 +57,7 @@ public sealed class ShellIsolationView
     /// </summary>
     public IReadOnlyList<string> Lines()
     {
-        var lines = ShellDoctor.StatusLines(Status, Size, _isolationOn).Where(line => !line.IsBlank)
+        var lines = ShellDoctor.StatusLines(Status, Size, _isolationOn, commandsRun: _commandsRun).Where(line => !line.IsBlank)
             .Select(line => line.Plain.StartsWith(ShellText.ReportMargin, StringComparison.Ordinal) ? line.Plain[ShellText.ReportMargin.Length..] : line.Plain)
             .Where(line => !line.EndsWith(ShellText.PurgeLineText, StringComparison.Ordinal))
             .ToList();

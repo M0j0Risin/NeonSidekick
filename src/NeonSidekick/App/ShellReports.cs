@@ -168,7 +168,8 @@ internal static class ShellReports
 
         return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
             status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped,
-            probes?.InsideWrote ?? unisolatedInside?.Wrote, probes?.InsideNotRun ?? unisolatedInside?.NotRun, probes?.InsideFile ?? unisolatedInside?.File, probes?.Outside),
+            probes?.InsideWrote ?? unisolatedInside?.Wrote, probes?.InsideNotRun ?? unisolatedInside?.NotRun, probes?.InsideFile ?? unisolatedInside?.File, probes?.Outside,
+            CommandsRun: !ShellContainment.Holds(effective)),   // the try hint's condition (2026-12-04): Shell policy isn't off
             inputs.CopyGlyphs);
     }
 
@@ -267,7 +268,9 @@ internal static class ShellReports
         }
 
         DiagnosticLog.Debug(ShellKinds.Category, "shell check: a dry run of a " + request.Kind + " line");
-        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal));
+        var policeOff = effective.ShellPolice ? ShellPoliceChecks.Switchable.Where(which => !ShellPoliceChecks.Covers(effective, which)).ToList() : [];   // 2026-12-04
+        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal,
+            policeOff));
     }
 
     /// <summary>

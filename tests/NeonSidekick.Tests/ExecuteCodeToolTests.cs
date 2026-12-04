@@ -203,6 +203,28 @@ public sealed class ExecuteCodeToolTests : IDisposable
         _files.Databases = null;
     }
 
+    /// <summary>
+    /// The police's jurisdiction (2026-12-04): with Databases and Strings off, a script reaching SQLite or holding a forbidden string isn't
+    /// policed; it goes to the gate like any other (asked here, and denied, so nothing runs).
+    /// </summary>
+    [WindowsFact]
+    public async Task TheJurisdictionOff_LetsTheScriptThroughToTheGate()
+    {
+        _files.Databases = () => Files.DatabaseGuard.ByExtension;
+        _settings.ShellCommandPolicy = "ask";
+        _settings.ShellPoliceDatabases = false;
+        _settings.ShellPoliceStrings = false;
+        _settings.ShellPoliceForbiddenStrings = ["Remove-Item -Recurse"];
+
+        var sqlite = await _tool.InvokeAsync(Args(("language", "powershell"), ("code", "Remove-Item 'data/app.db'")));
+        var strings = await _tool.InvokeAsync(Args(("language", "powershell"), ("code", "Remove-Item -Recurse build")));
+
+        Assert.False(sqlite is ToolShownResult { Text: ShellText.SqlitePoliced });
+        Assert.False(strings is ToolShownResult { Text: ShellText.Forbidden });
+        Assert.Equal(2, _asked.Count);   // both reached the pane (a police refusal never asks)
+        _files.Databases = null;
+    }
+
     [Fact]
     public async Task ServerDatabasePolice_AScriptReachingAFamily_IsRefusedBeforeTheGate()
     {

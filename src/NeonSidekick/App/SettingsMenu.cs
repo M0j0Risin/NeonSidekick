@@ -1423,6 +1423,14 @@ public enum SettingsField
     /// Embedded tab's row after <see cref="EmbeddedIdleUnloadMinutes"/>, under Server and models. No reconnect.
     /// </summary>
     EmbeddedWarmup,
+
+    /// <summary>
+    /// A checklist: what the shell police checks (2026-12-04, the user's ask), <see cref="Settings.AppSettingsData.ShellPoliceStrings"/>,
+    /// <see cref="Settings.AppSettingsData.ShellPoliceDatabases"/> and <see cref="Settings.AppSettingsData.ShellPoliceAdmin"/> switchable, paths and
+    /// trusted files locked on. The Shell tab's row under <see cref="ShellPolice"/>, before <see cref="ShellPoliceForbiddenStrings"/>. Its value is the
+    /// count (<c>all 5</c>, <c>4 of 5</c>), even while the police is off. No reconnect (read at each call). Last in the enum, as every newcomer.
+    /// </summary>
+    ShellPoliceJurisdiction,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2036,7 +2044,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
-        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
+        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
         [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults],
         [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
@@ -2708,6 +2716,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ShellCommandPolicy => "Shell policy",
         SettingsField.ShellCommandAllowed => "Shell allowed commands",
         SettingsField.ShellPolice => "Shell police",
+        SettingsField.ShellPoliceJurisdiction => "Shell police jurisdiction",
         SettingsField.ShellPoliceForbiddenStrings => "Shell police forbidden",
         SettingsField.ShellPreferNative => "Shell prefer native tools",
         SettingsField.ShellIsolation => "Shell isolation",
@@ -3139,6 +3148,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellCommandPolicy => data.ShellCommandPolicy,
             SettingsField.ShellCommandAllowed => Prefixes(data.ShellCommandAllowed.Count),
             SettingsField.ShellPolice => Shell.ShellText.PoliceMode(data.ShellPolice, data.ShellPoliceWatch, Shell.ShellHost.Here.Backends.HasFlag(Shell.ShellBackends.Watch)),
+            SettingsField.ShellPoliceJurisdiction => Shell.ShellText.JurisdictionValue(JurisdictionCount(data)),   // the count, police on or off (IsChanged reads it)
             SettingsField.ShellPoliceForbiddenStrings => Strings(Shell.ForbiddenStrings.Sorted(data.ShellPoliceForbiddenStrings).Count),
             SettingsField.ShellPreferNative => OnOff(data.ShellPreferNative),
             SettingsField.ShellIsolation => OnOff(data.ShellIsolation),
@@ -3837,6 +3847,21 @@ internal sealed partial class SettingsMenu
     /// <summary>One row of the code-languages list: the mark, the language, its hint and <see cref="NotFoundSuffix"/> when its interpreter is not installed (padded to eleven). Pinned.</summary>
     public static string CodeLanguageLabel(string name, bool enabled, bool installed) =>
         Markup.Escape((enabled ? "[x] " : "[ ] ") + name.PadRight(11)) + Theme.DimMarkup(Shell.CodeLanguages.Describe(name) + (installed ? "" : NotFoundSuffix));
+
+    /// <summary>
+    /// One row of the police's jurisdiction checklist (2026-12-04, the user's ask): the checklists' box, the name padded, and for a locked row
+    /// (paths, trusted files) the dim <see cref="Shell.ShellText.PoliceAlwaysNote"/>. Pinned.
+    /// </summary>
+    public static string PoliceJurisdictionLabel(string name, bool on, bool locked) =>
+        Markup.Escape((on ? "[x] " : "[ ] ") + (locked ? name.PadRight(19) : name)) + (locked ? Theme.DimMarkup(Shell.ShellText.PoliceAlwaysNote) : "");
+
+    /// <summary>How many of the police's five jurisdictions <paramref name="data"/> has on: the always-on two and each switch that is.</summary>
+    public static int JurisdictionCount(AppSettingsData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return Shell.ShellText.PoliceJurisdictionNames.Length - Shell.ShellPoliceChecks.Switchable.Length
+            + Shell.ShellPoliceChecks.Switchable.Count(which => Shell.ShellPoliceChecks.SwitchOn(data, which));
+    }
 
     /// <summary>The checklists' hint (the code-languages list's first; A and N since 2026-09-29, <see cref="ChecklistButtons"/>). Pinned.</summary>
     public const string ToggleKeys = "Enter / Space = on or off · a = all · n = none · Esc = back";
@@ -4711,6 +4736,11 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static string SavedNotice(SettingsField field, AppSettingsData data, string profileDirectory, string? locatedBrowser = null)
     {
+        if (field == SettingsField.ShellPoliceJurisdiction)
+        {
+            return ToolsMenu.JurisdictionLine(data);   // names what's off (2026-12-04): the count alone wouldn't say which check changed
+        }
+
         string name = FieldName(field);
         string glyph = name.StartsWith("LLM ", StringComparison.Ordinal) ? NoticeGlyphs.Llm : "";
         return $"{glyph}{name}: {FieldValue(field, data, profileDirectory, locatedBrowser)}";
@@ -6348,6 +6378,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.ShellPoliceForbiddenStrings)
         {
             return await EditForbiddenStringsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.ShellPoliceJurisdiction)
+        {
+            return await EditPoliceJurisdictionAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.ShellIsolationNetwork)
@@ -10363,7 +10398,13 @@ internal sealed partial class SettingsMenu
             // A rule between the add row and the entries (2026-11-24, the user's ask); the cursor and the picks stay items.
             var ruled = RuledRows.Of([[Markup.Escape(AddForbiddenRow)], forbidden.Select(Markup.Escape).ToList()]);
             // Each string whole under the list (2026-10-07, the user's ask: a long one was cut at the edge).
-            var page = new MenuPage(Crumb(title), ruled.Rows, _pane.Enabled ? ForbiddenPaneKeys : ForbiddenKeys) { Headings = ruled.Headings, Footer = (_, row) => ruled.ItemOf(row) is var at && at > 0 && at <= forbidden.Count ? new MenuFooter(forbidden[at - 1], ForbiddenStringNote) : null };
+            // Not checked while the strings are out of the police's jurisdiction (2026-12-04): said under the title, so the list doesn't look in force.
+            var page = new MenuPage(Crumb(title), ruled.Rows, _pane.Enabled ? ForbiddenPaneKeys : ForbiddenKeys)
+            {
+                Headings = ruled.Headings,
+                Footer = (_, row) => ruled.ItemOf(row) is var at && at > 0 && at <= forbidden.Count ? new MenuFooter(forbidden[at - 1], ForbiddenStringNote) : null,
+                Caption = _settings.Current.ShellPoliceStrings ? null : Shell.ShellText.StringsOffNote,
+            };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, ForbiddenButtons).ConfigureAwait(false) is not { } pick)
             {
                 if (!changed)
@@ -10610,6 +10651,103 @@ internal sealed partial class SettingsMenu
 
         _settings.Update(d => d.ShellPoliceForbiddenStrings = Shell.ForbiddenStrings.Defaults);
         Sink.Notice(ForbiddenRestoredNotice(defaults.Count));
+        return true;
+    }
+
+    /// <summary>
+    /// The police's jurisdiction checklist (2026-12-04, the user's ask), <see cref="EditCodeLanguagesAsync"/>'s shape: one
+    /// <see cref="PoliceJurisdictionLabel"/> row per jurisdiction, Enter or Space flipping a switchable one and saving at once, the list re-shown
+    /// until Esc. Paths and trusted files refuse to go (<see cref="Shell.ShellText.PoliceAlwaysOn"/>); <c>select all</c>/<c>none</c> set only the
+    /// three, wherever the cursor is, and save nothing when nothing would change. While the police isn't in force (the effective settings, so
+    /// <c>--no-police</c> and its variable count) the caption says nothing is checked; it still opens, to set it ahead. True when anything was
+    /// flipped.
+    /// </summary>
+    private async Task<bool> EditPoliceJurisdictionAsync(CancellationToken cancellationToken)
+    {
+        bool changed = false;
+        int cursor = 0;
+        var names = Shell.ShellText.PoliceJurisdictionNames;
+        while (true)
+        {
+            var saved = _settings.Current;
+            var rows = names.Select((name, i) => PoliceJurisdictionLabel(name, Shell.ShellPoliceChecks.SwitchOn(saved, (Shell.PoliceJurisdiction)i),
+                Shell.ShellPoliceChecks.Always((Shell.PoliceJurisdiction)i))).ToList();
+            var page = new MenuPage(Crumb(FieldName(SettingsField.ShellPoliceJurisdiction)), rows, ToggleKeys)
+            {
+                SpaceToggles = true,
+                Caption = EffectiveNow().ShellPolice ? null : Shell.ShellText.JurisdictionPoliceOffNote,
+            };
+            var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
+            if (picked is not { } pick)
+            {
+                if (!changed)
+                {
+                    Sink.Notice(UnchangedNotice);
+                }
+
+                return changed;
+            }
+
+            cursor = pick.Row;
+            // The buttons first: they come back with the cursor's row too, and select none on a locked row clears the three.
+            if (pick.Button >= 0)
+            {
+                if (pick.Button is not (SelectAllIndex or SelectNoneIndex))
+                {
+                    continue;
+                }
+
+                bool all = pick.Button == SelectAllIndex;
+                if (Shell.ShellPoliceChecks.Switchable.All(which => Shell.ShellPoliceChecks.SwitchOn(saved, which) == all))
+                {
+                    continue;   // already all on, or all off: nothing to save
+                }
+
+                Apply(SettingsField.ShellPoliceJurisdiction, d =>
+                {
+                    foreach (var which in Shell.ShellPoliceChecks.Switchable)
+                    {
+                        Shell.ShellPoliceChecks.SetSwitch(d, which, all);
+                    }
+                });
+                changed = true;
+                continue;
+            }
+
+            var row = (Shell.PoliceJurisdiction)pick.Row;
+            if (Shell.ShellPoliceChecks.Always(row))
+            {
+                Sink.Error(Shell.ShellText.PoliceAlwaysOn);
+                continue;
+            }
+
+            bool on = !Shell.ShellPoliceChecks.SwitchOn(saved, row);
+            Apply(SettingsField.ShellPoliceJurisdiction, d => Shell.ShellPoliceChecks.SetSwitch(d, row, on));
+            changed = true;
+        }
+    }
+
+    /// <summary>
+    /// <c>/shell police strings|databases|admin on|off</c> (2026-12-04, the user's pick), <see cref="SetFromCommandAsync"/>'s sibling for the one
+    /// field that holds three: the state it already has said (<c>Shell police databases: already off</c>) and nothing saved; else saved through
+    /// <see cref="Apply"/>, whose notice names what's off. No question (one check, not the whole police). While the police isn't in force it still
+    /// saves and says nothing is checked until it's on. True when it saved.
+    /// </summary>
+    internal bool SetJurisdictionFromCommand(Shell.PoliceJurisdiction which, bool on)
+    {
+        string word = Shell.ShellText.JurisdictionWord(which);
+        if (Shell.ShellPoliceChecks.SwitchOn(_settings.Current, which) == on)
+        {
+            Sink.Notice(Shell.ShellText.AlreadyNotice(Shell.ShellText.JurisdictionSetting(word), on ? "on" : "off"));
+            return false;
+        }
+
+        Apply(SettingsField.ShellPoliceJurisdiction, d => Shell.ShellPoliceChecks.SetSwitch(d, which, on));
+        if (!EffectiveNow().ShellPolice)
+        {
+            Sink.Notice(Shell.ShellText.JurisdictionPoliceOffNotice);
+        }
+
         return true;
     }
 

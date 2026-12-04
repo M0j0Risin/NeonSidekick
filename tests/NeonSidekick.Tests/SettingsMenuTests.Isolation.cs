@@ -78,6 +78,29 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
+    /// Isolation off but another copy holds the container (2026-12-04, the user's pick): the purge would refuse, so no button and no <c>p</c>;
+    /// the holder's pid under the folder in the footer.
+    /// </summary>
+    [Fact]
+    public async Task TheIsolationPage_AnotherCopyHoldsIt_HasNoPurge()
+    {
+        _console.Profile.Width = 200;
+        int purged = 0;
+        var (menu, _) = PaneMenu();
+        var status = new ShellIsolationStatus(ShellContainer.NamePrefix + "abc", @"C:\x\AC", [], [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false)]);
+        menu.OpenIsolationView = () => Task.FromResult(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Both));
+        menu.PurgeIsolation = (_, _) => { purged++; return Task.CompletedTask; };
+        Push(Keys.Char(SettingsMenu.IsolationPurgeKey), Keys.Escape);
+
+        await menu.EditToggleAsync(SettingsField.ShellIsolation, CancellationToken.None);
+
+        Assert.Equal(0, purged);
+        Assert.DoesNotContain(SettingsMenu.IsolationPurgeButton, Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(SettingsMenu.IsolationToggleKeys, Output, StringComparison.Ordinal);
+        Assert.Contains(ShellText.HolderPid(7), Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Turning isolation on marks its notice shown before the save (2026-12-02, the user's hand run: the notice twice): the save starts the
     /// first grant at once, and that grant's own notice raced the command's. By /shell isolation on and by the row's flip alike.
     /// </summary>

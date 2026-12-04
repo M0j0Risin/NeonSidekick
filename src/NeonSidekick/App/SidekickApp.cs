@@ -1431,6 +1431,7 @@ public sealed partial class SidekickApp
                 Shell = shellTools,
                 ShellEnabled = ChatScreen.ShellOffered(effective),
                 ShellPolice = effective.ShellPolice,
+                ShellPoliceDatabases = effective.ShellPoliceDatabases,
                 ShellNative = effective.ShellPreferNative,
                 Obsidian = ChatScreen.ObsidianToolsFor(vaultTools, effective),
                 ObsidianEnabled = ChatScreen.ObsidianOffered(effective),
@@ -3553,6 +3554,10 @@ public sealed partial class SidekickApp
                     : Shell.ShellText.PoliceDetectiveNotHere)];
             case Shell.ShellVerb.PoliceSet:
                 return ["[error] " + Shell.ShellText.HeadlessSetError(Settings.EnvironmentOverrides.ShellPoliceVariable)];
+            case Shell.ShellVerb.PoliceJurisdictionSet:
+                return ["[error] " + Shell.ShellText.HeadlessJurisdictionError];   // 2026-12-04: no variable sets it
+            case Shell.ShellVerb.Doctor when parsed.Try:
+                return ["[error] " + Shell.ShellText.HeadlessTryError];   // 2026-12-04: headless has no /cmd
             case Shell.ShellVerb.Doctor:
                 report = await ShellReports.DoctorAsync(inputs, NoShellSpinner.Instance, cancellationToken).ConfigureAwait(false);
                 break;
