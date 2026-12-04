@@ -233,6 +233,12 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public string? CaptionNote { get; init; }
 
     /// <summary>
+    /// A blank row over the <see cref="Caption"/>, apart from the title (2026-12-04, the user's ask: the embedded models' legend), outside the
+    /// caption's room as the note's blank is; one blank either way when a <see cref="CaptionNote"/> is drawn too. False for none.
+    /// </summary>
+    public bool CaptionGap { get; init; }
+
+    /// <summary>
     /// Space returns the cursor's row as a <see cref="MenuPick"/> with <see cref="MenuPick.Toggle"/>
     /// set, the status cleared as Enter clears it (a checkbox list); false (every other page):
     /// Space is swallowed.
@@ -888,7 +894,8 @@ public sealed class MenuPane : INoticeSink
             return [("", true), .. CaptionRows(note, width, maxRows - rows.Count).Select(row => (row, true)), .. rows];
         }
 
-        return rows;
+        // A blank row over the caption on its own (2026-12-04, CaptionGap), as over a note.
+        return page.CaptionGap && rows.Count > 0 ? [("", false), .. rows] : rows;
     }
 
     /// <summary>

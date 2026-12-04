@@ -373,19 +373,32 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.DoctorNotFound, text);
         Assert.Contains(ShellText.LoopbackLabel, text);
         Assert.Contains(report.Lines, line => line.IsBlank);   // the status block's end
-        Assert.Contains(ShellText.DoctorRight(true, IsolationNetwork.None), report.HeadingPlain);
+        Assert.Equal("🐚 Shell doctor · powershell · " + Path.Combine(_base, "work"), report.HeadingPlain);   // nothing at its right since 2026-12-04
     }
 
     /// <summary>
-    /// The doctor's heading names the network mode and wears the isolation glyph either way (2026-12-02, the user's asks): 🫧 on, 🦋 off; each two
-    /// cells, so the heading's right edge holds.
+    /// Isolation and its network open the body (2026-12-04, the user's ask: a long working folder pushed them out of the heading): an
+    /// <c>Isolation</c> row wearing the toolbar's glyph, 🫧 on, 🦋 off, then a <c>Network</c> row while it is on, both at the status block's label
+    /// column and before the container.
     /// </summary>
     [Fact]
-    public void Doctor_TheHeadingsRight_NamesTheNetwork_AndWearsItsGlyph()
+    public void Doctor_Build_IsolationAndItsNetwork_OpenTheBody()
     {
-        Assert.Equal("🫧 isolation on · network: both", ShellText.DoctorRight(true, IsolationNetwork.Both));
-        Assert.Equal("🫧 isolation on · network: none", ShellText.DoctorRight(true, IsolationNetwork.None));
-        Assert.Equal("🦋 isolation off", ShellText.DoctorRight(false, IsolationNetwork.Both));
+        string indent = ShellText.ReportMargin;
+        int cells = 2 + "powershell".Length + 2;   // the doctor's label column: the mark, "powershell" and the gap
+        var on = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
+            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null)).Lines;
+
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + "🫧 on", on[0].Plain);
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.NetworkLabel, cells) + "both", on[1].Plain);
+        Assert.StartsWith(indent + ShellText.ContainerLabel, on[2].Plain, StringComparison.Ordinal);
+
+        var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
+            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesSkipped)).Lines;
+        Assert.EndsWith("🦋 off", off[0].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(indent + ShellText.ContainerLabel, off[1].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(off, line => line.Plain.Contains(ShellText.NetworkLabel, StringComparison.Ordinal));
+
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(ShellText.IsolationOffGlyph));
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(NeonSidekick.UI.ScreenPane.IsolationGlyph));
     }

@@ -94,7 +94,8 @@ public sealed record ShellDoctorFacts(
 public static class ShellDoctor
 {
     /// <summary>The status block's label column: the longest label and three blanks.</summary>
-    internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.FolderLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel }
+    internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.FolderLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel,
+            ShellText.IsolationLabel, ShellText.NetworkLabel }
         .Max(TextCells.Width) + 3;
 
     /// <summary>The cells a status path or a tool's path may take before it is cut in the middle.</summary>
@@ -269,7 +270,8 @@ public static class ShellDoctor
     /// Since 2026-12-02 (the user's asks) a blank line goes between each checklist entry (the folder, each tool, each probe), never between an
     /// entry and its note or fix, and the ⧉ comes before each value (<see cref="ShellText.DoctorPathMarkup"/>), so the notes start past it.
     /// A tool's row copies its program's folder, not the program (later on 2026-12-02, the user's ask: the folder is what <i>Shell isolation read
-    /// folders</i> takes, pasted); the row still shows the program's full path.
+    /// folders</i> takes, pasted); the row still shows the program's full path. Since 2026-12-04 (the user's ask) the body starts with an
+    /// <c>Isolation</c> row and, while it is on, a <c>Network</c> row; the heading holds the shell and the working folder alone.
     /// </summary>
     /// <remarks>
     /// Since 2026-12-03 (plan reactive-taco, the user's asks and picks): every checklist row ends with an access and a state in one column down the
@@ -386,11 +388,18 @@ public static class ShellDoctor
         int CellsAt(int width) => ShellText.DoctorPathCells(width, pathColumn, longest, trailing);
         int plainCells = PlainPathCells(values);
 
-        var lines = new List<ShellReportLine>(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
-            new ShellDoctorColumns(CellsAt, accessCells, plainCells)))
+        // Isolation and its network first (2026-12-04, the user's ask: a long working folder pushed them out of the heading's right edge), as
+        // fact rows at the status block's label column; the network only while isolation is on, as the heading had it.
+        int factCells = Math.Max(StatusCells, pathColumn - TextCells.Width(ShellText.ReportMargin));
+        var lines = new List<ShellReportLine> { ShellText.FactLine(ShellText.IsolationLabel, factCells, [ShellText.DoctorIsolation(facts.IsolationOn)], [], copyGlyphs: copyGlyphs) };
+        if (facts.IsolationOn)
         {
-            ShellReportLine.Blank,
-        };
+            lines.Add(ShellText.FactLine(ShellText.NetworkLabel, factCells, [IsolationNetworks.Name(facts.Network)], [], copyGlyphs: copyGlyphs));
+        }
+
+        lines.AddRange(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
+            new ShellDoctorColumns(CellsAt, accessCells, plainCells)));
+        lines.Add(ShellReportLine.Blank);
 
         // A blank before each checklist entry but the first (2026-12-02): the status block's blank already stands before the first.
         for (int i = 0; i < rows.Count; i++)
@@ -423,8 +432,7 @@ public static class ShellDoctor
         }
 
         string left = facts.Shell + ShellText.Separator + facts.WorkingFolder;
-        string heading = ShellText.DoctorRight(facts.IsolationOn, facts.Network);
-        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, heading), ShellText.PlainHeading(ShellText.DoctorHeading, left, heading), lines);
+        return new ShellReport(TranscriptHeadings.At(ShellText.DoctorTitle, left, ""), ShellText.PlainHeading(ShellText.DoctorHeading, left), lines);
     }
 
     /// <summary>

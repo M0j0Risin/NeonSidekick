@@ -253,6 +253,9 @@ public static partial class ShellText
     public const string NetworkLabel = "Network";
     public const string SeatbeltLabel = "Seatbelt";
 
+    /// <summary>The doctor's first row, whether isolation is on (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>).</summary>
+    public const string IsolationLabel = "Isolation";
+
     /// <summary>No container yet. Pinned.</summary>
     public const string NoContainerYet = "none yet: one is made at the first isolated command";
 
@@ -308,12 +311,11 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's right part: <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>. Pinned. The mode named as the network's, the
-    /// toolbar's 🫧 while isolation is on and <see cref="IsolationOffGlyph"/> while it's off, since 2026-12-02 (the user's asks: a bare
-    /// <c>both</c> didn't say what it was).
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on</c> or <c>🦋 off</c>, the toolbar's glyphs. Pinned. Since 2026-12-04 (the user's ask: a
+    /// long working folder pushed it out of the heading) a row at the top of the body, with a <see cref="NetworkLabel"/> row under it while isolation
+    /// is on; until then the heading's right part, <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
-    public static string DoctorRight(bool isolation, IsolationNetwork network) =>
-        isolation ? UI.ScreenPane.IsolationGlyph + " isolation on" + Separator + "network: " + IsolationNetworks.Name(network) : IsolationOffGlyph + " isolation off";
+    public static string DoctorIsolation(bool isolation) => isolation ? UI.ScreenPane.IsolationGlyph + " on" : IsolationOffGlyph + " off";
 
     /// <summary>
     /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). The toolbar's Isolation item, its row and picker,
@@ -729,7 +731,7 @@ public static partial class ShellText
         return new ShellReportLine(_ => markup, indent + PurgeLineText, Action: copyGlyphs ? PurgeCommand : null);
     }
 
-    /// <summary>The plain heading: <c>🐚 Shell doctor · powershell · D:\repo · isolation on · internet</c>.</summary>
+    /// <summary>The plain heading: <c>🐚 Shell doctor · powershell · D:\repo</c>.</summary>
     public static string PlainHeading(string name, params string[] parts) =>
         ReportGlyph + " " + name + string.Concat(parts.Where(part => part.Length > 0).Select(part => Separator + part));
 

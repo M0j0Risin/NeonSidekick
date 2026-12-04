@@ -383,7 +383,8 @@ public partial class ChatScreenTests
 
         string? heading = ShellHeadingRow(output, ShellText.DoctorTitle);
         Assert.NotNull(heading);
-        Assert.EndsWith(ShellText.DoctorRight(false, default), heading, StringComparison.Ordinal);
+        Assert.DoesNotContain(ShellText.IsolationOffGlyph, heading, StringComparison.Ordinal);   // out of the heading since 2026-12-04
+        Assert.Contains(ShellText.DoctorIsolation(false), output, StringComparison.Ordinal);   // the body's Isolation row
         Assert.Contains(ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation) ? ShellText.DoctorProbesPolicyOff : ShellText.DoctorProbesNoBackend, output);
         Assert.False(_settings.Current.ShellIsolation);
         Assert.Empty(_chat.Requests);

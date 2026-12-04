@@ -5699,6 +5699,8 @@ internal sealed partial class SettingsMenu
                     Caption = MenuFilter.CaptionOrNull(text, shown.Count, servers.Count) ?? legend,
                     // The legend's lines kept apart and its note over them (MenuPane.CaptionLines, 2026-11-20); the typed filter's caption takes over both.
                     CaptionKeepLines = MenuFilter.CaptionOrNull(text, shown.Count, servers.Count) is null,
+                    // A blank row over the legend, apart from the title (2026-12-04, the user's ask); none over the typed filter's caption.
+                    CaptionGap = MenuFilter.CaptionOrNull(text, shown.Count, servers.Count) is null && legend is not null,
                     CaptionNote = MenuFilter.CaptionOrNull(text, shown.Count, servers.Count) is null ? legendNote : null,
                     Footer = (_, row) => row < shown.Count ? (ReferenceEquals(servers[shown[row]], LeadServerRow) && lead is { } first ? new MenuFooter(first.Band) : ServerFooter(servers[shown[row]])) : null,
                 };
@@ -9706,7 +9708,7 @@ internal sealed partial class SettingsMenu
             // Every row laid out over the whole catalog, so a filter does not move the columns.
             var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, embedded.BytesToDownload, marks.Fit);
             var shown = filter.Arrange(Enumerable.Range(0, embedded.Catalog.Count).Where(i => filter.Matches(embedded.Catalog[i], embedded.State(embedded.Catalog[i]).IsInstalled, marks.Fit)).ToList(), i => embedded.Catalog[i]);
-            var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedModels)), FilteredRows(labels, shown), EmbeddedModelsKeys) { Placeholder = shown.Count == 0, Caption = marks.Caption, CaptionKeepLines = true, CaptionNote = marks.Note };
+            var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedModels)), FilteredRows(labels, shown), EmbeddedModelsKeys) { Placeholder = shown.Count == 0, Caption = marks.Caption, CaptionKeepLines = true, CaptionNote = marks.Note, CaptionGap = true };   // the gap: 2026-12-04, as /server's
             if (await PickChecklistAsync(page, Math.Max(0, shown.IndexOf(cursor)), cancellationToken, filter.Buttons(withInstalled: true)).ConfigureAwait(false) is not { } pick)
             {
                 return Unchanged();

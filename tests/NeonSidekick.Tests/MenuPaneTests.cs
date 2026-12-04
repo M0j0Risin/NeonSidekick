@@ -2172,6 +2172,11 @@ public class MenuPaneTests : IDisposable
         Assert.Equal([("one two", false), ("three four five…", false)], MenuPane.CaptionLines(kept with { Caption = "one two\nthree four five\nsix" }, 16, 2));
         Assert.Equal([("", true), ("its note", true), ("caption", false)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { Caption = "caption", CaptionNote = "its note" }, 20, 3));
         Assert.Equal([("", true), ("only a note", true)], MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { CaptionNote = "only a note" }, 20, 3));
+
+        // CaptionGap (2026-12-04, the user's ask): a blank row over the caption, outside its room; one blank with a note too; none with no caption.
+        Assert.Equal([("", false), ("one two", false), ("three four five", false)], MenuPane.CaptionLines(kept with { CaptionNote = null, CaptionGap = true }, 20, 2));
+        Assert.Equal([("", true), ("a dim note", true), ("one two", false), ("three four five", false)], MenuPane.CaptionLines(kept with { CaptionGap = true }, 20, 3));
+        Assert.Empty(MenuPane.CaptionLines(new MenuPage("t", ["a"], "h") { CaptionGap = true }, 20, 3));
     }
 
     /// <summary>
