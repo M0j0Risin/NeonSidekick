@@ -118,54 +118,36 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Equal(PrivateDeleteOutcome.Gone, store.DeleteForPrivate(9_999, []));
     }
 
-    /// <summary>The rule's 🕶️ (the user's ask): after ⤡ and 🎞️, each missing one closing up; a narrow rule drops 🎞️, then ⤡, then 🕶️.</summary>
+    /// <summary>
+    /// 🕶️ leads the status bar's Status icons while private (2026-12-03, the user's call: off the upper rule), ahead of 📝: alone on an empty strip,
+    /// else one separator before the rest; not private, the strip as it was.
+    /// </summary>
     [Fact]
-    public void UpperRule_ThePrivateMark_FollowsTheButtons_AndGoesLast()
+    public void PrivateStrip_LeadsTheStatusIcons_AheadOfPlanMode()
     {
-        string film = "🎞️";
-        var all = ScreenPane.UpperRule("title", folds: true, 60, film, hidden: true);
-        Assert.StartsWith("─ ⤡ 🎞️ 🕶️ ─", all.Text, StringComparison.Ordinal);
-        Assert.Equal(2, all.FoldColumn);
-        Assert.Equal(4, all.StripColumn);
-        Assert.Equal(4 + TextCells.Width(film + " "), all.PrivateColumn);
-        Assert.Equal(60, TextCells.Width(all.Text));
-        Assert.EndsWith(" title ─", all.Text, StringComparison.Ordinal);
-
-        Assert.StartsWith("─ ⤡ 🕶️ ─", ScreenPane.UpperRule("", folds: true, 40, null, hidden: true).Text, StringComparison.Ordinal);
-        var alone = ScreenPane.UpperRule("", folds: false, 40, null, hidden: true);
-        Assert.StartsWith("─ 🕶️ ─", alone.Text, StringComparison.Ordinal);
-        Assert.Equal(2, alone.PrivateColumn);
-        Assert.Equal(-1, alone.FoldColumn);
-
-        // The drop order: 🎞️ first, then ⤡, then 🕶️.
-        int markCells = TextCells.Width(ScreenPane.PrivateGlyph + " ");
-        int filmCells = TextCells.Width(film + " ");
-        int full = 2 + 2 + filmCells + markCells + ScreenPane.RuleTitleMinRule;
-        Assert.Contains(film, ScreenPane.UpperRule("", true, full, film, true).Text, StringComparison.Ordinal);
-        var noFilm = ScreenPane.UpperRule("", true, full - 1, film, true);
-        Assert.DoesNotContain(film, noFilm.Text, StringComparison.Ordinal);
-        Assert.Contains("⤡", noFilm.Text, StringComparison.Ordinal);
-        Assert.Contains(ScreenPane.PrivateGlyph, noFilm.Text, StringComparison.Ordinal);
-        var noFold = ScreenPane.UpperRule("", true, 2 + markCells + ScreenPane.RuleTitleMinRule + 1, film, true);
-        Assert.DoesNotContain("⤡", noFold.Text, StringComparison.Ordinal);
-        Assert.Contains(ScreenPane.PrivateGlyph, noFold.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(ScreenPane.PrivateGlyph, ScreenPane.UpperRule("", true, 2 + markCells + ScreenPane.RuleTitleMinRule - 1, film, true).Text, StringComparison.Ordinal);
-
-        // Not private: the rule as it was.
-        Assert.Equal(ScreenPane.UpperRule("title", true, 60, film).Text, ScreenPane.UpperRule("title", true, 60, film, hidden: false).Text);
+        Assert.Equal("🔊", ChatScreen.PrivateStrip(false, "🔊"));
+        Assert.Equal("", ChatScreen.PrivateStrip(false, ""));
+        Assert.Equal(PrivateText.Glyph, ChatScreen.PrivateStrip(true, ""));
+        Assert.Equal(PrivateText.Glyph + ChatScreen.GlyphSeparator + "🔊", ChatScreen.PrivateStrip(true, "🔊"));
+        Assert.Equal(PrivateText.Glyph + ChatScreen.GlyphSeparator + Plans.PlanText.Glyph + ChatScreen.GlyphSeparator + "🔊",
+            ChatScreen.PrivateStrip(true, ChatScreen.PlanStrip(true, "🔊")));
     }
 
     /// <summary>
-    /// The upper rule carries no shell-isolation mark (2026-12-02, the user's call: the toolbar's isolation item shows it; 🫧 followed 🕶️ there from
-    /// 2026-11-30): with every mark it is ⤡ 🎞️ 🕶️ and the title.
+    /// The upper rule carries no private mark (2026-12-03: 🕶️ is one of the Status icons now; it followed ⤡ and 🎞️ there from 2026-11-25) nor the
+    /// shell-isolation mark (2026-12-02, the toolbar's isolation item): ⤡ 🎞️ and the title, their columns as before 2026-11-25.
     /// </summary>
     [Fact]
-    public void UpperRule_HasNoIsolationMark()
+    public void UpperRule_HasNoPrivateMark_NorIsolationMark()
     {
-        var all = ScreenPane.UpperRule("title", folds: true, 60, "🎞️", hidden: true);
-        Assert.StartsWith("─ ⤡ 🎞️ 🕶️ ─", all.Text, StringComparison.Ordinal);
+        var all = ScreenPane.UpperRule("title", folds: true, 60, "🎞️");
+        Assert.StartsWith("─ ⤡ 🎞️ ─", all.Text, StringComparison.Ordinal);
+        Assert.Equal(2, all.FoldColumn);
+        Assert.Equal(4, all.StripColumn);
+        Assert.DoesNotContain(PrivateText.Glyph, all.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(ScreenPane.IsolationGlyph, all.Text, StringComparison.Ordinal);
         Assert.Equal(60, TextCells.Width(all.Text));
+        Assert.EndsWith(" title ─", all.Text, StringComparison.Ordinal);
     }
 
     /// <summary>A private <c>/claude</c> and server keep no transcript and never resume (the CLI proof of 2026-11-25).</summary>

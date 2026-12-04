@@ -82,7 +82,7 @@ internal static class HelpToolCatalog
         T(CreateDirectoryTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a folder, and any missing parents, under the working directory.", setup: FileSetup),
         T(MoveTool.ToolName, FilesGroup, SettingsField.FileTools, "Renames or moves a file or folder under the working directory.", setup: FileSetup),
         T(CopyTool.ToolName, FilesGroup, SettingsField.FileTools, "Copies a file or folder, with everything in it, to a new path under the working directory; a saved picture by its full path (not in a private conversation).", setup: FileSetup),
-        T(DeleteTool.ToolName, FilesGroup, SettingsField.FileTools, "Deletes a file or folder under the working directory, to the bin or for good, as the user's delete setting says.", setup: FileSetup),
+        T(DeleteTool.ToolName, FilesGroup, SettingsField.FileTools, "Deletes a file or folder under the working directory, to the bin or for good, as the user's delete setting says; in a private conversation, as *Private deletes* says.", setup: FileSetup),
         T(ZipTool.ToolName, FilesGroup, SettingsField.FileTools, "Packs a file or folder under the working directory into a .zip archive.", setup: FileSetup),
         T(UnzipTool.ToolName, FilesGroup, SettingsField.FileTools, "Extracts a .zip archive under the working directory into a folder.", setup: FileSetup),
         T(OpenTool.ToolName, FilesGroup, SettingsField.FileTools, "Opens a file in the user's own editor or viewer, or a folder in the file manager, on their screen.", setup: FileSetup),
@@ -134,7 +134,7 @@ internal static class HelpToolCatalog
         T(VaultWriteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Writes a note in the vault: creates, replaces, appends or prepends.", setup: "needs a vault in *Obsidian vault*"),
         T(VaultPropertiesTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Reads or changes a note's properties (its frontmatter).", setup: "needs a vault in *Obsidian vault*"),
         T(VaultMoveTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Renames or moves a note and rewrites every link that pointed at it.", setup: "needs a vault in *Obsidian vault*"),
-        T(VaultDeleteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Deletes a note or attachment where the vault sends deleted files, so it can be restored.", needs: [SettingsField.ObsidianAllowDelete], setup: "needs a vault in *Obsidian vault*"),
+        T(VaultDeleteTool.ToolName, ToolsText.ObsidianTabTitle, SettingsField.ObsidianTools, "Deletes a note or attachment where the vault sends deleted files, so it can be restored; in a private conversation *Private deletes* may ask or delete it for good.", needs: [SettingsField.ObsidianAllowDelete], setup: "needs a vault in *Obsidian vault*"),
         // SQL
         T(SqlConnectionsTool.ToolName, ToolsText.SqlTabTitle, SettingsField.SqlTools, "Lists the SQL Server connections the user has set up.", setup: Conn("sql.json", "sql")),
         T(SqlTablesTool.ToolName, ToolsText.SqlTabTitle, SettingsField.SqlTools, "Lists a SQL Server database's tables and views with their row counts.", setup: Conn("sql.json", "sql")),

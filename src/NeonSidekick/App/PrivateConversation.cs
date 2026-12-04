@@ -56,9 +56,9 @@ public sealed class PrivateConversation
     /// One stretch's state, swapped whole by <see cref="Enter"/> and <see cref="Leave"/> (2026-11-26, the review's #86): a Kestrel read, or
     /// <see cref="ReleaseLog"/> on a reflection's continuation, sees one stretch's id, reason, pictures value and hide together, never a mix.
     /// </summary>
-    private sealed record StretchState(string Id, PrivateReason Reason, PrivatePicturesMode Pictures, bool HideLog)
+    private sealed record StretchState(string Id, PrivateReason Reason, PrivatePicturesMode Pictures, bool HideLog, PrivateDeletesMode Deletes)
     {
-        public static readonly StretchState None = new("", PrivateReason.None, PrivatePicturesMode.Ask, false);
+        public static readonly StretchState None = new("", PrivateReason.None, PrivatePicturesMode.Ask, false, PrivateDeletesMode.Ask);
     }
 
     private volatile StretchState _state = StretchState.None;
@@ -78,11 +78,14 @@ public sealed class PrivateConversation
     /// <summary><c>Private pictures</c> as it was when the conversation went private.</summary>
     public PrivatePicturesMode Pictures => _state.Pictures;
 
+    /// <summary><c>Private deletes</c> as it was when the conversation went private (2026-12-03): what the model's deletes do.</summary>
+    public PrivateDeletesMode Deletes => _state.Deletes;
+
     /// <summary><c>Private log text</c> as it was when the conversation went private: whether the log hides it.</summary>
     public bool HideLog => _state.HideLog;
 
     /// <summary>
-    /// The conversation goes private: a new stretch id, the two values fixed, the process-wide switches on (<see cref="PrivateMode"/>). The lists stay:
+    /// The conversation goes private: a new stretch id, the three values fixed, the process-wide switches on (<see cref="PrivateMode"/>). The lists stay:
     /// what the conversation wrote before is still its own to delete. Returns the new id.
     /// </summary>
     public string Enter(PrivateReason reason, AppSettingsData effective)
@@ -94,7 +97,7 @@ public sealed class PrivateConversation
         }
 
         string id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
-        var state = new StretchState(id, reason, PrivatePictures.Resolve(effective), PrivateLogText.Resolve(effective));
+        var state = new StretchState(id, reason, PrivatePictures.Resolve(effective), PrivateLogText.Resolve(effective), PrivateDeletes.Resolve(effective));
         _state = state;
         PrivateMode.Active = true;
         if (state.HideLog)

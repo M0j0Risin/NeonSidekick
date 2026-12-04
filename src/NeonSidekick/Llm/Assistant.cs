@@ -254,7 +254,8 @@ public sealed class Assistant
     /// <summary>
     /// The sentence <see cref="ObsidianRule"/> gains while <c>vault_delete</c> is offered (later on 2026-09-22: the setting
     /// <c>Obsidian allow delete (.trash)</c> on, on by default since 2026-09-23, and the tool not switched off): what the delete does and that it
-    /// waits for the user's word. Appended right after the vault sentence by <see cref="DefaultRules"/>. Pinned.
+    /// waits for the user's word. Appended right after the vault sentence by <see cref="DefaultRules"/>. Pinned. It stays one static rule in a
+    /// private conversation (2026-12-03): there <c>vault_delete</c>'s own description says what <c>Private deletes</c> does, as <c>delete</c>'s does.
     /// </summary>
     public const string ObsidianDeleteRule =
         NeonSidekick.Llm.Tools.VaultDeleteTool.ToolName + " moves a note or attachment into the vault's .trash, where Obsidian can restore it; use it only when the user asks for a deletion.";

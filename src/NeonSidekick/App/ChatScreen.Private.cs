@@ -88,7 +88,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The lines a fresh private conversation prints: the notice, what deliberate saves still do (<see cref="PrivateText.SavesNote"/>, 2026-11-26), and the
-    /// pictures note under <c>ask</c> or <c>delete</c>.
+    /// pictures note under <c>ask</c> or <c>delete</c>, and the deletes note under <c>Private deletes</c> <c>delete</c> (2026-12-03).
     /// </summary>
     private IReadOnlyList<string> PrivateStartLines(bool fresh)
     {
@@ -103,7 +103,56 @@ internal sealed partial class ChatScreen
                 break;
         }
 
+        if (_private.Deletes == PrivateDeletesMode.Delete)
+        {
+            lines.Add(PrivateText.DeletesForGoodNote);
+        }
+
         return lines;
+    }
+
+    /// <summary>
+    /// <c>delete</c>'s and <c>vault_delete</c>'s view of a private conversation (2026-12-03, <c>Private deletes</c>): its mode while private, and the
+    /// card (<see cref="AskPrivateDeleteAsync"/>).
+    /// </summary>
+    private Llm.Tools.PrivateDeleteHooks PrivateDeletesHooks() =>
+        new(() => _private.IsPrivate ? _private.Deletes : null, AskPrivateDeleteAsync);
+
+    /// <summary>
+    /// The delete card, at the PC and on the page, whoever answers first (as <see cref="ConfirmBothAsync"/>): Delete for good (the cursor), the bin or
+    /// the vault's .trash, Don't delete (Esc too). Null when no one could be asked — no pane, or a gap or audit pass that may not wait on the user
+    /// (<see cref="GapAsksBarred"/>) — which deletes as usual.
+    /// </summary>
+    private async Task<Llm.Tools.PrivateDeleteChoice?> AskPrivateDeleteAsync(string name, Llm.Tools.PrivateDeleteKeeper keeper, CancellationToken turnToken)
+    {
+        if (!_pane.Enabled || GapAsksBarred(_effective()))
+        {
+            return null;
+        }
+
+        string question = PrivateText.DeleteQuestion(name);
+        string caption = PrivateText.DeleteCaption(keeper);
+        string[] rows = [PrivateText.DeleteForGoodRow, PrivateText.DeleteKeepRow(keeper), PrivateText.DeleteDeclineRow];
+        var page = new MenuPage(question, rows, PrivateText.DeleteHint(keeper))
+        {
+            Caption = caption,
+            Hotkeys = new Dictionary<char, int> { ['d'] = 0, [PrivateText.DeleteKeepKey(keeper)] = 1, ['n'] = 2 },
+        };
+        var spec = new WebUi.WebAskSpec("confirm", question,
+            [new WebUi.WebChoice("forgood", rows[0]), new WebUi.WebChoice("keep", rows[1]), new WebUi.WebChoice("decline", rows[2])], Body: caption);
+        var outcome = await AskBothAsync<int?>(spec, token => _menu.ChooseAsync(page, token), a => a.Choice switch { "forgood" => 0, "keep" => 1, _ => 2 },
+            PrivateText.DeleteAskFailed, turnToken).ConfigureAwait(false);
+        if (outcome.NeverAsked)
+        {
+            return null;
+        }
+
+        return outcome.Value switch
+        {
+            0 => Llm.Tools.PrivateDeleteChoice.ForGood,
+            1 => Llm.Tools.PrivateDeleteChoice.Keep,
+            _ => Llm.Tools.PrivateDeleteChoice.Decline,
+        };
     }
 
     private void SayPrivateStart(bool fresh)
@@ -892,21 +941,17 @@ internal sealed partial class ChatScreen
             Hotkeys = new Dictionary<char, int> { ['k'] = 0, ['d'] = 1 },
         };
 
-    /// <summary>The line the upper rule's 🕶️ runs after its yes (2026-12-01): <c>/clear</c>, its private path. Pinned.</summary>
+    /// <summary>The line the Status icons' 🕶️ runs after its yes (2026-12-01, on the upper rule until 2026-12-03): <c>/clear</c>, its private path. Pinned.</summary>
     public const string PrivateClearLine = "/clear";
 
     // 🕶️ double-clicked under a reply (2026-12-01): set until the idle loop's top takes it, as 📌's unpin is held (_unpinOnIdle).
     private int _privateClearOnIdle;
 
     /// <summary>
-    /// A double-click on an upper rule mark at the idle line (2026-12-01, the user's ask): 🕶️ asks and then clears as <c>/clear</c> does (🫧 landed
-    /// on the <c>Shell isolation</c> row until 2026-12-02, when the toolbar's isolation item took its place). True when the dispatch ended the screen.
+    /// A double-click on 🕶️ at the idle line (2026-12-01, the user's ask; on the upper rule until 2026-12-03, the status bar's Status icons since, the
+    /// user's call): asks and then clears as <c>/clear</c> does. True when the dispatch ended the screen.
     /// </summary>
-    private async Task<bool> RuleMarkAsync(UpperRuleMark mark, CancellationToken cancellationToken)
-    {
-        _ = mark;   // 🕶️, the one mark left
-        return await ClearPrivateFromMarkAsync(cancellationToken).ConfigureAwait(false);
-    }
+    private Task<bool> PrivateClearAsync(CancellationToken cancellationToken) => ClearPrivateFromMarkAsync(cancellationToken);
 
     /// <summary>
     /// 🕶️'s clear (2026-12-01, the user's ask: <c>/clear</c> from the mark, with its confirmation): a yes/no first, unless <c>/clear</c>'s own pictures
@@ -940,9 +985,8 @@ internal sealed partial class ChatScreen
     /// 🕶️'s double-click under a reply (2026-12-01): the clear held for the idle line, said once (a second does nothing), so it never stops the
     /// reply as a typed <c>/clear</c> would. Notices go through the queue the camera's click uses.
     /// </summary>
-    private void RuleMarkWatched(UpperRuleMark mark)
+    private void PrivateClearWatched()
     {
-        _ = mark;
         if (Interlocked.CompareExchange(ref _privateClearOnIdle, 1, 0) == 0)
         {
             _learnNotices.Enqueue(MidTurnDeferredNotice(PrivateClearLine));

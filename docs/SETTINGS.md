@@ -75,6 +75,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `all` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. | `ask` |
+| Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
 | Private log text | `hide`: the `--log` file reads `[private]` for what a private conversation says. `keep` logs it as usual. | `hide` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
 
@@ -676,7 +677,7 @@ The file tools and the places beyond the working directory they reach.
 | Setting | What it does | Default |
 |---|---|---|
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
-| File deletes to Recycle bin | Sends deletes to the Recycle bin (*File deletes to Trash* on a Mac): `delete`, `/undo`, `/rewind … files`, the picture windows, *ComfyUI workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
+| File deletes to Recycle bin | Sends deletes to the Recycle bin (*File deletes to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows, *ComfyUI workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
 | File checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
 | File checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
 | File checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |

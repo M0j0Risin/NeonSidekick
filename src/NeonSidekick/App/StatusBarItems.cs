@@ -67,7 +67,7 @@ public static class StatusBarItems
     public static string Describe(string id) => id switch
     {
         Spinner => "turn activity spinner, info and stop hint: always on",
-        Status => "status icons: 🔊 🎤 👂 ✋, 🏷️, 📝, 👥",
+        Status => "status icons: 🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥",
         Reading => "reading info while reading is active (/read or /echo)",
         Usage => "context and usage info",
         Model => "the model's name and its reasoning mark, or 💤 while unloaded",

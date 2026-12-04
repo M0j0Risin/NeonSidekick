@@ -72,6 +72,7 @@ public class ConsistencyPassTests
         InfoPane.StopsHint(UsageText.BenchSessionStopKeysWithDeleteAll),   // a biggest session's stop (2026-11-29)
         SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
         PrivateText.PicturesHint, PrivateText.EndHint, PrivateText.ClearHint,   // the private pictures question and the end's and /clear's three rows (2026-11-30)
+        PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.Bin), PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.VaultTrash),   // the private delete card (2026-12-03)
         NeonSidekick.ProjectInit.ProjectInitText.QuestionKeys, NeonSidekick.ProjectInit.ProjectInitText.NotesKeys, NeonSidekick.ProjectInit.ProjectInitText.FeedbackKeys,   // /project-init's questions, Write pane and Revise slot (2026-11-23)
         .. new[] { SettingsField.FileTools, SettingsField.ImageTools, SettingsField.PrintTools, SettingsField.ScreenTools, SettingsField.ObsidianTools, SettingsField.YouTubeTools }
             .Select(field => SettingsMenu.SettingButtonKeys(SettingsMenu.SettingButtonsFor(field)!)),   // the setting buttons' pages (2026-10-09)

@@ -6,6 +6,12 @@ using NeonSidekick.Files;
 
 namespace NeonSidekick.Obsidian;
 
+/// <summary>
+/// A <c>vault_delete</c> that passed its checks (2026-12-03, <c>Private deletes</c>): the vault's root, the file, its path in the vault, the notes and
+/// canvases linking it, the "also named" tail, and whether the system's bin (not the vault's <c>.trash</c>) would keep it.
+/// </summary>
+public sealed record VaultDeletePlan(string Root, string Full, string Relative, IReadOnlyList<string> LinkedFrom, string Also, bool ToBin);
+
 /// <summary>How <c>vault_write</c> puts its content in a note.</summary>
 public enum VaultWriteMode
 {
@@ -941,8 +947,17 @@ public sealed class ObsidianVault
     /// or a name nothing matches is refused. The links that still point at it are left alone (a deletion is no
     /// rename) and named in the result, so the model can tell the user what now reads as unresolved.
     /// </summary>
-    public string Delete(string target, CancellationToken cancellationToken = default)
+    public string Delete(string target, CancellationToken cancellationToken = default) =>
+        DeleteCheck(target, out var plan, cancellationToken) ?? Delete(plan!, forGood: false);
+
+    /// <summary>
+    /// <see cref="Delete(string, CancellationToken)"/>'s checks alone, under the lock and nothing moved (2026-12-03, <c>Private deletes</c>: the card
+    /// can't wait inside the lock, and asks only for a delete that will go ahead): the refusal's text, or null with the <paramref name="plan"/>
+    /// for <see cref="Delete(VaultDeletePlan, bool)"/>.
+    /// </summary>
+    public string? DeleteCheck(string target, out VaultDeletePlan? plan, CancellationToken cancellationToken = default)
     {
+        plan = null;
         lock (_gate)
         {
             if (!Open(out string root, out string error, cancellationToken))
@@ -1031,8 +1046,37 @@ public sealed class ObsidianVault
                 return refused;
             }
 
+            // The system's bin keeps it only where the bin would take it (review 3's pass 19: Delete falls through to .trash otherwise).
+            bool toBin = TrashOption(root) == "system" && SystemTrash?.Invoke() is { } systemBin && systemBin.Probe(root) is null;
+            plan = new VaultDeletePlan(root, full, relative, linkedFrom, also, toBin);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Deletes what a passed <see cref="DeleteCheck"/> found: where the vault sends deleted files, or for good with <paramref name="forGood"/>
+    /// (2026-12-03, a private conversation's <c>Private deletes</c> alone: never otherwise, D15). A file gone since the check is not found.
+    /// </summary>
+    public string Delete(VaultDeletePlan plan, bool forGood)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        (string root, string full, string relative, var linkedFrom, string also) = (plan.Root, plan.Full, plan.Relative, plan.LinkedFrom, plan.Also);
+        lock (_gate)
+        {
+            if (!File.Exists(full))
+            {
+                return ObsidianText.NotFound(relative, []);
+            }
+
             try
             {
+                if (forGood)
+                {
+                    File.Delete(full);
+                    DiagnosticLog.Info(Category, $"Deleted {relative} for good (a private conversation)");
+                    return ObsidianText.WithAlso(ObsidianText.DeletedForGood(relative, linkedFrom, MaxLinesShown), also);
+                }
+
                 // Where Obsidian's own setting sends a deleted file (2026-10-22, review U6, the fix plan's D3): the system's bin under
                 // trashOption system (its default), the vault's .trash under local — and under none too, never deleted for good (D15).
                 if (TrashOption(root) == "system" && SystemTrash?.Invoke() is { } bin)

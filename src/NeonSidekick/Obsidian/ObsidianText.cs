@@ -232,10 +232,19 @@ public static class ObsidianText
     /// left as they are, so Obsidian now shows them unresolved. <paramref name="linkedFrom"/> is the whole list;
     /// past <paramref name="max"/> the rest is counted. Pinned.
     /// </summary>
-    public static string Deleted(string relative, string trashPath, IReadOnlyList<string> linkedFrom, int max = int.MaxValue)
+    public static string Deleted(string relative, string trashPath, IReadOnlyList<string> linkedFrom, int max = int.MaxValue) =>
+        WithLinkedFrom($"deleted {relative} (moved to {trashPath})", linkedFrom, max);
+
+    /// <summary>
+    /// A delete for good (2026-12-03): only a private conversation's <c>Private deletes</c> (the setting or the card's Delete for good) reaches
+    /// it, with <see cref="Deleted"/>'s linked-from tail. Pinned.
+    /// </summary>
+    public static string DeletedForGood(string relative, IReadOnlyList<string> linkedFrom, int max = int.MaxValue) =>
+        WithLinkedFrom($"deleted {relative} for good", linkedFrom, max);
+
+    private static string WithLinkedFrom(string head, IReadOnlyList<string> linkedFrom, int max)
     {
         ArgumentNullException.ThrowIfNull(linkedFrom);
-        string head = $"deleted {relative} (moved to {trashPath})";
         if (linkedFrom.Count == 0)
         {
             return head + "; nothing links to it";

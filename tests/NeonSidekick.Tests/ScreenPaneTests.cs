@@ -609,41 +609,30 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
-    /// The upper rule's 🕶️ takes a click (2026-12-01, the user's ask): on its two cells and the space after them, nothing on another row, under an
-    /// overlay, or once the mark goes (🫧 beside it until 2026-12-02). Its pair key is a band of its own.
+    /// The Status icons' 🕶️ takes a click (2026-12-03, off the upper rule, where it did since 2026-12-01): a strip glyph with its U+FE0F, so the hit
+    /// names <see cref="PrivateText.Glyph"/> on its two cells and the next glyph after the separator; it pairs by column, as every strip glyph.
     /// </summary>
     [Fact]
-    public void RuleMarks_TakeAClick_OnTheirCells()
+    public void ThePrivateMark_AmongTheStatusIcons_TakesAClick_OnItsCells()
     {
-        _cursorTop = 100;   // the upper rule at 99
-        bool hidden = false;
+        _cursorTop = 100;
         using var pane = Pane();
-        pane.PrivateMark = () => hidden;
+        pane.Hint = () => "idle";
+        pane.Strip = () => ChatScreen.PrivateStrip(true, "🔊");
+        pane.Trailer = () => "";
+        pane.HintLayout = () => [ScreenPane.HintSlot.Strip];
         pane.Show();
-        Assert.Null(pane.UpperRuleMarkAt(2, 99));
+        pane.ShowInput("", 0);
 
-        hidden = true;
-        _time.Advance(ScreenPane.Tick);
-        var parts = ScreenPane.UpperRule("", folds: false, 40, hidden: true);
-        Assert.Equal(2, parts.PrivateColumn);   // ─ 🕶️
-        foreach (int x in new[] { 2, 3, 4 })
+        foreach (int x in new[] { 0, 1 })
         {
-            Assert.Equal(UpperRuleMark.Private, pane.UpperRuleMarkAt(x, 99));
+            Assert.True(pane.TryHitHint(x, 102, out var hit));
+            Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, PrivateText.Glyph, 0), hit);
         }
 
-        Assert.Null(pane.UpperRuleMarkAt(1, 99));
-        Assert.Null(pane.UpperRuleMarkAt(5, 99));
-        Assert.Null(pane.UpperRuleMarkAt(2, 98));
-
-        pane.ShowOverlay(new Markup("a"), "Esc closes");
-        Assert.Null(pane.UpperRuleMarkAt(2, 99));
-        pane.CloseOverlay();
-
-        hidden = false;
-        _time.Advance(ScreenPane.Tick);
-        Assert.Null(pane.UpperRuleMarkAt(3, 99));   // the mark gone
-
-        Assert.Equal(-700_001, InputLine.UpperRuleMarkPairKey(UpperRuleMark.Private));
+        Assert.True(pane.TryHitHint(3, 102, out var next));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, "🔊", 3), next);
+        Assert.Equal(8, InputLine.HintPairKey(new ScreenPane.HintHit(ScreenPane.HintZone.Strip, PrivateText.Glyph, 0)));
     }
 
     /// <summary>

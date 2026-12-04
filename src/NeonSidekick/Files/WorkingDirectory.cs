@@ -611,6 +611,15 @@ public sealed record DeleteResult(FileOutcome Outcome, string Relative, bool IsD
 {
     /// <summary>How it went (later on 2026-10-15): for good, to the Recycle bin, or for good on a drive with no bin.</summary>
     public DeleteWay Way { get; init; }
+
+    /// <summary>
+    /// A passed <see cref="WorkingDirectory.DeleteCheck"/>'s full path (2026-12-03, <c>Private deletes</c>: the card asks between the check and
+    /// the delete); null once deleted, and on a refusal.
+    /// </summary>
+    public string? Full { get; init; }
+
+    /// <summary>A passed check's item is a link, removed alone and never through the bin (2026-12-03).</summary>
+    public bool IsLink { get; init; }
 }
 
 /// <summary>What <see cref="WorkingDirectory.PurgeFolder"/> removed: the files, the folders and their bytes (<c>PurgeResult</c> until 2026-10-01).</summary>
@@ -4258,7 +4267,16 @@ public sealed class WorkingDirectory
     /// <see cref="Delete(string)"/> with the walk under a folder cancellable (2026-10-22, review P9: the .git and database walks ran one after
     /// the other, unbounded, on the turn's thread; now one walk, read between entries, which the tool runs off that thread).
     /// </summary>
-    public DeleteResult Delete(string relative, CancellationToken cancellationToken)
+    public DeleteResult Delete(string relative, CancellationToken cancellationToken) =>
+        Delete(DeleteCheck(relative, cancellationToken), RecycleDeletes?.Invoke());
+
+    /// <summary>
+    /// <see cref="Delete(string, CancellationToken)"/>'s refusals alone, nothing deleted (2026-12-03, <c>Private deletes</c>: a private
+    /// conversation's card asks only for a delete that will go ahead): the path, missing, the root, <c>.git</c>, a folder holding a guarded
+    /// database. <see cref="FileOutcome.Ok"/> carries the <see cref="DeleteResult.Full"/> path and whether it is a link, for
+    /// <see cref="Delete(DeleteResult, IRecycleBin?)"/>.
+    /// </summary>
+    public DeleteResult DeleteCheck(string relative, CancellationToken cancellationToken)
     {
         var outcome = Resolve(relative, forWrite: true, linkItself: true, out string full);
         if (outcome != FileOutcome.Ok)
@@ -4294,11 +4312,34 @@ public sealed class WorkingDirectory
                 return new DeleteResult(held, display, isDirectory);
             }
 
+            return new DeleteResult(FileOutcome.Ok, display, isDirectory) { Full = full, IsLink = isLink };
+        }
+        catch (Exception ex) when (IsFileFailure(ex))
+        {
+            return new DeleteResult(FileOutcome.Failed, Relative(full), false, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Deletes what a passed <see cref="DeleteCheck"/> found, to <paramref name="bin"/> (null: for good; 2026-12-03, the bin chosen per call so a
+    /// private conversation's <c>Private deletes</c> can skip it); a refused check comes back as it was. Something changed since the check
+    /// answers as the delete's own failure.
+    /// </summary>
+    public DeleteResult Delete(DeleteResult check, IRecycleBin? bin)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        if (check.Outcome != FileOutcome.Ok || check.Full is not { } full)
+        {
+            return check;
+        }
+
+        try
+        {
             // To the bin while the setting is on (later on 2026-10-15); a link, a drive with no bin and the setting off delete directly.
             PrepareWrite(() => FileJournal.Removing(this, full), full, linkItself: true);
-            var way = FileDeletes.Remove(full, isDirectory, isLink, RecycleDeletes?.Invoke());
+            var way = FileDeletes.Remove(full, check.IsDirectory, check.IsLink, bin);
             DiagnosticLog.Debug(Category, DeletedLogLine(Relative(full)) + (way == DeleteWay.Recycled ? " (to the " + FileText.RecycleBinName + ")" : ""));
-            return new DeleteResult(FileOutcome.Ok, display, isDirectory) { Way = way };
+            return check with { Way = way, Full = null };
         }
         catch (Exception ex) when (IsFileFailure(ex))
         {

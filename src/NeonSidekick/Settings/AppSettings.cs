@@ -1106,6 +1106,7 @@ public sealed class AppSettings : IDisposable
         SessionShowName = source.SessionShowName,
         PrivateAtStart = source.PrivateAtStart,
         PrivatePictures = source.PrivatePictures,
+        PrivateDeletes = source.PrivateDeletes,
         PrivateLogText = source.PrivateLogText,
         PrivateLearning = source.PrivateLearning,
         SessionSaveThinking = source.SessionSaveThinking,

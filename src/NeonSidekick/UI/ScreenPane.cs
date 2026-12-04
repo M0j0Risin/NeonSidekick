@@ -225,8 +225,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The upper rule's 🎞️ (2026-10-03; StripToggle, a toggle since 2026-11-25): the label the last draw put there (null = none),
     // and the column it landed at (-1 = none drawn), for TryHitStripToggle and the tick.
     private Func<string?> _stripToggle = static () => null;
-    private Func<bool> _privateMark = static () => false;
-    private bool _drawnPrivate;
     private string? _drawnStripToggle;
     private int _stripToggleColumn = -1;
 
@@ -239,10 +237,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The upper rule's title (2026-09-28): the column it landed at (-1 = none drawn) and its cells, for TryHitRuleTitle.
     private int _ruleTitleColumn = -1;
     private int _ruleTitleCells;
-
-    // The upper rule's 🕶️ (2026-12-01, the user's ask: a double-click acts on it): its column, -1 = not drawn, for UpperRuleMarkAt. 🫧 beside
-    // it went on 2026-12-02 (the user's call: the toolbar's isolation item shows it).
-    private int _privateColumn = -1;
 
     // The lower rule's items (2026-11-23, the user's ask: the jobs group; the processes' count since 2026-10-12, the update's marker since
     // 2026-11-04): their provider, the ones last drawn for the tick (as one key), and where each landed, for LowerRuleItemAt.
@@ -1365,20 +1359,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// Whether the conversation is private (2026-11-25, the private-conversations plan, the user's ask): <see cref="PrivateGlyph"/> on the upper rule after
-    /// ⤡ and 🎞️, in <see cref="Theme.AccentSecondary"/>. Unlike the two buttons it stays under an overlay; since 2026-12-01 (the user's ask) a
-    /// double-click on it clears the private conversation (<see cref="UpperRuleMarkAt"/>, never under an overlay). Read at each draw and on the tick.
-    /// </summary>
-    public Func<bool> PrivateMark
-    {
-        get => _privateMark;
-        set => _privateMark = value ?? throw new ArgumentNullException(nameof(value));
-    }
-
-    /// <summary>The upper rule's private mark. Two cells, as 🎞️ is.</summary>
-    public const string PrivateGlyph = "🕶️";
-
-    /// <summary>
     /// Shell isolation's glyph: the toolbar's isolation item while it is on (2026-12-02), its row's and picker's value, the doctor's heading.
     /// Two cells. On the upper rule after 🕶️ from 2026-11-30 until 2026-12-02 (the user's call: the toolbar item shows it).
     /// </summary>
@@ -1550,29 +1530,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             }
 
             return y == top - CursorDepth - 1 && x >= _ruleTitleColumn - 1 && x <= _ruleTitleColumn + _ruleTitleCells;
-        }
-    }
-
-    /// <summary>
-    /// The upper rule's mark a click at buffer cell (<paramref name="x"/>, <paramref name="y"/>) landed on (2026-12-01, the user's ask: a
-    /// double-click on 🕶️ clears the private conversation; 🫧 too until 2026-12-02): its two cells and the space after them. Null with
-    /// none drawn there, an overlay drawn, the pane lifted or disabled, or no geometry, as <see cref="TryHitRuleTitle"/>.
-    /// </summary>
-    public UpperRuleMark? UpperRuleMarkAt(int x, int y)
-    {
-        if (!Enabled)
-        {
-            return null;
-        }
-
-        lock (_gate)
-        {
-            if (!_drawn || _drawnOverlay || _batch > 0 || _modal > 0 || _geometry?.CursorTop() is not int top || y != top - CursorDepth - 1)
-            {
-                return null;
-            }
-
-            return _privateColumn >= 0 && x >= _privateColumn && x <= _privateColumn + TextCells.Width(PrivateGlyph) ? UpperRuleMark.Private : null;
         }
     }
 
@@ -8287,17 +8244,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _drawnRuleTitle = _ruleTitle();
         _drawnFolds = FoldsWanted();
         _drawnStripToggle = StripToggleWanted();
-        _drawnPrivate = _privateMark();
         _drawnRuleMark = RuleMarks.StyleFor(_ruleMark, Theme.PageGround, Theme.PageInk);
         var rule = _drawnRuleMark ?? Theme.PaneRule;
-        var parts = UpperRule(_drawnRuleTitle, _drawnFolds, width, _drawnStripToggle, _drawnPrivate);
+        var parts = UpperRule(_drawnRuleTitle, _drawnFolds, width, _drawnStripToggle);
         _foldColumn = parts.FoldColumn;
         _stripToggleColumn = parts.StripColumn;
         _ruleTitleColumn = parts.TitleColumn;
         _ruleTitleCells = parts.TitleCells;
-        _privateColumn = parts.PrivateColumn;
         WriteRuleText(parts.Lead, 0, width, rule);
-        foreach (var text in new[] { parts.Button, parts.Strip, parts.Private })
+        foreach (var text in new[] { parts.Button, parts.Strip })
         {
             if (text.Length > 0)
             {
@@ -8307,7 +8262,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         // The rest: the glyphs in the rule's style (a mark's, 2026-10-18; the gradient's, 2026-11-01), the session's name between them
         // in the theme's as ever.
-        int restColumn = TextCells.Width(parts.Lead + parts.Button + parts.Strip + parts.Private);
+        int restColumn = TextCells.Width(parts.Lead + parts.Button + parts.Strip);
         int restWidth = width - restColumn;
         if (FitRuleTitle(_drawnRuleTitle, restWidth) is var (fitted, left))
         {
@@ -8334,7 +8289,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// Whether the upper rule's buttons wanted now are not what the drawn rule shows: a run came to fold, or the last fold
     /// went; the strip got its first picture or lost its last, the setting flipped, the window's room for the strip changed (2026-10-03).
     /// </summary>
-    private bool RuleButtonsChanged() => FoldsWanted() != _drawnFolds || !string.Equals(StripToggleWanted(), _drawnStripToggle, StringComparison.Ordinal) || _privateMark() != _drawnPrivate;
+    private bool RuleButtonsChanged() => FoldsWanted() != _drawnFolds || !string.Equals(StripToggleWanted(), _drawnStripToggle, StringComparison.Ordinal);
 
     /// <summary>
     /// The upper rule cut in the pieces <see cref="UpperRule"/> draws in their own styles, left to right — the rule's
@@ -8346,10 +8301,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <see cref="Strip"/> is the picture strip's 🎞️ and the space after it (2026-10-03, <see cref="StripToggle"/>), drawn between
     /// the <see cref="Button"/> and the <see cref="Rest"/>, at <see cref="StripColumn"/> (−1 = not drawn).
     /// </remarks>
-    public readonly record struct UpperRuleParts(string Lead, string Button, string Rest, int FoldColumn, int TitleColumn = -1, int TitleCells = 0, string Strip = "", int StripColumn = -1, string Private = "", int PrivateColumn = -1)
+    public readonly record struct UpperRuleParts(string Lead, string Button, string Rest, int FoldColumn, int TitleColumn = -1, int TitleCells = 0, string Strip = "", int StripColumn = -1)
     {
         /// <summary>The whole rule as one string.</summary>
-        public string Text => Lead + Button + Strip + Private + Rest;
+        public string Text => Lead + Button + Strip + Rest;
     }
 
     /// <summary>
@@ -8360,41 +8315,35 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// title is. With a <paramref name="strip"/> label (2026-10-03, the user's ask: the picture strip's 🎞️) it
     /// follows ⤡ with a space after it, or takes ⤡'s place without folds — <c>─ ⤡ 🎞️ ──────── title ─</c>,
     /// <c>─ 🎞️ ──────── title ─</c>. A width that cannot keep <see cref="RuleTitleMinRule"/> glyphs after the buttons drops
-    /// the 🎞️ first, then ⤡; with neither it is <see cref="RuleWithTitle"/> alone. Pure, pinned. With <paramref name="hidden"/> the private
-    /// mark follows the buttons (the shell-isolation mark after it from 2026-11-30 until 2026-12-02, when the toolbar item took its place).
+    /// the 🎞️ first, then ⤡; with neither it is <see cref="RuleWithTitle"/> alone. Pure, pinned. The private mark 🕶️ followed the buttons from
+    /// 2026-11-25 until 2026-12-03 (the user's call: it leads the status bar's Status icons now, <see cref="App.ChatScreen.PrivateStrip"/>), and
+    /// the shell-isolation mark from 2026-11-30 until 2026-12-02 (the toolbar's isolation item since).
     /// </summary>
-    public static UpperRuleParts UpperRule(string title, bool folds, int width, string? strip = null, bool hidden = false)
+    public static UpperRuleParts UpperRule(string title, bool folds, int width, string? strip = null)
     {
         ArgumentNullException.ThrowIfNull(title);
         width = Math.Max(0, width);
         string lead = RuleGlyph + " ";
         string button = folds ? FoldGlyph + " " : "";
         string film = string.IsNullOrEmpty(strip) ? "" : strip + " ";
-        // The private mark (2026-11-25) after the two buttons: ─ ⤡ 🎞️ 🕶️ ────; a narrow rule drops 🎞️, then ⤡, then 🕶️ (privacy is the last to go).
-        string mark = hidden ? PrivateGlyph + " " : "";
-        if (film.Length > 0 && width - TextCells.Width(lead + button + film + mark) < RuleTitleMinRule)
+        if (film.Length > 0 && width - TextCells.Width(lead + button + film) < RuleTitleMinRule)
         {
             film = "";
         }
 
-        if (button.Length > 0 && width - TextCells.Width(lead + button + mark) < RuleTitleMinRule)
+        if (button.Length > 0 && width - TextCells.Width(lead + button) < RuleTitleMinRule)
         {
             button = "";
         }
 
-        if (mark.Length > 0 && width - TextCells.Width(lead + mark) < RuleTitleMinRule)
-        {
-            mark = "";
-        }
-
-        if (button.Length == 0 && film.Length == 0 && mark.Length == 0)
+        if (button.Length == 0 && film.Length == 0)
         {
             var (plainColumn, plainCells) = TitleSpan(title, width, 0);
             return new UpperRuleParts("", "", RuleWithTitle(title, width), -1, plainColumn, plainCells);
         }
 
         int leadCells = TextCells.Width(lead);
-        int used = leadCells + TextCells.Width(button) + TextCells.Width(film) + TextCells.Width(mark);
+        int used = leadCells + TextCells.Width(button) + TextCells.Width(film);
         var (titleColumn, titleCells) = TitleSpan(title, width - used, used);
         return new UpperRuleParts(
             lead,
@@ -8404,9 +8353,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             titleColumn,
             titleCells,
             film,
-            film.Length > 0 ? leadCells + TextCells.Width(button) : -1,
-            mark,
-            mark.Length > 0 ? leadCells + TextCells.Width(button + film) : -1);
+            film.Length > 0 ? leadCells + TextCells.Width(button) : -1);
     }
 
     /// <summary>Where <see cref="RuleWithTitle"/> of <paramref name="width"/> cells, drawn from column <paramref name="offset"/>, puts its title: the column and the cells, (−1, 0) with none.</summary>

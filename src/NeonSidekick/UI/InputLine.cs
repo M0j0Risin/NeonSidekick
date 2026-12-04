@@ -80,12 +80,6 @@ public abstract record InputResult
     public sealed record LowerRuleItem(LowerRuleKind Kind, string Draft) : InputResult;
 
     /// <summary>
-    /// A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask, <see cref="ScreenPane.UpperRuleMarkAt"/>; 🫧 too until 2026-12-02): the
-    /// screen clears the private conversation; <see cref="Draft"/> as <see cref="HintRow"/>'s.
-    /// </summary>
-    public sealed record RuleMark(UpperRuleMark Mark, string Draft) : InputResult;
-
-    /// <summary>
     /// A path's link chord-clicked in the transcript (2026-11-01, clickable links and paths): the screen runs <c>/browse</c> on
     /// <see cref="Path"/> (a full path), the file at the cursor; <see cref="Draft"/> as <see cref="HintRow"/>'s. Only from the chat line's
     /// own read: any other read (a typed yes/no) would take it for a no.
@@ -605,9 +599,6 @@ public sealed partial class InputLine
     /// download's keys were the toolbar's model, the hint row's path and the toolbar's mark, so a click on one and then the other paired). Pinned.
     /// </summary>
     public static int LowerRulePairKey(LowerRuleKind kind) => -600_000 - (int)kind;
-
-    /// <summary>What two clicks on an upper rule mark must share to pair (2026-12-01): <c>-700_000 - mark</c>, a band of its own. Pinned.</summary>
-    public static int UpperRuleMarkPairKey(UpperRuleMark mark) => -700_000 - (int)mark;
 
     /// <summary>
     /// What two clicks on the draft must share to pair into a word's selection (2026-09-30, <see cref="DraftWords"/>): the

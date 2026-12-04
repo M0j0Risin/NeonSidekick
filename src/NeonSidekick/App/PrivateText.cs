@@ -8,7 +8,7 @@ public static class PrivateText
     /// <summary>The log category.</summary>
     public const string Category = "Private";
 
-    /// <summary>The upper rule's and the page's mark.</summary>
+    /// <summary>The page's mark, and the first of the status bar's Status icons while private (on the upper rule 2026-11-25 – 2026-12-03).</summary>
     public const string Glyph = "🕶️";
 
     /// <summary>The command's word.</summary>
@@ -87,7 +87,7 @@ public static class PrivateText
     public const string NotClearedNotice = "(" + Glyph + " not cleared)";
 
     /// <summary>
-    /// The question a double-click on the upper rule's 🕶️ asks first (2026-12-01, the user's ask), unless <c>/clear</c>'s own pictures question
+    /// The question a double-click on the Status icons' 🕶️ (the upper rule's until 2026-12-03) asks first (2026-12-01, the user's ask), unless <c>/clear</c>'s own pictures question
     /// is about to ask. Pinned.
     /// </summary>
     public const string ClearQuestion = "Clear this private conversation? It stays private.";
@@ -129,6 +129,45 @@ public static class PrivateText
 
     /// <summary>Going private under <c>delete</c>.</summary>
     public const string DeleteNote = "Pictures from this conversation are deleted when it ends. Copy any you want to keep.";
+
+    /// <summary>
+    /// Going private under <c>Private deletes</c> <c>delete</c> (2026-12-03): the model's deletes skip the bin. Pinned. A file it deletes can still
+    /// come back with <c>/undo</c> while the conversation lasts, so it says no more than the bin.
+    /// </summary>
+    public static string DeletesForGoodNote => "The model's deletes here are for good: nothing goes to the " + Files.FileText.RecycleBinName + ".";
+
+    /// <summary>The delete card's question (2026-12-03, <c>Private deletes</c> <c>ask</c>). Pinned.</summary>
+    public static string DeleteQuestion(string name) => $"Delete {name}?";
+
+    /// <summary>
+    /// The delete card's caption: where the file would outlive the conversation. Never "nothing is kept": the turn's checkpoint holds a copy until the
+    /// private conversation ends. Pinned.
+    /// </summary>
+    public static string DeleteCaption(Llm.Tools.PrivateDeleteKeeper keeper) =>
+        "This conversation is private; " + (keeper == Llm.Tools.PrivateDeleteKeeper.VaultTrash ? "the vault's .trash" : "the " + Files.FileText.RecycleBinName)
+        + " would keep it after it ends.";
+
+    /// <summary>The delete card's first row, where the cursor starts.</summary>
+    public const string DeleteForGoodRow = "Delete for good";
+
+    /// <summary>The delete card's second row: where the file goes as usual.</summary>
+    public static string DeleteKeepRow(Llm.Tools.PrivateDeleteKeeper keeper) =>
+        keeper == Llm.Tools.PrivateDeleteKeeper.VaultTrash ? "Vault's .trash" : Files.FileText.RecycleBinName;
+
+    /// <summary>The delete card's last row.</summary>
+    public const string DeleteDeclineRow = "Don't delete";
+
+    /// <summary>The second row's hotkey: its first letter (<c>r</c>, <c>t</c> on a Mac, <c>v</c> for the vault's .trash).</summary>
+    public static char DeleteKeepKey(Llm.Tools.PrivateDeleteKeeper keeper) => char.ToLowerInvariant(DeleteKeepRow(keeper)[0]);
+
+    /// <summary>The delete card's hint (in <c>ConsistencyPassTests.Hints</c>).</summary>
+    public static string DeleteHint(Llm.Tools.PrivateDeleteKeeper keeper) => $"d / {DeleteKeepKey(keeper)} / n = pick · Enter = choose · Esc = don't delete";
+
+    /// <summary>The tool's answer to Don't delete or Esc. Pinned.</summary>
+    public static string DeleteDeclined(string name) => $"not deleted: the user chose to keep {name} (this conversation is private, and they were asked first)";
+
+    /// <summary>The delete card's failure line in the log.</summary>
+    public const string DeleteAskFailed = "The private delete card failed: ";
 
     /// <summary>What deliberate saves still do while private: said once, at entry.</summary>
     public const string SavesNote = "What you save on purpose (a memory, a prompt, an export, a print) and what the tools change still stays.";

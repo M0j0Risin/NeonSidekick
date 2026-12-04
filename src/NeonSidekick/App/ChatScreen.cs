@@ -1560,7 +1560,7 @@ internal sealed partial class ChatScreen
         // The PDF editor (2026-10-14, the PDF plan's phase 4b): pdf_edit and /pdf's edits, pdf-lib in the same browser.
         _pdfEditing = new PdfEditing(_web.Browser, _files, () => _web.Browser.Locate(_effective().WebBrowserPath), _time);
         _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate,
-            new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow));   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
+            new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow), PrivateDeletesHooks());   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
         _rendering = new Render.PictureRendering(_web.Browser, () => _effective().WebBrowserPath);
         // The favorites tools' hooks (2026-11-29, G25): the copy asks on the pane and the page, is refused while private; a mark is a notice.
         _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time, FavoritesNow,
@@ -1579,7 +1579,7 @@ internal sealed partial class ChatScreen
         // The vault tools (2026-09-22): their own root, the setting Obsidian vault read at every call.
         // The system's bin for a vault whose trashOption is system (2026-10-22, review U6): the screen's, null in a test without one.
         _vault = new ObsidianVault(() => _effective().ObsidianVault, time) { ShoppingListGuard = () => ShoppingListGuarded(_effective()), SystemTrash = () => _recycleBin };
-        _vaultTools = ObsidianTools(_vault, _effective);
+        _vaultTools = ObsidianTools(_vault, _effective, PrivateDeletesHooks());
         // The SQL tools (2026-09-23): the loaded profile's sql.json over the home's, read at every call, so a profile switch or an edit needs no rebuild.
         // Narrowed to the connections the profile offers (later that day): every tool, the rules and the %-mention see only those.
         _sql = new SqlAccess(() => SqlConfigFile.LoadCatalog(_settings.ProfileDirectory, _settings.StorageDirectory).Offered(_effective().SqlConnectionsOffered));
@@ -1753,8 +1753,9 @@ internal sealed partial class ChatScreen
             // interrupt once ready. The tick re-reads it, so the tag comes and goes with its job (LlmSession.IsTitling), nothing pushed.
             // A switch whose setup runs gives way to the setup's glyph on the lower rule (a click on 🎤 or 🔊 turns it off). The loops
             // (🔁, 🔎), the pictures and the embedded download moved to the lower rule (2026-11-23, the user's ask); the setups, 🧠, 🧟
-            // and 📷 followed (2026-11-25, the user's ask: unchecking Status hid them).
-            Strip = () => !HintOn(StatusBarItems.Status) ? "" : PlanStrip(_plan.Active, BotChatStrip(BotChatResumable, StripGlyphs(_session.IsTitling, _speech.Enabled && !_jobs.Running(BackgroundJobKind.Speech), _voice.Enabled && !_jobs.Running(BackgroundJobKind.Voice), _voice.WakeReady, _voice.InterruptReady))),
+            // and 📷 followed (2026-11-25, the user's ask: unchecking Status hid them). 🕶️ leads them while private (2026-12-03, the user's
+            // call: off the upper rule, one of the Status icons).
+            Strip = () => !HintOn(StatusBarItems.Status) ? "" : PrivateStrip(_private.IsPrivate, PlanStrip(_plan.Active, BotChatStrip(BotChatResumable, StripGlyphs(_session.IsTitling, _speech.Enabled && !_jobs.Running(BackgroundJobKind.Speech), _voice.Enabled && !_jobs.Running(BackgroundJobKind.Voice), _voice.WakeReady, _voice.InterruptReady)))),
             // The model at the row's right edge, from the live connection: empty until one lands;
             // the reasoning glyph after it in its own colour, none with the model.
             // The session's name at the right edge of the rule above the input row (2026-09-18, the user's
@@ -1820,7 +1821,6 @@ internal sealed partial class ChatScreen
             // The upper rule's 🎞️ (2026-10-03, the user's ask; a toggle since 2026-11-25, the user's ask: a click closes the strip as its
             // × does), while there are pictures. The viewer's own button on the strip's rule went with that: one 🎞️ there.
             StripToggle = () => EffectiveView().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
-            PrivateMark = () => _private.IsPrivate,   // 2026-11-25: 🕶️ after ⤡ and 🎞️ (🫧 after it until 2026-12-02: the toolbar's isolation item now)
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => EffectiveView().EmojiPicker,
             Placeholder = InputPlaceholder,
@@ -3999,17 +3999,6 @@ internal sealed partial class ChatScreen
                 return null;
             }
 
-            if (_pane.UpperRuleMarkAt(click.X, click.Y) is { } ruleMark)
-            {
-                // The upper rule's 🕶️ under the reply (2026-12-01, the user's ask): the clear held for the idle line, as 📌's unpin is.
-                if (_queuedClicks.Second(InputLine.UpperRuleMarkPairKey(ruleMark)))
-                {
-                    RuleMarkWatched(ruleMark);
-                }
-
-                return null;
-            }
-
             if (_pane.TryHitRuleTitle(click.X, click.Y))
             {
                 // The session's name on the upper rule (2026-09-28, the user's ask): two clicks answer the bare /sessions title,
@@ -4104,6 +4093,18 @@ internal sealed partial class ChatScreen
             if (hit.Zone == ScreenPane.HintZone.Usage)
             {
                 return _queuedClicks.Second(2) ? SlashCommands.UsageWord : null;
+            }
+
+            if (hit.Zone == ScreenPane.HintZone.Strip && hit.Glyph == PrivateText.Glyph)
+            {
+                // The Status icons' 🕶️ under the reply (2026-12-01 on the upper rule, the status row's since 2026-12-03): the clear held for the
+                // idle line, as 📌's unpin is. It pairs by column, as every strip glyph does.
+                if (_queuedClicks.Second(InputLine.HintPairKey(hit)))
+                {
+                    PrivateClearWatched();
+                }
+
+                return null;
             }
 
         }
@@ -7883,7 +7884,7 @@ internal sealed partial class ChatScreen
     /// <param name="editing">The PDF editor (2026-10-14, the PDF plan's phase 4b): adds <c>pdf_edit</c> last, after <c>convert_to_pdf</c>; null = without it.</param>
     /// <param name="time">The Office converters' clock (2026-10-29): their default names and the files' times; the system's when null.</param>
     public static IReadOnlyList<AIFunction> FileTools(WorkingDirectory files, Func<bool> isDefault, Action<string> openFile, Func<AppSettingsData> effective, UncAccess? unc = null, PdfConverter? pdf = null, WorkingDirectory? images = null, Func<string, string>? openPicture = null, PdfReading? reading = null, PdfEditing? editing = null, TimeProvider? time = null, Office.DocxConverter? docx = null,
-        Func<bool>? isPrivate = null, Favorites.FavoriteFileHooks? favorites = null)
+        Func<bool>? isPrivate = null, Favorites.FavoriteFileHooks? favorites = null, PrivateDeleteHooks? privateDeletes = null)
     {
         var tools = new List<AIFunction>(19)
         {
@@ -7906,7 +7907,7 @@ internal sealed partial class ChatScreen
             new CreateDirectoryTool(files),
             new MoveTool(files, favorites),
             new CopyTool(files, images, isPrivate),
-            new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null, favorites),
+            new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null, favorites, privateDeletes),
             new ZipTool(files),
             new UnzipTool(files),
             new OpenTool(files, openFile, unc, effective, openPicture, images),
@@ -8059,7 +8060,7 @@ internal sealed partial class ChatScreen
     /// The nine vault tools (2026-09-22; vault_delete the ninth later that day, offered only under Obsidian allow delete — <see cref="ObsidianToolsFor"/>), offered on every turn while <see cref="ObsidianOffered"/> says so (headless
     /// too): the reads first, then the writes, the move last. Each reads the settings in force at the call.
     /// </summary>
-    public static IReadOnlyList<AIFunction> ObsidianTools(ObsidianVault vault, Func<AppSettingsData> effective) => new AIFunction[]
+    public static IReadOnlyList<AIFunction> ObsidianTools(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null) => new AIFunction[]
     {
         new VaultSearchTool(vault, effective),
         new VaultListTool(vault, effective),
@@ -8069,7 +8070,7 @@ internal sealed partial class ChatScreen
         new VaultWriteTool(vault, effective),
         new VaultPropertiesTool(vault, effective),
         new VaultMoveTool(vault, effective),
-        new VaultDeleteTool(vault, effective),
+        new VaultDeleteTool(vault, effective, privateDeletes),
     };
 
     /// <summary>
@@ -13680,7 +13681,16 @@ internal sealed partial class ChatScreen
                         _timers.Acknowledge();
                         DisarmExit();
                         await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only (2026-11-13)
-                        if (hint.Hit.Zone == ScreenPane.HintZone.Strip && hint.Hit.Glyph == PlanText.Glyph)
+                        if (hint.Hit.Zone == ScreenPane.HintZone.Strip && hint.Hit.Glyph == PrivateText.Glyph)
+                        {
+                            // The Status icons' 🕶️ (2026-12-01 on the upper rule, here since 2026-12-03, the user's call): /clear's private
+                            // path after a yes.
+                            if (await PrivateClearAsync(cancellationToken).ConfigureAwait(false))
+                            {
+                                return 0;
+                            }
+                        }
+                        else if (hint.Hit.Zone == ScreenPane.HintZone.Strip && hint.Hit.Glyph == PlanText.Glyph)
                         {
                             // Plan mode's glyph (2026-09-26): where the plan stands, as /plan typed.
                             if (await HandleAsync(PlanText.Word, [], cancellationToken).ConfigureAwait(false))
@@ -13765,17 +13775,6 @@ internal sealed partial class ChatScreen
                         DisarmExit();
                         await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only (2026-11-13)
                         if (await HandleAsync(SessionTitleLine, [], cancellationToken).ConfigureAwait(false))
-                        {
-                            return 0;
-                        }
-
-                        break;
-                    case InputResult.RuleMark ruleMark:
-                        // A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask): /clear's private path after a yes; no transcript
-                        // row, the draft back after.
-                        _timers.Acknowledge();
-                        DisarmExit();
-                        if (await RuleMarkAsync(ruleMark.Mark, cancellationToken).ConfigureAwait(false))
                         {
                             return 0;
                         }

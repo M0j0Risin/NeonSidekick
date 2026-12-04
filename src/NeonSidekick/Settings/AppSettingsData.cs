@@ -745,6 +745,13 @@ public sealed class AppSettingsData
     public string PrivatePictures { get; set; } = Sessions.PrivatePictures.Default;
 
     /// <summary>
+    /// What the model's deletes (<c>delete</c>, <c>vault_delete</c>) do in a private conversation (2026-12-03): one of
+    /// <see cref="Sessions.PrivateDeletes.Names"/> — <c>ask</c> (the default: a card before each delete the Recycle bin would keep; headless
+    /// uses the bin), <c>bin</c> (as usual), <c>delete</c> (for good). Fixed when the conversation goes private. No variable.
+    /// </summary>
+    public string PrivateDeletes { get; set; } = Sessions.PrivateDeletes.Default;
+
+    /// <summary>
     /// Whether the <c>--log</c> file hides what a private conversation says (2026-11-25): <c>hide</c> (the default: every line keeps its time,
     /// level and category and reads <c>[private]</c>, audit lines whole) or <c>keep</c>. Fixed when the conversation goes private. No variable.
     /// </summary>

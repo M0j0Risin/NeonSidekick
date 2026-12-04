@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using NeonSidekick.Obsidian;
+using NeonSidekick.Sessions;
 using NeonSidekick.Settings;
 
 namespace NeonSidekick.Llm.Tools;
@@ -26,15 +27,31 @@ public sealed class VaultDeleteTool : VaultTool
         }
         """);
 
-    public VaultDeleteTool(ObsidianVault vault, Func<AppSettingsData> effective) : base(vault, effective)
+    private readonly PrivateDeleteHooks? _private;
+
+    /// <param name="privateDeletes">A private conversation's <c>Private deletes</c> (2026-12-03): for good, or a card first; null, never private.</param>
+    public VaultDeleteTool(ObsidianVault vault, Func<AppSettingsData> effective, PrivateDeleteHooks? privateDeletes = null) : base(vault, effective)
     {
+        _private = privateDeletes;
     }
 
     public override string Name => ToolName;
 
-    public override string Description =>
+    /// <summary>What the model reads; it follows a private conversation's <c>Private deletes</c> (2026-12-03), as <c>delete</c>'s does.</summary>
+    public override string Description => (_private?.Mode()) switch
+    {
+        PrivateDeletesMode.Delete => DescriptionText + PrivateForGoodSentence,
+        PrivateDeletesMode.Ask => DescriptionText + DeleteTool.PrivateAskSentence,
+        _ => DescriptionText,
+    };
+
+    /// <summary>The description outside a private conversation. Pinned.</summary>
+    public static string DescriptionText =>
         "Deletes one note or attachment from " + ObsidianText.VaultWords + " by moving it where the vault's own setting sends deleted files (the system's bin, or the vault's .trash folder), where it can be restored; " +
         "links that pointed at it are left as they are and listed in the result. Use it only when the user asks for a deletion; never for a folder.";
+
+    /// <summary>What the description adds under <c>Private deletes</c> <c>delete</c> (2026-12-03). Pinned.</summary>
+    public const string PrivateForGoodSentence = " In this private conversation it is deleted for good instead.";
 
     public override JsonElement JsonSchema => Schema;
 
@@ -47,6 +64,41 @@ public sealed class VaultDeleteTool : VaultTool
         }
 
         string note = ReadNote(arguments);
-        return OffThread(() => Vault.Delete(note, cancellationToken), cancellationToken);
+        var mode = _private?.Mode();
+        if (mode is null or PrivateDeletesMode.Bin)
+        {
+            return OffThread(() => Vault.Delete(note, cancellationToken), cancellationToken);
+        }
+
+        return PrivateDeleteAsync(note, mode.Value, cancellationToken);
+    }
+
+    // A private conversation (2026-12-03, Private deletes): the checks under the vault's lock, off the turn's thread; the card (always under ask: the
+    // bin or the vault's .trash keeps every delete, D15) outside the lock; then the delete, off the thread again.
+    private async ValueTask<object?> PrivateDeleteAsync(string note, PrivateDeletesMode mode, CancellationToken cancellationToken)
+    {
+        VaultDeletePlan? plan = null;
+        string? refused = await Task.Run(() => Vault.DeleteCheck(note, out plan, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (refused is not null || plan is null)
+        {
+            return refused;
+        }
+
+        bool forGood = mode == PrivateDeletesMode.Delete;
+        if (mode == PrivateDeletesMode.Ask)
+        {
+            string name = Path.GetFileName(plan.Full);
+            switch (await _private!.Ask(name, plan.ToBin ? PrivateDeleteKeeper.Bin : PrivateDeleteKeeper.VaultTrash, cancellationToken).ConfigureAwait(false))
+            {
+                case PrivateDeleteChoice.ForGood:
+                    forGood = true;
+                    break;
+                case PrivateDeleteChoice.Decline:
+                    return App.PrivateText.DeleteDeclined(plan.Relative);
+            }
+        }
+
+        var passed = plan;
+        return await Task.Run(() => Vault.Delete(passed, forGood), cancellationToken).ConfigureAwait(false);
     }
 }

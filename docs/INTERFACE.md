@@ -43,7 +43,7 @@ From top to bottom:
 * **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/browse`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
 * **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
-* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), 🎞️ (a click closes or opens the picture strip), 🕶️ while the conversation is [private](#private-conversations) (a double-click clears it, as `/clear`, after a yes).
+* **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
 * **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
 * **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
@@ -383,14 +383,14 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
-* **Left by default:** **Status** (🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
+* **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
 * **Right by default:** **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.
 * **Narrow window:** the model's name and the path shrink, then go; then the right group gives way, then the left. The spinner goes last.
 * **Background setups** (MCP servers connecting, the voice models' first load) show 🔌, 🎙️ or 🔈 on [the lower rule](#the-screen); the input line stays yours.
-* **Leading the Status section:** 📝 in plan mode. Jobs (loops, downloads, setups, learning, the camera), the queued count and the timers show on [the lower rule](#the-screen).
+* **Leading the Status section:** 🕶️ while the conversation is [private](#private-conversations), then 📝 in plan mode. Jobs (loops, downloads, setups, learning, the camera), the queued count and the timers show on [the lower rule](#the-screen).
 * **An audit that ends on its own** prints its open findings as a table (most severe first, at most 40) and opens its done pane on **Keep report** ([Pane keys](#pane-keys), [Code audit](COMMANDS.md#code-audit)).
 
 | Double-click | Does |
@@ -400,6 +400,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 | the working directory | `/cwd browse` |
 | the isolation icon after the working directory | `/shell isolation` |
 | the tokens or spinner | `/usage` |
+| 🕶️ (private) | clears the conversation, as `/clear`, after a yes |
 | 👥 (after a botchat) | `/botchat --resume` |
 | blank space (a right-click too) | `/settings` |
 
@@ -636,7 +637,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 
 ## Private conversations
 
-A private conversation leaves nothing in the session history. `/private on` makes the one on screen private, `/private off` ends it, and `/private` alone toggles. 🕶️ on the upper rule marks it.
+A private conversation leaves nothing in the session history. `/private on` makes the one on screen private, `/private off` ends it, and `/private` alone toggles. 🕶️ among the status bar's Status icons marks it; a double-click clears it, as `/clear`, after a yes.
 
 * **Going private:** a saved conversation asks first, then its session and its input lines are deleted from `sessions.db`, with its file checkpoints. An unsaved one with file checkpoints asks too.
 * **Every conversation:** `--private`, `NEONSIDEKICK_PRIVATE` or [Private at start](SETTINGS.md#sessions). Under the flag or variable `/private off` is refused.
@@ -646,6 +647,7 @@ A private conversation leaves nothing in the session history. `/private on` make
 * **Clearing:** `/clear`'s pictures question has Cancel, which keeps the conversation. A reply it stopped stays stopped.
 * **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, timed prompts (the timers still ring), the shell's cut-output logs in `.neon/shell`, and its file checkpoints (`/undo` of a private turn works only until then).
 * **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent. Favorites are always kept, and counted.
+* **Deletes:** under *Private deletes* `ask` (the default), the model's `delete` and `vault_delete` ask first: Delete for good, the Recycle bin (or the vault's `.trash`), or Don't delete. `delete` deletes for good; `bin` as usual.
 * **Under the flag,** restoring a session opens a private copy: the stored session isn't changed.
 * **Headless,** `--private` covers the whole run ([HEADLESS.md](HEADLESS.md#carrying-on-a-session)).
 

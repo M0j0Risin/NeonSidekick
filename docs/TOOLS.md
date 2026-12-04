@@ -182,7 +182,7 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 | `create_directory` | `path` | Creates a folder and any missing parents. |
 | `move` | `from, to, overwrite?` | Renames or moves a file or folder; replaces nothing unless `overwrite`, and says what it replaced. A moved favorite keeps its mark; a favorite is never replaced. |
 | `copy` | `from, to, overwrite?` | Copies under the same rule; a folder over a folder merges. Hidden files come along; every `.git` and guarded file is left out and named. Refused if it would leave under 1 GB free. |
-| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. |
+| `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File deletes to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. A [private conversation](INTERFACE.md#private-conversations) follows *Private deletes*. |
 | `zip` | `path, to?, overwrite?` | Packs a file or folder into a `.zip`, beside it under a free name or at `to` (`overwrite` for that). Hidden files and empty folders come along; up to 5,000 entries and 500 MB. |
 | `unzip` | `path, to?, overwrite?` | Extracts a `.zip` into a folder, all or nothing: up to 5,000 entries and 500 MB, no zip bomb. Every `.git` and guarded entry is left out and named. A downloaded archive's internet mark goes on every file, so the system still warns. |
 | `open` | `path?, share?` | Opens a document, PDF, audio, video or text file in its own program, a picture where *Image viewer* says, or a folder in Explorer (Finder on a Mac); `share` opens one on a UNC share. Programs, scripts, shortcuts, installers and unlisted types are refused (`/open` opens them). |
@@ -571,7 +571,7 @@ Under *Obsidian tools*, on the files of the vault *Obsidian vault* names (Obsidi
 | `vault_write` | `note, content, mode?, heading?` | `create`, `overwrite`, `append` or `prepend`, to the note or one heading's section. |
 | `vault_properties` | `note, set?, remove?` | Lists, sets or removes properties in one write; only the named keys change. |
 | `vault_move` | `note, to` | Renames or moves a note and rewrites every link to it, in properties and canvases too; a move that fails puts the rewritten notes back. |
-| `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good. Only under *Obsidian allow delete (.trash)*. |
+| `vault_delete` | `note` | Moves a note or attachment (never a folder) to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says; never for good outside a private conversation's *Private deletes*. Only under *Obsidian allow delete (.trash)*. |
 
 * **Changes find their note strictly:** a write, move, delete or property change takes a path or a name, never an alias, and asks for the path when several notes share the name. A link never resolves by an alias, as in Obsidian.
 * **Limits:** 200,000 characters a write, 2 MB a note; a link or value shows 200 characters, a result 32,000.

@@ -438,6 +438,16 @@ internal sealed partial class ChatScreen
         return false;
     }
 
+    /// <summary>
+    /// The strip with 🕶️ ahead of the rest while the conversation is private (2026-12-03, the user's call: off the upper rule, the first of the
+    /// Status icons, ahead of 📝). Pinned.
+    /// </summary>
+    public static string PrivateStrip(bool isPrivate, string strip)
+    {
+        ArgumentNullException.ThrowIfNull(strip);
+        return !isPrivate ? strip : strip.Length == 0 ? PrivateText.Glyph : PrivateText.Glyph + GlyphSeparator + strip;
+    }
+
     /// <summary>The strip with plan mode's glyph ahead of the rest while planning. Pinned.</summary>
     public static string PlanStrip(bool planning, string strip)
     {

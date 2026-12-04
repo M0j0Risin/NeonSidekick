@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Sessions;
@@ -13,27 +14,32 @@ public partial class ChatScreenTests
 {
     private string SessionsFile => Path.Combine(_settings.ProfileDirectory, SessionStore.FolderName, SessionStore.FileName);
 
-    /// <summary>The upper rule's 🕶️ at the idle line, in a 40-row window with the input row at 100 (the upper rule at 99).</summary>
-    private int PrivateMarkColumn() => ScreenPane.UpperRule("", folds: false, _console.Profile.Width, hidden: true).PrivateColumn;
+    /// <summary>
+    /// The Status icons' 🕶️ (the upper rule's until 2026-12-03), in a 40-row window with the input row at 100: the status row at 102, 🕶️ leading
+    /// it at column 0 (speech off, so nothing else in the section; the default order, the Status icons ahead of the spinner).
+    /// </summary>
+    private const int PrivateMarkColumn = 0;
+
+    private const int PrivateMarkRow = 102;
 
     /// <summary>
-    /// A double-click on the upper rule's 🕶️ (2026-12-01, the user's ask) asks first: No clears nothing; Yes clears as <c>/clear</c> does, a fresh
+    /// A double-click on the Status icons' 🕶️ (2026-12-01 on the upper rule, the user's ask) asks first: No clears nothing; Yes clears as <c>/clear</c> does, a fresh
     /// private conversation after it. No transcript row for the click.
     /// </summary>
     [Fact]
     public async Task ADoubleClickOnThePrivateMark_AsksFirst_NoKeeps_YesClears()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        _settings.Update(d => { d.TtsOutput = false; d.StatusBarOrder = null; });   // the default order: the Status icons first, at idle and under a reply
         _console.Profile.Height = 40;
         _geometry = new ScreenGeometry(() => null, () => 100);
         _chat.EnqueueText("One.");
-        int x = PrivateMarkColumn();
+        int x = PrivateMarkColumn;
         StepsWhenIdle(
             Line("/private"),
             Line("before the clear"),
-            input => { input.PushClick(x, 99); input.PushClick(x, 99); },
+            input => { input.PushClick(x, PrivateMarkRow); input.PushClick(x, PrivateMarkRow); },
             Key(Keys.Escape),   // No: nothing cleared
-            input => { input.PushClick(x, 99); input.PushClick(x, 99); },
+            input => { input.PushClick(x, PrivateMarkRow); input.PushClick(x, PrivateMarkRow); },
             Key(Keys.Char('y')),
             Key(Keys.Enter),
             Line("/exit"));
@@ -64,11 +70,11 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ADoubleClickOnThePrivateMark_UnderAReply_WaitsForItsEnd()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        _settings.Update(d => { d.TtsOutput = false; d.StatusBarOrder = null; });   // the default order: the Status icons ahead of the spinner
         _console.Profile.Height = 40;
         _geometry = new ScreenGeometry(() => null, () => 100);
         _chat.EnqueueText("One ", "two ", "three.");
-        int x = PrivateMarkColumn();
+        int x = PrivateMarkColumn;
         _chat.BeforeUpdate = async (i, _) =>
         {
             if (_chat.Requests.Count != 1 || i != 1)
@@ -78,7 +84,7 @@ public partial class ChatScreenTests
 
             for (int click = 0; click < 4; click++)
             {
-                _scripted!.PushClick(x, 99);
+                _scripted!.PushClick(x, PrivateMarkRow);
             }
 
             Assert.True(SpinWait.SpinUntil(() => !_scripted!.IsAvailable, TimeSpan.FromSeconds(5)), "the clicks were never read");
@@ -97,6 +103,107 @@ public partial class ChatScreenTests
             Assert.True(output.IndexOf("three.", StringComparison.Ordinal) > 0, "the reply went on");
             Assert.True(output.IndexOf(PrivateText.ClearQuestion, StringComparison.Ordinal) > said);
             Assert.True(output.LastIndexOf(PrivateText.NewNotice, StringComparison.Ordinal) > said, "cleared at the reply's end");
+        }
+        finally
+        {
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
+    /// <summary>
+    /// The model's <c>delete</c> in a private conversation under <c>Private deletes</c> <c>ask</c> (2026-12-03, the user's hand run): the card asks,
+    /// the cursor on Delete for good; Enter deletes for good, the bin's key and Enter send it there, Esc keeps it and the model reads that.
+    /// </summary>
+    [Theory]
+    [InlineData("forgood")]
+    [InlineData("keep")]
+    [InlineData("decline")]
+    public async Task APrivateDelete_UnderAsk_TheCardAsks_AndEachAnswerHolds(string answer)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.FileDeletesToRecycleBin = true; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        var bin = new FakeRecycleBin();
+        _recycleBin = bin;
+        string files = Path.Combine(_settings.ProfileDirectory, "files");
+        Directory.CreateDirectory(files);
+        string scratch = Path.Combine(files, "scratch.md");
+        File.WriteAllText(scratch, "x");
+        _chat.Enqueue(FakeChatClient.Call("d1", Llm.Tools.DeleteTool.ToolName, new Dictionary<string, object?> { ["path"] = "scratch.md" }));
+        _chat.EnqueueText("Done.");
+        ConsoleKeyInfo[] keys = answer switch
+        {
+            "forgood" => [Keys.Enter],
+            "keep" => [Keys.Char(PrivateText.DeleteKeepKey(Llm.Tools.PrivateDeleteKeeper.Bin)), Keys.Enter],
+            _ => [Keys.Escape],
+        };
+        var input = Scripted();
+        StepsWhenIdle(Line("/private"), Line("tidy up"), Line("/exit"));
+        var idle = input.OnWait!;
+        bool answered = false;
+        input.OnWait = () =>
+        {
+            if (_keys is { PendingLine.IsCompleted: false })
+            {
+                if (!answered)
+                {
+                    answered = true;
+                    input.Push(keys);
+                }
+
+                return;
+            }
+
+            idle();
+        };
+
+        try
+        {
+            string output = await RunAsync();
+
+            Assert.Contains(PrivateText.DeleteQuestion("scratch.md"), output, StringComparison.Ordinal);
+            Assert.Contains(PrivateText.DeleteForGoodRow, output, StringComparison.Ordinal);
+            string result = _chat.Requests[^1].SelectMany(m => m.Contents.OfType<FunctionResultContent>()).Single(r => r.CallId == "d1").Result?.ToString() ?? "";
+            switch (answer)
+            {
+                case "forgood":
+                    Assert.False(File.Exists(scratch));
+                    Assert.Empty(bin.Moved);
+                    Assert.Equal("deleted scratch.md", result);
+                    break;
+                case "keep":
+                    Assert.False(File.Exists(scratch));
+                    Assert.Equal([scratch], bin.Moved);
+                    break;
+                default:
+                    Assert.True(File.Exists(scratch));
+                    Assert.Empty(bin.Moved);
+                    Assert.Equal(PrivateText.DeleteDeclined("scratch.md"), result);
+                    break;
+            }
+        }
+        finally
+        {
+            PrivateMode.HideLog = false;
+            PrivateMode.HidAtExit = false;
+        }
+    }
+
+    /// <summary>Going private under <c>Private deletes</c> <c>delete</c> says the model's deletes skip the bin (2026-12-03); <c>ask</c> and <c>bin</c> say nothing of it.</summary>
+    [Theory]
+    [InlineData("delete", true)]
+    [InlineData("ask", false)]
+    [InlineData("bin", false)]
+    public async Task GoingPrivate_UnderDelete_SaysTheDeletesAreForGood(string mode, bool said)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.PrivateDeletes = mode; });
+        StepsWhenIdle(Line("/private"), Line("/exit"));
+        try
+        {
+            string output = await RunAsync();
+            Assert.Contains(PrivateText.EnteredNotice, output, StringComparison.Ordinal);
+            Assert.Equal(said, output.Contains(PrivateText.DeletesForGoodNote, StringComparison.Ordinal));
         }
         finally
         {

@@ -235,6 +235,9 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Sessions.PrivatePictures.Names"/> (<see cref="Settings.AppSettingsData.PrivatePictures"/>, 2026-11-25); fixed when a conversation goes private.</summary>
     PrivatePictures,
 
+    /// <summary>A picker over <see cref="Sessions.PrivateDeletes.Names"/> (<see cref="Settings.AppSettingsData.PrivateDeletes"/>, 2026-12-03); fixed when a conversation goes private.</summary>
+    PrivateDeletes,
+
     /// <summary>A picker over <see cref="Sessions.PrivateLogText.Names"/> (<see cref="Settings.AppSettingsData.PrivateLogText"/>, 2026-11-25); fixed when a conversation goes private.</summary>
     PrivateLogText,
 
@@ -1949,7 +1952,7 @@ internal sealed partial class SettingsMenu
          SettingsField.DraftEditor, SettingsField.ImageEditor],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName,
-         SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
+         SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
         [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
         [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmOneLocalModel,
@@ -2969,6 +2972,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SessionShowName => "Session show name",
         SettingsField.PrivateAtStart => "Private at start",
         SettingsField.PrivatePictures => "Private pictures",
+        SettingsField.PrivateDeletes => "Private deletes",
         SettingsField.PrivateLogText => "Private log text",
         SettingsField.PrivateLearning => "Private learning",
         SettingsField.SessionRetentionDays => "Session retention (days)",
@@ -3374,6 +3378,7 @@ internal sealed partial class SettingsMenu
             SettingsField.SessionShowName => data.SessionShowName,
             SettingsField.PrivateAtStart => OnOff(data.PrivateAtStart),
             SettingsField.PrivatePictures => data.PrivatePictures,
+            SettingsField.PrivateDeletes => data.PrivateDeletes,
             SettingsField.PrivateLogText => data.PrivateLogText,
             SettingsField.PrivateLearning => OnOff(data.PrivateLearning),
             SettingsField.SessionRetentionDays => Days(data.SessionRetentionDays),
@@ -4456,6 +4461,10 @@ internal sealed partial class SettingsMenu
     /// <summary>One row of the private-pictures picker (2026-11-25): the word and its hint, padded to eight. Pinned.</summary>
     public static string PrivatePicturesLabel(string name) =>
         Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(Sessions.PrivatePictures.Describe(name));
+
+    /// <summary>One row of the private-deletes picker (2026-12-03): the word and its hint, padded to eight. Pinned.</summary>
+    public static string PrivateDeletesLabel(string name) =>
+        Markup.Escape(name.PadRight(8)) + Theme.DimMarkup(Sessions.PrivateDeletes.Describe(name));
 
     /// <summary>One row of the private-log-text picker (2026-11-25): the word and its hint, padded to eight. Pinned.</summary>
     public static string PrivateLogTextLabel(string name) =>
@@ -6376,6 +6385,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.PrivatePictures)
         {
             return await PickWordAsync(field, Sessions.PrivatePictures.Names, PrivatePicturesLabel, saved.PrivatePictures, (d, w) => d.PrivatePictures = w, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.PrivateDeletes)
+        {
+            return await PickWordAsync(field, Sessions.PrivateDeletes.Names, PrivateDeletesLabel, saved.PrivateDeletes, (d, w) => d.PrivateDeletes = w, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.PrivateLogText)

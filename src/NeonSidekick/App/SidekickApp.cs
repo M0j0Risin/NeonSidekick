@@ -1180,8 +1180,10 @@ public sealed partial class SidekickApp
         var pdfReading = new Pdf.PdfReading(_web.Browser, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath));
         // pdf_edit (2026-10-14, the PDF plan's phase 4b): headless too, pdf-lib in the same browser.
         var pdfEditing = new Pdf.PdfEditing(_web.Browser, files, () => _web.Browser.Locate(EffectiveSettings.WebBrowserPath), _time);
+        // A private run's Private deletes (2026-12-03): fixed at the scope's Enter; no one to ask, so ask uses the bin (the user's pick).
+        var headlessDeletes = Llm.Tools.PrivateDeleteHooks.NeverAsking(() => privateRun?.Conversation.Deletes);
         var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null,
-            favorites: new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites));   // favorites kept from delete and move (review #38)
+            favorites: new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites), privateDeletes: headlessDeletes);   // favorites kept from delete and move (review #38)
         // The picture tools (2026-10-10): their own group, Image tools the switch.
         var rendering = new Render.PictureRendering(_web.Browser, () => EffectiveSettings.WebBrowserPath);
         var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time, HeadlessFavorites,
@@ -1199,7 +1201,7 @@ public sealed partial class SidekickApp
         var git = new Git.GitAccess(files, _time);
         var gitTools = ChatScreen.GitTools(git, () => EffectiveSettings);
         var vault = new Obsidian.ObsidianVault(() => EffectiveSettings.ObsidianVault, _time) { ShoppingListGuard = () => ChatScreen.ShoppingListGuarded(EffectiveSettings) };
-        var vaultTools = ChatScreen.ObsidianTools(vault, () => EffectiveSettings);
+        var vaultTools = ChatScreen.ObsidianTools(vault, () => EffectiveSettings, headlessDeletes);
         // Plan mode (2026-09-26), made here since the directory's to and the queries' to ask it (2026-10-15 the AD gaps plan, 2026-10-29 the Office writing plan).
         var plan = new Plans.PlanSession();
         Func<Files.SaveRoot> saveRoot = () => ChatScreen.SaveRootFor(EffectiveSettings.FileTools, plan.Active, files);
