@@ -136,7 +136,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedLlmServer => "Offers the embedded models in /server. Off, none is offered and a running embedded server stops; installed models stay on disk.",
         SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter on one installs, uses or removes it. The title row's buttons filter and sort the list.",
         SettingsField.EmbeddedKvCache => "The KV cache's precision: fit 128k (32k to 256k) picks the most precise one that holds that much; 16-bit, 8-bit (half the memory) or 4-bit (a quarter).",
-        SettingsField.EmbeddedKvOnToolbars => "Shows the embedded model's KV cache precision after its name on the toolbar and status bar (· 8-bit). A double-click there opens the KV cache row.",
+        SettingsField.EmbeddedKvOnToolbars => "Shows the embedded model's KV cache precision before its name on the toolbar and status bar (8-bit · ). A double-click there opens the KV cache row.",
         SettingsField.EmbeddedWarmup => "Reads the prompt ahead after each embedded load, so the first message answers sooner. 🫖 shows meanwhile.",
         SettingsField.EmbeddedHfDownloadType => "Model downloads from Hugging Face: parallel uses 8 connections per file, about twice as fast; single uses one.",
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",

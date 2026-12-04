@@ -297,7 +297,7 @@ public static class ToolbarItems
     /// <summary>One click on the model's name on the toolbar (2026-10-12): <c>Model name: Qwen3-30B · double-click to open</c>. Pinned.</summary>
     public static string ModelNote(string name) => Title(Model) + ": " + name + " · " + DoubleClickNote;
 
-    /// <summary>One click on the KV cache's precision after it (2026-12-04): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
+    /// <summary>One click on the KV cache's precision ahead of it (2026-12-04): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
     public static string KvNote(string precision) => SettingsMenu.FieldName(SettingsField.EmbeddedKvCache) + ": " + precision + " · " + DoubleClickNote;
 
     /// <summary>The checklist's name column: "Working directory path" (22) plus two.</summary>

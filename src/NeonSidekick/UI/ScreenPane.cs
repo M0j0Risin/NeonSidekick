@@ -249,6 +249,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private Func<string> _strip = static () => "";
     private Func<string> _trailer = static () => "";
     private Func<string> _trailerMark = static () => "";
+    private Func<string> _kvLead = static () => "";
     private Func<IReadOnlyList<HintSlot>>? _hintLayout;
     private string? _busyLabel;
     // The labels of the busy scopes still open, outermost first (a menu's spinner inside the turn's):
@@ -339,7 +340,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string _hintStrip = "";
     private int _trailerColumn = -1;
     private int _markColumn = -1;
-    private int _kvColumn = -1;   // where the mark's KV part starts (2026-12-04), −1 without one
+    private int _hintKvCells;   // the KV precision's cells at the hint row's model name's start (2026-12-04), 0 without one
+    private string _toolbarKvLead = "";   // the toolbar's KV precision as last drawn (2026-12-04)
     // Where the strip starts and where the model's name and its mark end (2026-10-12, Hint bar's order): 0 and open ends while the
     // model keeps the right edge; the model's own cells when HintLayout puts it in the flow.
     private int _hintStripColumn;
@@ -530,7 +532,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         PathMark,
 
         /// <summary>
-        /// The embedded KV cache's precision after the model's reasoning mark (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): a
+        /// The embedded KV cache's precision leading the model's name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): a
         /// double-click lands on <c>/settings</c> › Embedded › KV cache (<c>/server kv</c>). Last, so the pinned numbers stand.
         /// </summary>
         Kv,
@@ -650,7 +652,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Mark,
 
         /// <summary>
-        /// The embedded KV cache's precision after the mark (2026-12-04, the user's ask: <i>Show KV on tool bars</i>) — the screen lands on
+        /// The embedded KV cache's precision leading the name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>) — the screen lands on
         /// <c>/settings</c> › Embedded › KV cache on a pair there (<c>/server kv</c>), as the hint row's.
         /// </summary>
         Kv,
@@ -897,7 +899,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_busyLabel is null && y == top + HintRowBelowCursor)
             {
-                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, -1, 0, -1, 0, x, _hintPathMark, _kvColumn), null);
+                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, -1, 0, -1, 0, x, _hintPathMark, _hintKvCells), null);
             }
 
             return null;
@@ -1796,6 +1798,17 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
+    /// The embedded KV cache's precision the model's name starts with on both bars (2026-12-04, the user's ask: <i>Show KV on tool bars</i>;
+    /// the screen puts <c>8-bit · </c> ahead of the name): read as each bar is drawn, so a click on those cells is
+    /// <see cref="HintZone.Kv"/> / <see cref="ToolbarZone.Kv"/>; empty = none.
+    /// </summary>
+    public Func<string> KvLead
+    {
+        get => _kvLead;
+        set => _kvLead = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
     /// The ghost text on the empty input row: drawn dim after the glyph while the draft is empty,
     /// the pane idle (no spinner) and no overlay open — never in an overlay's input slot — and
     /// gone with the first key; empty = none (the default). Cut to the row (<see cref="PlaceholderRow"/>).
@@ -1829,20 +1842,20 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     public const string MarkSeparator = " ";
 
     /// <summary>
-    /// What sets the embedded KV cache's precision off the reasoning mark (2026-12-04, the user's ask: <i>Show KV on tool bars</i>):
-    /// <c>qwen3.8-27b ● · 8-bit</c>. The precision rides the mark, so the name is cut first and it never is. Pinned.
+    /// What sets the embedded KV cache's precision off the model's name it leads (2026-12-04, the user's ask: <i>Show KV on tool bars</i>):
+    /// <c>8-bit · qwen3.8-27b ●</c>, in the name's style. The name is cut from its end (<see cref="Fit"/>), so it shrinks first. Pinned.
     /// </summary>
     public const string KvSeparator = " · ";
 
     /// <summary>
-    /// The cells into <paramref name="mark"/> where its KV part (<see cref="KvSeparator"/> and the precision) starts, or −1 for a mark without
-    /// one. Pure.
+    /// The cells of <paramref name="lead"/> (<see cref="KvLead"/>) at the start of the drawn <paramref name="text"/>, its own zone (2026-12-04);
+    /// 0 when there is none or the text doesn't start with it. Pure.
     /// </summary>
-    public static int KvStart(string mark)
+    public static int KvLeadCells(string text, string lead)
     {
-        ArgumentNullException.ThrowIfNull(mark);
-        int at = mark.IndexOf(KvSeparator, StringComparison.Ordinal);
-        return at < 0 ? -1 : TextCells.Width(mark[..at]);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(lead);
+        return lead.Length > 0 && text.StartsWith(lead, StringComparison.Ordinal) ? TextCells.Width(lead) : 0;
     }
 
     /// <summary>
@@ -5884,7 +5897,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return false;
             }
 
-            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintPathMark, _kvColumn);
+            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintPathMark, _hintKvCells);
             if (hit.Zone == HintZone.Row && _tallyColumn >= 0 && x >= _tallyColumn && x < _tallyColumn + _tallyCells)
             {
                 hit = new HintHit(HintZone.Usage, "", _tallyColumn);   // the busy row's tally apart from the spinner (2026-10-13)
@@ -5957,7 +5970,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// path's, as the model's mark is ahead of its name. With the mark's text <paramref name="pathMark"/> (2026-12-04: policy, police,
     /// isolation), the hit names the glyph under <paramref name="x"/> at that glyph's column, and a blank between two glyphs is the row's. Pinned.
     /// </summary>
-    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int pathMarkColumn, int pathMarkCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, string pathMark = "", int kvColumn = -1)
+    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int pathMarkColumn, int pathMarkCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, string pathMark = "", int kvCells = 0)
     {
         ArgumentNullException.ThrowIfNull(strip);
         ArgumentNullException.ThrowIfNull(pathMark);
@@ -5975,18 +5988,17 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         if (markColumn >= 0 && x >= markColumn && x < markEnd)
         {
-            // The KV cache's precision after the mark (2026-12-04, kvColumn its separator): the word is its own, the separator the row's.
-            if (kvColumn >= markColumn && x >= kvColumn)
-            {
-                int word = kvColumn + KvSeparator.Length;
-                return x >= word ? new HintHit(HintZone.Kv, "", word) : new HintHit(HintZone.Row, "", -1);
-            }
-
             return new HintHit(HintZone.Mark, "", markColumn);
         }
 
         if (trailerColumn >= 0 && x >= trailerColumn && x < trailerEnd)
         {
+            // The KV cache's precision leading the name (2026-12-04, kvCells its width): the word is its own, the separator the row's.
+            if (kvCells > 0 && x < trailerColumn + kvCells + KvSeparator.Length)
+            {
+                return x < trailerColumn + kvCells ? new HintHit(HintZone.Kv, "", trailerColumn) : new HintHit(HintZone.Row, "", -1);
+            }
+
             return new HintHit(HintZone.Trailer, "", trailerColumn);
         }
 
@@ -6128,11 +6140,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 case ToolbarItemKind.Model:
                     int mark = run.Mark.Length > 0 && run.Text.EndsWith(run.Mark, StringComparison.Ordinal) ? run.Column + run.Cells - TextCells.Width(run.Mark) : -1;
-                    if (mark >= 0 && x >= mark && KvStart(run.Mark) is >= 0 and var kv && x >= mark + kv)
+                    if (KvLeadCells(run.Text, _toolbarKvLead) is > 0 and var kv && x < run.Column + kv + KvSeparator.Length)
                     {
-                        // The KV cache's precision after the mark (2026-12-04): the word is its own, the separator the row's.
-                        int word = mark + kv + KvSeparator.Length;
-                        return x >= word ? new ToolbarHit(ToolbarZone.Kv, "", word) : new ToolbarHit(ToolbarZone.Row, "", -1);
+                        // The KV cache's precision leading the name (2026-12-04): the word is its own, the separator the row's.
+                        return x < run.Column + kv ? new ToolbarHit(ToolbarZone.Kv, "", run.Column) : new ToolbarHit(ToolbarZone.Row, "", -1);
                     }
 
                     return mark >= 0 && x >= mark ? new ToolbarHit(ToolbarZone.Mark, "", mark) : new ToolbarHit(ToolbarZone.Model, "", run.Column);
@@ -8505,7 +8516,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintStripColumn = 0;
             _trailerColumn = -1;
             _markColumn = -1;
-            _kvColumn = -1;
+            _hintKvCells = 0;
             _trailerEnd = int.MaxValue;
             _markEnd = int.MaxValue;
             _hintPathColumn = -1;
@@ -8610,7 +8621,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             _trailerColumn = -1;
             _markColumn = -1;
-            _kvColumn = -1;
+            _hintKvCells = 0;
         }
 
         _inner.Write(EraseLineEnd);
@@ -8674,6 +8685,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _shownToolbar = laid.Row(cells);
         _shownToolbarOff = toolbar.OffKey;
         _toolbarRuns = placed;
+        _toolbarKvLead = _kvLead();
     }
 
     /// <summary>The model's name on the toolbar in the hint's style, its reasoning <paramref name="mark"/> at its end in the mark's own (later on 2026-10-12).</summary>
@@ -8686,29 +8698,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         _inner.Write(new RawText(named[..^mark.Length], Theme.Hint));
-        WriteMark(mark);
-    }
-
-    /// <summary>
-    /// The model's mark in the mark's style; its KV part (2026-12-04, <see cref="KvSeparator"/> and the precision) with the separator in the
-    /// hint's, as the name's own text.
-    /// </summary>
-    private void WriteMark(string mark)
-    {
-        int at = mark.IndexOf(KvSeparator, StringComparison.Ordinal);
-        if (at < 0)
-        {
-            _inner.Write(new RawText(mark, Theme.TrailerMark));
-            return;
-        }
-
-        if (at > 0)
-        {
-            _inner.Write(new RawText(mark[..at], Theme.TrailerMark));
-        }
-
-        _inner.Write(new RawText(KvSeparator, Theme.Hint));
-        _inner.Write(new RawText(mark[(at + KvSeparator.Length)..], Theme.TrailerMark));
+        _inner.Write(new RawText(mark, Theme.TrailerMark));
     }
 
     /// <summary>
@@ -8779,6 +8769,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _shownToolbar = null;
         _shownToolbarOff = "";
         _toolbarRuns = [];
+        _toolbarKvLead = "";
     }
 
     /// <summary>
@@ -8794,7 +8785,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         _inner.Write(new RawText(text[..^mark.Length], Theme.Hint));
-        WriteMark(mark);
+        _inner.Write(new RawText(mark, Theme.TrailerMark));
     }
 
     /// <summary>The overlay's hint while one is open, else the screen's — scrolled too since 2026-10-01, the scroll's hint on a row of its own (<see cref="ScrolledRow"/>).</summary>
@@ -9075,7 +9066,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _trailerColumn = -1;
         _trailerEnd = int.MaxValue;
         _markColumn = -1;
-        _kvColumn = -1;
+        _hintKvCells = 0;
         _markEnd = int.MaxValue;
         if (laid.Find(HintPartKind.Model) is { Whole: true } model)
         {
@@ -9086,8 +9077,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 _markColumn = model.Column + model.Cells - TextCells.Width(model.Mark);
                 _markEnd = _trailerEnd;
-                _kvColumn = KvStart(model.Mark) is >= 0 and var kv ? _markColumn + kv : -1;
             }
+
+            _hintKvCells = KvLeadCells(model.Text, _kvLead());
         }
 
         var path = laid.Find(HintPartKind.Path);

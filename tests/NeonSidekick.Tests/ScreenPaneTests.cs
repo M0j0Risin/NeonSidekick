@@ -6930,65 +6930,90 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
-    /// The embedded KV cache's precision after the mark (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): on both bars a zone of its own
-    /// from the word to the edge, the separator the row's, the glyph still the mark's; the word in the mark's style, the separator in the hint's.
+    /// The embedded KV cache's precision leading the model's name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>, <c>8-bit · llama ◕</c>):
+    /// on both bars a zone of its own, the separator the row's, the name and the mark their own as ever.
     /// </summary>
     [Fact]
-    public void TheKvPrecision_AfterTheMark_IsAZoneOfItsOwn_OnBothBars()
+    public void TheKvPrecision_LeadingTheName_IsAZoneOfItsOwn_OnBothBars()
     {
-        Assert.Equal(-1, ScreenPane.KvStart("◕"));
-        Assert.Equal(1, ScreenPane.KvStart("◕ · 8-bit"));
-        Assert.Equal(4, ScreenPane.KvStart("◕ 💤 · 8-bit"));
-        Assert.Equal(ScreenPane.HintZone.Kv, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 30, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 35, "", 31).Zone);
-        Assert.Equal(ScreenPane.HintZone.Mark, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 30, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 30, "", 31).Zone);
+        Assert.Equal(0, ScreenPane.KvLeadCells("8-bit · llama", ""));
+        Assert.Equal(0, ScreenPane.KvLeadCells("llama", "8-bit"));
+        Assert.Equal(5, ScreenPane.KvLeadCells("8-bit · llama", "8-bit"));
+        Assert.Equal(ScreenPane.HintZone.Kv, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 26, "", 5).Zone);
+        Assert.Equal(ScreenPane.HintZone.Trailer, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 26, "", 0).Zone);
 
         _cursorTop = 100;
         using var pane = Pane();
         pane.Hint = () => "idle";
-        pane.Trailer = () => "llama";
-        pane.TrailerMark = () => "◕ · 8-bit";
+        pane.Trailer = () => "8-bit · llama";
+        pane.TrailerMark = () => "◕";
+        pane.KvLead = () => "8-bit";
         IReadOnlyList<ScreenPane.HintSlot> layout = [ScreenPane.HintSlot.Of("1k"), ScreenPane.HintSlot.Model.AtRight()];
         pane.HintLayout = () => layout;
-        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "llama", -1, "◕ · 8-bit");
+        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "8-bit · llama", -1, "◕");
         pane.Show();
         pane.ShowInput("abc", 3);
 
-        // "llama" 24–28, "◕" 30, " · " 31–33, "8-bit" 34–38, on the hint row (102) and the toolbar (103) alike.
-        Assert.Contains("\n1k" + new string(' ', 22) + "llama ◕ · 8-bit", Output);
-        Assert.True(pane.TryHitHint(30, 102, out var hit));
-        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Mark, "", 30), hit);
-        Assert.True(pane.TryHitHint(32, 102, out hit));
-        Assert.Equal(ScreenPane.HintZone.Row, hit.Zone);
-        Assert.True(pane.TryHitHint(36, 102, out hit));
-        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Kv, "", 34), hit);
+        // "8-bit" 24–28, " · " 29–31, "llama" 32–36, "◕" 38, on the hint row (102) and the toolbar (103) alike.
+        Assert.Contains("\n1k" + new string(' ', 22) + "8-bit · llama ◕", Output);
+        Assert.True(pane.TryHitHint(26, 102, out var hit));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Kv, "", 24), hit);
         Assert.Equal(ChatScreen.ServerKvLine, ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(hit, null)));
+        Assert.Equal(ScreenPane.HintKvKey, InputLine.HintPairKey(hit));
+        Assert.True(pane.TryHitHint(30, 102, out hit));
+        Assert.Equal(ScreenPane.HintZone.Row, hit.Zone);
+        Assert.True(pane.TryHitHint(34, 102, out hit));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Trailer, "", 24), hit);
+        Assert.True(pane.TryHitHint(38, 102, out hit));
+        Assert.Equal(ScreenPane.HintZone.Mark, hit.Zone);
 
-        Assert.True(pane.TryHitToolbar(30, 103, out var tool));
-        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Mark, "", 30), tool);
-        Assert.True(pane.TryHitToolbar(32, 103, out tool));
-        Assert.Equal(ScreenPane.ToolbarZone.Row, tool.Zone);
-        Assert.True(pane.TryHitToolbar(26, 103, out tool));
-        Assert.Equal(ScreenPane.ToolbarZone.Model, tool.Zone);
-        Assert.True(pane.TryHitToolbar(36, 103, out tool));
-        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 34), tool);
+        Assert.True(pane.TryHitToolbar(26, 103, out var tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 24), tool);
         Assert.Equal(ScreenPane.ToolbarKvKey, InputLine.ToolbarPairKey(tool));
         Assert.Equal(ScreenPane.ToolbarKvKey, ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(null, tool)));
         Assert.Equal(ChatScreen.ServerKvLine, ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(null, tool)));
+        Assert.True(pane.TryHitToolbar(30, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Row, tool.Zone);
+        Assert.True(pane.TryHitToolbar(34, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Model, tool.Zone);
+        Assert.True(pane.TryHitToolbar(38, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Mark, tool.Zone);
+
+        // Without the lead the same cells are the name's (a model so named; the bars redraw as their text changes).
+        pane.KvLead = () => "";
+        pane.Trailer = () => "8-bit · llamb";
+        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "8-bit · llamb", -1, "◕");
+        _time.Advance(ScreenPane.Tick);
+        pane.RefreshHint();
+        Assert.True(pane.TryHitHint(26, 102, out hit));
+        Assert.Equal(ScreenPane.HintZone.Trailer, hit.Zone);
+        Assert.True(pane.TryHitToolbar(26, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Model, tool.Zone);
     }
 
-    /// <summary>The precision in the mark's style, its separator in the hint's (2026-12-04).</summary>
+    /// <summary>A long name is cut from its end, so the precision leading it stays whole (2026-12-04, the user's ask: the name shrinks first).</summary>
     [Fact]
-    public void TheKvPrecision_IsDrawnInTheMarksStyle_ItsSeparatorInTheHints()
+    public void ALongName_IsCut_ThePrecisionLeadingItStays()
+    {
+        string trail = ScreenPane.Trail("8-bit · qwen3.8-27b-nvfp4-very-high-" + new string('x', 80), "◕", 80);
+        Assert.StartsWith("8-bit · qwen3.8", trail);
+        Assert.Contains("…", trail);
+        Assert.EndsWith(" ◕", trail);
+    }
+
+    /// <summary>The precision in the name's style, not the mark's (2026-12-04, the user's ask).</summary>
+    [Fact]
+    public void TheKvPrecision_IsDrawnInTheNamesStyle()
     {
         _console.EmitAnsiSequences();
         using var pane = Pane();
         pane.Hint = () => "idle";
-        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "llama", -1, "◕ · 8-bit");
+        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "8-bit · llama", -1, "◕");
         pane.Show();
 
         Assert.Contains(Sgr(Theme.Tertiary) + "◕", Output);
-        Assert.Contains(Sgr(Theme.Tertiary) + "8-bit", Output);
-        Assert.DoesNotContain(Sgr(Theme.Tertiary) + "◕ · ", Output);
+        Assert.Contains("8-bit · llama", Output);
+        Assert.DoesNotContain(Sgr(Theme.Tertiary) + "8-bit", Output);
     }
 
     /// <summary>

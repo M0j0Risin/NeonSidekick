@@ -3664,8 +3664,8 @@ public sealed class AppSettingsData
     public string EmbeddedKvCache { get; set; } = EmbeddedLlm.EmbeddedKvCache.Default;
 
     /// <summary>
-    /// Whether the toolbar's and the status bar's model item ends with the running embedded server's KV cache precision (2026-12-04, the user's
-    /// ask and name, <i>Show KV on tool bars</i>): <c>qwen3.8-27b ● · 8-bit</c>, the name cut first. A double-click on it lands on
+    /// Whether the toolbar's and the status bar's model item starts with the running embedded server's KV cache precision (2026-12-04, the user's
+    /// ask and name, <i>Show KV on tool bars</i>): <c>8-bit · qwen3.8-27b ●</c>, in the name's color, the name cut first. A double-click on it lands on
     /// <see cref="EmbeddedKvCache"/>'s row. On by default; nothing shows for any other server. No variable.
     /// </summary>
     public bool EmbeddedKvOnToolbars { get; set; } = true;

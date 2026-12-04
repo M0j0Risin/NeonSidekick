@@ -1768,8 +1768,10 @@ internal sealed partial class ChatScreen
             // (2026-11-27; the queued count since 2026-11-26, off the status bar, where it rode the hint row from 2026-09-18).
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
-            Trailer = () => HintOn(StatusBarItems.Model) ? ModelLabel(_session.ShownModelId) : "",
-            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded, ToolbarKvWord()) : "",
+            Trailer = () => HintOn(StatusBarItems.Model) ? KvLed(ModelLabel(_session.ShownModelId), ToolbarKvWord()) : "",
+            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded) : "",
+            // The KV cache's precision leading the name on both bars (2026-12-04, the user's ask): its cells a click target of their own.
+            KvLead = () => ToolbarKvWord() ?? "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
             Usage = () => HintOn(StatusBarItems.Usage) ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : "",
@@ -2832,7 +2834,8 @@ internal sealed partial class ChatScreen
         string path = WorkingDirectoryLabel(shown);
         // The model's name (2026-10-12, the user's ask: Model name), its reasoning glyph after it since later that day (the user's ask), as on the hint row.
         string model = ModelLabel(_session.ShownModelId);
-        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded, ToolbarKvWord(shown));
+        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded);
+        model = KvLed(model, ToolbarKvWord(shown));   // 8-bit · qwen3 (2026-12-04, the user's ask)
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
         var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost);
@@ -3139,19 +3142,25 @@ internal sealed partial class ChatScreen
     /// A double-click on it opens <c>/reasoning</c>, one on the name <c>/model</c>. Pinned. <paramref name="unloaded"/> (2026-11-16, plan
     /// lucid-roaming-lantern #44): the embedded model unloaded while idle, <see cref="UnloadedGlyph"/> after the glyph, in the mark's cells.
     /// </summary>
-    /// <remarks>
-    /// <paramref name="kv"/> (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): the embedded KV cache's precision after the rest,
-    /// <see cref="ScreenPane.KvSeparator"/> between, <c>● · 8-bit</c>; in the mark, so the name is cut first and it never is.
-    /// </remarks>
-    public static string ModelMark(string? modelId, string reasoning, bool unloaded = false, string? kv = null)
+    public static string ModelMark(string? modelId, string reasoning, bool unloaded = false)
     {
         ArgumentNullException.ThrowIfNull(reasoning);
-        return string.IsNullOrEmpty(modelId) ? ""
-            : ReasoningLevel.Glyph(reasoning) + (unloaded ? " " + UnloadedGlyph : "") + (kv is { Length: > 0 } ? ScreenPane.KvSeparator + kv : "");
+        return string.IsNullOrEmpty(modelId) ? "" : ReasoningLevel.Glyph(reasoning) + (unloaded ? " " + UnloadedGlyph : "");
     }
 
     /// <summary>
-    /// The KV cache's precision the toolbar and the status bar show after the model's mark (2026-12-04, the user's ask): the running embedded
+    /// The model's name as both bars draw it (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): the embedded KV cache's precision
+    /// <paramref name="kv"/> first, <see cref="ScreenPane.KvSeparator"/> between, <c>8-bit · qwen3</c>, in the name's style; the name is cut
+    /// from its end, so it shrinks first. Just the name without a precision, nothing without a name. Pure.
+    /// </summary>
+    public static string KvLed(string name, string? kv)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Length == 0 || kv is not { Length: > 0 } ? name : kv + ScreenPane.KvSeparator + name;
+    }
+
+    /// <summary>
+    /// The KV cache's precision the toolbar and the status bar show ahead of the model's name (2026-12-04, the user's ask): the running embedded
     /// server's (<see cref="EmbeddedKvWord"/>) while <i>Show KV on tool bars</i> is on, else null.
     /// </summary>
     private string? ToolbarKvWord(AppSettingsData? shown = null) => (shown ?? EffectiveView()).EmbeddedKvOnToolbars ? EmbeddedKvWord() : null;

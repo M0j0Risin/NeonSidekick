@@ -1433,7 +1433,7 @@ public enum SettingsField
     ShellPoliceJurisdiction,
 
     /// <summary>
-    /// A toggle: the embedded KV cache's precision on the toolbar and the status bar (<see cref="Settings.AppSettingsData.EmbeddedKvOnToolbars"/>,
+    /// A toggle: the embedded KV cache's precision before the model's name on the toolbar and the status bar (<see cref="Settings.AppSettingsData.EmbeddedKvOnToolbars"/>,
     /// 2026-12-04, the user's ask and name, <i>Show KV on tool bars</i>), the Embedded tab's row under <see cref="EmbeddedKvCache"/>. No reconnect.
     /// </summary>
     EmbeddedKvOnToolbars,
@@ -9632,7 +9632,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedLlmServer => on ? "/server offers the embedded models" : "no embedded models in /server; a running one stops",
         SettingsField.EmbeddedDrafter => on ? "the embedded model drafts ahead with its drafter (faster, same answers)" : "the embedded model decodes one token at a time, no drafter loaded",
         SettingsField.EmbeddedWarmup => on ? "reads the prompt ahead after each load, so the first reply comes sooner" : "the first message after a load reads the whole prompt",
-        SettingsField.EmbeddedKvOnToolbars => on ? "the bars show an embedded model's KV cache precision after its name" : "the KV cache's precision is never shown on the bars",
+        SettingsField.EmbeddedKvOnToolbars => on ? "the bars show an embedded model's KV cache precision before its name" : "the KV cache's precision is never shown on the bars",
         SettingsField.BotChatImageAsync => on ? "the next bot answers while the picture renders" : "the chat waits for each picture",
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",

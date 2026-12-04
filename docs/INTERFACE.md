@@ -397,7 +397,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 |---|---|
 | the model name | `/server` |
 | the reasoning icon | `/reasoning` |
-| the KV cache's precision after it, like `8-bit` | `/server kv` (*Embedded show KV on tool bars*, [SETTINGS](SETTINGS.md)) |
+| the KV cache's precision before it, like `8-bit` | `/server kv` (*Embedded show KV on tool bars*, [SETTINGS](SETTINGS.md)) |
 | the working directory | `/cwd browse` |
 | the shell icons after the working directory | each its own row: the policy's, the police's, isolation's |
 | the tokens or spinner | `/usage` |
@@ -433,7 +433,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 ⭐ 🛒 | always | `/youtube list`, `/browser list`, `/shopping` |
 | the working directory (`~` for your user folder) and its shell icons, like 🔒 🕵️ 🫧 | pinned right; the policy, the police and isolation, 🚫 alone while the policy is off | `/cwd browse`; each icon its own row |
-| **Model name** and its icon | pinned right, with a server connected; an embedded model's KV cache precision after it, like `● · 8-bit` | `/server`; the icon `/reasoning`; the precision `/server kv` |
+| **Model name** and its icon | pinned right, with a server connected; an embedded model's KV cache precision before it, like `8-bit · ` | `/server`; the icon `/reasoning`; the precision `/server kv` |
 | blank space | — | `/settings` |
 
 * **Dividers** (`│`) show only between two visible items ([Bar checklists](#bar-checklists)).
