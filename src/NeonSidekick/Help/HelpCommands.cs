@@ -516,6 +516,7 @@ public static class HelpCommands
         new("/server",
         [
             new("/server [<url>|embedded|claude-code|docker|docker:<container>]", "Pick an LLM server found on the usual ports, or set one by URL (with its `http://` or `https://`). The server in use is in the accent color. The list also offers the Anthropic and OpenAI APIs (each when enabled with a key), Claude Code (under *Claude Code server enabled*, when it is found), the installed embedded models (under *Embedded servers enabled*) and the chosen Docker containers (under *Docker servers enabled*). The model and reasoning pickers follow, and one reconnect applies all three. With nothing to list and nothing connected, the Connect a model page opens. `embedded` lists only the installed embedded models (install one on `/settings` › Servers › Embedded); `claude-code` picks Claude Code; `docker` lists only the chosen containers, and `docker:<container>` switches to one, whose model is the one it serves, so no model picker follows. Ctrl+S runs it too."),
+            new("/server kv", "Open `/settings` › Servers › Embedded on the *Embedded KV cache* row. A double-click on the KV cache's precision after the model's name runs it (*Embedded show KV on tool bars*)."),
         ]),
         new("/services",
         [
@@ -550,7 +551,7 @@ public static class HelpCommands
             new("/shell isolation purge", "Remove the profile's isolation container and its caches after a yes naming the size; isolated background commands stop and the grants come out. The next isolated command makes a new one. Refused while another copy of the app uses it. Windows only."),
             new("/shell policy [off|ask|yolo]", "Set *Shell policy*; yolo asks first. Alone, it opens the tools pane on that row. The toolbar's 🚫, 🔒 and 🚀 run it."),
             new("/shell police [off|patrol|detective]", "Set the shell police: off, patrol (checks each command's text), or detective (Windows: also watches the programs a command starts); off asks first. Alone, it opens the tools pane on that row. The toolbar's 👮, 🕵️ and 🥷 run it."),
-            new("/shell police strings|databases|admin on|off", "Turn one of the police's switchable checks on or off (*Shell police jurisdiction*): the forbidden strings, the database rules or the admin rules. No question asked; paths and trusted files are always checked while the police is on."),
+            new("/shell police project|strings|databases|admin on|off", "Turn one of the police's switchable checks on or off (*Shell police jurisdiction*): the project file, the forbidden strings, the database rules or the admin rules. No question asked; paths and trusted files are always checked while the police is on."),
         ]),
         new("/shopping",
         [

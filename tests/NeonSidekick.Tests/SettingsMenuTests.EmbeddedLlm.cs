@@ -39,8 +39,12 @@ public partial class SettingsMenuTests
         // download type under the catalog (2026-09-30; under the filter type until it went, 2026-10-02), VRAM only under the budget (2026-10-01),
         // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44); the warm-up under the idle unload, the KV cache
         // and the fit target under the context length (2026-12-02).
-        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
-        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup)).ToList();
+        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
+        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars)).ToList();
+        Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedKvOnToolbars));   // the bars only (2026-12-04): nothing restarts
+        Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedKvOnToolbars));
+        Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.EmbeddedKvOnToolbars, new AppSettingsData(), "C:\\p"));
+        Assert.Equal("Show KV on tool bars", SettingsMenu.RowName(SettingsField.EmbeddedKvOnToolbars, "Embedded"));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedWarmup));   // read at each connect: flipping it restarts nothing
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedWarmup));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedKvCache));
@@ -52,7 +56,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded idle unload (min)", "Embedded warm-up", "Embedded backend", "Embedded context length", "Embedded KV cache", "Embedded GPU layers", "Embedded VRAM budget (%)", "Embedded VRAM only", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded idle unload (min)", "Embedded warm-up", "Embedded backend", "Embedded context length", "Embedded KV cache", "Embedded show KV on tool bars", "Embedded GPU layers", "Embedded VRAM budget (%)", "Embedded VRAM only", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -485,7 +489,7 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("16384");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (the KV cache above since 2026-12-02; the fit target too, earlier that day)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (the KV cache above since 2026-12-02; the fit target too, earlier that day; Show KV on tool bars since 2026-12-04)
         Backspace(10);
         _console.Input.PushText("ALL");
         Push(Keys.Enter);

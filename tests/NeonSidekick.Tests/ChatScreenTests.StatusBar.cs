@@ -193,7 +193,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
-        string left = ChatScreen.SettingsToolGlyph + " " + Pathed(cwd);
+        string left = ChatScreen.SettingsToolGlyph + " " + Pathed(cwd, room: 119 - 3 - 2 - 2);   // the path cut ahead of its shell mark (2026-12-04: three glyphs)
         Assert.Contains("\n" + left + new string(' ', 119 - TextCells.Width(left) - 2) + ChatScreen.ToolsToolGlyph, output);
         Assert.Contains(ToolsText.Label + " │ ", output);
     }
@@ -212,7 +212,7 @@ public partial class ChatScreenTests
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);
         StepsWhenIdle(
-            input => { input.PushClick(233, 102); input.PushClick(233, 102); },   // the path, before its isolation mark on the last cells (2026-12-03)
+            input => { input.PushClick(226, 102); input.PushClick(226, 102); },   // the path, before its shell mark on the last cells (2026-12-03; three glyphs on 231–238 since 2026-12-04)
             Key(Keys.Escape),
             Line("/exit"));
 

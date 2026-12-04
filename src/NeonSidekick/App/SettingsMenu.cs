@@ -1431,6 +1431,12 @@ public enum SettingsField
     /// count (<c>all 5</c>, <c>4 of 5</c>), even while the police is off. No reconnect (read at each call). Last in the enum, as every newcomer.
     /// </summary>
     ShellPoliceJurisdiction,
+
+    /// <summary>
+    /// A toggle: the embedded KV cache's precision on the toolbar and the status bar (<see cref="Settings.AppSettingsData.EmbeddedKvOnToolbars"/>,
+    /// 2026-12-04, the user's ask and name, <i>Show KV on tool bars</i>), the Embedded tab's row under <see cref="EmbeddedKvCache"/>. No reconnect.
+    /// </summary>
+    EmbeddedKvOnToolbars,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1971,7 +1977,7 @@ internal sealed partial class SettingsMenu
         [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
          SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
-        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
+        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
@@ -2554,7 +2560,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
-            or SettingsField.EmbeddedWarmup
+            or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars
             or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.OraclePercentMention or SettingsField.MySqlTools or SettingsField.MySqlPercentMention
             or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncStarMention
             or SettingsField.DockerTools or SettingsField.DockerWrites or SettingsField.DockerServers or SettingsField.DockerServerOneAtATime or SettingsField.DockerServerStopOnExit
@@ -2917,6 +2923,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedDrafter => "Embedded drafter",
         SettingsField.EmbeddedKvCache => "Embedded KV cache",
         SettingsField.EmbeddedWarmup => "Embedded warm-up",
+        SettingsField.EmbeddedKvOnToolbars => "Embedded show KV on tool bars",   // 2026-12-04, the user's name: the tab's row reads "Show KV on tool bars"
         SettingsField.AskUser => "Ask user",
         SettingsField.AskRepeatGuard => "Ask repeat guard",
         SettingsField.AskMaxQuestions => "Ask max questions",
@@ -3140,6 +3147,7 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedDrafter => OnOff(data.EmbeddedDrafter),
             SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvSettingValue(data.EmbeddedKvCache, data.EmbeddedFitContext),
             SettingsField.EmbeddedWarmup => OnOff(data.EmbeddedWarmup),
+            SettingsField.EmbeddedKvOnToolbars => OnOff(data.EmbeddedKvOnToolbars),
             SettingsField.LlmScanMode => data.LlmScanMode,
             SettingsField.TtsSource => data.TtsSource,
             SettingsField.WebTools => OnOff(data.WebTools),
@@ -3853,9 +3861,9 @@ internal sealed partial class SettingsMenu
     /// (paths, trusted files) the dim <see cref="Shell.ShellText.PoliceAlwaysNote"/>. Pinned.
     /// </summary>
     public static string PoliceJurisdictionLabel(string name, bool on, bool locked) =>
-        Markup.Escape((on ? "[x] " : "[ ] ") + (locked ? name.PadRight(19) : name)) + (locked ? Theme.DimMarkup(Shell.ShellText.PoliceAlwaysNote) : "");
+        Markup.Escape((on ? "[x] " : "[ ] ") + (locked ? name + "  " : name)) + (locked ? Theme.DimMarkup(Shell.ShellText.PoliceAlwaysNote) : "");
 
-    /// <summary>How many of the police's five jurisdictions <paramref name="data"/> has on: the always-on two and each switch that is.</summary>
+    /// <summary>How many of the police's five jurisdictions <paramref name="data"/> has on: the required one and each switch that is.</summary>
     public static int JurisdictionCount(AppSettingsData data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -3865,6 +3873,12 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The checklists' hint (the code-languages list's first; A and N since 2026-09-29, <see cref="ChecklistButtons"/>). Pinned.</summary>
     public const string ToggleKeys = "Enter / Space = on or off · a = all · n = none · Esc = back";
+
+    /// <summary>
+    /// <see cref="ToggleKeys"/> on a row that can't be flipped (2026-12-04, the user's ask: the police jurisdiction's Paths and Trusted files):
+    /// no <c>Enter / Space = on or off</c>, the buttons' keys kept.
+    /// </summary>
+    public const string LockedToggleKeys = "a = all · n = none · Esc = back";
 
     /// <summary>
     /// The checklists' first title-row button (2026-09-29, the user's ask, the Folders pane's <c>collapse all</c> its
@@ -9276,6 +9290,7 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedLlmServer => data.EmbeddedLlmServer,
             SettingsField.EmbeddedDrafter => data.EmbeddedDrafter,
             SettingsField.EmbeddedWarmup => data.EmbeddedWarmup,
+            SettingsField.EmbeddedKvOnToolbars => data.EmbeddedKvOnToolbars,
             SettingsField.BotChatImageAsync => data.BotChatImageAsync,
             SettingsField.BotChatMemory => data.BotChatMemory,
             SettingsField.BotChatVision => data.BotChatVision,
@@ -9432,6 +9447,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.EmbeddedLlmServer: data.EmbeddedLlmServer = on; break;
             case SettingsField.EmbeddedDrafter: data.EmbeddedDrafter = on; break;
             case SettingsField.EmbeddedWarmup: data.EmbeddedWarmup = on; break;
+            case SettingsField.EmbeddedKvOnToolbars: data.EmbeddedKvOnToolbars = on; break;
             case SettingsField.BotChatImageAsync: data.BotChatImageAsync = on; break;
             case SettingsField.BotChatMemory: data.BotChatMemory = on; break;
             case SettingsField.BotChatVision: data.BotChatVision = on; break;
@@ -9616,6 +9632,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedLlmServer => on ? "/server offers the embedded models" : "no embedded models in /server; a running one stops",
         SettingsField.EmbeddedDrafter => on ? "the embedded model drafts ahead with its drafter (faster, same answers)" : "the embedded model decodes one token at a time, no drafter loaded",
         SettingsField.EmbeddedWarmup => on ? "reads the prompt ahead after each load, so the first reply comes sooner" : "the first message after a load reads the whole prompt",
+        SettingsField.EmbeddedKvOnToolbars => on ? "the bars show an embedded model's KV cache precision after its name" : "the KV cache's precision is never shown on the bars",
         SettingsField.BotChatImageAsync => on ? "the next bot answers while the picture renders" : "the chat waits for each picture",
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",
@@ -10657,7 +10674,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The police's jurisdiction checklist (2026-12-04, the user's ask), <see cref="EditCodeLanguagesAsync"/>'s shape: one
     /// <see cref="PoliceJurisdictionLabel"/> row per jurisdiction, Enter or Space flipping a switchable one and saving at once, the list re-shown
-    /// until Esc. Paths and trusted files refuse to go (<see cref="Shell.ShellText.PoliceAlwaysOn"/>); <c>select all</c>/<c>none</c> set only the
+    /// until Esc. The outside and trusted paths refuse to go (<see cref="Shell.ShellText.PoliceAlwaysOn"/>); <c>select all</c>/<c>none</c> set only the
     /// three, wherever the cursor is, and save nothing when nothing would change. While the police isn't in force (the effective settings, so
     /// <c>--no-police</c> and its variable count) the caption says nothing is checked; it still opens, to set it ahead. True when anything was
     /// flipped.
@@ -10670,11 +10687,12 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             var saved = _settings.Current;
-            var rows = names.Select((name, i) => PoliceJurisdictionLabel(name, Shell.ShellPoliceChecks.SwitchOn(saved, (Shell.PoliceJurisdiction)i),
+            var rows = names.Select((name, i) => PoliceJurisdictionLabel(Shell.ShellText.PoliceJurisdictionGlyphs[i] + " " + name, Shell.ShellPoliceChecks.SwitchOn(saved, (Shell.PoliceJurisdiction)i),
                 Shell.ShellPoliceChecks.Always((Shell.PoliceJurisdiction)i))).ToList();
             var page = new MenuPage(Crumb(FieldName(SettingsField.ShellPoliceJurisdiction)), rows, ToggleKeys)
             {
                 SpaceToggles = true,
+                HintAt = row => row >= 0 && row < names.Length && Shell.ShellPoliceChecks.Always((Shell.PoliceJurisdiction)row) ? LockedToggleKeys : null,
                 Caption = EffectiveNow().ShellPolice ? null : Shell.ShellText.JurisdictionPoliceOffNote,
             };
             var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
@@ -10728,7 +10746,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>/shell police strings|databases|admin on|off</c> (2026-12-04, the user's pick), <see cref="SetFromCommandAsync"/>'s sibling for the one
+    /// <c>/shell police project|strings|databases|admin on|off</c> (2026-12-04, the user's pick), <see cref="SetFromCommandAsync"/>'s sibling for the one
     /// field that holds three: the state it already has said (<c>Shell police databases: already off</c>) and nothing saved; else saved through
     /// <see cref="Apply"/>, whose notice names what's off. No question (one check, not the whole police). While the police isn't in force it still
     /// saves and says nothing is checked until it's on. True when it saved.

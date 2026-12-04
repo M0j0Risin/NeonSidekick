@@ -18,8 +18,15 @@ public sealed record ShellPoliceRefusal(string ModelText, string? Shown);
 /// </summary>
 public enum PoliceJurisdiction
 {
-    Paths,
-    TrustedFiles,
+    /// <summary>
+    /// A path outside the working directory and the app's trusted paths (<c>.git</c>, <c>.neon</c>, Claude Code's files, the home, the install,
+    /// a repo's skills): the one required jurisdiction, always while the police is on (2026-12-04, the user's ask: Paths and Trusted files merged
+    /// once the project file left the trusted files).
+    /// </summary>
+    OutsideAndTrustedPaths,
+
+    /// <summary>The project file (2026-12-04, the user's ask: out of the trusted files, its own switch, which the file tools' ask follows too).</summary>
+    ProjectFile,
     Strings,
     Databases,
     Admin,
@@ -43,6 +50,7 @@ public static partial class ShellPoliceChecks
         ArgumentNullException.ThrowIfNull(effective);
         return effective.ShellPolice && jurisdiction switch
         {
+            PoliceJurisdiction.ProjectFile => effective.ShellPoliceProjectFile,
             PoliceJurisdiction.Strings => effective.ShellPoliceStrings,
             PoliceJurisdiction.Databases => effective.ShellPoliceDatabases,
             PoliceJurisdiction.Admin => effective.ShellPoliceAdmin,
@@ -51,10 +59,10 @@ public static partial class ShellPoliceChecks
     }
 
     /// <summary>Whether <paramref name="jurisdiction"/> is always checked while the police is on (paths, trusted files): the checklist's locked rows.</summary>
-    public static bool Always(PoliceJurisdiction jurisdiction) => jurisdiction is PoliceJurisdiction.Paths or PoliceJurisdiction.TrustedFiles;
+    public static bool Always(PoliceJurisdiction jurisdiction) => jurisdiction is PoliceJurisdiction.OutsideAndTrustedPaths;
 
     /// <summary>The switchable jurisdictions, in the checklist's order.</summary>
-    public static readonly PoliceJurisdiction[] Switchable = [PoliceJurisdiction.Strings, PoliceJurisdiction.Databases, PoliceJurisdiction.Admin];
+    public static readonly PoliceJurisdiction[] Switchable = [PoliceJurisdiction.ProjectFile, PoliceJurisdiction.Strings, PoliceJurisdiction.Databases, PoliceJurisdiction.Admin];
 
     /// <summary>Whether <paramref name="data"/>'s switch for a switchable <paramref name="jurisdiction"/> is on (true for the always-on ones).</summary>
     public static bool SwitchOn(AppSettingsData data, PoliceJurisdiction jurisdiction)
@@ -62,6 +70,7 @@ public static partial class ShellPoliceChecks
         ArgumentNullException.ThrowIfNull(data);
         return jurisdiction switch
         {
+            PoliceJurisdiction.ProjectFile => data.ShellPoliceProjectFile,
             PoliceJurisdiction.Strings => data.ShellPoliceStrings,
             PoliceJurisdiction.Databases => data.ShellPoliceDatabases,
             PoliceJurisdiction.Admin => data.ShellPoliceAdmin,
@@ -75,6 +84,9 @@ public static partial class ShellPoliceChecks
         ArgumentNullException.ThrowIfNull(data);
         switch (jurisdiction)
         {
+            case PoliceJurisdiction.ProjectFile:
+                data.ShellPoliceProjectFile = on;
+                break;
             case PoliceJurisdiction.Strings:
                 data.ShellPoliceStrings = on;
                 break;
@@ -205,14 +217,15 @@ public static partial class ShellPoliceChecks
             }
         }
 
-        if (TrustedIn(request, command, null, workdir, files, request.IsScript) is { } named)
+        bool projectFile = Covers(effective, PoliceJurisdiction.ProjectFile);
+        if (TrustedIn(request, command, null, workdir, files, request.IsScript, projectFile) is { } named)
         {
             return named;
         }
 
         foreach (var (name, text) in scripts.Value)
         {
-            if (TrustedIn(request, text, name, workdir, files, isScript: true) is { } inScript)
+            if (TrustedIn(request, text, name, workdir, files, isScript: true, projectFile) is { } inScript)
             {
                 return inScript;
             }
@@ -223,12 +236,13 @@ public static partial class ShellPoliceChecks
 
     /// <summary>
     /// The trusted files' tripwire over one text, and the words it says back, the one helper for a line, a script file and <c>execute_code</c>'s own check before its run (2026-11-04, review P14-3). A relative word means what it means from <paramref name="workdir"/> (reviews P8-3, P16-1). Null when it passes, or with no facts set.
+    /// <paramref name="projectFile"/>: whether the project file is in the police's jurisdiction (2026-12-04, <see cref="PoliceJurisdiction.ProjectFile"/>).
     /// </summary>
-    public static ShellPoliceRefusal? TrustedIn(CommandRequest request, string text, string? file, string workdir, WorkingDirectory files, bool isScript)
+    public static ShellPoliceRefusal? TrustedIn(CommandRequest request, string text, string? file, string workdir, WorkingDirectory files, bool isScript, bool projectFile = true)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(files);
-        if (TrustedFilesPolice.For(files.Root, workdir) is not { } trusted || TrustedFilesPolice.Find(text, trusted, out var finding, request.Kind, isScript) is not { } named)
+        if (TrustedFilesPolice.For(files.Root, workdir) is not { } guard || TrustedFilesPolice.Find(text, guard with { ProjectFile = projectFile }, out var finding, request.Kind, isScript) is not { } named)
         {
             return null;
         }

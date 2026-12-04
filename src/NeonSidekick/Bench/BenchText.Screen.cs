@@ -21,26 +21,40 @@ public static partial class BenchText
     /// <summary>The glyph before the page's plain heading notice.</summary>
     public const string HeadingGlyph = "🧪";
 
-    /// <summary><c>9 tests · window 102,656</c>, or <c>window unknown</c>: the heading's right part.</summary>
-    public static string HeadingRight(int count, int? window) =>
+    /// <summary>
+    /// <c>9 tests · window 102,656</c>, or <c>window unknown</c>: the heading's right part; on the embedded server its KV cache precision
+    /// (<paramref name="kvCache"/>) before the window it sizes, <c>9 tests · 8-bit · window 213,760</c> (2026-12-04, the user's ask).
+    /// </summary>
+    public static string HeadingRight(int count, int? window, string? kvCache = null) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "test" : "tests")}") + LevelSeparator
+        + (kvCache is { Length: > 0 } ? kvCache + LevelSeparator : "")
         + (window is { } w ? string.Create(CultureInfo.InvariantCulture, $"window {w:N0}") : "window unknown");
+
+    /// <summary>The fewest cells the model keeps before the heading's right part gives way (2026-12-04): the banner's path minimum.</summary>
+    public static int HeadingModelMinCells => App.SidekickApp.BannerPathMinCells;
 
     /// <summary>
     /// The heading's title line for any width, laid out as the banner's (<c>SidekickApp.BannerTitleAt</c>): <see cref="HeadingTitle"/> in the
-    /// gradient, the model and level dim, and at the right edge, dim, <see cref="HeadingRight"/>. Narrow, the right part drops first (under
-    /// the banner's eight cells of room), then the model is cut in the middle. Pure; the colors are taken now.
+    /// gradient, the model and level dim, and at the right edge, dim, <see cref="HeadingRight"/>. Narrow, the model is cut in the middle first, so
+    /// a long name never pushes the right part out (2026-12-04, the user's ask: as the status bar shrinks the model's name; the right part
+    /// dropped first until then), down to <see cref="HeadingModelMinCells"/>; narrower still the right part drops, then the model is cut
+    /// again. Pure; the colors are taken now.
     /// </summary>
-    public static Func<int, string> HeadingAt(string model, string? level, int count, int? window)
+    public static Func<int, string> HeadingAt(string model, string? level, int count, int? window, string? kvCache = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         // The layout shared with /shell's headings since 2026-12-01 (TranscriptHeadings.At); the level rides the left part, never cut away.
-        return TranscriptHeadings.At(HeadingTitle, model, HeadingRight(count, window), level is null ? "" : LevelSeparator + level);
+        string right = HeadingRight(count, window, kvCache);
+        string tail = level is null ? "" : LevelSeparator + level;
+        var kept = TranscriptHeadings.At(HeadingTitle, model, right, tail, keepRight: true);
+        var dropped = TranscriptHeadings.At(HeadingTitle, model, right, tail);
+        int fixedCells = TextCells.Width(HeadingTitle) + 2 * TranscriptHeadings.Gap + TextCells.Width(tail) + TextCells.Width(right);
+        return width => width - fixedCells >= Math.Min(HeadingModelMinCells, TextCells.Width(model)) ? kept(width) : dropped(width);
     }
 
-    /// <summary>The page's heading notice: <c>🧪 Bench · qwen · low · 9 tests · window 102,656</c>.</summary>
-    public static string HeadingPlain(string model, string? level, int count, int? window) =>
-        HeadingGlyph + " Bench" + LevelSeparator + model + (level is null ? "" : LevelSeparator + level) + LevelSeparator + HeadingRight(count, window);
+    /// <summary>The page's heading notice: <c>🧪 Bench · qwen · low · 9 tests · window 102,656</c> (<c>· 8-bit</c> before the window on the embedded server).</summary>
+    public static string HeadingPlain(string model, string? level, int count, int? window, string? kvCache = null) =>
+        HeadingGlyph + " Bench" + LevelSeparator + model + (level is null ? "" : LevelSeparator + level) + LevelSeparator + HeadingRight(count, window, kvCache);
 
     /// <summary>One group of the run under the heading: its name, its tests' ids joined, and a sized group's prompt size.</summary>
     public sealed record GroupLine(string Group, string Tests, string? Size);

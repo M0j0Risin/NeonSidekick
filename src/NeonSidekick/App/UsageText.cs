@@ -631,6 +631,11 @@ public static partial class UsageText
     public static string ContextHeadline(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
+        return facts.KvCache is { Length: > 0 } kv ? kv + Sep + CountHeadline(facts) : CountHeadline(facts);   // 8-bit · ~38,286 of 213,760 · 18% (2026-12-04)
+    }
+
+    private static string CountHeadline(ContextFacts facts)
+    {
         if (facts.CountMatches)
         {
             long count = facts.LastCounted;
@@ -2111,6 +2116,12 @@ public sealed record ContextFacts(
 
     /// <summary>Whether <see cref="LastCounted"/> is the previous model's: a connect since, and no count of the new one (2026-11-02, the review).</summary>
     public bool PreviousModel { get; init; }
+
+    /// <summary>
+    /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c> (2026-12-04, the user's ask: what the window
+    /// costs, whether set or <c>fit</c>'s pick), before the headline's count; null when the conversation isn't on the embedded server.
+    /// </summary>
+    public string? KvCache { get; init; }
 
     /// <summary>The groups switched off from the tab during this visit (2026-11-27), as they were: dimmed rows in their place, Space turning them on.</summary>
     public IReadOnlyList<ContextToolGroup> SwitchedOff { get; init; } = [];

@@ -212,8 +212,9 @@ internal sealed partial class ChatScreen
     {
         using (_pane.Batch())
         {
-            _transcript.Heading(BenchText.HeadingAt(run.Model, run.Reasoning, tests.Count, run.ContextWindow),
-                BenchText.HeadingPlain(run.Model, run.Reasoning, tests.Count, run.ContextWindow));
+            string? kv = EmbeddedKvWord();   // the embedded server's cache precision before the window (2026-12-04, the user's ask)
+            _transcript.Heading(BenchText.HeadingAt(run.Model, run.Reasoning, tests.Count, run.ContextWindow, kv),
+                BenchText.HeadingPlain(run.Model, run.Reasoning, tests.Count, run.ContextWindow, kv));
             var groups = BenchText.GroupLines(context, tests);
             for (int i = 0; i < groups.Count; i++)
             {

@@ -556,7 +556,8 @@ public sealed partial class InputLine
     {
         ScreenPane.HintZone.Strip => 8 + hit.Column,
         ScreenPane.HintZone.Path => ScreenPane.HintPathKey,   // later on 2026-10-12: its number would be the strip's first column's
-        ScreenPane.HintZone.PathMark => ScreenPane.HintPathMarkKey,   // 2026-12-03: as the path's
+        ScreenPane.HintZone.PathMark => ScreenPane.HintPathMarkKey - hit.Column,   // 2026-12-03: as the path's; one per glyph (2026-12-04)
+        ScreenPane.HintZone.Kv => ScreenPane.HintKvKey,   // 2026-12-04: its number would be the strip's third column's
         _ => (int)hit.Zone,
     };
 
@@ -575,6 +576,7 @@ public sealed partial class InputLine
         ScreenPane.ToolbarZone.Row => -4,
         ScreenPane.ToolbarZone.Model => ScreenPane.ToolbarModelKey,   // 2026-10-12
         ScreenPane.ToolbarZone.Mark => ScreenPane.ToolbarMarkKey,     // later on 2026-10-12
+        ScreenPane.ToolbarZone.Kv => ScreenPane.ToolbarKvKey,         // 2026-12-04
         _ => -5 - hit.Column,
     };
 

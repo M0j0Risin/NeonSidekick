@@ -37,7 +37,7 @@ public enum ShellVerb
     PoliceSet,
 
     /// <summary>
-    /// <c>/shell police strings|databases|admin on|off</c> (2026-12-04, the user's pick): one jurisdiction on or off, no question asked;
+    /// <c>/shell police project|strings|databases|admin on|off</c> (2026-12-04, the user's pick): one jurisdiction on or off, no question asked;
     /// <see cref="ShellCommandArgs.Jurisdiction"/> the one, <see cref="ShellCommandArgs.Value"/> <c>on</c> or <c>off</c>.
     /// </summary>
     PoliceJurisdictionSet,

@@ -96,7 +96,7 @@ Under *Shell policy*. Commands run in the working directory, guarded by *Shell p
 | `execute_code` | `language, code, timeout?` | Runs a one-off `python` (`python3` on a Mac), `node` or `powershell` script; a Python script imports the working folder's modules. It asks like `run_command`; allowing it for the session covers that language, never always ([headless: `--allow code`](HEADLESS.md#flags-in-headless-runs)). |
 | `process` | `action, session_id?, data?, timeout?, until?, offset?, limit?` | Up to 16 background commands (and the last 64 finished), by id prefix: `list`, `poll`, `log` (last 5,000 lines), `wait` (`until` a line holds a text), `kill`, `write` / `submit`, `close`. |
 
-* **The shell police also refuses** any line, script or `process` write naming `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file, the app's home or the install folder, moving or copying a folder onto `.agents`, or a script run before it exists. It reads the text, not what runs.
+* **The shell police also refuses** any line, script or `process` write naming `.git`, `.neon`, `.claude`, `.agents/skills`, a `.mcp.json`, the project file (while [its jurisdiction](SETTINGS.md#shell) has it), the app's home or the install folder, moving or copying a folder onto `.agents`, or a script run before it exists. It reads the text, not what runs.
 * **A `git` command** is held only to the install folder, since the rest is git's own business.
 * **Deleting or moving a folder** that holds the install or the home is refused too, from any working folder. A wildcard counts for a move or a recursive delete, so `rm -rf *` is refused there and `rm -f *` isn't.
 * **A word that resolves into an install folder**, from where the command runs, is refused for `.update`, `update-manifest.json`, a wildcard, a new `.dll`, `.dylib` or `.exe`, or a name that exists there. A home kept inside the folder keeps the home's rules.
@@ -201,7 +201,7 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
   * your commands folders, and where a linked one points (`/commands` changes them)
   * a SQLite or DuckDB database while its tools are on
 * **The file is judged, not its spelling:** a short `~1` name, a stream after `:` or a swapped-in link is refused too.
-* **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md` in the working directory) changes only after you allow it on the pane; with nobody to ask (headless, an advisor, a script, a pass that may not ask) it is refused.
+* **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md` in the working directory) changes only after you allow it on the pane; with nobody to ask (headless, an advisor, a script, a pass that may not ask) it is refused. With *Shell police jurisdiction*'s Project file off, it's written unasked.
 * **Refused paths:** `~/` or `file:` paths, device names (`NUL`, `COM1`), pipes and sockets, and a working directory deleted during the session (never made again).
 * **Keeping a file's form:** a character the file's encoding can't hold is refused, never written as `?`. A read-only file is never written over; a hard-linked one is written in place; a replace keeps permissions.
 * **More:**

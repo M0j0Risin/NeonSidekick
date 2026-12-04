@@ -30,6 +30,9 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     public EmbeddedServerInfo? Running { get; private set; }
 
+    /// <summary>The KV cache a start reports (2026-12-04, the bars' precision); null, the default, for none.</summary>
+    public KvChoice? Kv { get; set; }
+
     public List<string> Installs { get; } = new();
 
     public List<string> Starts { get; } = new();
@@ -175,7 +178,7 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
             throw new EmbeddedLlmException(EmbeddedLlmText.NotInstalled(model));
         }
 
-        Running = new EmbeddedServerInfo(LiveUrl, Port, Key, LlamaBackend.Cuda, model.Id, effective.EmbeddedVision);
+        Running = new EmbeddedServerInfo(LiveUrl, Port, Key, LlamaBackend.Cuda, model.Id, effective.EmbeddedVision, Kv);
         return Running;
     }
 

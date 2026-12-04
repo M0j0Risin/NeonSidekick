@@ -169,7 +169,10 @@ internal static class ShellReports
         return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
             status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped,
             probes?.InsideWrote ?? unisolatedInside?.Wrote, probes?.InsideNotRun ?? unisolatedInside?.NotRun, probes?.InsideFile ?? unisolatedInside?.File, probes?.Outside,
-            CommandsRun: !ShellContainment.Holds(effective)),   // the try hint's condition (2026-12-04): Shell policy isn't off
+            CommandsRun: !ShellContainment.Holds(effective),   // the try hint's condition (2026-12-04): Shell policy isn't off
+            Police: ShellText.DoctorPolice(effective.ShellPolice, effective.ShellPoliceWatch, host.Backends.HasFlag(ShellBackends.Watch),
+                [.. Enum.GetValues<PoliceJurisdiction>().Where(which => ShellPoliceChecks.Covers(effective, which))]),
+            InsideDeleted: probes?.InsideDeleted ?? unisolatedInside?.Deleted),
             inputs.CopyGlyphs);
     }
 

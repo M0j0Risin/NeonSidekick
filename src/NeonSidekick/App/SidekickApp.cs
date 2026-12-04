@@ -600,7 +600,8 @@ public sealed partial class SidekickApp
         ShoppingGuarded: () => ChatScreen.ShoppingListGuarded(EffectiveSettings),
         RecycleBin: () => EffectiveSettings.FileDeletesToRecycleBin ? _recycleBin : null,
         CommandRoots: () => CommandRootsGuarded(_settings.ProfileCustomCommandsDirectory, _settings.GlobalCustomCommandsDirectory),
-        InstallFolder: () => _installFolder);
+        InstallFolder: () => _installFolder,
+        ProjectFileFree: () => !EffectiveSettings.ShellPoliceProjectFile);
 
     /// <summary>
     /// The commands folders the write guard holds (2026-10-31, review P2-2): both, and where each points when it is a link. Read at each

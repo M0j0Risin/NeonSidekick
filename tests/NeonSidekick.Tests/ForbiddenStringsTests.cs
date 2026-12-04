@@ -119,7 +119,8 @@ public sealed class ForbiddenStringsTests
         Assert.Equal("Shell police jurisdiction: 4 of 5 (databases off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceDatabases = false }));
         Assert.Equal("Shell police jurisdiction: 3 of 5 (strings, admin off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceStrings = false, ShellPoliceAdmin = false }));
         Assert.Equal(ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceAdmin = false }), SettingsMenu.SavedNotice(SettingsField.ShellPoliceJurisdiction, new AppSettingsData { ShellPoliceAdmin = false }, ""));
-        Assert.Equal(["Paths", "Trusted files", "Forbidden strings", "Databases", "Admin"], ShellText.PoliceJurisdictionNames);
+        Assert.Equal(["Outside and trusted paths", "Project file", "Forbidden strings", "Databases", "Admin"], ShellText.PoliceJurisdictionNames);
+        Assert.Equal("Shell police jurisdiction: 4 of 5 (project off)", ToolsMenu.JurisdictionLine(new AppSettingsData { ShellPoliceProjectFile = false }));   // its own switch since 2026-12-04
     }
 
     [Fact]

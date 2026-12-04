@@ -55,6 +55,34 @@ public partial class ScreenPaneTests
         Assert.NotEqual(InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Path, "", 3)), InputLine.ToolbarPairKey(tool));   // a path click then a mark click don't pair
     }
 
+    /// <summary>
+    /// The tool bar's three-glyph mark (2026-12-04: policy, police, isolation): each glyph hits as its own, at its own column (so a click on one
+    /// then another doesn't pair), the 🕵️'s selector included; the blanks between them are the row's.
+    /// </summary>
+    [Fact]
+    public void TheToolbarsThreeGlyphMark_HitsEachGlyphAsItsOwn()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        pane.Toolbar = () => new ScreenPane.ToolbarParts([ScreenPane.ToolbarItem.PathOf(@"D:\x", "🔒 🕵️ 🫧")], []);
+        pane.Show();
+        pane.ShowInput("abc", 3);
+
+        // "D:\x 🔒 🕵️ 🫧": "D:\x" 0–3, 🔒 5–6, 🕵️ 8–9, 🫧 11–12.
+        Assert.Contains("\n" + @"D:\x 🔒 🕵️ 🫧", Output);
+        Assert.True(pane.TryHitToolbar(6, 103, out var tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Glyph, ChatScreen.CmdAskToolGlyph, 5), tool);
+        Assert.True(pane.TryHitToolbar(9, 103, out tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Glyph, ChatScreen.WatchToolGlyph, 8), tool);
+        Assert.True(pane.TryHitToolbar(11, 103, out tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Glyph, ScreenPane.IsolationGlyph, 11), tool);
+        Assert.True(pane.TryHitToolbar(7, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Row, tool.Zone);
+        Assert.True(pane.TryHitToolbar(2, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Path, tool.Zone);
+    }
+
     /// <summary>The hint row's path with its mark: the mark's cells are <see cref="ScreenPane.HintZone.PathMark"/> (its own pairing key), the path's the path.</summary>
     [Fact]
     public void TheHintRowsPathMark_IsAZoneOfItsOwn()
@@ -73,15 +101,50 @@ public partial class ScreenPaneTests
         Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Path, "", 32), hit);
         Assert.True(pane.TryHitHint(37, 102, out hit));
         Assert.Equal(ScreenPane.HintZone.PathMark, hit.Zone);
-        Assert.Equal(ScreenPane.HintPathMarkKey, InputLine.HintPairKey(hit));
+        Assert.Equal(ScreenPane.HintPathMarkKey - 37, InputLine.HintPairKey(hit));   // the base less its column (2026-12-04)
         Assert.True(pane.TryHitHint(38, 102, out hit));
         Assert.Equal(ScreenPane.HintZone.PathMark, hit.Zone);
+        Assert.Equal(ShellText.IsolationOffGlyph, hit.Glyph);
     }
 
-    /// <summary>The path mark's pairing key is its own: the key test's zone loop picks the zone up, and this pins the number.</summary>
+    /// <summary>
+    /// The hint row's three-glyph mark (2026-12-04: policy, police, isolation): each glyph is a <see cref="ScreenPane.HintZone.PathMark"/> hit
+    /// naming it at its own column, with a pairing key of its own; the blanks between them are the row's.
+    /// </summary>
     [Fact]
-    public void TheHintPathMarksKey_IsItsPinnedNumber() =>
+    public void TheHintRowsThreeGlyphMark_HitsEachGlyphAsItsOwn()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        IReadOnlyList<ScreenPane.HintSlot> layout = [ScreenPane.HintSlot.Of("1k"), ScreenPane.HintSlot.Path(@"D:\x", "🔒 🕵️ 🫧").AtRight()];
+        pane.HintLayout = () => layout;
+        pane.Show();
+        pane.ShowInput("abc", 3);
+
+        // "D:\x 🔒 🕵️ 🫧" ending on the last cell (38): "D:\x" 26–29, 🔒 31–32, 🕵️ 34–35, 🫧 37–38.
+        Assert.Contains(@"D:\x 🔒 🕵️ 🫧", Output);
+        Assert.True(pane.TryHitHint(32, 102, out var hit));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.PathMark, ChatScreen.CmdAskToolGlyph, 31), hit);
+        Assert.True(pane.TryHitHint(34, 102, out var police));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.PathMark, ChatScreen.WatchToolGlyph, 34), police);
+        Assert.True(pane.TryHitHint(38, 102, out var isolation));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.PathMark, ScreenPane.IsolationGlyph, 37), isolation);
+        Assert.NotEqual(InputLine.HintPairKey(hit), InputLine.HintPairKey(police));
+        Assert.NotEqual(InputLine.HintPairKey(police), InputLine.HintPairKey(isolation));
+        Assert.True(pane.TryHitHint(33, 102, out var blank));
+        Assert.Equal(ScreenPane.HintZone.Row, blank.Zone);
+        Assert.True(pane.TryHitHint(27, 102, out var path));
+        Assert.Equal(ScreenPane.HintZone.Path, path.Zone);
+    }
+
+    /// <summary>The path mark's pairing keys are a band of their own: the base less the glyph's column.</summary>
+    [Fact]
+    public void TheHintPathMarksKey_IsItsPinnedNumber()
+    {
         Assert.Equal(ScreenPane.HintPathMarkKey, InputLine.HintPairKey(new ScreenPane.HintHit(ScreenPane.HintZone.PathMark, "", 0)));
+        Assert.Equal(-700_012, InputLine.HintPairKey(new ScreenPane.HintHit(ScreenPane.HintZone.PathMark, "🔒", 12)));
+    }
 
     // ── a line's row action (item #2) ──
 
@@ -171,22 +234,46 @@ public partial class ScreenPaneTests
     }
 }
 
-/// <summary><see cref="ChatScreen.IsolationPathMark"/> (2026-12-03, plan reactive-taco item #8): pure.</summary>
-public sealed class IsolationPathMarkTests
+/// <summary><see cref="ChatScreen.ShellPathMark"/> (2026-12-03, plan reactive-taco item #8; three glyphs 2026-12-04): pure.</summary>
+public sealed class ShellPathMarkTests
 {
     private static readonly ShellHost Isolating = ShellHost.Here with { Backends = ShellBackends.For(windows: true), Windows = true };
 
     private static readonly ShellHost NoBackend = ShellHost.Here with { Backends = ShellBackends.None };
 
-    private static AppSettingsData Shown(string policy, bool isolation) => new() { ShellCommandPolicy = policy, ShellIsolation = isolation };
+    private static readonly ShellHost NoWatch = Isolating with { Backends = ShellBackends.Isolation };
 
+    private static AppSettingsData Shown(string policy, bool isolation, bool police = true, bool watch = false) =>
+        new() { ShellCommandPolicy = policy, ShellIsolation = isolation, ShellPolice = police, ShellPoliceWatch = watch };
+
+    /// <summary>
+    /// Policy, police, isolation in that order (2026-12-04, the user's ask: <c>🔒 🕵️ 🫧</c>); 🚫 alone with the policy off (the user's pick);
+    /// isolation's glyph left out where this system has none; detective only where the watch runs.
+    /// </summary>
     [Fact]
-    public void TheMark_IsTheBubbleOn_TheButterflyOff_AndNoneWithThePolicyOff_OrNoIsolationHere()
+    public void TheMark_IsPolicyPoliceIsolation_ThePolicyOffAlone()
     {
-        Assert.Equal(ScreenPane.IsolationGlyph, ChatScreen.IsolationPathMark(Shown("ask", true), Isolating));
-        Assert.Equal(ShellText.IsolationOffGlyph, ChatScreen.IsolationPathMark(Shown("yolo", false), Isolating));
-        Assert.Equal("", ChatScreen.IsolationPathMark(Shown("off", true), Isolating));
-        Assert.Equal("", ChatScreen.IsolationPathMark(Shown("ask", false), NoBackend));   // off too: Available is true then, Unavailability isn't
-        Assert.Equal("", ChatScreen.IsolationPathMark(Shown("ask", true), NoBackend));
+        Assert.Equal("🔒 👮 🫧", ChatScreen.ShellPathMark(Shown("ask", true), Isolating));
+        Assert.Equal("🔒 🕵️ 🫧", ChatScreen.ShellPathMark(Shown("ask", true, watch: true), Isolating));
+        Assert.Equal("🚀 🥷 🦋", ChatScreen.ShellPathMark(Shown("yolo", false, police: false, watch: true), Isolating));
+        Assert.Equal("🔒 👮 🫧", ChatScreen.ShellPathMark(Shown("ask", true, watch: true), NoWatch));   // a Mac: no watch, the officer
+        Assert.Equal("🚫", ChatScreen.ShellPathMark(Shown("off", true), Isolating));
+        Assert.Equal("🚫", ChatScreen.ShellPathMark(Shown("off", false, watch: true), NoBackend));
+        Assert.Equal("🔒 👮", ChatScreen.ShellPathMark(Shown("ask", false), NoBackend));   // off too: Available is true then, Unavailability isn't
+        Assert.Equal("🔒 👮", ChatScreen.ShellPathMark(Shown("ask", true), NoBackend));
+        Assert.Equal([ChatScreen.CmdAskToolGlyph, ChatScreen.PoliceToolGlyph, ScreenPane.IsolationGlyph], ChatScreen.ShellPathMark(Shown("ask", true), Isolating).Split(' '));
+    }
+
+    /// <summary>A double-click on each of the mark's glyphs runs that glyph's toolbar landing (2026-12-04, the user's pick: each its own row).</summary>
+    [Fact]
+    public void EachGlyph_LandsOnItsOwnRow()
+    {
+        Assert.Equal(ShellText.PolicyLandingLine, ChatScreen.PathMarkLine(ChatScreen.CmdAskToolGlyph));
+        Assert.Equal(ShellText.PolicyLandingLine, ChatScreen.PathMarkLine(ChatScreen.CmdOffToolGlyph));
+        Assert.Equal(ShellText.PoliceLandingLine, ChatScreen.PathMarkLine(ChatScreen.WatchToolGlyph));
+        Assert.Equal(ShellText.PoliceLandingLine, ChatScreen.PathMarkLine(ChatScreen.NinjaToolGlyph));
+        Assert.Equal(ShellText.IsolationLandingLine, ChatScreen.PathMarkLine(ScreenPane.IsolationGlyph));
+        Assert.Equal(ShellText.IsolationLandingLine, ChatScreen.PathMarkLine(ShellText.IsolationOffGlyph));
+        Assert.Equal(ShellText.IsolationLandingLine, ChatScreen.PathMarkLine(""));
     }
 }

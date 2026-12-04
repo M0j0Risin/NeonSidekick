@@ -647,7 +647,7 @@ public partial class ChatScreenTests
         Assert.Equal(["policy off", "policy ask", "policy yolo"], ChatScreen.ShellChoices("policy ", purge: false).Select(i => i.Text));
         Assert.Equal(["policy yolo"], ChatScreen.ShellChoices("POLICY y", purge: false).Select(i => i.Text.ToLowerInvariant()));
         // off, patrol, detective where it runs (2026-12-02), then the jurisdiction's three (2026-12-04)
-        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Concat(["strings", "databases", "admin"]).Select(m => "police " + m),
+        Assert.Equal(ShellText.PoliceModes(ShellBackends.Here.HasFlag(ShellBackends.Watch)).Concat(["project", "strings", "databases", "admin"]).Select(m => "police " + m),
             ChatScreen.ShellChoices("police ", purge: false).Select(i => i.Text));
         Assert.Equal(ShellText.DescribeValue(ShellText.PoliceWord, "databases"), ChatScreen.ShellChoices("police da", purge: false).Single().Note);
         Assert.Empty(ChatScreen.ShellChoices("policy ask x", purge: false));

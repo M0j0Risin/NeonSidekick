@@ -81,7 +81,7 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; its keys are in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; on the embedded server the count leads with its KV cache precision (`8-bit · ~38,286 of 213,760`). Its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them, then the session database's size, coverage and biggest sessions. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and what each test checks. |
@@ -93,6 +93,7 @@ Elsewhere:
 | Command | What it does |
 |---|---|
 | `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A word picks that kind; Docker servers are Windows only. |
+| `/server kv` | Opens `/settings` › Servers › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
@@ -138,7 +139,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
 | `/shell isolation\|policy\|police` | Opens the tools on that row: *Shell isolation*, *Shell policy* or *Shell police*. |
-| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
+| `/shell isolation on\|off`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
@@ -567,7 +568,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
+* **`/shell doctor`:** isolation and the police (its mode, then the [jurisdiction](SETTINGS.md#shell)'s checks in force as their checklist glyphs), then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
 * **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell isolation network*.
 * **`/shell readfolders [<folder>]`:** alone, opens *Shell isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.

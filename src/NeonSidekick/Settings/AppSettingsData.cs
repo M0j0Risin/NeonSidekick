@@ -3096,9 +3096,9 @@ public sealed class AppSettingsData
     /// outranks it for a launch, and <c>--no-police</c> outranks both (2026-09-26). <c>ShellPoliceOutsidePaths</c> ("Shell police
     /// outside paths") until 2026-10-05, renamed at the user's call as the switch over every police rule (the forbidden strings, the
     /// SQLite rule); no migration, so a profile that had saved it off reads on again until it is switched off. Since 2026-12-04 (the user's
-    /// ask) what it checks is its jurisdiction: paths and trusted files always while it is on, the forbidden strings
-    /// (<see cref="ShellPoliceStrings"/>), the databases (<see cref="ShellPoliceDatabases"/>) and the admin families
-    /// (<see cref="ShellPoliceAdmin"/>) each switchable; off, it stops every one.
+    /// ask) what it checks is its jurisdiction: paths and trusted files always while it is on, the project file
+    /// (<see cref="ShellPoliceProjectFile"/>), the forbidden strings (<see cref="ShellPoliceStrings"/>), the databases
+    /// (<see cref="ShellPoliceDatabases"/>) and the admin families (<see cref="ShellPoliceAdmin"/>) each switchable; off, it stops every one.
     /// </summary>
     public bool ShellPolice { get; set; } = true;
 
@@ -3122,6 +3122,15 @@ public sealed class AppSettingsData
     /// event log families' changes. Under <see cref="ShellPolice"/>. No variable.
     /// </summary>
     public bool ShellPoliceAdmin { get; set; } = true;
+
+    /// <summary>
+    /// Whether the model is kept from changing the project file (<c>NEON.md</c>, <c>AGENTS.md</c>, <c>CLAUDE.md</c> in the working directory)
+    /// on its own (2026-12-04, the user's ask, on by default; one of the trusted files until then). On: the shell police refuses a command
+    /// naming it (under <see cref="ShellPolice"/>), and a file tool's write asks first (Deny, Allow once, Allow for this session; refused with
+    /// nobody to ask). Off (the user's pick: "shell and file tools"): the model manages it freely, the shell naming it and the file tools
+    /// writing it without the ask. The file tools' side follows this switch alone, the police on or off. No variable.
+    /// </summary>
+    public bool ShellPoliceProjectFile { get; set; } = true;
 
     /// <summary>
     /// The strings the shell police refuses outright (2026-10-03, the user's idea): a <c>run_command</c> line, an
@@ -3653,6 +3662,13 @@ public sealed class AppSettingsData
     /// The fit marks follow it. A change restarts the server. No variable.
     /// </summary>
     public string EmbeddedKvCache { get; set; } = EmbeddedLlm.EmbeddedKvCache.Default;
+
+    /// <summary>
+    /// Whether the toolbar's and the status bar's model item ends with the running embedded server's KV cache precision (2026-12-04, the user's
+    /// ask and name, <i>Show KV on tool bars</i>): <c>qwen3.8-27b ● · 8-bit</c>, the name cut first. A double-click on it lands on
+    /// <see cref="EmbeddedKvCache"/>'s row. On by default; nothing shows for any other server. No variable.
+    /// </summary>
+    public bool EmbeddedKvOnToolbars { get; set; } = true;
 
     /// <summary>
     /// The context <see cref="EmbeddedKvCache"/> <c>fit</c> aims for, in tokens (2026-12-02, the user's idea and name, <i>Embedded fit target</i>; a row of

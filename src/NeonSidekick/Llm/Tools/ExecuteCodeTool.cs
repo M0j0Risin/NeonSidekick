@@ -214,7 +214,7 @@ public sealed class ExecuteCodeTool : AIFunction
 
         // The trusted files' tripwire (2026-10-22, the fix plan's D8): a script naming .git, .neon, .claude or .mcp.json (2026-11-02, review
         // P12-2), the project file, the app's home or its install. It runs at the root, and it's read as a script (2026-11-04, review P14-3).
-        if (effective.ShellPolice && ShellPoliceChecks.TrustedIn(request, code, null, _files.Root, _files, isScript: true) is { } trusted)
+        if (effective.ShellPolice && ShellPoliceChecks.TrustedIn(request, code, null, _files.Root, _files, isScript: true, ShellPoliceChecks.Covers(effective, PoliceJurisdiction.ProjectFile)) is { } trusted)
         {
             _gate.NoteRefused(request);
             return new ToolShownResult(trusted.ModelText, trusted.Shown ?? trusted.ModelText);

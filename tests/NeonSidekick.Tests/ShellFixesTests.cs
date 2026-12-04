@@ -73,7 +73,7 @@ public sealed class ShellFixesTests : IDisposable
 
     // ── the police's jurisdiction (2026-12-04, the user's ask) ──
 
-    /// <summary>Police off covers nothing; on, paths and trusted files always, the other three by their switches.</summary>
+    /// <summary>Police off covers nothing; on, the outside and trusted paths always, the other four by their switches.</summary>
     [Fact]
     public void ThePolicesJurisdiction_CoversPathsAndTrustedAlways_TheOthersByTheirSwitch()
     {
@@ -81,9 +81,8 @@ public sealed class ShellFixesTests : IDisposable
         Assert.All(all, which => Assert.True(ShellPoliceChecks.Covers(new AppSettingsData(), which)));
         Assert.All(all, which => Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPolice = false }, which)));
 
-        var none = new AppSettingsData { ShellPoliceStrings = false, ShellPoliceDatabases = false, ShellPoliceAdmin = false };
-        Assert.True(ShellPoliceChecks.Covers(none, PoliceJurisdiction.Paths));
-        Assert.True(ShellPoliceChecks.Covers(none, PoliceJurisdiction.TrustedFiles));
+        var none = new AppSettingsData { ShellPoliceProjectFile = false, ShellPoliceStrings = false, ShellPoliceDatabases = false, ShellPoliceAdmin = false };
+        Assert.True(ShellPoliceChecks.Covers(none, PoliceJurisdiction.OutsideAndTrustedPaths));
         Assert.All(ShellPoliceChecks.Switchable, which => Assert.False(ShellPoliceChecks.Covers(none, which)));
 
         Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceStrings = false }, PoliceJurisdiction.Strings));
@@ -91,6 +90,46 @@ public sealed class ShellFixesTests : IDisposable
         Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceDatabases = false }, PoliceJurisdiction.Databases));
         Assert.True(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceDatabases = false }, PoliceJurisdiction.Admin));
         Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceAdmin = false }, PoliceJurisdiction.Admin));
+        Assert.False(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceProjectFile = false }, PoliceJurisdiction.ProjectFile));
+        Assert.True(ShellPoliceChecks.Covers(new AppSettingsData { ShellPoliceProjectFile = false }, PoliceJurisdiction.OutsideAndTrustedPaths));
+    }
+
+    /// <summary>
+    /// The project file is its own jurisdiction (2026-12-04, the user's ask): on, a line or a script naming it is refused as a trusted file; off,
+    /// it passes while <c>.git</c> beside it is still refused.
+    /// </summary>
+    [Fact]
+    public void Judge_TheProjectFile_FollowsItsOwnSwitch_TheTrustedFilesStay()
+    {
+        using var _ = WriteGuard.Configure(new WriteGuardFacts(() => null, () => null, () => [], () => null, () => false, () => null));
+        ShellPoliceRefusal? Judge(string line, AppSettingsData effective) =>
+            ShellPoliceChecks.Judge(new CommandRequest("powershell", line, []), line, _root, _files, effective);
+        File.WriteAllText(Path.Combine(_root, "notes.ps1"), "Add-Content AGENTS.md 'more'");
+        var off = new AppSettingsData { ShellPoliceProjectFile = false };
+
+        Assert.Equal(ShellText.TrustedPoliced, Judge("Add-Content NEON.md 'x'", new AppSettingsData())!.ModelText);
+        Assert.Equal(ShellText.TrustedPoliced, Judge("pwsh -File notes.ps1", new AppSettingsData())!.ModelText);
+        Assert.Null(Judge("Add-Content NEON.md 'x'", off));
+        Assert.Null(Judge("Set-Content CLAUDE.md 'x'", off));
+        Assert.Null(Judge("pwsh -File notes.ps1", off));
+        Assert.Equal(ShellText.TrustedPoliced, Judge("cat .git/config", off)!.ModelText);
+    }
+
+    /// <summary>
+    /// The file tools follow the same switch (2026-12-04, the user's pick "shell and file tools"): a write to the project file asks while it's
+    /// held, and goes unasked while <see cref="WriteGuardFacts.ProjectFileFree"/> says the user let it go; other trusted writes stay refused.
+    /// </summary>
+    [Fact]
+    public void TheWriteGuard_AsksForTheProjectFile_UnlessItsFree()
+    {
+        bool free = false;
+        using var facts = WriteGuard.Configure(new WriteGuardFacts(() => null, () => _root, () => [], () => null, () => false, () => null, ProjectFileFree: () => free));
+
+        Assert.Equal(FileOutcome.ProjectFileAsk, _files.Resolve("AGENTS.md", forWrite: true, out _));
+        free = true;
+        Assert.Equal(FileOutcome.Ok, _files.Resolve("AGENTS.md", forWrite: true, out _));
+        Assert.Equal(FileOutcome.Ok, _files.Resolve("NEON.md", forWrite: true, out _));
+        Assert.NotEqual(FileOutcome.Ok, _files.Resolve(".git/config", forWrite: true, out _));
     }
 
     /// <summary>

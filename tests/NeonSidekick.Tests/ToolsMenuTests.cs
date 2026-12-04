@@ -3218,8 +3218,8 @@ public partial class ToolsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// The police's jurisdiction checklist (2026-12-04, the user's ask): Paths and Trusted files are locked on (Enter refused with
-    /// <see cref="Shell.ShellText.PoliceAlwaysOn"/>), N with the cursor on Paths clears the other three rather than being refused, Enter flips
+    /// The police's jurisdiction checklist (2026-12-04, the user's ask): Outside and trusted paths is locked on (Enter refused with
+    /// <see cref="Shell.ShellText.PoliceAlwaysOn"/>), N with the cursor on it clears the other four rather than being refused, Enter flips
     /// one and saves, A ticks all three, and A again with all on saves nothing. Each save's notice names what's off.
     /// </summary>
     [Fact]
@@ -3229,23 +3229,31 @@ public partial class ToolsMenuTests : IDisposable
         int saves = 0;
         Push(ToTab(ToolsText.ShellTabTitle));
         Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellPoliceJurisdiction)), Keys.Enter]);
-        Push(Keys.Enter);                                   // Paths: refused
-        Push(Keys.Down, Keys.Enter);                        // Trusted files: refused
-        Push(Keys.Up, Keys.Char('n'));                      // on Paths: the three cleared, not refused
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);  // Databases back on
-        Push(Keys.Char('a'));                               // all three
+        Push(Keys.Enter);                                   // Outside and trusted paths: refused
+        Push(Keys.Char('n'));                               // on it: the four cleared, not refused
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);  // Databases back on (past Project file and Forbidden strings)
+        Push(Keys.Char('a'));                               // all four
         Push(Keys.Char('a'));                               // nothing to change: no save
         Push(Keys.Escape, Keys.Escape);
         _settings.Changed += _ => saves++;
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.True(_settings.Current.ShellPoliceStrings && _settings.Current.ShellPoliceDatabases && _settings.Current.ShellPoliceAdmin);
+        Assert.True(_settings.Current.ShellPoliceProjectFile && _settings.Current.ShellPoliceStrings && _settings.Current.ShellPoliceDatabases && _settings.Current.ShellPoliceAdmin);
         Assert.Contains(Shell.ShellText.PoliceAlwaysOn, Output);   // drawn again with each redraw: present, not counted
-        Assert.Contains("Shell police jurisdiction: 2 of 5 (strings, databases, admin off)", Output);
-        Assert.Contains("Shell police jurisdiction: 3 of 5 (strings, admin off)", Output);
+        Assert.Contains("Shell police jurisdiction: 1 of 5 (project, strings, databases, admin off)", Output);
+        Assert.Contains("Shell police jurisdiction: 2 of 5 (project, strings, admin off)", Output);
         Assert.Contains("Shell police jurisdiction: all 5", Output);
         Assert.Contains(Shell.ShellText.PoliceAlwaysNote, Output);
+        Assert.Contains("[x] 🚧 Outside and trusted paths  ", Output);   // each row's glyph before its name (2026-12-04, the user's picks)
+        Assert.Contains("[x] 📜 Project file", Output);
+        Assert.Contains("[x] 🤐 Forbidden strings", Output);
+        Assert.Contains("[x] 🛢️ Databases", Output);
+        Assert.Contains("[x] 🏛️ Admin", Output);
+        Assert.Equal(Shell.ShellText.PoliceJurisdictionNames.Length, Shell.ShellText.PoliceJurisdictionGlyphs.Length);
+        Assert.All(Shell.ShellText.PoliceJurisdictionGlyphs, glyph => Assert.Equal(2, NeonSidekick.UI.TextCells.Width(glyph)));
+        Assert.Contains("\n" + SettingsMenu.LockedToggleKeys, Output);   // on the required row no "on or off" (2026-12-04, the user's ask)
+        Assert.Contains("\n" + SettingsMenu.ToggleKeys, Output);         // on the three that flip
         Assert.DoesNotContain(Shell.ShellText.JurisdictionPoliceOffNote, Output);
         Assert.Equal(3, saves);
         pane.Dispose();

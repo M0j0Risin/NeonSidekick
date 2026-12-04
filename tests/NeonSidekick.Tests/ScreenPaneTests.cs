@@ -6930,6 +6930,68 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
+    /// The embedded KV cache's precision after the mark (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): on both bars a zone of its own
+    /// from the word to the edge, the separator the row's, the glyph still the mark's; the word in the mark's style, the separator in the hint's.
+    /// </summary>
+    [Fact]
+    public void TheKvPrecision_AfterTheMark_IsAZoneOfItsOwn_OnBothBars()
+    {
+        Assert.Equal(-1, ScreenPane.KvStart("◕"));
+        Assert.Equal(1, ScreenPane.KvStart("◕ · 8-bit"));
+        Assert.Equal(4, ScreenPane.KvStart("◕ 💤 · 8-bit"));
+        Assert.Equal(ScreenPane.HintZone.Kv, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 30, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 35, "", 31).Zone);
+        Assert.Equal(ScreenPane.HintZone.Mark, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 30, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 30, "", 31).Zone);
+
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        pane.Trailer = () => "llama";
+        pane.TrailerMark = () => "◕ · 8-bit";
+        IReadOnlyList<ScreenPane.HintSlot> layout = [ScreenPane.HintSlot.Of("1k"), ScreenPane.HintSlot.Model.AtRight()];
+        pane.HintLayout = () => layout;
+        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "llama", -1, "◕ · 8-bit");
+        pane.Show();
+        pane.ShowInput("abc", 3);
+
+        // "llama" 24–28, "◕" 30, " · " 31–33, "8-bit" 34–38, on the hint row (102) and the toolbar (103) alike.
+        Assert.Contains("\n1k" + new string(' ', 22) + "llama ◕ · 8-bit", Output);
+        Assert.True(pane.TryHitHint(30, 102, out var hit));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Mark, "", 30), hit);
+        Assert.True(pane.TryHitHint(32, 102, out hit));
+        Assert.Equal(ScreenPane.HintZone.Row, hit.Zone);
+        Assert.True(pane.TryHitHint(36, 102, out hit));
+        Assert.Equal(new ScreenPane.HintHit(ScreenPane.HintZone.Kv, "", 34), hit);
+        Assert.Equal(ChatScreen.ServerKvLine, ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(hit, null)));
+
+        Assert.True(pane.TryHitToolbar(30, 103, out var tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Mark, "", 30), tool);
+        Assert.True(pane.TryHitToolbar(32, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Row, tool.Zone);
+        Assert.True(pane.TryHitToolbar(26, 103, out tool));
+        Assert.Equal(ScreenPane.ToolbarZone.Model, tool.Zone);
+        Assert.True(pane.TryHitToolbar(36, 103, out tool));
+        Assert.Equal(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 34), tool);
+        Assert.Equal(ScreenPane.ToolbarKvKey, InputLine.ToolbarPairKey(tool));
+        Assert.Equal(ScreenPane.ToolbarKvKey, ScreenPane.OutsideKeyOf(new ScreenPane.OffPaneHit(null, tool)));
+        Assert.Equal(ChatScreen.ServerKvLine, ChatScreen.OffPaneLine(new ScreenPane.OffPaneHit(null, tool)));
+    }
+
+    /// <summary>The precision in the mark's style, its separator in the hint's (2026-12-04).</summary>
+    [Fact]
+    public void TheKvPrecision_IsDrawnInTheMarksStyle_ItsSeparatorInTheHints()
+    {
+        _console.EmitAnsiSequences();
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        pane.Toolbar = () => new ScreenPane.ToolbarParts("🔧", "", null, "llama", -1, "◕ · 8-bit");
+        pane.Show();
+
+        Assert.Contains(Sgr(Theme.Tertiary) + "◕", Output);
+        Assert.Contains(Sgr(Theme.Tertiary) + "8-bit", Output);
+        Assert.DoesNotContain(Sgr(Theme.Tertiary) + "◕ · ", Output);
+    }
+
+    /// <summary>
     /// The toolbar's model name and working directory collapse for its glyphs (later on 2026-10-12, the user's ask): whole when they
     /// fit, cut to their least cells, else gone — the name with its mark, the path first — and a short path stays whole in less.
     /// </summary>

@@ -126,6 +126,7 @@ public static partial class ShellText
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
         (DoctorWord, TryFlag) => "runs /cmd " + ContainerTryLine + ", then the doctor",
+        (PoliceWord, ProjectWord) => "Shell police jurisdiction: the project file",
         (PoliceWord, StringsWord) => "Shell police jurisdiction: the forbidden strings",
         (PoliceWord, DatabasesWord) => "Shell police jurisdiction: the database tripwires",
         (PoliceWord, AdminWord) => "Shell police jurisdiction: the admin tripwires",
@@ -176,22 +177,24 @@ public static partial class ShellText
     // ── The police's jurisdiction (2026-12-04, the user's ask) ───────────────
 
     /// <summary>The switchable jurisdictions' words in <c>/shell police &lt;word&gt; on|off</c>. Pinned (contract words).</summary>
+    public const string ProjectWord = "project";
     public const string StringsWord = "strings";
     public const string DatabasesWord = "databases";
     public const string AdminWord = "admin";
 
-    /// <summary>The three words as the usage lines spell them.</summary>
-    public const string JurisdictionForms = StringsWord + "|" + DatabasesWord + "|" + AdminWord;
+    /// <summary>The switchable words as the usage lines spell them.</summary>
+    public const string JurisdictionForms = ProjectWord + "|" + StringsWord + "|" + DatabasesWord + "|" + AdminWord;
 
     /// <summary>The switchable words, in the checklist's order.</summary>
-    public static readonly string[] JurisdictionWords = [StringsWord, DatabasesWord, AdminWord];
+    public static readonly string[] JurisdictionWords = [ProjectWord, StringsWord, DatabasesWord, AdminWord];
 
     /// <summary>The always-on jurisdictions' words: <c>/shell police paths off</c> is refused with <see cref="PoliceAlwaysOn"/>.</summary>
-    public static readonly string[] AlwaysJurisdictionWords = ["paths", "trusted"];
+    public static readonly string[] AlwaysJurisdictionWords = ["paths", "trusted", "outside"];
 
     /// <summary>A switchable jurisdiction's word (lower case), or null.</summary>
     public static PoliceJurisdiction? JurisdictionOf(string word) => word switch
     {
+        ProjectWord => PoliceJurisdiction.ProjectFile,
         StringsWord => PoliceJurisdiction.Strings,
         DatabasesWord => PoliceJurisdiction.Databases,
         AdminWord => PoliceJurisdiction.Admin,
@@ -201,23 +204,29 @@ public static partial class ShellText
     /// <summary>A jurisdiction's command word (the always-on ones by their <see cref="AlwaysJurisdictionWords"/>).</summary>
     public static string JurisdictionWord(PoliceJurisdiction jurisdiction) => jurisdiction switch
     {
+        PoliceJurisdiction.ProjectFile => ProjectWord,
         PoliceJurisdiction.Strings => StringsWord,
         PoliceJurisdiction.Databases => DatabasesWord,
         PoliceJurisdiction.Admin => AdminWord,
-        PoliceJurisdiction.Paths => "paths",
-        _ => "trusted",
+        _ => "paths",
     };
 
     /// <summary>The checklist's row names, in <see cref="PoliceJurisdiction"/>'s order. Pinned.</summary>
-    public static readonly string[] PoliceJurisdictionNames = ["Paths", "Trusted files", "Forbidden strings", "Databases", "Admin"];
+    public static readonly string[] PoliceJurisdictionNames = ["Outside and trusted paths", "Project file", "Forbidden strings", "Databases", "Admin"];
+
+    /// <summary>
+    /// Each row's glyph before its name in the checklist, in <see cref="PoliceJurisdictionNames"/>' order (2026-12-04, the user's picks):
+    /// 🚧 outside and trusted paths, 📜 the project file, 🤐 the forbidden strings, 🛢️ the databases, 🏛️ admin. Every one two cells wide.
+    /// </summary>
+    public static readonly string[] PoliceJurisdictionGlyphs = ["🚧", "📜", "🤐", "🛢️", "🏛️"];
 
     /// <summary>The always-on rows' dim note in the checklist. Pinned.</summary>
-    public const string PoliceAlwaysNote = "always while the police is on";
+    public const string PoliceAlwaysNote = "required while the police is on";
 
     /// <summary><c>/shell police paths off</c>, and a pick on a locked checklist row. Pinned.</summary>
-    public const string PoliceAlwaysOn = "paths and trusted files are always checked while the police is on";
+    public const string PoliceAlwaysOn = "outside and trusted paths are always checked while the police is on";
 
-    /// <summary>The jurisdiction row's value: <c>all 5</c> or <c>4 of 5</c>, counting the always-on two. Pinned.</summary>
+    /// <summary>The jurisdiction row's value: <c>all 5</c> or <c>4 of 5</c>, counting the required one. Pinned.</summary>
     public static string JurisdictionValue(int on) =>
         on == PoliceJurisdictionNames.Length ? "all " + PoliceJurisdictionNames.Length.ToString(CultureInfo.InvariantCulture)
         : string.Create(CultureInfo.InvariantCulture, $"{on} of {PoliceJurisdictionNames.Length}");
@@ -317,14 +326,11 @@ public static partial class ShellText
     /// <summary>The container's row (🪣 since 2026-12-04, the user's ask: every status label leads with a glyph). Two cells, a surrogate pair.</summary>
     public const string ContainerLabel = "🪣 Container";
 
-    /// <summary>The container folder's row (📁 since 2026-12-04, the user's ask).</summary>
-    public const string FolderLabel = "📁 Folder";
-
     /// <summary>The grants' first row (🗝️ since 2026-12-04, the user's ask). Two cells by the 🗑️ rule (a pair and its selector).</summary>
     public const string GrantedLabel = "🗝️ Granted";
 
     /// <summary>
-    /// The other copies' first row (✊ since 2026-12-04, the user's ask), right under <see cref="FolderLabel"/> since then too. Two cells:
+    /// The other copies' first row (✊ since 2026-12-04, the user's ask), right under the container's folder since then too. Two cells:
     /// U+270A is in <c>TextCells</c>' wide list.
     /// </summary>
     public const string HoldersLabel = "✊ Holders";
@@ -340,6 +346,9 @@ public static partial class ShellText
 
     /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>; 🌎 the same day, the user's ask).</summary>
     public const string IsolationLabel = "🌎 Isolation";
+
+    /// <summary>The doctor's row under Isolation: the police's mode and what it checks (2026-12-04, the user's ask: <see cref="DoctorPolice"/>).</summary>
+    public const string PoliceLabel = "🚔 Police";
 
     /// <summary>
     /// No container while isolation is on (reworded 2026-12-04, the user's wording; "none yet: one is made at the first isolated command" until
@@ -437,6 +446,24 @@ public static partial class ShellText
     public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
         isolation ? UI.ScreenPane.IsolationGlyph + " on" + Separator + NetworkPrefix + IsolationNetworks.Name(network) : IsolationOffGlyph + " off";
 
+    /// <summary>
+    /// The doctor's Police row (2026-12-04, the user's pick of three: one row, glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️ detective),
+    /// then the glyph of each jurisdiction in force in the checklist's order (<see cref="PoliceJurisdictionGlyphs"/>), one switched off left out:
+    /// <c>👮 patrol · 🚧 📜 🤐 🏛️</c>. Off is <c>🥷 off</c> alone, nothing being checked. Pure.
+    /// </summary>
+    public static string DoctorPolice(bool police, bool watch, bool watchHere, IReadOnlyList<PoliceJurisdiction> inForce)
+    {
+        ArgumentNullException.ThrowIfNull(inForce);
+        string mode = PoliceMode(police, watch, watchHere);
+        if (!police)
+        {
+            return App.ChatScreen.NinjaToolGlyph + " " + mode;
+        }
+
+        string glyph = mode == PoliceDetective ? App.ChatScreen.WatchToolGlyph : App.ChatScreen.PoliceToolGlyph;
+        return glyph + " " + mode + Separator + string.Join(" ", inForce.Select(which => PoliceJurisdictionGlyphs[(int)which]));
+    }
+
     /// <summary>The network's word in <see cref="DoctorIsolation"/>'s on form. Pinned.</summary>
     public const string NetworkPrefix = "network: ";
 
@@ -489,6 +516,12 @@ public static partial class ShellText
 
     /// <summary>The file a write probe wrote, or tried to (2026-12-03, the user's ask): <c>wrote .neon-doctor-…</c> / <c>tried .neon-doctor-…</c>. Pinned.</summary>
     public static string DoctorWrote(string file, bool wrote) => (wrote ? "wrote " : "tried ") + file;
+
+    /// <summary>
+    /// The line under <see cref="DoctorWrote"/>'s <c>wrote</c> (2026-12-04, the user's ask: the write and the delete each a line, the delete only
+    /// after a write): <c>deleted it</c>, or <c>couldn't delete it</c> (a warning: the probe file is left in the folder).
+    /// </summary>
+    public static string DoctorDeleted(bool deleted) => deleted ? "deleted it" : "couldn't delete it";
 
     /// <summary>The probes' skip while Shell policy is off (2026-12-01): no shell command runs, so nothing is granted for them. Pinned.</summary>
     public const string DoctorProbesPolicyOff = "skipped: Shell policy is off, so no shell command runs";
@@ -865,14 +898,15 @@ public static partial class ShellText
     /// emoji does nothing), the label in the body color and the command dim (since 2026-12-04, the user's ask: the whole line is the button, so
     /// the command is only a reminder; in <c>/help</c>'s command color until then). It starts in the ⧉ column (2026-12-04, the user's pick: "all
     /// flush"). With <paramref name="copyGlyphs"/> (the screen's pane) a click runs <see cref="PurgeCommand"/>, which asks first; the plain text
-    /// (headless, the page) is <see cref="PurgeLineText"/> either way. Pure.
+    /// (headless, the page) ends with <see cref="PurgeLineText"/> either way. Since 2026-12-04 (the user's ask) a child of the container's row,
+    /// as its folder is: a dim └ first, past the ⧉ column as a note's, so it opens at the └ (<c>ScreenPane.TryHitRowAction</c>). Pure.
     /// </summary>
     public static ShellReportLine PurgeLine(int labelCells, bool copyGlyphs = false)
     {
         string indent = ReportMargin + new string(' ', labelCells);
-        string markup = indent + Markup.Escape(PurgeGlyph) + " " + Theme.StyleMarkup(Theme.Body, PurgeLabel)
-            + Theme.StyleMarkup(Theme.DimText, " (" + PurgeCommand + ")");
-        return new ShellReportLine(_ => markup, indent + PurgeLineText, Action: copyGlyphs ? PurgeCommand : null);
+        string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(Theme.DimText, Bench.BenchText.TreeLast) + Markup.Escape(PurgeGlyph) + " "
+            + Theme.StyleMarkup(Theme.Body, PurgeLabel) + Theme.StyleMarkup(Theme.DimText, " (" + PurgeCommand + ")");
+        return new ShellReportLine(_ => markup, indent + Bench.BenchText.TreeLast + PurgeLineText, Action: copyGlyphs ? PurgeCommand : null);
     }
 
     /// <summary>The plain heading: <c>🐚 Shell doctor · powershell · D:\repo</c>.</summary>

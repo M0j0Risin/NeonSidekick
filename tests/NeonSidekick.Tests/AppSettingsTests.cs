@@ -102,8 +102,10 @@ public class AppSettingsTests : IDisposable
         ShellPreferNative = false,
         ShellPoliceWatch = true,
         ShellPoliceStrings = false,
+        EmbeddedKvOnToolbars = false,
         ShellPoliceDatabases = false,
         ShellPoliceAdmin = false,
+        ShellPoliceProjectFile = false,
         ShellIsolation = true,
         ShellIsolationNetwork = "internet",
         ShellIsolationReadFolders = ["D:/tools"],
@@ -272,8 +274,10 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ShellPreferNative, actual.ShellPreferNative);
         Assert.Equal(expected.ShellPoliceWatch, actual.ShellPoliceWatch);
         Assert.Equal(expected.ShellPoliceStrings, actual.ShellPoliceStrings);
+        Assert.Equal(expected.EmbeddedKvOnToolbars, actual.EmbeddedKvOnToolbars);
         Assert.Equal(expected.ShellPoliceDatabases, actual.ShellPoliceDatabases);
         Assert.Equal(expected.ShellPoliceAdmin, actual.ShellPoliceAdmin);
+        Assert.Equal(expected.ShellPoliceProjectFile, actual.ShellPoliceProjectFile);
         Assert.Equal(expected.ShellIsolation, actual.ShellIsolation);
         Assert.Equal(expected.ShellIsolationNetwork, actual.ShellIsolationNetwork);
         Assert.Equal(expected.ShellIsolationReadFolders, actual.ShellIsolationReadFolders);
@@ -497,8 +501,10 @@ public class AppSettingsTests : IDisposable
             d.ShellPreferNative = full.ShellPreferNative;
             d.ShellPoliceWatch = full.ShellPoliceWatch;
             d.ShellPoliceStrings = full.ShellPoliceStrings;
+            d.EmbeddedKvOnToolbars = full.EmbeddedKvOnToolbars;
             d.ShellPoliceDatabases = full.ShellPoliceDatabases;
             d.ShellPoliceAdmin = full.ShellPoliceAdmin;
+            d.ShellPoliceProjectFile = full.ShellPoliceProjectFile;
             d.ShellIsolation = full.ShellIsolation;
             d.ShellIsolationNetwork = full.ShellIsolationNetwork;
             d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
@@ -671,8 +677,10 @@ public class AppSettingsTests : IDisposable
                 d.ShellPreferNative = full.ShellPreferNative;
                 d.ShellPoliceWatch = full.ShellPoliceWatch;
                 d.ShellPoliceStrings = full.ShellPoliceStrings;
+                d.EmbeddedKvOnToolbars = full.EmbeddedKvOnToolbars;
                 d.ShellPoliceDatabases = full.ShellPoliceDatabases;
                 d.ShellPoliceAdmin = full.ShellPoliceAdmin;
+                d.ShellPoliceProjectFile = full.ShellPoliceProjectFile;
                 d.ShellIsolation = full.ShellIsolation;
                 d.ShellIsolationNetwork = full.ShellIsolationNetwork;
                 d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];

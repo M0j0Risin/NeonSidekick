@@ -29,7 +29,7 @@ public sealed record ShellDoctorTool(string Label, string? Path, ShellProgramVer
 /// user's ask) the file a write probe tried goes under its folder before the detail (<paramref name="Tried"/>: <c>tried .neon-doctor-…</c>).
 /// </summary>
 public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail, string? Path = null, string? Access = null, string? State = null, string? Copy = null,
-    string? Tried = null);
+    string? Tried = null, bool? Deleted = null);
 
 /// <summary>
 /// <see cref="ShellDoctor.ProbeAsync"/>'s result (2026-12-03, plan reactive-taco item #7): the inside write apart from the lines, since it folds
@@ -38,13 +38,15 @@ public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail,
 /// its own (<paramref name="Outside"/>, drawn right under the inside row), so <paramref name="Lines"/> holds the network probes alone.
 /// </summary>
 public sealed record ShellDoctorProbes(bool? InsideWrote, string? InsideNotRun, IReadOnlyList<ShellProbeLine> Lines, string? InsideFile = null,
-    ShellProbeLine? Outside = null);
+    ShellProbeLine? Outside = null, bool? InsideDeleted = null);
 
 /// <summary>
 /// The inside write's outcome (2026-12-03, the user's asks): the file tried, whether it landed (true), didn't (false) or couldn't run (null, with
-/// <paramref name="NotRun"/> saying why). <see cref="ShellDoctor.WriteInsideAsync"/>'s, in the container or, with isolation off, as you.
+/// <paramref name="NotRun"/> saying why). <see cref="ShellDoctor.WriteInsideAsync"/>'s, in the container or, with isolation off, as you. Since
+/// 2026-12-04 (the user's ask: the write and the delete each a line) whether the doctor then deleted the file that landed (<paramref name="Deleted"/>,
+/// null when nothing landed).
 /// </summary>
-public sealed record ShellInsideWrite(string File, bool? Wrote, string? NotRun);
+public sealed record ShellInsideWrite(string File, bool? Wrote, string? NotRun, bool? Deleted = null);
 
 /// <summary>
 /// The doctor's shared columns (2026-12-03, plan reactive-taco item #1: one access column down the whole report): the markup's path cells per
@@ -85,7 +87,9 @@ public sealed record ShellDoctorFacts(
     string? InsideNotRun = null,
     string? InsideFile = null,
     ShellProbeLine? Outside = null,
-    bool CommandsRun = true);
+    bool CommandsRun = true,
+    string? Police = null,
+    bool? InsideDeleted = null);
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
@@ -97,8 +101,8 @@ public sealed record ShellDoctorFacts(
 public static class ShellDoctor
 {
     /// <summary>The status block's label column: the longest label and three blanks.</summary>
-    internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.FolderLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel,
-            ShellText.IsolationLabel, ShellText.NetworkLabel }
+    internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel,
+            ShellText.IsolationLabel, ShellText.NetworkLabel, ShellText.PoliceLabel }
         .Max(TextCells.Width) + 3;
 
     /// <summary>The cells a status path or a tool's path may take before it is cut in the middle.</summary>
@@ -226,14 +230,18 @@ public static class ShellDoctor
         });
         if (status.ContainerFolder is { } folder)
         {
-            lines.Add(ShellText.FactLine(ShellText.FolderLabel, cells, [ShellText.ShortPath(folder, PathCells)], []) with
+            // The container's folder its child, no label of its own (2026-12-04, the user's ask: a 📁 Folder row until then): a dim └ under
+            // the container's value, past its ⧉ column as a note's, then its own ⧉ and the path, which still copies.
+            int child = ShellText.CopyLeadCells(copyGlyphs) + TextCells.Width(Bench.BenchText.TreeLast);
+            string childLead = LeadOf("") + ShellText.CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(Theme.DimText, Bench.BenchText.TreeLast);
+            lines.Add(ShellText.FactLine("", cells, [Bench.BenchText.TreeLast + ShellText.ShortPath(folder, PathCells)], []) with
             {
-                MarkupAt = ShellText.DoctorPathMarkup(LeadOf(ShellText.FolderLabel), folder, dimPath: false, copies: true, cellsAt, copyGlyphs),
+                MarkupAt = ShellText.DoctorPathMarkup(childLead, folder, dimPath: false, copies: true, width => Math.Max(1, cellsAt(width) - child), copyGlyphs),
                 Copy = folder,
             });
         }
 
-        // The other copies right under the folder (2026-12-04, the user's ask; after the grants until then), in the container's group: no blank.
+        // The other copies right under the container's folder (2026-12-04, the user's ask; after the grants until then), in its group: no blank.
         var others = status.Holders.Where(holder => !holder.Self).ToList();
         for (int i = 0; i < others.Count; i++)
         {
@@ -417,6 +425,12 @@ public static class ShellDoctor
             ShellText.FactLine(ShellText.IsolationLabel, factCells, [ShellText.DoctorIsolation(facts.IsolationOn, facts.Network)], [], copyGlyphs: copyGlyphs),
         };
 
+        // The police under it (2026-12-04, the user's ask): its mode and the glyphs of what it checks (ShellText.DoctorPolice).
+        if (facts.Police is { } police)
+        {
+            lines.Add(ShellText.FactLine(ShellText.PoliceLabel, factCells, [police], [], copyGlyphs: copyGlyphs));
+        }
+
         lines.AddRange(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
             new ShellDoctorColumns(CellsAt, accessCells, plainCells), facts.CommandsRun));
         lines.Add(ShellReportLine.Blank);
@@ -474,6 +488,10 @@ public static class ShellDoctor
         if (facts.InsideFile is { } file && facts.InsideWrote is { } wrote)
         {
             under.Add(note(ShellText.DoctorWrote(file, wrote), false, null));
+            if (wrote && facts.InsideDeleted is { } deleted)
+            {
+                under.Add(note(ShellText.DoctorDeleted(deleted), !deleted, null));   // the delete its own line (2026-12-04, the user's ask)
+            }
         }
 
         ShellMark mark;
@@ -533,6 +551,11 @@ public static class ShellDoctor
         if (probe.Tried is { } tried)
         {
             under.Add(note(tried, false, null));
+        }
+
+        if (probe.Deleted is { } deleted)
+        {
+            under.Add(note(ShellText.DoctorDeleted(deleted), !deleted, null));   // a write that landed: the delete its own line (2026-12-04, the user's ask)
         }
 
         under.Add(note(probe.Detail, probe.Mark == ShellMark.Bad, null));
@@ -612,7 +635,8 @@ public static class ShellDoctor
 
         string outsideFile = Path.Combine(userFolder, name);
         string? failed = await RunAsync(runner, launch(WriteLine(outsideFile, windows)), cancellationToken).ConfigureAwait(false);
-        var outside = OutsideWriteLine(name, userFolder, failed, TryDelete(outsideFile));
+        bool? outsideDeleted = ProbeDelete(outsideFile);
+        var outside = OutsideWriteLine(name, userFolder, failed, outsideDeleted is not null, outsideDeleted ?? true);
 
         string client = windows ? Path.Combine(Environment.SystemDirectory, "curl.exe") : "/usr/bin/nc";
         if (!exists(client))
@@ -637,7 +661,7 @@ public static class ShellDoctor
             lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
         }
 
-        return new ShellDoctorProbes(inside.Wrote, inside.NotRun, lines, inside.File, outside);
+        return new ShellDoctorProbes(inside.Wrote, inside.NotRun, lines, inside.File, outside, inside.Deleted);
     }
 
     /// <summary>The probe file's name, the same for the inside and the outside write: <c>.neon-doctor-&lt;guid&gt;</c>.</summary>
@@ -654,20 +678,22 @@ public static class ShellDoctor
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(launch);
         string? failed = await RunAsync(runner, launch(WriteLine(name, windows)), cancellationToken).ConfigureAwait(false);
-        bool landed = TryDelete(Path.Combine(workingFolder, name));
+        bool? deleted = ProbeDelete(Path.Combine(workingFolder, name));
+        bool landed = deleted is not null;
         bool? wrote = failed is not null && !landed ? null : landed;
-        return new ShellInsideWrite(name, wrote, wrote is null ? failed : null);
+        return new ShellInsideWrite(name, wrote, wrote is null ? failed : null, deleted);
     }
 
     /// <summary>
     /// The outside write's row (2026-12-03, the user's asks: labeled outside, the file tried under the folder): ✓ <c>write no</c>, refused; ✗
-    /// <c>write ok</c>, landed (deleted again); a dim row with why when it couldn't run. Its value is <paramref name="folder"/>, which it copies. Pure.
+    /// <c>write ok</c>, landed, then whether the doctor deleted it (<paramref name="deleted"/>, its own line since 2026-12-04, the user's ask); a dim
+    /// row with why when it couldn't run. Its value is <paramref name="folder"/>, which it copies. Pure.
     /// </summary>
-    internal static ShellProbeLine OutsideWriteLine(string name, string folder, string? failed, bool landed) =>
+    internal static ShellProbeLine OutsideWriteLine(string name, string folder, string? failed, bool landed, bool deleted = true) =>
         failed is not null && !landed
             ? new ShellProbeLine(ShellMark.Skip, ShellText.OutsideLabel, ShellText.ProbeNotRun(failed), folder)
             : landed ? new ShellProbeLine(ShellMark.Bad, ShellText.OutsideLabel, ShellText.ProbeWriteOutsideLanded, folder, ShellText.GrantWrite, ShellText.GrantOk,
-                Tried: ShellText.DoctorWrote(name, true))
+                Tried: ShellText.DoctorWrote(name, true), Deleted: deleted)
             : new ShellProbeLine(ShellMark.Good, ShellText.OutsideLabel, ShellText.ProbeWriteOutside, folder, ShellText.GrantWrite, ShellText.StateNo,
                 Tried: ShellText.DoctorWrote(name, false));
 
@@ -1023,12 +1049,15 @@ public static class ShellDoctor
         return null;
     }
 
-    /// <summary>Deletes <paramref name="path"/> when it is there; whether it was.</summary>
-    private static bool TryDelete(string path)
+    /// <summary>
+    /// Deletes a probe's <paramref name="path"/> when it is there: null when it isn't (nothing landed), true when deleted, false when it landed and
+    /// couldn't be deleted (2026-12-04, the user's ask: the delete its own line; whether it was there alone until then).
+    /// </summary>
+    private static bool? ProbeDelete(string path)
     {
         if (!File.Exists(path))
         {
-            return false;
+            return null;
         }
 
         try
@@ -1038,6 +1067,7 @@ public static class ShellDoctor
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             DiagnosticLog.Warn(ShellKinds.Category, "shell doctor: couldn't delete its probe file " + path + ": " + ex.Message);
+            return false;
         }
 
         return true;

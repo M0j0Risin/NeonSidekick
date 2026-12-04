@@ -100,7 +100,7 @@ public sealed class ShellDoctorToolProbeTests : IDisposable
 
         var wrote = await ShellDoctor.WriteInsideAsync(runner, line => WriteLaunch(line, _dir), _dir, name, OperatingSystem.IsWindows(), CancellationToken.None);
 
-        Assert.Equal(new ShellInsideWrite(name, true, null), wrote);
+        Assert.Equal(new ShellInsideWrite(name, true, null, Deleted: true), wrote);
         Assert.StartsWith(".neon-doctor-", wrote.File, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(_dir, name)));
 

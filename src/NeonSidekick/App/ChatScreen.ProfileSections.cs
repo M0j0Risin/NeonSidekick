@@ -573,6 +573,7 @@ internal sealed partial class ChatScreen
                 (nameof(AppSettingsData.EmbeddedKvCache), (from, to) => to.EmbeddedKvCache = from.EmbeddedKvCache),             // 2026-12-02
                 (nameof(AppSettingsData.EmbeddedFitContext), (from, to) => to.EmbeddedFitContext = from.EmbeddedFitContext),
                 (nameof(AppSettingsData.EmbeddedWarmup), (from, to) => to.EmbeddedWarmup = from.EmbeddedWarmup),
+                (nameof(AppSettingsData.EmbeddedKvOnToolbars), (from, to) => to.EmbeddedKvOnToolbars = from.EmbeddedKvOnToolbars),   // 2026-12-04
                 (nameof(AppSettingsData.DockerServers), (from, to) => to.DockerServers = from.DockerServers),
                 (nameof(AppSettingsData.DockerServerContainers), (from, to) => to.DockerServerContainers = CopyList(from.DockerServerContainers)),
                 (nameof(AppSettingsData.DockerServerMatchWords), (from, to) => to.DockerServerMatchWords = [.. from.DockerServerMatchWords]),

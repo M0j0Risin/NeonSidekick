@@ -10,6 +10,14 @@ namespace NeonSidekick.App;
 internal sealed partial class ChatScreen
 {
     /// <summary>
+    /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>, set or picked by <c>fit</c> (2026-12-04, the
+    /// user's asks: before the count on <c>/usage › Context</c> and before the window in <c>/bench</c>'s heading); null while this conversation
+    /// isn't on the embedded server.
+    /// </summary>
+    private string? EmbeddedKvWord() =>
+        _session.Embedded is { Running.Kv: { } kv } && EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(_session.ShownBaseUrl) ? EmbeddedLlm.EmbeddedKvCache.Word(kv.Precision) : null;
+
+    /// <summary>
     /// What the <c>/usage</c> Context tab shows (2026-11-01), read as the next turn would build it and with none of a turn's side effects:
     /// the system prompt's sections (<see cref="SystemPromptSummary.PromptSections"/>, what the Prompt and Skills tabs show), the offered tool groups
     /// (<see cref="ToolGroups"/>, the Tools tab), and the history's breakdown with the thinking the next request sends back
@@ -91,6 +99,8 @@ internal sealed partial class ChatScreen
             ReplyRunning = _replyRunning,
             Sent = !usage.Conversation.IsEmpty,
             PreviousModel = counted > 0 && usage.HintHidden,
+            // The embedded server's cache precision before the count (2026-12-04, the user's ask), only while this conversation runs on it.
+            KvCache = EmbeddedKvWord(),
         };
 
         // Scaled to the server's count of the last request (2026-11-28, Item #2 of the /usage cleanup): what the app estimated that request

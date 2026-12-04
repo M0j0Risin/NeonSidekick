@@ -23,6 +23,21 @@ public sealed class ShellCommandsTests : IDisposable
     // ── the parser ──
 
     /// <summary>
+    /// The doctor's Police row's value (2026-12-04, the user's pick): the mode's glyph and word, then each jurisdiction in force's glyph in the
+    /// checklist's order, one off left out; off alone with nothing checked; detective only where the watch runs.
+    /// </summary>
+    [Fact]
+    public void DoctorPolice_NamesTheModeAndTheGlyphsInForce()
+    {
+        PoliceJurisdiction[] all = Enum.GetValues<PoliceJurisdiction>();
+        Assert.Equal("👮 patrol · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, false, true, all));
+        Assert.Equal("👮 patrol · 🚧 📜 🤐 🏛️", ShellText.DoctorPolice(true, false, true, [.. all.Where(j => j != PoliceJurisdiction.Databases)]));
+        Assert.Equal("🕵️ detective · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, true, true, all));
+        Assert.Equal("👮 patrol · 🚧 📜 🤐 🛢️ 🏛️", ShellText.DoctorPolice(true, true, false, all));   // a Mac: no watch
+        Assert.Equal("🥷 off", ShellText.DoctorPolice(false, false, true, []));
+    }
+
+    /// <summary>
     /// The 2026-12-04 forms: <c>doctor --try</c> is the doctor with <see cref="ShellCommandArgs.Try"/>, which doesn't only read (it runs /cmd),
     /// and <c>police &lt;name&gt; on|off</c> names its jurisdiction and maps to the jurisdiction's row, asking nothing.
     /// </summary>
@@ -40,7 +55,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(set.Asks);
         Assert.Equal(PoliceJurisdiction.Admin, ShellCommand.Parse("police admin on").Jurisdiction);
         Assert.Equal(PoliceJurisdiction.Strings, ShellCommand.Parse("police strings on").Jurisdiction);
-        Assert.Equal(["strings", "databases", "admin"], ShellText.JurisdictionWords);   // contract words
+        Assert.Equal(["project", "strings", "databases", "admin"], ShellText.JurisdictionWords);   // contract words
     }
 
     [Theory]
@@ -87,6 +102,7 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("police databases maybe", ShellText.PoliceUsage)]
     [InlineData("police paths off", ShellText.PoliceAlwaysOn)]   // always checked while the police is on
     [InlineData("police trusted off", ShellText.PoliceAlwaysOn)]
+    [InlineData("police outside off", ShellText.PoliceAlwaysOn)]
     [InlineData("doctor --other", ShellText.Usage)]
     public void Parse_AWrongForm_IsItsUsageLine(string args, string usage)
     {
@@ -382,7 +398,7 @@ public sealed class ShellCommandsTests : IDisposable
         var two = Status() with { Holders = [new ShellStatusHolder(42, Self: true), new ShellStatusHolder(7, Self: false), new ShellStatusHolder(9, Self: false)] };
         var lines = ShellDoctor.StatusLines(two, "1 MB", isolationOn: false, copyGlyphs: true);
 
-        Assert.StartsWith(ShellText.ReportMargin + ShellText.FolderLabel, lines[1].Plain, StringComparison.Ordinal);
+        Assert.StartsWith(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + NeonSidekick.Bench.BenchText.TreeLast, lines[1].Plain, StringComparison.Ordinal);
         Assert.StartsWith(ShellText.ReportMargin + ShellText.HoldersLabel, lines[2].Plain, StringComparison.Ordinal);
         Assert.EndsWith(ShellText.HolderPid(7), lines[2].Plain, StringComparison.Ordinal);
         Assert.Equal(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + ShellText.HolderPid(9), lines[3].Plain);
@@ -441,10 +457,13 @@ public sealed class ShellCommandsTests : IDisposable
         var glyphs = ShellDoctor.StatusLines(Status(others: false), "1 MB", isolationOn: false, copyGlyphs: true);
         string indent = ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells);
 
-        Assert.Equal(indent + ShellText.PurgeLineText, bare[2].Plain);
+        string tree = NeonSidekick.Bench.BenchText.TreeLast;   // the container's child, as its folder (2026-12-04, the user's ask)
+        Assert.Equal(indent + tree + ShellText.PurgeLineText, bare[2].Plain);
         Assert.True(bare[3].IsBlank);
         Assert.Equal(bare[2].Plain, Drawn(bare[2], 120));
-        Assert.Equal(indent + ShellText.PurgeLineText, Drawn(glyphs[2], 120));
+        Assert.Equal(indent + ShellText.CopyLeadPad(true) + tree + ShellText.PurgeLineText, Drawn(glyphs[2], 120));
+        Assert.Equal(NeonSidekick.UI.TextCells.Width(Drawn(glyphs[1], 120)[..Drawn(glyphs[1], 120).IndexOf(tree, StringComparison.Ordinal)]),
+            NeonSidekick.UI.TextCells.Width(Drawn(glyphs[2], 120)[..Drawn(glyphs[2], 120).IndexOf(tree, StringComparison.Ordinal)]));   // its └ under the folder's
         Assert.Contains(NeonSidekick.UI.Theme.StyleMarkup(NeonSidekick.UI.Theme.DimText, " (" + ShellText.PurgeCommand + ")"), glyphs[2].MarkupAt(120), StringComparison.Ordinal);
         Assert.DoesNotContain(NeonSidekick.UI.Theme.StyleMarkup(NeonSidekick.UI.Theme.HelpForm, ShellText.PurgeCommand), glyphs[2].MarkupAt(120), StringComparison.Ordinal);
         Assert.Null(bare[2].Action);
@@ -453,7 +472,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal("🗑️ purge the container (/shell isolation purge)", ShellText.PurgeLineText);
 
         var noFolder = ShellDoctor.StatusLines(Status(others: false) with { ContainerFolder = null }, null, isolationOn: false);
-        Assert.Equal(indent + ShellText.PurgeLineText, noFolder[1].Plain);
+        Assert.Equal(indent + tree + ShellText.PurgeLineText, noFolder[1].Plain);
         Assert.DoesNotContain(ShellDoctor.StatusLines(ShellIsolationStatus.None, null, isolationOn: false), line => line.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
     }
 
@@ -506,6 +525,13 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
         Assert.Equal("🫧 on · network: none", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+
+        // The Police row right under it (2026-12-04, the user's pick: one row, glyphs), only when the facts carry it.
+        var policed = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
+            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Police: "👮 patrol · 🚧")).Lines;
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.PoliceLabel, cells) + "👮 patrol · 🚧", policed[1].Plain);
+        Assert.StartsWith(indent + ShellText.ContainerLabel, policed[2].Plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(on, line => line.Plain.Contains(ShellText.PoliceLabel, StringComparison.Ordinal));
         Assert.Equal("🦋 off", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
 
         var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
@@ -672,7 +698,11 @@ public sealed class ShellCommandsTests : IDisposable
 
         Assert.All(report.Lines, line => Assert.True(NeonSidekick.UI.TextCells.Width(Drawn(line, width)) <= width - 1, Drawn(line, width)));
         Assert.Equal(4, statusRows.Count);
-        Assert.Single(statusRows.Concat(pathRows).Select(line => GlyphColumn(Drawn(line, width))).Distinct());   // one column for both blocks
+        // The container's folder its child (2026-12-04, the user's ask): its ⧉ past a note's └, four cells right of the others'.
+        var folderRow = statusRows[1];
+        Assert.Single(statusRows.Where(line => line != folderRow).Concat(pathRows).Select(line => GlyphColumn(Drawn(line, width))).Distinct());   // one column for both blocks
+        Assert.Equal(GlyphColumn(Drawn(statusRows[0], width)) + ShellText.CopyLeadCells(true) + NeonSidekick.UI.TextCells.Width(NeonSidekick.Bench.BenchText.TreeLast),
+            GlyphColumn(Drawn(folderRow, width)));
         Assert.All(statusRows.Concat(pathRows), line => Assert.True(GlyphColumn(Drawn(line, width)) > 0));
         string python = Drawn(pathRows.Single(line => line.Copy == Path.GetDirectoryName(longPath)), width);
         Assert.Equal(width >= 200, python.Contains(longPath, StringComparison.Ordinal));
@@ -793,7 +823,8 @@ public sealed class ShellCommandsTests : IDisposable
     /// A doctor whose tools were started (item #1): one ran, one failed with a note, one refused with the + note, the outside write (refused) in
     /// its own slot and a loopback probe row (items #3/#4; the outside slot since 2026-12-03).
     /// </summary>
-    private (ShellReport Report, string Python) StartedDoctor(bool copyGlyphs, bool? insideWrote = true, string? insideNotRun = null)
+    private (ShellReport Report, string Python) StartedDoctor(bool copyGlyphs, bool? insideWrote = true, string? insideNotRun = null, bool? insideDeleted = null,
+        ShellProbeLine? outsideLine = null)
     {
         string python = Path.Combine(_base, "Python313", "python.exe");
         var tools = new List<ShellDoctorTool>
@@ -806,10 +837,46 @@ public sealed class ShellCommandsTests : IDisposable
         {
             new(ShellMark.Good, ShellText.LoopbackLabel, ShellText.ProbeLoopbackRefused, "127.0.0.1:52814", ShellText.ConnectAccess, ShellText.StateNo),
         };
-        var outside = ShellDoctor.OutsideWriteLine(ProbeFile, Path.Combine(_base, "user"), failed: null, landed: false);
+        var outside = outsideLine ?? ShellDoctor.OutsideWriteLine(ProbeFile, Path.Combine(_base, "user"), failed: null, landed: false);
         var report = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.None,
-            Status(), "238 KB", null, null, tools, probes, null, insideWrote, insideNotRun, ProbeFile, outside), copyGlyphs);
+            Status(), "238 KB", null, null, tools, probes, null, insideWrote, insideNotRun, ProbeFile, outside, InsideDeleted: insideDeleted), copyGlyphs);
         return (report, python);
+    }
+
+    /// <summary>
+    /// The write and the delete each a line (2026-12-04, the user's ask): <c>└ wrote &lt;file&gt;</c>, then <c>└ deleted it</c>, or
+    /// <c>└ couldn't delete it</c> in the warning color; no delete line when nothing was written. The outside row's landed write the same.
+    /// </summary>
+    [Fact]
+    public void Doctor_Build_TheWriteAndTheDelete_AreEachALine()
+    {
+        string work = Path.Combine(_base, "work");
+        string user = Path.Combine(_base, "user");
+        int Row(ShellReport report, string folder) => report.Lines.ToList().FindLastIndex(line => line.Copy == folder);
+
+        var (deleted, _) = StartedDoctor(copyGlyphs: false, insideDeleted: true);
+        int row = Row(deleted, work);
+        Assert.EndsWith("└ wrote " + ProbeFile, deleted.Lines[row + 1].Plain, StringComparison.Ordinal);
+        Assert.EndsWith("└ " + ShellText.DoctorDeleted(true), deleted.Lines[row + 2].Plain, StringComparison.Ordinal);
+        Assert.False(deleted.Lines[row + 2].Warning);
+
+        var (kept, _) = StartedDoctor(copyGlyphs: false, insideDeleted: false);
+        row = Row(kept, work);
+        Assert.EndsWith("└ " + ShellText.DoctorDeleted(false), kept.Lines[row + 2].Plain, StringComparison.Ordinal);
+        Assert.True(kept.Lines[row + 2].Warning);
+
+        var (failed, _) = StartedDoctor(copyGlyphs: false, insideWrote: false, insideDeleted: true);
+        Assert.DoesNotContain(failed.Lines, line => line.Plain.Contains(ShellText.DoctorDeleted(true), StringComparison.Ordinal));
+
+        var (landed, _) = StartedDoctor(copyGlyphs: false, outsideLine: ShellDoctor.OutsideWriteLine(ProbeFile, user, failed: null, landed: true, deleted: false));
+        row = Row(landed, user);
+        Assert.EndsWith("└ wrote " + ProbeFile, landed.Lines[row + 1].Plain, StringComparison.Ordinal);
+        Assert.EndsWith("└ " + ShellText.DoctorDeleted(false), landed.Lines[row + 2].Plain, StringComparison.Ordinal);
+        Assert.True(landed.Lines[row + 2].Warning);
+        Assert.EndsWith("└ " + ShellText.ProbeWriteOutsideLanded, landed.Lines[row + 3].Plain, StringComparison.Ordinal);
+
+        Assert.Equal("deleted it", ShellText.DoctorDeleted(true));
+        Assert.Equal("couldn't delete it", ShellText.DoctorDeleted(false));
     }
 
     /// <summary>
@@ -954,7 +1021,7 @@ public sealed class ShellCommandsTests : IDisposable
 
         var landed = ShellDoctor.OutsideWriteLine(ProbeFile, user, failed: null, landed: true);
         Assert.Equal(new ShellProbeLine(ShellMark.Bad, ShellText.OutsideLabel, ShellText.ProbeWriteOutsideLanded, user, ShellText.GrantWrite, ShellText.GrantOk,
-            Tried: "wrote " + ProbeFile), landed);
+            Tried: "wrote " + ProbeFile, Deleted: true), landed);
 
         var notRun = ShellDoctor.OutsideWriteLine(ProbeFile, user, failed: "why", landed: false);
         Assert.Equal(new ShellProbeLine(ShellMark.Skip, ShellText.OutsideLabel, ShellText.ProbeNotRun("why"), user), notRun);
@@ -1362,7 +1429,26 @@ public sealed class ShellCommandsTests : IDisposable
         var view = new ShellIsolationView(Status(), isolationOn: false, IsolationNetwork.None);
 
         Assert.DoesNotContain(view.Lines(), line => line.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
-        Assert.Contains(view.Lines(), line => line.StartsWith(ShellText.FolderLabel, StringComparison.Ordinal));
+        Assert.Contains(view.Lines(), line => line.TrimStart().StartsWith(NeonSidekick.Bench.BenchText.TreeLast, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The container's folder is its child (2026-12-04, the user's ask: no 📁 Folder row): a dim └ under the container's value past its ⧉ column,
+    /// then its own ⧉ and the path, which copies; the plain form <c>└ path</c> at the value column.
+    /// </summary>
+    [Fact]
+    public void StatusLines_TheContainersFolder_IsItsChild()
+    {
+        var status = Status(others: false);
+        var lines = ShellDoctor.StatusLines(status, "1 MB", isolationOn: true, copyGlyphs: true);
+        string folder = status.ContainerFolder!;
+
+        Assert.StartsWith(ShellText.ReportMargin + ShellText.ContainerLabel, lines[0].Plain, StringComparison.Ordinal);
+        Assert.Equal(folder, lines[1].Copy);
+        Assert.StartsWith(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + NeonSidekick.Bench.BenchText.TreeLast, lines[1].Plain, StringComparison.Ordinal);
+        string drawn = Spectre.Console.Markup.Remove(lines[1].MarkupAt!(200));
+        Assert.Equal(ShellText.ReportMargin + new string(' ', ShellDoctor.StatusCells) + ShellText.CopyLeadPad(true) + NeonSidekick.Bench.BenchText.TreeLast + ShellText.CopyLead + folder, drawn);
+        Assert.DoesNotContain(lines, line => line.Plain.Contains("Folder", StringComparison.Ordinal));
     }
 
     // ── headless ──

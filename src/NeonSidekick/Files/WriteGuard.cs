@@ -35,7 +35,8 @@ public sealed record WriteGuardFacts(
     Func<bool> ShoppingGuarded,
     Func<IRecycleBin?> RecycleBin,
     Func<IReadOnlyList<string>>? CommandRoots = null,
-    Func<string?>? InstallFolder = null);
+    Func<string?>? InstallFolder = null,
+    Func<bool>? ProjectFileFree = null);
 
 /// <summary>
 /// The model's writes judged by the file they reach, not by the spelling (2026-10-22, the fix plan's mechanism 1 and decision D2, the
@@ -223,7 +224,8 @@ public static class WriteGuard
                 return FileOutcome.ClaudeFilesProtected;
             }
 
-            if (IsProjectFile(facts.WorkingDirectory(), judgedRoot, judged) && s_projectAllowed.Value is not { Open: true })
+            // Free while the user has taken the project file out of the police's jurisdiction (2026-12-04, the user's pick: "shell and file tools").
+            if (IsProjectFile(facts.WorkingDirectory(), judgedRoot, judged) && s_projectAllowed.Value is not { Open: true } && facts.ProjectFileFree?.Invoke() != true)
             {
                 if (s_slot.Value is { } slot)
                 {

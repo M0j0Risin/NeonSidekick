@@ -28,6 +28,13 @@ public class BenchScreenTextTests
         Assert.EndsWith("9 tests · window 102,656", wide);
         Assert.Equal(120, TextCells.Width(wide));
 
+        // Narrow, the model is cut first and the right part stays (2026-12-04, the user's ask); only past its minimum does the right part go.
+        string sixty = Plain(at(60));
+        Assert.EndsWith("9 tests · window 102,656", sixty);
+        Assert.Contains("…", sixty);
+        Assert.Contains(" · low", sixty);
+        Assert.Equal(60, TextCells.Width(sixty));
+
         string fifty = Plain(at(50));
         Assert.DoesNotContain("window", fifty);
         Assert.Contains("qwen3.8-27b-uncensored-q5", fifty);
@@ -39,6 +46,24 @@ public class BenchScreenTextTests
 
         Assert.EndsWith("1 test · window unknown", Plain(BenchText.HeadingAt("m", null, 1, null)(120)));
         Assert.Equal("🧪 Bench · qwen · low · 9 tests · window 102,656", BenchText.HeadingPlain("qwen", "low", 9, 102_656));
+    }
+
+    /// <summary>
+    /// On the embedded server the cache precision sits before the window (2026-12-04, the user's ask), and an extremely long model name is cut
+    /// so the right part stays whole, as the status bar shrinks the model's name.
+    /// </summary>
+    [Fact]
+    public void Heading_TheEmbeddedCachesPrecision_BeforeTheWindow_NeverPushedOut()
+    {
+        Assert.Equal("9 tests · 8-bit · window 213,760", BenchText.HeadingRight(9, 213_760, "8-bit"));
+        Assert.Equal("🧪 Bench · qwen · xhigh · 9 tests · 8-bit · window 213,760", BenchText.HeadingPlain("qwen", "xhigh", 9, 213_760, "8-bit"));
+
+        string model = "qwen3.8-27b-nvfp4-very-high-" + new string('x', 150);
+        string drawn = Plain(BenchText.HeadingAt(model, "xhigh", 9, 213_760, "8-bit")(120));
+        Assert.EndsWith("9 tests · 8-bit · window 213,760", drawn);
+        Assert.Contains("…", drawn);
+        Assert.Contains(" · xhigh", drawn);
+        Assert.Equal(120, TextCells.Width(drawn));
     }
 
     [Fact]

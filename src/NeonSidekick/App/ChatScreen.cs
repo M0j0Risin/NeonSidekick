@@ -1769,7 +1769,7 @@ internal sealed partial class ChatScreen
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
             Trailer = () => HintOn(StatusBarItems.Model) ? ModelLabel(_session.ShownModelId) : "",
-            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded) : "",
+            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded, ToolbarKvWord()) : "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
             Usage = () => HintOn(StatusBarItems.Usage) ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : "",
@@ -1866,6 +1866,12 @@ internal sealed partial class ChatScreen
         _input.ToggleStrip = TogglePictureStrip;
         _input.ToolbarNote = tool =>
         {
+            if (tool.Zone is ScreenPane.ToolbarZone.Kv && ToolbarKvWord() is { } kvWord)
+            {
+                _pane.Flash(ToolbarItems.KvNote(kvWord));   // the KV cache's precision (2026-12-04)
+                return;
+            }
+
             if (tool.Zone is ScreenPane.ToolbarZone.Model or ScreenPane.ToolbarZone.Mark)
             {
                 _pane.Flash(ToolbarItems.ModelNote(ModelLabel(_session.ShownModelId)));   // the model's name (2026-10-12)
@@ -2826,7 +2832,7 @@ internal sealed partial class ChatScreen
         string path = WorkingDirectoryLabel(shown);
         // The model's name (2026-10-12, the user's ask: Model name), its reasoning glyph after it since later that day (the user's ask), as on the hint row.
         string model = ModelLabel(_session.ShownModelId);
-        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded);
+        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded, ToolbarKvWord(shown));
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
         var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost);
@@ -2846,7 +2852,7 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(shown);
         var sides = ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight);
         var policy = ToolbarPolicy(shown);
-        string pathMark = IsolationPathMark(shown, host);
+        string pathMark = ShellPathMark(shown, host);
         ScreenPane.ToolbarItem? ItemOf(string id) => id switch
         {
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path, pathMark) : null,
@@ -2863,20 +2869,29 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The isolation mark after the working directory (2026-12-03, plan reactive-taco item #8, the user's ask and picks: as the reasoning mark
-    /// follows the model): 🫧 while <i>Shell isolation</i> is on, 🦋 while it's off; none while <i>Shell policy</i> is off (the toolbar's own parse,
-    /// <see cref="ToolbarPolicy"/>, never a warning for a hand-edited word) and none where isolation isn't available here (no backend: never
-    /// <see cref="Shell.ShellContainment.Available"/>, which is true whenever isolation is off). Pure.
+    /// The shell's mark after the working directory (2026-12-03, plan reactive-taco item #8, the user's ask and picks: as the reasoning mark
+    /// follows the model; the isolation glyph alone until 2026-12-04): <i>Shell policy</i>'s glyph, the police's, then isolation's, the
+    /// toolbar's own (<see cref="SettingsMenu.ValueGlyph"/>), as <c>🔒 🕵️ 🫧</c> (2026-12-04, the user's ask and order; the toolbar keeps its
+    /// slots too, the user's pick). While the policy is off, <c>🚫</c> alone: nothing runs, so neither the police nor isolation matter (the
+    /// user's pick). Isolation's glyph is left out where it isn't available here (no backend: never <see cref="Shell.ShellContainment.Available"/>,
+    /// which is true whenever isolation is off). The policy is the toolbar's own parse (<see cref="ToolbarPolicy"/>, never a warning for a
+    /// hand-edited word); detective only where the watch runs on <paramref name="host"/>. Pure.
     /// </summary>
-    public static string IsolationPathMark(AppSettingsData shown, Shell.ShellHost? host)
+    public static string ShellPathMark(AppSettingsData shown, Shell.ShellHost? host)
     {
         ArgumentNullException.ThrowIfNull(shown);
-        if (ToolbarPolicy(shown) == Shell.CommandPolicyMode.Off || Shell.ShellContainment.Unavailability(host ?? Shell.ShellHost.Here) is not null)
+        var here = host ?? Shell.ShellHost.Here;
+        var policy = ToolbarPolicy(shown);
+        string policyGlyph = SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)) ?? "";
+        if (policy == Shell.CommandPolicyMode.Off)
         {
-            return "";
+            return policyGlyph;
         }
 
-        return shown.ShellIsolation ? ScreenPane.IsolationGlyph : ShellText.IsolationOffGlyph;
+        string police = ShellText.PoliceMode(shown.ShellPolice, shown.ShellPoliceWatch, here.Backends.HasFlag(Shell.ShellBackends.Watch));
+        string mark = policyGlyph + " " + SettingsMenu.ValueGlyph(SettingsField.ShellPolice, police);
+        return Shell.ShellContainment.Unavailability(here) is not null ? mark
+            : mark + " " + (shown.ShellIsolation ? ScreenPane.IsolationGlyph : ShellText.IsolationOffGlyph);
     }
 
     /// <summary>The working directory as the tool bar and the hint row show it (the profile folder as <c>~</c>, 2026-10-04; shared later on 2026-10-12).</summary>
@@ -2889,6 +2904,12 @@ internal sealed partial class ChatScreen
         Shell.CommandPolicy.TryParse(shown.ShellCommandPolicy, out var policy);
         return policy;
     }
+
+    /// <summary>
+    /// The line a double-click on the hint row's shell mark runs (2026-12-04, the user's pick: each glyph its own row): the glyph's toolbar
+    /// landing (<see cref="ToolbarWord"/>: the policy's, the police's or isolation's row), isolation's for a glyph that is none of them.
+    /// </summary>
+    public static string PathMarkLine(string glyph) => ToolbarWord(glyph) ?? ShellText.IsolationLandingLine;
 
     /// <summary>The line the path's double-click runs: <c>/cwd browse</c>, the picker on the pane. Pinned.</summary>
     public const string CwdBrowseLine = "/cwd " + CwdBrowseWord;
@@ -2909,6 +2930,7 @@ internal sealed partial class ChatScreen
             ScreenPane.ToolbarZone.Path => CwdBrowseLine,
             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // 2026-10-12: as the hint row's model name
             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // later on 2026-10-12: as the hint row's mark
+            ScreenPane.ToolbarZone.Kv => ServerKvLine,   // 2026-12-04: the KV cache's precision after it
             ScreenPane.ToolbarZone.Row => SlashCommands.SettingsWord,
             _ => ToolbarWord(tool.Glyph),
         },
@@ -2916,8 +2938,9 @@ internal sealed partial class ChatScreen
         {
             ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
             ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
+            ScreenPane.HintZone.Kv => ServerKvLine,   // 2026-12-04
             ScreenPane.HintZone.Path => CwdBrowseLine,
-            ScreenPane.HintZone.PathMark => ShellText.IsolationLandingLine,   // 2026-12-03: the isolation mark after it, as the toolbar's Isolation item
+            ScreenPane.HintZone.PathMark => PathMarkLine(row.Glyph),   // 2026-12-03: the shell mark after it, each glyph as its toolbar item (2026-12-04)
             ScreenPane.HintZone.Row or ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
             _ => null,
         },
@@ -3116,11 +3139,34 @@ internal sealed partial class ChatScreen
     /// A double-click on it opens <c>/reasoning</c>, one on the name <c>/model</c>. Pinned. <paramref name="unloaded"/> (2026-11-16, plan
     /// lucid-roaming-lantern #44): the embedded model unloaded while idle, <see cref="UnloadedGlyph"/> after the glyph, in the mark's cells.
     /// </summary>
-    public static string ModelMark(string? modelId, string reasoning, bool unloaded = false)
+    /// <remarks>
+    /// <paramref name="kv"/> (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): the embedded KV cache's precision after the rest,
+    /// <see cref="ScreenPane.KvSeparator"/> between, <c>● · 8-bit</c>; in the mark, so the name is cut first and it never is.
+    /// </remarks>
+    public static string ModelMark(string? modelId, string reasoning, bool unloaded = false, string? kv = null)
     {
         ArgumentNullException.ThrowIfNull(reasoning);
-        return string.IsNullOrEmpty(modelId) ? "" : ReasoningLevel.Glyph(reasoning) + (unloaded ? " " + UnloadedGlyph : "");
+        return string.IsNullOrEmpty(modelId) ? ""
+            : ReasoningLevel.Glyph(reasoning) + (unloaded ? " " + UnloadedGlyph : "") + (kv is { Length: > 0 } ? ScreenPane.KvSeparator + kv : "");
     }
+
+    /// <summary>
+    /// The KV cache's precision the toolbar and the status bar show after the model's mark (2026-12-04, the user's ask): the running embedded
+    /// server's (<see cref="EmbeddedKvWord"/>) while <i>Show KV on tool bars</i> is on, else null.
+    /// </summary>
+    private string? ToolbarKvWord(AppSettingsData? shown = null) => (shown ?? EffectiveView()).EmbeddedKvOnToolbars ? EmbeddedKvWord() : null;
+
+    /// <summary>
+    /// The line the KV cache's precision runs on a double-click (2026-12-04, the user's ask): <c>/server kv</c>, which lands on
+    /// <c>/settings</c> › Servers › Embedded › KV cache. Pinned.
+    /// </summary>
+    public const string ServerKvLine = SlashCommands.ServerWord + " " + ServerKvWord;
+
+    /// <summary><c>/server</c>'s word for the KV cache's row (2026-12-04). Pinned.</summary>
+    public const string ServerKvWord = "kv";
+
+    /// <summary>The note on <c>/server kv</c> in the argument list (2026-12-04). Pinned.</summary>
+    public const string ServerKvNote = "the embedded KV cache's row in /settings";
 
     /// <summary>The unloaded model's mark (2026-11-16, #44): after the reasoning glyph at the PC, before the name on the page. Pinned.</summary>
     public const string UnloadedGlyph = "💤";
@@ -3246,7 +3292,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.Status => ScreenPane.HintSlot.Strip,
                 // An armed hint takes the text sections' place; the model and the working directory pinned right keep theirs (2026-10-13).
                 StatusBarItems.Model when armed is null || right => ScreenPane.HintSlot.Model,
-                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective()), IsolationPathMark(EffectiveView(), IsolationHost)),   // --cwd may override it; its isolation mark (2026-12-03)
+                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective()), ShellPathMark(EffectiveView(), IsolationHost)),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
                 StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : ""),
@@ -6910,6 +6956,7 @@ internal sealed partial class ChatScreen
         if (embedded)
         {
             items.Add(new(EmbeddedLlm.EmbeddedEndpoint.Alias, ServerEmbeddedNote));
+            items.Add(new(ServerKvWord, ServerKvNote));   // 2026-12-04: the KV cache's row
         }
 
         if (claudeCli)
@@ -13760,8 +13807,9 @@ internal sealed partial class ChatScreen
                             {
                                 ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
                                 ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
+                                ScreenPane.HintZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
                                 ScreenPane.HintZone.Path => CwdBrowseLine,   // the working directory (later on 2026-10-12), as the tool bar's path
-                                ScreenPane.HintZone.PathMark => ShellText.IsolationLandingLine,   // its isolation mark (2026-12-03), as the toolbar's Isolation item
+                                ScreenPane.HintZone.PathMark => PathMarkLine(hint.Hit.Glyph),   // its shell mark (2026-12-03), each glyph as its toolbar item (2026-12-04)
                                 ScreenPane.HintZone.Usage => SlashCommands.UsageWord,
                                 _ => SlashCommands.SettingsWord,
                             };
@@ -13786,6 +13834,7 @@ internal sealed partial class ChatScreen
                             ScreenPane.ToolbarZone.Path => CwdBrowseLine,
                             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // the model's name (2026-10-12), as the hint row's
                             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // its reasoning glyph (later on 2026-10-12)
+                            ScreenPane.ToolbarZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
                             ScreenPane.ToolbarZone.Row => SlashCommands.SettingsWord,
                             _ => ToolbarWord(tool.Hit.Glyph),
                         };
@@ -15655,6 +15704,14 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task HandleServerAsync(string args, CancellationToken cancellationToken)
     {
+        if (string.Equals(args.Trim(), ServerKvWord, StringComparison.OrdinalIgnoreCase))
+        {
+            // /server kv (2026-12-04, the user's ask: the toolbar's precision double-clicked): /settings on the Embedded KV cache row, no edit started.
+            var landed = await _menu.ShowAsync(cancellationToken, ReplyRun.Idle, at: SettingsField.EmbeddedKvCache).ConfigureAwait(false);
+            await ApplyMenuChangesAsync(landed, _menu.TakePendingEmbeddedModel(), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var effective = _effective();
         LlmServer picked;
         if (string.IsNullOrWhiteSpace(args))

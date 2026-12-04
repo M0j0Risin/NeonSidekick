@@ -39,6 +39,9 @@ public static class TrustedFilesPolice
 
         /// <summary>The tests' seam: each path about to be looked at on disk, so a test can hold that none is on another computer (review P22-1).</summary>
         internal Action<string>? Looked { get; init; }
+
+        /// <summary>Whether the project file is held (2026-12-04, the user's ask: its own jurisdiction, <see cref="PoliceJurisdiction.ProjectFile"/>); off, naming it passes.</summary>
+        public bool ProjectFile { get; init; } = true;
     }
 
     /// <summary>The guard over <paramref name="root"/> with the process's facts, or null while none are set (tests without an app).</summary>
@@ -357,7 +360,7 @@ public static class TrustedFilesPolice
         }
 
         string last = parts.Length > 0 ? Trimmed(parts[^1]) : "";
-        if (parts.Length > 0 && Llm.ProjectFile.FileNames.Any(n => n.Equals(last, StringComparison.OrdinalIgnoreCase)))
+        if (guard.ProjectFile && parts.Length > 0 && Llm.ProjectFile.FileNames.Any(n => n.Equals(last, StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }

@@ -326,6 +326,12 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public Func<int, int, MenuFooter?>? Footer { get; init; }
 
     /// <summary>
+    /// The hint for the cursor's row (2026-12-04, the user's ask: the police jurisdiction's locked rows don't say <c>Enter / Space = on or
+    /// off</c>), drawn in place of <see cref="Hint"/>; null from it, or none set, keeps <see cref="Hint"/>.
+    /// </summary>
+    public Func<int, string?>? HintAt { get; init; }
+
+    /// <summary>
     /// The text typed to filter the rows (2026-10-03, the user's ask: <c>/tools</c>' and <c>/skills</c>' Offered tabs and
     /// <c>/mcp</c>'s Tools tab, <see cref="MenuFilter"/>): a character that types, and Backspace while there is text, return a
     /// <see cref="MenuPick"/> with the new text as <see cref="MenuPick.Filter"/> for the menu to rebuild the rows by; ESC with
@@ -2066,7 +2072,7 @@ public sealed class MenuPane : INoticeSink
         }
 
         // No targets under an edit (2026-11-07, the code review): the rows take no click while the input slot is open, so none lights up.
-        _pane.ShowOverlay(new Rows(lines), page.Hint, input: _inputRows > 0, close: true, aim: _inputRows > 0 ? null : Aim(page, header));
+        _pane.ShowOverlay(new Rows(lines), page.HintAt?.Invoke(_cursor) ?? page.Hint, input: _inputRows > 0, close: true, aim: _inputRows > 0 ? null : Aim(page, header));
     }
 
     /// <summary>

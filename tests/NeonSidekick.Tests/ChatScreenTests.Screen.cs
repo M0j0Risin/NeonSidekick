@@ -230,6 +230,7 @@ public partial class ChatScreenTests
         Assert.Equal(
             [
                 new CompletionItem("embedded", ChatScreen.ServerEmbeddedNote),
+                new CompletionItem("kv", ChatScreen.ServerKvNote),   // 2026-12-04: the KV cache's row, while embedded models are offered
                 new CompletionItem("claude-code", ChatScreen.ServerClaudeCliNote),
                 new CompletionItem("docker", ChatScreen.ServerDockerNote),
                 new CompletionItem("docker:vllm", ChatScreen.ServerDockerContainerNote),
