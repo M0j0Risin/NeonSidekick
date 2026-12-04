@@ -203,8 +203,9 @@ public static partial class UsageText
     }
 
     /// <summary>
-    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name (bold in <see cref="Theme.SectionHeading"/>, a blank
-    /// row before each but the first, since later that day: dim, they didn't stand out), then a row per test indented
+    /// About the tests (2026-12-02, the user's asks): under its heading, each category's name (bold in <see cref="Theme.Body"/>, the page's bright
+    /// white, since 2026-12-04, the user's ask; in <see cref="Theme.SectionHeading"/> from later on 2026-12-02, dim before that; a blank row before
+    /// each but the first), then a row per test indented
     /// <see cref="BenchAboutIndent"/>, a stop, drawn as a code block's label (its fold glyph, id and title in <see cref="Theme.MarkdownCodeLabel"/>);
     /// an open test's explanation under it (<see cref="BenchText.About"/>) as a code block's body, one slab in <see cref="Theme.MarkdownCodeBlock"/>
     /// indented under the title, the three parts wrapped, the second and third led by their bold label.
@@ -214,7 +215,7 @@ public static partial class UsageText
         yield return new BenchRow(SectionRule.Lead + " " + BenchAboutHeading, new SectionRule(SectionRule.Markup(BenchAboutHeading)));
         int idWidth = BenchCatalog.All.Max(t => t.Id.Length) + 2;
         string under = new(' ', BenchAboutIndent.Length + BenchAboutClosed.Length + idWidth);
-        var category = Theme.SectionHeading.Combine(new Style(decoration: Decoration.Bold));
+        var category = Theme.Body.Combine(new Style(decoration: Decoration.Bold));   // the body's bright white (2026-12-04, the user's ask: the section heading's color until then)
         bool first = true;
         foreach (var group in BenchCatalog.All.GroupBy(t => t.Category))
         {
