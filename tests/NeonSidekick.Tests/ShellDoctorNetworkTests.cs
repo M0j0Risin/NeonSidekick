@@ -129,4 +129,26 @@ public class ShellDoctorNetworkTests
             Assert.Null(ForbiddenStrings.Find(mac, [.. ForbiddenStrings.SharedDefaults, .. ForbiddenStrings.MacDefaults]));
         }
     }
+
+    /// <summary>
+    /// The arguments alone (2026-12-03, split out so the doctor's <c>ran …</c> line shows what ran): each label's, and each tool's line is its
+    /// quoted path and these, so the two never drift.
+    /// </summary>
+    [Fact]
+    public void TheToolArguments_AreEachLabels_AndTheLineIsThePathAndThem()
+    {
+        Assert.Equal("-NoProfile -NonInteractive -Command exit", ShellDoctor.ToolProbeArguments("powershell", windows: true));
+        Assert.Equal("/d /c exit 0", ShellDoctor.ToolProbeArguments("cmd", windows: true));
+        Assert.Equal("-c \"exit 0\"", ShellDoctor.ToolProbeArguments("bash", windows: true));
+        Assert.Equal("-c 'exit 0'", ShellDoctor.ToolProbeArguments("bash", windows: false));
+        Assert.Equal("--list-runtimes", ShellDoctor.ToolProbeArguments("dotnet", windows: true));
+        Assert.Equal("-e \"require.resolve(process.execPath)\"", ShellDoctor.ToolProbeArguments("node", windows: true));
+        Assert.Equal("-e 'require.resolve(process.execPath)'", ShellDoctor.ToolProbeArguments("node", windows: false));
+        Assert.All(new[] { "git", "python", "npm" }, label => Assert.Equal("--version", ShellDoctor.ToolProbeArguments(label, windows: true)));
+        foreach (string label in new[] { "powershell", "cmd", "bash", "zsh", "git", "dotnet", "python", "node", "npm" })
+        {
+            Assert.Equal("\"C:\\t\\x.exe\" " + ShellDoctor.ToolProbeArguments(label, windows: true), ShellDoctor.ToolProbeLine(label, @"C:\t\x.exe", windows: true));
+            Assert.Equal("'/opt/x' " + ShellDoctor.ToolProbeArguments(label, windows: false), ShellDoctor.ToolProbeLine(label, "/opt/x", windows: false));
+        }
+    }
 }

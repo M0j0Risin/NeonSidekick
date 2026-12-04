@@ -4207,9 +4207,10 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The <i>Shell isolation</i> page's button (2026-12-01, the user's pick, the police's shape): removes the profile's container after a yes,
-    /// shown only while there is one. Pinned.
+    /// shown only while there is one and, since 2026-12-03 (the user's pick), isolation is off. <c>🗑️ purge</c> since 2026-12-03 (the user's ask,
+    /// one space after the glyph; <c>purge</c> until then), the doctor's purge line's glyph. Pinned.
     /// </summary>
-    public const string IsolationPurgeButton = "purge";
+    public static readonly string IsolationPurgeButton = Shell.ShellText.PurgeGlyph + " purge";
 
     /// <summary>The key that is <see cref="IsolationPurgeButton"/>.</summary>
     public const char IsolationPurgeKey = 'p';
@@ -8861,7 +8862,8 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.ShellIsolation && OpenIsolationView is { } openView && _pane.Enabled)
         {
             // The isolation page's status under on/off and its purge button (2026-12-01, the user's picks): the status read when the page opens,
-            // the size landing in the footer when its walk ends, the button only while there is a container; a purge reads the status again.
+            // the size landing in the footer when its walk ends, the button only while there is a container (and, since 2026-12-03, isolation is
+            // off: ShellIsolationView.CanPurge); a purge reads the status again.
             int cursor = was ? 0 : 1;
             while (true)
             {

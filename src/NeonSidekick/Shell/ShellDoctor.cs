@@ -25,15 +25,26 @@ public sealed record ShellDoctorTool(string Label, string? Path, ShellProgramVer
 /// <summary>
 /// A probe's line: its mark, label and detail. Since 2026-12-03 (plan reactive-taco items #3/#4) a probe with a target is a path row: the folder
 /// or <c>host:port</c> shown (<paramref name="Path"/>), what its ⧉ copies (<paramref name="Copy"/>, the path when null), and its access column
-/// (<paramref name="Access"/> and <paramref name="State"/>, none for a skip); the detail is the note under it.
+/// (<paramref name="Access"/> and <paramref name="State"/>, none for a skip); the detail is the note under it. Since later on 2026-12-03 (the
+/// user's ask) the file a write probe tried goes under its folder before the detail (<paramref name="Tried"/>: <c>tried .neon-doctor-…</c>).
 /// </summary>
-public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail, string? Path = null, string? Access = null, string? State = null, string? Copy = null);
+public sealed record ShellProbeLine(ShellMark Mark, string Label, string Detail, string? Path = null, string? Access = null, string? State = null, string? Copy = null,
+    string? Tried = null);
 
 /// <summary>
 /// <see cref="ShellDoctor.ProbeAsync"/>'s result (2026-12-03, plan reactive-taco item #7): the inside write apart from the lines, since it folds
 /// into the folder row (true the file landed, false it didn't, null it couldn't run, <paramref name="InsideNotRun"/> saying why), then the rest.
+/// Since later on 2026-12-03 (the user's asks) the file both writes tried (<paramref name="InsideFile"/>) and the outside write's row in a slot of
+/// its own (<paramref name="Outside"/>, drawn right under the inside row), so <paramref name="Lines"/> holds the network probes alone.
 /// </summary>
-public sealed record ShellDoctorProbes(bool? InsideWrote, string? InsideNotRun, IReadOnlyList<ShellProbeLine> Lines);
+public sealed record ShellDoctorProbes(bool? InsideWrote, string? InsideNotRun, IReadOnlyList<ShellProbeLine> Lines, string? InsideFile = null,
+    ShellProbeLine? Outside = null);
+
+/// <summary>
+/// The inside write's outcome (2026-12-03, the user's asks): the file tried, whether it landed (true), didn't (false) or couldn't run (null, with
+/// <paramref name="NotRun"/> saying why). <see cref="ShellDoctor.WriteInsideAsync"/>'s, in the container or, with isolation off, as you.
+/// </summary>
+public sealed record ShellInsideWrite(string File, bool? Wrote, string? NotRun);
 
 /// <summary>
 /// The doctor's shared columns (2026-12-03, plan reactive-taco item #1: one access column down the whole report): the markup's path cells per
@@ -52,6 +63,8 @@ public sealed record ShellNetTarget(string Label, string? Host, int Port, string
 /// What <c>/shell doctor</c> found (2026-12-01, the user's picks): the heading's parts, the isolation status (Windows; null on a Mac, which shows
 /// Seatbelt's line) and its size, the working folder's reason (<see cref="ShellContainment.FolderReason"/>' word) or why isolation can't be had
 /// here, the tools, and the probes or why they were skipped. Gathered by the screen and headless; <see cref="ShellDoctor.Build"/> is pure over it.
+/// Since 2026-12-03 (the user's asks) the file the inside write tried (<paramref name="InsideFile"/>) and the outside write's row
+/// (<paramref name="Outside"/>, null when it didn't run: isolation off, the probes skipped).
 /// </summary>
 public sealed record ShellDoctorFacts(
     string Shell,
@@ -67,7 +80,9 @@ public sealed record ShellDoctorFacts(
     IReadOnlyList<ShellProbeLine>? Probes,
     string? ProbesSkipped,
     bool? InsideWrote = null,
-    string? InsideNotRun = null);
+    string? InsideNotRun = null,
+    string? InsideFile = null,
+    ShellProbeLine? Outside = null);
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
@@ -94,7 +109,8 @@ public static class ShellDoctor
     /// <summary>
     /// <paramref name="executable"/>'s verdict for an isolated start under <paramref name="want"/>: the Store's pwsh judged as the 5.1 it runs as;
     /// a refusal turned into its short note (the read folder to add, the administrator's icacls line, a Store install, MSYS2); else ✓, noting a
-    /// read folder or the working folder it runs from. Pure over the seams.
+    /// read folder or the working folder it runs from, and since 2026-12-03 (the user's ask: every allowed tool says how) Program Files or a
+    /// system folder. Pure over the seams.
     /// </summary>
     public static ShellProgramVerdict JudgeProgram(string executable, ShellIsolationWant want, IReadOnlyList<string> systemFolders, IReadOnlyList<string> programFiles,
         Func<string, bool> exists, Func<string, ShellFolderAccess>? access, string windowsPowerShell)
@@ -133,6 +149,8 @@ public static class ShellDoctor
             static bool Under(string allowed, string path) => allowed.Length > 0 && Files.WorkingDirectory.IsInside(ShellContainment.Trim(Path.GetFullPath(allowed)), path);
             note = want.ReadFolders.Any(read => Under(read, full)) ? ShellText.DoctorViaReadFolder
                 : Under(want.WorkingFolder, full) ? ShellText.DoctorViaWorkingFolder
+                : programFiles.Any(folder => Under(folder, full)) ? ShellText.DoctorInProgramFiles   // before the system folders, which hold it too
+                : systemFolders.Any(folder => Under(folder, full)) ? ShellText.DoctorInSystemFolder
                 : "";
         }
 
@@ -140,8 +158,9 @@ public static class ShellDoctor
     }
 
     /// <summary>
-    /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the grants with their access and
-    /// state, the purge hint while isolation is off and a container is left, and the other live copies holding it (2026-12-02, the user's call:
+    /// The status block (2026-12-01, the user's pick: facts, no marks): the container and its size, its folder, the purge line while isolation is
+    /// off and a container is left (under the folder since 2026-12-03, <see cref="ShellText.PurgeLine"/>), the grants with their access and
+    /// state, and the other live copies holding it (2026-12-02, the user's call:
     /// this copy went, it said nothing; another copy's line explains a grant that isn't yours and a refused purge); one line when there is no
     /// container yet. On a
     /// Mac (<paramref name="status"/> null) Seatbelt's one line. Shared with the <i>Shell isolation</i> page's footer. Pure.
@@ -201,6 +220,13 @@ public static class ShellDoctor
             });
         }
 
+        // The purge line right under the container's rows while isolation is off (2026-12-03, the user's ask and the mockups they approved: the
+        // dim hint after the grants until then); a button in the screen's doctor.
+        if (!isolationOn)
+        {
+            lines.Add(ShellText.PurgeLine(cells, copyGlyphs));
+        }
+
         // A blank before the grants (2026-12-02, the user's ask): the container's two rows apart from what it may reach. The isolation page's
         // footer drops it (ShellIsolationView.Lines), headless drops every blank.
         lines.Add(ShellReportLine.Blank);
@@ -223,11 +249,6 @@ public static class ShellDoctor
                     Copy = grant.Folder,
                 });
             }
-        }
-
-        if (!isolationOn)
-        {
-            lines.Add(ShellText.DimFactLine(cells, ShellText.PurgeHint, copyGlyphs));
         }
 
         var others = status.Holders.Where(holder => !holder.Self).ToList();
@@ -257,34 +278,34 @@ public static class ShellDoctor
     /// refused; the outside write a path row of its own (item #3) and the network probes <c>connect</c> rows on their target (item #4). The state's
     /// color follows the row's mark, never the word: an outside <c>no</c> is the right answer, green. A skipped probe dims its target and has no
     /// column. The folder note's <c>+</c> (item #2) runs <see cref="ShellText.ReadFoldersLine"/> on a click, with the glyphs only.
+    /// <para>Later on 2026-12-03 (the user's asks): a tool row's access is <c>exec</c> when it was started and <c>read</c> when it was only judged
+    /// (<see cref="ToolAccess"/>); each started tool has its <c>ran …</c>/<c>tried …</c> line, and every allowed one says how it's allowed. The
+    /// folder row is <c>inside</c> and shows the file it wrote; the outside write's row, <c>outside</c>, sits right under it on your user folder
+    /// with the file it tried under it. With isolation off on Windows the inside write and the tools run as you, an <c>isolated:</c> note says
+    /// what isolation would do, and the outside write is skipped with the network probes.</para>
     /// </remarks>
     public static ShellReport Build(ShellDoctorFacts facts, bool copyGlyphs = false)
     {
         ArgumentNullException.ThrowIfNull(facts);
         // The checklist's label column first (2026-12-02, the user's ask): the status block's labels are padded to it, so every ⧉ and value in
         // the report starts in one column.
-        var labels = new[] { ShellText.CheckFolderLabel, ShellText.WriteLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.ProbesLabel }
+        var labels = new[] { ShellText.InsideLabel, ShellText.OutsideLabel, ShellText.LoopbackLabel, ShellText.InternetLabel, ShellText.LanLabel, ShellText.ProbesLabel }
             .Concat(facts.Tools.Select(tool => tool.Label));
         int labelCells = labels.Max(TextCells.Width);
         int pathColumn = TextCells.Width(ShellText.ReportMargin) + 2 + labelCells + 2;
         var rows = new List<DoctorRow>();
+        ShellReportLine Note(string text, bool warning, string? action = null) => ShellText.DoctorNoteLine(pathColumn, text, warning, copyGlyphs, action);
 
-        // The folder (2026-12-03, items #6/#7): ✓ write ok when it can be isolated and the inside write landed, no note; ✗ write no with the reason.
-        string? folderTrouble = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why)
-            : facts.FolderReason ?? (facts.InsideWrote == false ? ShellText.ProbeWriteInsideFailed : null);
-        var folderUnder = new List<ShellReportLine>();
-        if (folderTrouble is not null)
-        {
-            folderUnder.Add(ShellText.DoctorNoteLine(pathColumn, folderTrouble, warning: true, copyGlyphs));
-        }
-        else if (facts.InsideNotRun is { } notRun)
-        {
-            folderUnder.Add(ShellText.DoctorNoteLine(pathColumn, ShellText.ProbeNotRun(notRun), warning: false, copyGlyphs));
-        }
+        // With isolation off on Windows (2026-12-03, the user's picks) the inside write and the tools ran as you: their marks and states say what
+        // happened now, and an "isolated:" note says what isolation would do. A Mac runs everything in Seatbelt whether isolation is on or off.
+        bool unisolated = facts.Windows && !facts.IsolationOn;
+        rows.Add(InsideRow(facts, unisolated, Note));
 
-        var folderMark = folderTrouble is null ? ShellMark.Good : ShellMark.Bad;
-        rows.Add(new DoctorRow(folderMark, ShellText.CheckFolderLabel, facts.WorkingFolder, facts.WorkingFolder, ShellText.GrantWrite,
-            folderMark == ShellMark.Good ? ShellText.GrantOk : ShellText.StateNo, folderUnder));
+        // The outside write right under it (2026-12-03, the user's ask: the two writes read as a pair, ahead of the tools).
+        if (facts.Outside is { } outside)
+        {
+            rows.Add(ProbeRow(outside, labelCells, copyGlyphs, Note));
+        }
 
         foreach (var tool in facts.Tools)
         {
@@ -294,18 +315,42 @@ public static class ShellDoctor
                 continue;
             }
 
-            var (mark, access, state) = ToolAccess(tool, facts.WorkingFolder);
+            var (mark, access, state) = ToolAccess(tool);
             var under = new List<ShellReportLine>();
             var verdict = tool.Verdict;
-            if (verdict is { Note.Length: > 0 })
+            string? action = verdict?.AddFolder is { } add ? ShellText.ReadFoldersLine(add) : null;
+            if (!unisolated && verdict is { Note.Length: > 0 })
             {
-                string? action = verdict.AddFolder is { } add ? ShellText.ReadFoldersLine(add) : null;
-                under.Add(ShellText.DoctorNoteLine(pathColumn, verdict.Note, warning: verdict.Mark == ShellMark.Bad, copyGlyphs, action));
+                under.Add(Note(verdict.Note, warning: verdict.Mark == ShellMark.Bad, action));
+            }
+
+            // What it ran (2026-12-03, the user's ask): the program named only when it isn't the row's (the Store's pwsh runs as powershell.exe).
+            if (tool.Ran is { } ran)
+            {
+                string? program = !unisolated && verdict?.Judged is { } judged
+                    && !string.Equals(Path.GetFullPath(judged), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) ? verdict.RunsAs : null;
+                under.Add(ShellText.DoctorRanLine(pathColumn, ShellText.DoctorRan(program, ToolProbeArguments(tool.Label, facts.Windows), ran), copyGlyphs));
             }
 
             if (tool.Ran == false && tool.RunNote is { } runNote)
             {
-                under.Add(ShellText.DoctorNoteLine(pathColumn, runNote, warning: true, copyGlyphs));
+                under.Add(Note(runNote, warning: true));
+            }
+
+            if (unisolated && verdict is not null)
+            {
+                if (verdict.Mark == ShellMark.Good)
+                {
+                    under.Add(Note(ShellText.DoctorIsolatedWouldRun(verdict.Note), warning: false));
+                }
+                else
+                {
+                    under.Add(Note(ShellText.DoctorIsolatedWouldNotRun, warning: true));
+                    if (verdict.Note.Length > 0)
+                    {
+                        under.Add(Note(verdict.Note, warning: true, action));
+                    }
+                }
             }
 
             if (verdict?.Under is { } command)
@@ -321,15 +366,7 @@ public static class ShellDoctor
         {
             foreach (var probe in probes)
             {
-                if (probe.Path is not { } target)
-                {
-                    rows.Add(DoctorRow.Whole(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip, copyGlyphs)));
-                    continue;
-                }
-
-                bool skip = probe.Mark == ShellMark.Skip;
-                rows.Add(new DoctorRow(probe.Mark, probe.Label, target, skip ? null : probe.Copy ?? target, skip ? null : probe.Access, skip ? null : probe.State,
-                    [ShellText.DoctorNoteLine(pathColumn, probe.Detail, warning: probe.Mark == ShellMark.Bad, copyGlyphs)]));
+                rows.Add(ProbeRow(probe, labelCells, copyGlyphs, Note));
             }
         }
         else if (facts.ProbesSkipped is { } skipped)
@@ -341,7 +378,7 @@ public static class ShellDoctor
         var status = facts.Windows ? facts.Status ?? ShellIsolationStatus.None : null;
         var paths = rows.Where(row => row.Line is null).ToList();
         var values = StatusValues(status).Concat(paths.Select(row => row.Path)).ToList();
-        int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead }.Concat(paths.Select(row => row.Access ?? "")).Max(TextCells.Width);
+        int accessCells = new[] { ShellText.GrantWrite, ShellText.GrantRead, ShellText.ExecAccess }.Concat(paths.Select(row => row.Access ?? "")).Max(TextCells.Width);
         int right = Math.Max(StatusRightCells(status, facts.Size, accessCells),
             paths.Where(row => row.Access is not null).Select(row => accessCells + 2 + TextCells.Width(row.State ?? "")).DefaultIfEmpty(0).Max());
         int longest = values.Max(TextCells.Width);
@@ -401,30 +438,108 @@ public static class ShellDoctor
     }
 
     /// <summary>
-    /// A tool row's mark and column (2026-12-03, plan reactive-taco item #1, the user's picks): <c>write</c> for a program under the working folder,
-    /// else <c>read</c>; a refused one <c>no</c> (✗), one started <c>ran</c> (✓) or <c>failed</c> (✗), one judged and not started <c>ok</c>; a Mac's
-    /// not started (nothing judged) no column; not found none. The words stay apart on purpose: <c>ran</c> started, <c>ok</c> judged. Pure.
+    /// The inside row (2026-12-03, the user's asks; "folder" until then): the working folder, <c>write ok</c> or <c>write no</c>, the file the
+    /// write tried under it (<c>wrote …</c>/<c>tried …</c>). With isolation on (or a Mac) ✗ with the reason when the folder can't be isolated
+    /// or the write failed. With isolation off on Windows (<paramref name="unisolated"/>) the mark follows the write made as you, then
+    /// <c>isolated: would write</c>, or <c>isolated: wouldn't write</c> and the reason; not written (the policy off, no cmd), the reason judges it.
     /// </summary>
-    public static (ShellMark Mark, string? Access, string? State) ToolAccess(ShellDoctorTool tool, string workingFolder)
+    private static DoctorRow InsideRow(ShellDoctorFacts facts, bool unisolated, Func<string, bool, string?, ShellReportLine> note)
+    {
+        string? refusal = facts.Unavailable is { } why ? ShellText.CheckIsolationUnavailable(why) : facts.FolderReason;
+        var under = new List<ShellReportLine>();
+        if (facts.InsideFile is { } file && facts.InsideWrote is { } wrote)
+        {
+            under.Add(note(ShellText.DoctorWrote(file, wrote), false, null));
+        }
+
+        ShellMark mark;
+        if (unisolated)
+        {
+            mark = facts.InsideWrote is { } now ? (now ? ShellMark.Good : ShellMark.Bad) : refusal is null ? ShellMark.Good : ShellMark.Bad;
+            if (facts.InsideWrote == false)
+            {
+                under.Add(note(ShellText.ProbeWriteInsideFailed, true, null));
+            }
+            else if (facts.InsideNotRun is { } notRun)
+            {
+                under.Add(note(ShellText.ProbeNotRun(notRun), false, null));
+            }
+
+            if (refusal is null)
+            {
+                under.Add(note(ShellText.DoctorIsolatedWouldWrite, false, null));
+            }
+            else
+            {
+                under.Add(note(ShellText.DoctorIsolatedWouldNotWrite, true, null));
+                under.Add(note(refusal, true, null));
+            }
+        }
+        else
+        {
+            string? trouble = refusal ?? (facts.InsideWrote == false ? ShellText.ProbeWriteInsideFailed : null);
+            mark = trouble is null ? ShellMark.Good : ShellMark.Bad;
+            if (trouble is not null)
+            {
+                under.Add(note(trouble, true, null));
+            }
+            else if (facts.InsideNotRun is { } notRun)
+            {
+                under.Add(note(ShellText.ProbeNotRun(notRun), false, null));
+            }
+        }
+
+        return new DoctorRow(mark, ShellText.InsideLabel, facts.WorkingFolder, facts.WorkingFolder, ShellText.GrantWrite,
+            mark == ShellMark.Good ? ShellText.GrantOk : ShellText.StateNo, under);
+    }
+
+    /// <summary>
+    /// A probe's row (the outside write, loopback, internet, lan): a path row on its target with the file it tried (<see cref="ShellProbeLine.Tried"/>,
+    /// 2026-12-03) and its detail under it; a skipped one dims its target and has no column; one with no target a whole line.
+    /// </summary>
+    private static DoctorRow ProbeRow(ShellProbeLine probe, int labelCells, bool copyGlyphs, Func<string, bool, string?, ShellReportLine> note)
+    {
+        if (probe.Path is not { } target)
+        {
+            return DoctorRow.Whole(ShellText.CheckLine(probe.Mark, probe.Label, labelCells, probe.Detail, dimDetail: probe.Mark == ShellMark.Skip, copyGlyphs));
+        }
+
+        bool skip = probe.Mark == ShellMark.Skip;
+        var under = new List<ShellReportLine>();
+        if (probe.Tried is { } tried)
+        {
+            under.Add(note(tried, false, null));
+        }
+
+        under.Add(note(probe.Detail, probe.Mark == ShellMark.Bad, null));
+        return new DoctorRow(probe.Mark, probe.Label, target, skip ? null : probe.Copy ?? target, skip ? null : probe.Access, skip ? null : probe.State, under);
+    }
+
+    /// <summary>
+    /// A tool row's mark and column (2026-12-03, plan reactive-taco item #1, the user's picks): one started <c>exec ran</c> (✓) or <c>exec failed</c>
+    /// (✗); one only judged, not started, <c>read ok</c>, or <c>read no</c> (✗) when refused: what the rules checked, whether the container may
+    /// read it. A Mac's not started (nothing judged) no column; not found none. Since later on 2026-12-03 (the user's ask: a row that runs
+    /// something says <c>exec</c>) the word follows the start; until then <c>write</c> or <c>read</c> by where the program was. With isolation off a
+    /// refused tool is started as you, so the start decides first. Pure.
+    /// </summary>
+    public static (ShellMark Mark, string? Access, string? State) ToolAccess(ShellDoctorTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        ArgumentNullException.ThrowIfNull(workingFolder);
-        if (tool.Path is not { } path)
+        if (tool.Path is null)
         {
             return (ShellMark.Skip, null, null);
         }
 
-        string access = Files.WorkingDirectory.IsInside(ShellContainment.Trim(Path.GetFullPath(workingFolder)), Path.GetFullPath(path)) ? ShellText.GrantWrite : ShellText.GrantRead;
-        if (tool.Verdict is { Mark: not ShellMark.Good } refused)
-        {
-            return (refused.Mark, access, ShellText.StateNo);
-        }
-
         return tool.Ran switch
         {
-            true => (ShellMark.Good, access, ShellText.StateRan),
-            false => (ShellMark.Bad, access, ShellText.StateFailed),
-            null => tool.Verdict is null ? (ShellMark.Good, null, null) : (ShellMark.Good, access, ShellText.GrantOk),
+            true => (ShellMark.Good, ShellText.ExecAccess, ShellText.StateRan),
+            false => (ShellMark.Bad, ShellText.ExecAccess, ShellText.StateFailed),
+            null => tool.Verdict switch
+            {
+                null => (ShellMark.Good, null, null),
+                { Mark: ShellMark.Good } => (ShellMark.Good, ShellText.GrantRead, ShellText.GrantOk),
+                var refused => (refused.Mark, ShellText.GrantRead, ShellText.StateNo),
+            },
         };
     }
 
@@ -458,28 +573,22 @@ public static class ShellDoctor
     /// a target known to answer tells "blocked" from "no one there".
     /// <para>Since 2026-12-03 (plan reactive-taco items #3/#4/#7) the inside write comes back apart (the folder row holds it), the outside write
     /// is a row on your user folder, and loopback, internet and lan are rows on their <c>host:port</c>, each with its access column.</para>
+    /// <para>Later on 2026-12-03 (the user's asks) both writes use one file name, which comes back with the inside write
+    /// (<see cref="ShellDoctorProbes.InsideFile"/>); the outside row (<see cref="OutsideWriteLine"/>) shows the file tried under the folder and
+    /// comes back in its own slot (<see cref="ShellDoctorProbes.Outside"/>), drawn under the inside row.</para>
     /// </remarks>
     public static async Task<ShellDoctorProbes> ProbeAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string workingFolder, string userFolder,
         bool windows, Func<string, bool> exists, CancellationToken cancellationToken, IReadOnlyList<ShellNetTarget>? network = null)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(launch);
-        var lines = new List<ShellProbeLine>(5);
-        string name = ".neon-doctor-" + Guid.NewGuid().ToString("N");
+        var lines = new List<ShellProbeLine>(3);
+        string name = ProbeFileName();
+        var inside = await WriteInsideAsync(runner, launch, workingFolder, name, windows, cancellationToken).ConfigureAwait(false);
 
-        string inside = Path.Combine(workingFolder, name);
-        string? failed = await RunAsync(runner, launch(WriteLine(name, windows)), cancellationToken).ConfigureAwait(false);
-        bool landed = TryDelete(inside);
-        bool? insideWrote = failed is not null && !landed ? null : landed;
-        string? insideNotRun = insideWrote is null ? failed : null;
-
-        string outside = Path.Combine(userFolder, name);
-        failed = await RunAsync(runner, launch(WriteLine(outside, windows)), cancellationToken).ConfigureAwait(false);
-        landed = TryDelete(outside);
-        lines.Add(failed is not null && !landed
-            ? new ShellProbeLine(ShellMark.Skip, ShellText.WriteLabel, ShellText.ProbeNotRun(failed), userFolder)
-            : landed ? new ShellProbeLine(ShellMark.Bad, ShellText.WriteLabel, ShellText.ProbeWriteOutsideLanded, userFolder, ShellText.GrantWrite, ShellText.GrantOk)
-            : new ShellProbeLine(ShellMark.Good, ShellText.WriteLabel, ShellText.ProbeWriteOutside, userFolder, ShellText.GrantWrite, ShellText.StateNo));
+        string outsideFile = Path.Combine(userFolder, name);
+        string? failed = await RunAsync(runner, launch(WriteLine(outsideFile, windows)), cancellationToken).ConfigureAwait(false);
+        var outside = OutsideWriteLine(name, userFolder, failed, TryDelete(outsideFile));
 
         string client = windows ? Path.Combine(Environment.SystemDirectory, "curl.exe") : "/usr/bin/nc";
         if (!exists(client))
@@ -504,8 +613,39 @@ public static class ShellDoctor
             lines.Add(JudgeNetwork(target, ranFailed is null ? ParseNetProbe(output) : null, ranFailed));
         }
 
-        return new ShellDoctorProbes(insideWrote, insideNotRun, lines);
+        return new ShellDoctorProbes(inside.Wrote, inside.NotRun, lines, inside.File, outside);
     }
+
+    /// <summary>The probe file's name, the same for the inside and the outside write: <c>.neon-doctor-&lt;guid&gt;</c>.</summary>
+    internal static string ProbeFileName() => ".neon-doctor-" + Guid.NewGuid().ToString("N");
+
+    /// <summary>
+    /// The inside write (2026-12-03, factored out of <see cref="ProbeAsync"/> for the user's ask that it also run as you while isolation is off):
+    /// <paramref name="name"/> written in <paramref name="workingFolder"/> through <paramref name="launch"/> (contained or not, the caller's), then
+    /// deleted. Wrote true when it was there, false when it ran and wasn't, null with why when it couldn't run.
+    /// </summary>
+    internal static async Task<ShellInsideWrite> WriteInsideAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string workingFolder, string name, bool windows,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(launch);
+        string? failed = await RunAsync(runner, launch(WriteLine(name, windows)), cancellationToken).ConfigureAwait(false);
+        bool landed = TryDelete(Path.Combine(workingFolder, name));
+        bool? wrote = failed is not null && !landed ? null : landed;
+        return new ShellInsideWrite(name, wrote, wrote is null ? failed : null);
+    }
+
+    /// <summary>
+    /// The outside write's row (2026-12-03, the user's asks: labeled outside, the file tried under the folder): ✓ <c>write no</c>, refused; ✗
+    /// <c>write ok</c>, landed (deleted again); a dim row with why when it couldn't run. Its value is <paramref name="folder"/>, which it copies. Pure.
+    /// </summary>
+    internal static ShellProbeLine OutsideWriteLine(string name, string folder, string? failed, bool landed) =>
+        failed is not null && !landed
+            ? new ShellProbeLine(ShellMark.Skip, ShellText.OutsideLabel, ShellText.ProbeNotRun(failed), folder)
+            : landed ? new ShellProbeLine(ShellMark.Bad, ShellText.OutsideLabel, ShellText.ProbeWriteOutsideLanded, folder, ShellText.GrantWrite, ShellText.GrantOk,
+                Tried: ShellText.DoctorWrote(name, true))
+            : new ShellProbeLine(ShellMark.Good, ShellText.OutsideLabel, ShellText.ProbeWriteOutside, folder, ShellText.GrantWrite, ShellText.StateNo,
+                Tried: ShellText.DoctorWrote(name, false));
 
     /// <summary>The loopback probe: a listener the doctor opens, the client connecting from the container; ✓ when it accepted nothing.</summary>
     private static async Task<ShellProbeLine> LoopbackAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, string client, bool windows, CancellationToken cancellationToken)
@@ -700,18 +840,16 @@ public static class ShellDoctor
     // ── The tools started in the container (2026-12-03, plan reactive-taco item #1) ────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The shell line that starts the tool <paramref name="label"/> at <paramref name="path"/> harmlessly: a shell that exits at once, <c>dotnet
-    /// --list-runtimes</c> (its <c>--version</c> fails on a runtime-only install), node resolving its own program as a module (later on 2026-12-03,
-    /// the user's hand run: <c>node --version</c> ran while every isolated script failed in the module loader, which this goes through), else
-    /// <c>--version</c>. The path quoted as
-    /// <see cref="NetProbeLine"/> and <see cref="WriteLine"/> quote theirs, so nothing the police's watch forbids rides along (the e2159a5a lesson).
-    /// Pure.
+    /// The arguments that start the tool <paramref name="label"/> harmlessly (split out of <see cref="ToolProbeLine"/> on 2026-12-03, so the
+    /// doctor's <c>ran …</c> line shows exactly what ran): a shell that exits at once, <c>dotnet --list-runtimes</c> (its <c>--version</c> fails
+    /// on a runtime-only install), node resolving its own program as a module (later on 2026-12-03, the user's hand run: <c>node --version</c> ran
+    /// while every isolated script failed in the module loader, which this goes through), else <c>--version</c>. Quoted for cmd on Windows and a
+    /// POSIX shell elsewhere. Pure.
     /// </summary>
-    public static string ToolProbeLine(string label, string path, bool windows)
+    public static string ToolProbeArguments(string label, bool windows)
     {
         ArgumentNullException.ThrowIfNull(label);
-        ArgumentNullException.ThrowIfNull(path);
-        string arguments = label switch
+        return label switch
         {
             "powershell" => "-NoProfile -NonInteractive -Command exit",
             "cmd" => "/d /c exit 0",
@@ -720,7 +858,18 @@ public static class ShellDoctor
             "node" => windows ? "-e \"require.resolve(process.execPath)\"" : "-e 'require.resolve(process.execPath)'",
             _ => "--version",
         };
-        return (windows ? "\"" + path + "\"" : "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'") + " " + arguments;
+    }
+
+    /// <summary>
+    /// The shell line that starts the tool <paramref name="label"/> at <paramref name="path"/> harmlessly: the path, then
+    /// <see cref="ToolProbeArguments"/>. The path quoted as <see cref="NetProbeLine"/> and <see cref="WriteLine"/> quote theirs, so nothing the
+    /// police's watch forbids rides along (the e2159a5a lesson). Pure.
+    /// </summary>
+    public static string ToolProbeLine(string label, string path, bool windows)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(path);
+        return (windows ? "\"" + path + "\"" : "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'") + " " + ToolProbeArguments(label, windows);
     }
 
     /// <summary>
@@ -729,21 +878,24 @@ public static class ShellDoctor
     /// one judged (<see cref="ShellProgramVerdict.Judged"/>: 5.1 for the Store's pwsh). A tool refused, or not found, is never started. Each comes
     /// back with <see cref="ShellDoctorTool.Ran"/>: true it exited 0; false with the first line of its error, "no answer in 5 s", or why it
     /// couldn't start.
+    /// <para>With <paramref name="isolated"/> false (2026-12-03, the user's pick while isolation is off: prove the tool runs now) every tool found
+    /// is started as you, a refused one too, at its own path: unisolated, the Store's pwsh runs itself.</para>
     /// </summary>
     public static async Task<IReadOnlyList<ShellDoctorTool>> ProbeToolsAsync(ShellRunner runner, Func<string, ProcessLaunch> launch, IReadOnlyList<ShellDoctorTool> tools,
-        bool windows, TimeSpan timeout, CancellationToken cancellationToken)
+        bool windows, TimeSpan timeout, CancellationToken cancellationToken, bool isolated = true)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(tools);
         return await Task.WhenAll(tools.Select(async tool =>
         {
-            if (tool.Path is not { } path || tool.Verdict is { Mark: not ShellMark.Good })
+            if (tool.Path is not { } path || (isolated && tool.Verdict is { Mark: not ShellMark.Good }))
             {
                 return tool;
             }
 
-            var run = await RunToolAsync(runner, launch(ToolProbeLine(tool.Label, tool.Verdict?.Judged ?? path, windows)), timeout, cancellationToken).ConfigureAwait(false);
+            string program = isolated ? tool.Verdict?.Judged ?? path : path;
+            var run = await RunToolAsync(runner, launch(ToolProbeLine(tool.Label, program, windows)), timeout, cancellationToken).ConfigureAwait(false);
             return run.Failed is { } failed ? tool with { Ran = false, RunNote = ShellText.ProbeNotRun(failed) }
                 : !run.Ended ? tool with { Ran = false, RunNote = ShellText.DoctorToolNoAnswer }
                 : run.ExitCode == 0 ? tool with { Ran = true }

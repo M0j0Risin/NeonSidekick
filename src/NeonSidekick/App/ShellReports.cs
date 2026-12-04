@@ -79,6 +79,11 @@ internal static class ShellReports
     /// (Windows) or always (a Mac: Seatbelt wraps one launch and leaves nothing behind). Since 2026-12-03 (plan reactive-taco item #1) each ✓ tool
     /// found is started in the container after the probes, and the status is read again after them: the probes' prepare is what grants a read
     /// folder just added (gap review pass 12), so the Granted block shows what the tools ran with.
+    /// Since later on 2026-12-03 (the user's picks) with isolation off on Windows the inside write and each tool found are made and started as
+    /// you, through cmd with no container, and the report says what isolation would do; the outside write and the network probes are skipped.
+    /// Under Shell policy <c>ask</c> those starts aren't asked about, one by one, on purpose: you typed <c>/shell doctor</c>, and its lines are
+    /// the app's fixed harmless checks, as its contained probes are (they go straight to the runner, past the policy, the police still watching).
+    /// With the policy off, or no isolation on this system, nothing is started.
     /// </summary>
     public static async Task<ShellReport> DoctorAsync(ShellReportInputs inputs, IShellSpinner spinner, CancellationToken cancellationToken)
     {
@@ -125,6 +130,7 @@ internal static class ShellReports
         ShellDoctorProbes? probes = null;
         string? skipped = null;
         IReadOnlyList<ShellDoctorTool> checkedTools = tools;
+        ShellInsideWrite? unisolatedInside = null;
         if (!host.Backends.HasFlag(ShellBackends.Isolation))
         {
             skipped = ShellText.DoctorProbesNoBackend;
@@ -135,7 +141,20 @@ internal static class ShellReports
         }
         else if (host.Windows && !effective.ShellIsolation)
         {
+            // Isolation off (2026-12-03, the user's picks): the inside write and the tools run as you, through cmd with no container, and the
+            // rows say what isolation would do; the outside write and the network probes need the container, so they're skipped.
             skipped = ShellText.DoctorProbesSkipped;
+            if (interpreters.Locate(ShellKind.Cmd) is { } cmd && Directory.Exists(root))
+            {
+                ProcessLaunch Unisolated(string line) => ShellCommandLine.For(ShellKind.Cmd, line, cmd, root);
+                (unisolatedInside, checkedTools) = await spinner.RunAsync(ShellText.CheckingUnisolatedLabel, async () =>
+                {
+                    var wrote = await ShellDoctor.WriteInsideAsync(inputs.Runner, Unisolated, root, ShellDoctor.ProbeFileName(), windows: true, cancellationToken).ConfigureAwait(false);
+                    var started = await ShellDoctor.ProbeToolsAsync(inputs.Runner, Unisolated, tools, windows: true, ShellDoctor.ToolProbeTimeout, cancellationToken, isolated: false)
+                        .ConfigureAwait(false);
+                    return (wrote, started);
+                }).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -148,7 +167,9 @@ internal static class ShellReports
         }
 
         return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
-            status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped, probes?.InsideWrote, probes?.InsideNotRun), inputs.CopyGlyphs);
+            status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped,
+            probes?.InsideWrote ?? unisolatedInside?.Wrote, probes?.InsideNotRun ?? unisolatedInside?.NotRun, probes?.InsideFile ?? unisolatedInside?.File, probes?.Outside),
+            inputs.CopyGlyphs);
     }
 
     /// <summary>

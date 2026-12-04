@@ -61,4 +61,51 @@ public sealed class ShellDoctorToolProbeTests : IDisposable
         Assert.DoesNotContain(_lines, line => line.Contains("refused", StringComparison.Ordinal) || line.Contains("store", StringComparison.Ordinal));
         Assert.Contains(_lines, line => line.StartsWith(OperatingSystem.IsWindows() ? "\"" + Exe("answers") + "\" -NoProfile" : "'" + Exe("answers") + "' -NoProfile", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    /// Isolation off (2026-12-03, the user's pick: prove each tool runs now): every tool found is started as you, a refused one too, the Store's
+    /// pwsh at its own path rather than the 5.1 judged; a missing one still never.
+    /// </summary>
+    [Fact]
+    public async Task Unisolated_EveryFoundTool_IsStarted_AtItsOwnPath()
+    {
+        var runner = new ShellRunner(TimeProvider.System);
+        var list = Tools().Where(tool => tool.Label != "node").ToList();   // no hang: nothing here waits on the timeout
+
+        var tools = await ShellDoctor.ProbeToolsAsync(runner, Launch, list, OperatingSystem.IsWindows(), TimeSpan.FromSeconds(3), CancellationToken.None, isolated: false);
+
+        Assert.True(tools.Single(tool => tool.Label == "npm").Ran);       // refused isolated, started as you
+        Assert.Null(tools.Single(tool => tool.Label == "dotnet").Ran);    // not found
+        Assert.True(tools.Single(tool => tool.Label == "powershell").Ran);
+        Assert.Equal(4, _lines.Count);
+        Assert.Contains(_lines, line => line.Contains("refused", StringComparison.Ordinal));
+        Assert.Contains(_lines, line => line.Contains("store", StringComparison.Ordinal) && line.Contains("-NoProfile", StringComparison.Ordinal));
+        Assert.DoesNotContain(_lines, line => line.Contains("answers", StringComparison.Ordinal) && line.Contains("-NoProfile", StringComparison.Ordinal));
+    }
+
+    /// <summary>A launch of the doctor's own write line, as you: cmd on Windows, sh elsewhere, in <paramref name="folder"/>.</summary>
+    private static ProcessLaunch WriteLaunch(string line, string folder) => OperatingSystem.IsWindows()
+        ? ShellCommandLine.For(ShellKind.Cmd, line, Path.Combine(Environment.SystemDirectory, "cmd.exe"), folder)
+        : new ProcessLaunch("/bin/sh", ["-c", line], null, folder, line, "sh");
+
+    /// <summary>
+    /// The inside write factored out (2026-12-03, so it also runs as you with isolation off): the file lands, is deleted again, and comes back
+    /// named; a folder that isn't there never reads as written, and never throws.
+    /// </summary>
+    [Fact]
+    public async Task WriteInside_WritesTheProbeFile_AndDeletesIt()
+    {
+        var runner = new ShellRunner(TimeProvider.System);
+        string name = ShellDoctor.ProbeFileName();
+
+        var wrote = await ShellDoctor.WriteInsideAsync(runner, line => WriteLaunch(line, _dir), _dir, name, OperatingSystem.IsWindows(), CancellationToken.None);
+
+        Assert.Equal(new ShellInsideWrite(name, true, null), wrote);
+        Assert.StartsWith(".neon-doctor-", wrote.File, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_dir, name)));
+
+        string missing = Path.Combine(_dir, "gone");
+        var none = await ShellDoctor.WriteInsideAsync(runner, line => WriteLaunch(line, missing), missing, name, OperatingSystem.IsWindows(), CancellationToken.None);
+        Assert.NotEqual(true, none.Wrote);
+    }
 }

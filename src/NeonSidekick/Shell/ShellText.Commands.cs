@@ -259,8 +259,15 @@ public static partial class ShellText
     /// <summary>The Mac's one status line. Pinned.</summary>
     public const string SeatbeltStatus = "the app's home, credential folders and Docker denied";
 
-    /// <summary>The dim hint under a leftover container while isolation is off. Pinned.</summary>
-    public const string PurgeHint = "/shell isolation purge removes the container and its caches";
+    /// <summary>
+    /// The purge line under a leftover container while isolation is off (2026-12-03, the user's ask; until then a dim hint, "/shell isolation purge
+    /// removes the container and its caches"): <c>🗑️ purge the container (/shell isolation purge)</c>, a button in the screen's doctor
+    /// (<see cref="PurgeLine"/>). The glyph also leads the <i>Shell isolation</i> page's <c>🗑️ purge</c> button, one space after it. Pinned.
+    /// </summary>
+    public const string PurgeGlyph = "🗑️";
+    public const string PurgeLabel = "purge the container";
+    public const string PurgeCommand = "/shell isolation purge";
+    public const string PurgeLineText = PurgeGlyph + " " + PurgeLabel + " (" + PurgeCommand + ")";
 
     /// <summary>A holder that is another copy (the only kind listed since 2026-12-02; this copy's own line went). Pinned.</summary>
     public static string AnotherCopy(int pid) => string.Create(CultureInfo.InvariantCulture, $"another copy (pid {pid})");
@@ -326,14 +333,46 @@ public static partial class ShellText
     /// <summary>A tool inside the working folder. Pinned.</summary>
     public const string DoctorViaWorkingFolder = "in the working folder";
 
+    /// <summary>
+    /// A tool under a Program Files folder, or under Windows' own folders, that isolated commands may read (2026-12-03, the user's ask: every
+    /// allowed tool says how it's allowed). Pinned.
+    /// </summary>
+    public const string DoctorInProgramFiles = "in Program Files";
+    public const string DoctorInSystemFolder = "in a system folder";
+
     /// <summary>A Store <c>pwsh</c> an isolated command runs as Windows PowerShell 5.1. Pinned.</summary>
     public const string DoctorStoreFallback = "runs as Windows PowerShell 5.1 isolated";
+
+    /// <summary>
+    /// With isolation off on Windows (2026-12-03, the user's picks): the doctor writes and starts things as you, and each row's note says what
+    /// isolation would do: <c>isolated: would run, via a read folder</c>, <c>isolated: wouldn't run</c>, <c>isolated: would write</c>. Pinned.
+    /// </summary>
+    public static string DoctorIsolatedWouldRun(string note) =>
+        note == DoctorStoreFallback ? DoctorIsolatedAsPowerShell51 : note.Length == 0 ? "isolated: would run" : "isolated: would run, " + note;
+
+    public const string DoctorIsolatedAsPowerShell51 = "isolated: would run as Windows PowerShell 5.1";
+    public const string DoctorIsolatedWouldNotRun = "isolated: wouldn't run";
+    public const string DoctorIsolatedWouldWrite = "isolated: would write";
+    public const string DoctorIsolatedWouldNotWrite = "isolated: wouldn't write";
+
+    /// <summary>
+    /// The line under a started tool (2026-12-03, the user's ask): <c>ran -NoProfile …</c>, or <c>tried --version</c> when it failed; the program
+    /// (its file name alone) only when it isn't the row's (the Store's pwsh runs as <c>powershell.exe</c>). Pinned.
+    /// </summary>
+    public static string DoctorRan(string? program, string arguments, bool ran) =>
+        (ran ? "ran " : "tried ") + (program is { Length: > 0 } ? program + " " : "") + arguments;
+
+    /// <summary>The file a write probe wrote, or tried to (2026-12-03, the user's ask): <c>wrote .neon-doctor-…</c> / <c>tried .neon-doctor-…</c>. Pinned.</summary>
+    public static string DoctorWrote(string file, bool wrote) => (wrote ? "wrote " : "tried ") + file;
 
     /// <summary>The probes' skip while Shell policy is off (2026-12-01): no shell command runs, so nothing is granted for them. Pinned.</summary>
     public const string DoctorProbesPolicyOff = "skipped: Shell policy is off, so no shell command runs";
 
-    /// <summary>The probes' skip on Windows while isolation is off. Pinned.</summary>
-    public const string DoctorProbesSkipped = "skipped: they run in the container, and isolation is off";
+    /// <summary>
+    /// The probes' skip on Windows while isolation is off. Pinned. "skipped: they run in the container, and isolation is off" until 2026-12-03
+    /// (the user's call: the inside write and the tools now run as you, so the line names what it skips).
+    /// </summary>
+    public const string DoctorProbesSkipped = "skipped: outside and the network probes run in the container, and isolation is off";
 
     /// <summary>The probes' skip with no backend here. Pinned.</summary>
     public const string DoctorProbesNoBackend = "skipped: this system has no shell isolation";
@@ -363,21 +402,28 @@ public static partial class ShellText
     public const string CheckIsolationOff = "off: runs with your own permissions";
 
     public const string ProbesLabel = "probes";
-    public const string CheckFolderLabel = "folder";
-    public const string WriteLabel = "write";
+    /// <summary>
+    /// The working folder's row and the outside write's (2026-12-03, the user's asks: "folder" and "write" until then; the access column already
+    /// says <c>write</c>, and the two rows read as a pair, inside first).
+    /// </summary>
+    public const string InsideLabel = "inside";
+    public const string OutsideLabel = "outside";
     public const string LoopbackLabel = "loopback";
     public const string InternetLabel = "internet";
     public const string LanLabel = "lan";
 
     /// <summary>
-    /// The inside write's failure, the folder row's note (2026-12-03, plan reactive-taco item #7: the inside write folds into the folder row, so its
-    /// pass needs no words). Pinned.
+    /// The inside write's failure, the inside row's note (2026-12-03, plan reactive-taco item #7: the inside write folds into the folder row, so its
+    /// pass needs no words). Pinned. "writing inside failed" until later on 2026-12-03 (the row's label says inside now).
     /// </summary>
-    public const string ProbeWriteInsideFailed = "writing inside failed";
+    public const string ProbeWriteInsideFailed = "the write failed";
 
-    /// <summary>The outside write's pass and failure. Pinned.</summary>
-    public const string ProbeWriteOutside = "outside is refused";
-    public const string ProbeWriteOutsideLanded = "outside landed (deleted again)";
+    /// <summary>
+    /// The outside write's pass and failure. Pinned. "outside is refused" and "outside landed (deleted again)" until 2026-12-03 (the row is
+    /// labeled outside now).
+    /// </summary>
+    public const string ProbeWriteOutside = "refused";
+    public const string ProbeWriteOutsideLanded = "landed (deleted again)";
 
     /// <summary>The loopback probe's pass and failure. Pinned.</summary>
     public const string ProbeLoopbackRefused = "refused";
@@ -416,6 +462,9 @@ public static partial class ShellText
     /// <summary>A network probe's access word (2026-12-03, plan reactive-taco item #4). Pinned.</summary>
     public const string ConnectAccess = "connect";
 
+    /// <summary>A tool row's access word when the doctor started it (2026-12-03, the user's ask: a row that runs something says so). Pinned.</summary>
+    public const string ExecAccess = "exec";
+
     /// <summary>
     /// The checklist's state words (2026-12-03, plan reactive-taco item #1): <c>no</c> where the access is refused, <c>ran</c> for a tool started in
     /// the container, <c>failed</c> for one that didn't start or answer (<see cref="GrantOk"/> is a judged pass). Pinned.
@@ -435,6 +484,9 @@ public static partial class ShellText
 
     /// <summary>The spinner while the probes run. Pinned.</summary>
     public const string ProbingLabel = "probing the container";
+
+    /// <summary>The spinner while isolation is off and the doctor writes inside and starts the tools as you (2026-12-03). Pinned.</summary>
+    public const string CheckingUnisolatedLabel = "checking the folder and the tools";
 
     // ── The check ────────────────────────────────────────────────────────────
 
@@ -512,7 +564,7 @@ public static partial class ShellText
     };
 
     /// <summary>
-    /// A check's line: <c>  – probes      skipped: they run in the container, and isolation is off</c>, the label padded to <paramref name="labelCells"/>, the detail
+    /// A check's line: <c>  – probes      skipped: Shell policy is off, so no shell command runs</c>, the label padded to <paramref name="labelCells"/>, the detail
     /// dim when <paramref name="dimDetail"/> (a skip, a not found). With <paramref name="copyGlyphs"/> the markup's detail starts past the ⧉
     /// column's blanks (<see cref="CopyLeadPad"/>, 2026-12-02), so it lines up with the doctor's paths; the plain text is unchanged. Pure; the
     /// colors are taken now.
@@ -638,7 +690,22 @@ public static partial class ShellText
     }
 
     /// <summary>
-    /// A dim line at the facts' value column (the purge hint, the container folder's note), past the ⧉ column's blanks with
+    /// The line under a started tool (2026-12-03, the user's ask): <c>└ ran …</c> dim at the note column, as <see cref="DoctorNoteLine"/> draws a
+    /// note, the text cut in the middle only when the width can't hold it (the raw text cut first, then styled, which escapes it). Copies nothing;
+    /// the plain text holds the whole line, the same with or without <paramref name="copyGlyphs"/>. Pure.
+    /// </summary>
+    public static ShellReportLine DoctorRanLine(int pathColumn, string text, bool copyGlyphs)
+    {
+        string indent = new(' ', pathColumn);
+        int column = pathColumn + CopyLeadCells(copyGlyphs) + TextCells.Width(Bench.BenchText.TreeLast);
+        string lead = indent + CopyLeadPad(copyGlyphs);
+        return new ShellReportLine(
+            width => lead + Theme.StyleMarkup(Theme.DimText, Bench.BenchText.TreeLast + ShortPath(text, Math.Max(8, width - 1 - column))),
+            indent + Bench.BenchText.TreeLast + text);
+    }
+
+    /// <summary>
+    /// A dim line at the facts' value column (the container folder's note), past the ⧉ column's blanks with
     /// <paramref name="copyGlyphs"/> (2026-12-02; the plain text is unchanged). Pure.
     /// </summary>
     public static ShellReportLine DimFactLine(int labelCells, string text, bool copyGlyphs = false)
@@ -646,6 +713,20 @@ public static partial class ShellText
         string indent = ReportMargin + new string(' ', labelCells);
         string markup = indent + CopyLeadPad(copyGlyphs) + Theme.StyleMarkup(Theme.DimText, text);
         return new ShellReportLine(_ => markup, indent + text);
+    }
+
+    /// <summary>
+    /// The purge line at the facts' value column (2026-12-03, the user's ask, in place of the dim hint): the 🗑️ (never dimmed: dimming a color
+    /// emoji does nothing), the label in the body color and the command in the one <c>/help</c> gives what you type. With
+    /// <paramref name="copyGlyphs"/> (the screen's pane) it lines up past the ⧉ column and a click runs <see cref="PurgeCommand"/>, which asks
+    /// first; the plain text (headless, the page) is <see cref="PurgeLineText"/> either way. Pure.
+    /// </summary>
+    public static ShellReportLine PurgeLine(int labelCells, bool copyGlyphs = false)
+    {
+        string indent = ReportMargin + new string(' ', labelCells);
+        string markup = indent + CopyLeadPad(copyGlyphs) + Markup.Escape(PurgeGlyph) + " " + Theme.StyleMarkup(Theme.Body, PurgeLabel)
+            + Theme.StyleMarkup(Theme.DimText, " (") + Theme.StyleMarkup(Theme.HelpForm, PurgeCommand) + Theme.StyleMarkup(Theme.DimText, ")");
+        return new ShellReportLine(_ => markup, indent + PurgeLineText, Action: copyGlyphs ? PurgeCommand : null);
     }
 
     /// <summary>The plain heading: <c>🐚 Shell doctor · powershell · D:\repo · isolation on · internet</c>.</summary>

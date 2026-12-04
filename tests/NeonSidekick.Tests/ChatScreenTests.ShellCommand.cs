@@ -319,7 +319,8 @@ public partial class ChatScreenTests
     [Fact]
     public async Task TheShellTab_DRunsTheDoctor_ERunsEnv()
     {
-        _settings.Update(d => d.TtsOutput = false);
+        // The policy off keeps it hermetic (2026-12-03): with isolation off the doctor now starts this machine's tools as you.
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "off"; });
         _console.Profile.Height = 60;
         _console.Profile.Width = 200;
         _geometry = new ScreenGeometry(() => null, () => 100);
@@ -403,7 +404,7 @@ public partial class ChatScreenTests
 
         var entries = Web.Feed.Snapshot(m => m);
         var report = entries.SkipWhile(e => !e.Text.Contains("Shell doctor", StringComparison.Ordinal)).ToList();   // the report's own, from its heading
-        Assert.Contains(report, e => e.Text.Contains(ShellText.CheckFolderLabel, StringComparison.Ordinal));
+        Assert.Contains(report, e => e.Text.Contains(ShellText.InsideLabel, StringComparison.Ordinal));
         Assert.DoesNotContain(report, e => e.Text.Length == 0);
     }
 
@@ -544,6 +545,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task MidTurn_ShellDoctor_WaitsForTheReplysEnd()
     {
+        _settings.Update(d => d.ShellCommandPolicy = "off");   // hermetic (2026-12-03): with isolation off the doctor starts this machine's tools as you
         MidTurnFixture(i =>
         {
             if (i == 1)

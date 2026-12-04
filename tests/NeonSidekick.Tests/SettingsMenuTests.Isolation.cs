@@ -30,23 +30,51 @@ public partial class SettingsMenuTests
         Assert.Contains(ShellText.NoContainerYet, Output, StringComparison.Ordinal);
     }
 
-    /// <summary>With a container the purge button is there, and its key purges.</summary>
-    [Fact]
-    public async Task TheIsolationPage_WithAContainer_OffersPurge()
+    /// <summary>
+    /// With a container and isolation off the <c>🗑️ purge</c> button is there (2026-12-03, the user's ask: the glyph, one space, the word), and
+    /// its key purges; the footer leaves out the doctor's 🗑️ line, so the one drawn is the button's.
+    /// </summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(120)]
+    public async Task TheIsolationPage_WithAContainer_OffersPurge(int width)
     {
-        _console.Profile.Width = 200;
+        _console.Profile.Width = width;
         int purged = 0;
         var (menu, _) = PaneMenu();
         var status = new ShellIsolationStatus(ShellContainer.NamePrefix + "abc", @"C:\x\AC", [], []);
-        menu.OpenIsolationView = () => Task.FromResult(new ShellIsolationView(purged == 0 ? status : ShellIsolationStatus.None, isolationOn: true, IsolationNetwork.Both));
+        menu.OpenIsolationView = () => Task.FromResult(new ShellIsolationView(purged == 0 ? status : ShellIsolationStatus.None, isolationOn: false, IsolationNetwork.Both));
         menu.PurgeIsolation = (_, _) => { purged++; return Task.CompletedTask; };
         Push(Keys.Char(SettingsMenu.IsolationPurgeKey), Keys.Escape);
 
         await menu.EditToggleAsync(SettingsField.ShellIsolation, CancellationToken.None);
 
         Assert.Equal(1, purged);
+        Assert.Equal("🗑️ purge", SettingsMenu.IsolationPurgeButton);
         Assert.Contains(SettingsMenu.IsolationPurgeButton, Output, StringComparison.Ordinal);
+        Assert.Contains(SettingsMenu.IsolationToggleKeys, Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(ShellText.PurgeLabel, Output, StringComparison.Ordinal);
         Assert.DoesNotContain(SettingsMenu.SelectAllButton, Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>With a container but isolation on (2026-12-03, the user's pick): no purge button, no <c>p</c>, the plain hint.</summary>
+    [Fact]
+    public async Task TheIsolationPage_IsolationOn_HasNoPurge()
+    {
+        _console.Profile.Width = 200;
+        int purged = 0;
+        var (menu, _) = PaneMenu();
+        var status = new ShellIsolationStatus(ShellContainer.NamePrefix + "abc", @"C:\x\AC", [], []);
+        menu.OpenIsolationView = () => Task.FromResult(new ShellIsolationView(status, isolationOn: true, IsolationNetwork.Both));
+        menu.PurgeIsolation = (_, _) => { purged++; return Task.CompletedTask; };
+        Push(Keys.Char(SettingsMenu.IsolationPurgeKey), Keys.Escape);
+
+        await menu.EditToggleAsync(SettingsField.ShellIsolation, CancellationToken.None);
+
+        Assert.Equal(0, purged);
+        Assert.DoesNotContain(SettingsMenu.IsolationPurgeButton, Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(SettingsMenu.IsolationToggleKeys, Output, StringComparison.Ordinal);
+        Assert.Contains(ShellContainer.NamePrefix + "abc", Output, StringComparison.Ordinal);
     }
 
     /// <summary>

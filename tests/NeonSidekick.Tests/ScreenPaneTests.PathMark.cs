@@ -116,6 +116,33 @@ public partial class ScreenPaneTests
         Assert.True(pane.TryHitRowAction(0, row + 2, out line));   // the wrapped row, from its first character
         Assert.Equal("/shell readfolders Y", line);
     }
+
+    /// <summary>
+    /// The doctor's 🗑️ line (2026-12-03, the user's ask): a row with no └ answers from the glyph, its first drawn character, to its last; the
+    /// indent and the blanks past it don't; a glyph that isn't the row's first drawn character opens nothing.
+    /// </summary>
+    [Fact]
+    public void ARowAction_WithNoTree_AnswersFromALeadingGlyph()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Show();
+        pane.Write(new Markup("a\n"));
+        pane.Write(new WidthMarkup(_ => "    🗑️ purge it (/x)"));
+        pane.MarkLastLineRowAction("/shell isolation purge");
+        pane.Write(new WidthMarkup(_ => "    a + b"));
+        pane.MarkLastLineRowAction("/never");
+
+        int row = Enumerable.Range(60, 40).First(y => Enumerable.Range(0, 40).Any(x => pane.TryHitRowAction(x, y, out _)));
+        var hits = Enumerable.Range(0, 40).Where(x => pane.TryHitRowAction(x, row, out _)).ToList();
+        Assert.Equal(Enumerable.Range(4, 16), hits);   // "🗑️ purge it (/x)": the glyph's two cells, a blank, 13 more: 4–19
+        Assert.True(pane.TryHitRowAction(4, row, out string line));
+        Assert.Equal("/shell isolation purge", line);
+        Assert.True(pane.TryHitRowAction(12, row, out _));   // the label
+        Assert.False(pane.TryHitRowAction(2, row, out _));   // the indent
+        Assert.False(pane.TryHitRowAction(25, row, out _));   // past the text
+        Assert.DoesNotContain(Enumerable.Range(0, 40), x => pane.TryHitRowAction(x, row + 1, out _));   // "a + b": the + isn't first
+    }
 }
 
 /// <summary><see cref="ChatScreen.IsolationPathMark"/> (2026-12-03, plan reactive-taco item #8): pure.</summary>

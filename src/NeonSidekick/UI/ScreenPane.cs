@@ -7468,7 +7468,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The line just written runs <paramref name="action"/> on a click on its text (2026-12-03, plan reactive-taco item #2: <c>/shell doctor</c>'s
-    /// <c>+</c> note; <see cref="TryHitRowAction"/>). Nothing with the pane off.
+    /// <c>+</c> note; <see cref="TryHitRowAction"/>; since 2026-12-03 its 🗑️ line too, which answers <c>/shell isolation purge</c> the same
+    /// way). Nothing with the pane off.
     /// </summary>
     public void MarkLastLineRowAction(string action)
     {
@@ -7488,7 +7489,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// note is the button): true with the line in <paramref name="line"/> when buffer cell (<paramref name="x"/>, <paramref name="y"/>) is the
     /// first <c>+</c> after the └ or anything after it up to the row's last drawn character; on a wrapped note's later rows, from its first drawn
     /// character. The └, the indent and the blanks past the text are false. Found by the characters drawn (a row is laid out anew on a resize),
-    /// never a stored column.
+    /// never a stored column. Since 2026-12-03 (the user's ask) a row with no └ opens at a <see cref="RowActionGlyphs"/> glyph that is its first
+    /// drawn character: the doctor's <c>🗑️ purge the container (/shell isolation purge)</c> line.
     /// </summary>
     public bool TryHitRowAction(int x, int y, out string line)
     {
@@ -7523,6 +7525,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         int start = -1;
         int end = -1;
         bool tree = false;
+        bool drawn = false;
         foreach (var segment in rows[row])
         {
             if (segment.IsControlCode || segment.IsLineBreak)
@@ -7535,24 +7538,35 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 string element = (string)e.Current;
                 int cells = Math.Max(1, TextCells.Width(element));
+                bool shows = element.Trim().Length > 0;
                 tree |= element == "└";
-                bool opens = first ? tree && start < 0 && element == "+" : start < 0 && element.Trim().Length > 0;
+                bool opens = first
+                    ? start < 0 && (tree || !drawn) && RowActionGlyphs.Contains(element, StringComparer.Ordinal)
+                    : start < 0 && shows;
                 if (opens)
                 {
                     start = at;
                 }
 
-                if (start >= 0 && element.Trim().Length > 0)
+                if (start >= 0 && shows)
                 {
                     end = at + cells;
                 }
 
+                drawn |= shows;
                 at += cells;
             }
         }
 
         return start >= 0 && x >= start && x < end;
     }
+
+    /// <summary>
+    /// The glyphs a row action opens at (<see cref="TryHitRowAction"/>): the doctor's <c>+</c> note's (after its └) and, since 2026-12-03 (the
+    /// user's ask), its 🗑️ purge line's (the row's first drawn character). Literals here, since the UI doesn't reference the shell's text; a test
+    /// holds them to <c>ShellText.AddGlyph</c> and <c>ShellText.PurgeGlyph</c>.
+    /// </summary>
+    internal static readonly string[] RowActionGlyphs = ["+", "🗑️"];
 
     /// <summary>The last reply's code blocks start with the next write (2026-11-02, the copy-code findings): <see cref="CopyTextsOfLastReply"/> counts from here.</summary>
     public void MarkCopyFloor()

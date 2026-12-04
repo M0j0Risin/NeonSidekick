@@ -3955,7 +3955,8 @@ internal sealed partial class ChatScreen
             if (_pane.TryHitRowAction(click.X, click.Y, out string rowLine))
             {
                 // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell readfolders line, which the mid-turn
-                // policy holds for the idle line (read folders change only there), as a typed one.
+                // policy holds for the idle line (read folders change only there), as a typed one. Since 2026-12-03 its 🗑️ line answers
+                // /shell isolation purge the same way (it asks before anything is removed).
                 _queuedClicks.Reset();
                 return rowLine;
             }

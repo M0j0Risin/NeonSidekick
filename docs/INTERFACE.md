@@ -91,8 +91,8 @@ From top to bottom:
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them.
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
-* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*), or an `icacls` line's command.
-* **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell isolation read folders* after a yes, and runs the doctor again.
+* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*, or the outside write's folder), or an `icacls` line's command.
+* **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell isolation read folders* after a yes, and runs the doctor again. With isolation off, a click on the 🗑️ line runs `/shell isolation purge` (asks first).
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
 * **The mouse:** a double-click selects a word, and on the `›` the whole draft.
@@ -182,7 +182,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | **Tools and safety** | |
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
 | *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · `c` or Shift+Del clears all (asks) · type to filter |
-| *Shell isolation* | `p` removes the profile's container and its caches (asks; Windows, once one exists); the container, its grants and the network show under the choices |
+| *Shell isolation* | `p` or 🗑️ purge removes the profile's container and its caches (asks; Windows, while isolation is off and one exists); the container, its grants and the network show under the choices |
 | *Shell police forbidden* | top row adds · Enter or Del removes (asks) · `r` restore defaults (asks) |
 | `/tools web` | `m` *Web browser mode* · `o` opens the Browser window (Windows, macOS 14+) |
 | `/tools files` · `image` · `obsidian` · `advisors` · `print` | `b` *File browser/tree mode* · `e` *Image edit mode* · `v` *Obsidian vault* · `a` *Advisor list* · `p` *Print default printer* |

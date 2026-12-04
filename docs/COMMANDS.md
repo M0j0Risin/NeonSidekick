@@ -565,12 +565,12 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. While the probes run, each tool found is also started in the container.
+* **`/shell doctor`:** whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated.
 * **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, and on Windows the internet (`www.msftconnecttest.com`) and your router, each judged by *Shell isolation network*.
 * **`/shell readfolders [<folder>]`:** alone, opens *Shell isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
-* **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it.
+* **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
 * **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding a read folder wait for it to end. The Web UI runs only the three reports.
 
 ### Loops

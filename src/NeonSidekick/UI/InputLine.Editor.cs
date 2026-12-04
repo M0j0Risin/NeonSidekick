@@ -1526,7 +1526,8 @@ public sealed partial class InputLine
             else if (pane.TryHitRowAction(click.X, click.Y, out string rowLine))
             {
                 // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click ends the chat line's read with its /shell readfolders
-                // line, run as a typed command, the draft back after; in any other read (a pane's edit) the click is spent.
+                // line, run as a typed command, the draft back after; in any other read (a pane's edit) the click is spent. Since 2026-12-03
+                // its 🗑️ line answers /shell isolation purge the same way (it asks first).
                 _anchor = -1;
                 hintClicks.Reset();
                 if (_o.Shortcuts && !_o.Live && ReferenceEquals(this, _line._chat))
