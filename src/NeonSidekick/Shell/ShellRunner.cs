@@ -223,6 +223,9 @@ public sealed class ShellRunner
                         variables.TryAdd(name, value);
                     }
 
+                    // Node's flags (later on 2026-12-03, the user's hand run): no container may read C:\, where Node's loader starts a script's real path.
+                    variables[IsolatedNodeOptions.Variable] = IsolatedNodeOptions.For(variables.TryGetValue(IsolatedNodeOptions.Variable, out string? launchOwn) ? launchOwn
+                        : containment.Isolation?.ToolVariables?.GetValueOrDefault(IsolatedNodeOptions.Variable));
                     started = launch with { Environment = variables };
                     (container, string containerError) = ContainerStart.For(prepared.Sid, prepared.Network);
                     if (container is null)

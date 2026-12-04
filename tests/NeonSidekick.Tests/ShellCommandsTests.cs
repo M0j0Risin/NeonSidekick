@@ -805,6 +805,67 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains("isolated", report.HeadingPlain);
     }
 
+    /// <summary>Isolated on Windows (later on 2026-12-03): NODE_OPTIONS among the container's variables, your own value first and Node's flags after it.</summary>
+    [Fact]
+    public void Env_Isolated_ShowsNodeOptions_YoursThenTheFlags()
+    {
+        var report = ShellEnvironmentView.Build("powershell", [], isolated: true, Path.Combine(_base, "AC"), Path.Combine(_base, "work"),
+            new Dictionary<string, string> { [IsolatedNodeOptions.Variable] = "--max-old-space-size=4096" });
+
+        Assert.Contains(report.Lines, line => line.Plain.Contains(IsolatedNodeOptions.Variable, StringComparison.Ordinal)
+            && line.Plain.EndsWith("--max-old-space-size=4096 --preserve-symlinks --preserve-symlinks-main", StringComparison.Ordinal));
+    }
+
+    /// <summary>A Mac's sandbox reads the drive's root: no NODE_OPTIONS there.</summary>
+    [Fact]
+    public void Env_IsolatedOnAMac_HasNoNodeOptions() =>
+        Assert.DoesNotContain(IsolatedNodeOptions.Variable, Plain(ShellEnvironmentView.Build("zsh", [], isolated: true, null, Path.Combine(_base, "work"),
+            new Dictionary<string, string>(), seatbeltTemp: Path.Combine(_base, "tmp"))));
+
+    /// <summary>
+    /// <see cref="IsolatedNodeOptions.For"/> (later on 2026-12-03, the user's hand run: no container may read <c>C:\</c>, where Node's loader starts a
+    /// script's real path): the two flags after your value, never twice.
+    /// </summary>
+    [Fact]
+    public void NodeOptions_AppendsTheFlags_AfterYours_NeverTwice()
+    {
+        Assert.Equal("--preserve-symlinks --preserve-symlinks-main", IsolatedNodeOptions.For(null));
+        Assert.Equal("--preserve-symlinks --preserve-symlinks-main", IsolatedNodeOptions.For("  "));
+        Assert.Equal("--inspect --preserve-symlinks --preserve-symlinks-main", IsolatedNodeOptions.For("--inspect"));
+        Assert.Equal("--preserve-symlinks-main --preserve-symlinks", IsolatedNodeOptions.For("--preserve-symlinks-main"));
+        Assert.Equal("--preserve-symlinks --preserve-symlinks-main", IsolatedNodeOptions.For("--preserve-symlinks --preserve-symlinks-main"));
+    }
+
+    /// <summary>The containment's snapshot of your values takes your NODE_OPTIONS too, so an isolated launch puts Node's flags after it.</summary>
+    [Fact]
+    public void ToolVariables_SnapshotYourNodeOptions()
+    {
+        var host = WindowsHost with { Variable = name => name == IsolatedNodeOptions.Variable ? "--inspect" : name == "NUGET_PACKAGES" ? "x" : null };
+
+        var set = ShellContainment.ToolVariablesOf(host);
+
+        Assert.Equal("--inspect", set[IsolatedNodeOptions.Variable]);
+        Assert.Equal("x", set["NUGET_PACKAGES"]);
+        Assert.Equal(2, set.Count);
+    }
+
+    /// <summary>
+    /// A failed tool's note (later on 2026-12-03, the user's hand run: npm's read <c>node:fs:2745</c>): the line naming the error, else the first;
+    /// null for nothing.
+    /// </summary>
+    [Fact]
+    public void ErrorLine_PicksTheLineNamingTheError()
+    {
+        string[] node = ["node:fs:2745", "    const out = binding.lstat(base, false, undefined, true /* throwIfNoEntry */);", "                      ^", "",
+            "Error: EPERM: operation not permitted, lstat 'C:\\'", "    at Object.realpathSync (node:fs:2745:25)", "Node.js v24.18.1"];
+        Assert.Equal("Error: EPERM: operation not permitted, lstat 'C:\\'", ShellDoctor.ErrorLine(node));
+        Assert.Equal("TypeError: x is not a function", ShellDoctor.ErrorLine(["at foo", "TypeError: x is not a function"]));
+        Assert.Equal("fatal: not a git repository", ShellDoctor.ErrorLine(["", "fatal: not a git repository"]));
+        Assert.Equal("error: unknown option", ShellDoctor.ErrorLine(["usage: x", "error: unknown option"]));
+        Assert.Equal("boom", ShellDoctor.ErrorLine(["  boom  ", "second"]));
+        Assert.Null(ShellDoctor.ErrorLine(["", "  "]));
+    }
+
     [Fact]
     public void Env_IsolatedBeforeAContainer_SaysWhenItIsSet()
     {

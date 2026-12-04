@@ -701,7 +701,9 @@ public static class ShellDoctor
 
     /// <summary>
     /// The shell line that starts the tool <paramref name="label"/> at <paramref name="path"/> harmlessly: a shell that exits at once, <c>dotnet
-    /// --list-runtimes</c> (its <c>--version</c> fails on a runtime-only install), else <c>--version</c>. The path quoted as
+    /// --list-runtimes</c> (its <c>--version</c> fails on a runtime-only install), node resolving its own program as a module (later on 2026-12-03,
+    /// the user's hand run: <c>node --version</c> ran while every isolated script failed in the module loader, which this goes through), else
+    /// <c>--version</c>. The path quoted as
     /// <see cref="NetProbeLine"/> and <see cref="WriteLine"/> quote theirs, so nothing the police's watch forbids rides along (the e2159a5a lesson).
     /// Pure.
     /// </summary>
@@ -715,6 +717,7 @@ public static class ShellDoctor
             "cmd" => "/d /c exit 0",
             "bash" or "zsh" => windows ? "-c \"exit 0\"" : "-c 'exit 0'",
             "dotnet" => "--list-runtimes",
+            "node" => windows ? "-e \"require.resolve(process.execPath)\"" : "-e 'require.resolve(process.execPath)'",
             _ => "--version",
         };
         return (windows ? "\"" + path + "\"" : "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'") + " " + arguments;
@@ -750,7 +753,7 @@ public static class ShellDoctor
 
     /// <summary>
     /// Runs one tool's launch to its end or <paramref name="timeout"/>: why it couldn't start (null when it did), whether it ended, its exit code,
-    /// and the first non-empty line of its error (else of its output) for a failure's note.
+    /// and its error's telling line (<see cref="ErrorLine"/>) for a failure's note.
     /// </summary>
     private static async Task<(string? Failed, bool Ended, int? ExitCode, string? FirstLine)> RunToolAsync(ShellRunner runner, ProcessLaunch launch, TimeSpan timeout,
         CancellationToken cancellationToken)
@@ -769,11 +772,32 @@ public static class ShellDoctor
         {
             session.CloseInput();
             bool ended = await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
-            var output = session.Output.Lines().Concat(session.Output.Unfinished()).Where(line => line.Text.Trim().Length > 0).ToList();
-            int error = output.FindIndex(line => line.IsError);
-            string? first = error >= 0 ? output[error].Text.Trim() : output.Count > 0 ? output[0].Text.Trim() : null;
-            return (null, ended, ended ? session.ExitCode : null, first);
+            var output = session.Output.Lines().Concat(session.Output.Unfinished()).ToList();
+            var errors = output.Where(line => line.IsError).Select(line => line.Text).ToList();
+            return (null, ended, ended ? session.ExitCode : null, ErrorLine(errors.Count > 0 ? errors : [.. output.Select(line => line.Text)]));
         }
+    }
+
+    /// <summary>
+    /// The line of a failure's output that says what went wrong (later on 2026-12-03, the user's hand run: npm's note read <c>node:fs:2745</c>, the
+    /// first line of Node's crash, whose <c>Error: EPERM: operation not permitted, lstat 'C:\'</c> came four lines on): the first that starts with
+    /// an error's name (<c>Error:</c>, <c>TypeError:</c>, <c>error:</c>, <c>fatal:</c>, <c>ERROR</c>), else the first non-empty line, trimmed; null
+    /// for none. Pure.
+    /// </summary>
+    public static string? ErrorLine(IReadOnlyList<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var shown = lines.Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+        static bool Names(string line)
+        {
+            int colon = line.IndexOf(':', StringComparison.Ordinal);
+            string head = colon > 0 ? line[..colon] : line.Split(' ')[0];
+            return head.Length > 0 && head.All(char.IsLetter)
+                && (head.EndsWith("Error", StringComparison.Ordinal) || head.EndsWith("Exception", StringComparison.Ordinal)
+                    || head.Equals("error", StringComparison.OrdinalIgnoreCase) || head.Equals("fatal", StringComparison.OrdinalIgnoreCase));
+        }
+
+        return shown.FirstOrDefault(Names) ?? shown.FirstOrDefault();
     }
 
     /// <summary>The shell line that writes a word to <paramref name="path"/>, quoted for cmd or a POSIX shell.</summary>

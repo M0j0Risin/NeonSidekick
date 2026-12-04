@@ -116,7 +116,9 @@ public class ShellDoctorNetworkTests
     {
         Assert.Equal("\"C:\\Windows\\System32\\cmd.exe\" /d /c exit 0", ShellDoctor.ToolProbeLine("cmd", @"C:\Windows\System32\cmd.exe", windows: true));
         Assert.Equal("\"C:\\pf\\dotnet\\dotnet.exe\" --list-runtimes", ShellDoctor.ToolProbeLine("dotnet", @"C:\pf\dotnet\dotnet.exe", windows: true));
-        Assert.Equal("'/opt/it'\\''s/node' --version", ShellDoctor.ToolProbeLine("node", "/opt/it's/node", windows: false));
+        Assert.Equal("'/opt/it'\\''s/git' --version", ShellDoctor.ToolProbeLine("git", "/opt/it's/git", windows: false));
+        Assert.Equal("\"C:\\pf\\nodejs\\node.exe\" -e \"require.resolve(process.execPath)\"", ShellDoctor.ToolProbeLine("node", @"C:\pf\nodejs\node.exe", windows: true));   // through the module loader (later on 2026-12-03)
+        Assert.Equal("'/opt/node' -e 'require.resolve(process.execPath)'", ShellDoctor.ToolProbeLine("node", "/opt/node", windows: false));
         Assert.Equal("'/bin/zsh' -c 'exit 0'", ShellDoctor.ToolProbeLine("zsh", "/bin/zsh", windows: false));
         string[] labels = ["powershell", "cmd", "bash", "zsh", "git", "dotnet", "python", "node", "npm"];
         foreach (string label in labels)

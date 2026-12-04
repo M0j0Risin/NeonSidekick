@@ -288,7 +288,8 @@ public sealed record ShellContainment
 
     /// <summary>
     /// The values you set for <see cref="IsolatedToolFolders"/>' variables (2026-12-01), read through the host's one environment reader, only
-    /// those set: a full path inside the working folder is kept at the launch, anything else replaced. Both systems since 2026-12-03.
+    /// those set: a full path inside the working folder is kept at the launch, anything else replaced. Both systems since 2026-12-03. Your
+    /// <c>NODE_OPTIONS</c> too (later on 2026-12-03): an isolated launch on Windows adds Node's flags after it (<see cref="IsolatedNodeOptions"/>).
     /// </summary>
     internal static IReadOnlyDictionary<string, string> ToolVariablesOf(ShellHost host)
     {
@@ -298,7 +299,7 @@ public sealed record ShellContainment
             return set;
         }
 
-        foreach (string name in IsolatedToolFolders.Names)
+        foreach (string name in IsolatedToolFolders.Names.Append(IsolatedNodeOptions.Variable))
         {
             if (read(name) is { Length: > 0 } value)
             {
