@@ -9,10 +9,11 @@ public class ThumbnailSizeTests
     [Fact]
     public void Names_ArePinned_InMenuOrder()
     {
-        Assert.Equal(new[] { "tiny", "small", "medium", "large", "xlarge", "fullsize" }, ThumbnailSize.Names);
+        Assert.Equal(new[] { "off", "tiny", "small", "medium", "large", "xlarge", "fullsize" }, ThumbnailSize.Names);   // off first since 2026-12-05
         Assert.Equal("fullsize", ThumbnailSize.FullSize);
+        Assert.Equal("off", ThumbnailSize.Off);
         Assert.Equal("small", ThumbnailSize.Default);
-        Assert.Equal(ThumbnailSize.Default, new AppSettingsData().ImageThumbnailSize);
+        Assert.Equal(ThumbnailSize.Default, new AppSettingsData().TranscriptThumbnails);
     }
 
     [Fact]
@@ -57,6 +58,7 @@ public class ThumbnailSizeTests
     [InlineData("48x12")]
     [InlineData("extra large")]
     [InlineData("fullsize")]   // no fixed box: only Resolve, given the window, knows it
+    [InlineData("off")]   // no box at all (2026-12-05): only Resolve knows it
     public void TryParse_RejectsAnythingElse_AndHandsBackSmall(string? text)
     {
         Assert.False(ThumbnailSize.TryParse(text, out var box));
@@ -68,7 +70,7 @@ public class ThumbnailSizeTests
     {
         foreach (var name in ThumbnailSize.Names)
         {
-            Assert.True(ThumbnailSize.TryParse(name, out _) || ThumbnailSize.IsFullSize(name));
+            Assert.True(ThumbnailSize.TryParse(name, out _) || ThumbnailSize.IsFullSize(name) || ThumbnailSize.IsOff(name));
             Assert.NotEqual("", ThumbnailSize.Describe(name));
         }
 
@@ -78,6 +80,7 @@ public class ThumbnailSizeTests
         Assert.Equal("80 columns × 20 rows", ThumbnailSize.Describe("large"));
         Assert.Equal("96 columns × 24 rows", ThumbnailSize.Describe("xlarge"));
         Assert.Equal("fits the window", ThumbnailSize.Describe("fullsize"));
+        Assert.Equal("no thumbnails", ThumbnailSize.Describe("off"));
         Assert.Equal("", ThumbnailSize.Describe("huge"));
     }
 
@@ -85,8 +88,32 @@ public class ThumbnailSizeTests
     public void Resolve_MapsTheSavedSize()
     {
         var window = new ThumbnailBox(238, 43);
-        Assert.Equal(ThumbnailSize.Large, ThumbnailSize.Resolve(new AppSettingsData { ImageThumbnailSize = "large" }, window));
+        Assert.Equal(ThumbnailSize.Large, ThumbnailSize.Resolve(new AppSettingsData { TranscriptThumbnails = "large" }, window));
         Assert.Equal(ThumbnailSize.Small, ThumbnailSize.Resolve(new AppSettingsData(), window));
+    }
+
+    [Theory]
+    [InlineData("off")]
+    [InlineData("  OFF ")]
+    public void Resolve_Off_IsNoBox_AndNoWarning(string saved)
+    {
+        // Transcript thumbnails off (2026-12-05, the retired Show image thumbnails toggle's off): nothing drawn, nothing warned.
+        var warnings = new List<DiagnosticEvent>();
+        Action<DiagnosticEvent> capture = e => { if (e.Category == "Image" && e.Level == DiagnosticLevel.Warning) warnings.Add(e); };
+        DiagnosticLog.Emitted += capture;
+        try
+        {
+            Assert.True(ThumbnailSize.IsOff(saved));
+            Assert.Null(ThumbnailSize.Resolve(new AppSettingsData { TranscriptThumbnails = saved }, new ThumbnailBox(238, 43)));
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= capture;
+        }
+
+        Assert.Empty(warnings);
+        Assert.False(ThumbnailSize.IsOff("small"));
+        Assert.False(ThumbnailSize.IsOff(null));
     }
 
     [Theory]
@@ -95,8 +122,8 @@ public class ThumbnailSizeTests
     public void Resolve_FullSize_IsTheWindowGiven_LessTheStripsMargin(string saved)
     {
         Assert.True(ThumbnailSize.IsFullSize(saved));
-        Assert.Equal(new ThumbnailBox(236, 43), ThumbnailSize.Resolve(new AppSettingsData { ImageThumbnailSize = saved }, new ThumbnailBox(238, 43)));   // 2026-10-03: the margin
-        Assert.Equal(new ThumbnailBox(76, 23), ThumbnailSize.Resolve(new AppSettingsData { ImageThumbnailSize = saved }, ThumbnailSize.Fit(80, 24, 0)));
+        Assert.Equal(new ThumbnailBox(236, 43), ThumbnailSize.Resolve(new AppSettingsData { TranscriptThumbnails = saved }, new ThumbnailBox(238, 43)));   // 2026-10-03: the margin
+        Assert.Equal(new ThumbnailBox(76, 23), ThumbnailSize.Resolve(new AppSettingsData { TranscriptThumbnails = saved }, ThumbnailSize.Fit(80, 24, 0)));
         Assert.False(ThumbnailSize.IsFullSize("xlarge"));
         Assert.False(ThumbnailSize.IsFullSize(null));
     }
@@ -109,7 +136,7 @@ public class ThumbnailSizeTests
         DiagnosticLog.Emitted += capture;
         try
         {
-            Assert.Equal(ThumbnailSize.Small, ThumbnailSize.Resolve(new AppSettingsData { ImageThumbnailSize = "huge" }, new ThumbnailBox(238, 43)));
+            Assert.Equal(ThumbnailSize.Small, ThumbnailSize.Resolve(new AppSettingsData { TranscriptThumbnails = "huge" }, new ThumbnailBox(238, 43)));
         }
         finally
         {
@@ -117,6 +144,6 @@ public class ThumbnailSizeTests
         }
 
         var warning = Assert.Single(warnings);
-        Assert.Contains("ImageThumbnailSize='huge' is not one of tiny, small, medium, large, xlarge, fullsize. Using small.", warning.Message);
+        Assert.Contains("TranscriptThumbnails='huge' is not one of off, tiny, small, medium, large, xlarge, fullsize. Using small.", warning.Message);
     }
 }

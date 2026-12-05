@@ -53,7 +53,7 @@ internal sealed partial class ChatScreen
 
         /// <summary>
         /// <c>/plan gaps [model|advisor|any] [passes]</c> while planning (2026-10-13): the gap-closing loop; the words are the rest
-        /// (<see cref="PlanText.ParseGapsArgs"/>), a pass count capping this run instead of <c>Plan gap max passes</c> (2026-10-17).
+        /// (<see cref="PlanText.ParseGapsArgs"/>), a pass count capping this run instead of <c>Gap review max passes</c> (2026-10-17).
         /// </summary>
         CloseGaps,
 
@@ -1303,7 +1303,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A fresh loop for <paramref name="reviewer"/> over the presented plan, its first pass sent: <c>/plan gaps</c> and an idle-line verdict.
-    /// <paramref name="passes"/> is <c>/plan gaps</c>' count (2026-10-17), else <c>Plan gap max passes</c>.
+    /// <paramref name="passes"/> is <c>/plan gaps</c>' count (2026-10-17), else <c>Gap review max passes</c>.
     /// </summary>
     private async Task<bool> StartGapsAsync(PlanReviewer reviewer, int? passes, CancellationToken cancellationToken)
     {

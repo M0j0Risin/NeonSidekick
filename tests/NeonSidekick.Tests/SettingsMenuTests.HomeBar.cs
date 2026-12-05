@@ -67,7 +67,7 @@ public partial class SettingsMenuTests
     [Fact]
     public void ShowHomeBar_IsTheToolbarsTabsRowAfterThePerformanceBar_OffByDefault()
     {
-        var bars = SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList();   // the Chat tab's until 2026-11-21
+        var bars = SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList();   // the Chat tab's until 2026-11-21
         Assert.Equal(bars.IndexOf(SettingsField.ShowPerformanceBar) + 1, bars.IndexOf(SettingsField.ShowHomeBar));
         Assert.Equal("Home bar", SettingsMenu.FieldName(SettingsField.ShowHomeBar));   // "Show home bar" until 2026-10-12, the user's name
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShowHomeBar, new AppSettingsData(), "C:\\p"));

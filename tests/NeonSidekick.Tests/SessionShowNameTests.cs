@@ -24,7 +24,7 @@ public class SessionShowNameTests
     public void Names_Default_Name_AndDescribe_ArePinned()
     {
         Assert.Equal(new[] { "all", "model-written", "none" }, SessionShowName.Names);
-        Assert.Equal("all", SessionShowName.Default);   // the user's call, 2026-09-18
+        Assert.Equal("model-written", SessionShowName.Default);   // since 2026-12-05, the user's ask (all from 2026-09-18, the user's call)
         Assert.Equal("all", SessionShowName.Name(SessionNameDisplay.AllNames));
         Assert.Equal("model-written", SessionShowName.Name(SessionNameDisplay.ModelWritten));
         Assert.Equal("none", SessionShowName.Name(SessionNameDisplay.None));
@@ -45,7 +45,7 @@ public class SessionShowNameTests
         {
             Assert.Equal(SessionNameDisplay.None, SessionShowName.Resolve(new AppSettingsData { SessionShowName = "none" }));
             Assert.Empty(warnings);
-            Assert.Equal(SessionNameDisplay.AllNames, SessionShowName.Resolve(new AppSettingsData { SessionShowName = "some" }));
+            Assert.Equal(SessionNameDisplay.ModelWritten, SessionShowName.Resolve(new AppSettingsData { SessionShowName = "some" }));
         }
         finally
         {
@@ -54,6 +54,6 @@ public class SessionShowNameTests
 
         var warning = Assert.Single(warnings);
         Assert.Equal(DiagnosticLevel.Warning, warning.Level);
-        Assert.Equal("SessionShowName='some' is not one of all, model-written, none. Using all.", warning.Message);
+        Assert.Equal("SessionShowName='some' is not one of all, model-written, none. Using model-written.", warning.Message);
     }
 }

@@ -7,21 +7,25 @@ namespace NeonSidekick.UI;
 public readonly record struct ThumbnailBox(int Columns, int MaxRows);
 
 /// <summary>
-/// The thumbnail-size setting: the words the operator picks from (<c>tiny</c>, <c>small</c>, <c>medium</c>,
+/// The *Transcript thumbnails* setting: the words the operator picks from (<c>off</c>, <c>tiny</c>, <c>small</c>, <c>medium</c>,
 /// <c>large</c>, <c>xlarge</c>, <c>fullsize</c>) and their boxes, the way <see cref="Llm.CompactType"/> maps the compact words.
 /// <c>small</c> is <see cref="ImageThumbnail"/>'s own default. <see cref="Resolve"/> is the one place
 /// the saved string becomes a box: a hand-edited value that is none of them falls back to
 /// <see cref="Default"/> with a warning. <c>fullsize</c> (2026-09-24, the user's ask) has no box of its own:
 /// each picture takes the window's (<see cref="Fit"/>, the one <c>/view</c> uses), as large as the transcript
 /// allows in width and height, and a second picture no longer fits beside it, so <see cref="ImageStrip"/> wraps it below.
+/// <c>off</c> (2026-12-05, the user's call: it took over the retired *Show image thumbnails* toggle) draws none: <see cref="Resolve"/> gives null.
 /// </summary>
 public static class ThumbnailSize
 {
     /// <summary>The compiled default, pinned by <c>AppSettingsTests</c>.</summary>
     public const string Default = "small";
 
-    /// <summary>The sizes in menu order.</summary>
-    public static readonly string[] Names = { "tiny", "small", "medium", "large", "xlarge", FullSize };
+    /// <summary>The choices in menu order: <see cref="Off"/> first (2026-12-05), then the sizes.</summary>
+    public static readonly string[] Names = { Off, "tiny", "small", "medium", "large", "xlarge", FullSize };
+
+    /// <summary>No thumbnails in the transcript (2026-12-05, the user's call: the retired *Show image thumbnails* off).</summary>
+    public const string Off = "off";
 
     /// <summary>The size that fills the window rather than a fixed box (2026-09-24).</summary>
     public const string FullSize = "fullsize";
@@ -56,13 +60,17 @@ public static class ThumbnailSize
     public static ThumbnailBox Fit(int width, int height, int reservedRows) =>
         new(Math.Max(1, width - FitMargin), Math.Max(1, height - reservedRows - 1));
 
+    /// <summary>Whether <paramref name="text"/> names <see cref="Off"/>; trims and ignores case.</summary>
+    public static bool IsOff(string? text) =>
+        string.Equals(text?.Trim(), Off, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether <paramref name="text"/> names <see cref="FullSize"/>; trims and ignores case.</summary>
     public static bool IsFullSize(string? text) =>
         string.Equals(text?.Trim(), FullSize, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The fixed boxes: trims and ignores case; false (and <see cref="Small"/>) for anything else, <see cref="FullSize"/>
-    /// included — its box is the window's, which only <see cref="Resolve"/> is given.
+    /// included — its box is the window's, which only <see cref="Resolve"/> is given — and <see cref="Off"/>, which has none.
     /// </summary>
     public static bool TryParse(string? text, out ThumbnailBox box)
     {
@@ -86,29 +94,36 @@ public static class ThumbnailSize
         "large" => Dimensions(Large),
         "xlarge" => Dimensions(ExtraLarge),
         FullSize => "fits the window",
+        Off => "no thumbnails",
         _ => "",
     };
 
     /// <summary>
-    /// The box in force for <paramref name="effective"/>: <paramref name="window"/> (the transcript's <see cref="Fit"/>) for
+    /// The box in force for <paramref name="effective"/>: null under <see cref="Off"/> (no thumbnails, 2026-12-05);
+    /// <paramref name="window"/> (the transcript's <see cref="Fit"/>) for
     /// <see cref="FullSize"/>, less the strip's margin (<see cref="ImageStrip.Indent"/>, 2026-10-03) so a fullsize picture stands
     /// under the sent line's text as the others do; an unknown saved value warns and uses <see cref="Default"/>.
     /// </summary>
-    public static ThumbnailBox Resolve(AppSettingsData effective, ThumbnailBox window)
+    public static ThumbnailBox? Resolve(AppSettingsData effective, ThumbnailBox window)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        if (IsFullSize(effective.ImageThumbnailSize))
+        if (IsOff(effective.TranscriptThumbnails))
+        {
+            return null;
+        }
+
+        if (IsFullSize(effective.TranscriptThumbnails))
         {
             return window with { Columns = Math.Max(1, window.Columns - ImageStrip.Indent) };
         }
 
-        if (TryParse(effective.ImageThumbnailSize, out var box))
+        if (TryParse(effective.TranscriptThumbnails, out var box))
         {
             return box;
         }
 
         DiagnosticLog.Warn(Category,
-            $"{nameof(AppSettingsData.ImageThumbnailSize)}='{effective.ImageThumbnailSize}' is not one of {string.Join(", ", Names)}. Using {Default}.");
+            $"{nameof(AppSettingsData.TranscriptThumbnails)}='{effective.TranscriptThumbnails}' is not one of {string.Join(", ", Names)}. Using {Default}.");
         TryParse(Default, out box);
         return box;
     }

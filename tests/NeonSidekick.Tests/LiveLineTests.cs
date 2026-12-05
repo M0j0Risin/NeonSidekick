@@ -179,6 +179,54 @@ public class LiveLineTests : IDisposable
         Assert.Equal(1, _keys.Buffered);
     }
 
+    /// <summary>
+    /// Ctrl+J under a reply (2026-12-05, the user's ask): the watcher runs <see cref="KeySource.EmojiPick"/> in a phase over the reply and the
+    /// pick lands at the live draft's cursor; the reply's turn is never cancelled.
+    /// </summary>
+    [Fact]
+    public async Task CtrlJ_UnderAReply_RunsTheEmojiPick_AndThePickLandsAtTheCursor()
+    {
+        int picks = 0;
+        _keys.EmojiPick = () =>
+        {
+            picks++;
+            return Task.FromResult<string?>("🐱");
+        };
+        Push([.. Chars("hi there"), Keys.Left, Keys.Left, Keys.Left, Keys.CtrlJ]);
+        using var turn = new CancellationTokenSource();
+
+        await WatchAsync(turn, until: () => _line.Chat.Text.Contains("🐱", StringComparison.Ordinal));
+
+        Assert.Equal(1, picks);
+        Assert.Equal("hi th🐱ere", _line.Chat.Text);
+        Assert.Equal("hi th🐱".Length, _line.Chat.Cursor);
+        Assert.False(turn.IsCancellationRequested);
+    }
+
+    /// <summary>A picker closed with nothing (or failing) leaves the draft as it was; with no hook, Ctrl+J under a reply is nothing at all.</summary>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("throws")]
+    [InlineData("nohook")]
+    public async Task CtrlJ_UnderAReply_NoPick_LeavesTheDraft(string how)
+    {
+        bool asked = false;
+        _keys.EmojiPick = how switch
+        {
+            "none" => () => { asked = true; return Task.FromResult<string?>(null); },
+            "throws" => () => { asked = true; throw new InvalidOperationException("boom"); },
+            _ => null,
+        };
+        Push([.. Chars("hi"), Keys.CtrlJ, Keys.Char('!')]);
+        using var turn = new CancellationTokenSource();
+
+        await WatchAsync(turn, until: () => _line.Chat.Text == "hi!");
+
+        Assert.Equal("hi!", _line.Chat.Text);
+        Assert.Equal(how != "nohook", asked);
+        Assert.False(turn.IsCancellationRequested);
+    }
+
     [Fact]
     public async Task APaneRequest_ReadsTheKeys_ThenTheRowIsTheDraftAgain()
     {

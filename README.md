@@ -220,7 +220,8 @@ The short version; [INTERFACE.md](docs/INTERFACE.md) has every key, bar and wind
 * **`/`** lists commands, **`@`** files and folders, **`#`** skills and **`$`** tools.
 * **A right-click or Alt+V** pastes a copied picture (in Windows Terminal Ctrl+V pastes text; on a Mac, see [What differs](docs/MAC.md#what-differs)).
 * **Ctrl+O** opens or folds tool calls, code, diffs and thinking.
-* **☺** at the line's end opens an emoji picker (Ctrl+J too, on Windows); the *Emoji picker* setting hides it.
+* **✕** at the line's end clears what you typed (↑ brings it back).
+* **Ctrl+J** opens an emoji picker on Windows; the *Emoji picker* setting adds a ☺ at the line's end for it.
 
 ### Handy shortcuts
 
@@ -251,7 +252,7 @@ Everything is set from panes; the highlighted row's description and default show
 
 | Pane | Opens with | What's in it |
 |---|---|---|
-| `/settings` | Ctrl+/ or `//` | The app: chat, sessions and botchat (Client), model servers (Servers), advisors, plan reviews, Ralph loop and code audits (Automation), and voice. |
+| `/settings` | Ctrl+/ or `//` | The app: chat, sessions and botchat (Client), model servers (Servers), advisors, gap reviews, code audits and the Ralph loop (Plans), and voice. |
 | `/tools` | Ctrl+T | Which tools the model may use, and their options. |
 | `/skills` | Ctrl+Alt+S | Agent skills and self-learning. |
 | `/mcp` | Ctrl+Alt+D | External MCP servers. |

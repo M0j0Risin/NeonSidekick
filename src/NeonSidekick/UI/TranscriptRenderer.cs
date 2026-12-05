@@ -789,7 +789,7 @@ public sealed class TranscriptRenderer : INoticeSink
     }
 
     /// <summary>
-    /// Pictures for the Web UI's page alone (later on 2026-10-14): what the PC does not draw — <c>Show image thumbnails</c> off, a picture the
+    /// Pictures for the Web UI's page alone (later on 2026-10-14): what the PC does not draw — <c>Transcript thumbnails</c> <c>off</c>, a picture the
     /// terminal's codecs refused — the page still offers. Nothing at the PC; the entry's seq, or null with no feed or no id.
     /// </summary>
     public long? WebOnlyPictures(IReadOnlyList<int> ids)

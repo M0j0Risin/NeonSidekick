@@ -165,7 +165,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// A restored session's pictures in the transcript (2026-10-10, the user's ask), under <c>Show image thumbnails</c>: the
+    /// A restored session's pictures in the transcript (2026-10-10, the user's ask), under <c>Transcript thumbnails</c>: the
     /// <c>/imagine</c> picture before its message's row, the <c>generate_image</c> one after the tool line and before the reply.
     /// Off, none is drawn.
     /// </summary>
@@ -174,7 +174,7 @@ public partial class ChatScreenTests
     [InlineData(false)]
     public async Task Session_Restore_DrawsItsPictures_WhereTheTurnsHadThem(bool thumbnails)
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = thumbnails; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = thumbnails ? ThumbnailSize.Default : ThumbnailSize.Off; });
         long id = SeedPictureSession();
         PushLine("/sessions " + id);
         PushLine("/exit");
@@ -202,7 +202,7 @@ public partial class ChatScreenTests
     [WindowsFact]
     public async Task Session_Restore_PutsItsComfyPicturesInTheStrip()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = ThumbnailSize.Off; });
         PaneOf40Rows();
         long id = SeedPictureSession();
         StepsWhenIdle(Line("/sessions " + id), Key(Keys.Right), Key(Keys.Right), Line("/exit"));
@@ -217,7 +217,7 @@ public partial class ChatScreenTests
     [WindowsFact]
     public async Task Rewind_KeepsTheKeptTurnsPicturesInTheStrip()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = ThumbnailSize.Off; });
         PaneOf40Rows();
         long id = SeedPictureSession();
         _chat.EnqueueText("Again.");

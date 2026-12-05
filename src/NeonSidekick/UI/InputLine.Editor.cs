@@ -76,9 +76,17 @@ public abstract record EditOutcome
     /// <summary>A live editor would not take the event (a bare ESC with no list open, a click off the input rows): the caller's.</summary>
     public static readonly EditOutcome Declined = new DeclinedOutcome();
 
+    /// <summary>
+    /// A live editor's ☺ click or Ctrl+J (2026-12-05, the user's ask: the emoji picker under a reply): the watcher opens the picker over the
+    /// reply and puts the pick at this editor's cursor (<see cref="KeySource.EmojiPick"/>). The draft, its cursor and the row stay; the list is closed.
+    /// </summary>
+    public static readonly EditOutcome EmojiPick = new EmojiPickOutcome();
+
     private sealed record HandledOutcome : EditOutcome;
 
     private sealed record DeclinedOutcome : EditOutcome;
+
+    private sealed record EmojiPickOutcome : EditOutcome;
 
     /// <summary>Enter on a live editor with something to send: nothing committed, remembered or cleared yet (<see cref="InputLine.Editor.Accept"/>).</summary>
     public sealed record Submit(SubmittedLine Line) : EditOutcome;
@@ -371,6 +379,33 @@ public sealed partial class InputLine
 
         /// <summary>The row emptied on the screen (a read's end); the draft itself stays.</summary>
         internal void EndRow() => _line._pane.ClearInput();
+
+        /// <summary>
+        /// The draft cleared, as Esc clears it at the idle line, and the row drawn again (pulled out 2026-12-05 for the ✕, which does
+        /// exactly this, a reply's live row included). The cleared draft goes to the history first (2026-10-04, the UI review): Up brings
+        /// back what it took. In memory alone (2026-10-05): never stored by Keep message history.
+        /// </summary>
+        private void ClearDraft()
+        {
+            if (_o.Remember && !_o.Mask)
+            {
+                // The entry it added marks the clear's undo step (2026-11-29), whose undo takes it back.
+                string cleared = _text.ToString();
+                if (_line.RememberDraft(cleared))
+                {
+                    _rememberedNow = cleared;
+                }
+
+                _historyBack = 0;   // the walk starts past it, so the next Up is the line just cleared
+                _walking = false;
+                _undoAside = null;   // the walk's set-aside draft is already gone: the next Up sets this line aside instead
+            }
+
+            _text.Clear();
+            _cursor = 0;
+            _anchor = -1;
+            Redraw();
+        }
 
         /// <summary>The completion list gone, overlay and all (every exit of a read, and a watcher's end).</summary>
         internal void CloseList()
@@ -831,11 +866,18 @@ public sealed partial class InputLine
                 return new EditOutcome.End(new InputResult.Shortcut(_text.ToString(), shortcut));
             }
 
-            if (_o.Shortcuts && !_o.Live && ReferenceEquals(this, _line._chat) && Keys.IsEmojiPicker(k))
+            if ((_o.Shortcuts || _o.Live) && ReferenceEquals(this, _line._chat) && Keys.IsEmojiPicker(k))
             {
                 // Ctrl+J (2026-10-12, the user's ask): the draft row's ☺ from the keyboard — the read ends for the screen's picker, the
                 // draft and its cursor kept in this editor for the pick to land at, as the click's. Whether the ☺ shows has no say.
+                // Under a reply too (2026-12-05, the user's ask): the watcher opens the picker over it, the row kept.
                 _anchor = -1;
+                if (_o.Live)
+                {
+                    CloseList();
+                    return EditOutcome.EmojiPick;
+                }
+
                 EndRow();
                 return new EditOutcome.End(new InputResult.EmojiButton(_text.ToString()));
             }
@@ -939,26 +981,7 @@ public sealed partial class InputLine
                         return new EditOutcome.End(new InputResult.Cancelled());
                     }
 
-                    // The cleared draft goes to the history first (2026-10-04, the UI review): Up brings back what ESC took. In
-                    // memory alone (2026-10-05): never stored by Keep message history.
-                    if (_o.Remember && !_o.Mask)
-                    {
-                        // The entry it added marks the clear's undo step (2026-11-29), whose undo takes it back.
-                        string cleared = _text.ToString();
-                        if (_line.RememberDraft(cleared))
-                        {
-                            _rememberedNow = cleared;
-                        }
-
-                        _historyBack = 0;   // the walk starts past it, so the next Up is the line just cleared
-                        _walking = false;
-                        _undoAside = null;   // the walk's set-aside draft is already gone: the next Up sets this line aside instead
-                    }
-
-                    _text.Clear();
-                    _cursor = 0;
-                    _anchor = -1;
-                    Redraw();
+                    ClearDraft();
                     break;
 
                 case ConsoleKey.Backspace:
@@ -1339,12 +1362,28 @@ public sealed partial class InputLine
                 return _o.Live ? EditOutcome.Declined : EditOutcome.Handled;
             }
 
-            if (!_o.Live && ReferenceEquals(this, _line._chat) && pane.TryHitEmojiButton(click.X, click.Y))
+            if (ReferenceEquals(this, _line._chat) && pane.TryHitClearButton(click.X, click.Y))
+            {
+                // The draft row's clear button (2026-12-05, the user's ask): the draft cleared as Esc clears it, one undo step (the click's),
+                // under a reply too, the reply running on. Ahead of the row's own hit.
+                hintClicks.Reset();
+                ClearDraft();   // no list to close: the ✕ is never drawn under an overlay
+                return EditOutcome.Handled;
+            }
+
+            if (ReferenceEquals(this, _line._chat) && pane.TryHitEmojiButton(click.X, click.Y))
             {
                 // The draft row's emoji button (2026-10-11): one click ends the read for the screen's picker, the draft and its
                 // cursor kept in this editor for the pick to land at. Ahead of the row's own hit, which would move the cursor.
+                // Under a reply (2026-12-05, the user's ask) the watcher opens it over the reply, the row kept.
                 _anchor = -1;
                 hintClicks.Reset();
+                if (_o.Live)
+                {
+                    CloseList();
+                    return EditOutcome.EmojiPick;
+                }
+
                 EndRow();
                 return new EditOutcome.End(new InputResult.EmojiButton(_text.ToString()));
             }

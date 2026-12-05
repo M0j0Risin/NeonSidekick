@@ -84,12 +84,6 @@ public sealed class AppSettingsData
     public bool KeepMessageHistory { get; set; } = true;
 
     /// <summary>
-    /// Whether <c>/copy</c> puts the user's own prompt (as a blockquote) above each reply it
-    /// copies, or the replies alone. A toggle: no variable.
-    /// </summary>
-    public bool CopyUserPrompt { get; set; } = true;
-
-    /// <summary>
     /// How the transcript draws your sent line (2026-10-04, the UI review): one of <see cref="UI.UserLineStyle.Names"/> —
     /// <c>quiet</c> (the <c>›</c> in the user colour, the words in the body's), <c>slab</c> (the line on a faint fill) or <c>bold</c>
     /// (the whole line bold in the user colour; the default, the user's call on 2026-10-05). Anything else reads as the default. No variable.
@@ -344,8 +338,18 @@ public sealed class AppSettingsData
     /// Whether the draft row shows the emoji button at its right end (2026-10-11, the user's ask; on by default since later that day,
     /// the user's ask, no migration: a profile saved off before then stays off): a dim ☺ (<c>ScreenPane.EmojiGlyph</c>) whose click
     /// opens the emoji picker, the avatar picker's grid, and puts the pick at the cursor. Read at each draw. No variable.
+    /// It shows on a reply's live row too (2026-12-05, the user's ask: the pick lands in the draft and the reply runs on under the
+    /// picker). Off by default since 2026-12-05 (the user's call, beside <see cref="ClearButton"/>), no migration: a saved profile keeps
+    /// its value. Ctrl+J opens the picker on Windows whether the ☺ shows or not.
     /// </summary>
-    public bool EmojiPicker { get; set; } = true;
+    public bool EmojiPicker { get; set; }
+
+    /// <summary>
+    /// Whether the draft row shows a clear button while there is a draft (2026-12-05, the user's ask): a dim ✕
+    /// (<c>ScreenPane.ClearGlyph</c>) before the ☺ whose click clears the draft as Esc does at the idle line (↑ or Ctrl+Z brings
+    /// it back). On a reply's live row it clears the draft and the reply runs on. On by default. Read at each draw. No variable.
+    /// </summary>
+    public bool ClearButton { get; set; } = true;
 
     /// <summary>
     /// Whether the MIDI devices the profile's bindings name are listened to (2026-11-12, the MIDI plan): a learned button runs its
@@ -355,12 +359,14 @@ public sealed class AppSettingsData
     public bool MidiInput { get; set; }
 
     /// <summary>
-    /// How big the thumbnail under a sent picture is drawn (<see cref="ShowImageThumbnails"/>):
-    /// <c>tiny</c> (32 columns × 8 rows), <c>small</c> (48 × 12), <c>medium</c> (64 × 16), <c>large</c> (80 × 20), <c>xlarge</c> (96 × 24) or <c>fullsize</c>
+    /// The transcript's thumbnails (the row <c>Transcript thumbnails</c>): <c>off</c> (none drawn; the pictures are attached, labelled
+    /// and offered on the Web UI just the same) or how big each is drawn: <c>tiny</c> (32 columns × 8 rows), <c>small</c> (48 × 12), <c>medium</c> (64 × 16), <c>large</c> (80 × 20), <c>xlarge</c> (96 × 24) or <c>fullsize</c>
     /// (2026-09-24: each picture as large as the transcript window allows, more than one wrapping below). One of
     /// <see cref="UI.ThumbnailSize.Names"/>; anything else reads as <see cref="UI.ThumbnailSize.Default"/>. No variable.
+    /// <c>ImageThumbnailSize</c> until 2026-12-05, when it took over the <c>ShowImageThumbnails</c> toggle with its <c>off</c> (the user's
+    /// call); no migration from either old key: a saved profile reads the default.
     /// </summary>
-    public string ImageThumbnailSize { get; set; } = UI.ThumbnailSize.Default;
+    public string TranscriptThumbnails { get; set; } = UI.ThumbnailSize.Default;
 
     /// <summary>
     /// What the model may do with long-term memory (2026-10-04, the user's ask: the Memory switch, a bool until then, became three
@@ -404,13 +410,6 @@ public sealed class AppSettingsData
     public string QueueMode { get; set; } = App.QueueMode.Default;
 
     /// <summary>
-    /// Whether each picture sent with a message is drawn under the user's line as a thumbnail
-    /// (<see cref="UI.ImageStrip"/>); off, it is attached and labelled just the same and nothing is
-    /// drawn. A toggle like <see cref="Memory"/>: no variable.
-    /// </summary>
-    public bool ShowImageThumbnails { get; set; } = true;
-
-    /// <summary>
     /// Whether the working directory in force (the resolved full path, what <c>/cwd</c> prints)
     /// sits at the right edge of the banner's title line, cut from the front to fit (2026-09-18).
     /// Read at each banner draw — startup, <c>/clear</c>, a profile switch, the splash dismissal —
@@ -452,10 +451,10 @@ public sealed class AppSettingsData
     /// <summary>
     /// The Status bar's sections (2026-10-12, the user's ask: the other bars' checklist for the hint bar; the hint bar's
     /// <c>HintBarItems</c> until 2026-10-14, when it became the Status bar and its keys went to the Hints bar, no migration): the ids
-    /// of <see cref="App.StatusBarItems.Names"/> — status, timers, reading, usage and model (queued too until 2026-11-26, when the count went to
-    /// the lower rule; a saved <c>queued</c> is dropped) — that the standing row draws.
-    /// Null (the default) is every one; an empty list leaves the row to the alerts and the busy row's spinner. Read on every pane
-    /// draw and on its tick. No variable.
+    /// of <see cref="App.StatusBarItems.Names"/> — status, spinner, reading, usage, KV cache (2026-12-05), model and working directory (queued
+    /// too until 2026-11-26 and timers until 2026-11-29, when they went to the lower rule; a saved <c>queued</c> or <c>timers</c> is dropped) —
+    /// that the standing row draws. Null (the default) is <see cref="App.StatusBarItems.Defaults"/>, every one but the working directory; an
+    /// empty list leaves the row to the alerts and the busy row's spinner. Read on every pane draw and on its tick. No variable.
     /// </summary>
     public List<string>? StatusBarItems { get; set; }
 
@@ -479,7 +478,7 @@ public sealed class AppSettingsData
     /// The Status bar's sections pinned right (the hint bar's until 2026-10-14) (2026-10-13, the user's ask: any section pinned left or right, the sort free within each
     /// side): ids of <see cref="App.StatusBarItems.Names"/>, checked or not; every other one is pinned left. The standing row and the busy
     /// row both draw the left group from the left edge and the right group at the right edge, each in <see cref="StatusBarOrder"/>'s order.
-    /// Null (the default) is <see cref="App.StatusBarItems.RightDefaults"/> — the model and the working directory, the row as it was —
+    /// Null (the default) is <see cref="App.StatusBarItems.RightDefaults"/> — the KV cache (2026-12-05), the model and the working directory —
     /// which the checklist's <c>⊡ default</c> puts back; an empty list pins nothing right. No settings row of its own, no variable.
     /// </summary>
     public List<string>? StatusBarRight { get; set; }
@@ -505,7 +504,7 @@ public sealed class AppSettingsData
     /// The toolbar's items pinned right (2026-10-13, the user's ask: any item of the tool bar pinned left or right, the sort free
     /// within each side): ids of <see cref="App.ToolbarItems.Names"/>, checked or not; every other one is pinned left. The left group
     /// leads the row, the right group ends it, each in <see cref="ToolbarOrder"/>'s order. Null (the default) is
-    /// <see cref="App.ToolbarItems.RightDefaults"/> — the path and the model's name, the row as it was — which the checklist's
+    /// <see cref="App.ToolbarItems.RightDefaults"/> — the path, the KV cache (2026-12-05) and the model's name — which the checklist's
     /// <c>⊡ default</c> puts back; an empty list pins nothing right. Set on the checklist (Shift+←/→). No settings row of its own, no variable.
     /// </summary>
     public List<string>? ToolbarRight { get; set; }
@@ -697,11 +696,12 @@ public sealed class AppSettingsData
     /// Days a session is kept after its last turn: at startup and after a profile switch, sessions
     /// last updated longer ago are purged without a word (the <c>/sessions purge older</c> act run by
     /// the app). <c>0</c> keeps every session forever. <see cref="MinSessionRetentionDays"/> to
-    /// <see cref="MaxSessionRetentionDays"/>. No variable.
+    /// <see cref="MaxSessionRetentionDays"/>. 30 days by default since 2026-12-05 (the user's ask; 0, forever, until then): a profile that
+    /// saved its own value keeps it, so only a fresh one gets it. No variable.
     /// </summary>
     public int SessionRetentionDays { get; set; } = DefaultSessionRetentionDays;
 
-    public const int DefaultSessionRetentionDays = 0;
+    public const int DefaultSessionRetentionDays = 30;
 
     public const int MinSessionRetentionDays = 0;
 
@@ -722,9 +722,9 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Which session names the rule above the input row shows at its right edge (2026-09-18): one
-    /// of <see cref="Sessions.SessionShowName.Names"/> — <c>all-names</c> (the first line, then the
-    /// model's slug in its place), <c>model-written</c> (a model-written or typed name alone, never
-    /// the first line) or <c>none</c> (no name shows above the input row). Anything else reads as
+    /// of <see cref="Sessions.SessionShowName.Names"/> — <c>all</c> (the first line, then the
+    /// model's slug in its place; <c>all-names</c> until 2026-10-13), <c>model-written</c> (a model-written or typed name alone, never
+    /// the first line; the default since 2026-12-05, the user's ask) or <c>none</c> (no name shows above the input row). Anything else reads as
     /// <see cref="Sessions.SessionShowName.Default"/> with a warning. Read at each draw; no reconnect. No variable.
     /// </summary>
     public string SessionShowName { get; set; } = Sessions.SessionShowName.Default;
@@ -882,10 +882,10 @@ public sealed class AppSettingsData
     /// the plan's approval pane, and <c>/plan gaps</c>, review the plan pass after pass until one finds no gaps). With gaps still
     /// reported after the last pass, the loop stops and the plan goes back to the pane. <see cref="MinPlanGapPasses"/> to
     /// <see cref="MaxPlanGapPasses"/>; 0 is no limit on the screen (ESC stops it) and <see cref="MaxPlanGapPasses"/> headless, which
-    /// has no ESC. Read when a loop starts. The first row of <c>/settings</c> › Automation, heading its Gap review section (Plan mode until 2026-11-23; on Servers › Common,
+    /// has no ESC. Read when a loop starts. The first row of <c>/settings</c> › Plans (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on Servers › Common,
     /// under <see cref="LlmMaxToolIterations"/>, until 2026-10-21, the user's ask). No variable.
     /// The most went 20 → 50 on 2026-10-18 (the user's ask: long reviews lean on 43e4cfae's compaction) and 50 → 100 on 2026-10-21 (the user's
-    /// ask; the row reads <c>Plan gap max passes</c> since, "LLM plan gap max passes" until later that day); <see cref="MaxCodeAuditPasses"/> follows. The default went 5 → 50 on 2026-10-21
+    /// ask; the row read <c>Plan gap max passes</c> since, "LLM plan gap max passes" until later that day, and <c>Gap review max passes</c> since 2026-12-05); <see cref="MaxCodeAuditPasses"/> follows. The default went 5 → 50 on 2026-10-21
     /// (the user's ask); a profile that saved 5 keeps it.
     /// </summary>
     public int PlanGapPasses { get; set; } = DefaultPlanGapPasses;
@@ -902,7 +902,7 @@ public sealed class AppSettingsData
     /// none and pointed at an area no earlier pass covered. Every pass counts toward <see cref="PlanGapPasses"/>; a clean pass at
     /// that limit stops the loop unconfirmed, and a limit below this count lowers it to the limit for that review. <c>/plan gaps
     /// confirm</c> raises it to at least 2. <see cref="MinPlanGapCleanPasses"/> to <see cref="MaxPlanGapCleanPasses"/>. Read when a
-    /// loop starts. The Gap review section of <c>/settings</c> › Automation (Plan mode until 2026-11-23; Servers › Common until 2026-10-21), under <see cref="PlanGapPasses"/>. No variable.
+    /// loop starts. The Gap review section of <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23; Servers › Common until 2026-10-21), under <see cref="PlanGapPasses"/>. No variable.
     /// </summary>
     public int PlanGapCleanPasses { get; set; } = DefaultPlanGapCleanPasses;
 
@@ -916,7 +916,7 @@ public sealed class AppSettingsData
     /// focus goes in turn, and most reviews confirm once, so they only ever got the first. On, a plan's revision is weighed by area
     /// (<see cref="Plans.PlanFocusAreas"/>) and an audit's pass by the dimensions of the findings it made, reopened or revised; the pick takes the most-changed
     /// area not yet looked at (<see cref="Plans.ConfirmFocusPick"/>). Read when a review or an audit starts (a resumed gap review keeps its start's value,
-    /// an audit resume reads it again). Last on <c>/settings</c> › Automation, under its own Gap reviews and audits heading since 2026-11-23 (the user's
+    /// an audit resume reads it again). On <c>/settings</c> › Plans after the Code audit rows (2026-12-05, the user's order; last on Automation until then), under its own Gap reviews and audits heading since 2026-11-23 (the user's
     /// ask; in Plan mode under <see cref="PlanGapCleanPasses"/> until then). No variable.
     /// </summary>
     public bool ConfirmFocusByChange { get; set; }
@@ -927,7 +927,7 @@ public sealed class AppSettingsData
     /// as any plan-mode turn is; off, it is offered none of the three (whatever <see cref="AskUser"/> and the camera and screen
     /// settings say, during a pass only), and a decision only the user can make goes into the plan's <c>## Risks</c> as an open
     /// question, which is not a gap. Read every turn, so turning it off mid-review applies from the next pass. The Gap review
-    /// section of <c>/settings</c> › Automation (Plan mode until 2026-11-23), under <see cref="PlanGapCleanPasses"/>. No variable.
+    /// section of <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapCleanPasses"/>. No variable.
     /// </summary>
     public bool PlanGapAskUser { get; set; } = true;
 
@@ -936,7 +936,7 @@ public sealed class AppSettingsData
     /// <see cref="Timers.TimerTones.Names"/>, <c>silent</c> by default (opt in). A converged review rings as its approval pane opens; every other
     /// stop the user didn't cause (at the limit, stalled, no revision, a failed pass; <see cref="Plans.PlanGapLoop.Rings"/>) rings at the stop,
     /// never Esc, the page's Stop or a message, and only where audio exists. An unknown value reads as <c>silent</c>. The Gap review section of
-    /// <c>/settings</c> › Automation (Plan mode until 2026-11-23), under <see cref="PlanGapAskUser"/>. No variable.
+    /// <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapAskUser"/>. No variable.
     /// </summary>
     public string PlanGapStopTone { get; set; } = Timers.TimerTones.Silent;
 
@@ -945,7 +945,7 @@ public sealed class AppSettingsData
     /// one step per fresh conversation, the app deciding whether a step stands): <c>off</c>, <c>model</c> (a one-shot request to the chat's
     /// model), <c>advisor</c> (the first advisor offered) or <c>any</c> (the default: an advisor when one is offered, else the model);
     /// <see cref="Plans.RalphReviewerMode"/>. A failed review unticks the step; an unclear one leaves it standing, unchecked. Snapshotted when a
-    /// loop starts. The Ralph loop section of <c>/settings</c> › Automation, after Plan mode. No variable.
+    /// loop starts. The Ralph loop section of <c>/settings</c> › Plans, last since 2026-12-05 (the user's order; after Plan mode on Automation until then). No variable.
     /// </summary>
     public string RalphLoopReviewer { get; set; } = Plans.RalphReviewerMode.Default;
 
@@ -1013,13 +1013,14 @@ public sealed class AppSettingsData
     /// done pane comes back. The plan gap passes' range (<see cref="MinCodeAuditPasses"/> to <see cref="MaxCodeAuditPasses"/>, defined as theirs
     /// so the loop never clamps what this row offers); 0 is no limit on the screen (Esc stops it) and <see cref="MaxCodeAuditPasses"/> headless.
     /// A count on <c>/code-audit</c> overrides it for that run. Read when an audit starts. The Code audit section of <c>/settings</c> ›
-    /// Automation, after Ralph loop. No variable.
+    /// Plans, after Gap review (Automation, after Ralph loop, until 2026-12-05). 50 by default since 2026-12-05 (the user's ask, as the gap
+    /// review's; 5 until then). No variable.
     /// </summary>
     public int CodeAuditPasses { get; set; } = DefaultCodeAuditPasses;
 
     public const int MinCodeAuditPasses = MinPlanGapPasses;
     public const int MaxCodeAuditPasses = MaxPlanGapPasses;
-    public const int DefaultCodeAuditPasses = 5;
+    public const int DefaultCodeAuditPasses = 50;
 
     /// <summary>
     /// How many passes in a row must find nothing new before a code audit ends (2026-10-18): a confirming pass looks first where no pass has
@@ -3662,13 +3663,6 @@ public sealed class AppSettingsData
     /// The fit marks follow it. A change restarts the server. No variable.
     /// </summary>
     public string EmbeddedKvCache { get; set; } = EmbeddedLlm.EmbeddedKvCache.Default;
-
-    /// <summary>
-    /// Whether the toolbar's and the status bar's model item starts with the running embedded server's KV cache precision (2026-12-04, the user's
-    /// ask and name, <i>Show KV on tool bars</i>): <c>8-bit · qwen3.8-27b ●</c>, in the name's color, the name cut first. A double-click on it lands on
-    /// <see cref="EmbeddedKvCache"/>'s row. On by default; nothing shows for any other server. No variable.
-    /// </summary>
-    public bool EmbeddedKvOnToolbars { get; set; } = true;
 
     /// <summary>
     /// The context <see cref="EmbeddedKvCache"/> <c>fit</c> aims for, in tokens (2026-12-02, the user's idea and name, <i>Embedded fit target</i>; a row of

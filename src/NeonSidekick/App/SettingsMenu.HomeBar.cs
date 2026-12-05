@@ -5,7 +5,7 @@ using Spectre.Console;
 
 namespace NeonSidekick.App;
 
-// ── The home bar's picker: /settings › Client › Toolbars › Home bar (Chat's until 2026-11-21) and /homebar edit (2026-10-12) ──
+// ── The home bar's picker: /settings › Layout › Home bar (Chat's until 2026-11-21) and /homebar edit (2026-10-12) ──
 
 internal sealed partial class SettingsMenu
 {

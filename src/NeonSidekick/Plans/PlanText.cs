@@ -429,7 +429,7 @@ public static class PlanText
 
     /// <summary>A pass limit below the clean count (2026-10-17, the user's call): said once as pass 1 begins. Pinned.</summary>
     public static string CleanLoweredNotice(int limit, int asked) =>
-        $"{Glyph} The pass limit ({N(limit)}) is below Plan gap clean passes ({N(asked)}): this review finishes on {CleanRun(limit)}.";
+        $"{Glyph} The pass limit ({N(limit)}) is below Gap review clean streak ({N(asked)}): this review finishes on {CleanRun(limit)}.";
 
     /// <summary>The approval pane's note once enough passes found no gaps; with <paramref name="clean"/> above 1 (2026-10-17), the confirmation said.</summary>
     public static string ConvergedNote(int passes, int closed, int clean = 1) =>
@@ -540,7 +540,7 @@ public static class PlanText
     /// <summary>Headless (2026-10-13): no Esc to stop a loop with no limit; <paramref name="fromCommand"/> (2026-10-17) when the 0 was typed as <c>/plan gaps 0</c>.</summary>
     public static string GapsHeadlessCapNotice(int cap, bool fromCommand = false) => fromCommand
         ? $"{Glyph} /plan gaps 0 means no limit, but headless has no Esc: at most {N(cap)} passes."
-        : $"{Glyph} Plan gap max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
+        : $"{Glyph} Gap review max passes is 0 (no limit), but headless has no Esc: at most {N(cap)} passes.";
 
     /// <summary>The --log line of a pass: its gaps whole, whether it asked an advisor, and since 2026-10-17 its minor fixes and its cost.</summary>
     public static string PassLogLine(int pass, int revision, IReadOnlyList<string> gaps, bool advisorAsked, IReadOnlyList<string>? minor = null, PlanPassRecord? cost = null)

@@ -114,7 +114,7 @@ public sealed class AuditSession
 
     /// <summary>
     /// A call whose changes are low only keeps the clean streak (2026-11-17, <see cref="Settings.AppSettingsData.CodeAuditLowKeepsStreak"/>, the
-    /// shadow rule adopted): read when the audit starts or resumes, as <c>Code audit clean passes</c> is.
+    /// shadow rule adopted): read when the audit starts or resumes, as <c>Code audit clean streak</c> is.
     /// </summary>
     public bool LowKeepsStreak { get; private set; }
 

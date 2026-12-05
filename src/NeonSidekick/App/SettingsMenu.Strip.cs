@@ -27,12 +27,13 @@ internal sealed partial class SettingsMenu
     /// since later still (the user's call: General renamed Chat and grouped with Sessions and Botchat under <see cref="ClientTabTitle"/>);
     /// Client, Servers, Advisors, Voice later still (the user's order: Advisors before Voice); Client, Servers, Advisors, Automation, Voice since
     /// 2026-10-21 (the user's ask: plan mode's gap review, the Ralph loop and code audits off Servers › Common, a plain tab of their own);
-    /// Toolbars last since 2026-11-29 (the user's ask and pick: off Client, a plain root tab after Voice).
+    /// Toolbars last since 2026-11-29 (the user's ask and pick: off Client, a plain root tab after Voice); Automation renamed Plans on 2026-12-05 (the user's pick);
+    /// Toolbars renamed Layout on 2026-12-05 (the user's pick).
     /// <see cref="TabTitles"/> and <see cref="TabFields"/> stay the leaf tabs (twelve since the LLM tab's split, later that day), in the order the
     /// arrows walk them (<see cref="StripTabs"/>), each a sub-tab of its group on the second strip. Pinned.
     /// </summary>
     /// <remarks>Spelled out, never read off <see cref="TabTitles"/>: a static of another part of the class may not be set yet.</remarks>
-    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, ServersTabTitle, AdvisorsTabTitle, AutomationTabTitle, VoiceTabTitle, ToolbarsTabTitle];
+    public static readonly IReadOnlyList<string> StripTitles = [ClientTabTitle, ServersTabTitle, AdvisorsTabTitle, PlansTabTitle, VoiceTabTitle, LayoutTabTitle];
 
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
@@ -40,9 +41,9 @@ internal sealed partial class SettingsMenu
         [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI before Botchat since 2026-11-29 (the user's ask)
         [SettingsTab.Common, SettingsTab.SelfHosted, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Self-hosted before Embedded (later on 2026-12-04, the user's change of mind)
         [SettingsTab.Advisors],
-        [SettingsTab.Automation],
+        [SettingsTab.Plans],
         [SettingsTab.Tts, SettingsTab.Stt],
-        [SettingsTab.Toolbars],   // a root tab, last, since 2026-11-29 (the user's ask and pick)
+        [SettingsTab.Layout],   // a root tab, last, since 2026-11-29 (the user's ask and pick); Layout since 2026-12-05
     ];
 
     /// <summary>Whether strip tab <paramref name="strip"/> (a <see cref="StripTitles"/> index) is a group: Client, Servers and Voice. Pure.</summary>
@@ -76,7 +77,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The picker's root under a group's tab (2026-10-10, <c>/tools</c>' <c>GroupCrumb</c>): <c>⚙️ Settings › Client</c> for a row of Chat,
     /// Sessions, Web UI (2026-10-14) or Botchat, <c>⚙️ Settings › Servers</c> for a row of Common, Http, Embedded, Docker, Anthropic or OpenAI,
-    /// <c>⚙️ Settings › Voice</c> for TTS and STT; the title alone elsewhere (Advisors, Automation, and Toolbars since 2026-11-29). Pinned.
+    /// <c>⚙️ Settings › Voice</c> for TTS and STT; the title alone elsewhere (Advisors, Plans, and Layout, Toolbars from 2026-11-29). Pinned.
     /// </summary>
     public static string GroupCrumb(SettingsTab tab) => PlaceOf(tab) is var (strip, _) && IsGroup(strip) ? Title + " › " + StripTitles[strip] : Title;
 

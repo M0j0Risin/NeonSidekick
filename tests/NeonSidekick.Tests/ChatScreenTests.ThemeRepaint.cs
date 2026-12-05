@@ -69,7 +69,7 @@ public partial class ChatScreenTests
     public async Task Theme_ASecondRepaint_ReusesThePicturesIds()
     {
         using var theme = new ThemeScope();
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = true; d.WelcomeSplashMode = "off"; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = ThumbnailSize.Default; d.WelcomeSplashMode = "off"; });
         PaneOf40Rows();
         long id = SeedPictureSession();
         int afterFirst = -1, afterSecond = -1;

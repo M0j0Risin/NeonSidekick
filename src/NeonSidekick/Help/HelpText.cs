@@ -26,7 +26,7 @@ public static class HelpText
     public const int MaxMatches = 8;
 
     // The panes' one-liners: README's Available Panes, kept short.
-    public const string SettingsPaneSummary = "the app's settings, in six tabs, three with a second row of tabs: Client (Chat: the profile and the screen; Sessions; Web UI; Botchat), Servers (Common: what every LLM server reads; Embedded; Self-hosted: what only the servers you run read; Docker, Anthropic with the Claude Code server and /claude, OpenAI), Advisors (the profile advisors), Automation (plan mode's gap review, the Ralph loop and code audits), Voice (TTS: speech output; STT: voice input) and Toolbars (the bars and their order)";
+    public const string SettingsPaneSummary = "the app's settings, in six tabs, three with a second row of tabs: Client (Chat: the profile and the screen; Sessions; Web UI; Botchat), Servers (Common: what every LLM server reads; Embedded; Self-hosted: what only the servers you run read; Docker, Anthropic with the Claude Code server and /claude, OpenAI), Advisors (the profile advisors), Plans (plan mode's gap review, code audits and the Ralph loop), Voice (TTS: speech output; STT: voice input) and Layout (the header, the menus' height, the bars and their order)";
     public const string ToolsPaneSummary = "the model's tools: Offered lists every tool, on or off (Enter flips one; Space on a group's heading switches the group, Enter opens its settings); Core, Files, Apps, Admin, Databases, Devices and Home hold each tool group's settings, one menu per group on a second row of tabs (←/→ step through every menu, Tab skips to the next main tab), with the pane's own options under Core › Options";
     public const string SkillsPaneSummary = "agent skills (SKILL.md folders): Offered lists and manages the installed skills, Reflection sets how the model writes and improves skills on its own, Options holds the skill switches and the project file";
     public const string McpPaneSummary = "external MCP servers: Servers lists and edits them, Tools shows what each offers, Options holds the master switch and the timeout";
@@ -420,7 +420,7 @@ public static class HelpText
     public const string LiveAuditAsk = "a code-audit pass leaves out the tools that ask while Code audit ask user is off";
     public const string LiveRalphAsk = "a Ralph loop pass leaves out the tools that ask the user while Ralph loop checkpoint is 0";
     public const string LiveHeadlessRalphAsk = "a headless Ralph loop pass leaves out the tools that ask the user";
-    public const string LiveGapAsk = "a plan gap pass leaves out the tools that ask while Plan gap ask user is off";
+    public const string LiveGapAsk = "a plan gap pass leaves out the tools that ask while Gap review ask user is off";
 
     /// <summary><c>Right now: not offered (Camera tool is off).</c>, or with no reason known <c>Right now: not offered.</c> Pinned.</summary>
     public static string LiveNotOffered(string? why) => string.IsNullOrEmpty(why) ? "Right now: not offered." : $"Right now: not offered ({why}).";

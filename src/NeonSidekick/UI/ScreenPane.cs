@@ -234,6 +234,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private bool _emojiShown;
     private int _emojiColumn;   // the button's column at the layout that placed it (2026-11-02, review P7-8)
 
+    // The draft row's clear button (2026-12-05, ClearButton): as the emoji button's, before it, only while there is a draft.
+    private Func<bool> _clearButton = static () => false;
+    private bool _clearShown;
+    private int _clearColumn;
+
+    // Whether a reply's watcher has the live row up (2026-12-05, LiveRow): the buttons show under its spinner.
+    private Func<bool> _liveRow = static () => false;
+
     // The upper rule's title (2026-09-28): the column it landed at (-1 = none drawn) and its cells, for TryHitRuleTitle.
     private int _ruleTitleColumn = -1;
     private int _ruleTitleCells;
@@ -249,7 +257,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private Func<string> _strip = static () => "";
     private Func<string> _trailer = static () => "";
     private Func<string> _trailerMark = static () => "";
-    private Func<string> _kvLead = static () => "";
+    private Func<string> _statusKv = static () => "";
     private Func<IReadOnlyList<HintSlot>>? _hintLayout;
     private string? _busyLabel;
     // The labels of the busy scopes still open, outermost first (a menu's spinner inside the turn's):
@@ -340,8 +348,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string _hintStrip = "";
     private int _trailerColumn = -1;
     private int _markColumn = -1;
-    private int _hintKvCells;   // the KV precision's cells at the hint row's model name's start (2026-12-04), 0 without one
-    private string _toolbarKvLead = "";   // the toolbar's KV precision as last drawn (2026-12-04)
+    private int _hintKvColumn = -1;   // the KV cache item's first column on the hint row (2026-12-05; its cells leading the name from 2026-12-04), −1 without one
+    private int _hintKvCells;
     // Where the strip starts and where the model's name and its mark end (2026-10-12, Hint bar's order): 0 and open ends while the
     // model keeps the right edge; the model's own cells when HintLayout puts it in the flow.
     private int _hintStripColumn;
@@ -522,8 +530,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,
 
         /// <summary>
-        /// The embedded KV cache's precision leading the model's name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): a
-        /// double-click lands on <c>/settings</c> › Embedded › KV cache (<c>/server kv</c>). Last, so the pinned numbers stand.
+        /// The KV cache item (2026-12-05, the user's ask: the Status bar's <c>KV cache</c>, the embedded model's precision as a section of
+        /// its own; leading the model's name under <i>Show KV on tool bars</i> from 2026-12-04 until then): a double-click lands on
+        /// <c>/settings</c> › Embedded › KV cache (<c>/server kv</c>). Last, so the pinned numbers stand.
         /// </summary>
         Kv,
     }
@@ -598,6 +607,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,
         Model,
         Divider,
+        Kv,   // 2026-12-05, the user's ask: the embedded model's KV cache precision, an item of its own (it led the model's name until then)
     }
 
     /// <summary>What a divider draws on the tool bar and the home bar (2026-10-13, the user's pick: a dim bar). Pinned.</summary>
@@ -618,6 +628,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         public static ToolbarItem ModelOf(string name, string mark = "") => new(ToolbarItemKind.Model, name, false, mark);
 
         public static ToolbarItem DividerOf() => new(ToolbarItemKind.Divider, DividerGlyph);
+
+        /// <summary>The KV cache item (2026-12-05): the embedded model's precision, <c>8-bit</c>, drawn in the name's style.</summary>
+        public static ToolbarItem KvOf(string word) => new(ToolbarItemKind.Kv, word);
     }
 
     /// <summary>The part of the toolbar a click landed on (<see cref="TryHitToolbar"/>).</summary>
@@ -642,8 +655,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Mark,
 
         /// <summary>
-        /// The embedded KV cache's precision leading the name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>) — the screen lands on
-        /// <c>/settings</c> › Embedded › KV cache on a pair there (<c>/server kv</c>), as the hint row's.
+        /// The KV cache item (2026-12-05, the user's ask: the Tool bar's <c>KV cache</c>, an item of its own; leading the name under
+        /// <i>Show KV on tool bars</i> from 2026-12-04 until then) — the screen lands on <c>/settings</c> › Embedded › KV cache on a pair
+        /// there (<c>/server kv</c>), as the hint row's.
         /// </summary>
         Kv,
     }
@@ -889,7 +903,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_busyLabel is null && y == top + HintRowBelowCursor)
             {
-                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, -1, 0, -1, 0, x, _hintKvCells), null);
+                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, -1, 0, -1, 0, x, _hintKvColumn, _hintKvCells), null);
             }
 
             return null;
@@ -955,6 +969,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,   // later on 2026-10-12: the working directory, its text the slot's
         Usage,  // 2026-10-13: the token tally, its text the slot's (empty while it stands aside); the busy row puts its own tally there
         Spinner,   // later on 2026-10-13: the busy row's spinner, label and stop hint stand here; nothing on the standing row
+        Kv,     // 2026-12-05, the user's ask: the KV cache item, its text StatusKv's (the model's name carried it until then)
     }
 
     /// <summary>
@@ -969,6 +984,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         public static HintSlot Path(string text) => new(HintSlotKind.Path, text);
         public static HintSlot UsageOf(string text) => new(HintSlotKind.Usage, text);
         public static HintSlot Spinner { get; } = new(HintSlotKind.Spinner);
+        public static HintSlot Kv { get; } = new(HintSlotKind.Kv);   // 2026-12-05: its text is StatusKv's, read as the row is drawn
 
         /// <summary>This slot at the right edge (later on 2026-10-12: the model and the working directory while they ended the row; any slot pinned right since 2026-10-13).</summary>
         public HintSlot AtRight() => this with { Right = true };
@@ -1374,8 +1390,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <summary>
     /// The draft row's emoji button (2026-10-11, the user's ask; the screen answers its <c>Emoji picker</c> setting):
     /// <see cref="EmojiGlyph"/> in <see cref="Theme.Hint"/> at the first input row's end, one blank before it and the last column
-    /// left empty as every row's is, the draft wrapped <see cref="EmojiButtonCells"/> narrower to keep clear of it. Drawn only at
-    /// the idle line: not under an overlay, nor while a spinner runs (a reply's clicks are the watcher's), nor in a window too
+    /// left empty as every row's is, the draft wrapped <see cref="EmojiButtonCells"/> narrower to keep clear of it. Drawn at
+    /// the idle line and on a reply's live row (<see cref="LiveRow"/>, 2026-12-05, the user's ask): not under an overlay, nor under a
+    /// spinner with no live row (a slash command's wait, where a click would find no editor), nor in a window too
     /// narrow to spare the cells. False = no button (the default). Read at each layout; a click on it is
     /// <see cref="TryHitEmojiButton"/>.
     /// </summary>
@@ -1384,6 +1401,38 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         get => _emojiButton;
         set => _emojiButton = value ?? throw new ArgumentNullException(nameof(value));
     }
+
+    /// <summary>
+    /// The draft row's clear button (2026-12-05, the user's ask; the screen answers its <c>Clear button</c> setting): <see cref="ClearGlyph"/>
+    /// in <see cref="Theme.Hint"/> before the emoji button (<c>✕ ☺</c>, so the ☺ never moves), or alone at the row's end, while there is a
+    /// draft. Shown where the emoji button may be (the idle line, a reply's live row), and the first to give way in a narrow window.
+    /// False = no button (the default). Read at each layout; a click on it is <see cref="TryHitClearButton"/>.
+    /// </summary>
+    public Func<bool> ClearButton
+    {
+        get => _clearButton;
+        set => _clearButton = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Whether a reply's watcher has the live row up (2026-12-05): the input row's buttons show under its spinner then, a click on them
+    /// reaching the live editor. False (the default) keeps them off under every spinner. Read at each layout;
+    /// <see cref="RefreshInputButtons"/> asks again when it changes.
+    /// </summary>
+    public Func<bool> LiveRow
+    {
+        get => _liveRow;
+        set => _liveRow = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// The clear button's glyph (2026-12-05): U+2715, one cell, a text glyph <see cref="Theme.Hint"/> dims; not <see cref="CloseGlyph"/>'s ×
+    /// (clearing a draft isn't closing anything). The Web UI's message box clears with the same glyph.
+    /// </summary>
+    public const string ClearGlyph = "✕";
+
+    /// <summary>The cells the clear button takes from the draft's wrap: the blank before <see cref="ClearGlyph"/> and the glyph.</summary>
+    public const int ClearButtonCells = 2;
 
     /// <summary>
     /// The emoji button's glyph (2026-10-11, the user's pick of four): the CP437 smiley, a text glyph the terminal's font draws, so
@@ -1397,13 +1446,36 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The fewest cells the draft keeps for itself before the button gives way (a very narrow window).
     private const int EmojiButtonMinCells = 10;
 
+    /// <summary>Whether the input row's buttons may show now: no overlay, and the idle line or a reply's live row (2026-12-05).</summary>
+    private bool InputButtonsAllowed() => _overlay is null && (_busyLabel is null || _liveRow());
+
     /// <summary>Whether a layout at <paramref name="width"/> makes room for the emoji button now (see <see cref="EmojiButton"/>).</summary>
     private bool EmojiButtonApplies(int width) =>
-        _overlay is null && _busyLabel is null && InputLine.AvailableCells(width) - EmojiButtonCells >= EmojiButtonMinCells && _emojiButton();
+        InputButtonsAllowed() && InputLine.AvailableCells(width) - EmojiButtonCells >= EmojiButtonMinCells && _emojiButton();
 
-    /// <summary>The cells a draft row wraps at, at <paramref name="width"/>: <see cref="InputLine.AvailableCells"/>, less the emoji button's while the last layout made room for it.</summary>
+    /// <summary>
+    /// Whether a layout at <paramref name="width"/> makes room for the clear button now (see <see cref="ClearButton"/>): a draft, and room
+    /// beside the emoji button when <paramref name="emoji"/>; short of room the clear button goes first.
+    /// </summary>
+    private bool ClearButtonApplies(int width, bool emoji) =>
+        _text.Length > 0 && InputButtonsAllowed()
+            && InputLine.AvailableCells(width) - (emoji ? EmojiButtonCells : 0) - ClearButtonCells >= EmojiButtonMinCells && _clearButton();
+
+    /// <summary>The cells a draft row wraps at, at <paramref name="width"/>: <see cref="InputLine.AvailableCells"/>, less the buttons' while the last layout made room for them.</summary>
     private int InputCells(int width) =>
-        _emojiShown ? InputLine.AvailableCells(width) - EmojiButtonCells : InputLine.AvailableCells(width);
+        InputLine.AvailableCells(width) - (_emojiShown ? EmojiButtonCells : 0) - (_clearShown ? ClearButtonCells : 0);
+
+    /// <summary>
+    /// The input row laid out again when its buttons' state changed (2026-12-05: a reply's live row came or went, <see cref="LiveRow"/>);
+    /// nothing when nothing changed, so a call at both ends of a watch never blinks. Any thread.
+    /// </summary>
+    public void RefreshInputButtons()
+    {
+        lock (_gate)
+        {
+            RefreshGhost();
+        }
+    }
 
     /// <summary>
     /// Whether a click at buffer cell (<paramref name="x"/>, <paramref name="y"/>) landed on the draft row's emoji button
@@ -1426,8 +1498,33 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             // The terminal's cursor is on the area's row _cursorRow; the button is on its first row, at the column the layout that drew
             // it put it (2026-11-02, review P7-8: the window's width now, a click just after a narrowing missed the glyph still shown).
+            // Beside the clear button (2026-12-05) the blank between them is neither's: the glyph and the cell after it.
             int column = _emojiColumn;
-            return y == top - _cursorRow && x >= column - 1 && x <= column + 1;
+            return y == top - _cursorRow && x >= (_clearShown ? column : column - 1) && x <= column + 1;
+        }
+    }
+
+    /// <summary>
+    /// Whether a click at buffer cell (<paramref name="x"/>, <paramref name="y"/>) landed on the draft row's clear button
+    /// (2026-12-05, <see cref="ClearButton"/>): its glyph and the cell either side alone, the glyph and the cell before it beside the
+    /// emoji button (the blank between them is neither's). False as <see cref="TryHitEmojiButton"/> is.
+    /// </summary>
+    public bool TryHitClearButton(int x, int y)
+    {
+        if (!Enabled)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            if (!_drawn || _drawnOverlay || !_clearShown || _batch > 0 || _modal > 0 || _geometry?.CursorTop() is not int top)
+            {
+                return false;
+            }
+
+            int column = _clearColumn;
+            return y == top - _cursorRow && x >= column - 1 && x <= (_emojiShown ? column : column + 1);
         }
     }
 
@@ -1778,14 +1875,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// The embedded KV cache's precision the model's name starts with on both bars (2026-12-04, the user's ask: <i>Show KV on tool bars</i>;
-    /// the screen puts <c>8-bit · </c> ahead of the name): read as each bar is drawn, so a click on those cells is
-    /// <see cref="HintZone.Kv"/> / <see cref="ToolbarZone.Kv"/>; empty = none.
+    /// The Status bar's KV cache item (2026-12-05, the user's ask: a section of its own, where <see cref="HintSlot.Kv"/> stands): the
+    /// embedded model's precision, <c>8-bit</c>, read as the row is drawn; empty = none, and the part is left out. <c>KvLead</c> from
+    /// 2026-12-04 until then, the precision the model's name started with.
     /// </summary>
-    public Func<string> KvLead
+    public Func<string> StatusKv
     {
-        get => _kvLead;
-        set => _kvLead = value ?? throw new ArgumentNullException(nameof(value));
+        get => _statusKv;
+        set => _statusKv = value ?? throw new ArgumentNullException(nameof(value));
     }
 
     /// <summary>
@@ -1820,23 +1917,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>Between the trailer's text and its mark.</summary>
     public const string MarkSeparator = " ";
-
-    /// <summary>
-    /// What sets the embedded KV cache's precision off the model's name it leads (2026-12-04, the user's ask: <i>Show KV on tool bars</i>):
-    /// <c>8-bit · qwen3.8-27b ●</c>, in the name's style. The name is cut from its end (<see cref="Fit"/>), so it shrinks first. Pinned.
-    /// </summary>
-    public const string KvSeparator = " · ";
-
-    /// <summary>
-    /// The cells of <paramref name="lead"/> (<see cref="KvLead"/>) at the start of the drawn <paramref name="text"/>, its own zone (2026-12-04);
-    /// 0 when there is none or the text doesn't start with it. Pure.
-    /// </summary>
-    public static int KvLeadCells(string text, string lead)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        ArgumentNullException.ThrowIfNull(lead);
-        return lead.Length > 0 && text.StartsWith(lead, StringComparison.Ordinal) ? TextCells.Width(lead) : 0;
-    }
 
     /// <summary>
     /// The least cells the model's name is cut to (2026-09-28, the user's call, sixteen; eight since later on 2026-10-12, the user's
@@ -1964,9 +2044,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
-    /// <summary>Between two runs of a group: <see cref="ToolbarModelSeparator"/> between two texts (the path and the name), else one blank (2026-10-13); a blank either side of a divider (later that day).</summary>
+    /// <summary>
+    /// Between two runs of a group: <see cref="ToolbarModelSeparator"/> between two texts (the path, the name and since 2026-12-05 the KV
+    /// cache), else one blank (2026-10-13); a blank either side of a divider (later that day).
+    /// </summary>
     private static string RunSeparator(ToolbarRun before, ToolbarRun after) =>
-        before.Kind is ToolbarItemKind.Path or ToolbarItemKind.Model && after.Kind is ToolbarItemKind.Path or ToolbarItemKind.Model ? ToolbarModelSeparator : " ";
+        IsText(before.Kind) && IsText(after.Kind) ? ToolbarModelSeparator : " ";
+
+    private static bool IsText(ToolbarItemKind kind) => kind is ToolbarItemKind.Path or ToolbarItemKind.Model or ToolbarItemKind.Kv;
 
     /// <summary>
     /// <paramref name="runs"/> without a divider the squeeze left at either end or beside another (later on 2026-10-13, the shared
@@ -2177,6 +2262,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 ToolbarItemKind.Glyph => FitStrip(run.Text, room),
                 ToolbarItemKind.Path => FitPath(run.Text, room),
                 ToolbarItemKind.Divider => "",
+                ToolbarItemKind.Kv => "",   // the KV cache goes whole, never cut (2026-12-05)
                 _ => NameAndMark(run.Text, "", room),
             };
             if (text.Length > 0)
@@ -4918,13 +5004,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         bool emoji = _emojiShown;
-        if (GhostApplies() == _shownGhostCells > 0 && EmojiButtonApplies(Width) == emoji)
+        bool clear = _clearShown;
+        bool emojiNow = EmojiButtonApplies(Width);
+        if (GhostApplies() == _shownGhostCells > 0 && emojiNow == emoji && ClearButtonApplies(Width, emojiNow) == clear)
         {
             return;
         }
 
         var shown = LayoutInput(Width, Height - BarRows - _stripRows - _scrollRows);
-        if (shown.Rows.Count == _inputRows && _emojiShown == emoji)
+        if (shown.Rows.Count == _inputRows && _emojiShown == emoji && _clearShown == clear)
         {
             RewriteInputRows(shown);
         }
@@ -5443,14 +5531,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         int firstRow = _firstRow;
         bool emoji = _emojiShown;
+        bool clear = _clearShown;
         var shown = LayoutInput(Width, Height - BarRows - _stripRows - _scrollRows);
         if (_stripRows > 0 && (text.Length == 0) != _drawnStripHighlight)
         {
             // The draft emptied or filled under a highlighted strip: the highlight follows it, the whole pane again.
             Redraw();
         }
-        else if (shown.Rows.Count == _inputRows && firstRow == _firstRow && _emojiShown == emoji)
+        else if (shown.Rows.Count == _inputRows && firstRow == _firstRow && _emojiShown == emoji && _clearShown == clear)
         {
+            // A button that came or went (the ✕ on the first character or the clear, 2026-12-05) is past the rewrite's cells: redrawn below.
             RewriteInputRows(shown);
             // A hint that reads the draft (the splash hint, 2026-09-20) follows it on the same
             // key, not at the next tick; under an overlay's slot the standing hint is the overlay's.
@@ -5585,6 +5675,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         // The emoji button's room is decided here, so the draw, the rewrites and the hits all wrap as this layout did.
         _emojiShown = EmojiButtonApplies(width);
         _emojiColumn = width - 2;
+        _clearShown = ClearButtonApplies(width, _emojiShown);   // 2026-12-05: before the ☺, or in its place without it
+        _clearColumn = _emojiShown ? width - 4 : width - 2;
         var layout = InputLayout.Wrap(_text, _cursor, InputCells(width));
         int shown = Math.Min(layout.Rows.Count, MaxInputRows(height));
         if (layout.CursorRow < _firstRow)
@@ -5858,7 +5950,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return false;
             }
 
-            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintKvCells);
+            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintKvColumn, _hintKvCells);
             if (hit.Zone == HintZone.Row && _tallyColumn >= 0 && x >= _tallyColumn && x < _tallyColumn + _tallyCells)
             {
                 hit = new HintHit(HintZone.Usage, "", _tallyColumn);   // the busy row's tally apart from the spinner (2026-10-13)
@@ -5921,10 +6013,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <summary>
     /// The widest <c>HintHitAt</c>: <see cref="HintHitAt(string, int, int, int, int, int, int, int, int, int, int, int, int)"/> with the working
     /// directory's <paramref name="pathCells"/> from <paramref name="pathColumn"/> (−1 for none; later on 2026-10-12): <see cref="HintZone.Path"/>;
-    /// and the KV cache's precision leading the name, <paramref name="kvCells"/> wide (2026-12-04). The path's shell mark, a zone of its own from
+    /// and the KV cache item's <paramref name="kvCells"/> from <paramref name="kvColumn"/> (−1 for none, 2026-12-05; its precision's cells
+    /// leading the name from 2026-12-04 until then): <see cref="HintZone.Kv"/>. The path's shell mark, a zone of its own from
     /// 2026-12-03, went on 2026-12-04 (the user's call: the toolbar's own items say it). Pinned.
     /// </summary>
-    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, int kvCells = 0)
+    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, int kvColumn = -1, int kvCells = 0)
     {
         ArgumentNullException.ThrowIfNull(strip);
         if (markColumn >= 0 && x >= markColumn && x < markEnd)
@@ -5934,13 +6027,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         if (trailerColumn >= 0 && x >= trailerColumn && x < trailerEnd)
         {
-            // The KV cache's precision leading the name (2026-12-04, kvCells its width): the word is its own, the separator the row's.
-            if (kvCells > 0 && x < trailerColumn + kvCells + KvSeparator.Length)
-            {
-                return x < trailerColumn + kvCells ? new HintHit(HintZone.Kv, "", trailerColumn) : new HintHit(HintZone.Row, "", -1);
-            }
-
             return new HintHit(HintZone.Trailer, "", trailerColumn);
+        }
+
+        if (kvColumn >= 0 && x >= kvColumn && x < kvColumn + kvCells)
+        {
+            return new HintHit(HintZone.Kv, "", kvColumn);
         }
 
         if (pathColumn >= 0 && x >= pathColumn && x < pathColumn + pathCells)
@@ -6081,15 +6173,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 case ToolbarItemKind.Model:
                     int mark = run.Mark.Length > 0 && run.Text.EndsWith(run.Mark, StringComparison.Ordinal) ? run.Column + run.Cells - TextCells.Width(run.Mark) : -1;
-                    if (KvLeadCells(run.Text, _toolbarKvLead) is > 0 and var kv && x < run.Column + kv + KvSeparator.Length)
-                    {
-                        // The KV cache's precision leading the name (2026-12-04): the word is its own, the separator the row's.
-                        return x < run.Column + kv ? new ToolbarHit(ToolbarZone.Kv, "", run.Column) : new ToolbarHit(ToolbarZone.Row, "", -1);
-                    }
-
                     return mark >= 0 && x >= mark ? new ToolbarHit(ToolbarZone.Mark, "", mark) : new ToolbarHit(ToolbarZone.Model, "", run.Column);
                 case ToolbarItemKind.Path:
                     return new ToolbarHit(ToolbarZone.Path, "", run.Column);
+                case ToolbarItemKind.Kv:
+                    return new ToolbarHit(ToolbarZone.Kv, "", run.Column);   // the KV cache item (2026-12-05; its lead in the name's run until then)
                 case ToolbarItemKind.Divider:
                     return new ToolbarHit(ToolbarZone.Row, "", -1);   // a divider is a blank's (later on 2026-10-13)
                 default:
@@ -6815,11 +6903,23 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                     rowCells = TextCells.Width(shown.Rows[i]);
                 }
 
-                if (i == 0 && _emojiShown)
+                if (i == 0 && (_emojiShown || _clearShown))
                 {
-                    // The emoji button (2026-10-11) past the wrap's cells and one blank, dim, the last column left empty.
+                    // The buttons (the ☺ 2026-10-11, the ✕ before it 2026-12-05) past the wrap's cells and one blank each, dim, the last column left empty.
                     _inner.Write(new RawText(new string(' ', Math.Max(0, InputCells(w) - rowCells) + 1)));
-                    _inner.Write(new RawText(EmojiGlyph, Theme.Hint));
+                    if (_clearShown)
+                    {
+                        _inner.Write(new RawText(ClearGlyph, Theme.Hint));
+                        if (_emojiShown)
+                        {
+                            _inner.Write(new RawText(" "));
+                        }
+                    }
+
+                    if (_emojiShown)
+                    {
+                        _inner.Write(new RawText(EmojiGlyph, Theme.Hint));
+                    }
                 }
 
                 EndRow();
@@ -8446,6 +8546,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintStripColumn = 0;
             _trailerColumn = -1;
             _markColumn = -1;
+            _hintKvColumn = -1;
             _hintKvCells = 0;
             _trailerEnd = int.MaxValue;
             _markEnd = int.MaxValue;
@@ -8547,6 +8648,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             _trailerColumn = -1;
             _markColumn = -1;
+            _hintKvColumn = -1;
             _hintKvCells = 0;
         }
 
@@ -8611,7 +8713,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _shownToolbar = laid.Row(cells);
         _shownToolbarOff = toolbar.OffKey;
         _toolbarRuns = placed;
-        _toolbarKvLead = _kvLead();
     }
 
     /// <summary>The model's name on the toolbar in the hint's style, its reasoning <paramref name="mark"/> at its end in the mark's own (later on 2026-10-12).</summary>
@@ -8695,7 +8796,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _shownToolbar = null;
         _shownToolbarOff = "";
         _toolbarRuns = [];
-        _toolbarKvLead = "";
     }
 
     /// <summary>
@@ -8801,6 +8901,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,
         Text,
         Spinner,
+        Kv,   // 2026-12-05: the KV cache item, never cut
     }
 
     /// <summary>A part of the hint row before it is placed (2026-10-13): its text — the model's name, its <paramref name="Mark"/> apart until it is fitted.</summary>
@@ -8837,9 +8938,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     {
         string strip = _strip();
         var model = new HintPart(HintPartKind.Model, _trailer(), _trailerMark());
+        var kv = new HintPart(HintPartKind.Kv, _statusKv());   // empty off the embedded server, and left out (2026-12-05)
         if (OverlayOnStatus || _hintLayout is not { } layout)
         {
-            return ([new(HintPartKind.Strip, strip), new(HintPartKind.Text, StandingHint())], [model]);
+            return ([new(HintPartKind.Strip, strip), new(HintPartKind.Text, StandingHint())], [kv, model]);
         }
 
         var left = new List<HintPart>();
@@ -8857,6 +8959,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 HintSlotKind.Strip => new HintPart(HintPartKind.Strip, strip),
                 HintSlotKind.Model => model,
+                HintSlotKind.Kv => kv,
                 HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? ""),
                 HintSlotKind.Usage => new HintPart(HintPartKind.Usage, Spaced(slot.Text ?? "")),
                 _ => new HintPart(HintPartKind.Text, Spaced(slot.Text ?? "")),
@@ -8918,6 +9021,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 HintSlotKind.Strip => new HintPart(HintPartKind.Strip, _strip()),
                 HintSlotKind.Usage => new HintPart(HintPartKind.Usage, usage),
                 HintSlotKind.Model => model,
+                HintSlotKind.Kv => new HintPart(HintPartKind.Kv, _statusKv()),   // under a reply too (2026-12-05)
                 HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? ""),
                 _ => null,
             };
@@ -8990,6 +9094,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _trailerColumn = -1;
         _trailerEnd = int.MaxValue;
         _markColumn = -1;
+        _hintKvColumn = -1;
         _hintKvCells = 0;
         _markEnd = int.MaxValue;
         if (laid.Find(HintPartKind.Model) is { Whole: true } model)
@@ -9002,8 +9107,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 _markColumn = model.Column + model.Cells - TextCells.Width(model.Mark);
                 _markEnd = _trailerEnd;
             }
+        }
 
-            _hintKvCells = KvLeadCells(model.Text, _kvLead());
+        if (laid.Find(HintPartKind.Kv) is { Whole: true } kv)
+        {
+            _hintKvColumn = kv.Column;   // the KV cache item's own cells (2026-12-05)
+            _hintKvCells = kv.Cells;
         }
 
         var path = laid.Find(HintPartKind.Path);
@@ -9223,6 +9332,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 HintPartKind.Path => FitPath(parts[i].Text, left),
                 HintPartKind.Model => "",
+                HintPartKind.Kv => "",   // whole or gone, never cut to "bit" (2026-12-05)
                 _ => FitTail(parts[i].Text, left),
             };
             if (cut.Length > 0)

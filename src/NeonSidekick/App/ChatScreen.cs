@@ -296,10 +296,10 @@ public readonly record struct CwdAction(CwdActionKind Kind, string Path);
 /// <summary>What a <c>/copy</c> argument asks for. Top-level like <see cref="CwdAction"/>, so the test project can pin the grammar.</summary>
 public enum CopyActionKind
 {
-    /// <summary>The last <see cref="CopyAction.Count"/> exchanges (at least one; more than there are means all).</summary>
+    /// <summary>The last <see cref="CopyAction.Count"/> exchanges, or replies with <c>model</c> (at least one; more than there are means all).</summary>
     Count,
 
-    /// <summary><c>all</c>: every exchange of the session.</summary>
+    /// <summary><c>all</c>: every exchange of the session, or every reply with <c>model</c>.</summary>
     All,
 
     /// <summary><c>code [&lt;n&gt;]</c> (2026-11-01): code block <see cref="CopyAction.Count"/> of the last reply, its last with 0.</summary>
@@ -312,9 +312,10 @@ public enum CopyActionKind
 /// <summary>
 /// <see cref="Count"/> is set for <see cref="CopyActionKind.Count"/>, and is at least 1 (for <see cref="CopyActionKind.Code"/> the block's
 /// number, 0 for the last); <see cref="Thinking"/>
-/// is <c>--thinking</c> (2026-09-26): the model's thinking copied too, where it happened.
+/// is <c>--thinking</c> (2026-09-26): the model's thinking copied too, where it happened. <see cref="ModelOnly"/> is <c>model</c>
+/// (2026-12-05, the user's call, the retired <c>Copy user prompt</c> setting's off): the model's replies alone, without your prompts.
 /// </summary>
-public readonly record struct CopyAction(CopyActionKind Kind, int Count, bool Thinking = false);
+public readonly record struct CopyAction(CopyActionKind Kind, int Count, bool Thinking = false, bool ModelOnly = false);
 
 /// <summary>What a <c>/queue</c> argument asks for (2026-09-21). Top-level like <see cref="CopyAction"/>, so the test project can pin the grammar.</summary>
 public enum QueueAction
@@ -1089,7 +1090,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// What the upper rule shows for <paramref name="session"/> under <paramref name="display"/>
     /// (<c>Session show name</c>, 2026-09-18): nothing without a session or under <c>none</c>; every
-    /// title under <c>all-names</c>; under <c>model-written</c> a model-written or typed title, never
+    /// title under <c>all</c>; under <c>model-written</c> a model-written or typed title, never
     /// the automatic first line. Pinned.
     /// </summary>
     public static string SessionRuleTitle(SessionSummary? session, SessionNameDisplay display) => session switch
@@ -1768,10 +1769,11 @@ internal sealed partial class ChatScreen
             // (2026-11-27; the queued count since 2026-11-26, off the status bar, where it rode the hint row from 2026-09-18).
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
-            Trailer = () => HintOn(StatusBarItems.Model) ? KvLed(ModelLabel(_session.ShownModelId), ToolbarKvWord()) : "",
+            Trailer = () => HintOn(StatusBarItems.Model) ? ModelLabel(_session.ShownModelId) : "",
             TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded) : "",
-            // The KV cache's precision leading the name on both bars (2026-12-04, the user's ask): its cells a click target of their own.
-            KvLead = () => ToolbarKvWord() ?? "",
+            // The KV cache item (2026-12-05, the user's ask: a section of its own, checked by default; it led the model's name from 2026-12-04
+            // under Embedded show KV on tool bars): the embedded server's precision, nothing on any other server.
+            StatusKv = () => HintOn(StatusBarItems.Kv) ? EmbeddedKvWord() ?? "" : "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
             Usage = () => HintOn(StatusBarItems.Usage) ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : "",
@@ -1825,6 +1827,10 @@ internal sealed partial class ChatScreen
             StripToggle = () => EffectiveView().ComfyPictureStrip && _pictureStrip.Count > 0 ? ViewerText.StripButton : null,
             // The draft row's ☺ (2026-10-11, the user's ask): the emoji picker's button while Emoji picker is on.
             EmojiButton = () => EffectiveView().EmojiPicker,
+            // The draft row's ✕ (2026-12-05, the user's ask): clears the draft as Esc does, while Clear button is on.
+            ClearButton = () => EffectiveView().ClearButton,
+            // Both show on a reply's live row too (2026-12-05, the user's ask).
+            LiveRow = () => _keys.LiveRow,
             Placeholder = InputPlaceholder,
         };
         _keys.Mirror = _pane;
@@ -1834,6 +1840,12 @@ internal sealed partial class ChatScreen
         // Ctrl+Alt+X (2026-10-01): the embedded model's kill switch, wherever the key is read.
         _keys.KillSwitch = KillSwitch;
         _keys.LearnCancel = CancelLearnByKey;
+        // The ☺ and Ctrl+J under a reply (2026-12-05, the user's ask): the picker over the reply, closed with the turn's other panes.
+        _keys.EmojiPick = () =>
+        {
+            _timers.Acknowledge();
+            return PickEmojiAsync(_paneClose?.Token ?? CancellationToken.None);
+        };
         // The home bar's clicks (2026-10-12), wherever they are read.
         _keys.HomeBarClick = HomeBarClick;
         // Whatever the watcher does is the PC's hand (later on 2026-10-14), even under a turn the page started: its lines, clicks and posts.
@@ -1868,9 +1880,9 @@ internal sealed partial class ChatScreen
         _input.ToggleStrip = TogglePictureStrip;
         _input.ToolbarNote = tool =>
         {
-            if (tool.Zone is ScreenPane.ToolbarZone.Kv && ToolbarKvWord() is { } kvWord)
+            if (tool.Zone is ScreenPane.ToolbarZone.Kv && EmbeddedKvWord() is { } kvWord)
             {
-                _pane.Flash(ToolbarItems.KvNote(kvWord));   // the KV cache's precision (2026-12-04)
+                _pane.Flash(ToolbarItems.KvNote(kvWord));   // the KV cache item (2026-12-04; its own item since 2026-12-05)
                 return;
             }
 
@@ -2326,7 +2338,7 @@ internal sealed partial class ChatScreen
     /// the user's ask: "it always shows whether memory is on or off"). Pinned.
     /// </summary>
     public static readonly string ToolbarStrip = string.Join(GlyphSeparator, ToolbarItems.Names
-        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Isolation or ToolbarItems.Path or ToolbarItems.Model))
+        .Where(id => id is not (ToolbarItems.CmdList or ToolbarItems.Police or ToolbarItems.Isolation or ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model))
         .Select(ToolbarItems.Glyph));
 
     /// <summary>
@@ -2475,7 +2487,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
         UI.ScreenPane.IsolationGlyph or Shell.ShellText.IsolationOffGlyph => ToolbarItems.Isolation,   // 2026-12-02
-        _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Model) && ToolbarItems.Glyph(id) == glyph),
+        _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model) && ToolbarItems.Glyph(id) == glyph),
     };
 
     /// <summary>
@@ -2543,7 +2555,7 @@ internal sealed partial class ChatScreen
         var dim = new List<int>();
         foreach (string id in order ?? ToolbarItems.Names)
         {
-            if (id is ToolbarItems.Path or ToolbarItems.Model || !items.Contains(id))
+            if (id is ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model || !items.Contains(id))
             {
                 continue;
             }
@@ -2573,7 +2585,7 @@ internal sealed partial class ChatScreen
     private static string? ToolbarGlyph(string id, Shell.CommandPolicyMode policy, bool police, bool watch, bool isolation) => id switch
     {
         ToolbarItems.Isolation => SettingsMenu.ValueGlyph(SettingsField.ShellIsolation, isolation ? "on" : "off"),   // one mapping with the row and its picker
-        ToolbarItems.Path or ToolbarItems.Model => null,
+        ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model => null,
         // One mapping with the Shell tab's rows and pickers (2026-12-02, SettingsMenu.ValueGlyph).
         ToolbarItems.CmdList => SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)),
         ToolbarItems.Police => SettingsMenu.ValueGlyph(SettingsField.ShellPolice, !police ? Shell.ShellText.PoliceOff : watch ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol),
@@ -2835,10 +2847,10 @@ internal sealed partial class ChatScreen
         // The model's name (2026-10-12, the user's ask: Model name), its reasoning glyph after it since later that day (the user's ask), as on the hint row.
         string model = ModelLabel(_session.ShownModelId);
         string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded);
-        model = KvLed(model, ToolbarKvWord(shown));   // 8-bit · qwen3 (2026-12-04, the user's ask)
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
-        var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost);
+        // The KV cache item (2026-12-05, the user's ask: an item of its own; it led the name from 2026-12-04): null off the embedded server.
+        var parts = ToolbarPartsFor(items, shown, path, model, mark, _noToolsOffered, EventLogsHere, DirectoryHere, IsolationHost, EmbeddedKvWord());
         return parts.Left.Count + parts.Right.Count == 0 ? null : parts;
     }
 
@@ -2846,10 +2858,10 @@ internal sealed partial class ChatScreen
     /// The toolbar's two groups for the items Show toolbar checks under <paramref name="shown"/> (2026-10-13, the user's ask: any item
     /// pinned left or right, <see cref="ToolbarItems.Sides"/>): each side's checked items in its order — a glyph as its switches allow
     /// (on the off slab where <see cref="ToolbarItemOff"/> says), the path <paramref name="path"/>, the name <paramref name="model"/> with
-    /// <paramref name="mark"/>; an empty one is left out. <paramref name="noToolsOffered"/> is the screen's own fact (2026-10-16,
-    /// <see cref="ToolbarItemOff"/>). Pure; pinned.
+    /// <paramref name="mark"/>, the KV cache <paramref name="kv"/> (2026-12-05; null or empty off the embedded server); an empty one is left
+    /// out. <paramref name="noToolsOffered"/> is the screen's own fact (2026-10-16, <see cref="ToolbarItemOff"/>). Pure; pinned.
     /// </summary>
-    public static ScreenPane.ToolbarParts ToolbarPartsFor(IReadOnlySet<string> items, AppSettingsData shown, string path, string model, string mark, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null, Shell.ShellHost? host = null)
+    public static ScreenPane.ToolbarParts ToolbarPartsFor(IReadOnlySet<string> items, AppSettingsData shown, string path, string model, string mark, bool noToolsOffered = false, bool? eventLogsHere = null, bool? directoryHere = null, Shell.ShellHost? host = null, string? kv = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(shown);
@@ -2859,6 +2871,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
+            ToolbarItems.Kv => kv is { Length: > 0 } ? ScreenPane.ToolbarItem.KvOf(kv) : null,
             _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
 
@@ -3120,23 +3133,6 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The model's name as both bars draw it (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): the embedded KV cache's precision
-    /// <paramref name="kv"/> first, <see cref="ScreenPane.KvSeparator"/> between, <c>8-bit · qwen3</c>, in the name's style; the name is cut
-    /// from its end, so it shrinks first. Just the name without a precision, nothing without a name. Pure.
-    /// </summary>
-    public static string KvLed(string name, string? kv)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        return name.Length == 0 || kv is not { Length: > 0 } ? name : kv + ScreenPane.KvSeparator + name;
-    }
-
-    /// <summary>
-    /// The KV cache's precision the toolbar and the status bar show ahead of the model's name (2026-12-04, the user's ask): the running embedded
-    /// server's (<see cref="EmbeddedKvWord"/>) while <i>Show KV on tool bars</i> is on, else null.
-    /// </summary>
-    private string? ToolbarKvWord(AppSettingsData? shown = null) => (shown ?? EffectiveView()).EmbeddedKvOnToolbars ? EmbeddedKvWord() : null;
-
-    /// <summary>
     /// The line the KV cache's precision runs on a double-click (2026-12-04, the user's ask): <c>/server kv</c>, which lands on
     /// <c>/settings</c> › Servers › Embedded › KV cache. Pinned.
     /// </summary>
@@ -3272,6 +3268,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.Status => ScreenPane.HintSlot.Strip,
                 // An armed hint takes the text sections' place; the model and the working directory pinned right keep theirs (2026-10-13).
                 StatusBarItems.Model when armed is null || right => ScreenPane.HintSlot.Model,
+                StatusBarItems.Kv when armed is null || right => ScreenPane.HintSlot.Kv,   // 2026-12-05, the user's ask: the model's rule
                 StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
@@ -6561,26 +6558,41 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Copy:
             {
-                // After a count or all and a space, the switch (2026-09-26); on its own, both.
-                // Only the half not yet typed: a head that holds both, or anything else, gets nothing
-                // (2026-09-26, the user's report: the switch was offered again after itself, over and over).
+                // After a valid head and a space, each word not yet typed (2026-09-26; model since 2026-12-05): model, all (with no
+                // count or all typed yet) and the switch, in that order. Never a word after itself (2026-09-26, the user's report:
+                // the switch was offered again after itself, over and over); after code or anything invalid, nothing.
                 int space = argText.LastIndexOf(' ');
                 if (space > 0)
                 {
                     string head = argText[..space];
                     var action = ParseCopyArgs(head);
-                    var typed = head.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                    if (action.Kind is CopyActionKind.Invalid or CopyActionKind.Code || typed.Length != 1)
+                    if (action.Kind is CopyActionKind.Invalid or CopyActionKind.Code)
                     {
                         return [];   // after code, nothing: the number is the block's place, top to bottom (2026-11-01)
                     }
 
-                    return action.Thinking
-                        ? MentionCompleter.Matches([new(head + " " + CopyText.CopyAllWord, CopyText.CopyAllNote)], argText)
-                        : MentionCompleter.Matches([new(head + " " + CopyText.CopyThinkingSwitch, CopyText.CopyThinkingNote)], argText);
+                    bool counted = head.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Any(t =>
+                        !t.Equals(CopyText.CopyThinkingSwitch, StringComparison.OrdinalIgnoreCase) && !t.Equals(CopyText.CopyModelWord, StringComparison.OrdinalIgnoreCase));
+                    var next = new List<CompletionItem>();
+                    if (!action.ModelOnly)
+                    {
+                        next.Add(new(head + " " + CopyText.CopyModelWord, CopyText.CopyModelNote));
+                    }
+
+                    if (!counted)
+                    {
+                        next.Add(new(head + " " + CopyText.CopyAllWord, CopyText.CopyAllNote));
+                    }
+
+                    if (!action.Thinking)
+                    {
+                        next.Add(new(head + " " + CopyText.CopyThinkingSwitch, CopyText.CopyThinkingNote));
+                    }
+
+                    return MentionCompleter.Matches(next, argText);
                 }
 
-                return MentionCompleter.Matches([new(CopyText.CopyAllWord, CopyText.CopyAllNote), new(CopyText.CopyCodeWord, CopyText.CopyCodeNote), new(CopyText.CopyThinkingSwitch, CopyText.CopyThinkingNote)], argText);
+                return MentionCompleter.Matches([new(CopyText.CopyAllWord, CopyText.CopyAllNote), new(CopyText.CopyCodeWord, CopyText.CopyCodeNote), new(CopyText.CopyModelWord, CopyText.CopyModelNote), new(CopyText.CopyThinkingSwitch, CopyText.CopyThinkingNote)], argText);
             }
 
             case SlashCommand.Queue:
@@ -9875,7 +9887,7 @@ internal sealed partial class ChatScreen
     /// notice — the user's row, one <c>🛠️ N tool calls</c> line when the model called any, the reply
     /// through the live slot as <c>/read</c> prints a file (styled as a live reply would be). The
     /// pictures come back too (2026-10-10, the user's ask; until then they were not redrawn): the ComfyUI ones into the strip
-    /// and, with <c>Show image thumbnails</c> on, every kept one into its turn (<see cref="RestoredPictures"/>,
+    /// and, with <c>Transcript thumbnails</c> not <c>off</c>, every kept one into its turn (<see cref="RestoredPictures"/>,
     /// <see cref="ReplayPictures"/>). New turns append to the restored row. The one on screen
     /// already is <see cref="SessionsMenu.CurrentNotice"/>. True when the conversation was replaced (2026-10-13, the code review: the
     /// hand-over skips the turn's tail only then); false for the one already on screen, a missing or unreadable session.
@@ -12361,7 +12373,7 @@ internal sealed partial class ChatScreen
     /// small picture stays small — centred in the window, the picture alone, nothing above or below it (the user's picks).
     /// The file goes through <see cref="WorkingDirectory.ReadImage"/> as <c>view_image</c>'s do (the
     /// sandbox rule, the bytes deciding, the model's downscale), and a bad path is the same
-    /// <c>Error:</c> line. The model never sees it, and <c>Show image thumbnails</c> is not
+    /// <c>Error:</c> line. The model never sees it, and <c>Transcript thumbnails</c> is not
     /// consulted: the command is the ask. Refused mid-turn.
     /// </summary>
     private void DrawView(string path)
@@ -12833,17 +12845,20 @@ internal sealed partial class ChatScreen
     /// every one; an integer ⇒ that many, where less than one is one and more than <see cref="int.MaxValue"/>
     /// is all (the clamp to what exists is <see cref="ChatLog.Take"/>'s); anything else ⇒ invalid.
     /// <see cref="CopyText.CopyThinkingSwitch"/> (ignoring case) before or after it (2026-09-26) sets
-    /// <see cref="CopyAction.Thinking"/>; the switch twice, or two other words, is invalid.
+    /// <see cref="CopyAction.Thinking"/>, and <see cref="CopyText.CopyModelWord"/> anywhere (2026-12-05) sets
+    /// <see cref="CopyAction.ModelOnly"/>; either twice, <c>model</c> with <c>code</c>, or two other words, is invalid.
     /// </summary>
     public static CopyAction ParseCopyArgs(string args)
     {
         var tokens = (args ?? "").Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries).ToList();
         int switches = tokens.RemoveAll(t => t.Equals(CopyText.CopyThinkingSwitch, StringComparison.OrdinalIgnoreCase));
+        int models = tokens.RemoveAll(t => t.Equals(CopyText.CopyModelWord, StringComparison.OrdinalIgnoreCase));
         bool thinking = switches > 0;
+        bool modelOnly = models > 0;
         if (tokens.Count > 0 && tokens[0].Equals(CopyText.CopyCodeWord, StringComparison.OrdinalIgnoreCase))
         {
-            // code [<n>] (2026-11-01): n from 1, stricter than a count (a block past the last is a mistake); never with the switch.
-            if (switches > 0 || tokens.Count > 2)
+            // code [<n>] (2026-11-01): n from 1, stricter than a count (a block past the last is a mistake); never with the switch, nor with model (2026-12-05).
+            if (switches > 0 || models > 0 || tokens.Count > 2)
             {
                 return new(CopyActionKind.Invalid, 0);
             }
@@ -12853,20 +12868,20 @@ internal sealed partial class ChatScreen
                 : new(CopyActionKind.Invalid, 0);
         }
 
-        if (switches > 1 || tokens.Count > 1)
+        if (switches > 1 || models > 1 || tokens.Count > 1)
         {
             return new(CopyActionKind.Invalid, 0);
         }
 
         if (tokens.Count == 0)
         {
-            return new(CopyActionKind.Count, 1, thinking);
+            return new(CopyActionKind.Count, 1, thinking, modelOnly);
         }
 
         string text = tokens[0];
         if (text.Equals(CopyText.CopyAllWord, StringComparison.OrdinalIgnoreCase))
         {
-            return new(CopyActionKind.All, 0, thinking);
+            return new(CopyActionKind.All, 0, thinking, modelOnly);
         }
 
         if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long count))
@@ -12875,8 +12890,8 @@ internal sealed partial class ChatScreen
         }
 
         return count > int.MaxValue
-            ? new(CopyActionKind.All, 0, thinking)
-            : new(CopyActionKind.Count, (int)Math.Max(count, 1), thinking);
+            ? new(CopyActionKind.All, 0, thinking, modelOnly)
+            : new(CopyActionKind.Count, (int)Math.Max(count, 1), thinking, modelOnly);
     }
 
     private void HandleCopy(string args)
@@ -12901,7 +12916,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        bool withUserText = _effective().CopyUserPrompt;
+        bool withUserText = !action.ModelOnly;   // your prompt above each reply unless model (2026-12-05: the Copy user prompt setting retired)
         int copied = _log.Take(action.Kind == CopyActionKind.All ? int.MaxValue : action.Count);
         // The log keeps the model's line endings; the clipboard gets this platform's (2026-11-02, review P3-1), its hidden characters out.
         string markdown = CopyText.ForClipboard(_log.Markdown(copied, withUserText, action.Thinking), out int dropped);
@@ -14659,7 +14674,7 @@ internal sealed partial class ChatScreen
     /// shape (<see cref="ThumbnailSize.Fit"/> with the flow's rows, <see cref="ScreenPane.FlowRow"/>, reserved too), so the aspect is
     /// kept and the banner stays. Behind <see cref="AppSettingsData.WelcomeSplashMode"/> and the pane;
     /// nothing without a picture source (headless, tests that pass none) or a picture the codecs
-    /// refuse (logged at Trace by the loader). <c>Show image thumbnails</c> is not consulted.
+    /// refuse (logged at Trace by the loader). <c>Transcript thumbnails</c> is not consulted.
     /// <paramref name="force"/> is <c>/splash</c>'s (later on 2026-09-19, the user's ask): the
     /// picture whatever <c>Welcome splash</c> says, and the arrows walk it whatever it says too
     /// (<see cref="CycleSplash"/> reads <c>_splashForced</c>). Since 2026-09-24 <c>Welcome splash</c> is
@@ -18123,7 +18138,7 @@ internal sealed partial class ChatScreen
     /// the next one (<see cref="BotChat.CutShortNotice"/>, the words so far kept as its line), the next — before that next
     /// bot has shown or said anything — ends the chat. The input row stays the idle line's editor throughout. Every turn runs through <see cref="RunTurnAsync"/>
     /// on an assistant of its own over this profile's one client (<see cref="LlmSession.CreateAssistant(ConversationHistory)"/>:
-    /// the user's call, every bot on the starting profile's server and model) — or, with <c>Botchat LLM mode</c> <c>multi</c>
+    /// the user's call, every bot on the starting profile's server and model) — or, with <c>Botchat servers</c> <c>multi</c>
     /// (later on 2026-09-25, the user's ask), each bot but the starter over its own profile's (<see cref="LinkBotsAsync"/>),
     /// a bot whose server does not answer sitting the chat out — strictly one after another,
     /// with a system prompt built afresh from the speaker's own <c>persona.md</c> and the Botchat tab's tools (none by default;
@@ -18751,7 +18766,7 @@ internal sealed partial class ChatScreen
             }
 
             // The persona, the spoken-reply directive and the voice are read; the LLM settings ride along in the profile,
-            // read only under Botchat LLM mode multi (later on 2026-09-25, LinkBotsAsync).
+            // read only under Botchat servers multi (later on 2026-09-25, LinkBotsAsync).
             string voice = VoiceMix.Spec(data.TtsVoice, data.TtsVoice2, data.TtsVoiceMix);
             cast.Add(new BotParticipant(name, new PersonaFile(directory).Read(), new VocaliaFile(directory).Read(), voice, data.TtsSpeed, cast.Count, BotChat.GenderOf(data.TtsVoice), data, data.ModelAvatar));
         }
@@ -18760,7 +18775,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The bots' own LLMs (<c>Botchat LLM mode</c> <c>multi</c>, later on 2026-09-25, the user's ask): every bot with a
+    /// The bots' own LLMs (<c>Botchat servers</c> <c>multi</c>, later on 2026-09-25, the user's ask): every bot with a
     /// <see cref="BotParticipant.Profile"/> (all but the starter) reached through <see cref="LlmSession.LinkAsync"/>, together,
     /// under a spinner ESC cancels; one result per bot, in cast order — the starter's empty. Cancelled, the links made are disposed.
     /// </summary>
@@ -19294,7 +19309,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One app picture in the transcript (2026-09-25), <see cref="HandleImagineAsync"/>'s tail: a failure as an error, else the
     /// result lines, the strip, the picture. <paramref name="late"/> (drawn after later lines, <c>Botchat image async</c>) heads it
-    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Image thumbnail size</c> (later on
+    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Transcript thumbnails</c> (none under <c>off</c>) (later on
     /// 2026-09-25, the user's report: <see cref="ShowPictures"/>, <c>/imagine</c>'s drawer, filled the window whatever the
     /// setting said), as a bot's own <c>generate_image</c> result is; <c>fullsize</c> is the window's box. With <c>Show image
     /// thumbnails</c> off (2026-09-28, the user's report: botchat drew its pictures whatever the toggle said) the transcript gets
@@ -19318,14 +19333,13 @@ internal sealed partial class ChatScreen
         LogBotPicture(bot.Name, drawn: false, generation.Images);
         // The strip first: a fullsize box then leaves its rows.
         AddToPictureStrip(generation.Images);
-        var effective = _effective();
-        if (!effective.ShowImageThumbnails)
+        if (ThumbnailSize.Resolve(_effective(), WindowBox()) is not { } box)
         {
-            WebOnlyPictures(generation.Images, sandbox: true);
+            WebOnlyPictures(generation.Images, sandbox: true);   // Transcript thumbnails off
             return;
         }
 
-        var (tiles, ids, web) = ReadThumbnails(generation.Images, ThumbnailSize.Resolve(effective, WindowBox()), sandbox: true);
+        var (tiles, ids, web) = ReadThumbnails(generation.Images, box, sandbox: true);
         _transcript.Images(tiles, ids, web);
     }
 
@@ -20248,9 +20262,9 @@ internal sealed partial class ChatScreen
         _tailInterrupt = armed;
 
         // The pictures under the user's line, before the spinner (nothing writes while it runs);
-        // with the toggle off nothing is even decoded. Read once, switch and size: a picture a
-        // tool fetches mid-turn is drawn by the same switch at the same size.
-        ThumbnailBox? thumbnails = effective.ShowImageThumbnails ? ThumbnailSize.Resolve(effective, WindowBox()) : null;
+        // with Transcript thumbnails off nothing is even decoded. Read once: a picture a
+        // tool fetches mid-turn is drawn (or not, under off) at the same size.
+        ThumbnailBox? thumbnails = ThumbnailSize.Resolve(effective, WindowBox());
         // Not a /botchat turn's (2026-09-27, Botchat vision enabled): its pictures were drawn when they were made.
         if (bot is null)
         {
@@ -20766,7 +20780,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Pictures the PC does not draw offered to the Web UI's page alone (later on 2026-10-14, the user's call: always offered, even with
-    /// <c>Show image thumbnails</c> off): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
+    /// <c>Transcript thumbnails</c> <c>off</c>): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
     /// </summary>
     private void WebOnlyPictures(IReadOnlyList<ImageAttachment>? images, bool sandbox)
     {
@@ -20785,7 +20799,7 @@ internal sealed partial class ChatScreen
     /// The pictures ComfyUI made (a <c>generate_image</c> result, an <c>/imagine</c>) into the strip over the input line,
     /// in the order they came, so the last one lands leftmost; each registered for a double-click as the transcript's are.
     /// Kept whatever <c>ComfyUI picture strip</c> says — the setting hides the strip, it does not stop the gathering, so a
-    /// flip back on shows the session's pictures. <c>Show image thumbnails</c> is not consulted. Any thread.
+    /// flip back on shows the session's pictures. <c>Transcript thumbnails</c> is not consulted. Any thread.
     /// Each goes in by its file's creation time (2026-10-04, the user's report: a <c>Botchat image async</c> picture drawn
     /// late landed left of later ones, out of the viewer's order); a file not found or not read has no time and goes by when it
     /// came, just newer than the picture added before it (<see cref="PictureFileStamp"/>, <see cref="PictureStrip.Add"/>).
@@ -21218,7 +21232,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Show image thumbnails</c> off): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
+    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Transcript thumbnails</c> <c>off</c>): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
     private void Render(TurnEvent evt, SpeechOutput? speaker, StringBuilder reply, ChatLog.ThoughtTrail thoughts, ThumbnailBox? thumbnails)
     {
         if (evt is TurnEvent.ToolCall counted)
@@ -21528,7 +21542,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Show image thumbnails</c> off).</summary>
+    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Transcript thumbnails</c> <c>off</c>).</summary>
     private void ToolThumbnails(TurnEvent.ToolResult result, ThumbnailBox? thumbnails)
     {
         if (thumbnails is { } box && result.Images is { Count: > 0 } fetched)

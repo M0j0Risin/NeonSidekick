@@ -14,7 +14,7 @@ public enum BotLlmMode
 }
 
 /// <summary>
-/// The setting <c>Botchat LLM mode</c> (2026-09-25, the user's words): <c>single</c> — what <c>/botchat</c> always did, every
+/// The setting <c>Botchat servers</c> (<c>Botchat LLM mode</c> from 2026-09-25, the user's words, until 2026-12-05, the user's pick): <c>single</c> — what <c>/botchat</c> always did, every
 /// bot on the starting profile's LLM — or <c>multi</c>, each bot on the server, model and reasoning its own profile names,
 /// and their mapping to <see cref="BotLlmMode"/> — the <see cref="BotChatImageMode"/> shape. <see cref="Resolve"/> is the one
 /// place the saved string becomes the enum: a hand-edited value that is neither falls back to <see cref="Default"/> with a warning.

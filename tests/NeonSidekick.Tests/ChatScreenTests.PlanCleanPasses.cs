@@ -250,7 +250,7 @@ public partial class ChatScreenTests
         Assert.NotNull(PlanHeaderNow.Review);
     }
 
-    // ── Plan gap ask user (2026-10-18) ──────────────────────────────────
+    // ── Gap review ask user (Plan gap ask user from 2026-10-18 until 2026-12-05) ──
 
     /// <summary>
     /// A plan presented and kept (Esc), then <c>/plan gaps</c>: one clean pass converging, its pane Esc'd; with the camera and screen on.

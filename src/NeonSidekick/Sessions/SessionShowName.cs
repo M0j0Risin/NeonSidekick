@@ -24,8 +24,11 @@ public enum SessionNameDisplay
 /// </summary>
 public static class SessionShowName
 {
-    /// <summary>Every name. The compiled default (the user's call, 2026-09-18), pinned by <c>AppSettingsTests</c>.</summary>
-    public const string Default = "all";
+    /// <summary>
+    /// A model-written or typed name alone (2026-12-05, the user's ask: no first line on the rule; <c>all</c>, every name, from 2026-09-18,
+    /// the user's call). The compiled default, pinned by <c>AppSettingsTests</c>; a saved value stays the profile's.
+    /// </summary>
+    public const string Default = "model-written";
 
     /// <summary>The choices in menu order.</summary>
     public static readonly string[] Names = { "all", "model-written", "none" };

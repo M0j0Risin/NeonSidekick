@@ -33,19 +33,15 @@ public static partial class HelpSettings
         SettingsField.CommandTypoIntercept => "Asks \"Did you mean /clear?\" when you type a command without its slash, or with extra slashes, instead of sending it to the model.",
         SettingsField.HideExitAutocomplete => "Lists /exit in the / autocomplete. Off leaves it out, so a stray pick can't close the app; typing /exit in full still works.",
         SettingsField.EmojiPicker => "Shows a ☺ at the right end of the input line. Clicking it opens the emoji picker and puts the emoji you pick at the cursor.",
+        SettingsField.ClearButton => "Shows a ✕ at the right end of the input line while you have a draft. Clicking it clears the draft, as Esc does; ↑ brings it back.",
         SettingsField.MidiInput => "Listens to the MIDI devices your bindings name, so a learned pedal or pad button runs its command. /midi learns them.",
         SettingsField.UserLineStyle => "The look of your sent lines in the transcript and the Web UI: quiet (only the › in your color), slab (the line on a faint fill) or bold (all of it bold).",
         SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [Pasted text #n] placeholder (0–200; 0 = the placeholder alone).",
-        SettingsField.CopyUserPrompt => "/copy includes your prompt above the reply. Off, it copies the reply alone.",
         SettingsField.TranscriptMarkdown => "Renders replies as Markdown, with syntax-highlighted code blocks. Off shows replies as plain text.",
         SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Transcript markdown.",
+        SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view shows its picture either way.",
         SettingsField.ReplyFooter => "Adds a dim line under each reply with its time, tokens, speed, tool calls and model.",
         SettingsField.WebFooter => "Adds a dim 📚 line under a reply listing the pages and files it read and its searches.",
-        SettingsField.ShowImageThumbnails => "Shows thumbnails in the transcript of pictures you send, pictures the tools fetch or make, and /botchat drawings. /view and /imagine show theirs either way.",
-        SettingsField.ImageThumbnailSize => "The size of the transcript's thumbnails, from tiny (32×8 cells) to xlarge (96×24), or fullsize to draw each picture as large as the transcript allows.",
-        SettingsField.ShowHeader => "Shows the banner (title, version and rule) at startup and after /clear, /theme or a profile switch. Off, the screen starts with the transcript.",
-        SettingsField.ShowWorkingDirectory => "Shows the working directory at the right of the banner's title line.",
-        SettingsField.MenuMaxHeight => "The most of the window a menu or info pane may take: half, three-quarters or full. A longer list scrolls inside it.",
         SettingsField.CheckForUpdatesAtStart => "Checks GitHub for a new version at each launch and shows a notice when one is out. It sends no user data. Off, /update still works by hand.",
 
         // /settings › Client › Sessions
@@ -61,8 +57,8 @@ public static partial class HelpSettings
         SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
 
         // /settings › Client › Botchat
-        SettingsField.BotChatLlmMode => "Whose LLM the bots use. single: this profile's server, model and reasoning for every bot. multi: each bot uses its own profile's.",
-        SettingsField.BotChatMultiEmbedded => "In LLM mode multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
+        SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
+        SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
         SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill or you quit.",
         SettingsField.BotChatLimitedComfyWorkflows => "The ComfyUI workflows the bots may draw with. With none ticked, the chat is talk only. Needs ComfyUI tools on and a ComfyUI URL.",
         SettingsField.BotChatImageMode => "Who draws: automatic, the app draws a picture from each reply; autonomous, the bots get generate_image and draw when they choose.",
@@ -93,7 +89,10 @@ public static partial class HelpSettings
         SettingsField.WebUiShoppingControls => "Shows the Web UI's Shopping tab, to see and change the shopping list from your phone.",
         SettingsField.WebUiYouTubeControls => "Shows the Web UI's Video tab, which plays videos and keeps the saved list. A video started there plays there.",
 
-        // /settings › Client › Toolbars
+        // /settings › Layout
+        SettingsField.ShowHeader => "Shows the banner (title, version and rule) at startup and after /clear, /theme or a profile switch. Off, the screen starts with the transcript.",
+        SettingsField.ShowWorkingDirectory => "Shows the working directory at the right of the banner's title line.",
+        SettingsField.MenuMaxHeight => "The most of the window a menu or info pane may take: half, three-quarters or full. A longer list scrolls inside it.",
         SettingsField.HintsBar => "Gives the key hints a bar of their own above the Status bar. auto shows it while there is a hint, always keeps it, off puts the hints on the Status bar.",
         SettingsField.StatusBarItems => "Which sections the Status bar under the input line shows, in what order and on which side. Enter opens the checklist.",
         SettingsField.ToolbarItems => "Which icons and items the tool bar shows, in what order and on which side. Enter opens the checklist, where you can also add dividers or hide the bar.",
@@ -130,7 +129,6 @@ public static partial class HelpSettings
         SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model unloads after this many idle minutes, and the next message loads it again. 0 keeps it.",
         SettingsField.EmbeddedContextSize => "The server's context window in tokens (512–262,144). 0 fits the largest context that keeps every layer on the GPU.",
         SettingsField.EmbeddedKvCache => "The KV cache's precision: fit 128k (32k to 256k) picks the most precise one that holds that much; 16-bit, 8-bit (half the memory) or 4-bit (a quarter).",
-        SettingsField.EmbeddedKvOnToolbars => "Shows the embedded model's KV cache precision before its name on the toolbar and status bar (8-bit · ). A double-click there opens the KV cache row.",
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",
         SettingsField.EmbeddedVramOnly => "Keeps the whole model on the GPU: every layer goes there, and the server stops, saying what to lower, if it does not all fit.",
         SettingsField.EmbeddedVramBudget => "How full the GPU may be after the embedded load (other programs count): off, or 50–99 %. To fit, the context shrinks first, then layers move to the CPU, which is much slower.",
@@ -185,7 +183,7 @@ public static partial class HelpSettings
         SettingsField.AdvisorThreadPairs => "The earlier questions and answers each advisor remembers (1–50), the oldest dropped first. The threads are saved with the session.",
         SettingsField.AdvisorEmbedded => "For an advisor whose profile names another embedded model: parent-server answers on the running model; multi-server starts an extra server for it (more memory).",
 
-        // /settings › Automation
+        // /settings › Plans
         SettingsField.PlanGapPasses => "The most passes plan mode's Close gaps review may run before the plan goes back to the approval pane (0–100; 0 = no cap).",
         SettingsField.PlanGapCleanPasses => "The passes in a row that must find no gaps before plan mode's Close gaps review ends (1–5).",
         SettingsField.PlanGapAskUser => "Lets a Close gaps pass ask you questions, take a photo or capture the screen. Off, decisions only you can make go into the plan as open questions.",

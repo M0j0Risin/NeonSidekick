@@ -91,6 +91,7 @@ public static class ToolbarItems
     public const string Prompts = "prompts";             // 2026-10-13, the user's ask: 📣, /prompts (a pane), after ⭐, off by default; after 💾 and checked by default since 2026-10-14 (the user's ask)
     public const string ShoppingList = "shoppinglist"; // 2026-10-11, the user's ask: 🛒, /shopping's list (a pane), after 📺; the Shopping tools switch (id shopping, after Print) until later that day
     public const string Path = "path";
+    public const string Kv = "kv";         // 2026-12-05, the user's ask: the embedded model's KV cache precision, an item of its own before the model's name (it led the name until then); off by default
     public const string Model = "model";   // 2026-10-12, the user's ask: the model's name (its reasoning glyph after it since later that day); after the path by default, and free to move past it
 
     /// <summary>
@@ -102,13 +103,13 @@ public static class ToolbarItems
     /// the Claude Code advisor (later that day, the profile advisors), after Web once that one was retired (later still); Queue after
     /// Memory (2026-10-13, the user's ask); Saved links after YouTube (later that day, the user's ask); Saved prompts after Saved links (later still), after Memory
     /// since 2026-10-14 (the user's ask); the Web UI after Themes (later that day, the user's ask); MIDI after Sessions (2026-11-12, the user's ask);
-    /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask). Pinned.
+    /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask); the KV cache before the model's name (2026-12-05, the user's ask). Pinned.
     /// </summary>
     public static readonly string[] Names =
     [
         Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police, Isolation,
         Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
-        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Model,
+        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Kv, Model,
     ];
 
     /// <summary>
@@ -234,6 +235,7 @@ public static class ToolbarItems
         Prompts => "Prompts",   // "Saved prompts" until 2026-11-29 (the user's ask)
         ShoppingList => "Shopping list",
         Path => "Working directory path",
+        Kv => "KV cache",
         Model => "Model name",
         _ => id,
     };
@@ -270,6 +272,7 @@ public static class ToolbarItems
         Prompts => ChatScreen.PromptsToolLine,
         ShoppingList => ChatScreen.ShoppingToolLine,
         Path => "/cwd browse",
+        Kv => ChatScreen.ServerKvLine,
         Model => SlashCommands.ServerWord,
         _ => ToolsText.ToolbarSwitchField(id) is null ? "" : ToolsText.SwitchLine(id),
     };
@@ -297,7 +300,7 @@ public static class ToolbarItems
     /// <summary>One click on the model's name on the toolbar (2026-10-12): <c>Model name: Qwen3-30B · double-click to open</c>. Pinned.</summary>
     public static string ModelNote(string name) => Title(Model) + ": " + name + " · " + DoubleClickNote;
 
-    /// <summary>One click on the KV cache's precision ahead of it (2026-12-04): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
+    /// <summary>One click on the KV cache item (2026-12-04; its precision ahead of the model's name until 2026-12-05): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
     public static string KvNote(string precision) => SettingsMenu.FieldName(SettingsField.EmbeddedKvCache) + ": " + precision + " · " + DoubleClickNote;
 
     /// <summary>The checklist's name column: "Working directory path" (22) plus two.</summary>
@@ -383,7 +386,7 @@ public static class ToolbarItems
         [Docker, Obsidian, YouTube],
         [EventLog, Network, Services, Tasks, Directory],
         [Sql, Oracle, MySql, Sqlite, DuckDb, Postgres],
-        [BrowserLinks, ShoppingList, Path, Model],
+        [BrowserLinks, ShoppingList, Path, Kv, Model],   // the KV cache before the model's name since 2026-12-05
     ]);
 
     /// <summary>The groups as one order, a divider between each two, numbered from the left (2026-11-23).</summary>
@@ -399,9 +402,10 @@ public static class ToolbarItems
 
     /// <summary>
     /// The items pinned right by default (2026-10-13, the user's ask: any item pinned left or right): the path and the model's name,
-    /// the row as it was — the glyphs at the left, the path then the name at the right edge. Pinned.
+    /// the row as it was — the glyphs at the left, the path then the name at the right edge; the KV cache between them since
+    /// 2026-12-05 (the user's ask: unchecked on the toolbar, but where a check puts it beside the name). Pinned.
     /// </summary>
-    public static readonly string[] RightDefaults = [Path, Model];
+    public static readonly string[] RightDefaults = [Path, Kv, Model];
 
     /// <summary>The items <paramref name="saved"/> (<see cref="Settings.AppSettingsData.ToolbarRight"/>) pins right: <see cref="RightDefaults"/> for null.</summary>
     public static IReadOnlySet<string> ResolveRight(IReadOnlyList<string>? saved) => ItemOrder.ResolveRight(saved, Names, RightDefaults, keepDividers: true);

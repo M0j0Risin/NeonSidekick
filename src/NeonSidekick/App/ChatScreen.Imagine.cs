@@ -163,7 +163,15 @@ internal sealed partial class ChatScreen
         ComfyLines(generation.Text, line => _transcript.Notice(ComfyText.GlyphFor(request.ImageCount) + line));
         // The strip first: the picture's window box then leaves its rows.
         AddToPictureStrip(generation.Images);
-        ShowPictures(generation.Images);
+        if (ThumbnailSize.IsOff(_effective().TranscriptThumbnails))
+        {
+            // Off means off (2026-12-05, the user's call): nothing in the transcript; the strip and the Web UI still have them.
+            WebOnlyPictures(generation.Images, sandbox: true);
+        }
+        else
+        {
+            ShowPictures(generation.Images);
+        }
         if (loopBase is { } keep)
         {
             // The last looped pass's batch goes; what was queued before the loop stays.
@@ -210,7 +218,8 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var (tiles, ids, web) = ReadThumbnails(images, ThumbnailSize.Resolve(_effective(), WindowBox()), sandbox: true);
+        // Several as a strip at the thumbnail size; under off (only a camera's ask reaches here then) the default box.
+        var (tiles, ids, web) = ReadThumbnails(images, ThumbnailSize.Resolve(_effective(), WindowBox()) ?? ThumbnailSize.Small, sandbox: true);
         _transcript.Images(tiles, ids, web);
     }
 

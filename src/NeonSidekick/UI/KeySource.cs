@@ -224,6 +224,19 @@ public sealed class KeySource : IAnsiConsoleInput
     public Action? LearnCancel { get; set; }
 
     /// <summary>
+    /// The emoji picker over a reply (2026-12-05, the user's ask): run in a phase when the live row's ☺ is clicked or Ctrl+J pressed
+    /// (<see cref="EditOutcome.EmojiPick"/>), the reply streaming on under it; the pick (null: none) lands at the live draft's cursor.
+    /// The screen picks the token it closes on. Null (the default, headless): the click and the key do nothing under a reply.
+    /// </summary>
+    public Func<Task<string?>>? EmojiPick { get; set; }
+
+    /// <summary>
+    /// Whether a watch is feeding a live row now (2026-12-05): the input row's buttons show under the reply's spinner then
+    /// (<see cref="ScreenPane.LiveRow"/>). Read by the draw thread.
+    /// </summary>
+    public bool LiveRow => Volatile.Read(ref _editor) is not null;
+
+    /// <summary>
     /// The home bar's clicks (2026-10-12, the user's ask: a bar of Home Assistant chips under the perf bar): asked with every
     /// click wherever it is read — the idle line, a pane, the watch under a reply — ahead of every reader, so a chip acts
     /// without closing the pane open over it, and a right-click on one never reaches the line's paste. It answers
@@ -909,8 +922,9 @@ public sealed class KeySource : IAnsiConsoleInput
         }
 
         var previous = _editor;
-        _editor = editor;
+        Volatile.Write(ref _editor, editor);
         editor?.BeginLive();
+        Mirror?.RefreshInputButtons();   // the ☺ and the ✕ come with the live row (2026-12-05)
 
         try
         {
@@ -1109,10 +1123,25 @@ public sealed class KeySource : IAnsiConsoleInput
                     }
                     else if (e is InputEvent.Click click)
                     {
-                        // The live row's own clicks first (2026-09-25): the caret, a selection's anchor, a right-click paste on the row.
-                        if (editor is not null && await editor.FeedAsync(click, stop).ConfigureAwait(false) != EditOutcome.Declined)
+                        // The live row's own clicks first (2026-09-25): the caret, a selection's anchor, a right-click paste on the row,
+                        // the ✕ and the ☺ (2026-12-05). Fed here, not through FeedAsync: a declined click goes on to onClick, never type-ahead.
+                        if (editor is not null)
                         {
-                            continue;
+                            var outcome = await editor.FeedAsync(click, stop).ConfigureAwait(false);
+                            if (outcome == EditOutcome.EmojiPick)
+                            {
+                                if (!await PickOnRowAsync(editor, stop).ConfigureAwait(false))
+                                {
+                                    return accepted ? Interrupt.Accept : Interrupt.None;
+                                }
+
+                                continue;
+                            }
+
+                            if (outcome != EditOutcome.Declined)
+                            {
+                                continue;
+                            }
                         }
 
                         // A click during a reply is nobody's — the reply owns the screen — unless
@@ -1165,7 +1194,9 @@ public sealed class KeySource : IAnsiConsoleInput
         {
             // The list does not outlive the watch; the draft does (the idle read draws it again).
             editor?.CloseList();
-            _editor = previous;
+            // The buttons are left to the spinner's end (EndBusy lays the row out again): a turn's watch ends just before its spinner, and
+            // a refresh here would take the ☺ off only for that end to bring it back, a blink. A click on them meanwhile waits for the idle read.
+            Volatile.Write(ref _editor, previous);
             lock (_requestGate)
             {
                 // A request the watcher never reached is cancelled, never left for the next turn; so is a press (2026-11-12).
@@ -1381,6 +1412,11 @@ public sealed class KeySource : IAnsiConsoleInput
             return true;
         }
 
+        if (outcome == EditOutcome.EmojiPick)
+        {
+            return await PickOnRowAsync(editor, stop).ConfigureAwait(false);   // Ctrl+J on the live row (2026-12-05)
+        }
+
         if (outcome is not EditOutcome.Submit { Line: var line } || onLine is null)
         {
             return true;
@@ -1402,6 +1438,41 @@ public sealed class KeySource : IAnsiConsoleInput
             if (taken)
             {
                 editor.Accept(line);
+            }
+
+            return [];
+        }
+
+        return await ServiceAsync(Phase, stop, null).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The live row's emoji pick (2026-12-05, <see cref="EditOutcome.EmojiPick"/>): <see cref="EmojiPick"/> in a phase, as a mid-turn pane runs, the
+    /// pick put at <paramref name="editor"/>'s cursor (the phase's end draws the row again). With no hook, nothing. False when
+    /// <paramref name="stop"/> fired under the picker: it runs on as <see cref="PendingLine"/>, so the idle line gets the pick.
+    /// </summary>
+    private async Task<bool> PickOnRowAsync(InputLine.Editor editor, CancellationToken stop)
+    {
+        if (EmojiPick is not { } pick)
+        {
+            return true;
+        }
+
+        async Task<IReadOnlyList<InputEvent>> Phase()
+        {
+            string? emoji;
+            try
+            {
+                emoji = await pick().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                emoji = null;   // the picker closed under it (the turn's panes closing): no pick
+            }
+
+            if (emoji is not null)
+            {
+                editor.InsertAtCursor(emoji);
             }
 
             return [];

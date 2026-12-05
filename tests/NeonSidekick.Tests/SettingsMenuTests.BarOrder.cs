@@ -22,8 +22,8 @@ public partial class SettingsMenuTests
     public async Task OnThePane_ShowToolbar_TheMoveKeysOrderIt_ThePathStaysLast_DeleteUnchecks_DefaultPutsItBack()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
         Push(ShiftDown);                        // Settings a place down
         Push(ShiftEnd);                         // then to the bottom: above the path
@@ -35,15 +35,15 @@ public partial class SettingsMenuTests
 
         var order = _settings.Current.ToolbarOrder!;
         Assert.Equal(ToolbarItems.Tools, order[0]);   // the default order's second since 2026-11-23 (Profile until then)
-        Assert.Equal([ToolbarItems.Settings, ToolbarItems.Path, ToolbarItems.Model], order[^3..]);   // the model's name after the path (2026-10-12)
+        Assert.Equal([ToolbarItems.Settings, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], order[^4..]);   // the model's name after the path (2026-10-12), the KV cache between (2026-12-05)
         Assert.DoesNotContain(ToolbarItems.Settings, _settings.Current.ToolbarItems!);
         Assert.Contains(ToolbarItems.Tools, _settings.Current.ToolbarItems!);
         Assert.Contains(SettingsMenu.ToolbarToggleKeys, Output);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
         Push(Keys.Char('d'));                   // the default checks and order
         Push(Keys.Char('d'));                   // again: nothing to save
@@ -68,8 +68,8 @@ public partial class SettingsMenuTests
         menu.ToolbarItemHere = id => ToolbarItems.IsHere(id, windows: false);
         bool mac(string id) => ItemOrder.IsDivider(id) || ToolbarItems.IsHere(id, windows: false);
         int network = ItemOrder.Only(ToolbarItems.Sides(null, null), mac).Left.ToList().IndexOf(ToolbarItems.Network);
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
         Push([.. Enumerable.Repeat(Keys.Down, network)]);
         Push(ShiftDown);                        // Network a place down: past Directory, the next row here
@@ -92,8 +92,8 @@ public partial class SettingsMenuTests
     {
         _settings.Update(d => d.PerformanceBarLook = "gauge");   // /perfbar's since 2026-10-12, the page's look buttons gone
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ShowPerformanceBar));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
         Push(ShiftDown);                        // CPU after RAM
         Push(DeleteKey);                        // CPU unchecked (the cursor followed it)
@@ -109,8 +109,8 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ShowPerformanceBar));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
         Push(Keys.Char('d'));                   // the default meters and order; the look stays
         Push(Keys.Escape, Keys.Escape);
@@ -131,13 +131,13 @@ public partial class SettingsMenuTests
     [Fact]
     public async Task OnThePane_ToolbarOrder_AfterShowHomeBar_TheMoveKeysOrderTheBars_DefaultPutsThemBack()
     {
-        var fields = SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList();
+        var fields = SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList();
         Assert.Equal(fields.IndexOf(SettingsField.ShowHomeBar) + 1, fields.IndexOf(SettingsField.BarOrder));
         Assert.Equal("Toolbar order", SettingsMenu.FieldName(SettingsField.BarOrder));
         _settings.Update(d => d.HomeBarItems = null);   // no home bar: its row says off
 
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.BarOrder));
         Push(Keys.Enter);
         Push(Keys.Down);                        // past the Hints bar to the Status bar
@@ -156,7 +156,7 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.BarOrder));
         Push(Keys.Enter);
         Push(Keys.Char('d'));                   // the default order
@@ -171,35 +171,37 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// The Toolbars tab (2026-11-21, the user's ask; Chat's Tool bars section from 2026-10-12 until then): Bars over the bars by their
-    /// names — Hints bar and Status bar (2026-10-14; Hint bar from later on 2026-10-12), Tool bar ("Toolbar" until later that day),
+    /// The Layout tab (Toolbars from 2026-11-21, the user's ask, until 2026-12-05; Chat's Tool bars section from 2026-10-12 until then):
+    /// Chat's Layout rows first since 2026-12-05 (Show header, Working directory in header, Menus max height), then Bars over the bars by
+    /// their names — Hints bar and Status bar (2026-10-14; Hint bar from later on 2026-10-12), Tool bar ("Toolbar" until later that day),
     /// Performance bar, Home bar — then Order over Toolbar order, in full on the pane too ("Order" under Tool bars until 2026-11-21), and
-    /// its page under that name; Chat's screen run ends with Menus max height again.
+    /// its page under that name; Chat ends with Check for updates at start.
     /// </summary>
     [Fact]
-    public async Task OnTheToolbarsTab_TheBarsSection_HoldsTheBarRows_OrderInFull()
+    public async Task OnTheLayoutTab_TheBarsSection_HoldsTheBarRows_OrderInFull()
     {
-        var fields = SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList();
+        var fields = SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList();
         Assert.Equal(
-            [SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
+            [SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight, SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
             fields);
+        Assert.Equal(fields.IndexOf(SettingsField.MenuMaxHeight) + 1, fields.IndexOf(SettingsField.HintsBar));   // Menus, then Bars (2026-12-05)
         var chat = SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList();
-        Assert.Equal(chat.IndexOf(SettingsField.MenuMaxHeight) + 1, chat.IndexOf(SettingsField.CheckForUpdatesAtStart));   // Layout, then Updates last (2026-12-04; the draft editor under it until it went to /tools)
+        Assert.Equal(SettingsField.CheckForUpdatesAtStart, chat[^1]);   // Updates last (2026-12-04; the draft editor under it until it went to /tools)
         Assert.DoesNotContain(chat, fields.Contains);
 
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.BarOrder));
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        // The tab pads to its own widest label, Performance bar (15), and the gap.
-        Assert.Contains(MenuLayout.Heading("Bars", 120) + "\n  " + "Hints bar".PadRight(17) + HintsBarMode.Default + "\n  " + "Status bar".PadRight(17) + StatusBarItems.DefaultValue + "\n  " + "Tool bar".PadRight(17), Output);
-        Assert.Contains("\n  " + "Performance bar".PadRight(17), Output);
-        Assert.Contains("\n  " + "Home bar".PadRight(17), Output);
-        Assert.Contains(MenuLayout.Heading("Order", 120) + "\n▸ " + "Toolbar order".PadRight(17) + PaneBars.DefaultValue + "\n", Output);
-        Assert.Contains(GroupBreadcrumb(SettingsTab.Toolbars, "Toolbar order") + " ", Output);   // its page under the same name (the default button after it)
+        // The tab pads to its own widest label, Working directory in header (27, since 2026-12-05; Performance bar's 15 until then), and the gap.
+        Assert.Contains(MenuLayout.Heading("Bars", 120) + "\n  " + "Hints bar".PadRight(29) + HintsBarMode.Default + "\n  " + "Status bar".PadRight(29) + StatusBarItems.DefaultValue + "\n  " + "Tool bar".PadRight(29), Output);
+        Assert.Contains("\n  " + "Performance bar".PadRight(29), Output);
+        Assert.Contains("\n  " + "Home bar".PadRight(29), Output);
+        Assert.Contains(MenuLayout.Heading("Order", 120) + "\n▸ " + "Toolbar order".PadRight(29) + PaneBars.DefaultValue + "\n", Output);
+        Assert.Contains(GroupBreadcrumb(SettingsTab.Layout, "Toolbar order") + " ", Output);   // its page under the same name (the default button after it)
         Assert.DoesNotContain(MenuLayout.Heading("Tool bars", 120), Output);
         Assert.DoesNotContain("Show toolbar", Output);
         pane.Dispose();
@@ -212,9 +214,9 @@ public partial class SettingsMenuTests
     [Fact]
     public async Task OnThePane_HintsBar_PicksItsMode_OffMarksItOnTheOrderPage()
     {
-        var fields = SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList();
+        var fields = SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList();
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.HintsBar));
         Push(Keys.Enter, Keys.Down, Keys.Enter);   // auto under the cursor: always
         Push(Keys.Escape);
@@ -226,7 +228,7 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.HintsBar));
         Push(Keys.Enter, Keys.Down, Keys.Enter);   // always under the cursor: off
         Down(fields.IndexOf(SettingsField.BarOrder) - fields.IndexOf(SettingsField.HintsBar));
@@ -239,7 +241,7 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
+        GoTo(SettingsTab.Layout);
         Down(fields.IndexOf(SettingsField.HintsBar));
         Push(Keys.Enter, Keys.Up, Keys.Up, Keys.Enter, Keys.Escape);   // off under the cursor: auto
 
@@ -260,8 +262,8 @@ public partial class SettingsMenuTests
     public async Task OnThePane_StatusBar_ChecksAndMovesItsSections_DefaultPutsThemBack()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.StatusBarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);                       // the checklist, on Status (the left group's first; its heading above is no stop)
         Push(ShiftEnd);                         // Status to the bottom of its group, the cursor with it
         Push(Keys.Char(' '));                   // and off
@@ -269,22 +271,22 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["spinner", "reading", "usage", "status", "model", "cwd"], _settings.Current.StatusBarOrder);   // the left group's bottom (2026-10-13)
-        Assert.Equal(["spinner", "reading", "usage", "model"], _settings.Current.StatusBarItems);
+        Assert.Equal(["spinner", "reading", "usage", "status", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);   // the left group's bottom (2026-10-13); the KV cache before the model (2026-12-05)
+        Assert.Equal(["spinner", "reading", "usage", "kv", "model"], _settings.Current.StatusBarItems);
         Assert.Null(_settings.Current.StatusBarRight);
         Assert.Contains("[x] Status    ", Output);
         Assert.Contains("[ ] Status    ", Output);
         Assert.Contains(SettingsMenu.PinnedLeftHeading, Output);
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
         Assert.Contains(SettingsMenu.StatusBarToggleKeys, Output);
-        Assert.Contains(GroupBreadcrumb(SettingsTab.Toolbars, "Status bar") + " ", Output);
-        Assert.Contains("  · Status bar: Reading, Usage | Model", Output);
+        Assert.Contains(GroupBreadcrumb(SettingsTab.Layout, "Status bar") + " ", Output);
+        Assert.Contains("  · Status bar: Reading, Usage | KV cache, Model", Output);
         pane.Dispose();
 
         // Shift+→ pins the cursor's section right, at the right group's start; Shift+← back to the left group's end (2026-10-13).
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.StatusBarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);                       // on Spinner
         Push(Keys.Down);                        // Reading (Timers until 2026-11-29, Queued until 2026-11-26: each went to the lower rule)
         Push(ShiftRight);
@@ -292,14 +294,14 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["reading", "model", "cwd"], _settings.Current.StatusBarRight);
-        Assert.Equal(["spinner", "usage", "status", "reading", "model", "cwd"], _settings.Current.StatusBarOrder);
-        Assert.Contains("  · Status bar: Usage | Reading, Model", Output);
+        Assert.Equal(["reading", "kv", "model", "cwd"], _settings.Current.StatusBarRight);
+        Assert.Equal(["spinner", "usage", "status", "reading", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
+        Assert.Contains("  · Status bar: Usage | Reading, KV cache, Model", Output);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.StatusBarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);                       // on Spinner
         Push(Keys.Down);                        // Usage
         Push(ShiftEnd, ShiftDown);              // the left group's bottom, then over the gap: the right group's first
@@ -307,13 +309,13 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["reading", "usage", "model", "cwd"], _settings.Current.StatusBarRight);   // saved in the sections' own order
-        Assert.Equal(["spinner", "status", "usage", "reading", "model", "cwd"], _settings.Current.StatusBarOrder);
+        Assert.Equal(["reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // saved in the sections' own order
+        Assert.Equal(["spinner", "status", "usage", "reading", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.StatusBarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);
         Push(Keys.Char('d'));                   // the default sections, the row's own order
         Push(Keys.Char('d'));                   // again: nothing to save
@@ -336,8 +338,8 @@ public partial class SettingsMenuTests
     public async Task OnThePane_StatusBar_TheSpinnerStaysOn_ButMoves()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.StatusBarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter, Keys.Down);            // on Spinner, after Status
         Push(Keys.Char(' '), Keys.Enter, DeleteKey);   // off, thrice: it stays
         Push(Keys.Char('n'));                   // select none: every section but the spinner
@@ -347,7 +349,7 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["spinner"], _settings.Current.StatusBarItems);
-        Assert.Equal(["spinner", "model", "cwd"], _settings.Current.StatusBarRight);
+        Assert.Equal(["spinner", "kv", "model", "cwd"], _settings.Current.StatusBarRight);
         Assert.Equal(3, Output.Split(StatusBarItems.SpinnerFixedNotice).Length - 1);
         Assert.Contains("[x] Spinner   ", Output);
         Assert.DoesNotContain("[ ] Spinner", Output);
@@ -386,22 +388,22 @@ public partial class SettingsMenuTests
     public async Task OnThePane_ToolBar_ShiftRightPinsAGlyphRight_DefaultPutsTheSidesBack()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);                       // on Settings, the left group's first
         Push(ShiftRight);
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["settings", "path", "model"], _settings.Current.ToolbarRight);
-        Assert.Equal(ToolbarItems.DefaultOrder.Where(n => n is not ("settings" or "path" or "model")).Concat(["settings", "path", "model"]), _settings.Current.ToolbarOrder);   // the default dividers kept (2026-10-13)
+        Assert.Equal(["settings", "path", "kv", "model"], _settings.Current.ToolbarRight);
+        Assert.Equal(ToolbarItems.DefaultOrder.Where(n => n is not ("settings" or "path" or "kv" or "model")).Concat(["settings", "path", "kv", "model"]), _settings.Current.ToolbarOrder);   // the default dividers kept (2026-10-13)
         Assert.Contains(SettingsMenu.ToolbarToggleKeys, Output);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
         Push(Keys.Char('d'));
         Push(Keys.Escape, Keys.Escape);
@@ -423,8 +425,8 @@ public partial class SettingsMenuTests
     {
         var shiftLeft = new ConsoleKeyInfo('\0', ConsoleKey.LeftArrow, shift: true, alt: false, control: false);
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ShowPerformanceBar));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);                       // on CPU, the center's first
         Push(ShiftRight);                       // CPU pinned right
         Push(shiftLeft, shiftLeft);             // back to the center's end, then to the left
@@ -443,8 +445,8 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ShowPerformanceBar));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
         Push(Keys.Char('d'));
         Push(Keys.Escape, Keys.Escape);
@@ -465,8 +467,8 @@ public partial class SettingsMenuTests
     public async Task OnThePane_ToolBar_AddsMovesAndDeletesDividers()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);                       // on Settings
         Push(Keys.Char('+'));                   // a divider after Settings, the cursor on it
         Push(Keys.Escape, Keys.Escape);
@@ -479,8 +481,8 @@ public partial class SettingsMenuTests
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Toolbars);
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Toolbars].ToList().IndexOf(SettingsField.ToolbarItems));
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter, Keys.Down);            // the new divider
         Push(Keys.Char(' '), Keys.Enter);       // nothing: a divider has no check
         Push(DeleteKey);                        // out

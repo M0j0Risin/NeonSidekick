@@ -386,9 +386,11 @@ public static class Profiles
             return new AppSettingsData();
         }
 
-        var data = JsonSerializer.Deserialize(File.ReadAllText(path), AppSettings.ReadInfo)
+        string json = File.ReadAllText(path);
+        var data = JsonSerializer.Deserialize(json, AppSettings.ReadInfo)
             ?? throw new JsonException("The settings file parsed to null.");
         RetiredWords.Upgrade(data);   // 2026-10-13: a retired setting word reads as its successor, as AppSettings.Load does
+        KvItemUpgrade.Apply(data, json);   // 2026-12-05: as AppSettings.Load does
         return data;
     }
 

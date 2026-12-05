@@ -46,11 +46,11 @@ public class AppSettingsTests : IDisposable
         EmbeddedDrafter = false,
         CommandTypoIntercept = false,
         KeepMessageHistory = false,
-        CopyUserPrompt = false,
         DraftEditor = "code --wait",
         HideExitAutocomplete = false,
-        EmojiPicker = false,   // on by default since later on 2026-10-11
-        ImageThumbnailSize = "large",
+        EmojiPicker = true,   // on by default from later on 2026-10-11, off by default since 2026-12-05
+        ClearButton = false,   // 2026-12-05, on by default
+        TranscriptThumbnails = "large",
         Theme = "noir",
         BotChatLlmMode = "multi",
         LlmMidTurnUsage = "last-known",   // estimate is the default again since 2026-11-30 (last-known from later on 2026-09-25 until then)
@@ -68,7 +68,6 @@ public class AppSettingsTests : IDisposable
         PastePreviewLines = 7,
         QueueCancelMode = "drain",
         QueueMode = "manual",
-        ShowImageThumbnails = false,
         TranscriptMarkdown = false,
         WelcomeSplashMode = "robot",
         MenuMaxHeight = "half",
@@ -102,7 +101,6 @@ public class AppSettingsTests : IDisposable
         ShellPreferNative = false,
         ShellPoliceWatch = true,
         ShellPoliceStrings = false,
-        EmbeddedKvOnToolbars = false,
         ShellPoliceDatabases = false,
         ShellPoliceAdmin = false,
         ShellPoliceProjectFile = false,
@@ -230,17 +228,16 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.UserAvatar, actual.UserAvatar);
         Assert.Equal(expected.CommandTypoIntercept, actual.CommandTypoIntercept);
         Assert.Equal(expected.KeepMessageHistory, actual.KeepMessageHistory);
-        Assert.Equal(expected.CopyUserPrompt, actual.CopyUserPrompt);
         Assert.Equal(expected.DraftEditor, actual.DraftEditor);
         Assert.Equal(expected.HideExitAutocomplete, actual.HideExitAutocomplete);
         Assert.Equal(expected.EmojiPicker, actual.EmojiPicker);
-        Assert.Equal(expected.ImageThumbnailSize, actual.ImageThumbnailSize);
+        Assert.Equal(expected.ClearButton, actual.ClearButton);
+        Assert.Equal(expected.TranscriptThumbnails, actual.TranscriptThumbnails);
         Assert.Equal(expected.Theme, actual.Theme);
         Assert.Equal(expected.MemoryMode, actual.MemoryMode);
         Assert.Equal(expected.PastePreviewLines, actual.PastePreviewLines);
         Assert.Equal(expected.QueueCancelMode, actual.QueueCancelMode);
         Assert.Equal(expected.QueueMode, actual.QueueMode);
-        Assert.Equal(expected.ShowImageThumbnails, actual.ShowImageThumbnails);
         Assert.Equal(expected.TranscriptMarkdown, actual.TranscriptMarkdown);
         Assert.Equal(expected.WelcomeSplashMode, actual.WelcomeSplashMode);
         Assert.Equal(expected.MenuMaxHeight, actual.MenuMaxHeight);
@@ -274,7 +271,6 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ShellPreferNative, actual.ShellPreferNative);
         Assert.Equal(expected.ShellPoliceWatch, actual.ShellPoliceWatch);
         Assert.Equal(expected.ShellPoliceStrings, actual.ShellPoliceStrings);
-        Assert.Equal(expected.EmbeddedKvOnToolbars, actual.EmbeddedKvOnToolbars);
         Assert.Equal(expected.ShellPoliceDatabases, actual.ShellPoliceDatabases);
         Assert.Equal(expected.ShellPoliceAdmin, actual.ShellPoliceAdmin);
         Assert.Equal(expected.ShellPoliceProjectFile, actual.ShellPoliceProjectFile);
@@ -457,17 +453,16 @@ public class AppSettingsTests : IDisposable
             d.EmbeddedDrafter = full.EmbeddedDrafter;
             d.CommandTypoIntercept = full.CommandTypoIntercept;
             d.KeepMessageHistory = full.KeepMessageHistory;
-            d.CopyUserPrompt = full.CopyUserPrompt;
             d.DraftEditor = full.DraftEditor;
             d.HideExitAutocomplete = full.HideExitAutocomplete;
             d.EmojiPicker = full.EmojiPicker;
-            d.ImageThumbnailSize = full.ImageThumbnailSize;
+            d.ClearButton = full.ClearButton;
+            d.TranscriptThumbnails = full.TranscriptThumbnails;
             d.Theme = full.Theme;
             d.MemoryMode = full.MemoryMode;
             d.PastePreviewLines = full.PastePreviewLines;
             d.QueueCancelMode = full.QueueCancelMode;
             d.QueueMode = full.QueueMode;
-            d.ShowImageThumbnails = full.ShowImageThumbnails;
             d.TranscriptMarkdown = full.TranscriptMarkdown;
             d.WelcomeSplashMode = full.WelcomeSplashMode;
             d.MenuMaxHeight = full.MenuMaxHeight;
@@ -501,7 +496,6 @@ public class AppSettingsTests : IDisposable
             d.ShellPreferNative = full.ShellPreferNative;
             d.ShellPoliceWatch = full.ShellPoliceWatch;
             d.ShellPoliceStrings = full.ShellPoliceStrings;
-            d.EmbeddedKvOnToolbars = full.EmbeddedKvOnToolbars;
             d.ShellPoliceDatabases = full.ShellPoliceDatabases;
             d.ShellPoliceAdmin = full.ShellPoliceAdmin;
             d.ShellPoliceProjectFile = full.ShellPoliceProjectFile;
@@ -633,17 +627,16 @@ public class AppSettingsTests : IDisposable
                 d.EmbeddedDrafter = full.EmbeddedDrafter;
                 d.CommandTypoIntercept = full.CommandTypoIntercept;
                 d.KeepMessageHistory = full.KeepMessageHistory;
-                d.CopyUserPrompt = full.CopyUserPrompt;
                 d.DraftEditor = full.DraftEditor;
                 d.HideExitAutocomplete = full.HideExitAutocomplete;
                 d.EmojiPicker = full.EmojiPicker;
-                d.ImageThumbnailSize = full.ImageThumbnailSize;
+                d.ClearButton = full.ClearButton;
+                d.TranscriptThumbnails = full.TranscriptThumbnails;
                 d.Theme = full.Theme;
                 d.MemoryMode = full.MemoryMode;
                 d.PastePreviewLines = full.PastePreviewLines;
                 d.QueueCancelMode = full.QueueCancelMode;
                 d.QueueMode = full.QueueMode;
-                d.ShowImageThumbnails = full.ShowImageThumbnails;
                 d.TranscriptMarkdown = full.TranscriptMarkdown;
                 d.WelcomeSplashMode = full.WelcomeSplashMode;
                 d.MenuMaxHeight = full.MenuMaxHeight;
@@ -677,7 +670,6 @@ public class AppSettingsTests : IDisposable
                 d.ShellPreferNative = full.ShellPreferNative;
                 d.ShellPoliceWatch = full.ShellPoliceWatch;
                 d.ShellPoliceStrings = full.ShellPoliceStrings;
-                d.EmbeddedKvOnToolbars = full.EmbeddedKvOnToolbars;
                 d.ShellPoliceDatabases = full.ShellPoliceDatabases;
                 d.ShellPoliceAdmin = full.ShellPoliceAdmin;
                 d.ShellPoliceProjectFile = full.ShellPoliceProjectFile;
@@ -1039,7 +1031,6 @@ public class AppSettingsTests : IDisposable
         Assert.Equal("http://old:1234/v1", settings.Current.LlmUrl);
         Assert.True(settings.Current.LlmUseFunVerbs);
         Assert.False(settings.Current.TtsOutput);   // the old key, skipped
-        Assert.True(settings.Current.CopyUserPrompt);   // the retired key, skipped
         Assert.Equal("internet", settings.Current.WebBrowserNetworkMode);   // the retired switch, skipped
         Assert.Equal("off", settings.Current.WelcomeSplashMode);   // the retired switch, skipped (2026-09-24); image since 2026-10-20, off (the default) since 2026-10-21
         Assert.True(settings.Current.ComfyPictureStrip);   // its neighbour untouched by the retired ComfyPictureStripSync key (2026-09-28)
@@ -1692,12 +1683,12 @@ public class AppSettingsTests : IDisposable
         Assert.False(settings.PollOutsideChanges());   // its own write is no outside change (the file read back as written)
         Assert.False(settings.OutsideChangesReady);
 
-        PushInto(settings.FilePath, d => d.CopyUserPrompt = !d.CopyUserPrompt);
-        bool hints = !settings.Current.CopyUserPrompt;
+        PushInto(settings.FilePath, d => d.KeepMessageHistory = !d.KeepMessageHistory);   // any switch (CopyUserPrompt until it retired, 2026-12-05)
+        bool hints = !settings.Current.KeepMessageHistory;
         var seen = new List<AppSettingsData>();
         settings.Changed += seen.Add;
         Assert.True(settings.PollOutsideChanges());
-        Assert.Equal(hints, settings.Current.CopyUserPrompt);
+        Assert.Equal(hints, settings.Current.KeepMessageHistory);
         Assert.Empty(seen);   // raised when the screen takes them
         Assert.Single(settings.TakeOutsideChanges());
         Assert.Single(seen);
@@ -1707,7 +1698,7 @@ public class AppSettingsTests : IDisposable
         await settings.FlushAsync();
         Assert.False(settings.PollOutsideChanges());
         Assert.Empty(settings.TakeOutsideChanges());
-        Assert.Equal(hints, Profiles.ReadProfileFile(settings.FilePath).CopyUserPrompt);
+        Assert.Equal(hints, Profiles.ReadProfileFile(settings.FilePath).KeepMessageHistory);
     }
 
     [Fact]
@@ -1825,17 +1816,17 @@ public class AppSettingsTests : IDisposable
         Assert.Equal("", s.WorkingDirectory);
         Assert.True(s.CommandTypoIntercept);
         Assert.True(s.KeepMessageHistory);   // 2026-09-25
-        Assert.True(s.CopyUserPrompt);
         Assert.True(s.HideExitAutocomplete);
+        Assert.False(s.EmojiPicker);   // off by default since 2026-12-05 (the user's call)
+        Assert.True(s.ClearButton);   // 2026-12-05
         Assert.Equal(0, s.LlmContextLength);
-        Assert.True(s.ShowImageThumbnails);
         Assert.Equal("summary", s.LlmCompactType);
         Assert.Equal(2, s.LlmCompactKeepRecent);
         Assert.False(s.LlmCompactShowSummary);   // 2026-09-21: the one notice line unless asked
         Assert.Equal(90, s.LlmAutoCompactPercent);   // 85 until 2026-10-12
         Assert.Equal(0, s.LlmMaxTurns);
         Assert.Equal(10000, s.LlmMaxToolIterations);
-        Assert.Equal("small", s.ImageThumbnailSize);
+        Assert.Equal("small", s.TranscriptThumbnails);
         Assert.Equal("synthwave", s.Theme);   // the default since 2026-11-07 (collider from 2026-10-05)
         Assert.Equal(500, s.FileTreeMaxLength);
         Assert.True(s.FileTreeShowSizes);
@@ -1866,7 +1857,7 @@ public class AppSettingsTests : IDisposable
         Assert.False(s.EmbeddedLlmServer);   // the embedded model's switch: off since 2026-10-21 (the user's call: no server on by default; on from 2026-09-29)
         Assert.True(s.EmbeddedDrafter);   // MTP (2026-09-29): on
         Assert.Equal(50, s.PlanGapPasses);   // 2026-10-21, the user's ask (5 until then)
-        Assert.Equal(5, s.CodeAuditPasses);   // the audit keeps its own
+        Assert.Equal(50, s.CodeAuditPasses);   // since 2026-12-05, the user's ask; 5 until then
         Assert.Equal("metasearch", s.WebSearchMethod);   // the user's call, 2026-11-06
         Assert.Null(s.WebMetasearchEngines);   // all of them, so one added later starts on
         Assert.Equal("off", s.WebMetasearchSafeSearch);   // the user's call, 2026-11-06
@@ -1907,9 +1898,9 @@ public class AppSettingsTests : IDisposable
         // The Sessions tab (2026-09-18): logging and the tool on, the model writes the title (the first line until later that day), kept forever, ten hits.
         Assert.True(s.SessionLogging);
         Assert.Equal("model-written", s.SessionNamingMode);
-        Assert.Equal(0, s.SessionRetentionDays);
+        Assert.Equal(30, s.SessionRetentionDays);   // 30 days since 2026-12-05 (the user's ask); 0, forever, until then
         Assert.Equal(10, s.SessionSearchMaxResults);
-        Assert.Equal("all", s.SessionShowName);   // the rule above the input row names the session (later on 2026-09-18)
+        Assert.Equal("model-written", s.SessionShowName);   // the rule above the input row names the session (later on 2026-09-18); a model-written or typed name alone since 2026-12-05 (the user's ask; all until then)
         Assert.True(s.SessionTool);
         Assert.False(s.SessionSaveThinking);
         // The message queue (2026-09-18): automatic (Queue messages on until 2026-10-09), a cancelled reply empties it.

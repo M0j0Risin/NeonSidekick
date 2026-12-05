@@ -53,7 +53,7 @@ Elsewhere:
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
 | `/undo purge [all]` | Deletes this working folder's file checkpoints (`all`: every folder's) after a yes; those turns can't be undone after. |
-| `/copy [<n>\|all] [--thinking]` | Copies the last reply, the last *n* or the whole transcript as Markdown; `--thinking` adds the thinking. |
+| `/copy [model] [<n>\|all] [--thinking]` | Copies the last exchange (your prompt and the reply), the last *n* or every one as Markdown; `model` copies the replies alone, `--thinking` adds the thinking. |
 | `/copy code [<n>]` | Copies code block *n* of the last reply (else its last) as written, without hidden characters. Numbers follow the ⧉ glyphs, top to bottom; an empty block has none. |
 | `/draft` | Writes the next message in your editor; it's sent when you save and close. |
 | `/echo <text>` | Prints a line as a reply, spoken when *TTS output* is on. |
@@ -407,7 +407,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 
 ### Plan mode
 
-`/plan <requirement>` has the model research and present a plan before anything changes. It needs *LLM offer tools* and is refused during a reply; `/new`, `/clear` and a profile switch leave plan mode. Settings: `/settings` › [Automation](SETTINGS.md#automation).
+`/plan <requirement>` has the model research and present a plan before anything changes. It needs *LLM offer tools* and is refused during a reply; `/new`, `/clear` and a profile switch leave plan mode. Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **Tools:** read-only ones only (files, git reads, web, database reads, sessions, `ask_user`…) plus `present_plan`. Whatever writes, runs or starts something, and every MCP tool but `mcp_read`, waits for approval. `mcp_read` reads a server's resources and still asks under `"ask": "always"`.
   * The model consults the relevant [advisors](#advisor) first when `neon_advisor` is offered, and with the web tools checks the APIs and versions the plan needs, naming its sources.
@@ -425,25 +425,25 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 
 **Close gaps…** or `/plan gaps` reviews the plan, one turn a pass, each fixing what would stall the work (a missing step, an open choice, an unread file, an unchecked source, a step too big) and saving a revision.
 
-* **Clean passes:** it ends after *Plan gap clean passes* in a row find no gaps; wording or formatting fixes don't break a streak. Each pass after a clean one checks another area (order, verification, risks, assumptions, size), or, with *Confirm focus by change*, an area the last change touched, the most-changed first, and says which.
+* **Clean passes:** it ends after *Gap review clean streak* passes in a row find no gaps; wording or formatting fixes don't break a streak. Each pass after a clean one checks another area (order, verification, risks, assumptions, size), or, with *Confirm focus by change*, an area the last change touched, the most-changed first, and says which.
 * **Who reviews** (with advisors offered): the model alone (`m`), a fitting advisor (`a`), the model consulting advisors (`y`), or `confirm` (`c`): the model closes gaps and an advisor checks once it finds none (at least 2 clean passes).
-* **Unattended:** with *Plan gap ask user* off (or no `ask_user`), a pass asks nothing, takes no photo and captures no screen. A decision only you can make goes into `## Risks` as an "Open question (your call):" bullet, not a gap.
+* **Unattended:** with *Gap review ask user* off (or no `ask_user`), a pass asks nothing, takes no photo and captures no screen. A decision only you can make goes into `## Risks` as an "Open question (your call):" bullet, not a gap.
 * **Your answers:** a question you skip is the pass's to settle, noted in `## Risks` as "Assumed (left to me):". One you decline becomes an "Open question (your call):", unless your note settles it.
 * **The plan's shape:** no clean end while a step lacks `Done when:`, one step is oversized, steps sit outside `## Steps` or a parent has a by-hand check. A plan too long for a Ralph pass to send whole is noted, not a gap.
   * A clean pass that drops unfinished steps, ticks or sections, or cuts much of the plan, is refused; a pass with gaps is told what it dropped.
   * A plan over 20,000 characters is refused once in its pass and trimmed there, a minor fix; a clean pass that changed steps is checked by one more.
-* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Plan gap max passes*.
+* **When it stops:** after the clean passes (the approval pane returns); when a pass changes nothing or repeats itself; on Esc; at the count given or *Gap review max passes*.
   * A server failure is tried once more; a pass that ends without `present_plan` is asked for it once.
   * A message (PC or Web UI) pauses it after the pass: `/plan gaps resume` goes on, `/plan show` says where it stands.
   * A clean pass at the limit returns the pane unconfirmed; a limit below the clean count lowers that count for the run.
-  * A stop you didn't cause, or a failed pass, rings *Plan gap stop tone*; a finished review rings as its pane opens.
+  * A stop you didn't cause, or a failed pass, rings *Gap review stop tone*; a finished review rings as its pane opens.
 * **The record:** a stop lists every pass (gaps, minor fixes, focus, time, tokens); a review that ends on its own writes a `review:` line into the header. `/plan open` then shows `confirmed` (2+ clean passes), `reviewed` (one) or `edited since review` (ticking steps is no edit; a new revision drops the line).
 
 ### Ralph loop
 
 `/plan ralph <name>` carries out a plan a step at a time, each step a pass in a fresh conversation, tied together by the plan file and a log; when it ends, the next message starts a new conversation (a typed line that paused it stays in the pass's). **Approve & Ralph loop**, `/plan approve --ralph` and the `/plan open` list start one too. It needs *LLM offer tools*; you confirm it once (typing `/plan approve --ralph` too), its checks named.
 
-Settings: `/settings` › [Automation](SETTINGS.md#automation).
+Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **A pass** gets the plan, its step and `Done when:` line, what earlier passes learned and every tool, and reports `done`, `partial`, `blocked` or `split`. Each pass is its own session, shown by 🔁 on the [lower rule](INTERFACE.md#the-screen).
 * **The app decides if a step stands:** the `verify:` command, then the evidence (files changed or committed; untracked build output such as `bin/` and `obj/` doesn't count) and a review (*Ralph loop reviewer*).
@@ -476,7 +476,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 ### Code audit
 
-`/code-audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *LLM offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Automation](SETTINGS.md#automation).
+`/code-audit` has the model audit the code with read-only tools, pass after pass, until passes in a row find nothing new. It starts in a new conversation. It needs *LLM offer tools* and `read_file` (*File tools* on), and is refused in plan mode and during a reply. Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 * **Scope:** the working directory or a path (quoted if it has a blank); `diff` (unstaged, staged and untracked changes), `staged`, `branch [<base>]` (commits since `main`, else `master`), or `commit <rev>` or `commit <from>..<to>` (one commit or a range). Past 5,000 files the list is cut, and the start says so.
   * **Commits:** on the checked-out branch; a merge covers what it brought in. They're pinned at the start, so `resume` audits the same ones, and files changed or gone since are named.
@@ -493,7 +493,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 * **What it holds:** `.neon/audits/<name>.md`, written by the app: findings by severity with stable ids (`A3`, never reused), each with its file and line, fix and quoted evidence checked against the file.
   * Then nits, open questions, coverage, what clean passes checked and retracted findings.
   * A finding needs its file read this session (a window is enough, a diff is not); `<name>.coverage.txt` keeps the files read, for `resume`. Edit the report as it runs: a ticked box settles a finding, reporting it again reopens it.
-* **Clean passes:** it ends after *Code audit clean passes* in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#automation) on, only low changes); a pass after a clean one reads unread files first. *Code audit pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
+* **Clean passes:** it ends after *Code audit clean streak* passes in a row find nothing new (or, with [*Code audit low keeps streak*](SETTINGS.md#plans) on, only low changes); a pass after a clean one reads unread files first. *Code audit pass tool calls* guides, never cuts off. The pane says how much of the scope was read.
   * Only an audit that read the whole scope says "converged"; short of it, the end says how much it read and the way on.
 * **Retractions:** a retracted finding reported again is refused unless it says, in `reopen`, why the retraction was wrong; then it comes back under its own id.
 * **When it stops:** the clean passes, the pass limit, the same findings again, a pass with no `present_audit`, a message, a double-click on 🔎, Esc, `/new`, `/clear`, or a profile or folder change. Each stop says why; `/code-audit resume <name>` runs more.
@@ -524,7 +524,7 @@ Settings: `/settings` › [Automation](SETTINGS.md#automation).
 
 * **Cast and topic:** the profiles named, or all; the loaded one speaks first. The first word that isn't a profile starts the topic (`/botchat ada max the best pizza`), or the rest after `--`; without one, the bots pick.
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.
-* **Servers:** this profile's, or each bot's own under *Botchat LLM mode* `multi`. `/botchat --kill` stops the extra embedded servers (*Botchat embedded mode*).
+* **Servers:** this profile's, or each bot's own under *Botchat servers* `multi`. `/botchat --kill` stops the extra embedded servers (*Botchat embedded mode*).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors; bots on the Claude Code server get no tools.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
 * **From the Web UI:** the chat shows on the page; its voices play there while *Web UI voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).

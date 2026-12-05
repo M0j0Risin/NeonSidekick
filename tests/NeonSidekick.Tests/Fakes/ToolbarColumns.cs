@@ -11,8 +11,9 @@ namespace NeonSidekick.Tests.Fakes;
 /// </summary>
 /// <remarks>
 /// Right only for a bare order (2026-11-08, the review): the strip has no dividers, which the row draws as runs of their own, and no glyph
-/// pinned right, which the row draws at the far edge. <see cref="X"/> throws on either rather than give a wrong column. The path and the
-/// model name sit right by default (<see cref="ToolbarItems.RightDefaults"/>) and are drawn at the edge, not in the strip, so they don't count.
+/// pinned right, which the row draws at the far edge. <see cref="X"/> throws on either rather than give a wrong column. The path, the
+/// KV cache (2026-12-05) and the model name sit right by default (<see cref="ToolbarItems.RightDefaults"/>) and are drawn at the edge as
+/// text, not in the strip, so they don't count.
 /// </remarks>
 internal static class ToolbarColumns
 {
@@ -25,9 +26,9 @@ internal static class ToolbarColumns
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(here);
         var sides = ToolbarItems.Sides(settings.ToolbarOrder, settings.ToolbarRight);
-        if (sides.All.Any(ItemOrder.IsDivider) || sides.Right.Any(id => id != ToolbarItems.Path && id != ToolbarItems.Model))
+        if (sides.All.Any(ItemOrder.IsDivider) || sides.Right.Any(id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model)))
         {
-            throw new InvalidOperationException("ToolbarColumns.X needs a bare order: no divider, nothing pinned right but the path and the model name.");
+            throw new InvalidOperationException("ToolbarColumns.X needs a bare order: no divider, nothing pinned right but the path, the KV cache and the model name.");
         }
 
         var items = ToolbarItems.Resolve(settings.ToolbarItems).Where(here).ToHashSet(StringComparer.Ordinal);

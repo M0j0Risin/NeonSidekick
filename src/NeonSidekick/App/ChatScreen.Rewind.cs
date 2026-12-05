@@ -410,7 +410,7 @@ internal sealed partial class ChatScreen
     /// One stored turn back on screen, as <see cref="RestoreSession"/> draws it: the user's row, a <c>🛠️ N tool calls</c> line
     /// when the model called any, and the reply through the live slot, under Claude's name for a <c>/claude</c> exchange. The
     /// pair also goes into the <c>/copy</c> log, unless <paramref name="log"/> is false (a theme repaint, 2026-11-17, #1: the turns are in it
-    /// already). With <paramref name="box"/> (<c>Show image thumbnails</c> on, 2026-10-10, the user's ask) the turn's
+    /// already). With <paramref name="box"/> (<c>Transcript thumbnails</c> not <c>off</c>; 2026-10-10, the user's ask) the turn's
     /// <paramref name="pictures"/> are drawn where a live turn drew them: <c>/imagine</c>'s before the user's row, the user's own under it,
     /// the tools' after the tool line.
     /// </summary>
@@ -516,7 +516,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A restored conversation's pictures before its turns are replayed (2026-10-10, the user's ask): the ComfyUI ones into the
     /// strip first, as a live turn puts them (a thumbnail box then leaves the strip's rows), and the box the turns' pictures are
-    /// drawn at — null with <c>Show image thumbnails</c> off, when the transcript gets none.
+    /// drawn at — null with <c>Transcript thumbnails</c> off, when the transcript gets none.
     /// </summary>
     private UI.ThumbnailBox? ReplayPictures(IReadOnlyList<TurnPictures> turns, bool refillStrip = true)
     {
@@ -526,8 +526,7 @@ internal sealed partial class ChatScreen
             AddToPictureStrip(RestoredImages(strip));
         }
 
-        var effective = _effective();
-        return effective.ShowImageThumbnails ? UI.ThumbnailSize.Resolve(effective, WindowBox()) : null;
+        return UI.ThumbnailSize.Resolve(_effective(), WindowBox());
     }
 
     /// <summary>

@@ -1145,10 +1145,10 @@ public static partial class BotChat
     /// <summary>A profile whose <c>profile.json</c> could not be read sits the chat out.</summary>
     public static string SkippedNotice(string name, string reason) => $"(botchat: {name} sits this one out: {reason})";
 
-    /// <summary>The spinner while the bots' own LLMs are reached (<c>Botchat LLM mode</c> <c>multi</c>, 2026-09-25). Pinned.</summary>
+    /// <summary>The spinner while the bots' own LLMs are reached (<c>Botchat servers</c> <c>multi</c>, 2026-09-25). Pinned.</summary>
     public const string LinkingSpinner = "Reaching the bots' LLMs…";
 
-    /// <summary>A bot on its own LLM (<c>Botchat LLM mode</c> <c>multi</c>, 2026-09-25): where it talks, once per chat. Pinned.</summary>
+    /// <summary>A bot on its own LLM (<c>Botchat servers</c> <c>multi</c>, 2026-09-25): where it talks, once per chat. Pinned.</summary>
     public static string LinkNotice(string name, Uri server, string model, string reasoning) =>
         $"(botchat: {name} on {server} model={model} reasoning={reasoning})";
 
@@ -1278,7 +1278,7 @@ public static partial class BotChat
     public static string SessionTitle(IReadOnlyList<string> names) => "Botchat: " + JoinNames(names);
 
     /// <summary>
-    /// The session's model (2026-10-10, found comparing botchat with the advisors: under <c>Botchat LLM mode</c> <c>multi</c> the row
+    /// The session's model (2026-10-10, found comparing botchat with the advisors: under <c>Botchat servers</c> <c>multi</c> the row
     /// named the starter's model alone): every model the cast speaks through, once each in cast order, <c>gemma-4-e4b, qwen3</c>.
     /// </summary>
     public static string SessionModel(IEnumerable<string?> models) =>
@@ -1421,7 +1421,7 @@ public sealed record BotChatState(string Starter, IReadOnlyList<string> Cast, st
 /// its voice (the <see cref="NeonSidekick.Speech.VoiceMix.Spec"/> of its TTS voices) and speed, and which of the palette's
 /// speaker colours its name takes (<see cref="BotChat"/>'s screen picks the colour, so a theme change follows), and
 /// its <see cref="BotGender"/> from its first voice (<see cref="BotChat.GenderOf"/>, 2026-09-25), and — for every bot but the
-/// starter — its saved <paramref name="Profile"/>, whose LLM settings <c>Botchat LLM mode</c> <c>multi</c> reads (later on 2026-09-25).
+/// starter — its saved <paramref name="Profile"/>, whose LLM settings <c>Botchat servers</c> <c>multi</c> reads (later on 2026-09-25).
 /// </summary>
 /// <remarks><paramref name="Avatar"/> (2026-10-10): the profile's avatar, its speaker line's glyph; empty for none.</remarks>
 public sealed record BotParticipant(string Name, string? Persona, string? VoiceDirective, string Voice, double Speed, int ColorIndex, BotGender Gender = BotGender.Female, NeonSidekick.Settings.AppSettingsData? Profile = null, string Avatar = "");

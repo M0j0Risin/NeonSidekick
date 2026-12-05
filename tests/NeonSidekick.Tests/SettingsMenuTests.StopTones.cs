@@ -18,20 +18,20 @@ public partial class SettingsMenuTests
     {
         var data = new AppSettingsData();
         Assert.Equal((TimerTones.Silent, TimerTones.Silent, TimerTones.Silent), (data.PlanGapStopTone, data.CodeAuditStopTone, data.RalphLoopStopTone));
-        Assert.Equal("Plan gap stop tone", SettingsMenu.FieldName(SettingsField.PlanGapStopTone));
+        Assert.Equal("Gap review stop tone", SettingsMenu.FieldName(SettingsField.PlanGapStopTone));   // "Plan gap stop tone" until 2026-12-05
         Assert.Equal("Code audit stop tone", SettingsMenu.FieldName(SettingsField.CodeAuditStopTone));
         Assert.Equal("silent", SettingsMenu.FieldValue(SettingsField.PlanGapStopTone, data, _settings.ProfileDirectory));
         Assert.Equal("chime", SettingsMenu.FieldValue(SettingsField.CodeAuditStopTone, new AppSettingsData { CodeAuditStopTone = "Chime" }, _settings.ProfileDirectory));
         Assert.Equal("silent", SettingsMenu.FieldValue(SettingsField.CodeAuditStopTone, new AppSettingsData { CodeAuditStopTone = "gong" }, _settings.ProfileDirectory));   // unknown reads as silent
         Assert.False(SettingsMenu.IsLlmField(SettingsField.PlanGapStopTone));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.CodeAuditStopTone));
-        var automation = SettingsMenu.TabFields[(int)SettingsTab.Automation].ToList();   // Servers › Common until 2026-10-21
+        var automation = SettingsMenu.TabFields[(int)SettingsTab.Plans].ToList();   // Servers › Common until 2026-10-21
         Assert.Equal(automation.IndexOf(SettingsField.PlanGapAskUser) + 1, automation.IndexOf(SettingsField.PlanGapStopTone));
-        Assert.Equal(automation.IndexOf(SettingsField.PlanGapStopTone) + 1, automation.IndexOf(SettingsField.RalphLoopReviewer));
+        Assert.Equal(automation.IndexOf(SettingsField.PlanGapStopTone) + 1, automation.IndexOf(SettingsField.CodeAuditPasses));   // Code audit after Gap review since 2026-12-05 (the Ralph loop until then)
         Assert.Equal(automation.IndexOf(SettingsField.CodeAuditPassToolCalls) + 1, automation.IndexOf(SettingsField.CodeAuditStopTone));
         // The pass rows read as caps.
         Assert.Equal(
-            ["Plan gap max passes", "Code audit max passes", "Ralph loop max passes", "Ralph loop max step passes"],
+            ["Gap review max passes", "Code audit max passes", "Ralph loop max passes", "Ralph loop max step passes"],
             new[] { SettingsField.PlanGapPasses, SettingsField.CodeAuditPasses, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep }.Select(SettingsMenu.FieldName));
     }
 
@@ -81,7 +81,7 @@ public partial class SettingsMenuTests
 
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("Plan gap max passes " + SettingsMenu.PlanGapPassesRangeError, Output);
+        Assert.Contains("Gap review max passes " + SettingsMenu.PlanGapPassesRangeError, Output);
         Assert.Equal(PreFlipDefaults.Data().PlanGapPasses, _settings.Current.PlanGapPasses);   // unchanged: the fixture's 5 (PreFlipDefaults; the default is 50 since 2026-10-21)
         Assert.Equal("must be 0 to 100 passes (0 for no limit)", SettingsMenu.PlanGapPassesRangeError);
     }

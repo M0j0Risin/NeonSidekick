@@ -108,7 +108,7 @@ public partial class ChatScreenTests
 
         Assert.Equal(7, _chat.Requests.Count);
         string path = AuditPath;
-        Assert.Equal(AuditText.PassMessage("src", path, 1, 5, PlanReviewer.Model, "security"), LastUserText(_chat.Requests[0]));
+        Assert.Equal(AuditText.PassMessage("src", path, 1, 5, PlanReviewer.Model, "security"), LastUserText(_chat.Requests[0]));   // the fixture's 5 (PreFlipDefaults; the default is 50 since 2026-12-05)
         Assert.Equal(AuditText.PassMessage("src", path, 2, 5, PlanReviewer.Model, "security"), LastUserText(_chat.Requests[3]));
         Assert.Equal(AuditText.PassMessage("src", path, 3, 5, PlanReviewer.Model, "security: " + AuditText.ConfirmAngles[0], cleanSoFar: 1), LastUserText(_chat.Requests[5]));
         Assert.Contains("CODE AUDIT is on: a read-only review of src, pass 1 of 5.", _chat.Requests[0][0].Text);

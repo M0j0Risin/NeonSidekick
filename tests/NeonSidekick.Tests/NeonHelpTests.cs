@@ -207,8 +207,9 @@ public class NeonHelpTests
     {
         Assert.Equal("/tools › Devices › Camera › Camera watch interval (s)", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
         Assert.Equal("/tools › Databases › PostgreSQL › PostgreSQL mode", HelpLocation.Of(SettingsField.PostgresMode).Path);
-        Assert.Equal("/settings › Toolbars › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Chat until then
-        Assert.Equal("/settings › Toolbars › Toolbar order", HelpLocation.Of(SettingsField.BarOrder).Path);
+        Assert.Equal("/settings › Layout › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // Layout since 2026-12-05; a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Chat until then
+        Assert.Equal("/settings › Layout › Toolbar order", HelpLocation.Of(SettingsField.BarOrder).Path);
+        Assert.Equal("/settings › Layout › Show header", HelpLocation.Of(SettingsField.ShowHeader).Path);   // Client › Chat until 2026-12-05
         Assert.Equal("/tools › Core › Sessions › Session tools", HelpLocation.Of(SettingsField.SessionTool).Path);   // /settings › Client › Sessions › Session tool until 2026-11-21
         Assert.Equal("/tools › Core › Sessions › Session search max results", HelpLocation.Of(SettingsField.SessionSearchMaxResults).Path);
         Assert.Equal("/tools › Core › Shell › Shell police", HelpLocation.Of(SettingsField.ShellPolice).Path);   // a menu on Standard since 2026-10-10 (a plain tab until then)
@@ -464,15 +465,12 @@ public class NeonHelpTests
     }
 
     /// <summary>
-    /// A setting named as a command (2026-12-04, "/copy user prompt") answers to its whole name ahead of the command; the command still
-    /// answers to its own name and forms, and a command that is also a setting's plain name ("/theme") stays the command.
+    /// A command answers to its own name and forms, and a command that is also a setting's plain name ("/theme") stays the command.
+    /// (A setting named as a command, "/copy user prompt", answered to its whole name from 2026-12-04 until it retired on 2026-12-05.)
     /// </summary>
     [Fact]
     public void ASlashNamedSetting_AnswersToItsWholeName_TheCommandsToTheirs()
     {
-        Assert.Equal("/copy user prompt", SettingsMenu.FieldName(SettingsField.CopyUserPrompt));
-        Assert.StartsWith("Setting /copy user prompt\n", Invoke("/copy user prompt"), StringComparison.Ordinal);
-        Assert.StartsWith("Setting /copy user prompt\n", Invoke("/COPY USER PROMPT "), StringComparison.Ordinal);
         Assert.StartsWith("Command /copy:", Invoke("/copy"), StringComparison.Ordinal);
         Assert.StartsWith("Command /copy:", Invoke("/copy --thinking"), StringComparison.Ordinal);
         Assert.StartsWith("Command /theme:", Invoke("/theme"), StringComparison.Ordinal);

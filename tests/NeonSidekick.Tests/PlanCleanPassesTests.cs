@@ -306,7 +306,7 @@ public class PlanCleanPassesTests : IDisposable
         Assert.Contains("this pass checks again (clean pass 2 of 2)", _session.Turn(_tool)!.Directive);
     }
 
-    // ── Plan gap ask user (2026-10-18) ──────────────────────────────────
+    // ── Gap review ask user (Plan gap ask user from 2026-10-18 until 2026-12-05) ──
 
     [Fact]
     public void Directive_AskUserOff_AsksNothing_AndTheUsersCallsAreOpenQuestionsInTheRisks()
@@ -736,8 +736,8 @@ public class PlanCleanPassesTests : IDisposable
         Assert.Equal("Gap review pass 3 of 5 for the plan in p.md (reviewer: model): the last pass found no gaps; review it again, close any you find, then call present_plan.", PlanText.GapPassMessage("p.md", 3, 5, PlanReviewer.Model, cleanSoFar: 1));
         Assert.Equal(PlanText.Glyph + " Gap review pass 2 of 5: no gaps found (1 of 2 clean passes); checking again.", PlanText.CleanPassNotice(2, 5, 1, 2));
         Assert.Equal(PlanText.Glyph + " Gap review pass 2 of 5: no gaps found (1 of 2 clean passes), 2 minor fixes; checking again.", PlanText.CleanPassNotice(2, 5, 1, 2, 2));
-        Assert.Equal(PlanText.Glyph + " The pass limit (1) is below Plan gap clean passes (2): this review finishes on 1 clean pass.", PlanText.CleanLoweredNotice(1, 2));
-        Assert.Equal(PlanText.Glyph + " The pass limit (2) is below Plan gap clean passes (3): this review finishes on 2 clean passes in a row.", PlanText.CleanLoweredNotice(2, 3));
+        Assert.Equal(PlanText.Glyph + " The pass limit (1) is below Gap review clean streak (2): this review finishes on 1 clean pass.", PlanText.CleanLoweredNotice(1, 2));
+        Assert.Equal(PlanText.Glyph + " The pass limit (2) is below Gap review clean streak (3): this review finishes on 2 clean passes in a row.", PlanText.CleanLoweredNotice(2, 3));
         Assert.Equal("no gaps in the last pass, but the limit came after 1 of 2 clean passes", PlanText.StoppedNote(PlanGapStop.Unconfirmed, 5, 0, 1, 2));
         Assert.Equal(PlanText.Glyph + " Gap review stopped at its limit after 5 passes, 3 gaps closed: the last pass found no gaps, but there was no pass left to check it again.", PlanText.GapStopNotice(PlanGapStop.Unconfirmed, 5, 3));
         Assert.Equal("no gaps left after 3 passes, 1 gap closed, confirmed by 2 clean passes", PlanText.ConvergedNote(3, 1, 2));

@@ -126,8 +126,8 @@ public class ItemOrderTests
         Assert.Equal(["b", "d"], ItemOrder.SaveRight(["d", "b"], Names, ["d"]));
         Assert.Equal([], ItemOrder.SaveRight([], Names, ["d"]));
 
-        Assert.True(ToolbarItems.ResolveRight(null).SetEquals([ToolbarItems.Path, ToolbarItems.Model]));   // the row as it was
-        Assert.True(StatusBarItems.ResolveRight(null).SetEquals([StatusBarItems.Model, StatusBarItems.WorkingDirectory]));
+        Assert.True(ToolbarItems.ResolveRight(null).SetEquals([ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model]));   // the row as it was, the KV cache with the name since 2026-12-05
+        Assert.True(StatusBarItems.ResolveRight(null).SetEquals([StatusBarItems.Kv, StatusBarItems.Model, StatusBarItems.WorkingDirectory]));
     }
 
     private static void AssertSides(string[] left, string[] right, int index, (ItemOrder.Sided Groups, int Index) moved)
@@ -189,7 +189,7 @@ public class ItemOrderTests
         Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Sessions, "divider:1", ToolbarItems.Profile, ToolbarItems.Themes, ToolbarItems.Usage, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
         Assert.Equal([ToolbarItems.Advisors, "divider:3", ToolbarItems.Commands], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Advisors).Take(3));   // neon's two dividers here are one
         Assert.Equal([ToolbarItems.Police, ToolbarItems.Isolation, "divider:6", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Police).Take(4));   // 🫧 after the officer since 2026-12-02 (🐚 until 2026-12-01)
-        Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.Path, ToolbarItems.Model], ToolbarItems.DefaultOrder[^6..]);
+        Assert.Equal([ToolbarItems.Postgres, "divider:14", ToolbarItems.BrowserLinks, ToolbarItems.ShoppingList, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^7..]);   // the KV cache before the name since 2026-12-05
         Assert.Equal(ToolbarItems.Names.Length + 14, ToolbarItems.DefaultOrder.Length);
         Assert.Equal(ToolbarItems.Names.Order(StringComparer.Ordinal), ToolbarItems.DefaultOrder.Where(id => !ItemOrder.IsDivider(id)).Order(StringComparer.Ordinal));   // every item once
         Assert.Null(ToolbarItems.SaveOrder(ToolbarItems.DefaultOrder));
@@ -202,10 +202,10 @@ public class ItemOrderTests
     {
         Assert.Equal(ToolbarItems.DefaultOrder, ToolbarItems.Order(null));   // with its dividers since 2026-10-13 (three later that day)
         var order = ToolbarItems.Order(["path", "shoppinglist", "settings"]);
-        Assert.Equal(["path", "model", "shoppinglist", "settings"], order.Take(4));   // the model after the path, its neighbour
+        Assert.Equal(["path", "kv", "model", "shoppinglist"], order.Take(4));   // the KV cache after the path, its neighbour, and the model after it
         Assert.Equal(ToolbarItems.Names.Length, order.Count);
         var sides = ToolbarItems.Sides(null, null);
-        Assert.Equal([ToolbarItems.Path, ToolbarItems.Model], sides.Right);
+        Assert.Equal([ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], sides.Right);
         Assert.Equal(ToolbarItems.DefaultOrder, sides.All);
         var moved = ToolbarItems.Sides(["model", "settings"], ["settings"]);
         Assert.Equal(["settings"], moved.Right);

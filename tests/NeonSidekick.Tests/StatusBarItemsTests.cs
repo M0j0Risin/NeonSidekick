@@ -13,7 +13,7 @@ public sealed class StatusBarItemsTests
     [Fact]
     public void TheSections_AreTheRowsOwnOrder_TheWorkingDirectoryOffByDefault()
     {
-        Assert.Equal(["status", "spinner", "reading", "usage", "model", "cwd"], StatusBarItems.Names);   // timers went to the lower rule (2026-11-29)   // queued went to the lower rule (2026-11-26)   // the working directory after the model (later on 2026-10-12); the spinner after Status (2026-10-13, the user's order)
+        Assert.Equal(["status", "spinner", "reading", "usage", "kv", "model", "cwd"], StatusBarItems.Names);   // the KV cache before the model (2026-12-05, the user's ask)   // timers went to the lower rule (2026-11-29)   // queued went to the lower rule (2026-11-26)   // the working directory after the model (later on 2026-10-12); the spinner after Status (2026-10-13, the user's order)
         Assert.Equal(StatusBarItems.Names.SkipLast(1), StatusBarItems.Defaults);
         Assert.True(StatusBarItems.Resolve(null).SetEquals(StatusBarItems.Defaults));
         Assert.True(StatusBarItems.Resolve([" Usage ", "MODEL", "spark", null!]).SetEquals(["spinner", "usage", "model"]));
@@ -42,7 +42,7 @@ public sealed class StatusBarItemsTests
         Assert.Equal(StatusBarItems.Names, StatusBarItems.Order(null));
         Assert.Null(StatusBarItems.SaveOrder(StatusBarItems.Order(null)));
         var order = StatusBarItems.Order(["model", "usage"]);
-        Assert.Equal(["status", "spinner", "reading", "model", "cwd", "usage"], order);   // the rest after their neighbours, as the bars' are; the spinner, missing, after Status
+        Assert.Equal(["status", "spinner", "reading", "model", "cwd", "usage", "kv"], order);   // the rest after their neighbours, as the bars' are; the spinner, missing, after Status; the KV cache after Usage
         Assert.Equal(["model", "status", "spinner", "reading"], StatusBarItems.Order(["model", "status", "queued", "keys", "timers", "reading", "usage", "cwd"]).Take(4));   // timers dropped (2026-11-29)   // an order from before the spinner: it lands after Status
         Assert.Equal(["model", "cwd", "spinner", "reading"], StatusBarItems.Order(["model", "spinner", "status"]).Take(4));   // a saved spinner keeps its place (cwd after the model, its neighbour)
     }
@@ -53,11 +53,11 @@ public sealed class StatusBarItemsTests
     {
         var sides = StatusBarItems.Sides(null, null);
         Assert.Equal(["status", "spinner", "reading", "usage"], sides.Left);
-        Assert.Equal(["model", "cwd"], sides.Right);
+        Assert.Equal(["kv", "model", "cwd"], sides.Right);   // the KV cache before the model since 2026-12-05
         Assert.Null(StatusBarItems.SaveRight(sides.Right));
         var moved = StatusBarItems.Sides(["model", "status", "usage"], ["usage", "status"]);
         Assert.Equal(["status", "usage"], moved.Right);   // the order's order, not the saved list's
-        Assert.Equal(["model", "cwd", "spinner", "reading"], moved.Left);   // cwd after the model, its neighbour
+        Assert.Equal(["model", "cwd", "spinner", "reading", "kv"], moved.Left);   // cwd after the model, its neighbour; the KV cache, missing, after Usage
         Assert.Equal(["status", "usage"], StatusBarItems.SaveRight(moved.Right));
     }
 
@@ -72,13 +72,14 @@ public sealed class StatusBarItemsTests
         Assert.Equal("Spinner, Status", StatusBarItems.Value(["status"], ["usage", "spinner", "status"]));   // named away from it (2026-10-13; behind queued until 2026-11-26)
         Assert.Equal("Status | Spinner", StatusBarItems.Value(["status"], null, ["spinner"]));
         Assert.Equal("Status, Usage", StatusBarItems.Value(["usage", "status"], null));
-        Assert.Equal("Status, Reading, Usage | Model", StatusBarItems.Value(null, ["model", "status", "timers", "reading", "usage", "cwd"]));   // a saved timers dropped (2026-11-29)   // the defaults, moved: named, each side (2026-10-13)
-        Assert.Equal("Status, Reading, Model | Usage", StatusBarItems.Value(null, null, ["usage"]));
+        Assert.Equal("Status, Reading, Usage | Model, KV cache", StatusBarItems.Value(null, ["model", "status", "timers", "reading", "usage", "cwd"]));   // an order from before the KV cache: it lands after Usage (KvItemUpgrade puts a profile's before the model)   // a saved timers dropped (2026-11-29)   // the defaults, moved: named, each side (2026-10-13)
+        Assert.Equal("Status, Reading, KV cache, Model | Usage", StatusBarItems.Value(null, null, ["usage"]));
         Assert.Equal("| Status, Usage", StatusBarItems.Value(["usage", "status"], null, ["usage", "status"]));
         Assert.Equal("[[x]] Status             " + Theme.DimMarkup("status icons: 🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥"), StatusBarItems.Label("status", true));
         Assert.Equal("[[ ]] Model              " + Theme.DimMarkup("the model's name and its reasoning mark, or 💤 while unloaded"), StatusBarItems.Label("model", false));
         Assert.Equal("[[ ]] Working directory  " + Theme.DimMarkup("the working directory, as the tool bar shows it (/cwd browse)"), StatusBarItems.Label("cwd", false));
-        Assert.Equal(["Status", "Spinner", "Reading", "Usage", "Model", "Working directory"], StatusBarItems.Names.Select(StatusBarItems.Title));
+        Assert.Equal(["Status", "Spinner", "Reading", "Usage", "KV cache", "Model", "Working directory"], StatusBarItems.Names.Select(StatusBarItems.Title));
+        Assert.Equal("[[x]] KV cache           " + Theme.DimMarkup("the embedded model's KV cache precision, like 8-bit"), StatusBarItems.Label("kv", true));
     }
 
     /// <summary>
@@ -89,7 +90,7 @@ public sealed class StatusBarItemsTests
     public void ASavedQueued_IsDropped_FromEveryList()
     {
         Assert.True(StatusBarItems.Resolve(["status", "queued"]).SetEquals(["status", "spinner"]));
-        Assert.True(StatusBarItems.Resolve(["status", "spinner", "queued", "timers", "reading", "usage", "model"]).SetEquals(StatusBarItems.Defaults));
+        Assert.True(StatusBarItems.Resolve(["status", "spinner", "queued", "timers", "reading", "usage", "kv", "model"]).SetEquals(StatusBarItems.Defaults));
         Assert.DoesNotContain("queued", StatusBarItems.Order(["queued", "model", "status"]));
         Assert.Equal(StatusBarItems.Names, StatusBarItems.Order(["status", "spinner", "queued", "timers", "reading", "usage", "model", "cwd"]));
         Assert.Equal(["model"], StatusBarItems.Sides(null, ["queued", "model"]).Right);

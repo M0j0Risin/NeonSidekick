@@ -78,14 +78,8 @@ public enum SettingsField
     /// <summary>The folder the file tools work under: a full path, or empty for the profile's own <c>files\</c> folder.</summary>
     WorkingDirectory,
 
-    /// <summary>Whether <c>/copy</c> puts the user's prompt above each reply (<see cref="Settings.AppSettingsData.CopyUserPrompt"/>; <c>Copy user text</c> until 2026-09-18); a toggle that needs no reconnect.</summary>
-    CopyUserPrompt,
-
     /// <summary>The model's context window in tokens for the <c>/usage</c> percentage; 0 = the server's own figure. Last of the LLM rows (enum order within the tab).</summary>
     LlmContextLength,
-
-    /// <summary>Whether a sent picture is drawn under the user's line; a toggle that needs no reconnect (read at each turn).</summary>
-    ShowImageThumbnails,
 
     /// <summary>A picker over <see cref="Llm.CompactType.Names"/>: what <c>/compact</c> does. On the Common tab (the LLM tab until 2026-10-10) under <see cref="LlmAutoCompactPercent"/> (2026-10-01, the user's call); no reconnect (read at each compact).</summary>
     LlmCompactType,
@@ -103,8 +97,8 @@ public enum SettingsField
 
     /// <summary>Model round trips a message may spend on tools (<see cref="Settings.AppSettingsData.LlmMaxToolIterations"/>). On the Common tab under <see cref="LlmOfferTools"/>, above the two timeouts (2026-10-01, the user's call); no reconnect (read at each turn).</summary>
     LlmMaxToolIterations,
-    /// <summary>A picker over <see cref="UI.ThumbnailSize.Names"/>: how big the thumbnail under a sent picture is. On the Chat tab beside <see cref="ShowImageThumbnails"/>; no reconnect (read at each turn).</summary>
-    ImageThumbnailSize,
+    /// <summary>A picker over <see cref="UI.ThumbnailSize.Names"/>: <c>off</c> or how big the transcript's thumbnails are (<see cref="Settings.AppSettingsData.TranscriptThumbnails"/>). On the Chat tab's Replies under <see cref="LlmShowThinking"/> since 2026-12-05 (the user's call: <c>Image thumbnail size</c> until then, under Thumbnails with the retired <c>Show image thumbnails</c> toggle); no reconnect (read at each turn).</summary>
+    TranscriptThumbnails,
 
     /// <summary>Entries a <c>/tree</c> lists before it stops (<see cref="Settings.AppSettingsData.FileTreeMaxLength"/>). On the Files tab under <see cref="FileTools"/> (on General until 2026-09-15); no reconnect (read at each <c>/tree</c>).</summary>
     FileTreeMaxLength,
@@ -319,7 +313,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Files.FileBrowserMode.Names"/>: what the <c>/cwd browse</c> tree and <c>/tree</c> (2026-09-23) list (<see cref="Settings.AppSettingsData.FileBrowserMode"/>). The Files tab's row under the @-mention folder mode (2026-09-21); no reconnect (read when the pane opens).</summary>
     FileBrowserMode,
 
-    /// <summary>What the toolbar under the hint row shows (<see cref="Settings.AppSettingsData.ToolbarItems"/>): a toggle until 2026-09-29, a checklist since (the user's ask). The Toolbars tab's third row, after Status bar (the Chat tab's after Show working directory from 2026-09-21 until 2026-11-21); no reconnect (read at each pane draw).</summary>
+    /// <summary>What the toolbar under the hint row shows (<see cref="Settings.AppSettingsData.ToolbarItems"/>): a toggle until 2026-09-29, a checklist since (the user's ask). The Layout tab's third row under Bars, after Status bar (the Chat tab's after Show working directory from 2026-09-21 until 2026-11-21); no reconnect (read at each pane draw).</summary>
     ToolbarItems,
 
     /// <summary>A toggle: whether a command line, a script or text to a background process may name a path outside the working directory (<see cref="Settings.AppSettingsData.ShellPolice"/>). The Shell tab's third row (2026-09-22), under the list it guards beside; no reconnect (read at each call and each turn). Last in the enum, as every newcomer: the flat no-pane list's row numbers are pinned.</summary>
@@ -560,14 +554,14 @@ public enum SettingsField
     /// <summary>
     /// A checklist: the performance bar's meters (<see cref="Settings.AppSettingsData.PerformanceBarItems"/>, 2026-09-30, the
     /// user's ask; a picker of <c>off</c> or a look from 2026-09-29); the look
-    /// (<see cref="Settings.AppSettingsData.PerformanceBarLook"/>) shown in its value, set by <c>/perfbar</c> (on the page's title row until 2026-10-12). The Toolbars tab's row after Tool bar (the Chat tab's until 2026-11-21); no reconnect (the
+    /// (<see cref="Settings.AppSettingsData.PerformanceBarLook"/>) shown in its value, set by <c>/perfbar</c> (on the page's title row until 2026-10-12). The Layout tab's row after Tool bar (the Chat tab's until 2026-11-21); no reconnect (the
     /// pane reads it at every tick).
     /// </summary>
     ShowPerformanceBar,
 
     /// <summary>
     /// The home bar's items (<see cref="Settings.AppSettingsData.HomeBarItems"/>, 2026-10-12, the user's ask): a picker of Home
-    /// Assistant's rooms and devices, with the bar's order changed on its first tab (<see cref="EditHomeBarAsync"/>). The Toolbars
+    /// Assistant's rooms and devices, with the bar's order changed on its first tab (<see cref="EditHomeBarAsync"/>). The Layout
     /// tab's row after Performance bar (the Chat tab's until 2026-11-21); no reconnect (the pane reads it at every tick).
     /// </summary>
     ShowHomeBar,
@@ -575,7 +569,7 @@ public enum SettingsField
     /// <summary>
     /// The order of the rows under the pane's lower rule (<see cref="Settings.AppSettingsData.BarOrder"/>, 2026-10-12, the user's
     /// ask): the hint bar, the toolbar, the performance bar and the home bar moved with the move keys (<see cref="EditBarOrderAsync"/>).
-    /// <c>Toolbar order</c>, the user's name, and so on the pane too since 2026-11-21 (<c>Order</c> under Tool bars until then). The Toolbars
+    /// <c>Toolbar order</c>, the user's name, and so on the pane too since 2026-11-21 (<c>Order</c> under Tool bars until then). The Layout
     /// tab's one row under Order, after Home bar (the Chat tab's until 2026-11-21); no reconnect (the pane reads it at every tick).
     /// </summary>
     BarOrder,
@@ -589,7 +583,7 @@ public enum SettingsField
 
     /// <summary>
     /// Picked: <c>auto</c>, <c>always</c> or <c>off</c> (<see cref="Settings.AppSettingsData.HintsBar"/>, 2026-10-14, the user's ask:
-    /// the keys' hints on a bar of their own; <see cref="UI.HintsBarMode"/>). The Toolbars tab's first row, under Bars (under Chat's Tool bars
+    /// the keys' hints on a bar of their own; <see cref="UI.HintsBarMode"/>). The Layout tab's first row under Bars (under Chat's Tool bars
     /// until 2026-11-21), as the bar is first by default; no reconnect (the pane reads it at every tick).
     /// </summary>
     HintsBar,
@@ -612,7 +606,7 @@ public enum SettingsField
     /// <summary>
     /// A picker: <c>parent-server</c> / <c>multi-server</c>, what a multi-mode botchat's bot naming another embedded model gets
     /// (<see cref="Settings.AppSettingsData.BotChatMultiEmbedded"/>, later on 2026-09-29, the user's ask). The Botchat tab, under
-    /// Botchat LLM mode; no reconnect (read at a chat's start).
+    /// Botchat servers (Botchat LLM mode until 2026-12-05); no reconnect (read at a chat's start).
     /// </summary>
     BotChatMultiEmbedded,
 
@@ -1026,7 +1020,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Web.OpenLinksIn.Names"/>: where a link the model opens goes, the default browser or the Browser window (<see cref="Settings.AppSettingsData.WebOpenLinksIn"/>). The Web tab, right under <see cref="BrowserPrivacy"/> (later still on 2026-10-13, the user's ask and name); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     WebOpenLinksIn,
 
-    /// <summary>Typed: the most passes plan mode's gap-closing loop runs, 0 to 100 (50 until 2026-10-21, 20 until 2026-10-18; <c>Plan gap max passes</c> since 2026-10-21 (<c>LLM plan gap max passes</c> earlier that day, <c>LLM plan gap passes</c> before)), 0 for no limit (<see cref="Settings.AppSettingsData.PlanGapPasses"/>). The first row of the Automation tab, heading its Gap review section (Plan mode until 2026-11-23; on the Common tab under <see cref="LlmMaxToolIterations"/> from 2026-10-13 until 2026-10-21), last here so the flat list's rows above keep their places; read when a loop starts. It opens the Plan mode section since 2026-10-17, <see cref="PlanGapCleanPasses"/> under it.</summary>
+    /// <summary>Typed: the most passes plan mode's gap-closing loop runs, 0 to 100 (50 until 2026-10-21, 20 until 2026-10-18; <c>Gap review max passes</c> since 2026-12-05, <c>Plan gap max passes</c> from 2026-10-21 (<c>LLM plan gap max passes</c> earlier that day, <c>LLM plan gap passes</c> before)), 0 for no limit (<see cref="Settings.AppSettingsData.PlanGapPasses"/>). The first row of the Plans tab (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on the Common tab under <see cref="LlmMaxToolIterations"/> from 2026-10-13 until 2026-10-21), last here so the flat list's rows above keep their places; read when a loop starts. It opens the Plan mode section since 2026-10-17, <see cref="PlanGapCleanPasses"/> under it.</summary>
     PlanGapPasses,
 
     /// <summary>A toggle: whether this profile hosts the Web UI (<see cref="Settings.AppSettingsData.WebUi"/>). The Web UI tab under Client (2026-10-14, the user's ask); a flip starts or stops the server (<see cref="SettingsChanges.WebUi"/>), so it is refused mid-turn. Last in the enum, as every newcomer.</summary>
@@ -1146,10 +1140,10 @@ public enum SettingsField
     /// <summary>A toggle: whether a Web UI page may see and drive the Browser window during a bot check (<see cref="Settings.AppSettingsData.WebUiBotCheckControl"/>). The Web UI tab's Guardrails run under <see cref="WebUiConnectionDetails"/> (2026-10-17, the user's ask); read at each request. Last in the enum, as every newcomer.</summary>
     WebUiBotCheckControl,
 
-    /// <summary>Typed: how many passes in a row must find no gaps before plan mode's gap review ends, 1 to 5 (<see cref="Settings.AppSettingsData.PlanGapCleanPasses"/>). The Gap review section of Automation (Plan mode until 2026-11-23; Servers › Common until 2026-10-21), right under <see cref="PlanGapPasses"/> (2026-10-17, the user's report and pick); no reconnect (read when a loop starts). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: how many passes in a row must find no gaps before plan mode's gap review ends, 1 to 5 (<see cref="Settings.AppSettingsData.PlanGapCleanPasses"/>). The Gap review section of Plans (Automation until 2026-12-05; Plan mode until 2026-11-23; Servers › Common until 2026-10-21), right under <see cref="PlanGapPasses"/> (2026-10-17, the user's report and pick); no reconnect (read when a loop starts). Last in the enum, as every newcomer.</summary>
     PlanGapCleanPasses,
 
-    /// <summary>A toggle: whether a gap pass may ask the user, take a photo or capture the screen (<see cref="Settings.AppSettingsData.PlanGapAskUser"/>). The Gap review section of Automation (Plan mode until 2026-11-23), right under <see cref="PlanGapCleanPasses"/> (2026-10-18, the user's ask); no reconnect (read every turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether a gap pass may ask the user, take a photo or capture the screen (<see cref="Settings.AppSettingsData.PlanGapAskUser"/>). The Gap review section of Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), right under <see cref="PlanGapCleanPasses"/> (2026-10-18, the user's ask); no reconnect (read every turn). Last in the enum, as every newcomer.</summary>
     PlanGapAskUser,
 
     /// <summary>A picker over <see cref="Timers.TimerTones.Names"/>: the tone a countdown rings with when it goes off, and at each repeat (<see cref="Settings.AppSettingsData.TimerTone"/>). The Timers menu on <c>/tools</c> › Core, under <see cref="TimerTools"/> (2026-10-18, the user's ask); no reconnect (read at each alert). Last in the enum, as every newcomer.</summary>
@@ -1161,7 +1155,7 @@ public enum SettingsField
     /// <summary>A toggle: whether a turn offers the app's manual, <c>neon_help</c> (<see cref="Settings.AppSettingsData.HelpTools"/>). The Help menu on <c>/tools</c> › Core, after Ask (2026-10-18, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     HelpTools,
 
-    /// <summary>Typed: the most passes a code audit runs, 0 to 100 (20 until 2026-10-18, 50 until 2026-10-21), 0 for no limit (<see cref="Settings.AppSettingsData.CodeAuditPasses"/>). The Code audit section of Automation (Servers › Common until 2026-10-21), after Ralph loop (2026-10-18, <c>/code-audit</c>); read when an audit starts. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the most passes a code audit runs, 0 to 100 (20 until 2026-10-18, 50 until 2026-10-21, 5 until 2026-12-05, 50 since, the user's ask), 0 for no limit (<see cref="Settings.AppSettingsData.CodeAuditPasses"/>). The Code audit section of Plans (Automation until 2026-12-05; Servers › Common until 2026-10-21), after Gap review since 2026-12-05 (after Ralph loop from 2026-10-18, <c>/code-audit</c>); read when an audit starts. Last in the enum, as every newcomer.</summary>
     CodeAuditPasses,
 
     /// <summary>Typed: how many passes in a row must find nothing new before a code audit ends, 1 to 5 (<see cref="Settings.AppSettingsData.CodeAuditCleanPasses"/>). Under <see cref="CodeAuditPasses"/> (2026-10-18); read when an audit starts.</summary>
@@ -1179,7 +1173,7 @@ public enum SettingsField
     /// <summary>Typed: the tool calls an audit's pass is asked to report within, 0 to 500, 0 for no budget (<see cref="Settings.AppSettingsData.CodeAuditPassToolCalls"/>, 2026-10-18); read every turn.</summary>
     CodeAuditPassToolCalls,
 
-    /// <summary>A picker: who checks a Ralph loop's step, off, model, advisor or any (<see cref="Settings.AppSettingsData.RalphLoopReviewer"/>). It opens the Ralph loop section of Automation (Servers › Common until 2026-10-21), between Plan mode and Code audit (2026-10-18); snapshotted when a loop starts.</summary>
+    /// <summary>A picker: who checks a Ralph loop's step, off, model, advisor or any (<see cref="Settings.AppSettingsData.RalphLoopReviewer"/>). It opens the Ralph loop section of Plans (Automation until 2026-12-05; Servers › Common until 2026-10-21), last since 2026-12-05 (the user's order; between Plan mode and Code audit from 2026-10-18); snapshotted when a loop starts.</summary>
     RalphLoopReviewer,
 
     /// <summary>Typed: a Ralph loop's checkpoint, every N steps that stand, 0 to 20, 0 off (<see cref="Settings.AppSettingsData.RalphLoopCheckpoint"/>, 2026-10-18).</summary>
@@ -1329,7 +1323,7 @@ public enum SettingsField
     /// A toggle: whether a confirming pass of a gap review or a code audit looks hardest at what the last change touched
     /// (<see cref="Settings.AppSettingsData.ConfirmFocusByChange"/>, 2026-11-18, Phase 3 item 3). One row for both; read when a review or an audit
     /// starts. Under <see cref="PlanGapCleanPasses"/> until 2026-11-23 (the user's ask), last on Automation since, under a heading of its own
-    /// (Gap reviews and audits).
+    /// (Gap reviews and audits); on Plans between Code audit and the Ralph loop since 2026-12-05 (the user's order).
     /// </summary>
     ConfirmFocusByChange,
 
@@ -1433,21 +1427,18 @@ public enum SettingsField
     ShellPoliceJurisdiction,
 
     /// <summary>
-    /// A toggle: the embedded KV cache's precision before the model's name on the toolbar and the status bar (<see cref="Settings.AppSettingsData.EmbeddedKvOnToolbars"/>,
-    /// 2026-12-04, the user's ask and name, <i>Show KV on tool bars</i>), the Embedded tab's row under <see cref="EmbeddedKvCache"/>. No reconnect.
-    /// </summary>
-    EmbeddedKvOnToolbars,
-
-    /// <summary>
     /// Shown only (2026-12-04, the user's ask): the running main model's layers llama.cpp left in system memory (<c>12 of 65</c>), read from its load
     /// line (<see cref="NeonSidekick.EmbeddedLlm.LayerSplit"/>); blank before a load. The Embedded tab's row under <see cref="EmbeddedGpuLayers"/>, hidden
     /// while <see cref="EmbeddedVramOnly"/> is on (<see cref="SettingsMenu.ShownTabFields"/>). No setting behind it: Enter and Space do nothing, and the
     /// search and the changed count skip it (<see cref="SettingsMenu.ShownOnly"/>).
     /// </summary>
     EmbeddedCpuLayers,
+
+    /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Chat tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw). Last in the enum, as every newcomer.</summary>
+    ClearButton,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1517,9 +1508,10 @@ public enum SettingsTab
     /// <summary>
     /// The jobs the model runs pass after pass (2026-10-21, the user's ask and name, between Advisors and Voice): plan mode's gap review,
     /// the Ralph loop and code audits, each section as it stood on <see cref="Common"/> until then. "Workflows" was the first pick, dropped
-    /// the same day: it already names ComfyUI's workflows (<c>/tools</c> › Apps › ComfyUI's Workflows section).
+    /// the same day: it already names ComfyUI's workflows (<c>/tools</c> › Apps › ComfyUI's Workflows section). Plans since 2026-12-05 (the user's
+    /// pick, after Code and Loops: all three are about plans, reviewing one, auditing what was built, carrying one out); Automation until then.
     /// </summary>
-    Automation,
+    Plans,
 
     Tts,
 
@@ -1530,9 +1522,10 @@ public enum SettingsTab
     /// The bars under the input line (2026-11-21, the user's ask: off the Chat tab, which had grown long, onto a tab of its own last
     /// under Client, after Web UI): Hints bar, Status bar, Tool bar, Performance bar and Home bar under Bars, then Toolbar order under
     /// Order (the user's headings), the Chat tab's Tool bars run as it was. A root tab of its own since 2026-11-29 (the user's ask and pick:
-    /// last, after Voice), so the arrows reach it after STT.
+    /// last, after Voice), so the arrows reach it after STT. <c>Toolbars</c> until 2026-12-05, when it took Chat's Layout rows (Show header,
+    /// Working directory in header, Menus max height) and the name Layout (the user's pick), Header, Menus, Bars and Order in screen order.
     /// </summary>
-    Toolbars,
+    Layout,
 }
 
 /// <summary>What <see cref="SettingsMenu.ShowAsync"/> changed, so the screen rebuilds only what depends on it.</summary>
@@ -1570,7 +1563,7 @@ public enum SettingsChanges
 
 /// <summary>
 /// The <c>/settings</c> and <c>/model</c> screens and every other picker: a list in the bottom pane
-/// (<see cref="MenuPane"/>: <c>/settings</c> is one level — its rows under the Client / Servers / Advisors / Automation / Voice
+/// (<see cref="MenuPane"/>: <c>/settings</c> is one level — its rows under the Client / Servers / Advisors / Plans / Voice
 /// groups' tabs of <see cref="TabFields"/>, the strip and keys the info pane's — a row's picker or typed
 /// edit a second, ESC backs out one level, the notices on the pane's status line) — or, on a
 /// console without the pane, a themed <see cref="SelectionPrompt{T}"/> over
@@ -1900,7 +1893,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, SelfHostedTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, SelfHostedTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, PlansTabTitle, "TTS", "STT", LayoutTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1908,14 +1901,14 @@ internal sealed partial class SettingsMenu
     /// <summary>The title of the tab of LLM rows every server reads (2026-10-10, the user's call; "LLM" until then). Pinned.</summary>
     public const string CommonTabTitle = "Common";
 
-    /// <summary>The title of the tab of plan mode's gap review, the Ralph loop and code audits, between Advisors and Voice (2026-10-21, the user's name). Pinned.</summary>
-    public const string AutomationTabTitle = "Automation";
+    /// <summary>The title of the tab of plan mode's gap review, code audits and the Ralph loop, between Advisors and Voice (2026-10-21; Plans since 2026-12-05, the user's pick, Automation until then). Pinned.</summary>
+    public const string PlansTabTitle = "Plans";
 
     /// <summary>The title of the Web UI's tab, under Client after Botchat (2026-10-14, the user's name). Pinned.</summary>
     public const string WebUiTabTitle = "Web UI";
 
-    /// <summary>The title of the bars' tab, last under Client after Web UI (2026-11-21, the user's name). Pinned.</summary>
-    public const string ToolbarsTabTitle = "Toolbars";
+    /// <summary>The title of the screen's tab, last (2026-11-21, the user's name Toolbars; Layout since 2026-12-05, the user's pick, with Chat's Layout rows). Pinned.</summary>
+    public const string LayoutTabTitle = "Layout";
 
     /// <summary>The title of the tab of LLM rows only an OpenAI-compatible HTTP server reads (2026-12-04, the user's pick; "Http" from 2026-10-10). Pinned.</summary>
     public const string SelfHostedTabTitle = "Self-hosted";
@@ -1943,7 +1936,8 @@ internal sealed partial class SettingsMenu
     /// Files and Web tabs are <c>/tools</c>' since 2026-09-19, <see cref="ToolsTabFields"/>, and the Skills tab
     /// <c>/skills</c>' Options tab since later that day, <see cref="SkillsTabFields"/>). Since 2026-12-04 (the user's asks) Embedded comes before
     /// Http, renamed Self-hosted; Chat's runs are Profile, Theme, Avatars, Queue, Input, Prompts, Replies (with <c>LLM show thinking</c>, named
-    /// Transcript thinking, off Common), Thumbnails, Layout and Updates, the draft editor and the image viewer moved to <c>/tools</c> › Files'
+    /// Transcript thinking, off Common), Thumbnails, Layout and Updates (Replies, with Transcript thumbnails, and Updates alone since 2026-12-05: Thumbnails
+    /// folded into Replies and Layout moved to the Layout tab, the user's calls), the draft editor and the image viewer moved to <c>/tools</c> › Files'
     /// File and Image menus (Outside apps); Common's reasoning sits under the model in Connection; Embedded's runs are Server and models, Loading,
     /// Context, GPU and Vision and drafting. The history below is how it stood before.
     /// Chat (General until 2026-10-10) is spelled out in five runs (2026-10-01, the user's call: 24 rows grown by "under X" and "last" had scattered their
@@ -1955,7 +1949,7 @@ internal sealed partial class SettingsMenu
     /// and the working directory in it, the toolbar, the performance bar, the menus' max height), and the outside apps last (the draft
     /// editor, the image viewer and the themed-viewer switch). Since 2026-10-12 (the user's ask) the bars have a run of their own,
     /// Tool bars, under the screen's: the toolbar, the performance bar, the home bar and their order, the menus' max height staying
-    /// the screen's last row; since 2026-11-21 (the user's ask) that run is the Toolbars tab (<see cref="SettingsTab.Toolbars"/>), Bars
+    /// the screen's last row; since 2026-11-21 (the user's ask) that run is the Toolbars tab (<see cref="SettingsTab.Layout"/>, Layout since 2026-12-05), Bars
     /// and Order, and Chat ends its screen run with the menus' max height again. Each dependent row stays right under the one it hangs on; LLM
     /// was spelled out too, in five runs (2026-10-01, the user's call, as General's that day), and since 2026-10-10 is two tabs (the
     /// user's call): Common keeps the runs every server reads — the connection (the URL, the model, <see cref="SettingsField.LlmOneLocalModel"/> since 2026-11-10), how it answers (the reasoning
@@ -1983,11 +1977,9 @@ internal sealed partial class SettingsMenu
          SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash,
          SettingsField.ModelAvatar, SettingsField.UserAvatar,
          SettingsField.QueueMode, SettingsField.QueueCancelMode,
-         SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.EmojiPicker, SettingsField.MidiInput,
-         SettingsField.UserLineStyle, SettingsField.PastePreviewLines, SettingsField.CopyUserPrompt,
-         SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.ReplyFooter, SettingsField.WebFooter,
-         SettingsField.ShowImageThumbnails, SettingsField.ImageThumbnailSize,
-         SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
+         SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.EmojiPicker, SettingsField.ClearButton, SettingsField.MidiInput,
+         SettingsField.UserLineStyle, SettingsField.PastePreviewLines,
+         SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
          SettingsField.CheckForUpdatesAtStart],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName,
@@ -2006,7 +1998,7 @@ internal sealed partial class SettingsMenu
         // CPU layers shown under GPU layers), Vision and drafting; after Self-hosted (ahead of it for part of that day).
         [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType,
          SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes,
-         SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars,
+         SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache,
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
@@ -2016,16 +2008,18 @@ internal sealed partial class SettingsMenu
         [SettingsField.Advisors, SettingsField.AdvisorList,
          SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm,
          SettingsField.AdvisorThreadPairs, SettingsField.AdvisorEmbedded],
-        [SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone,
-         SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone,
+        [SettingsField.PlanGapPasses, SettingsField.PlanGapCleanPasses, SettingsField.PlanGapAskUser, SettingsField.PlanGapStopTone,   // Plans: Gap review, Code audit, Gap reviews and audits, Ralph loop (2026-12-05, the user's order; the Ralph loop second until then)
          SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
-         SettingsField.ConfirmFocusByChange],
+         SettingsField.ConfirmFocusByChange,
+         SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone],
         [SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed],
         [SettingsField.SttInput, SettingsField.SttDestination, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
          SettingsField.SttWake, SettingsField.SttWakePhrase, SettingsField.SttVoskModel,
          SettingsField.SttInterrupt, SettingsField.SttInterruptEchoGuard, SettingsField.SttInterruptConfirmMs],
         // Toolbars (2026-11-21, the user's ask): Chat's Tool bars run as it was, Bars then Order; a root tab last since 2026-11-29.
-        [SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
+        // Layout since 2026-12-05 (the user's pick): Chat's Layout rows first, Header, Menus, Bars, Order in screen order.
+        [SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
+         SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
     ];
 
     /// <summary>
@@ -2581,19 +2575,18 @@ internal sealed partial class SettingsMenu
 
     public static bool IsToggle(SettingsField field) =>
         field is SettingsField.TtsOutput or SettingsField.SttInput or SettingsField.SttWake or SettingsField.SttInterrupt
-            or SettingsField.CopyUserPrompt or SettingsField.ShowImageThumbnails
             or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
-            or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
+            or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.ClearButton or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
             or SettingsField.LlmCompactShowSummary or SettingsField.ShellPreferNative or SettingsField.ShellIsolation
             or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
-            or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars
+            or SettingsField.EmbeddedWarmup
             or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.OraclePercentMention or SettingsField.MySqlTools or SettingsField.MySqlPercentMention
             or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncStarMention
             or SettingsField.DockerTools or SettingsField.DockerWrites or SettingsField.DockerServers or SettingsField.DockerServerOneAtATime or SettingsField.DockerServerStopOnExit
@@ -2664,7 +2657,6 @@ internal sealed partial class SettingsMenu
         SettingsField.TtsVoiceMix => "TTS voice mix (%)",
         SettingsField.MemoryMode => "Memory mode",
         SettingsField.WorkingDirectory => "Working directory (cwd)",
-        SettingsField.CopyUserPrompt => "/copy user prompt",   // the command it sets (2026-12-04, the user's ask; the key CopyUserPrompt stays)
         SettingsField.UserLineStyle => "User line style",
         SettingsField.DraftEditor => "Draft editor",
         SettingsField.ImageEditor => "Image viewer",   // "Image editor" until later still on 2026-09-24 (the user's call); the field and the setting keep the old name
@@ -2681,7 +2673,6 @@ internal sealed partial class SettingsMenu
         SettingsField.McpServers => "MCP servers enabled",
         SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout (s)",
         SettingsField.McpKeepInSessions => "MCP keep in sessions",
-        SettingsField.ShowImageThumbnails => "Show image thumbnails",
         SettingsField.LlmCompactType => "LLM compact mode",
         SettingsField.LlmCompactKeepRecent => "LLM compact keep recent",
         SettingsField.LlmCompactShowSummary => "LLM compact show summary",
@@ -2691,10 +2682,10 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmPictureKeep => "LLM max images",
         SettingsField.LlmPictureMegabytes => "LLM max images (MB)",
         SettingsField.LlmMaxToolIterations => "LLM max tool iterations",
-        SettingsField.PlanGapPasses => "Plan gap max passes",
-        SettingsField.PlanGapCleanPasses => "Plan gap clean passes",
-        SettingsField.PlanGapAskUser => "Plan gap ask user",
-        SettingsField.PlanGapStopTone => "Plan gap stop tone",
+        SettingsField.PlanGapPasses => "Gap review max passes",   // the Gap review heading's own prefix ("Plan gap …" until 2026-12-05, the user's ask), as the Ralph loop's and Code audit's rows
+        SettingsField.PlanGapCleanPasses => "Gap review clean streak",   // "Plan gap clean passes" until 2026-12-05 (the user's ask): reads as Code audit low keeps streak does
+        SettingsField.PlanGapAskUser => "Gap review ask user",
+        SettingsField.PlanGapStopTone => "Gap review stop tone",
         SettingsField.RalphLoopReviewer => "Ralph loop reviewer",
         SettingsField.RalphLoopCheckpoint => "Ralph loop checkpoint",
         SettingsField.RalphLoopPasses => "Ralph loop max passes",
@@ -2703,7 +2694,7 @@ internal sealed partial class SettingsMenu
         SettingsField.RalphLoopTokenBudget => "Ralph loop token budget",
         SettingsField.RalphLoopStopTone => "Ralph loop stop tone",
         SettingsField.CodeAuditPasses => "Code audit max passes",
-        SettingsField.CodeAuditCleanPasses => "Code audit clean passes",
+        SettingsField.CodeAuditCleanPasses => "Code audit clean streak",   // "Code audit clean passes" until 2026-12-05 (the user's ask), beside Code audit low keeps streak
         SettingsField.CodeAuditLowKeepsStreak => "Code audit low keeps streak",
         SettingsField.ConfirmFocusByChange => "Confirm focus by change",
         SettingsField.CodeAuditAskUser => "Code audit ask user",
@@ -2724,7 +2715,7 @@ internal sealed partial class SettingsMenu
         SettingsField.WebUiShoppingControls => "Web UI shopping controls",
         SettingsField.WebUiYouTubeControls => "Web UI video controls",
         SettingsField.WebUiProfileTheme => "Web UI profile theme",
-        SettingsField.ImageThumbnailSize => "Image thumbnail size",
+        SettingsField.TranscriptThumbnails => "Transcript thumbnails",   // Image thumbnail size until 2026-12-05 (the user's call)
         SettingsField.FileTreeMaxLength => "File /tree max entries",
         SettingsField.FileTreeShowSizes => "File /tree show sizes",
         SettingsField.LlmOfferTools => "LLM offer tools",
@@ -2805,7 +2796,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyShowPrompts => "ComfyUI show prompts",
         SettingsField.ComfyCaretMention => "ComfyUI ^-mention enabled",
         SettingsField.ComfyPictureStrip => "ComfyUI picture strip",
-        SettingsField.BotChatLlmMode => "Botchat LLM mode",
+        SettingsField.BotChatLlmMode => "Botchat servers",   // "Botchat LLM mode" until 2026-12-05 (the user's pick: whose server, model and reasoning the bots use)
         SettingsField.BotChatMultiEmbedded => "Botchat embedded mode",
         SettingsField.BotChatMultiEmbeddedKill => "Botchat stop extra servers",
         SettingsField.LlmMidTurnUsage => "LLM mid-turn usage",
@@ -2956,7 +2947,6 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedDrafter => "Embedded drafter",
         SettingsField.EmbeddedKvCache => "Embedded KV cache",
         SettingsField.EmbeddedWarmup => "Embedded warm-up",
-        SettingsField.EmbeddedKvOnToolbars => "Embedded show KV on tool bars",   // 2026-12-04, the user's name: the tab's row reads "Show KV on tool bars"
         SettingsField.EmbeddedCpuLayers => "Embedded CPU layers",   // shown only (2026-12-04): the tab's row reads "CPU layers"
         SettingsField.AskUser => "Ask user",
         SettingsField.AskRepeatGuard => "Ask repeat guard",
@@ -2995,6 +2985,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ReflectionInstalledSkills => "Reflection edit installed skills",   // 2026-11-28, the app's word for a /skills add skill ("Reflection edit downloaded skills", the user's name, from 2026-10-12; "Reflection downloaded skills" until then)
         SettingsField.HideExitAutocomplete => "Show /exit in autocomplete",
         SettingsField.EmojiPicker => "Emoji picker",
+        SettingsField.ClearButton => "Clear button",
         SettingsField.MidiInput => "MIDI input",
         SettingsField.CommandTypoIntercept => "Command typo intercept",
         SettingsField.KeepMessageHistory => "Keep message history",
@@ -3007,7 +2998,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ToolbarItems => "Tool bar",   // the user's names (2026-10-12): "Show toolbar", "Show performance bar" and "Show home bar" until then, this one "Toolbar" for a few hours
         SettingsField.ShowPerformanceBar => "Performance bar",
         SettingsField.ShowHomeBar => "Home bar",
-        SettingsField.BarOrder => "Toolbar order",   // "Order" on the pane under Tool bars until 2026-11-21; in full under the Toolbars tab's Order
+        SettingsField.BarOrder => "Toolbar order",   // "Order" on the pane under Tool bars until 2026-11-21; in full under the Layout tab's Order
         SettingsField.Theme => "Theme",
         SettingsField.ThemedExternalWindows => "Themed external windows",   // the user's name, under "Themed background" (2026-10-03; "Themed image viewer" beside "Image viewer" from later on 2026-09-27)
         SettingsField.ThemedBackground => "Themed background",   // the user's name, under "Theme" (2026-10-03)
@@ -3102,9 +3093,7 @@ internal sealed partial class SettingsMenu
             SettingsField.TtsVoiceMix => Mix(data.TtsVoiceMix),
             SettingsField.MemoryMode => data.MemoryMode,
             SettingsField.WorkingDirectory => string.IsNullOrWhiteSpace(data.WorkingDirectory) ? DefaultWorkingDirectoryLabel(profileDirectory) : data.WorkingDirectory,
-            SettingsField.CopyUserPrompt => OnOff(data.CopyUserPrompt),
             SettingsField.UserLineStyle => data.UserLineStyle,
-            SettingsField.ShowImageThumbnails => OnOff(data.ShowImageThumbnails),
             SettingsField.LlmCompactType => data.LlmCompactType,
             SettingsField.LlmCompactKeepRecent => Turns(data.LlmCompactKeepRecent),
             SettingsField.LlmCompactShowSummary => OnOff(data.LlmCompactShowSummary),
@@ -3134,7 +3123,7 @@ internal sealed partial class SettingsMenu
             SettingsField.CodeAuditWebResearch => OnOff(data.CodeAuditWebResearch),
             SettingsField.CodeAuditPassToolCalls => ToolCallBudget(data.CodeAuditPassToolCalls),
             SettingsField.CodeAuditStopTone => Timers.TimerTones.Normalize(data.CodeAuditStopTone),
-            SettingsField.ImageThumbnailSize => data.ImageThumbnailSize,
+            SettingsField.TranscriptThumbnails => data.TranscriptThumbnails,
             SettingsField.FileTreeMaxLength => Entries(data.FileTreeMaxLength),
             SettingsField.FileTreeShowSizes => OnOff(data.FileTreeShowSizes),
             SettingsField.LlmOfferTools => OnOff(data.LlmOfferTools),
@@ -3181,7 +3170,6 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedDrafter => OnOff(data.EmbeddedDrafter),
             SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvSettingValue(data.EmbeddedKvCache, data.EmbeddedFitContext),
             SettingsField.EmbeddedWarmup => OnOff(data.EmbeddedWarmup),
-            SettingsField.EmbeddedKvOnToolbars => OnOff(data.EmbeddedKvOnToolbars),
             SettingsField.LlmScanMode => data.LlmScanMode,
             SettingsField.TtsSource => data.TtsSource,
             SettingsField.WebTools => OnOff(data.WebTools),
@@ -3420,6 +3408,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ReflectionEditsSupportingFiles => OnOff(data.ReflectionEditsSupportingFiles),
             SettingsField.HideExitAutocomplete => OnOff(!data.HideExitAutocomplete),   // the row asks the other way round since 2026-10-13 ("Show /exit in autocomplete"); the saved key stays
             SettingsField.EmojiPicker => OnOff(data.EmojiPicker),
+            SettingsField.ClearButton => OnOff(data.ClearButton),
             SettingsField.MidiInput => OnOff(data.MidiInput),
             SettingsField.CommandTypoIntercept => OnOff(data.CommandTypoIntercept),
             SettingsField.KeepMessageHistory => OnOff(data.KeepMessageHistory),
@@ -4578,8 +4567,8 @@ internal sealed partial class SettingsMenu
     public static string TtsSourceLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(Speech.TtsSource.Describe(name));
 
-    /// <summary>One row of the thumbnail-size picker: the size and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
-    public static string ImageThumbnailSizeLabel(string name) =>
+    /// <summary>One row of the <c>Transcript thumbnails</c> picker: <c>off</c> or the size, and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
+    public static string TranscriptThumbnailsLabel(string name) =>
         Markup.Escape(name.PadRight(9)) + Theme.DimMarkup(ThumbnailSize.Describe(name));
 
     /// <summary>One row of the theme picker: the name and its note (padded to ten: the longest names are nine). Pinned.</summary>
@@ -6697,9 +6686,9 @@ internal sealed partial class SettingsMenu
             return await PickThemeRowAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
-        if (field == SettingsField.ImageThumbnailSize)
+        if (field == SettingsField.TranscriptThumbnails)
         {
-            return await PickImageThumbnailSizeAsync(saved, cancellationToken).ConfigureAwait(false);
+            return await PickTranscriptThumbnailsAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.WorkingDirectory && _browseFolder is not null && _pane.Enabled)
@@ -9286,8 +9275,6 @@ internal sealed partial class SettingsMenu
             SettingsField.SttInput => data.SttInput,
             SettingsField.SttWake => data.SttWake,
             SettingsField.SttInterrupt => data.SttInterrupt,
-            SettingsField.CopyUserPrompt => data.CopyUserPrompt,
-            SettingsField.ShowImageThumbnails => data.ShowImageThumbnails,
             SettingsField.FileTreeShowSizes => data.FileTreeShowSizes,
             SettingsField.LlmOfferTools => data.LlmOfferTools,
             SettingsField.LlmUseFunVerbs => data.LlmUseFunVerbs,
@@ -9352,7 +9339,6 @@ internal sealed partial class SettingsMenu
             SettingsField.EmbeddedLlmServer => data.EmbeddedLlmServer,
             SettingsField.EmbeddedDrafter => data.EmbeddedDrafter,
             SettingsField.EmbeddedWarmup => data.EmbeddedWarmup,
-            SettingsField.EmbeddedKvOnToolbars => data.EmbeddedKvOnToolbars,
             SettingsField.BotChatImageAsync => data.BotChatImageAsync,
             SettingsField.BotChatMemory => data.BotChatMemory,
             SettingsField.BotChatVision => data.BotChatVision,
@@ -9409,6 +9395,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ReflectionEditsSupportingFiles => data.ReflectionEditsSupportingFiles,
             SettingsField.HideExitAutocomplete => !data.HideExitAutocomplete,   // shown as "Show /exit in autocomplete" since 2026-10-13
             SettingsField.EmojiPicker => data.EmojiPicker,
+            SettingsField.ClearButton => data.ClearButton,
             SettingsField.MidiInput => data.MidiInput,
             SettingsField.CommandTypoIntercept => data.CommandTypoIntercept,
             SettingsField.KeepMessageHistory => data.KeepMessageHistory,
@@ -9443,8 +9430,6 @@ internal sealed partial class SettingsMenu
             case SettingsField.SttInput: data.SttInput = on; break;
             case SettingsField.SttWake: data.SttWake = on; break;
             case SettingsField.SttInterrupt: data.SttInterrupt = on; break;
-            case SettingsField.CopyUserPrompt: data.CopyUserPrompt = on; break;
-            case SettingsField.ShowImageThumbnails: data.ShowImageThumbnails = on; break;
             case SettingsField.FileTreeShowSizes: data.FileTreeShowSizes = on; break;
             case SettingsField.LlmOfferTools: data.LlmOfferTools = on; break;
             case SettingsField.LlmUseFunVerbs: data.LlmUseFunVerbs = on; break;
@@ -9509,7 +9494,6 @@ internal sealed partial class SettingsMenu
             case SettingsField.EmbeddedLlmServer: data.EmbeddedLlmServer = on; break;
             case SettingsField.EmbeddedDrafter: data.EmbeddedDrafter = on; break;
             case SettingsField.EmbeddedWarmup: data.EmbeddedWarmup = on; break;
-            case SettingsField.EmbeddedKvOnToolbars: data.EmbeddedKvOnToolbars = on; break;
             case SettingsField.BotChatImageAsync: data.BotChatImageAsync = on; break;
             case SettingsField.BotChatMemory: data.BotChatMemory = on; break;
             case SettingsField.BotChatVision: data.BotChatVision = on; break;
@@ -9566,6 +9550,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.ReflectionEditsSupportingFiles: data.ReflectionEditsSupportingFiles = on; break;
             case SettingsField.HideExitAutocomplete: data.HideExitAutocomplete = !on; break;   // on shows /exit (2026-10-13)
             case SettingsField.EmojiPicker: data.EmojiPicker = on; break;
+            case SettingsField.ClearButton: data.ClearButton = on; break;
             case SettingsField.MidiInput: data.MidiInput = on; break;
             case SettingsField.CommandTypoIntercept: data.CommandTypoIntercept = on; break;
             case SettingsField.KeepMessageHistory: data.KeepMessageHistory = on; break;
@@ -9605,8 +9590,6 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static string ToggleDescribe(SettingsField field, bool on) => field switch
     {
-        SettingsField.CopyUserPrompt => on ? "/copy copies user prompts and model replies" : "/copy copies model replies only",
-        SettingsField.ShowImageThumbnails => on ? "image thumbnails are shown in the chat transcript" : "no image thumbnails in the chat transcript",
         SettingsField.TranscriptMarkdown => on ? "replies are rendered as Markdown" : "replies stream as plain text",
         SettingsField.LlmOfferTools => on ? "the model gets the tools; a change starts a new conversation" : "no tools at all; a change starts a new conversation",
         SettingsField.LlmUseFunVerbs => on ? "the thinking spinner shows a random verb" : "the spinner says “thinking”",
@@ -9702,7 +9685,6 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedLlmServer => on ? "/server offers the embedded models" : "no embedded models in /server; a running one stops",
         SettingsField.EmbeddedDrafter => on ? "the embedded model drafts ahead with its drafter (faster, same answers)" : "the embedded model decodes one token at a time, no drafter loaded",
         SettingsField.EmbeddedWarmup => on ? "reads the prompt ahead after each load, so the first reply comes sooner" : "the first message after a load reads the whole prompt",
-        SettingsField.EmbeddedKvOnToolbars => on ? "the bars show an embedded model's KV cache precision before its name" : "the KV cache's precision is never shown on the bars",
         SettingsField.BotChatImageAsync => on ? "the next bot answers while the picture renders" : "the chat waits for each picture",
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",
@@ -9736,6 +9718,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ReflectionEditsSupportingFiles => on ? "a reflection may write a skill's supporting files" : "a reflection writes a skill's SKILL.md alone",
         SettingsField.HideExitAutocomplete => on ? "show '/exit' in the autocomplete list" : "hide '/exit' from the autocomplete list",
         SettingsField.EmojiPicker => on ? "the draft row's ☺ opens the emoji picker" : "no emoji button on the draft row",
+        SettingsField.ClearButton => on ? "the draft row's ✕ clears the draft" : "no clear button on the draft row",
         SettingsField.MidiInput => on ? "learned MIDI buttons run their commands" : "the MIDI devices are let go",
         SettingsField.CommandTypoIntercept => on ? "a command typed without its slash or with extra ones offers the command" : "a command typed without its slash or with extra ones is sent as typed",
         SettingsField.KeepMessageHistory => on ? "message history enabled" : "message history disabled",
@@ -11534,18 +11517,18 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The thumbnail-size picker under the settings list: one <see cref="ImageThumbnailSizeLabel"/> row per <see cref="ThumbnailSize.Names"/> entry, the saved one under the cursor.</summary>
-    private async Task<bool> PickImageThumbnailSizeAsync(AppSettingsData saved, CancellationToken cancellationToken)
+    /// <summary>The <c>Transcript thumbnails</c> picker under the settings list: one <see cref="TranscriptThumbnailsLabel"/> row per <see cref="ThumbnailSize.Names"/> entry (<c>off</c> first), the saved one under the cursor.</summary>
+    private async Task<bool> PickTranscriptThumbnailsAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(FieldName(SettingsField.ImageThumbnailSize)), ThumbnailSize.Names.Select(ImageThumbnailSizeLabel).ToList(), PickKeys);
-        int? picked = await PickAsync(page, Array.IndexOf(ThumbnailSize.Names, saved.ImageThumbnailSize), cancellationToken).ConfigureAwait(false);
+        var page = new MenuPage(Crumb(FieldName(SettingsField.TranscriptThumbnails)), ThumbnailSize.Names.Select(TranscriptThumbnailsLabel).ToList(), PickKeys);
+        int? picked = await PickAsync(page, Array.IndexOf(ThumbnailSize.Names, saved.TranscriptThumbnails), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
             return Unchanged();
         }
 
         string name = ThumbnailSize.Names[index];
-        Apply(SettingsField.ImageThumbnailSize, d => d.ImageThumbnailSize = name);
+        Apply(SettingsField.TranscriptThumbnails, d => d.TranscriptThumbnails = name);
         return true;
     }
 

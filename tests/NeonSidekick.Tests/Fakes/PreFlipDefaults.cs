@@ -11,12 +11,14 @@ namespace NeonSidekick.Tests.Fakes;
 /// passes</c> 50 (the gap scripts' messages say "of 5" and run to that limit), and later that day <c>Welcome splash</c> <c>off</c>
 /// (the splash scripts were written with the picture at startup), and on 2026-11-07 (the user's call) <c>Timer tools</c> off (the scripts were
 /// written with the timers among the standing tools), and on 2026-11-30 (the user's call) <c>LLM mid-turn usage</c> <c>last-known</c> (the
-/// scripts were written with the busy row's last-known figures). The fresh-profile picture is pinned by
+/// scripts were written with the busy row's last-known figures), and on 2026-12-05 (the user's calls) <c>Session retention (days)</c> 0
+/// (forever: the scripts' sessions were never purged), <c>Session show name</c> <c>all</c> (the scripts expect the first line on the rule)
+/// and <c>Code audit max passes</c> 5 (the audit scripts' messages say "of 5"). The fresh-profile picture is pinned by
 /// <c>AppSettingsTests.Defaults</c> and the tests that start from <c>new AppSettingsData()</c> on purpose.
 /// </summary>
 internal static class PreFlipDefaults
 {
-    /// <summary>Puts the thirteen back on <paramref name="data"/>.</summary>
+    /// <summary>Puts the sixteen back on <paramref name="data"/>.</summary>
     public static void Apply(AppSettingsData data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -33,9 +35,12 @@ internal static class PreFlipDefaults
         data.WelcomeSplashMode = "image";
         data.TimerTools = true;
         data.LlmMidTurnUsage = "last-known";
+        data.SessionRetentionDays = 0;
+        data.SessionShowName = "all";
+        data.CodeAuditPasses = 5;
     }
 
-    /// <summary>A fresh profile's settings with the thirteen put back.</summary>
+    /// <summary>A fresh profile's settings with the sixteen put back.</summary>
     public static AppSettingsData Data()
     {
         var data = new AppSettingsData();

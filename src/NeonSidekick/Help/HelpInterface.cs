@@ -223,7 +223,7 @@ internal static class HelpInterface
             }
         }
 
-        foreach (string id in ItemsHere(windows).Where(i => i is not (ToolbarItems.Path or ToolbarItems.Model)))
+        foreach (string id in ItemsHere(windows).Where(i => i is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model)))
         {
             Add(ToolbarItems.Glyph(id), id);
         }

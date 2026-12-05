@@ -499,7 +499,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task ADroppedPicture_WithThumbnailsOff_IsStillOfferedToThePage_FromItsFile()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = ThumbnailSize.Off; });
         _chat.EnqueueText("A pink square.");
         string path = Bmp("square.bmp");
         var input = new ScriptedInput();
@@ -545,7 +545,7 @@ public partial class ChatScreenTests
     [WindowsFact]
     public async Task ARestoredPicture_OnThePageAlone_KeepsItsBytes_UntilThePageLetsItGo()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ShowImageThumbnails = false; });
+        _settings.Update(d => { d.TtsOutput = false; d.TranscriptThumbnails = ThumbnailSize.Off; });
         PaneOf40Rows();
         long id = SeedPictureSession();
         List<WebPicture>? restored = null;

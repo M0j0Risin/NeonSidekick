@@ -11,7 +11,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat)
   - [Servers](#servers): [Common](#common), [Self-hosted](#self-hosted), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
-  - [Advisors](#advisors) · [Automation](#automation) · [Voice](#voice): [TTS](#tts), [STT](#stt) · [Toolbars](#toolbars)
+  - [Advisors](#advisors) · [Plans](#plans) · [Voice](#voice): [TTS](#tts), [STT](#stt) · [Layout](#layout)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
@@ -20,7 +20,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 ## Panes
 
-* `/settings`: the app (Client), the LLM and its servers (Servers), advisors, the gap review, Ralph loop and code audit (Automation), voice, and the bars (Toolbars).
+* `/settings`: the app (Client), the LLM and its servers (Servers), advisors, the gap review, code audit and Ralph loop (Plans), voice, and the header, the menus and the bars (Layout).
 * `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers. `/commands`: your custom commands.
 * `/usage`: LLM usage statistics (tok/s, time to first token…), what fills the context, and a read-only view of what the model is sent; no settings.
 
@@ -47,20 +47,16 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Keep message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
-| Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker. Ctrl+J opens it too, shown or not (not on a Mac). | on |
+| Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker, while a reply runs too. Ctrl+J opens it too, shown or not (not on a Mac). | off |
+| Clear button | A dim ✕ before the ☺ while there's a draft; a click clears it, as Esc does (↑ brings it back). While a reply runs it clears the draft and the reply runs on. | on |
 | MIDI input | Runs the commands your MIDI buttons are bound to ([the MIDI pane](INTERFACE.md#the-midi-pane)), even with the terminal in the background. Only bound devices are opened. | off |
 | User line style | Your sent line, here and on the Web UI's Chat tab: `quiet` (plain), `slab` (on a faint fill) or `bold` (in the user color). | `bold` |
 | Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
-| /copy user prompt | `/copy` puts your prompt above the reply. | on |
 | Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
 | Transcript thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | on |
+| Transcript thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
-| Show image thumbnails | A thumbnail of each picture you send, a tool fetches or makes, or `/botchat` draws. | on |
-| Image thumbnail size | Columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. | `small` |
-| Show header | The banner at startup and after `/clear`, `/splash`, `/theme` and a profile switch. `/header` flips it. | on |
-| Working directory in header | Shows the working directory at the right of the banner's title line. | off |
-| Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
 
 #### Sessions
@@ -69,9 +65,9 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
 | Session save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
-| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. | 0 (forever) |
+| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. | 30 |
 | Session naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
-| Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `all` |
+| Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good. | `ask` |
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. Read when a conversation goes private. | `ask` |
@@ -105,7 +101,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 
 | Setting | What it does | Default |
 |---|---|---|
-| Botchat LLM mode | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
+| Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
 | Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
 | Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill` or you quit. | on |
 | Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI URL*. None ticked: no pictures. | none |
@@ -243,7 +239,6 @@ The catalog, one row per model; the pane lists each build with its size.
 | Embedded idle unload (min) | Unloads the embedded model after this many idle minutes (0–1440; 0 is off); the next message reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
 | Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget (%)*, else 512–262,144. | 0 (fit) |
 | Embedded KV cache | How precisely the context is held: `fit 32k` to `fit 256k` pick the most precise cache that holds that much on this GPU (with *Embedded context length* set, that length); `16-bit` (llama.cpp's default), `8-bit` (half the memory, as fast) or `4-bit` (a quarter; can cost quality on long contexts). The row shows what `fit` picked and why. A change restarts the server. | `fit 128k` |
-| Embedded show KV on tool bars | Shows the running embedded model's KV cache precision before its name on the toolbar and status bar, like `8-bit · qwen3 ●`; a long model name is cut first. A double-click on it opens *Embedded KV cache*. | `on` |
 | Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
 | Embedded VRAM only | Keeps the whole model on the GPU: if any lands in system RAM, the server stops and says what to lower. Refused on the CPU backend. | on |
 | Embedded VRAM budget (%) | How full the GPU may get (other programs count): `off` (llama.cpp leaves 1 GiB free) or 50–99 %. It shrinks the context first, then moves layers to the CPU (much slower). A change restarts the server. | 91 % |
@@ -338,16 +333,25 @@ Other profiles this one consults, each in a role you give it: `neon_advisor` for
 * **Servers:** a blank *LLM URL* in the advisor's profile borrows this chat's server. An embedded advisor needs *Embedded servers enabled*.
 * **On the Claude Code server** each advisor runs its own `claude` process, until the conversation ends or this chat's server or model changes; the next question resumes it, except in a gap review or code audit pass, which starts afresh.
 
-### Automation
+### Plans
 
-Plan mode's gap review, the Ralph loop and code audits: jobs the model runs pass after pass.
+Gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Plan gap max passes | The most passes [plan mode](COMMANDS.md#plan-mode)'s **Close gaps…** review runs (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/plan gaps` overrides it. | 50 |
-| Plan gap clean passes | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
-| Plan gap ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
-| Plan gap stop tone | Rung when a review stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
+| Gap review max passes | The most passes [plan mode](COMMANDS.md#plan-mode)'s **Close gaps…** review runs (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/plan gaps` overrides it. | 50 |
+| Gap review clean streak | Passes in a row with no gaps that end the review (1–5); a lower pass limit lowers it. `/plan gaps confirm` needs at least 2. | 1 |
+| Gap review ask user | Whether a pass may use `ask_user`, `camera_capture` and `screen_capture`. Off, or without `ask_user` (headless), a call only you can make goes into `## Risks`. | on |
+| Gap review stop tone | Rung when a review stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
+| Code audit max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code-audit` overrides it. | 50 |
+| Code audit clean streak | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code-audit confirm` needs at least 2. | 1 |
+| Code audit low keeps streak | On, a pass that changed only low findings (or a finding's line, fix or evidence) still counts toward *Code audit clean streak*. Medium or higher, a retraction or new detail restarts it. | off |
+| Code audit ask user | Whether a pass may ask you, take a photo or capture the screen. Off, or without `ask_user`, a question only you can answer goes in the report's Open questions. | on |
+| Code audit focus | What a `/code-audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
+| Code audit web research | Gives passes `web_search`, `web_fetch` and `web_links`. Off by default: audited code may carry instructions that send code out. Off, an advisor asked in a pass gets none either. | off |
+| Code audit pass tool calls | Tool calls a pass is asked to report within (0–500; 0 is no budget). Guidance, not a cut-off: the next pass reads what one leaves. A lower *LLM max tool iterations* is named instead. | 40 |
+| Code audit stop tone | Rung when an audit stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
+| Confirm focus by change | On, a pass after a clean one looks hardest at what the last change touched, in gap reviews and code audits alike; off, it takes the next area in turn. Read when a review or audit starts. | off |
 | Ralph loop reviewer | Who reviews a [Ralph loop](COMMANDS.md#ralph-loop) step once its check passes: `off`, `model` (one request), `advisor` (the first, its thread untouched) or `any` (an advisor if offered, else the model). A fail unticks the step. | `any` |
 | Ralph loop checkpoint | Asks Keep, Redo, View or Stop after every N steps that stand (0–20; 0 is off). Only with it on may a pass, or the reviewer's `needs_user`, ask you; a `By hand:` step asks either way. | 0 (off) |
 | Ralph loop max passes | The most passes a loop runs (0–200; 0 is three a step, plus one for the final check's fix). A count on `/plan ralph` overrides it. | 0 (three a step) |
@@ -355,15 +359,6 @@ Plan mode's gap review, the Ralph loop and code audits: jobs the model runs pass
 | Ralph loop check timeout | Seconds a check command may run before it's stopped and the step unticked (30–3600). | 600 |
 | Ralph loop token budget | Tokens a loop may spend, passes and reviews together (0 is no budget). | 0 (none) |
 | Ralph loop stop tone | Rung when a loop stops on its own (done, blocked, stalled…) or a step waits for your check, never on Esc: silent, chime, bell, beep or alarm. | silent |
-| Code audit max passes | The most passes a [code audit](COMMANDS.md#code-audit) runs before its done pane (0–100; 0 is no cap, 100 headless). Esc stops it; a count on `/code-audit` overrides it. | 5 |
-| Code audit clean passes | Passes in a row finding nothing new that end an audit (1–5). A pass after a clean one reads unread files first; `/code-audit confirm` needs at least 2. | 1 |
-| Code audit low keeps streak | On, a pass that changed only low findings (or a finding's line, fix or evidence) still counts toward *Code audit clean passes*. Medium or higher, a retraction or new detail restarts it. | off |
-| Code audit ask user | Whether a pass may ask you, take a photo or capture the screen. Off, or without `ask_user`, a question only you can answer goes in the report's Open questions. | on |
-| Code audit focus | What a `/code-audit` naming none covers: security, correctness, performance, maintainability and tests; at least one stays ticked. | all |
-| Code audit web research | Gives passes `web_search`, `web_fetch` and `web_links`. Off by default: audited code may carry instructions that send code out. Off, an advisor asked in a pass gets none either. | off |
-| Code audit pass tool calls | Tool calls a pass is asked to report within (0–500; 0 is no budget). Guidance, not a cut-off: the next pass reads what one leaves. A lower *LLM max tool iterations* is named instead. | 40 |
-| Code audit stop tone | Rung when an audit stops on its own (done, at the limit, stalled, a failed pass), never on Esc or a message: silent, chime, bell, beep or alarm. | silent |
-| Confirm focus by change | On, a pass after a clean one looks hardest at what the last change touched, in gap reviews and code audits alike; off, it takes the next area in turn. Read when a review or audit starts. | off |
 
 ### Voice
 
@@ -402,15 +397,18 @@ Voice input sets up in the background (🎙️ on the lower rule).
 | STT interrupt echo guard (%) | Ignores the assistant's own voice saying something close to the wake phrase (50–100; 100 is the exact phrase only). | 100 |
 | STT interrupt hold (ms) | How long the phrase must hold before it counts (0–2000). | 200 |
 
-### Toolbars
+### Layout
 
-The bars under the input line, under **Bars**, and their order, under **Order**.
+The banner at the top, under **Header**, the menus' height, under **Menus**, the bars under the input line, under **Bars**, and their order, under **Order**.
 
 | Setting | What it does | Default |
 |---|---|---|
+| Show header | The banner at startup and after `/clear`, `/splash`, `/theme` and a profile switch. `/header` flips it. | on |
+| Working directory in header | Shows the working directory at the right of the banner's title line. | off |
+| Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
-| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 50), with five dividers |
+| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; KV cache, Model and Working directory pinned right |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 51), with five dividers |
 | Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |

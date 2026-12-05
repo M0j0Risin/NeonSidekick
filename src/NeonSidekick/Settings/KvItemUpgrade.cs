@@ -1,0 +1,104 @@
+using System.Text.Json;
+using NeonSidekick.App;
+
+namespace NeonSidekick.Settings;
+
+/// <summary>
+/// The KV cache item's upgrade on load (2026-12-05, the user's ask: the embedded model's KV precision an item of its own on the Status bar
+/// and the Tool bar, <see cref="StatusBarItems.Kv"/> and <see cref="ToolbarItems.Kv"/>, in place of <c>Embedded show KV on tool bars</c>, which
+/// led the model's name with it from 2026-12-04). Run after <see cref="RetiredWords.Upgrade"/> wherever a profile file is read, so each
+/// profile keeps what it showed. The retired key is read from the file's own text: profile.json saves every value, so a file holding it was
+/// saved since 2026-12-04, before the item; a file saved by this build never holds it. Idempotent: <c>kv</c> joins only a list without it,
+/// so a start that hasn't saved yet upgrades the same way again; the next save drops the key with the property gone.
+/// </summary>
+/// <remarks>
+/// <para><b>Visibility</b> (the items lists alone). The key true: each saved items list holding <c>model</c> gains <c>kv</c>, the toolbar's
+/// kept items (<see cref="AppSettingsData.ToolbarLastItems"/>) too; a null list is the defaults, which hold it on the status bar. The key
+/// false: nothing gains it, and a null status bar list becomes the defaults without it, as they were.</para>
+/// <para><b>Placement</b>, whatever the key says (no key at all for a profile saved before the setting existed): a saved order holding
+/// <c>model</c> but no <c>kv</c> gets it just before <c>model</c>, where a new profile has it; <see cref="ItemOrder.Resolve"/> would put it
+/// after its <c>Names</c> neighbour instead, the path, ahead of whatever the user moved between. A saved right list holding <c>model</c>
+/// gains it there too when the key was in the file or that bar's order was just upgraded; otherwise <see cref="ItemOrder.ResolveRight"/>
+/// would pin it left. An order always saves every id, so one without <c>kv</c> was saved before the item; one with it is the user's.</para>
+/// </remarks>
+public static class KvItemUpgrade
+{
+    /// <summary>The retired setting's profile.json key (<c>EmbeddedKvOnToolbars</c>, 2026-12-04 until 2026-12-05). Pinned.</summary>
+    public const string RetiredKey = "EmbeddedKvOnToolbars";
+
+    /// <summary>Upgrades <paramref name="data"/>, read from <paramref name="json"/>, in place.</summary>
+    public static void Apply(AppSettingsData data, string json)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(json);
+        bool? shown = RetiredValue(json);
+        if (shown == true)
+        {
+            data.StatusBarItems = BeforeModel(data.StatusBarItems, StatusBarItems.Kv, out _);
+            data.ToolbarItems = BeforeModel(data.ToolbarItems, ToolbarItems.Kv, out _);
+            data.ToolbarLastItems = BeforeModel(data.ToolbarLastItems, ToolbarItems.Kv, out _);
+        }
+        else if (shown == false)
+        {
+            data.StatusBarItems ??= [.. StatusBarItems.Defaults.Where(id => id != StatusBarItems.Kv)];
+        }
+
+        data.StatusBarOrder = BeforeModel(data.StatusBarOrder, StatusBarItems.Kv, out bool statusOrder);
+        if (shown is not null || statusOrder)
+        {
+            data.StatusBarRight = BeforeModel(data.StatusBarRight, StatusBarItems.Kv, out _);
+        }
+
+        data.ToolbarOrder = BeforeModel(data.ToolbarOrder, ToolbarItems.Kv, out bool toolbarOrder);
+        if (shown is not null || toolbarOrder)
+        {
+            data.ToolbarRight = BeforeModel(data.ToolbarRight, ToolbarItems.Kv, out _);
+        }
+    }
+
+    /// <summary>The retired key's value in <paramref name="json"/>: null when it is not there (or not a bool, or the text no object).</summary>
+    public static bool? RetiredValue(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(RetiredKey, out var value)
+                ? value.ValueKind switch
+                {
+                    JsonValueKind.True => true,
+                    JsonValueKind.False => false,
+                    _ => null,
+                }
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="list"/> with <paramref name="kv"/> just before its <c>model</c> (<paramref name="added"/>), or as it was: null, no
+    /// <c>model</c>, or <paramref name="kv"/> already in it. Ids compared trimmed and in any case, as the bars' readers do.
+    /// </summary>
+    private static List<string>? BeforeModel(List<string>? list, string kv, out bool added)
+    {
+        added = false;
+        if (list is null || list.Exists(id => Is(id, kv)))
+        {
+            return list;
+        }
+
+        int model = list.FindIndex(id => Is(id, StatusBarItems.Model));
+        if (model < 0)
+        {
+            return list;
+        }
+
+        added = true;
+        return [.. list.Take(model), kv, .. list.Skip(model)];
+    }
+
+    private static bool Is(string? id, string word) => string.Equals(id?.Trim(), word, StringComparison.OrdinalIgnoreCase);
+}

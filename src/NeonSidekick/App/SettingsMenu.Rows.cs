@@ -18,7 +18,7 @@ internal sealed partial class SettingsMenu
     /// command and Anthropic API; Embedded, Docker, OpenAI, TTS, STT, Sessions and Advisors in runs of their own, a few rows moved
     /// to sit under theirs (<see cref="TabFields"/>). Chat's Tool bars (2026-10-12, the user's ask) held the bar rows under
     /// Screen until 2026-11-21, when they became the Toolbars tab (the user's ask and headings): Bars over the five bars, Order over
-    /// Toolbar order. Web UI's three runs (2026-10-16, the user's ask): Server, then Guardrails and Tabs, "The page" split into what the
+    /// Toolbar order. That tab is Layout since 2026-12-05 (the user's pick), with Chat's Layout rows under Header and Menus ahead of them. Web UI's three runs (2026-10-16, the user's ask): Server, then Guardrails and Tabs, "The page" split into what the
     /// page may do and which tabs it shows. Common's Plan mode (2026-10-17, the user's ask): the gap review's two rows,
     /// <c>LLM plan gap passes</c> and <c>LLM plan gap clean passes</c>, between Tools and limits and Context (four since 2026-10-21, the
     /// first renamed <c>LLM plan gap max passes</c> and <c>LLM plan gap stop tone</c> last). Plan mode, Ralph loop and Code audit left
@@ -29,6 +29,7 @@ internal sealed partial class SettingsMenu
         new Dictionary<SettingsTab, IReadOnlyList<(SettingsField First, string Title)>>
         {
             // Chat's ten (2026-12-04, the user's picks): Who and where, Input line, Transcript and Screen split, Outside apps gone to /tools.
+            // Eight since 2026-12-05 (the user's calls): Thumbnails folded into Replies (Transcript thumbnails), Layout gone to the Layout tab.
             [SettingsTab.Chat] =
             [
                 (SettingsField.Profile, "Profile"),
@@ -38,8 +39,6 @@ internal sealed partial class SettingsMenu
                 (SettingsField.KeepMessageHistory, "Input"),
                 (SettingsField.UserLineStyle, "Prompts"),
                 (SettingsField.TranscriptMarkdown, "Replies"),
-                (SettingsField.ShowImageThumbnails, "Thumbnails"),
-                (SettingsField.ShowHeader, "Layout"),
                 (SettingsField.CheckForUpdatesAtStart, "Updates"),
             ],
             [SettingsTab.Common] =
@@ -80,12 +79,12 @@ internal sealed partial class SettingsMenu
                 (SettingsField.OpenAIApi, "Connection"),
                 (SettingsField.OpenAIApiMaxTokens, "Requests"),
             ],
-            [SettingsTab.Automation] =
+            [SettingsTab.Plans] =   // Gap review, Code audit, Gap reviews and audits, Ralph loop since 2026-12-05 (the user's order: the shared row right after the two runs it serves)
             [
                 (SettingsField.PlanGapPasses, "Gap review"),   // "Plan mode" until 2026-11-23 (the user's ask: its rows are all Plan gap …, Confirm focus by change gone to its own heading); 2026-10-17, the user's ask: the gap review's two rows under a heading of their own (three since 2026-10-18, Plan gap ask user; four since 2026-10-21, Plan gap stop tone; "LLM plan gap …" until 2026-10-21); on Common until 2026-10-21
-                (SettingsField.RalphLoopReviewer, "Ralph loop"),   // later on 2026-10-18: the loop's seven rows, a section of their own (they would swamp Plan mode's three, four since 2026-10-21)
-                (SettingsField.CodeAuditPasses, "Code audit"),   // 2026-10-18, /code-audit's six rows after Plan mode (seven since 2026-10-21, Code audit stop tone; "LLM code audit …" until 2026-10-21)
+                (SettingsField.CodeAuditPasses, "Code audit"),   // 2026-10-18, /code-audit's six rows after Plan mode (seven since 2026-10-21, Code audit stop tone; "LLM code audit …" until 2026-10-21); after Gap review since 2026-12-05, the user's order (after the Ralph loop until then)
                 (SettingsField.ConfirmFocusByChange, "Gap reviews and audits"),   // 2026-11-23, the user's ask: the one row both read, out of Plan mode, under a heading that says so
+                (SettingsField.RalphLoopReviewer, "Ralph loop"),   // later on 2026-10-18: the loop's seven rows, a section of their own (they would swamp Plan mode's three, four since 2026-10-21); last since 2026-12-05, the user's order (second until then)
             ],
             [SettingsTab.Tts] =
             [
@@ -106,7 +105,7 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.BotChat] =
             [
-                (SettingsField.BotChatLlmMode, "Models"),
+                (SettingsField.BotChatLlmMode, "Threads and servers"),   // "Models" until 2026-12-05 (the user's ask: Advisors' heading for its rows of the same kind)
                 (SettingsField.BotChatLimitedComfyWorkflows, "Pictures"),   // Botchat ComfyUI enabled until 2026-10-27
                 (SettingsField.BotChatNonTtsDelaySeconds, "Pace"),
                 (SettingsField.BotChatLimitedTools, "Tools and skills"),
@@ -120,8 +119,10 @@ internal sealed partial class SettingsMenu
                 (SettingsField.WebUiCommands, "Guardrails"),
                 (SettingsField.WebUiProfileTheme, "Tabs"),
             ],
-            [SettingsTab.Toolbars] =
+            [SettingsTab.Layout] =
             [
+                (SettingsField.ShowHeader, "Header"),   // Chat's Layout until 2026-12-05 (the user's picks: the tab and its headings, in screen order)
+                (SettingsField.MenuMaxHeight, "Menus"),
                 (SettingsField.HintsBar, "Bars"),   // Chat's Tool bars until 2026-11-21
                 (SettingsField.BarOrder, "Order"),
             ],
@@ -305,8 +306,8 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// A row's name on a tab titled <paramref name="tabTitle"/> (2026-10-04, the UI review: the Botchat tab said "Botchat" seventeen
-    /// times): <see cref="FieldName"/> without a leading <c>&lt;tab title&gt; </c>, its first letter raised (<c>Botchat LLM mode</c> is
-    /// <c>LLM mode</c> there, <c>TTS output</c> is <c>Output</c>); the full name everywhere else — notices, help, the README. A
+    /// times): <see cref="FieldName"/> without a leading <c>&lt;tab title&gt; </c>, its first letter raised (<c>Botchat servers</c> is
+    /// <c>Servers</c> there, <c>TTS output</c> is <c>Output</c>); the full name everywhere else — notices, help, the README. A
     /// <c>/settings</c> tab uses it only when every row carries the title (<see cref="FieldsTab"/>). Pure.
     /// </summary>
     public static string RowName(SettingsField field, string tabTitle)

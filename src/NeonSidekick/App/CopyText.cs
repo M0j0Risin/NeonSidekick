@@ -18,7 +18,13 @@ public static class CopyText
     /// <summary>The <c>/copy</c> word for a code block of the last reply (2026-11-01, copy a code block).</summary>
     public const string CopyCodeWord = "code";
 
-    public const string CopyUsageError = "/copy copies the last reply; /copy <n> the last n; /copy all every one; /copy code [<n>] a code block of the last one; add --thinking for the model's thinking too.";
+    /// <summary>The <c>/copy</c> word for the model's replies alone, without your prompts (2026-12-05, the user's call: the retired <c>Copy user prompt</c> setting's off). Pinned.</summary>
+    public const string CopyModelWord = "model";
+
+    public const string CopyUsageError = "/copy copies the last exchange (your prompt and the reply); /copy model the reply alone; /copy <n> the last n; /copy all every one; /copy code [<n>] a code block of the last reply; add --thinking for the model's thinking too.";
+
+    /// <summary>The <c>/copy</c> list's note on <see cref="CopyModelWord"/> (2026-12-05). Pinned.</summary>
+    public const string CopyModelNote = "the model's replies only";
 
     /// <summary>The <c>/copy</c> list's note on <c>all</c>. Pinned.</summary>
     public const string CopyAllNote = "every reply";

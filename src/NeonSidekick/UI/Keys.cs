@@ -306,8 +306,8 @@ public static class Keys
     /// <summary>
     /// Ctrl+J, the emoji picker (2026-10-12, the user's ask): what a click on the draft row's ☺ does, from the keyboard — the chat
     /// line's read ends as <see cref="InputResult.EmojiButton"/> and the pick lands at the cursor. A chord with no command, so never a
-    /// <see cref="ShortcutLine"/>: the chat line's editor reads it, at the idle line alone, as the button takes clicks (a pane or a
-    /// reply's live row leaves it be). <see cref="IsLearnCancel"/>'s shape: Control held, Alt and Shift not, and no character but the
+    /// <see cref="ShortcutLine"/>: the chat line's editor reads it, as the button takes clicks, at the idle line and on a reply's live
+    /// row (2026-12-05: the watcher opens the picker over the reply, <see cref="EditOutcome.EmojiPick"/>); a pane's own editor leaves it be. <see cref="IsLearnCancel"/>'s shape: Control held, Alt and Shift not, and no character but the
     /// console's own LF (<c>'\n'</c>; a test <see cref="Ctrl"/> builds <c>'\0'</c>), on <see cref="ConsoleKey.J"/> — Ctrl+Enter's LF
     /// rides on <see cref="ConsoleKey.Enter"/>, so the line break is untouched. On a Mac a terminal sends Ctrl+J as the very LF byte
     /// Ctrl+Enter sends, which <see cref="VtInputParser"/> reads as the line break: there the chord stays the line break.

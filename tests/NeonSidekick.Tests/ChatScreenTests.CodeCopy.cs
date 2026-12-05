@@ -92,7 +92,7 @@ public partial class ChatScreenTests
     {
         // The model opened a fence, called a tool, then wrote a block of its own: the screen drew two blocks (the first ended with its
         // piece), so /copy code numbers two, where the joined text would read one block swallowing the second's fence.
-        _settings.Update(d => { d.TtsOutput = false; d.CopyUserPrompt = false; });
+        _settings.Update(d => d.TtsOutput = false);
         _chat.Enqueue(new ChatResponseUpdate(ChatRole.Assistant, "Start:\n\n```\na"), FakeChatClient.Call("k1", GetCurrentTimeTool.ToolName));
         _chat.EnqueueText("```\nb\n```");
         PushLine("go");
@@ -139,7 +139,7 @@ public partial class ChatScreenTests
     [InlineData(0)]
     public async Task CopyCode_N_IsTheNthGlyphsClick_ForEveryN(int keep)
     {
-        _settings.Update(d => { d.TtsOutput = false; d.CopyUserPrompt = false; d.CodeCollapseCount = keep; });
+        _settings.Update(d => { d.TtsOutput = false; d.CodeCollapseCount = keep; });
         PaneOf40Rows();
         string wide = new('w', _console.Profile.Width + 10);
         _chat.Enqueue(new ChatResponseUpdate(ChatRole.Assistant, "Empty:\n\n```\n```\n\nOne:\n\n```py\nx = 1\n```\n\nThen"), FakeChatClient.Call("k1", GetCurrentTimeTool.ToolName));
@@ -172,7 +172,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CopyCode_ATallBlockStreamedAtCollapseZero_KeepsItsNumber()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.CopyUserPrompt = false; d.CodeCollapseCount = 0; });
+        _settings.Update(d => { d.TtsOutput = false; d.CodeCollapseCount = 0; });
         PaneOf40Rows();
         var lines = Enumerable.Range(1, 150).Select(n => "line " + n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
         var updates = new List<ChatResponseUpdate> { new(ChatRole.Assistant, "Tall:\n\n```\n") };
@@ -226,7 +226,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task CopyCode_LeavesOutHiddenCharacters_AndSaysSo()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.CopyUserPrompt = false; });
+        _settings.Update(d => d.TtsOutput = false);
         PaneOf40Rows();
         _chat.EnqueueText("```\nexample\u200B.com\n```");
         (int X, int Y, string Text)? at = null;
@@ -248,11 +248,11 @@ public partial class ChatScreenTests
     [MacFact]
     public async Task OnAMac_TheClipboardGetsNoCarriageReturns()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.CopyUserPrompt = false; });
+        _settings.Update(d => d.TtsOutput = false);
         _chat.EnqueueText("Two:\n\n```\nx\ny\n```");
         PushLine("go");
         PushLine("/copy code");
-        PushLine("/copy");
+        PushLine("/copy model");
         PushLine("/exit");
 
         await RunAsync();

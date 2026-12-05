@@ -11,12 +11,12 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheCodeAuditRows_AreASectionAfterGapReview_LabeledLLM()
     {
-        var automation = SettingsMenu.TabFields[(int)SettingsTab.Automation].ToList();   // Servers › Common until 2026-10-21
-        Assert.Equal(automation.IndexOf(SettingsField.RalphLoopStopTone) + 1, automation.IndexOf(SettingsField.CodeAuditPasses));   // the Ralph loop's seven rows between since later on 2026-10-18
-        var section = SettingsMenu.TabSections[SettingsTab.Automation].Single(s => s.Title == "Code audit");
+        var automation = SettingsMenu.TabFields[(int)SettingsTab.Plans].ToList();   // Servers › Common until 2026-10-21
+        Assert.Equal(automation.IndexOf(SettingsField.PlanGapStopTone) + 1, automation.IndexOf(SettingsField.CodeAuditPasses));   // right after Gap review since 2026-12-05 (the user's order; the Ralph loop's seven rows between from later on 2026-10-18)
+        var section = SettingsMenu.TabSections[SettingsTab.Plans].Single(s => s.Title == "Code audit");
         Assert.Equal(SettingsField.CodeAuditPasses, section.First);
         Assert.Equal(
-            ["Code audit max passes", "Code audit clean passes", "Code audit low keeps streak", "Code audit ask user", "Code audit focus", "Code audit web research", "Code audit pass tool calls", "Code audit stop tone"],
+            ["Code audit max passes", "Code audit clean streak", "Code audit low keeps streak", "Code audit ask user", "Code audit focus", "Code audit web research", "Code audit pass tool calls", "Code audit stop tone"],
             new[] { SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone }.Select(SettingsMenu.FieldName));
         Assert.True(SettingsMenu.IsToggle(SettingsField.CodeAuditAskUser));
         Assert.True(SettingsMenu.IsToggle(SettingsField.CodeAuditWebResearch));
@@ -38,9 +38,9 @@ public partial class SettingsMenuTests
     public void TheCodeAuditRows_DefaultsAndValues()
     {
         var data = new AppSettingsData();
-        Assert.Equal((5, 1, true, false, 40), (data.CodeAuditPasses, data.CodeAuditCleanPasses, data.CodeAuditAskUser, data.CodeAuditWebResearch, data.CodeAuditPassToolCalls));
+        Assert.Equal((50, 1, true, false, 40), (data.CodeAuditPasses, data.CodeAuditCleanPasses, data.CodeAuditAskUser, data.CodeAuditWebResearch, data.CodeAuditPassToolCalls));
         Assert.Equal(NeonSidekick.Audits.AuditFocus.Dimensions, data.CodeAuditFocus);
-        Assert.Equal("5 passes", SettingsMenu.FieldValue(SettingsField.CodeAuditPasses, data, _settings.ProfileDirectory));
+        Assert.Equal("50 passes", SettingsMenu.FieldValue(SettingsField.CodeAuditPasses, data, _settings.ProfileDirectory));   // 50 since 2026-12-05 (the user's ask; 5 until then)
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.CodeAuditAskUser, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.CodeAuditWebResearch, data, _settings.ProfileDirectory));
         Assert.Equal("40 tool calls", SettingsMenu.FieldValue(SettingsField.CodeAuditPassToolCalls, data, _settings.ProfileDirectory));

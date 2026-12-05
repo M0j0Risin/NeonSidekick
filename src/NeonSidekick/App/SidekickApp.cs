@@ -2529,7 +2529,7 @@ public sealed partial class SidekickApp
 
                 // Per turn, as the screen does: a memory saved in this turn is in the next one's prompt; a fresh network scan budget too (2026-10-15).
                 // A gap pass here never asks (2026-10-21): headless never offers ask_user, so the pass gets the open-question wording whatever
-                // Plan gap ask user says.
+                // Gap review ask user says.
                 if (planState.Ralph is not { } budgetRun)
                 {
                     networkBudget.Reset();

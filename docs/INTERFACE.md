@@ -44,7 +44,7 @@ From top to bottom:
 * **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
-* **[The input line](#the-input-line).** A dim ☺ at its right end opens the emoji picker (*Emoji picker*).
+* **[The input line](#the-input-line).** A dim ✕ at its right end clears the draft (*Clear button*), and a ☺ after it opens the emoji picker (*Emoji picker*).
 * **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
@@ -305,7 +305,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+F | `/find` | waits |
 | Ctrl+G | `/log` (the [log window](#the-log-window)) | at once |
 | Ctrl+H | `/help` | over it |
-| Ctrl+J | the emoji picker (not on a Mac) | idle line only |
+| Ctrl+J | the emoji picker (not on a Mac) | over it |
 | Ctrl+L | cancels the background learning (🧠) | at once |
 | Ctrl+M | `/model` | waits |
 | Ctrl+N | `/rename` | over it |
@@ -384,7 +384,7 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
 * **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`) and **Usage** (context and tokens).
-* **Right by default:** **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
+* **Right by default:** **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.
@@ -397,7 +397,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 |---|---|
 | the model name | `/server` |
 | the reasoning icon | `/reasoning` |
-| the KV cache's precision before it, like `8-bit` | `/server kv` (*Embedded show KV on tool bars*, [SETTINGS](SETTINGS.md)) |
+| the KV cache's precision, like `8-bit` | `/server kv` |
 | the working directory | `/cwd browse` |
 | the tokens or spinner | `/usage` |
 | 🕶️ (private) | clears the conversation, as `/clear`, after a yes |
@@ -432,7 +432,8 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 ⭐ 🛒 | always | `/youtube list`, `/browser list`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
-| **Model name** and its icon | pinned right, with a server connected; an embedded model's KV cache precision before it, like `8-bit · ` | `/server`; the icon `/reasoning`; the precision `/server kv` |
+| **Model name** and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
+| **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
 | blank space | — | `/settings` |
 
 * **Dividers** (`│`) show only between two visible items ([Bar checklists](#bar-checklists)).
@@ -775,7 +776,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 
 #### Pictures
 
-* **Every picture the chat holds** shows as a thumbnail, even with *Show image thumbnails* off. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
+* **Every picture the chat holds** shows as a thumbnail, even with *Transcript thumbnails* `off`. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
 * **A tap** opens it full screen: swipe or ‹ › to step; *Open original* opens the file itself. On the newest picture it's live, replaced as new ones arrive.
 * **It follows the PC:** moving to a picture at the PC (strip, viewer or thumbnail browser) moves an open full view to it.
 * **🎞️** (while *ComfyUI picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.

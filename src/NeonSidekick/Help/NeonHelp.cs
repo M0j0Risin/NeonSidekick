@@ -98,7 +98,7 @@ internal static class NeonHelp
             return pane;
         }
 
-        // A setting named as a command (2026-12-04, "/copy user prompt"): its whole name, ahead of the command it starts with. Only a
+        // A setting named as a command (2026-12-04, "/copy user prompt", retired 2026-12-05; none now, the rule kept for the next): its whole name, ahead of the command it starts with. Only a
         // name that itself starts with "/", compared as typed — Squash would make "/theme" the Theme setting.
         if (Is("setting") && HelpLocation.Rows.Where(r => r.Label.StartsWith('/') && string.Equals(r.Label, q.Trim(), StringComparison.OrdinalIgnoreCase)
             && HelpLocation.Of(r.Field, windows) is not null).Select(r => r.Field).ToList() is { Count: > 0 } slashNamed)

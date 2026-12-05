@@ -28,10 +28,10 @@ public sealed class InputLineUndoTests : IDisposable
 
     private static ConsoleKeyInfo ShiftRight => Keys.Shift(ConsoleKey.RightArrow);
 
-    private (InputLine Line, ScriptedInput Keys, ScreenPane Pane) PaneLine(Func<string, bool>? copy = null, Func<string, MentionResult>? mentions = null)
+    private (InputLine Line, ScriptedInput Keys, ScreenPane Pane) PaneLine(Func<string, bool>? copy = null, Func<string, MentionResult>? mentions = null, bool clearButton = false)
     {
         _console.Profile.Height = 12;
-        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), new ManualTimeProvider());
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), new ManualTimeProvider()) { ClearButton = () => clearButton };
         pane.Show();
         var scripted = new ScriptedInput();
         return (new InputLine(pane, new KeySource(scripted, TimeSpan.FromMilliseconds(1)), copyToClipboard: copy, mentions: mentions), scripted, pane);
@@ -71,6 +71,47 @@ public sealed class InputLineUndoTests : IDisposable
         keys.Push(Chars("draft")).Push(Keys.Escape, Undo, Keys.Up).Push(Keys.Enter);
         Assert.Equal("junk", await SubmitAsync(line));
         Assert.DoesNotContain("draft", line.History);
+    }
+
+    /// <summary>
+    /// The draft row's ✕ (2026-12-05) clears as Esc does: one step, undone in one Ctrl+Z with the draft entry it remembered, so Up then
+    /// shows the line sent before it; without the undo, Up brings the cleared draft back.
+    /// </summary>
+    [Fact]
+    public async Task TheClearButtonsClear_IsUndone_AndUpThenShowsTheMessageBefore()
+    {
+        var (line, keys, _) = PaneLine(clearButton: true);
+        line.Remember("earlier");
+        keys.Push(Chars("junk")).PushClick(38, 100).Push(Undo).Push(Keys.Enter);   // the ✕: column 38 of 40 without the ☺
+        Assert.Equal("junk", await SubmitAsync(line));
+
+        keys.Push(Chars("draft")).PushClick(38, 100).Push(Undo, Keys.Up).Push(Keys.Enter);
+        Assert.Equal("junk", await SubmitAsync(line));
+        Assert.DoesNotContain("draft", line.History);
+
+        keys.Push(Chars("gone")).PushClick(38, 100).Push(Keys.Up).Push(Keys.Enter);
+        Assert.Equal("gone", await SubmitAsync(line));
+    }
+
+    /// <summary>On a reply's live row (2026-12-05) the ✕ clears too (Esc is the watcher's there): the draft remembered, one Ctrl+Z brings it back.</summary>
+    [Fact]
+    public async Task OnTheLiveRow_TheClearButton_Clears_AndOneUndoBringsItBack()
+    {
+        var (line, _, _) = PaneLine(clearButton: true);
+        var chat = line.Chat;
+        chat.BeginLive();
+        foreach (var c in "hi there")
+        {
+            await chat.FeedAsync(new InputEvent.Key(Keys.Char(c)), CancellationToken.None);
+        }
+
+        Assert.Equal(EditOutcome.Handled, await chat.FeedAsync(new InputEvent.Click(38, 100, MouseButton.Left), CancellationToken.None));
+        Assert.Equal("", chat.Text);
+        Assert.Contains("hi there", line.History);
+
+        await chat.FeedAsync(new InputEvent.Key(Undo), CancellationToken.None);
+        Assert.Equal("hi there", chat.Text);
+        Assert.DoesNotContain("hi there", line.History);
     }
 
     [Fact]

@@ -929,7 +929,7 @@ public static class AuditText
         $"{Glyph} Code audit pass {PlanText.PassOf(pass, limit)}: {CleanWord(light)} ({N(clean)} of {CleanPasses(needed)}); checking again.";
 
     public static string CleanLoweredNotice(int limit, int asked) =>
-        $"{Glyph} The pass limit ({N(limit)}) is below Code audit clean passes ({N(asked)}): this audit finishes on {CleanRun(limit)}.";
+        $"{Glyph} The pass limit ({N(limit)}) is below Code audit clean streak ({N(asked)}): this audit finishes on {CleanRun(limit)}.";
 
     /// <summary>
     /// The convergence (2026-10-18): with the share read, so a quick convergence over a big tree is never taken for a full audit. Since 2026-11-17

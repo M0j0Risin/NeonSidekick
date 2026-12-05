@@ -30,17 +30,22 @@ public static class StatusBarItems
     public const string Status = "status";
     public const string Reading = "reading";
     public const string Usage = "usage";
+    public const string Kv = "kv";   // 2026-12-05, the user's ask: the embedded model's KV cache precision, an item of its own (it led the model's name until then)
     public const string Model = "model";
     public const string WorkingDirectory = "cwd";   // later on 2026-10-12, the user's ask
 
     /// <summary>
     /// Every section in the row's own order, the one it always had, the working directory after the model; the spinner second
-    /// (2026-10-13; first until later that day, the user's ask: Status first by default, the spinner after it). Pinned.
+    /// (2026-10-13; first until later that day, the user's ask: Status first by default, the spinner after it); the KV cache right
+    /// before the model (2026-12-05, the user's ask). Pinned.
     /// </summary>
-    public static readonly string[] Names = [Status, Spinner, Reading, Usage, Model, WorkingDirectory];
+    public static readonly string[] Names = [Status, Spinner, Reading, Usage, Kv, Model, WorkingDirectory];
 
-    /// <summary>What a profile that never chose shows: every section but the working directory (the user's pick), the row as it was. Pinned.</summary>
-    public static readonly string[] Defaults = [Status, Spinner, Reading, Usage, Model];
+    /// <summary>
+    /// What a profile that never chose shows: every section but the working directory (the user's pick), the row as it was; the KV
+    /// cache with them since 2026-12-05 (the user's ask: checked on the status bar, as <c>Embedded show KV on tool bars</c> was on). Pinned.
+    /// </summary>
+    public static readonly string[] Defaults = [Status, Spinner, Reading, Usage, Kv, Model];
 
     /// <summary>The sections that are always on (2026-10-13, the user's ask): the spinner, which moves but never goes. Pinned.</summary>
     public static readonly IReadOnlySet<string> Fixed = new HashSet<string>(StringComparer.Ordinal) { Spinner };
@@ -48,8 +53,11 @@ public static class StatusBarItems
     /// <summary>The notice when the checklist is asked to turn a <see cref="Fixed"/> section off (2026-10-13). Pinned.</summary>
     public const string SpinnerFixedNotice = "The spinner is always on: Shift+↑↓ and Shift+←→ move it";
 
-    /// <summary>The sections pinned right by default (2026-10-13): the model and the working directory, the row as it was. Pinned.</summary>
-    public static readonly string[] RightDefaults = [Model, WorkingDirectory];
+    /// <summary>
+    /// The sections pinned right by default (2026-10-13): the model and the working directory, the row as it was; the KV cache before
+    /// the model since 2026-12-05 (the user's ask), so a default row still reads <c>8-bit · qwen3 🧠</c>. Pinned.
+    /// </summary>
+    public static readonly string[] RightDefaults = [Kv, Model, WorkingDirectory];
 
     /// <summary>A section's name on the checklist and in the row's value. Pinned.</summary>
     public static string Title(string id) => id switch
@@ -58,6 +66,7 @@ public static class StatusBarItems
         Status => "Status",
         Reading => "Reading",
         Usage => "Usage",
+        Kv => "KV cache",
         Model => "Model",
         WorkingDirectory => "Working directory",
         _ => id,
@@ -70,6 +79,7 @@ public static class StatusBarItems
         Status => "status icons: 🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥",
         Reading => "reading info while reading is active (/read or /echo)",
         Usage => "context and usage info",
+        Kv => "the embedded model's KV cache precision, like 8-bit",
         Model => "the model's name and its reasoning mark, or 💤 while unloaded",
         WorkingDirectory => "the working directory, as the tool bar shows it (/cwd browse)",
         _ => "",

@@ -688,13 +688,15 @@ public sealed class AppSettings : IDisposable
                 return (Node(defaults), defaults);
             }
 
-            if (JsonSerializer.Deserialize(File.ReadAllText(path), ReadInfo) is not { } data)
+            string json = File.ReadAllText(path);
+            if (JsonSerializer.Deserialize(json, ReadInfo) is not { } data)
             {
                 return null;
             }
 
             var node = Node(data);
             RetiredWords.Upgrade(data);
+            KvItemUpgrade.Apply(data, json);   // 2026-12-05: the KV cache item where the retired Show KV on tool bars had it
             if (data.SttInterrupt && !data.SttWake)
             {
                 data.SttInterrupt = false;
@@ -925,6 +927,7 @@ public sealed class AppSettings : IDisposable
                 {
                     // A setting word retired on 2026-10-13 (the settings verbiage pass) reads as its successor; the file follows at the next save.
                     RetiredWords.Upgrade(loaded);
+                    KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
 
                     // The interrupt needs the wake word (2026-09-13); a profile saved before that
                     // rule loads with it off, and the file follows at the next save.
@@ -1023,7 +1026,6 @@ public sealed class AppSettings : IDisposable
         SchemaVersion = source.SchemaVersion,
         CommandTypoIntercept = source.CommandTypoIntercept,
         KeepMessageHistory = source.KeepMessageHistory,
-        CopyUserPrompt = source.CopyUserPrompt,
         ModelAvatar = source.ModelAvatar,
         UserAvatar = source.UserAvatar,
         UserLineStyle = source.UserLineStyle,
@@ -1064,13 +1066,13 @@ public sealed class AppSettings : IDisposable
         ThumbsWindowTop = source.ThumbsWindowTop,
         HideExitAutocomplete = source.HideExitAutocomplete,
         EmojiPicker = source.EmojiPicker,
+        ClearButton = source.ClearButton,
         MidiInput = source.MidiInput,
-        ImageThumbnailSize = source.ImageThumbnailSize,
+        TranscriptThumbnails = source.TranscriptThumbnails,
         MemoryMode = source.MemoryMode,
         PastePreviewLines = source.PastePreviewLines,
         QueueCancelMode = source.QueueCancelMode,
         QueueMode = source.QueueMode,
-        ShowImageThumbnails = source.ShowImageThumbnails,
         ShowWorkingDirectory = source.ShowWorkingDirectory,
         ShowHeader = source.ShowHeader,
         ToolbarItems = source.ToolbarItems is null ? null : [.. source.ToolbarItems],
@@ -1391,7 +1393,6 @@ public sealed class AppSettings : IDisposable
         EmbeddedDrafter = source.EmbeddedDrafter,
         EmbeddedIdleUnloadMinutes = source.EmbeddedIdleUnloadMinutes,
         EmbeddedKvCache = source.EmbeddedKvCache,
-        EmbeddedKvOnToolbars = source.EmbeddedKvOnToolbars,
         EmbeddedFitContext = source.EmbeddedFitContext,
         EmbeddedWarmup = source.EmbeddedWarmup,
         HomeAssistantTools = source.HomeAssistantTools,

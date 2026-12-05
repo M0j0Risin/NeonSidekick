@@ -286,7 +286,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("\n" + ChatScreen.ExitHint + "\n" + Row(""), output);
-        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", output);
+        Assert.Contains("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans · Voice · Layout ") + "\n", output);
         Assert.DoesNotContain("› /settings", output);
     }
 

@@ -75,7 +75,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 * **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too. On its Sessions tab ⌫ purges (asking) while no filter is typed, and Option+H presses 📁 here only with Option as Meta.
 * **Word keys.** Option+←/→ moves by word; Option+Delete deletes one.
 * **Message jumps.** Option+↑/↓ jumps between messages; so does Ctrl+↑/↓ unless Mission Control holds it (System Settings › Keyboard › Keyboard Shortcuts; `/keycheck` says when).
-* **No key for these.** Shift+F3 goes back in a find. Click the ☺ for the emoji picker (Ctrl+J arrives as a line break).
+* **No key for these.** Shift+F3 goes back in a find. Turn on *Emoji picker* and click the ☺ (Ctrl+J arrives as a line break).
 * **Links and paths.** Option+click (Shift+click in iTerm2) opens one; Cmd+click is the terminal's own. In iTerm2, Cmd+click on a fold's summary also folds or unfolds it.
 * **Copy and paste.** Cmd+V is the terminal's paste, text only. The app's paste (Ctrl+V, Option+V, or a right-click the terminal passes on) takes a picture first, such as a ⌃⇧⌘4 screenshot.
 * **Undo.** Ctrl+Z and Ctrl+Y undo and redo on the line; Cmd+Z is the terminal's and never reaches the app.

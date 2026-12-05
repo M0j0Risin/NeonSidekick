@@ -795,7 +795,7 @@ public partial class ChatScreenTests
         Assert.Equal((SlashCommand.BotChat, BotChat.KillSwitch), SlashCommands.Parse(BotChat.KillLine));
     }
 
-    // ── Botchat LLM mode (2026-09-25) ───────────────────────────────────────
+    // ── Botchat servers (Botchat LLM mode from 2026-09-25 until 2026-12-05) ──
 
     /// <summary>Multi: ada talks through her own server, model and reasoning, the starter through its own; the chat says where each bot talks.</summary>
     [Fact]

@@ -35,7 +35,7 @@ public partial class ChatScreenTests
     private string ComfyImages => Path.Combine(_settings.ProfileImagesDirectory, "comfy");
 
     /// <summary>
-    /// The app's picture is drawn at <c>Image thumbnail size</c> (later on 2026-09-25, the user's report: it filled the window
+    /// The app's picture is drawn at <c>Transcript thumbnails</c> (Image thumbnail size until 2026-12-05) (later on 2026-09-25, the user's report: it filled the window
     /// whatever the setting said): a wide picture fills the size's columns, one half-block row at 4 px tall; <c>fullsize</c>
     /// is the window's 238 of 240, less the strip's two-cell margin since 2026-10-03.
     /// </summary>
@@ -46,7 +46,7 @@ public partial class ChatScreenTests
     public async Task BotChat_TheAppsPicture_IsDrawnAtTheThumbnailSize(string size, int columns)
     {
         BotPicturesFixture(width: 512, height: 4);
-        _settings.Update(d => d.ImageThumbnailSize = size);
+        _settings.Update(d => d.TranscriptThumbnails = size);
         _chat.EnqueueText(DogReply);
         _chat.EnqueueText("a dog surfing a wave");
         _chat.EnqueueText("Ada ", "answers.");
@@ -61,14 +61,14 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Show image thumbnails off (2026-09-28, the user's report: botchat drew its pictures whatever the toggle said): the
+    /// Transcript thumbnails off (Show image thumbnails off until 2026-12-05; 2026-09-28, the user's report: botchat drew its pictures whatever the toggle said): the
     /// transcript gets the picture's result line alone; the picture is still made and gathered in the strip.
     /// </summary>
     [Fact]
     public async Task BotChat_ThumbnailsOff_TheAppsPictureIsNotDrawn()
     {
         var stub = BotPicturesFixture(width: 512, height: 4);
-        _settings.Update(d => { d.ImageThumbnailSize = "tiny"; d.ShowImageThumbnails = false; });
+        _settings.Update(d => { d.TranscriptThumbnails = ThumbnailSize.Off; });
         _chat.EnqueueText(DogReply);
         _chat.EnqueueText("a dog surfing a wave");
         _chat.EnqueueText("Ada ", "answers.");
@@ -196,7 +196,7 @@ public partial class ChatScreenTests
     public async Task BotChat_VisionOff_Autonomous_ABotsOwnPicture_IsNotShownToItsModel_ButIsDrawn()
     {
         BotPicturesFixture(mode: "autonomous", width: 512, height: 4);
-        _settings.Update(d => { d.ImageThumbnailSize = "tiny"; d.BotChatVision = false; });   // on by default since 2026-11-21
+        _settings.Update(d => { d.TranscriptThumbnails = "tiny"; d.BotChatVision = false; });   // on by default since 2026-11-21
         _chat.Enqueue(FakeChatClient.Call("g1", GenerateImageTool.ToolName, new Dictionary<string, object?> { ["prompt"] = "a dog surfing", ["seed"] = 7, ["verbatim"] = true }));
         _chat.EnqueueText("Here is my dog.");
         _chat.EnqueueText("Ada ", "answers.");

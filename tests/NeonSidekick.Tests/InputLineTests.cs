@@ -1430,6 +1430,41 @@ public class InputLineTests : IDisposable
         Assert.Equal("ask", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(initialText: "ask", shortcuts: true)).Text);
     }
 
+    /// <summary>
+    /// On a reply's live row (2026-12-05, the user's ask) the ☺'s click and Ctrl+J answer <see cref="EditOutcome.EmojiPick"/> for the
+    /// watcher to open the picker over the reply: the draft, its cursor and the row kept for <see cref="InputLine.Editor.InsertAtCursor"/>.
+    /// </summary>
+    [Fact]
+    public async Task OnTheLiveRow_TheEmojiButtonAndCtrlJ_AnswerEmojiPick_TheDraftKept()
+    {
+        _console.Profile.Height = 10;
+        _console.Profile.Width = 40;
+        var time = new ManualTimeProvider();
+        using var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), time) { EmojiButton = () => true };
+        pane.Show();
+        var line = new InputLine(pane, new KeySource(new ScriptedInput(), TimeSpan.FromMilliseconds(1)));
+        var chat = line.Chat;
+        chat.BeginLive();
+        foreach (var c in "hi there")
+        {
+            await chat.FeedAsync(new InputEvent.Key(Keys.Char(c)), CancellationToken.None);
+        }
+
+        await chat.FeedAsync(new InputEvent.Key(Keys.Left), CancellationToken.None);
+        await chat.FeedAsync(new InputEvent.Key(Keys.Left), CancellationToken.None);
+        await chat.FeedAsync(new InputEvent.Key(Keys.Left), CancellationToken.None);
+
+        Assert.Equal(EditOutcome.EmojiPick, await chat.FeedAsync(new InputEvent.Click(38, 100, MouseButton.Left), CancellationToken.None));   // the ☺
+        Assert.Equal("hi there", chat.Text);
+        Assert.Equal(5, chat.Cursor);
+        Assert.Equal(EditOutcome.EmojiPick, await chat.FeedAsync(new InputEvent.Key(Keys.CtrlJ), CancellationToken.None));
+        Assert.Equal("hi there", chat.Text);
+        Assert.Equal(5, chat.Cursor);
+
+        chat.InsertAtCursor("🐱");
+        Assert.Equal("hi th🐱ere", chat.Text);
+    }
+
     /// <summary>Two left clicks on a toolbar glyph or on the path within DoubleClick.Interval end the read as ToolbarRow with the draft (2026-09-21); the blanks between them, or one click on each of two parts, are nothing.</summary>
     [Fact]
     public async Task OnThePane_ADoubleClickOnTheToolbar_EndsTheRead_WithTheDraft_AndItsPart()

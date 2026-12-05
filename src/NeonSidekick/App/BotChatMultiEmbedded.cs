@@ -14,7 +14,7 @@ public enum BotEmbeddedMode
 }
 
 /// <summary>
-/// The setting <c>Botchat multi-embedded</c> (later on 2026-09-29, the user's ask and name; only under <c>Botchat LLM mode</c>
+/// The setting <c>Botchat multi-embedded</c> (later on 2026-09-29, the user's ask and name; only under <c>Botchat servers</c>
 /// <c>multi</c>): <c>parent-server</c> — the default, one embedded server for every bot on the embedded URL, a bot naming
 /// another model using the running one with a warning (it sat the chat out until then) — or <c>multi-server</c>, an extra
 /// server per other model (<see cref="EmbeddedLlm.IEmbeddedLlm.StartExtraAsync"/>), which <c>Botchat multi-embedded kill</c>

@@ -1338,7 +1338,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// A second assistant over this session's one client (<c>/botchat</c>, 2026-09-24, the user's call:
-    /// every bot on the starting profile's server and model — <c>Botchat LLM mode</c> <c>single</c> since 2026-09-25):
+    /// every bot on the starting profile's server and model — <c>Botchat servers</c> <c>single</c> since 2026-09-25):
     /// <paramref name="history"/> its own, the timeouts and the reasoning effort the main assistant's as they stand, no
     /// tools yet (the caller sets a bot's, <see cref="BotChat.TurnTools"/>). Null while nothing is connected. The client stays this session's; nothing here is disposed with the assistant.
     /// </summary>
@@ -1359,7 +1359,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// A <c>/botchat</c> bot's own LLM (2026-09-25, the user's ask: <c>Botchat LLM mode</c> <c>multi</c>) from its saved
+    /// A <c>/botchat</c> bot's own LLM (2026-09-25, the user's ask: <c>Botchat servers</c> <c>multi</c>) from its saved
     /// <paramref name="profile"/>: its URL, model, API key, timeouts and reasoning effort. A blank URL borrows the server
     /// this session is connected to (the user's call: no scan per bot) — with the profile's model, or this session's when
     /// that is blank too, and this session's API key while the profile keeps the default one — and asks it nothing. A URL

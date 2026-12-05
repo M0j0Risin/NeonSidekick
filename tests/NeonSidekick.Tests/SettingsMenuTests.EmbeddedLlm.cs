@@ -39,13 +39,9 @@ public partial class SettingsMenuTests
         // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44); the warm-up under the idle unload, the KV cache
         // and the fit target under the context length (2026-12-02). Since 2026-12-04 (the user's headings): Server and models, Loading (the warm-up,
         // the idle unload), Context, GPU (the backend, VRAM only, the budget, the GPU layers and the shown CPU layers), Vision and drafting.
-        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
+        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
         Assert.Equal(["Server and models", "Loading", "Context", "GPU", "Vision and drafting"], SettingsMenu.TabSections[SettingsTab.Embedded].Select(s => s.Title));
-        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars or SettingsField.EmbeddedCpuLayers)).ToList();
-        Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedKvOnToolbars));   // the bars only (2026-12-04): nothing restarts
-        Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedKvOnToolbars));
-        Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.EmbeddedKvOnToolbars, new AppSettingsData(), "C:\\p"));
-        Assert.Equal("Show KV on tool bars", SettingsMenu.RowName(SettingsField.EmbeddedKvOnToolbars, "Embedded"));
+        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedCpuLayers)).ToList();
         Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedWarmup));   // read at each connect: flipping it restarts nothing
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedWarmup));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedKvCache));
@@ -57,7 +53,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload (min)", "Embedded context length", "Embedded KV cache", "Embedded show KV on tool bars", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget (%)", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload (min)", "Embedded context length", "Embedded KV cache", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget (%)", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -490,7 +486,7 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("16384");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (GPU's fourth since 2026-12-04: the backend, VRAM only and the budget above it; CPU layers hidden under VRAM only)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (GPU's fourth since 2026-12-04; Show KV on tool bars above GPU until 2026-12-05: the backend, VRAM only and the budget above it; CPU layers hidden under VRAM only)
         Backspace(10);
         _console.Input.PushText("ALL");
         Push(Keys.Enter);                       // refused: all went on 2026-12-04, VRAM only's since
@@ -658,7 +654,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (GPU's first since 2026-12-04, Loading and Context above it)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (GPU's first since 2026-12-04, Loading and Context above it; one row nearer since Show KV on tool bars went, 2026-12-05)
         bool mac = OperatingSystem.IsMacOS();   // a Mac's picker is auto and metal (2026-10-07)
         Push(mac ? new[] { Keys.Down, Keys.Enter } : new[] { Keys.Down, Keys.Down, Keys.Enter }); // vulkan, or metal
         Push(Keys.Escape);
