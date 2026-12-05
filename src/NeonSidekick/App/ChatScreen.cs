@@ -3426,7 +3426,14 @@ internal sealed partial class ChatScreen
             : new("Ctrl+Backspace / Delete", "delete the word before or after the cursor"));
         // The editing chords beside the editing keys (2026-10-05, the user's pick), out of the Ctrl letters.
         rows.Add(new("Ctrl+A", "select all the text on the line"));
-        rows.Add(new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · press twice to exit"));
+        rows.Add(new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · twice to exit"));
+        if (!mac)
+        {
+            // Windows Terminal keeps Ctrl+V as its own paste, text only (2026-12-04, the user's ask: a row for it); Alt+V below takes pictures too.
+            // A Mac's row is Ctrl+V / Alt+V below, the line's own paste there.
+            rows.Add(new("Ctrl+V", "paste text"));
+        }
+
         rows.Add(new("Ctrl+X", "cut the selection"));
         // The line's undo and redo (2026-11-29, the user's pick), word-sized steps; Cmd+Z on a Mac is the terminal's, as its Cmd+V.
         rows.Add(new("Ctrl+Z", mac ? "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)" : "undo the last edit on the line (a word at a time)"));

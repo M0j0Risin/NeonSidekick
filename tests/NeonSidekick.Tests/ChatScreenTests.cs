@@ -11823,7 +11823,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(OperatingSystem.IsMacOS() ? 21 : 25, width);
         Assert.Contains("Ctrl+Home".PadRight(width) + "scroll to the top of the transcript", output);
         Assert.Contains("Ctrl+End".PadRight(width) + "scroll to the bottom of the transcript", output);
-        Assert.Contains("Ctrl+C".PadRight(width) + "copy the selection · stop the speech · cancel the reply · press twice to exit", output);
+        Assert.Contains("Ctrl+C".PadRight(width) + "copy the selection · stop the speech · cancel the reply · twice to exit", output);
         // The command in a column of its own (2026-10-05, the user's pick), after the widest meaning and the gap; none for Ctrl+L.
         var keys = output[output.LastIndexOf("\n── " + Hotkeys.KeyCheckText.GroupNames[0] + " ", StringComparison.Ordinal)..];
         int column = keys.Split('\n').Single(l => l.StartsWith("Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal);
@@ -13181,8 +13181,9 @@ public partial class ChatScreenTests : IDisposable
         var mac = ChatScreen.KeyRows(false, ConsoleKey.F8, false, "", mac: true);
 
         // Less Ctrl+J (2026-10-12): a Mac terminal sends it as the line break. Ctrl+Shift+F, which arrived there as Ctrl+F, was left out
-        // from 2026-10-13 until 2026-10-18, when /find moved to Ctrl+F on both lists.
-        Assert.Equal(windows.Length + 5 - 1, mac.Length);   // Option+Up / Down (2026-11-01, message jumps), Option+Left / Right (2026-11-02, review P11-2)
+        // from 2026-10-13 until 2026-10-18, when /find moved to Ctrl+F on both lists. Less Windows' Ctrl+V too (2026-12-04: Windows Terminal's
+        // paste; a Mac's is its Ctrl+V / Alt+V row).
+        Assert.Equal(windows.Length + 5 - 2, mac.Length);   // Option+Up / Down (2026-11-01, message jumps), Option+Left / Right (2026-11-02, review P11-2)
         Assert.DoesNotContain(mac, r => r.Key is "Ctrl+J" or "Ctrl+Shift+F");
         Assert.Equal(new KeyRow("Option+Delete", "delete the word before the cursor (Ctrl+Delete opens the help: a Mac terminal sends it as Ctrl+H)"), mac[9]);   // after Option+Left / Right since 2026-11-24 (#5)
         string[] keys = mac.Select(r => r.Key).ToArray();
@@ -13194,16 +13195,16 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("open the model picker (in the app's windows; Ctrl+D in the terminal)", mac.Single(r => r.Key == "Ctrl+M").Meaning);
         Assert.Equal(new KeyRow("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)"), mac[15]);   // pictures off the pasteboard, 2026-10-07; after Ctrl+Z and Y since 2026-11-29
         Assert.Equal(new KeyRow("Ctrl+Z", "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)"), mac[13]);   // 2026-11-29, the line's undo
-        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Alt+V" or "Ctrl+J" or "Ctrl+Z")),
+        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Ctrl+V" or "Alt+V" or "Ctrl+J" or "Ctrl+Z")),
             mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z")));
         Assert.Equal(new KeyRow("Option+Up / Down", "jump to the previous or next message (Mission Control may hold Ctrl+Up / Down)"), mac[Array.IndexOf(keys, "Ctrl+Up / Down") + 1]);
         Assert.Equal("Option+Left / Right", mac[Array.IndexOf(keys, "Ctrl+Left / Right") + 1].Key);   // in Editing since 2026-11-24 (the last-7 review's #5)
     }
 
     [Theory]
-    [InlineData(false, false, 57)]   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
-    [InlineData(true, false, 58)]
-    [InlineData(true, true, 59)]   // the word moves and deletes joined (2026-10-04)
+    [InlineData(false, false, 58)]   // Ctrl+V joined 2026-12-04 (Windows Terminal's paste)   // Ctrl+Alt+O and T went 2026-12-01 (the police and allowed pages became rows, /shell)   // Ctrl+Alt+L joined 2026-11-30 (/learn)   // Ctrl+Alt+E and H joined 2026-11-29 (/sessions and /theme moved there; Ctrl+Z and Y became the line's undo and redo, two Editing rows)   // /sessions from Ctrl+Alt+Y to Ctrl+Y 2026-11-08 (a row moved)   // Ctrl+Y gone 2026-11-07 (with the bare /sys)   // Ctrl+Up / Down 2026-11-01 (message jumps)   // 2026-10-18 (the user's picks, the map rearranged): Ctrl+B and Ctrl+N joined, Ctrl+Shift+F and Ctrl+Alt+E, H, L and R went, Ctrl+Alt+Y and Z joined. Before: Ctrl+Alt+W (/prompts) on 2026-10-13; Ctrl+Shift+F (/find) on 2026-10-13; Ctrl+J (the emoji picker, Windows alone) later still on 2026-10-12; Ctrl+W (the home bar; Ctrl+Alt+W for a few hours) on 2026-10-12; Ctrl+Alt+B and K (the botchat chords) on 2026-10-11; Ctrl+Alt+H (/header) joined later still on 2026-10-01; Ctrl+/ before it; Ctrl+Alt+G (plain Ctrl+G since 2026-10-12), U and V on 2026-10-02; Ctrl+. and Ctrl+Alt+E on 2026-10-03; Ctrl+L and Ctrl+Z on 2026-10-04; F9 and F10 on 2026-10-05; Ctrl+Q, Ctrl+Alt+Q and Ctrl+Alt+R later that day
+    [InlineData(true, false, 59)]
+    [InlineData(true, true, 60)]   // the word moves and deletes joined (2026-10-04)
     public void KeyRows_ListWhatApplies(bool voiceOn, bool wakeReady, int count)
     {
         var rows = ChatScreen.KeyRows(voiceOn, ConsoleKey.F8, wakeReady, "hey neon", mac: false);   // Windows' list on any machine (2026-10-07)
@@ -13223,7 +13224,8 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Left / Right", "move a word back or forward · hold Shift to select words"),   // 2026-10-04, the UI review
             new("Ctrl+Backspace / Delete", "delete the word before or after the cursor"),
             new("Ctrl+A", "select all the text on the line"),
-            new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · press twice to exit"),
+            new("Ctrl+C", "copy the selection · stop the speech · cancel the reply · twice to exit"),
+            new("Ctrl+V", "paste text"),   // Windows Terminal's own paste (2026-12-04, the user's ask)
             new("Ctrl+X", "cut the selection"),   // 2026-09-25
             new("Ctrl+Z", "undo the last edit on the line (a word at a time)"),   // 2026-11-29, the user's pick (/theme until then)
             new("Ctrl+Y", "redo what Ctrl+Z undid on the line"),   // 2026-11-29 (/sessions until then)
@@ -13232,7 +13234,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Home", "scroll to the top of the transcript"),
             new("Ctrl+End", "scroll to the bottom of the transcript"),
             new("Ctrl+Up / Down", "jump to the previous or next message"),   // 2026-11-01, message jumps
-        ], rows[..19]);
+        ], rows[..20]);
         Assert.DoesNotContain(rows, r => r.Key is "Mouse" or "Drag" or "Drop" or "@" or "#" or "$");
 
         // The talk keys while they apply, then the bare F-key chords (2026-10-05, the user's pick), Ctrl+. and Ctrl+/, and the
@@ -13240,13 +13242,13 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(voiceOn, rows.Any(r => r.Key == "F8"));
         if (voiceOn)
         {
-            Assert.Equal(new KeyRow("F8", "talk (the push-to-talk key)"), rows[19]);
+            Assert.Equal(new KeyRow("F8", "talk (the push-to-talk key)"), rows[20]);
         }
 
         Assert.Equal(wakeReady, rows.Any(r => r.Key == "say \"hey neon\""));
         if (wakeReady)
         {
-            Assert.Equal(new KeyRow("say \"hey neon\"", "talk without a key · during a spoken reply, cut it short", "/stt interrupt"), rows[20]);
+            Assert.Equal(new KeyRow("say \"hey neon\"", "talk without a key · during a spoken reply, cut it short", "/stt interrupt"), rows[21]);
         }
 
         Assert.Equal(
