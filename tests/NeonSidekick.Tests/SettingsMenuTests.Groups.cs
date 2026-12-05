@@ -20,7 +20,7 @@ public partial class SettingsMenuTests
         Assert.Equal(
             [
                 [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI since 2026-10-14, before Botchat since 2026-11-29; Toolbars here 2026-11-21..29
-                [SettingsTab.Common, SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Embedded before Http, renamed Self-hosted (2026-12-04, the user's asks)
+                [SettingsTab.Common, SettingsTab.SelfHosted, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Embedded before Http, renamed Self-hosted (2026-12-04, the user's asks)
                 [SettingsTab.Advisors],
                 [SettingsTab.Automation],   // 2026-10-21: plan mode's gap review, the Ralph loop and code audits, off Common
                 [SettingsTab.Tts, SettingsTab.Stt],
@@ -29,9 +29,9 @@ public partial class SettingsMenuTests
             SettingsMenu.StripTabs);
         Assert.Equal(Enum.GetValues<SettingsTab>(), SettingsMenu.StripTabs.SelectMany(t => t));   // every tab once, in the arrows' order
 
-        Assert.Equal((1, 2), SettingsMenu.PlaceOf(SettingsTab.SelfHosted));   // after Embedded since 2026-12-04 (the user's ask); right after Common from 2026-10-10
-        Assert.Equal((1, 1), SettingsMenu.PlaceOf(SettingsTab.Embedded));
-        Assert.Equal([SettingsTab.Embedded, SettingsTab.Anthropic], SettingsMenu.DividerBefore.Order());   // Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI
+        Assert.Equal((1, 1), SettingsMenu.PlaceOf(SettingsTab.SelfHosted));   // right after Common since 2026-10-10 (after Embedded for part of 2026-12-04, then back, the user's change of mind)
+        Assert.Equal((1, 2), SettingsMenu.PlaceOf(SettingsTab.Embedded));
+        Assert.Equal([SettingsTab.SelfHosted, SettingsTab.Anthropic], SettingsMenu.DividerBefore.Order());   // Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI
         Assert.Equal((1, 5), SettingsMenu.PlaceOf(SettingsTab.OpenAI));
         Assert.Equal((4, 1), SettingsMenu.PlaceOf(SettingsTab.Stt));   // Voice fifth since 2026-10-21 (Automation before it)
         Assert.Equal((3, 0), SettingsMenu.PlaceOf(SettingsTab.Automation));
@@ -75,8 +75,8 @@ public partial class SettingsMenuTests
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Contains("\n" + Head(SettingsTab.Common) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL ", Output);   // whole names: no row starts "Common " (2026-10-10)
-        Assert.EndsWith(" │ ↳ Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI ", Head(SettingsTab.Common));   // the dividers since 2026-12-04 (the user's ask)
-        Assert.Contains(" │ ↳ Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI ", Output);   // as the pane draws it
+        Assert.EndsWith(" │ ↳ Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Head(SettingsTab.Common));   // the dividers since 2026-12-04 (the user's ask)
+        Assert.Contains(" │ ↳ Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Output);   // as the pane draws it
         Assert.Contains("\n" + Head(SettingsTab.Tts) + "\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output ", Output);   // headed since later on 2026-10-10
         Assert.EndsWith(" │ ↳ TTS · STT ", Head(SettingsTab.Tts));
         Assert.DoesNotContain("\n▸ Servers enabled", Output);   // Tab went past Embedded
@@ -87,7 +87,7 @@ public partial class SettingsMenuTests
     public async Task OnThePane_ShiftTab_ComesBackToTheServersTabLastShown()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Docker);                   // Sessions, Web UI, Botchat, Common, Embedded, Self-hosted, Docker
+        GoTo(SettingsTab.Docker);                   // Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker
         Push(Keys.Tab, Keys.ShiftTab);              // Advisors, then Servers again — on Docker
         Push(Keys.Enter, Keys.Escape, Keys.Escape); // Docker's first row: the group's crumb on its page
 

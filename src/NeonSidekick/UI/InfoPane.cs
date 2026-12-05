@@ -650,7 +650,7 @@ public sealed class InfoPane
     /// The second strip (2026-10-10, <see cref="SubStripLayout"/>): every row the label's width of blanks and the bar carried down, the
     /// first then <see cref="SubStripLead"/>, the titles drawn as the first strip draws them, <paramref name="active"/> underlined, those in
     /// <paramref name="off"/> dim and italic (2026-10-16), those in <paramref name="dividers"/> after a <see cref="ToggleSeparator"/> rather than a
-    /// <see cref="TitleSeparator"/> (2026-12-04, the user's ask: <c>/settings</c> › Servers' <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>;
+    /// <see cref="TitleSeparator"/> (2026-12-04, the user's ask: <c>/settings</c> › Servers' <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>;
     /// one cell either way, so the layout and the clicks are the same). Pinned.
     /// </summary>
     public static IReadOnlyList<string> SubStripRows(string label, IReadOnlyList<string> titles, int active, int width, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? off = null, IReadOnlySet<int>? dividers = null) =>

@@ -10,7 +10,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat)
-  - [Servers](#servers): [Common](#common), [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
+  - [Servers](#servers): [Common](#common), [Self-hosted](#self-hosted), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
   - [Advisors](#advisors) · [Automation](#automation) · [Voice](#voice): [TTS](#tts), [STT](#stt) · [Toolbars](#toolbars)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
@@ -157,6 +157,43 @@ The LLM connection and every kind of server it can use.
 | LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. | 24 |
 | LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
 
+#### Self-hosted
+
+Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
+
+| Setting | What it does | Default |
+|---|---|---|
+| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
+| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
+| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
+| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
+| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
+| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
+
+#### Sampling per model
+
+Until you set something, sampling is left to the server and the model.
+
+* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
+* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
+* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
+
+| Field | Accepts | Sent as | Servers that honor it |
+|---|---|---|---|
+| temperature | 0 to 5 | `temperature` | all |
+| top_p | above 0, up to 1 | `top_p` | all |
+| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
+| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
+| presence_penalty | -2 to 2 | `presence_penalty` | all |
+| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
+| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
+| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
+
+* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
+* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
+* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
+* The Anthropic API, OpenAI API and Claude Code server are not affected.
+
 #### Embedded
 
 A model the app downloads and runs itself on llama.cpp's `llama-server`, on Windows x64 and Apple Silicon Macs.
@@ -223,43 +260,6 @@ The catalog, one row per model; the pane lists each build with its size.
 * **Sampling** follows each model card; `/sampling` overrides it.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context. The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
-
-#### Self-hosted
-
-Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
-
-| Setting | What it does | Default |
-|---|---|---|
-| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
-| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
-| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
-
-#### Sampling per model
-
-Until you set something, sampling is left to the server and the model.
-
-* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
-
-| Field | Accepts | Sent as | Servers that honor it |
-|---|---|---|---|
-| temperature | 0 to 5 | `temperature` | all |
-| top_p | above 0, up to 1 | `top_p` | all |
-| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
-| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
-| presence_penalty | -2 to 2 | `presence_penalty` | all |
-| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
-| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
-| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
-
-* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
-* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
-* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
-* The Anthropic API, OpenAI API and Claude Code server are not affected.
 
 #### Docker
 

@@ -38,7 +38,7 @@ public sealed record MenuTab(string Title, IReadOnlyList<string> Rows)
 
     /// <summary>
     /// A <c>│</c> before its title on the second strip instead of a <c>·</c> (2026-12-04, the user's ask: <c>/settings</c> › Servers'
-    /// <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>, <c>SettingsMenu.DividerBefore</c>). One cell either way, so the layout
+    /// <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>, <c>SettingsMenu.DividerBefore</c>). One cell either way, so the layout
     /// and the click spans are the same.
     /// </summary>
     public bool DividerBefore { get; init; }

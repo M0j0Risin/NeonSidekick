@@ -38,7 +38,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
         [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI before Botchat since 2026-11-29 (the user's ask)
-        [SettingsTab.Common, SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],
+        [SettingsTab.Common, SettingsTab.SelfHosted, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Self-hosted before Embedded (later on 2026-12-04, the user's change of mind)
         [SettingsTab.Advisors],
         [SettingsTab.Automation],
         [SettingsTab.Tts, SettingsTab.Stt],

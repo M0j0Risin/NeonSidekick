@@ -13076,7 +13076,7 @@ internal sealed partial class ChatScreen
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
         ("keys", ProfileSection.Keys, "the six API keys, mirrored"),
-        ("servers", ProfileSection.Servers, "the server settings: Common, Embedded, Self-hosted, Docker, Anthropic and OpenAI"),
+        ("servers", ProfileSection.Servers, "the server settings: Common, Self-hosted, Embedded, Docker, Anthropic and OpenAI"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
         ("toolbar", ProfileSection.Toolbar, "the toolbar's items, order and sides"),

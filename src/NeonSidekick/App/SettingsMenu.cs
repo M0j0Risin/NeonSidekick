@@ -1447,7 +1447,7 @@ public enum SettingsField
     EmbeddedCpuLayers,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-12-04 — Embedded before Http, renamed Self-hosted, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1476,23 +1476,23 @@ public enum SettingsTab
     Common,
 
     /// <summary>
-    /// <summary>
-    /// The embedded model's rows (2026-09-29): the <c>Embedded servers enabled</c> switch, the catalog door, the backend, the
-    /// context size, the GPU layers, the vision switch and the MTP switch — right after <see cref="Common"/> since 2026-12-04 (the user's ask:
-    /// <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>); after Http from 2026-10-10; third since 2026-10-04 (LLM before it, the user's order),
-    /// second from later on 2026-09-29 (the user's order: General, Embedded, LLM, TTS, STT, Sessions, Botchat); after STT until then,
-    /// where the Anthropic API's tab had stood.
-    /// </summary>
-    Embedded,
-
-    /// <summary>
     /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the scan mode and the
     /// key, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and its Hugging Face switch. A local or LAN
     /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
     /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick) until 2026-12-04, then
-    /// "Self-hosted" (the user's pick: the servers you run), after <see cref="Embedded"/>; right after <see cref="Common"/> until then.
+    /// "Self-hosted" (the user's pick: the servers you run). Right after <see cref="Common"/>, ahead of <see cref="Embedded"/> (later on
+    /// 2026-12-04, the user's change of mind: <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>); after Embedded for part of that day.
     /// </summary>
     SelfHosted,
+
+    /// <summary>
+    /// The embedded model's rows (2026-09-29): the <c>Embedded servers enabled</c> switch, the catalog door, the backend, the
+    /// context size, the GPU layers, the vision switch and the MTP switch — after <see cref="SelfHosted"/> (Http until 2026-12-04; ahead of it
+    /// for part of that day, then back, the user's change of mind); third since 2026-10-04 (LLM before it, the user's order),
+    /// second from later on 2026-09-29 (the user's order: General, Embedded, LLM, TTS, STT, Sessions, Botchat); after STT until then,
+    /// where the Anthropic API's tab had stood.
+    /// </summary>
+    Embedded,
 
     /// <summary>The Docker servers' rows (2026-10-02, the user's ask: a Docker tab next to Embedded): the switch, the containers, the three waits and the exit stop.</summary>
     Docker,
@@ -1900,7 +1900,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, SelfHostedTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1922,9 +1922,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The Servers tabs a <c>│</c> divider comes before on the sub-tab strip (2026-12-04, the user's ask): what every server reads, the servers you run,
-    /// the hosted APIs — <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>.
+    /// the hosted APIs — <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c> (Self-hosted after Embedded for part of 2026-12-04).
     /// </summary>
-    public static readonly IReadOnlySet<SettingsTab> DividerBefore = new HashSet<SettingsTab> { SettingsTab.Embedded, SettingsTab.Anthropic };
+    public static readonly IReadOnlySet<SettingsTab> DividerBefore = new HashSet<SettingsTab> { SettingsTab.SelfHosted, SettingsTab.Anthropic };
 
     /// <summary>The embedded model tab's strip title (2026-09-29). Pinned.</summary>
     public const string EmbeddedTabTitle = "Embedded";
@@ -1998,16 +1998,17 @@ internal sealed partial class SettingsMenu
          SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds,
          SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
+        // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind).
+        [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
+         SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
+         SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
         // Embedded (2026-12-04, the user's ask): Server and models, Loading, Context, GPU (VRAM only above the budget and the layers it overrides,
-        // CPU layers shown under GPU layers), Vision and drafting; ahead of Self-hosted.
+        // CPU layers shown under GPU layers), Vision and drafting; after Self-hosted (ahead of it for part of that day).
         [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType,
          SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes,
          SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars,
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
-        [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
-         SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
-         SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
