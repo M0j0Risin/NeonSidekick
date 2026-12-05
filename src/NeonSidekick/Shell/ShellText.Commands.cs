@@ -344,8 +344,8 @@ public static partial class ShellText
     /// <summary>The Mac's one status row. No glyph: it wasn't in the user's list (2026-12-04).</summary>
     public const string SeatbeltLabel = "Seatbelt";
 
-    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>; 🌎 the same day, the user's ask).</summary>
-    public const string IsolationLabel = "🌎 Isolation";
+    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>; 🌎 the same day, 🛡️ later that day, the user's asks: the lower rule's setup glyph, <see cref="IsolationRuleGlyph"/>).</summary>
+    public const string IsolationLabel = "🛡️ Isolation";
 
     /// <summary>The doctor's row under Isolation: the police's mode and what it checks (2026-12-04, the user's ask: <see cref="DoctorPolice"/>).</summary>
     public const string PoliceLabel = "🚔 Police";
@@ -438,13 +438,18 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on · network: none</c> or <c>🦋 off</c>, the toolbar's glyphs. Pinned. Since 2026-12-04
-    /// (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row (2026-12-04,
-    /// the user's ask; its own Network row since earlier that day). Until then the heading's right part,
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on · 🧱</c>, <c>🫧 on · 🌍 🏡</c> or <c>🦋 off</c>, the toolbar's glyphs and then the network's
+    /// alone, as the Police row lists its jurisdiction's (<see cref="IsolationNetworks.Glyph"/>; 2026-12-04, the user's layout, after a day of
+    /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>): both's two pictures spaced, as the police's are. Pinned. Since
+    /// 2026-12-04 (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row
+    /// (2026-12-04, the user's ask; its own Network row since earlier that day). Until then the heading's right part,
     /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
     public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
-        isolation ? UI.ScreenPane.IsolationGlyph + " on" + Separator + NetworkPrefix + IsolationNetworks.Name(network) : IsolationOffGlyph + " off";
+        !isolation ? IsolationOffGlyph + " off"
+            : UI.ScreenPane.IsolationGlyph + " on" + Separator + (network == IsolationNetwork.Both
+                ? IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Internet)) + " " + IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Lan))
+                : IsolationNetworks.Glyph(IsolationNetworks.Name(network)));
 
     /// <summary>
     /// The doctor's Police row (2026-12-04, the user's pick of three: one row, glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️ detective),
@@ -463,9 +468,6 @@ public static partial class ShellText
         string glyph = mode == PoliceDetective ? App.ChatScreen.WatchToolGlyph : App.ChatScreen.PoliceToolGlyph;
         return glyph + " " + mode + Separator + string.Join(" ", inForce.Select(which => PoliceJurisdictionGlyphs[(int)which]));
     }
-
-    /// <summary>The network's word in <see cref="DoctorIsolation"/>'s on form. Pinned.</summary>
-    public const string NetworkPrefix = "network: ";
 
     /// <summary>
     /// Isolation off (2026-12-02, the user's pick, "freedom": out of the bubble, free of the cocoon). The toolbar's Isolation item, its row and picker,

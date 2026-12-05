@@ -147,9 +147,9 @@ public class EmbeddedFitTests
     }
 
     [Fact]
-    public void All_MarksWontFit_WhereAutoMarksPartlyOnTheCpu()
+    public void VramOnly_MarksWontFit_WhereAutoMarksPartlyOnTheCpu()
     {
-        Assert.Equal(FitMark.WontFit, Mark(30 * GiB, Plain(vramOnly: false, layers: EmbeddedGpuLayers.All)));
+        Assert.Equal(FitMark.WontFit, Mark(30 * GiB, Plain(vramOnly: true, layers: EmbeddedGpuLayers.Auto)));   // GPU layers' all until 2026-12-04
         Assert.Equal(FitMark.PartlyCpu, Mark(30 * GiB, Plain(vramOnly: false, layers: EmbeddedGpuLayers.Auto)));
     }
 

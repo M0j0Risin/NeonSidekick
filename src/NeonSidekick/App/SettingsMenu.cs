@@ -532,7 +532,7 @@ public enum SettingsField
     /// <summary>Typed: the embedded server's context window, 0 (fit, the default since later on 2026-09-29) or 512 to 262144 tokens (<see cref="Settings.AppSettingsData.EmbeddedContextSize"/>, 2026-09-29); a reconnect.</summary>
     EmbeddedContextSize,
 
-    /// <summary>Typed: the model layers the embedded server puts on the GPU — auto, all or a count (<see cref="Settings.AppSettingsData.EmbeddedGpuLayers"/>, 2026-09-29); a reconnect.</summary>
+    /// <summary>Typed: the model layers the embedded server puts on the GPU — auto or a count (all until 2026-12-04, now Embedded VRAM only's; <see cref="Settings.AppSettingsData.EmbeddedGpuLayers"/>, 2026-09-29); a reconnect.</summary>
     EmbeddedGpuLayers,
 
     /// <summary>A toggle: whether the embedded server loads the vision projector (<see cref="Settings.AppSettingsData.EmbeddedVision"/>, 2026-09-29); a reconnect.</summary>
@@ -4042,6 +4042,7 @@ internal sealed partial class SettingsMenu
             "off" => Shell.ShellText.IsolationOffGlyph,
             _ => null,
         },
+        SettingsField.ShellIsolationNetwork => Shell.IsolationNetworks.Glyph(value),   // 2026-12-04: the row wears its picker's glyph
         SettingsField.ShellPolice => value switch
         {
             Shell.ShellText.PoliceOff => ChatScreen.NinjaToolGlyph,
@@ -4271,8 +4272,13 @@ internal sealed partial class SettingsMenu
     /// <summary>The notice when the folder is in the list already. Pinned.</summary>
     public static string ReadFolderDuplicateNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " is already in the list";
 
-    /// <summary>One row of the isolation network picker: the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>). Pinned.</summary>
-    public static string IsolationNetworkLabel(string name) => Markup.Escape(name.PadRight(9) + Shell.IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS()));
+    /// <summary>
+    /// One row of the isolation network picker: its glyph (2026-12-04, <see cref="Shell.IsolationNetworks.Glyph"/>) padded to both's four cells and a
+    /// space, the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>). Pinned.
+    /// </summary>
+    public static string IsolationNetworkLabel(string name) =>
+        Markup.Escape(TextCells.Cell(Shell.IsolationNetworks.Glyph(name) ?? "", Shell.IsolationNetworks.GlyphCells) + " " + name.PadRight(9)
+            + Shell.IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS()));
 
     /// <summary>The notice when the list already is the defaults (case ignored): nothing asked, nothing saved. Pinned.</summary>
     public static string ForbiddenAlreadyDefaultsNotice => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": already the defaults";

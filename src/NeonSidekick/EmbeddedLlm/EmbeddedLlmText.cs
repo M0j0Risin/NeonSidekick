@@ -159,7 +159,7 @@ public static class EmbeddedLlmText
         FitNone.Cpu => "No fit marks: the CPU backend runs every model, slower.",
         FitNone.VramOnlyOnCpu => "No fit marks: " + VramOnlyOnCpu + ".",
         FitNone.NoRead => "No fit marks: no GPU memory was read.",
-        _ => "No fit marks: Embedded GPU layers is a count; auto or all marks each model.",
+        _ => "No fit marks: Embedded GPU layers is a count; auto, or VRAM only on, marks each model.",
     };
 
     /// <summary>
@@ -291,9 +291,7 @@ public static class EmbeddedLlmText
     public static string? GpuLayersNote(string setting, bool vramOnly, LayerSplit? running)
     {
         string? count = running is { Total: > 0 } split ? LayersOf(split.OnGpu, split.Total) : null;
-        bool overridden = vramOnly
-            && !string.Equals(setting, EmbeddedGpuLayers.Auto, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(setting, EmbeddedGpuLayers.All, StringComparison.OrdinalIgnoreCase);
+        bool overridden = vramOnly && !string.Equals(setting, EmbeddedGpuLayers.Auto, StringComparison.OrdinalIgnoreCase);
         return overridden ? (count is null ? VramOnlyEnabledNote : count + " " + VramOnlyEnabledNote) : count;
     }
 

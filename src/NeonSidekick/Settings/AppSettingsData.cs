@@ -3681,7 +3681,8 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// How many of the model's layers the embedded server puts on the GPU (2026-09-29): <c>auto</c> (the default: llama.cpp
-    /// fits what the free VRAM holds), <c>all</c>, or a count from 0 (CPU only) to 999. No variable.
+    /// fits what the free VRAM holds) or a count from 0 (CPU only) to 999. <c>all</c> went on 2026-12-04 (the user's call): <see cref="EmbeddedVramOnly"/>
+    /// is the one way to put every layer on the GPU, and a saved <c>all</c> loads as <c>auto</c> with it on (<see cref="RetiredWords"/>). No variable.
     /// </summary>
     public string EmbeddedGpuLayers { get; set; } = EmbeddedLlm.EmbeddedGpuLayers.Auto;
 

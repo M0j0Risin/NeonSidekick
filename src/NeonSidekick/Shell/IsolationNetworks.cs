@@ -68,6 +68,25 @@ public static class IsolationNetworks
         return IsolationNetwork.None;
     }
 
+    /// <summary>
+    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌍🏡 both, the two reaches side by side.
+    /// The picker, its settings row, the doctor's Isolation row and the Shell isolation page wear it. Null for any other word. Pinned.
+    /// </summary>
+    public static string? Glyph(string? name) => name?.Trim().ToLowerInvariant() switch
+    {
+        "none" => "🧱",
+        "internet" => "🌍",
+        "lan" => "🏡",
+        "both" => "🌍🏡",
+        _ => null,
+    };
+
+    /// <summary>The widest <see cref="Glyph"/>, in cells: both's two pictures. The picker pads every glyph to it.</summary>
+    public const int GlyphCells = 4;
+
+    /// <summary><paramref name="mode"/>'s glyph and word, <c>🌍🏡 both</c>: how the doctor and the Shell isolation page name it.</summary>
+    public static string Shown(IsolationNetwork mode) => Glyph(Name(mode)) + " " + Name(mode);
+
     /// <summary>The picker's line for <paramref name="name"/> on Windows or a Mac (a Mac can't split the internet from the local network).</summary>
     public static string Describe(string name, bool windows) => (name, windows) switch
     {

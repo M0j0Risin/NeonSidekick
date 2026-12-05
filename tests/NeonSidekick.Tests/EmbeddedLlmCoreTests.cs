@@ -914,7 +914,7 @@ public class EmbeddedLlmCoreTests
 
     [Theory]
     [InlineData("auto", "auto")]
-    [InlineData(" ALL ", "all")]
+    [InlineData(" ALL ", null)]   // a setting value until 2026-12-04, Embedded VRAM only's since
     [InlineData("0", "0")]
     [InlineData("040", "40")]
     [InlineData("999", "999")]

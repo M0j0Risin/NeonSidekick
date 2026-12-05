@@ -412,7 +412,7 @@ public class EmbeddedModelsTests : IDisposable
         InstallByHand();
         var host = new FakeLlamaServerHost();
         await using var service = new EmbeddedLlmService(_files, host, Cuda);
-        var settings = new AppSettingsData { EmbeddedContextSize = 8192, EmbeddedGpuLayers = "all" };
+        var settings = new AppSettingsData { EmbeddedContextSize = 8192, EmbeddedGpuLayers = "40", EmbeddedVramOnly = false };   // a count, which VRAM only would override
 
         var info = await service.StartAsync(_model, settings, null, CancellationToken.None);
 
@@ -423,7 +423,7 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Equal(Files.ImageCodecs.Available ? _files.MmprojPath(_model) : null, launch.MmprojPath);   // no projector where pictures cannot be read (2026-10-07)
         Assert.Equal("tiny-model", launch.Alias);
         Assert.Equal(8192, launch.ContextSize);
-        Assert.Equal("all", launch.GpuLayers);
+        Assert.Equal("40", launch.GpuLayers);
         Assert.True(launch.MayFallBack);
         Assert.True(_files.RuntimeInstalled(LlamaBackend.Cuda));
 

@@ -521,10 +521,15 @@ public sealed class ShellCommandsTests : IDisposable
 
         // One row (2026-12-04, the user's ask): the network joins it.
         Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
-        Assert.EndsWith(ShellText.Separator + ShellText.NetworkPrefix + "both", on[0].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(ShellText.Separator + "🌍 🏡", on[0].Plain, StringComparison.Ordinal);
         Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
-        Assert.Equal("🫧 on · network: none", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+
+        // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's two spaced.
+        Assert.Equal("🫧 on · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+        Assert.Equal("🫧 on · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
+        Assert.Equal("🫧 on · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
+        Assert.Equal("🫧 on · 🌍 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
 
         // The Police row right under it (2026-12-04, the user's pick: one row, glyphs), only when the facts carry it.
         var policed = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,

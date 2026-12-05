@@ -61,7 +61,7 @@ public sealed class ShellIsolationView
             .Select(line => line.Plain.StartsWith(ShellText.ReportMargin, StringComparison.Ordinal) ? line.Plain[ShellText.ReportMargin.Length..] : line.Plain)
             .Where(line => !line.EndsWith(ShellText.PurgeLineText, StringComparison.Ordinal))
             .ToList();
-        lines.Add(TextCellsPad(ShellText.NetworkLabel) + IsolationNetworks.Name(_network));
+        lines.Add(TextCellsPad(ShellText.NetworkLabel) + IsolationNetworks.Shown(_network));   // its glyph first (2026-12-04)
         return lines;
     }
 

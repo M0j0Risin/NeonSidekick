@@ -494,6 +494,10 @@ public partial class SettingsMenuTests
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (GPU's fourth since 2026-12-04: the backend, VRAM only and the budget above it; CPU layers hidden under VRAM only)
         Backspace(10);
         _console.Input.PushText("ALL");
+        Push(Keys.Enter);                       // refused: all went on 2026-12-04, VRAM only's since
+        Push(Keys.Enter);
+        Backspace(10);
+        _console.Input.PushText("40");
         Push(Keys.Enter);
         Push(Keys.Up, Keys.Enter);              // Embedded VRAM budget (%) (later on 2026-09-29; above the GPU layers since 2026-12-04)
         Backspace(10);
@@ -512,7 +516,8 @@ public partial class SettingsMenuTests
         Assert.Equal("20", SettingsMenu.EditableValue(SettingsField.EmbeddedIdleUnloadMinutes, _settings.Current));
         Assert.Contains("Embedded idle unload (min) " + SettingsMenu.EmbeddedIdleUnloadMinutesRangeError + "; keeping 0.", Output);
         Assert.Equal("must be 0 (off) or 1 to 1440 minutes", SettingsMenu.EmbeddedIdleUnloadMinutesRangeError);
-        Assert.Equal("all", _settings.Current.EmbeddedGpuLayers);
+        Assert.Equal("40", _settings.Current.EmbeddedGpuLayers);
+        Assert.Contains("Embedded GPU layers " + EmbeddedGpuLayers.Error + "; keeping auto.", Output);
         Assert.Equal(93, _settings.Current.EmbeddedVramBudget);
         Assert.Contains("Embedded context length " + EmbeddedContextSize.Error + "; keeping 0.", Output);   // fit, the default since later on 2026-09-29
         Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping 91.", Output);   // the default since 2026-11-12 (92 from 2026-11-06, 91 from 2026-09-30)
@@ -568,7 +573,6 @@ public partial class SettingsMenuTests
         Assert.Equal("65 of 65", EmbeddedLlmText.GpuLayersNote("auto", vramOnly: true, new LayerSplit(65, 65)));
         Assert.Equal("(VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, null));   // before a load
         Assert.Equal("65 of 65 (VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, new LayerSplit(65, 65)));
-        Assert.Equal("65 of 65", EmbeddedLlmText.GpuLayersNote("all", vramOnly: true, new LayerSplit(65, 65)));
         Assert.Equal("12 of 65", EmbeddedLlmText.CpuLayersValue(split));
         Assert.Equal("", EmbeddedLlmText.CpuLayersValue(null));
         Assert.Equal("(VRAM only enabled)", EmbeddedLlmText.VramOnlyEnabledNote);

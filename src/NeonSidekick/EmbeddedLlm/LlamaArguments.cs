@@ -270,21 +270,27 @@ public static class LlamaArguments
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 }
 
-/// <summary>The <c>Embedded GPU layers</c> setting's values (2026-09-29): <c>auto</c> (llama.cpp fits what VRAM holds), <c>all</c>, or a count.</summary>
+/// <summary>
+/// The <c>Embedded GPU layers</c> setting's values (2026-09-29): <c>auto</c> (llama.cpp fits what VRAM holds) or a count. <c>all</c> was one
+/// until 2026-12-04 (the user's call): it was <c>Embedded VRAM only</c> without the spill check, so VRAM only is now the one way to put every
+/// layer on the GPU, and a saved <c>all</c> loads as <c>auto</c> with VRAM only on (<see cref="Settings.RetiredWords"/>).
+/// </summary>
 public static class EmbeddedGpuLayers
 {
     public const string Auto = "auto";
+
+    /// <summary>llama.cpp's <c>-ngl</c>/<c>-ngld</c> word for every layer, which VRAM only passes; no longer a setting value.</summary>
     public const string All = "all";
     public const int Max = 999;
 
     /// <summary>The settings-menu wording for a bad value. Pinned.</summary>
-    public const string Error = "must be auto, all or a whole number from 0 to 999";
+    public const string Error = "must be auto or a whole number from 0 to 999";
 
-    /// <summary>The canonical spelling of a valid <paramref name="setting"/> (<c>auto</c>, <c>all</c>, a plain number), or null when it is not one.</summary>
+    /// <summary>The canonical spelling of a valid <paramref name="setting"/> (<c>auto</c>, a plain number), or null when it is not one.</summary>
     public static string? Normalize(string? setting)
     {
         string value = (setting ?? "").Trim().ToLowerInvariant();
-        if (value is Auto or All)
+        if (value is Auto)
         {
             return value;
         }

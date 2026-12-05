@@ -134,7 +134,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",
         SettingsField.EmbeddedVramOnly => "Keeps the whole model on the GPU: every layer goes there, and the server stops, saying what to lower, if it does not all fit.",
         SettingsField.EmbeddedVramBudget => "How full the GPU may be after the embedded load (other programs count): off, or 50–99 %. To fit, the context shrinks first, then layers move to the CPU, which is much slower.",
-        SettingsField.EmbeddedGpuLayers => "The model's layers on the GPU: auto (as many as free VRAM holds), all, or a number (0 runs on the CPU). Unused while VRAM only is on: every layer goes on the GPU.",
+        SettingsField.EmbeddedGpuLayers => "The model's layers on the GPU: auto (as many as free VRAM holds) or a number (0 runs on the CPU). Unused while VRAM only is on: every layer goes on the GPU.",
         SettingsField.EmbeddedCpuLayers => "The running model's layers llama.cpp left in system memory, read at its load; set by GPU layers and the VRAM budget. Shown only.",
         SettingsField.EmbeddedVision => "Loads the model's vision projector so it can read images, at the cost of more memory (about 1 GB for most models). Off, images are refused.",
         SettingsField.EmbeddedDrafter => "Speeds up replies: the model drafts tokens ahead and checks them, so the text is the same, only faster. Turn it off if a model misbehaves with it.",
@@ -254,7 +254,7 @@ public static partial class HelpSettings
         SettingsField.ShellPoliceJurisdiction => "What the shell police checks: outside and trusted paths always; the project file, forbidden strings, databases and admin each on or off.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Shell isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
-        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: none, internet, lan or both. Loopback and Docker stay closed; lan and both also accept local connections.",
+        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan or 🌍🏡 both. Loopback and Docker stay closed; Windows Firewall blocks incoming connections.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",

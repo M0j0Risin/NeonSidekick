@@ -124,6 +124,27 @@ public class RetiredWordsTests : IDisposable
         Assert.Equal("image", data.WelcomeSplashMode);
     }
 
+    [Theory]
+    [InlineData("all", false)]
+    [InlineData(" ALL ", true)]
+    public void GpuLayersAll_LoadsAsAuto_WithVramOnlyOn(string word, bool vramOnly)
+    {
+        // 2026-12-04 (the user's call): GPU layers' all was VRAM only without its spill check; a profile saved with it asks for VRAM only.
+        var data = new AppSettingsData { EmbeddedGpuLayers = word, EmbeddedVramOnly = vramOnly };
+        RetiredWords.Upgrade(data);
+        Assert.Equal("auto", data.EmbeddedGpuLayers);
+        Assert.True(data.EmbeddedVramOnly);
+    }
+
+    [Fact]
+    public void ACountOfGpuLayers_KeepsVramOnlyAsSaved()
+    {
+        var data = new AppSettingsData { EmbeddedGpuLayers = "40", EmbeddedVramOnly = false };
+        RetiredWords.Upgrade(data);
+        Assert.Equal("40", data.EmbeddedGpuLayers);
+        Assert.False(data.EmbeddedVramOnly);
+    }
+
     [Fact]
     public void AnUnknownWord_IsLeftAsItIs()
     {
