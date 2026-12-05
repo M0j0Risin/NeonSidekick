@@ -39,7 +39,7 @@ public static partial class HelpSettings
         SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [Pasted text #n] placeholder (0–200; 0 = the placeholder alone).",
         SettingsField.TranscriptMarkdown => "Renders replies as Markdown, with syntax-highlighted code blocks. Off shows replies as plain text.",
         SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Transcript markdown.",
-        SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view shows its picture either way.",
+        SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view and the 📹 camera chip show theirs either way.",
         SettingsField.ReplyFooter => "Adds a dim line under each reply with its time, tokens, speed, tool calls and model.",
         SettingsField.WebFooter => "Adds a dim 📚 line under a reply listing the pages and files it read and its searches.",
         SettingsField.CheckForUpdatesAtStart => "Checks GitHub for a new version at each launch and shows a notice when one is out. It sends no user data. Off, /update still works by hand.",

@@ -56,13 +56,13 @@ public sealed class WriteFileTool : FileTool, IRefusesPrunedStubs, IAcceptsArgum
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionText;
+    public override string Description => DescriptionBase + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
 
     /// <summary>The description; its <c>.trash</c> sentence went with File safe edits (2026-10-01, the user's call). Pinned.</summary>
-    public const string DescriptionText =
+    public const string DescriptionBase =
         "Writes a text file under the working directory (the user's cwd / current directory), creating any missing folders. " +
         "mode create (the default) leaves a file that already exists alone — unless you read it whole, wrote it or patched it in this conversation and it is unchanged since, which it replaces; mode overwrite replaces any; mode append adds the content at its end on a new line, creating the file if missing — for journals, logs and lists. " +
-        "The result reports the file's size, line count and word count, so nothing else is needed to check them. To change part of a file use patch_file." + FileText.GuardedPathsSentence;
+        "The result reports the file's size, line count and word count, so nothing else is needed to check them. To change part of a file use patch_file.";
 
     public override JsonElement JsonSchema => Schema;
 

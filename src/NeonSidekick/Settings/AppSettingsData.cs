@@ -3097,7 +3097,7 @@ public sealed class AppSettingsData
     /// outranks it for a launch, and <c>--no-police</c> outranks both (2026-09-26). <c>ShellPoliceOutsidePaths</c> ("Shell police
     /// outside paths") until 2026-10-05, renamed at the user's call as the switch over every police rule (the forbidden strings, the
     /// SQLite rule); no migration, so a profile that had saved it off reads on again until it is switched off. Since 2026-12-04 (the user's
-    /// ask) what it checks is its jurisdiction: paths and trusted files always while it is on, the project file
+    /// ask) what it checks is its jurisdiction: the outside and trusted paths always while it is on, the project file
     /// (<see cref="ShellPoliceProjectFile"/>), the forbidden strings (<see cref="ShellPoliceStrings"/>), the databases
     /// (<see cref="ShellPoliceDatabases"/>) and the admin families (<see cref="ShellPoliceAdmin"/>) each switchable; off, it stops every one.
     /// </summary>

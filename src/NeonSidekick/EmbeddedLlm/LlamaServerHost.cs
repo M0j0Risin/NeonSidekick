@@ -790,12 +790,18 @@ public sealed class LlamaServerHost : ILlamaServerHost
             return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.KvNeedsFlashAttention(EmbeddedKvCache.Word(kv))));
         }
 
-        bool portInUse = tail.Contains("bind", StringComparison.OrdinalIgnoreCase);
+        // The bind failure's own line (b12262: "couldn't bind HTTP server socket, …") says neither error nor fail, so ErrorTail drops it
+        // and keeps only "exiting due to HTTP server error" (2026-12-05, a review finding): it is looked for in every kept line.
+        bool portInUse = tail.Contains("bind", StringComparison.OrdinalIgnoreCase)
+            || (raw ?? tail).Contains(BindRefusal, StringComparison.OrdinalIgnoreCase);
         return new EmbeddedLlmException(EmbeddedLlmText.StartFailed(EmbeddedLlmText.ExitedEarly(code, tail)), portInUse);
     }
 
     /// <summary>The words of llama.cpp's refusal of a quantized V cache without flash attention (b12262). Pinned.</summary>
     public const string FlashAttentionRefusal = "requires flash_attn";
+
+    /// <summary>The words of llama.cpp's failure to bind its port (b12262, <c>server-http.cpp</c>): a port taken since it was picked. Pinned.</summary>
+    public const string BindRefusal = "couldn't bind";
 
     /// <summary>A loopback port the OS has free right now; the server binds it a moment later (a race <see cref="PortRetries"/> covers).</summary>
     private static int FreeLoopbackPort()

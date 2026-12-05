@@ -12,9 +12,10 @@ namespace NeonSidekick.Shell;
 public sealed record ShellPoliceRefusal(string ModelText, string? Shown);
 
 /// <summary>
-/// What the shell police checks (2026-12-04, the user's ask): <see cref="Paths"/> and <see cref="TrustedFiles"/> always while it is on, the other
-/// three each switchable (<see cref="AppSettingsData.ShellPoliceStrings"/>, <see cref="AppSettingsData.ShellPoliceDatabases"/>,
-/// <see cref="AppSettingsData.ShellPoliceAdmin"/>). The detective's program watch is how it enforces, not an area it covers.
+/// What the shell police checks (2026-12-04, the user's ask): <see cref="OutsideAndTrustedPaths"/> always while it is on, the other four each
+/// switchable (<see cref="AppSettingsData.ShellPoliceProjectFile"/>, <see cref="AppSettingsData.ShellPoliceStrings"/>,
+/// <see cref="AppSettingsData.ShellPoliceDatabases"/>, <see cref="AppSettingsData.ShellPoliceAdmin"/>). The detective's program watch is how it
+/// enforces, not an area it covers.
 /// </summary>
 public enum PoliceJurisdiction
 {
@@ -43,7 +44,7 @@ public static partial class ShellPoliceChecks
 {
     /// <summary>
     /// Whether the police enforces <paramref name="jurisdiction"/> under <paramref name="effective"/> (2026-12-04, the user's ask): never with the
-    /// police off; paths and trusted files always while it is on; the others while their switch is on. Every check site asks it. Pure.
+    /// police off; the outside and trusted paths always while it is on; the others while their switch is on. Every check site asks it. Pure.
     /// </summary>
     public static bool Covers(AppSettingsData effective, PoliceJurisdiction jurisdiction)
     {
@@ -58,7 +59,7 @@ public static partial class ShellPoliceChecks
         };
     }
 
-    /// <summary>Whether <paramref name="jurisdiction"/> is always checked while the police is on (paths, trusted files): the checklist's locked rows.</summary>
+    /// <summary>Whether <paramref name="jurisdiction"/> is always checked while the police is on (the outside and trusted paths): the checklist's locked row.</summary>
     public static bool Always(PoliceJurisdiction jurisdiction) => jurisdiction is PoliceJurisdiction.OutsideAndTrustedPaths;
 
     /// <summary>The switchable jurisdictions, in the checklist's order.</summary>
@@ -248,7 +249,7 @@ public static partial class ShellPoliceChecks
         }
 
         DiagnosticLog.Info(ShellKinds.Category, ShellText.TrustedLogLine(request, named, file));
-        return new ShellPoliceRefusal(ShellText.TrustedPolicedFor(named, finding), ShellText.TrustedShown(named, file, finding));
+        return new ShellPoliceRefusal(ShellText.TrustedPolicedFor(named, finding, projectFileFree: !projectFile), ShellText.TrustedShown(named, file, finding));
     }
 
     /// <summary>

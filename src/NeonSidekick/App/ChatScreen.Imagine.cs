@@ -199,7 +199,10 @@ internal sealed partial class ChatScreen
     private ThumbnailBox WindowBox() =>
         ThumbnailSize.Fit(_pane.Profile.Width, _pane.Profile.Height, _pane.Enabled ? ScreenPane.PaneRows + _pane.InputRows + _pane.ReservedBarRows + _pane.StripRows : 0);   // the Hints bar counted while it may come (2026-10-14)
 
-    /// <summary>One picture as large as the window allows (the <c>/view</c> box), several as a thumbnail strip.</summary>
+    /// <summary>
+    /// One picture as large as the window allows (the <c>/view</c> box), several as a thumbnail strip. The 📹 camera chip's still comes here
+    /// under <i>Transcript thumbnails</i> off too, by design: always one picture, so the window box, as <c>/view</c>'s.
+    /// </summary>
     private void ShowPictures(IReadOnlyList<ImageAttachment> images)
     {
         if (images.Count == 1)
@@ -218,7 +221,8 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Several as a strip at the thumbnail size; under off (only a camera's ask reaches here then) the default box.
+        // Several as a strip at the thumbnail size. /imagine skips this under off and the camera chip's still is always one (the window box
+        // above), so the Small is only for a Resolve that comes back null all the same (2026-12-05, review #40).
         var (tiles, ids, web) = ReadThumbnails(images, ThumbnailSize.Resolve(_effective(), WindowBox()) ?? ThumbnailSize.Small, sandbox: true);
         _transcript.Images(tiles, ids, web);
     }

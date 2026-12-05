@@ -54,7 +54,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
 | Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
 | Transcript thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | on |
-| Transcript thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw. | `small` |
+| Transcript thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
@@ -65,7 +65,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
 | Session save thinking | Saves each reply's thinking, so a resumed session can send it back under *LLM preserve thinking*. | off |
-| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. | 30 |
+| Session retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 30 |
 | Session naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Session show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |

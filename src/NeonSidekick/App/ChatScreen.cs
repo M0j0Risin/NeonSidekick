@@ -14452,6 +14452,7 @@ internal sealed partial class ChatScreen
         using var stop = new CancellationTokenSource();
         using var killScope = BeginKillScope(compactCts);
         _queuedClicks.Reset();
+        bool renewed = RenewPaneClose(cancellationToken);
         var watcher = _keys.WatchAsync(compactCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
         ConversationCompactor.Result? result = null;
         string? failure = null;
@@ -14476,6 +14477,7 @@ internal sealed partial class ChatScreen
         {
             stop.Cancel();
             await watcher.ConfigureAwait(false);
+            await EndAsideWatchAsync(renewed).ConfigureAwait(false);
         }
 
         if (serverLimit is not null)
@@ -15603,6 +15605,7 @@ internal sealed partial class ChatScreen
             _queuedClicks.Reset();
         }
 
+        bool renewed = pointer && RenewPaneClose(cancellationToken);   // the no-pointer form has no live row, so no picker
         var watcher = pointer
             ? _keys.WatchAsync(workCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, cancel: cancel, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor)
             : _keys.WatchAsync(workCts, stop.Token, null, null, cancel: cancel);
@@ -15617,6 +15620,7 @@ internal sealed partial class ChatScreen
         {
             stop.Cancel();
             await watcher.ConfigureAwait(false);
+            await EndAsideWatchAsync(renewed).ConfigureAwait(false);
         }
 
         DrainDiagnostics();
@@ -19988,6 +19992,7 @@ internal sealed partial class ChatScreen
 
         var key = _voice.PushToTalk;
         _queuedClicks.Reset();
+        bool renewed = RenewPaneClose(cancellationToken);
         var watcher = _keys.WatchAsync(discard, stop.Token, k => k.Key == key || k.Key == ConsoleKey.Enter, finish, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
 
         ListenResult? result = null;
@@ -20005,6 +20010,7 @@ internal sealed partial class ChatScreen
         {
             stop.Cancel();
             await watcher.ConfigureAwait(false);
+            await EndAsideWatchAsync(renewed).ConfigureAwait(false);
             DrainDiagnostics();
         }
 
@@ -20130,9 +20136,7 @@ internal sealed partial class ChatScreen
         // A first ESC's rewind arm the same (2026-09-30).
         DisarmExit();
         DisarmRewind();
-        _paneClose?.Dispose();
-        _paneClose = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var paneToken = _paneClose.Token;
+        var paneToken = NewPaneClose(cancellationToken);
 
         var effective = _effective();
         // The server is the reply's (2026-09-24): a running reflection pauses and runs again after it.

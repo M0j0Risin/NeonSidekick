@@ -39,13 +39,13 @@ public sealed class MoveTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionText;
+    public override string Description => DescriptionBase + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
 
     /// <summary>The description; what a <c>.trash</c> kept went with File safe edits (2026-10-01, the user's call). Pinned.</summary>
-    public const string DescriptionText =
+    public const string DescriptionBase =
         "Renames or moves a file or a folder under the working directory (the user's cwd / current directory): to is the new path " +
         "(a new name in the same place is a rename; a folder moves with everything in it). Refuses to replace something already at the new path unless overwrite is true; " +
-        "a file is replaced in place and a folder in the way is refused." + FileText.GuardedPathsSentence;
+        "a file is replaced in place and a folder in the way is refused.";
 
     public override JsonElement JsonSchema => Schema;
 

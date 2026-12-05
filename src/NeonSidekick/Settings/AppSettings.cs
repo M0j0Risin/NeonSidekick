@@ -917,59 +917,70 @@ public sealed class AppSettings : IDisposable
     /// </summary>
     private static AppSettingsData Load(string filePath)
     {
+        // A missing file is a new profile: the plain defaults, a 30-day Session retention with them.
+        if (!File.Exists(filePath))
+        {
+            return new AppSettingsData();
+        }
+
         try
         {
-            if (File.Exists(filePath))
+            var json = File.ReadAllText(filePath);
+            var loaded = JsonSerializer.Deserialize(json, ReadInfo);
+            if (loaded is not null)
             {
-                var json = File.ReadAllText(filePath);
-                var loaded = JsonSerializer.Deserialize(json, ReadInfo);
-                if (loaded is not null)
+                // A setting word retired on 2026-10-13 (the settings verbiage pass) reads as its successor; the file follows at the next save.
+                RetiredWords.Upgrade(loaded);
+                KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
+
+                // The interrupt needs the wake word (2026-09-13); a profile saved before that
+                // rule loads with it off, and the file follows at the next save.
+                if (loaded.SttInterrupt && !loaded.SttWake)
                 {
-                    // A setting word retired on 2026-10-13 (the settings verbiage pass) reads as its successor; the file follows at the next save.
-                    RetiredWords.Upgrade(loaded);
-                    KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
-
-                    // The interrupt needs the wake word (2026-09-13); a profile saved before that
-                    // rule loads with it off, and the file follows at the next save.
-                    if (loaded.SttInterrupt && !loaded.SttWake)
-                    {
-                        loaded.SttInterrupt = false;
-                        DiagnosticLog.Info(Category, "Interrupt switched off: it needs the wake word on.");
-                    }
-
-                    // A plain key in the file — a hand edit, a file from before, the LLM API key before 2026-09-28 — is
-                    // encrypted as it loads and the file written back at once (the user's call: all three keys, no
-                    // retyping). A failed write keeps the encrypted values in memory for the next save to write.
-                    if (SettingsSecrets.ProtectAtRest(loaded))
-                    {
-                        try
-                        {
-                            Profiles.WriteProfileFile(filePath, loaded);
-                            DiagnosticLog.Info(Category, "Encrypted the profile's plain API keys (DPAPI).");
-                        }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                        {
-                            DiagnosticLog.Warn(Category, $"Could not write the encrypted API keys back ({ex.Message}); the next save will.");
-                        }
-                    }
-
-                    return loaded;
+                    loaded.SttInterrupt = false;
+                    DiagnosticLog.Info(Category, "Interrupt switched off: it needs the wake word on.");
                 }
 
-                DiagnosticLog.Warn(Category, "Settings file parsed to null. Using defaults.");
+                // A plain key in the file — a hand edit, a file from before, the LLM API key before 2026-09-28 — is
+                // encrypted as it loads and the file written back at once (the user's call: all three keys, no
+                // retyping). A failed write keeps the encrypted values in memory for the next save to write.
+                if (SettingsSecrets.ProtectAtRest(loaded))
+                {
+                    try
+                    {
+                        Profiles.WriteProfileFile(filePath, loaded);
+                        DiagnosticLog.Info(Category, "Encrypted the profile's plain API keys (DPAPI).");
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        DiagnosticLog.Warn(Category, $"Could not write the encrypted API keys back ({ex.Message}); the next save will.");
+                    }
+                }
+
+                return loaded;
             }
+
+            DiagnosticLog.Warn(Category, "Settings file parsed to null. Using defaults; every session is kept.");
         }
         catch (JsonException ex)
         {
-            DiagnosticLog.Error(Category, $"Settings file is corrupt ({ex.Message}). Using defaults.", ex);
+            DiagnosticLog.Error(Category, $"Settings file is corrupt ({ex.Message}). Using defaults; every session is kept.", ex);
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Error(Category, $"Could not read settings ({ex.Message}). Using defaults.", ex);
+            DiagnosticLog.Error(Category, $"Could not read settings ({ex.Message}). Using defaults; every session is kept.", ex);
         }
 
-        return new AppSettingsData();
+        return FallbackDefaults();
     }
+
+    /// <summary>
+    /// The defaults a profile.json that can't be read falls back to (2026-12-05, a review finding): Session retention 0,
+    /// every session kept. The compiled default is 30 days and the start purges at every profile bind; a broken or locked
+    /// file must never cost sessions, and the fallback's first save writes this whole snapshot, so the 0 has to be here,
+    /// not a skip flag. A missing file is a new profile and keeps the plain defaults.
+    /// </summary>
+    internal static AppSettingsData FallbackDefaults() => new() { SessionRetentionDays = 0 };
 
     /// <summary>
     /// How a profile file is read: <see cref="SettingsJsonContext"/>'s metadata with a JSON <c>null</c> skipped for every property

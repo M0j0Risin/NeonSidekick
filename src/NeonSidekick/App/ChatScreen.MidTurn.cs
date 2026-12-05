@@ -1172,9 +1172,7 @@ internal sealed partial class ChatScreen
     {
         _turnRunning = true;
         BeginReplyRun();
-        _paneClose?.Dispose();
-        _paneClose = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var paneToken = _paneClose.Token;
+        var paneToken = NewPaneClose(cancellationToken);
         _queuedClicks.Reset();
         return _keys.WatchAsync(cts, stop, null, null,
             onLine: _pane.Enabled ? line => OnMidTurnLineAsync(line, cts, paneToken) : null,
@@ -1282,6 +1280,51 @@ internal sealed partial class ChatScreen
 
         _handoverChanges |= changes;
         _handoverEmbedded = embedded ?? _handoverEmbedded;
+    }
+
+    /// <summary>A fresh pane-close source linked to <paramref name="cancellationToken"/>, the last one disposed: its token, for the panes the watch opens.</summary>
+    private CancellationToken NewPaneClose(CancellationToken cancellationToken)
+    {
+        _paneClose?.Dispose();
+        _paneClose = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        return _paneClose.Token;
+    }
+
+    /// <summary>
+    /// A watch with the live row that is no reply's (<c>/claude</c>, <c>/compact</c>, <see cref="WaitUnderWatchAsync"/>'s pointer form, the listen;
+    /// 2026-12-05, a review finding): its ☺/Ctrl+J picker reads the pane-close token, which only a turn renewed, so after an Esc'd turn it closed
+    /// at once and before any turn it never closed. A fresh one unless a watch outside owns it (<c>_turnRunning</c>); true when it renewed,
+    /// for <see cref="EndAsideWatchAsync"/>.
+    /// </summary>
+    private bool RenewPaneClose(CancellationToken cancellationToken)
+    {
+        if (_turnRunning)
+        {
+            return false;
+        }
+
+        NewPaneClose(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// The end of a <see cref="RenewPaneClose"/> watch, after its watcher: a picker still open closes, and its pick lands before the next reader
+    /// (<see cref="EndWatchAsync"/>'s close, without the acts: these watches' lines only pend). Nothing when <paramref name="renewed"/> is false,
+    /// whose pane close and pending line are the outer watch's.
+    /// </summary>
+    private async Task EndAsideWatchAsync(bool renewed)
+    {
+        if (!renewed)
+        {
+            return;
+        }
+
+        if (_paneClose is { } close)
+        {
+            VoiceSession.SafeCancel(close);
+        }
+
+        await _keys.PendingLine.ConfigureAwait(false);
     }
 
     /// <summary>

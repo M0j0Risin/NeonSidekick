@@ -41,14 +41,14 @@ public sealed class CopyTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionText;
+    public override string Description => DescriptionBase + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
 
     /// <summary>The description; what a <c>.trash</c> kept went with File safe edits (2026-10-01, the user's call). Pinned.</summary>
-    public const string DescriptionText =
+    public const string DescriptionBase =
         "Copies a file or a folder (with everything in it) under the working directory (the user's cwd / current directory) to a new path. " +
         "Refuses to replace something already at the new path unless overwrite is true; " +
         "a file is replaced in place and a folder in the way is refused (a folder copied over a folder merges into it). " +
-        "A saved picture (a file in the user's images folder) is copied into the working directory by its full path." + FileText.GuardedPathsSentence;
+        "A saved picture (a file in the user's images folder) is copied into the working directory by its full path.";
 
     public override JsonElement JsonSchema => Schema;
 

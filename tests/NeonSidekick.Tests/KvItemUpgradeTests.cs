@@ -107,8 +107,8 @@ public sealed class KvItemUpgradeTests : IDisposable
     }
 
     /// <summary>
-    /// A profile saved by this build is never re-upgraded: its order holds the KV cache already and its file no key, so a right side the user
-    /// moved the item out of stays as the user left it.
+    /// A profile saved by this build is never re-upgraded: its order holds the KV cache already and its file no key (but the marker every
+    /// save since writes), so a right side the user moved the item out of stays as the user left it.
     /// </summary>
     [Fact]
     public void AnOrderHoldingIt_IsTheUsers_ItsRightSideLeftAlone()
@@ -120,11 +120,34 @@ public sealed class KvItemUpgradeTests : IDisposable
             StatusBarItems = ["status", "model"],
         };
 
-        KvItemUpgrade.Apply(data, "{ \"SchemaVersion\": 2 }");
+        KvItemUpgrade.Apply(data, "{ \"SchemaVersion\": 2, \"TranscriptThumbnails\": \"small\" }");
 
         Assert.Equal(["kv", "settings", "path", "model"], data.ToolbarOrder);
         Assert.Equal(["path", "model"], data.ToolbarRight);
         Assert.Equal(["status", "model"], data.StatusBarItems);
+    }
+
+    /// <summary>
+    /// A status bar saved before the item with no order (null until the user moves an item) but a right list of its own: no retired key, no
+    /// marker, so it is from before the item and the KV cache joins the right side before the model (2026-12-05, a review finding); the same
+    /// file saved by this build (the marker there) is left as the user has it.
+    /// </summary>
+    [Fact]
+    public void NoKeyNoMarker_ARightListWithoutAnOrder_GainsIt_TheMarkerLeavesItAlone()
+    {
+        Assert.Equal("TranscriptThumbnails", KvItemUpgrade.MarkerKey);
+        Assert.True(KvItemUpgrade.HasKey("{ \"TranscriptThumbnails\": \"off\" }", KvItemUpgrade.MarkerKey));
+        Assert.False(KvItemUpgrade.HasKey("{ \"SchemaVersion\": 2 }", KvItemUpgrade.MarkerKey));
+        Assert.False(KvItemUpgrade.HasKey("not json", KvItemUpgrade.MarkerKey));
+
+        var old = new AppSettingsData { StatusBarRight = ["usage", "model", "cwd"] };
+        KvItemUpgrade.Apply(old, "{ \"SchemaVersion\": 2 }");
+        Assert.Equal(["usage", "kv", "model", "cwd"], old.StatusBarRight);
+        Assert.Null(old.StatusBarOrder);
+
+        var mine = new AppSettingsData { StatusBarRight = ["usage", "model", "cwd"] };
+        KvItemUpgrade.Apply(mine, "{ \"SchemaVersion\": 2, \"TranscriptThumbnails\": \"small\" }");
+        Assert.Equal(["usage", "model", "cwd"], mine.StatusBarRight);
     }
 
     /// <summary>The key present: a right side gains it even with the order null (the default order holds it already).</summary>

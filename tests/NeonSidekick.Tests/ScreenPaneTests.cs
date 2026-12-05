@@ -416,6 +416,7 @@ public partial class ScreenPaneTests : IDisposable
             ("hint timers", ScreenPane.HintTimersKey),   // retired on 2026-11-29 (the timers went to the lower rule), still taken
             ("toolbar path", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Path, "", 0))),
             ("toolbar row", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Row, "", 0))),
+            ("toolbar kv", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 0))),   // 2026-12-05, review #25
         };
         for (int column = 0; column <= 500; column++)
         {
@@ -7030,6 +7031,28 @@ public partial class ScreenPaneTests : IDisposable
         _time.Advance(ScreenPane.Tick);
         pane.RefreshHint();
         Assert.DoesNotMatch("(?<!8-)bit", Output);
+    }
+
+    /// <summary>A KV item pinned left (2026-12-05, review #11) is whole or gone, never cut: with room it shows, crowded it goes whole.</summary>
+    [Fact]
+    public void AKvItemPinnedLeft_IsNeverCut()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        pane.StatusKv = () => "8-bit";
+        IReadOnlyList<ScreenPane.HintSlot> roomy = [ScreenPane.HintSlot.Of("1k"), ScreenPane.HintSlot.Kv];
+        pane.HintLayout = () => roomy;
+        pane.Show();
+        Assert.Contains("1k · 8-bit", Output);
+
+        IReadOnlyList<ScreenPane.HintSlot> crowded = [ScreenPane.HintSlot.Of("a long text on the left that fill"), ScreenPane.HintSlot.Kv];
+        pane.HintLayout = () => crowded;
+        int mark = Output.Length;
+        _time.Advance(ScreenPane.Tick);
+        pane.RefreshHint();
+        Assert.Contains("a long text", Output[mark..]);
+        Assert.DoesNotContain("· 8", Output[mark..]);
     }
 
     /// <summary>The KV cache item in the name's style, not the mark's (2026-12-04, the user's ask; an item of its own since 2026-12-05).</summary>

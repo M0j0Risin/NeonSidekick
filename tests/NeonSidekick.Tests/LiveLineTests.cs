@@ -203,6 +203,31 @@ public class LiveLineTests : IDisposable
         Assert.False(turn.IsCancellationRequested);
     }
 
+    /// <summary>
+    /// A pick still open as the watch stops (2026-12-05, review #12/#28): the watch ends, the pick runs on as <see cref="KeySource.PendingLine"/>,
+    /// which a watch's end awaits after closing the picker, so the pick lands before the next reader.
+    /// </summary>
+    [Fact]
+    public async Task CtrlJ_APickOpenAsTheWatchStops_KeepsThePendingLineOpen_UntilItLands()
+    {
+        var picked = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool asked = false;
+        _keys.EmojiPick = () =>
+        {
+            asked = true;
+            return picked.Task;
+        };
+        Push([.. Chars("hi "), Keys.CtrlJ]);
+        using var turn = new CancellationTokenSource();
+
+        await WatchAsync(turn, until: () => asked);
+
+        Assert.False(_keys.PendingLine.IsCompleted);
+        picked.SetResult("🐱");
+        await _keys.PendingLine.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("hi 🐱", _line.Chat.Text);
+    }
+
     /// <summary>A picker closed with nothing (or failing) leaves the draft as it was; with no hook, Ctrl+J under a reply is nothing at all.</summary>
     [Theory]
     [InlineData("none")]

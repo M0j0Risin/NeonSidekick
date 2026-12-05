@@ -291,7 +291,7 @@ public static class EmbeddedLlmText
     public static string? GpuLayersNote(string setting, bool vramOnly, LayerSplit? running)
     {
         string? count = running is { Total: > 0 } split ? LayersOf(split.OnGpu, split.Total) : null;
-        bool overridden = vramOnly && !string.Equals(setting, EmbeddedGpuLayers.Auto, StringComparison.OrdinalIgnoreCase);
+        bool overridden = vramOnly && EmbeddedGpuLayers.Effective(setting) != EmbeddedGpuLayers.Auto;   // as the launch reads it: " auto" and junk are auto (2026-12-05)
         return overridden ? (count is null ? VramOnlyEnabledNote : count + " " + VramOnlyEnabledNote) : count;
     }
 

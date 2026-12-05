@@ -1419,10 +1419,11 @@ public enum SettingsField
     EmbeddedWarmup,
 
     /// <summary>
-    /// A checklist: what the shell police checks (2026-12-04, the user's ask), <see cref="Settings.AppSettingsData.ShellPoliceStrings"/>,
-    /// <see cref="Settings.AppSettingsData.ShellPoliceDatabases"/> and <see cref="Settings.AppSettingsData.ShellPoliceAdmin"/> switchable, paths and
-    /// trusted files locked on. The Shell tab's row under <see cref="ShellPolice"/>, before <see cref="ShellPoliceForbiddenStrings"/>. Its value is the
-    /// count (<c>all 5</c>, <c>4 of 5</c>), even while the police is off. No reconnect (read at each call). Last in the enum, as every newcomer.
+    /// A checklist: what the shell police checks (2026-12-04, the user's ask), four rows switchable — <see cref="Settings.AppSettingsData.ShellPoliceProjectFile"/>,
+    /// <see cref="Settings.AppSettingsData.ShellPoliceStrings"/>, <see cref="Settings.AppSettingsData.ShellPoliceDatabases"/> and
+    /// <see cref="Settings.AppSettingsData.ShellPoliceAdmin"/> — and the one row "Outside and trusted paths" locked on. The Shell tab's row under
+    /// <see cref="ShellPolice"/>, before <see cref="ShellPoliceForbiddenStrings"/>. Its value is the count (<c>all 5</c>, <c>4 of 5</c>), even while the
+    /// police is off. No reconnect (read at each call).
     /// </summary>
     ShellPoliceJurisdiction,
 
@@ -3881,7 +3882,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// One row of the police's jurisdiction checklist (2026-12-04, the user's ask): the checklists' box, the name padded, and for a locked row
-    /// (paths, trusted files) the dim <see cref="Shell.ShellText.PoliceAlwaysNote"/>. Pinned.
+    /// (outside and trusted paths) the dim <see cref="Shell.ShellText.PoliceAlwaysNote"/>. Pinned.
     /// </summary>
     public static string PoliceJurisdictionLabel(string name, bool on, bool locked) =>
         Markup.Escape((on ? "[x] " : "[ ] ") + (locked ? name + "  " : name)) + (locked ? Theme.DimMarkup(Shell.ShellText.PoliceAlwaysNote) : "");
@@ -5078,7 +5079,10 @@ internal sealed partial class SettingsMenu
         {
             while (true)
             {
-                var tabbed = SettingsTabs(saved, _settings.ProfileName, tab);
+                // The values that pick the rows, read once a pass (a review finding, 2026-12-05): the row picked maps against the rows drawn,
+                // even when an outside change (Embedded VRAM only, the CPU layers row) lands while the pane is up.
+                var vis = ShownData(saved);
+                var tabbed = SettingsTabs(saved, _settings.ProfileName, tab, vis);
                 if (await _pane.PickAsync(tabbed, cursor, cancellationToken, stale: _reply.Stale).ConfigureAwait(false) is not { } pick)
                 {
                     return null;
@@ -5107,7 +5111,8 @@ internal sealed partial class SettingsMenu
                 }
 
                 int leaf = (int)TabAt(pick.Tab, pick.Sub);
-                if (TabRows(leaf, ShownData(saved))[pick.Row] is { } field)
+                var drawn = TabRows(leaf, vis);
+                if (pick.Row >= 0 && pick.Row < drawn.Count && drawn[pick.Row] is { } field)
                 {
                     return (field, shown, pick.Row, pick.Toggle, null);
                 }
@@ -5133,12 +5138,13 @@ internal sealed partial class SettingsMenu
     {
         if (_pane.Enabled)
         {
+            var vis = ShownData(saved);   // one read for the row and the page it is on (2026-12-05)
             for (int tab = 0; tab < TabFields.Count; tab++)
             {
-                int row = RowOf(tab, field, ShownData(saved));
+                int row = RowOf(tab, field, vis);
                 if (row >= 0)
                 {
-                    return (field, SettingsTabs(saved, _settings.ProfileName, tab), row, false, null);
+                    return (field, SettingsTabs(saved, _settings.ProfileName, tab, vis), row, false, null);
                 }
             }
 
@@ -5169,10 +5175,10 @@ internal sealed partial class SettingsMenu
     /// are sub-tabs of Servers and TTS and STT of Voice on the second strip (<see cref="MenuTab.SubTabs"/>, <c>/tools</c>' groups' shape), each with its own
     /// band, the group's badge counting all of theirs; a group not opened on shows the sub-tab it was left on (<see cref="_stripSubs"/>).
     /// </summary>
-    private MenuPage SettingsTabs(AppSettingsData saved, string profile, int tab)
+    private MenuPage SettingsTabs(AppSettingsData saved, string profile, int tab, AppSettingsData? shownData = null)
     {
         var (at, shown) = PlaceOf((SettingsTab)tab);
-        var vis = ShownData(saved);   // the values that pick the rows shown (2026-12-04, ShownTabFields)
+        var vis = shownData ?? ShownData(saved);   // the values that pick the rows shown (2026-12-04, ShownTabFields); the caller's, when it maps rows too
         var tabs = new MenuTab[StripTitles.Count];
         for (int s = 0; s < tabs.Length; s++)
         {
@@ -5190,7 +5196,7 @@ internal sealed partial class SettingsMenu
         return MenuPage.Tabbed(Title, tabs, at, SettingsTabKeys) with { Footer = (s, row) => TabRows((int)TabAt(s, 0), vis)[row] is { } field ? FieldFooter(field, _settings.Current) : null };
 
         // A letter typed on a tab starts the settings search (2026-10-04): the tab's filter, never shown, hands it over. Each tab says its own rows under the list.
-        // A │ before Embedded and Anthropic on the Servers strip (2026-12-04, DividerBefore).
+        // A │ before Self-hosted and Anthropic on the Servers strip (2026-12-04, DividerBefore).
         MenuTab Leaf(SettingsTab t) => FieldsTab(TabTitles[(int)t], ShownTabFields((int)t, vis), saved, profile, TabSections.GetValueOrDefault(t), shortNames: true) with
         {
             Filter = "",
@@ -8899,7 +8905,8 @@ internal sealed partial class SettingsMenu
             : IsOn(field, saved) ? "on" : "off";
         if (string.Equals(current, value, StringComparison.Ordinal))
         {
-            Sink.Notice(Shell.ShellText.AlreadyNotice(FieldName(field), value));
+            // Isolation in its own words (2026-12-05, a review finding: "already on" where every other place says isolated or unisolated).
+            Sink.Notice(Shell.ShellText.AlreadyNotice(FieldName(field), field == SettingsField.ShellIsolation ? Shell.ShellText.IsolationState(value == "on") : value));
             WarnIfOverridden(field);
             return false;
         }
@@ -10468,12 +10475,13 @@ internal sealed partial class SettingsMenu
             // A rule between the add row and the entries (2026-11-24, the user's ask); the cursor and the picks stay items.
             var ruled = RuledRows.Of([[Markup.Escape(AddForbiddenRow)], forbidden.Select(Markup.Escape).ToList()]);
             // Each string whole under the list (2026-10-07, the user's ask: a long one was cut at the edge).
-            // Not checked while the strings are out of the police's jurisdiction (2026-12-04): said under the title, so the list doesn't look in force.
+            // Not checked while the strings are out of the police's jurisdiction (2026-12-04): said under the title, so the list doesn't look in force;
+            // nor while the police itself is off, however it is (2026-12-05, a review finding: --no-police showed no caption). Both read effective.
             var page = new MenuPage(Crumb(title), ruled.Rows, _pane.Enabled ? ForbiddenPaneKeys : ForbiddenKeys)
             {
                 Headings = ruled.Headings,
                 Footer = (_, row) => ruled.ItemOf(row) is var at && at > 0 && at <= forbidden.Count ? new MenuFooter(forbidden[at - 1], ForbiddenStringNote) : null,
-                Caption = _settings.Current.ShellPoliceStrings ? null : Shell.ShellText.StringsOffNote,
+                Caption = !EffectiveNow().ShellPolice ? Shell.ShellText.StringsPoliceOffNote : !EffectiveNow().ShellPoliceStrings ? Shell.ShellText.StringsOffNote : null,
             };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, ForbiddenButtons).ConfigureAwait(false) is not { } pick)
             {
@@ -10728,8 +10736,9 @@ internal sealed partial class SettingsMenu
     /// The police's jurisdiction checklist (2026-12-04, the user's ask), <see cref="EditCodeLanguagesAsync"/>'s shape: one
     /// <see cref="PoliceJurisdictionLabel"/> row per jurisdiction, Enter or Space flipping a switchable one and saving at once, the list re-shown
     /// until Esc. The outside and trusted paths refuse to go (<see cref="Shell.ShellText.PoliceAlwaysOn"/>); <c>select all</c>/<c>none</c> set only the
-    /// three, wherever the cursor is, and save nothing when nothing would change. While the police isn't in force (the effective settings, so
-    /// <c>--no-police</c> and its variable count) the caption says nothing is checked; it still opens, to set it ahead. True when anything was
+    /// four switchable ones, wherever the cursor is, and save nothing when nothing would change. While the police isn't in force (the effective settings,
+    /// so <c>--no-police</c> and its variable count) the caption says the shell isn't checked (the project file's row still holds for the file tools);
+    /// it still opens, to set it ahead. True when anything was
     /// flipped.
     /// </summary>
     private async Task<bool> EditPoliceJurisdictionAsync(CancellationToken cancellationToken)
@@ -10760,7 +10769,7 @@ internal sealed partial class SettingsMenu
             }
 
             cursor = pick.Row;
-            // The buttons first: they come back with the cursor's row too, and select none on a locked row clears the three.
+            // The buttons first: they come back with the cursor's row too, and select none on a locked row clears the four.
             if (pick.Button >= 0)
             {
                 if (pick.Button is not (SelectAllIndex or SelectNoneIndex))
@@ -10800,9 +10809,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// <c>/shell police project|strings|databases|admin on|off</c> (2026-12-04, the user's pick), <see cref="SetFromCommandAsync"/>'s sibling for the one
-    /// field that holds three: the state it already has said (<c>Shell police databases: already off</c>) and nothing saved; else saved through
+    /// field that holds four: the state it already has said (<c>Shell police databases: already off</c>) and nothing saved; else saved through
     /// <see cref="Apply"/>, whose notice names what's off. No question (one check, not the whole police). While the police isn't in force it still
-    /// saves and says nothing is checked until it's on. True when it saved.
+    /// saves and says the shell isn't checked until it's on (<see cref="Shell.ShellText.JurisdictionPoliceOffNotice"/>). True when it saved.
     /// </summary>
     internal bool SetJurisdictionFromCommand(Shell.PoliceJurisdiction which, bool on)
     {
@@ -11521,7 +11530,9 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickTranscriptThumbnailsAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var page = new MenuPage(Crumb(FieldName(SettingsField.TranscriptThumbnails)), ThumbnailSize.Names.Select(TranscriptThumbnailsLabel).ToList(), PickKeys);
-        int? picked = await PickAsync(page, Array.IndexOf(ThumbnailSize.Names, saved.TranscriptThumbnails), cancellationToken).ConfigureAwait(false);
+        // Any case or padding, as the transcript reads it (a review finding, 2026-12-05: a hand-edited "Large" opened on no row).
+        int cursor = Array.FindIndex(ThumbnailSize.Names, n => string.Equals(n, saved.TranscriptThumbnails?.Trim(), StringComparison.OrdinalIgnoreCase));
+        int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
             return Unchanged();

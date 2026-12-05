@@ -260,7 +260,9 @@ public static class LlamaArguments
     /// <summary>
     /// The <c>-lv</c> every launch passes: trace, where the load lines are. VRAM only's until 2026-12-04, every start's since (the user's
     /// yes): the settings' GPU layers and CPU layers rows read the main model's <c>offloaded N/M layers to GPU</c> line on every load
-    /// (<see cref="LlamaLoadReport.MainLayers"/>). Pinned.
+    /// (<see cref="LlamaLoadReport.MainLayers"/>). Pinned. Never 5 (checked in b12262's source, 2026-12-05): at debug llama-server logs
+    /// the converted request bodies and every streamed chunk (<c>SRV_DBG</c>/<c>SLT_DBG</c>), which <c>LlamaServerHost.OnLine</c> would
+    /// send to the Debug log and <c>--log</c>; the trace lines at 4 carry paths, routes and the sampler chain, never a prompt.
     /// </summary>
     public const string LoadVerbosity = "4";
 

@@ -2099,6 +2099,19 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.UnchangedNotice, Output);
     }
 
+    /// <summary>A hand-edited "Large" opens the picker on large (a review finding, 2026-12-05: it opened on no row, so Enter took off).</summary>
+    [Fact]
+    public async Task TranscriptThumbnails_ASavedSizeInAnyCase_OpensOnItsRow()
+    {
+        _settings.Update(d => d.TranscriptThumbnails = "Large");
+        Down(32);
+        Push(Keys.Enter, Keys.Enter, Keys.Escape);
+
+        await _menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal("large", _settings.Current.TranscriptThumbnails);
+    }
+
     /// <summary>off, the picker's first row (2026-12-05, the user's call: the retired Show image thumbnails toggle's off), picks and saves.</summary>
     [Fact]
     public async Task TranscriptThumbnails_Off_IsTheFirstRow_AndSaves()

@@ -878,7 +878,8 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <para><paramref name="softCancel"/> is asked before a cancel key cancels the turn, on this task: true
     /// means the key was spent on something else (the screen stops the reply's speech with it) and
     /// the watch goes on, so the next one is the cancel; false or null cancels
-    /// <paramref name="turnCts"/> as before. It never touches the console and never throws.</para>
+    /// <paramref name="turnCts"/> as before. It never touches the console and never throws; the watch itself draws only through
+    /// <see cref="Mirror"/> (the live row and its ☺ and ✕, at its start and when it hands an outer watch's live row back).</para>
     ///
     /// <para><paramref name="cancel"/> names the cancel keys: null is <see cref="IsTurnCancel"/> (ESC
     /// or Ctrl+C, the turn's pair); a connect's spinner passes <see cref="Keys.IsInterrupt"/> alone,
@@ -922,12 +923,13 @@ public sealed class KeySource : IAnsiConsoleInput
         }
 
         var previous = _editor;
-        Volatile.Write(ref _editor, editor);
-        editor?.BeginLive();
-        Mirror?.RefreshInputButtons();   // the ☺ and the ✕ come with the live row (2026-12-05)
-
         try
         {
+            // Inside the try (2026-12-05, review #37): a throw from the refresh still puts the editor back and clears the watch.
+            Volatile.Write(ref _editor, editor);
+            editor?.BeginLive();
+            Mirror?.RefreshInputButtons();   // the ☺ and the ✕ come with the live row (2026-12-05)
+
             while (!stop.IsCancellationRequested)
             {
                 // A pane request (a tool asking the user) is served ahead of the keys: the phase
@@ -1197,6 +1199,12 @@ public sealed class KeySource : IAnsiConsoleInput
             // The buttons are left to the spinner's end (EndBusy lays the row out again): a turn's watch ends just before its spinner, and
             // a refresh here would take the ☺ off only for that end to bring it back, a blink. A click on them meanwhile waits for the idle read.
             Volatile.Write(ref _editor, previous);
+            if (previous is not null && !ReferenceEquals(previous, editor))
+            {
+                // An outer watch's live row handed back (2026-12-05, review #4: the load's wait under a turn, no editor of its own, hid the
+                // buttons at its start and left them hidden): they come back with it.
+                Mirror?.RefreshInputButtons();
+            }
             lock (_requestGate)
             {
                 // A request the watcher never reached is cancelled, never left for the next turn; so is a press (2026-11-12).

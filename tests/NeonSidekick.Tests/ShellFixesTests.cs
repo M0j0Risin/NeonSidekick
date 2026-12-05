@@ -1,4 +1,5 @@
 using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
 using NeonSidekick.Settings;
 using NeonSidekick.Shell;
 using NeonSidekick.Tests.Fakes;
@@ -112,7 +113,9 @@ public sealed class ShellFixesTests : IDisposable
         Assert.Null(Judge("Add-Content NEON.md 'x'", off));
         Assert.Null(Judge("Set-Content CLAUDE.md 'x'", off));
         Assert.Null(Judge("pwsh -File notes.ps1", off));
-        Assert.Equal(ShellText.TrustedPoliced, Judge("cat .git/config", off)!.ModelText);
+        // With the project file let go, .git's sentence no longer sends the model to write_file "with the user's yes" (2026-12-05, a review finding).
+        Assert.Equal(ShellText.TrustedPolicedFree, Judge("cat .git/config", off)!.ModelText);
+        Assert.DoesNotContain("project file", ShellText.TrustedPolicedFree, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -126,14 +129,20 @@ public sealed class ShellFixesTests : IDisposable
         using var facts = WriteGuard.Configure(new WriteGuardFacts(() => null, () => _root, () => [], () => null, () => false, () => null, ProjectFileFree: () => free));
 
         Assert.Equal(FileOutcome.ProjectFileAsk, _files.Resolve("AGENTS.md", forWrite: true, out _));
+        Assert.EndsWith(FileText.GuardedPathsSentence, new WriteFileTool(_files).Description, StringComparison.Ordinal);
         free = true;
         Assert.Equal(FileOutcome.Ok, _files.Resolve("AGENTS.md", forWrite: true, out _));
+        // The writers' descriptions say so at the next tool list (2026-12-05, a review finding): no "only when the user allows it".
+        Assert.EndsWith(FileText.GuardedPathsFreeSentence, new WriteFileTool(_files).Description, StringComparison.Ordinal);
+        Assert.EndsWith(FileText.GuardedPathsFreeSentence, new PatchFileTool(_files).Description, StringComparison.Ordinal);
+        Assert.EndsWith(FileText.GuardedPathsFreeSentence, new MoveTool(_files).Description, StringComparison.Ordinal);
+        Assert.EndsWith(FileText.GuardedPathsFreeSentence, new CopyTool(_files).Description, StringComparison.Ordinal);
         Assert.Equal(FileOutcome.Ok, _files.Resolve("NEON.md", forWrite: true, out _));
         Assert.NotEqual(FileOutcome.Ok, _files.Resolve(".git/config", forWrite: true, out _));
     }
 
     /// <summary>
-    /// Each switch off lets its own check through, in the line and in a script it runs, and nothing else: with all three off a path outside,
+    /// Each switch off lets its own check through, in the line and in a script it runs, and nothing else: with every switch off a path outside,
     /// <c>.git</c>, a missing script and one over 1 MB are still refused (they serve every jurisdiction, the always-on trusted files' too). With
     /// each on, the same lines are refused as before.
     /// </summary>

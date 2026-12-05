@@ -157,4 +157,22 @@ public sealed class VcRuntimeTests : IDisposable
         Assert.False(otherCode.RuntimeMissing);
         Assert.True(otherCode.PortInUse);
     }
+
+    /// <summary>
+    /// b12262's real lines for a taken port (2026-12-05, a review finding): the bind line says neither error nor fail, so the error tail
+    /// holds only the exit line; the port is read from every kept line, so the retry still fires.
+    /// </summary>
+    [Fact]
+    public void AnEarlyExit_TheBindLineInTheRawLines_IsAPortInUse()
+    {
+        const string bindLine = "srv    load_model: couldn't bind HTTP server socket, hostname: 127.0.0.1, port: 51234";
+        const string exitLine = "main: exiting due to HTTP server error";
+
+        var taken = LlamaServerHost.EarlyExit(1, exitLine, AllLoad, raw: bindLine + "\n" + exitLine);
+        Assert.True(taken.PortInUse);
+        Assert.Contains(LlamaServerHost.BindRefusal, bindLine, StringComparison.Ordinal);
+
+        var other = LlamaServerHost.EarlyExit(1, exitLine, AllLoad, raw: "main: loading model\n" + exitLine);
+        Assert.False(other.PortInUse);
+    }
 }

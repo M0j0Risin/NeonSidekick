@@ -1985,13 +1985,43 @@ public class AppSettingsTests : IDisposable
     }
 
     [Fact]
-    public void CorruptProfileFile_FallsBackToDefaults()
+    public async Task CorruptProfileFile_FallsBackToDefaults_KeepingEverySession()
     {
         Directory.CreateDirectory(Profiles.Directory(_dir, Profiles.DefaultName));
-        File.WriteAllText(Profiles.ProfileFile(_dir, Profiles.DefaultName), "{ this is not json");
+        string file = Profiles.ProfileFile(_dir, Profiles.DefaultName);
+        File.WriteAllText(file, "{ this is not json");
 
         using var settings = new AppSettings(_dir);
-        AssertSame(new AppSettingsData(), settings.Current);
+        // The defaults, except Session retention: an unreadable file must never let the start's purge delete sessions
+        // (2026-12-05, a review finding), and the first save writes the 0 so the start after keeps them too.
+        Assert.Equal(0, settings.Current.SessionRetentionDays);
+        AssertSame(AppSettings.FallbackDefaults(), settings.Current);
+
+        settings.Update(d => d.LlmModel = "after-the-fallback");
+        await settings.FlushAsync();
+        using var reread = JsonDocument.Parse(File.ReadAllText(file));
+        Assert.Equal(0, reread.RootElement.GetProperty(nameof(AppSettingsData.SessionRetentionDays)).GetInt32());
+    }
+
+    /// <summary>A profile.json holding <c>null</c> parses to nothing: the same fallback, every session kept.</summary>
+    [Fact]
+    public void NullProfileFile_FallsBackToDefaults_KeepingEverySession()
+    {
+        Directory.CreateDirectory(Profiles.Directory(_dir, Profiles.DefaultName));
+        File.WriteAllText(Profiles.ProfileFile(_dir, Profiles.DefaultName), "null");
+
+        using var settings = new AppSettings(_dir);
+        Assert.Equal(0, settings.Current.SessionRetentionDays);
+        AssertSame(AppSettings.FallbackDefaults(), settings.Current);
+    }
+
+    /// <summary>A missing file is a new profile: the plain defaults, 30-day retention with them.</summary>
+    [Fact]
+    public void MissingProfileFile_LoadsThePlainDefaults()
+    {
+        using var settings = new AppSettings(_dir);
+        Assert.Equal(new AppSettingsData().SessionRetentionDays, settings.Current.SessionRetentionDays);
+        Assert.NotEqual(0, settings.Current.SessionRetentionDays);
     }
 
     [Fact]

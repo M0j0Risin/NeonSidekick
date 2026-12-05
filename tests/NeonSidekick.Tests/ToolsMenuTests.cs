@@ -3247,7 +3247,7 @@ public partial class ToolsMenuTests : IDisposable
     /// <summary>
     /// The police's jurisdiction checklist (2026-12-04, the user's ask): Outside and trusted paths is locked on (Enter refused with
     /// <see cref="Shell.ShellText.PoliceAlwaysOn"/>), N with the cursor on it clears the other four rather than being refused, Enter flips
-    /// one and saves, A ticks all three, and A again with all on saves nothing. Each save's notice names what's off.
+    /// one and saves, A ticks all four, and A again with all on saves nothing. Each save's notice names what's off.
     /// </summary>
     [Fact]
     public async Task OnThePane_TheJurisdictionRow_LocksPathsAndTrusted_NAndAOnlyTouchTheOthers()
@@ -3280,7 +3280,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(Shell.ShellText.PoliceJurisdictionNames.Length, Shell.ShellText.PoliceJurisdictionGlyphs.Length);
         Assert.All(Shell.ShellText.PoliceJurisdictionGlyphs, glyph => Assert.Equal(2, NeonSidekick.UI.TextCells.Width(glyph)));
         Assert.Contains("\n" + SettingsMenu.LockedToggleKeys, Output);   // on the required row no "on or off" (2026-12-04, the user's ask)
-        Assert.Contains("\n" + SettingsMenu.ToggleKeys, Output);         // on the three that flip
+        Assert.Contains("\n" + SettingsMenu.ToggleKeys, Output);         // on the four that flip
         Assert.DoesNotContain(Shell.ShellText.JurisdictionPoliceOffNote, Output);
         Assert.Equal(3, saves);
         pane.Dispose();
@@ -3288,8 +3288,8 @@ public partial class ToolsMenuTests : IDisposable
 
     /// <summary>
     /// The checklist's caption (2026-12-04): with the police not in force, as <c>--no-police</c> leaves it (the effective settings off, the
-    /// saved ones on), it says nothing is checked, and the page still opens and saves; the forbidden list says it isn't checked while
-    /// Strings is off.
+    /// saved ones on), it says the shell isn't checked, and the page still opens and saves; the forbidden list says the police is off
+    /// (2026-12-05, a review finding: it read the saved Strings row alone), whatever Strings says.
     /// </summary>
     [Fact]
     public async Task OnThePane_TheJurisdictionPage_SaysThePoliceIsOff_AndTheForbiddenListSaysStringsAreOff()
@@ -3307,9 +3307,28 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains(Shell.ShellText.JurisdictionPoliceOffNote, Output);
-        Assert.Contains(Shell.ShellText.StringsOffNote, Output);
+        Assert.Contains(Shell.ShellText.StringsPoliceOffNote, Output);
+        Assert.DoesNotContain(Shell.ShellText.StringsOffNote, Output);
         Assert.False(_settings.Current.ShellPoliceAdmin);
         Assert.True(_settings.Current.ShellPolice);
+        pane.Dispose();
+    }
+
+    /// <summary>The police on and Strings off: the forbidden list says the strings are out of its jurisdiction (2026-12-04), not that the police is off.</summary>
+    [Fact]
+    public async Task OnThePane_TheForbiddenList_WithThePoliceOn_SaysStringsAreOff()
+    {
+        _settings.Update(d => d.ShellPoliceStrings = false);
+        var (menu, pane, _) = PaneMenu();
+        var fields = ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList();
+        Push(ToTab(ToolsText.ShellTabTitle));
+        Push([.. Enumerable.Repeat(Keys.Down, fields.IndexOf(SettingsField.ShellPoliceJurisdiction) + 1), Keys.Enter]);   // the forbidden list
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(Shell.ShellText.StringsOffNote, Output);
+        Assert.DoesNotContain(Shell.ShellText.StringsPoliceOffNote, Output);
         pane.Dispose();
     }
 

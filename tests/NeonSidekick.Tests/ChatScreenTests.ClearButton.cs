@@ -211,6 +211,70 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// Two turns, then <c>/compact</c> held at its summary's second update while <paramref name="underTheCompact"/> runs (the summary streams,
+    /// so the compact's own watch is up). The turns' end cancelled the pane-close token the picker reads.
+    /// </summary>
+    private void CompactHeldFixture(Func<CancellationToken, Task> underTheCompact)
+    {
+        ButtonsFixture(clear: false, emoji: false);
+        _settings.Update(d => { d.TtsOutput = false; d.LlmCompactKeepRecent = 1; });
+        _chat.EnqueueText("one").EnqueueText("two").EnqueueText("The user ", "said a ", "and b.").EnqueueText("three");
+        bool held = false;
+        _chat.BeforeUpdateOf = async (request, i, ct) =>
+        {
+            if (request == 2 && i == 1 && !held)
+            {
+                held = true;
+                await underTheCompact(ct);
+            }
+        };
+    }
+
+    /// <summary>
+    /// Ctrl+J under <c>/compact</c> after a finished turn (2026-12-05, review #12/#28): the picker read the turn's pane-close token, cancelled at
+    /// the turn's end, and closed at once; the compact's own watch renews it, so the pick lands and rides with the next message.
+    /// </summary>
+    [Fact]
+    public async Task UnderACompact_AfterATurn_ThePickerStaysOpen_AndThePickLands()
+    {
+        string cat = EmojiSearch.Rank("cat", EmojiCatalog.Shipped.Entries).First().Emoji;
+        CompactHeldFixture(async ct =>
+        {
+            Scripted().Push([.. Chars("hi "), Keys.CtrlJ]);
+            await UntilAsync(() => Scripted().Queued == 0 && _console.Output.Contains(EmojiText.PickerTitle, StringComparison.Ordinal), ct);
+            await Task.Delay(200, CancellationToken.None);
+            Scripted().Push([.. Chars("cat"), Keys.Enter]);
+            await UntilAsync(() => Scripted().Queued == 0, ct);
+        });
+        StepsWhenIdle(Line("a"), Line("b"), Line("/compact"), Key(Keys.Enter), Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(4, _chat.Requests.Count);
+        Assert.Equal("hi " + cat, LastUserText(3));
+    }
+
+    /// <summary>
+    /// A picker left open as <c>/compact</c> ends (2026-12-05, review #12/#28) closes with it: the idle line gets the keys typed after, not the
+    /// picker's search.
+    /// </summary>
+    [Fact]
+    public async Task UnderACompact_APickerLeftOpen_ClosesWithTheCompact()
+    {
+        CompactHeldFixture(async ct =>
+        {
+            Scripted().Push([.. Chars("hi "), Keys.CtrlJ]);
+            await UntilAsync(() => Scripted().Queued == 0 && _console.Output.Contains(EmojiText.PickerTitle, StringComparison.Ordinal), ct);
+        });
+        StepsWhenIdle(Line("a"), Line("b"), Line("/compact"), input => input.Push([.. Chars("there"), Keys.Enter]), Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(4, _chat.Requests.Count);
+        Assert.Equal("hi there", LastUserText(3));
+    }
+
+    /// <summary>
     /// <c>/imagine</c> under *Transcript thumbnails* off (2026-12-05, the user's call: off means off): the picture's line but no picture in
     /// the transcript; the file saved and the picture still riding with the next message.
     /// </summary>

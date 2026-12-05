@@ -565,6 +565,7 @@ public partial class SettingsMenuTests
         Assert.Equal("53 of 65", EmbeddedLlmText.GpuLayersNote("auto", vramOnly: false, split));
         Assert.Null(EmbeddedLlmText.GpuLayersNote("auto", vramOnly: false, null));   // unknown: blank
         Assert.Null(EmbeddedLlmText.GpuLayersNote("auto", vramOnly: true, null));     // auto under VRAM only: nothing overridden
+        Assert.Null(EmbeddedLlmText.GpuLayersNote(" auto", vramOnly: true, null));    // as the launch reads a hand edit (2026-12-05)
         Assert.Equal("65 of 65", EmbeddedLlmText.GpuLayersNote("auto", vramOnly: true, new LayerSplit(65, 65)));
         Assert.Equal("(VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, null));   // before a load
         Assert.Equal("65 of 65 (VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, new LayerSplit(65, 65)));
@@ -620,6 +621,47 @@ public partial class SettingsMenuTests
         // VRAM only sits above the row that comes and goes, so a flip keeps the cursor on it
         Assert.Equal(SettingsMenu.RowOf(tab, SettingsField.EmbeddedVramOnly, new AppSettingsData { EmbeddedVramOnly = true }),
             SettingsMenu.RowOf(tab, SettingsField.EmbeddedVramOnly, new AppSettingsData { EmbeddedVramOnly = false }));
+    }
+
+    /// <summary>
+    /// A row picked maps against the rows drawn (a review finding, 2026-12-05): VRAM only flipped from outside while the pane is up (the CPU
+    /// layers row gone from a fresh read) still flips the row under the cursor, Vision, not the Drafter that a re-read would put there.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_VramOnlyFlippedUnderThePane_ThePickIsTheDrawnRow()
+    {
+        _settings.Update(d => d.EmbeddedVramOnly = false);
+        _console.Profile.Width = 240;
+        var (menu, pane, input) = ClickablePaneMenu(cursorTop: 100);
+        menu.EmbeddedLlm = new FakeEmbeddedLlm();
+        bool vramOnly = false;
+        menu.Effective = () =>
+        {
+            var data = AppSettings.Copy(_settings.Current);
+            data.EmbeddedVramOnly = vramOnly;
+            return data;
+        };
+        var before = _settings.Current;
+        int vision = SettingsMenu.ShownTabFields((int)SettingsTab.Embedded, before).ToList().IndexOf(SettingsField.EmbeddedVision);
+        input.Push([.. Enumerable.Repeat(Keys.Right, (int)SettingsTab.Embedded), .. Enumerable.Repeat(Keys.Down, vision)]);
+        bool flipped = false;
+        input.OnWait = () =>
+        {
+            if (!flipped)
+            {
+                // The queue ran out with the cursor on Vision: VRAM only turns on outside, then Space.
+                flipped = true;
+                vramOnly = true;
+                input.Push(Keys.Char(' '), Keys.Escape);
+            }
+        };
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.True(flipped);
+        Assert.Equal(!before.EmbeddedVision, _settings.Current.EmbeddedVision);
+        Assert.Equal(before.EmbeddedDrafter, _settings.Current.EmbeddedDrafter);
+        pane.Dispose();
     }
 
     [Fact]

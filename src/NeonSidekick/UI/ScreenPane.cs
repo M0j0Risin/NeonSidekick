@@ -9226,6 +9226,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             leftText = JoinParts(left);
         }
+
+        if (left.FindIndex(part => part.Kind == HintPartKind.Kv) is var kvAt and >= 0 && TextCells.Width(JoinParts(left.Take(kvAt + 1))) > leftCells)
+        {
+            // A KV item pinned left (2026-12-05, review #11) goes whole, never cut mid-word ("8-bi"), as the right group keeps it: the list and
+            // the text agree again, since the placed parts below walk the list for the click zones.
+            left.RemoveAt(kvAt);
+            leftText = JoinParts(left);
+        }
+
         string fitted = Fit(leftText, Math.Max(0, leftCells));
         string text = rightText.Length == 0 ? fitted : fitted + new string(' ', Math.Max(0, max - TextCells.Width(fitted) - TextCells.Width(rightText))) + rightText;
 

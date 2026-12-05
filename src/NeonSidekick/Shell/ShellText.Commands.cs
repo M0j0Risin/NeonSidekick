@@ -234,11 +234,17 @@ public static partial class ShellText
     /// <summary>The setting a <c>/shell police &lt;word&gt;</c> form names in its already notice: <c>Shell police databases</c>. Pure.</summary>
     public static string JurisdictionSetting(string word) => "Shell police " + word;
 
-    /// <summary>The checklist's caption while the police isn't in force (it still opens, to set it ahead). Pinned.</summary>
-    public const string JurisdictionPoliceOffNote = "the police is off: nothing is checked";
+    /// <summary>
+    /// The checklist's caption while the police isn't in force (it still opens, to set it ahead). The Project file row still steers the file tools
+    /// with the police off (2026-12-05, a review finding: "nothing is checked" was wrong for it). Pinned.
+    /// </summary>
+    public const string JurisdictionPoliceOffNote = "the police is off: the shell isn't checked (the project file's row still holds for the file tools)";
 
     /// <summary>After a jurisdiction form saved while the police isn't in force. Pinned.</summary>
-    public const string JurisdictionPoliceOffNotice = "saved; the police is off, so nothing is checked until it's on";
+    public const string JurisdictionPoliceOffNotice = "saved; the police is off, so the shell isn't checked until it's on (the project file's row holds for the file tools now)";
+
+    /// <summary>The forbidden list's caption while the police isn't in force (2026-12-05, a review finding: it said nothing then). Pinned.</summary>
+    public const string StringsPoliceOffNote = "not checked: the police is off";
 
     /// <summary>The forbidden list's caption while the strings are out of the police's jurisdiction. Pinned.</summary>
     public const string StringsOffNote = "not checked: forbidden strings are off in the police's jurisdiction";
@@ -252,7 +258,7 @@ public static partial class ShellText
     /// <summary><c>/shell check --bg</c>: a dry run starts nothing to send to the background. Pinned.</summary>
     public const string CheckNoBackground = "/shell check runs nothing, so it takes no --bg.";
 
-    /// <summary>Setting a value a setting already has: <c>Shell isolation is already on.</c> Pinned.</summary>
+    /// <summary>Setting a value a setting already has: <c>Shell police: already on</c>, <c>Shell isolation: already isolated</c>. Pinned.</summary>
     public static string AlreadyNotice(string setting, string value) => $"{setting}: already {value}";   // the saved notice's shape since 2026-12-02 ("is already patrol" read badly)
 
     /// <summary>Headless, for the forms that need the screen. Pinned.</summary>

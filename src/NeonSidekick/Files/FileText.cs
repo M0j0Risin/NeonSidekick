@@ -464,6 +464,19 @@ public static class FileText
     public const string GuardedPathsSentence =
         " .git, .neon, .claude, .agents/skills, a root .mcp.json and the app's own settings are never written; the project file (NEON.md, AGENTS.md, CLAUDE.md) changes only when the user allows it.";
 
+    /// <summary>
+    /// <see cref="GuardedPathsSentence"/> with the shell police's <i>Project file</i> row off (2026-12-05, a review finding): the file tools then
+    /// write the project file with no question (<see cref="WriteGuard"/>), so the description says so. Prompt text.
+    /// </summary>
+    public const string GuardedPathsFreeSentence =
+        " .git, .neon, .claude, .agents/skills, a root .mcp.json and the app's own settings are never written; the project file (NEON.md, AGENTS.md, CLAUDE.md) is yours to change.";
+
+    /// <summary>The writer tools' closing clause for the guard's rules: <see cref="GuardedPathsFreeSentence"/> when the project file is free, else <see cref="GuardedPathsSentence"/>.</summary>
+    public static string GuardedPaths(bool projectFileFree) => projectFileFree ? GuardedPathsFreeSentence : GuardedPathsSentence;
+
+    /// <summary><see cref="GuardedPaths(bool)"/> as the write guard's facts stand now (unset facts: the guarded form). Read at each tool list.</summary>
+    public static string GuardedPathsNow => GuardedPaths(WriteGuard.Facts?.ProjectFileFree?.Invoke() == true);
+
     /// <summary>The project file's allow pane's title (review P1, D2).</summary>
     public const string ProjectFileAllowTitle = "Change the project file?";
 

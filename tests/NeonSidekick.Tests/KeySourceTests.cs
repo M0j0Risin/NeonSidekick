@@ -1294,6 +1294,43 @@ public partial class KeySourceTests
         Assert.Equal('b', Assert.IsType<InputEvent.Key>(await waiting).Info.KeyChar);
     }
 
+    /// <summary>
+    /// A watch with no live row inside one with it (the load's wait under a turn) hides the ☺ at its start; its end hands the outer live row back,
+    /// and the ☺ with it (2026-12-05, review #4: the buttons stayed hidden for the rest of the turn).
+    /// </summary>
+    [Fact]
+    public async Task ANestedWatchWithoutALiveRow_GivesTheOuterRowsButtonsBack()
+    {
+        using var console = new TestConsole().Interactive();
+        console.Profile.Width = 40;
+        console.Profile.Height = 12;
+        using var pane = new ScreenPane(console, new ScreenGeometry(() => null, () => 100), new ManualTimeProvider());
+        pane.Show();
+        var keys = new KeySource(new ScriptedInput(), FastPoll) { Mirror = pane };
+        pane.EmojiButton = () => true;
+        pane.LiveRow = () => keys.LiveRow;
+        var line = new InputLine(pane, keys);
+        using var busy = pane.BeginBusy("thinking");
+
+        using var outerTurn = new CancellationTokenSource();
+        using var outerStop = new CancellationTokenSource();
+        var outer = keys.WatchAsync(outerTurn, outerStop.Token, null, null, editor: line.Chat);
+        await WaitUntilAsync(() => keys.LiveRow);
+
+        using var innerTurn = new CancellationTokenSource();
+        using var innerStop = new CancellationTokenSource();
+        var inner = keys.WatchAsync(innerTurn, innerStop.Token, null, null);
+        await WaitUntilAsync(() => !keys.LiveRow);
+        int mark = console.Output.Length;
+        innerStop.Cancel();
+        await inner.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(keys.LiveRow);
+        Assert.Contains(ScreenPane.EmojiGlyph, console.Output[mark..], StringComparison.Ordinal);
+        outerStop.Cancel();
+        await outer.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     /// <summary>A posted event with an overlay open wakes a waiting read, which returns it (2026-11-02, review P7-3).</summary>
     [Fact]
     public async Task APostedResize_UnderAnOverlay_WakesTheWaitingRead()

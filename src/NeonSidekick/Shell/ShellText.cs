@@ -107,6 +107,13 @@ public static partial class ShellText
         "Error: refused by the shell police: the command names .git, .neon, the project file or the app's own folder, which only the app's tools change (the git tools, write_file with the user's yes for the project file); use those";
 
     /// <summary>
+    /// <see cref="TrustedPoliced"/> with the police's <i>Project file</i> row off (2026-12-05, a review finding): the project file is then neither
+    /// policed nor asked about, so the sentence leaves it out. Prompt text.
+    /// </summary>
+    public const string TrustedPolicedFree =
+        "Error: refused by the shell police: the command names .git, .neon or the app's own folder, which only the app's tools change (the git tools); use those";
+
+    /// <summary>
     /// The tripwire's sentence for Claude Code's files (2026-11-02, review P12-2): <c>.claude</c> and <c>.mcp.json</c>, which no tool of the
     /// model's changes. Prompt text.
     /// </summary>
@@ -128,13 +135,13 @@ public static partial class ShellText
     public const string HoldsAppFolderPoliced =
         "Error: refused by the shell police: the command deletes or moves a folder holding the app's install or its home, which would take the app's own files with it; name only what should go, one level down";
 
-    /// <summary>The model's sentence for the word that tripped the tripwire.</summary>
-    public static string TrustedPolicedFor(string token, TrustedFinding finding = TrustedFinding.Trusted) => finding switch
+    /// <summary>The model's sentence for the word that tripped the tripwire; <paramref name="projectFileFree"/> with the Project file row off.</summary>
+    public static string TrustedPolicedFor(string token, TrustedFinding finding = TrustedFinding.Trusted, bool projectFileFree = false) => finding switch
     {
         TrustedFinding.Install => InstallPoliced,
         TrustedFinding.HoldsAppFolder => HoldsAppFolderPoliced,
         TrustedFinding.ProjectSkills => ProjectSkillsPoliced,
-        _ => TrustedFilesPolice.IsClaudeFile(token) ? ClaudePoliced : TrustedFilesPolice.IsProjectSkillsFile(token) ? ProjectSkillsPoliced : TrustedPoliced,
+        _ => TrustedFilesPolice.IsClaudeFile(token) ? ClaudePoliced : TrustedFilesPolice.IsProjectSkillsFile(token) ? ProjectSkillsPoliced : projectFileFree ? TrustedPolicedFree : TrustedPoliced,
     };
 
     /// <summary>The transcript's line for it: the word that tripped it, and the script it was in.</summary>

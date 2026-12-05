@@ -67,7 +67,7 @@ public sealed class PatchFileTool : FileTool, IRefusesPrunedStubs
         "and last by the similarity of its lines — so text copied from a read lands even when its indentation was guessed; the result says how it matched. " +
         "old_text must appear exactly once unless replace_all (which never matches by similarity) — include enough surrounding text to make it unique; an empty new_text removes it. " +
         "The rest of the file is untouched; the result shows the edited lines with their numbers and the file's new line and word counts. An edit already in the file answers as done. To rewrite or append a whole file use write_file. " +
-        "For several changes to one file, send edits instead (each {old_text, new_text, replace_all?}), applied in order, all or none." + FileText.GuardedPathsSentence;
+        "For several changes to one file, send edits instead (each {old_text, new_text, replace_all?}), applied in order, all or none." + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
 
     public override JsonElement JsonSchema => Schema;
 

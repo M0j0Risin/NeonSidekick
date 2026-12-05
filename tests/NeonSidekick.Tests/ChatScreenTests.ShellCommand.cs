@@ -190,6 +190,22 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>Isolation already set says it in its own words (2026-12-05, a review finding): "already unisolated", never "already off".</summary>
+    [Fact]
+    public async Task ShellIsolation_WhenAlreadySet_SaysItInItsOwnWords()
+    {
+        ShellPaneFixture();
+        StepsWhenIdle(
+            Line("/shell isolation off"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + ShellText.AlreadyNotice(SettingsMenu.FieldName(SettingsField.ShellIsolation), ShellText.IsolationState(false)), output);
+        Assert.DoesNotContain("already off", output, StringComparison.Ordinal);
+        Assert.Equal("Shell isolation: already unisolated", ShellText.AlreadyNotice("Shell isolation", ShellText.IsolationState(false)));
+    }
+
     /// <summary>
     /// <c>/shell police &lt;name&gt; on|off</c> (2026-12-04, the user's pick): sets one jurisdiction without a question, the notice naming
     /// what's off; again says it's already so; with the police off it still saves and says nothing is checked; <c>paths</c> refuses.

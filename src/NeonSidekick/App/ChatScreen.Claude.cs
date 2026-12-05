@@ -112,6 +112,7 @@ internal sealed partial class ChatScreen
         var speaker = effective.TtsOutput && _speech.IsReady ? _speech.BeginTurn(cancellationToken) : null;
         using var stopSpeech = speaker is null ? default : claudeCts.Token.Register(_speech.Stop);
         _queuedClicks.Reset();
+        bool renewed = RenewPaneClose(cancellationToken);
         var watcher = _keys.WatchAsync(claudeCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
         bool styled = StyledReply(effective.TranscriptMarkdown, _pane.Enabled);
         var level = ClaudePermission.Resolve(effective);
@@ -178,6 +179,7 @@ internal sealed partial class ChatScreen
                 speaker?.CompleteAdding();
                 stop.Cancel();
                 await watcher.ConfigureAwait(false);
+                await EndAsideWatchAsync(renewed).ConfigureAwait(false);
                 if (speaker is not null && claudeCts.IsCancellationRequested)
                 {
                     await _speech.StopAsync().ConfigureAwait(false);
