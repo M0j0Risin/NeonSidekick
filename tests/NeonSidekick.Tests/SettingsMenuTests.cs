@@ -6023,7 +6023,8 @@ public partial class SettingsMenuTests : IDisposable
         {
             if (SettingsMenu.IsToggle(field))
             {
-                Assert.Equal(SettingsMenu.IsOn(field, data) ? "on" : "off", SettingsMenu.FieldValue(field, data, _settings.ProfileDirectory, null));
+                Assert.Equal(field == SettingsField.ShellIsolation ? NeonSidekick.Shell.ShellText.IsolationState(SettingsMenu.IsOn(field, data))   // its own words (2026-12-04)
+                    : SettingsMenu.IsOn(field, data) ? "on" : "off", SettingsMenu.FieldValue(field, data, _settings.ProfileDirectory, null));
             }
             else
             {

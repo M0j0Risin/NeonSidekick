@@ -3192,7 +3192,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellPoliceJurisdiction => Shell.ShellText.JurisdictionValue(JurisdictionCount(data)),   // the count, police on or off (IsChanged reads it)
             SettingsField.ShellPoliceForbiddenStrings => Strings(Shell.ForbiddenStrings.Sorted(data.ShellPoliceForbiddenStrings).Count),
             SettingsField.ShellPreferNative => OnOff(data.ShellPreferNative),
-            SettingsField.ShellIsolation => OnOff(data.ShellIsolation),
+            SettingsField.ShellIsolation => Shell.ShellText.IsolationState(data.ShellIsolation),   // 2026-12-04: isolated or unisolated, not on or off
             SettingsField.ShellIsolationNetwork => data.ShellIsolationNetwork,
             SettingsField.ShellIsolationReadFolders => Folders(data.ShellIsolationReadFolders.Count),
             SettingsField.ShellDefault => data.ShellDefault,
@@ -4038,8 +4038,8 @@ internal sealed partial class SettingsMenu
         },
         SettingsField.ShellIsolation => value switch
         {
-            "on" => UI.ScreenPane.IsolationGlyph,
-            "off" => Shell.ShellText.IsolationOffGlyph,
+            "on" or Shell.ShellText.IsolatedWord => UI.ScreenPane.IsolationGlyph,   // the row's own words since 2026-12-04
+            "off" or Shell.ShellText.UnisolatedWord => Shell.ShellText.IsolationOffGlyph,
             _ => null,
         },
         SettingsField.ShellIsolationNetwork => Shell.IsolationNetworks.Glyph(value),   // 2026-12-04: the row wears its picker's glyph
@@ -9586,9 +9586,17 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary>One row of an on/off picker: <c>on</c> or <c>off</c>, padded to four, and what it means for the field. Pinned.</summary>
-    public static string ToggleLabel(SettingsField field, bool on) =>
-        Markup.Escape(Glyphed(ValueGlyph(field, on ? "on" : "off")) + (on ? "on" : "off").PadRight(4)) + Theme.DimMarkup(ToggleDescribe(field, on));   // a glyph first where the field has one (2026-12-02: Shell isolation's)
+    /// <summary>
+    /// One row of an on/off picker: <c>on</c> or <c>off</c>, padded to four, and what it means for the field. Shell isolation says <c>isolated</c> or
+    /// <c>unisolated</c> (2026-12-04, the user's ask, <see cref="Shell.ShellText.IsolationState"/>), padded to the longer. Pinned.
+    /// </summary>
+    public static string ToggleLabel(SettingsField field, bool on)
+    {
+        bool isolation = field == SettingsField.ShellIsolation;
+        string word = isolation ? Shell.ShellText.IsolationState(on) : on ? "on" : "off";
+        int pad = isolation ? Shell.ShellText.UnisolatedWord.Length + 1 : 4;
+        return Markup.Escape(Glyphed(ValueGlyph(field, on ? "on" : "off")) + word.PadRight(pad)) + Theme.DimMarkup(ToggleDescribe(field, on));
+    }   // a glyph first where the field has one (2026-12-02: Shell isolation's)
 
     /// <summary>
     /// What <c>on</c> and <c>off</c> mean for each on/off setting, one sentence each, after the word on

@@ -153,7 +153,9 @@ public static class ToolsText
     public static string SwitchStateLine(SettingsField field, AppSettingsData saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        string value = field == SettingsField.ShellCommandPolicy ? saved.ShellCommandPolicy : State(SettingsMenu.IsOn(field, saved));
+        string value = field == SettingsField.ShellCommandPolicy ? saved.ShellCommandPolicy
+            : field == SettingsField.ShellIsolation ? Shell.ShellText.IsolationState(saved.ShellIsolation)   // 2026-12-04: its own words
+            : State(SettingsMenu.IsOn(field, saved));
         return SettingsMenu.FieldName(field) + ": " + value;
     }
 

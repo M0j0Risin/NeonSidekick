@@ -526,10 +526,10 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
 
         // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's two spaced.
-        Assert.Equal("🫧 on · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
-        Assert.Equal("🫧 on · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
-        Assert.Equal("🫧 on · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
-        Assert.Equal("🫧 on · 🌍 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
+        Assert.Equal("🫧 isolated · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+        Assert.Equal("🫧 isolated · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
+        Assert.Equal("🫧 isolated · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
+        Assert.Equal("🫧 isolated · 🌍 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
 
         // The Police row right under it (2026-12-04, the user's pick: one row, glyphs), only when the facts carry it.
         var policed = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
@@ -537,11 +537,11 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.PoliceLabel, cells) + "👮 patrol · 🚧", policed[1].Plain);
         Assert.StartsWith(indent + ShellText.ContainerLabel, policed[2].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.Contains(ShellText.PoliceLabel, StringComparison.Ordinal));
-        Assert.Equal("🦋 off", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
+        Assert.Equal("🦋 unisolated", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
 
         var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesSkipped)).Lines;
-        Assert.EndsWith("🦋 off", off[0].Plain, StringComparison.Ordinal);
+        Assert.EndsWith("🦋 unisolated", off[0].Plain, StringComparison.Ordinal);
         Assert.StartsWith(indent + ShellText.ContainerLabel, off[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(off, line => line.Plain.Contains(ShellText.NetworkLabel, StringComparison.Ordinal));
 

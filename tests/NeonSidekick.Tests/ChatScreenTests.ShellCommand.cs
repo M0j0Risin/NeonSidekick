@@ -77,7 +77,7 @@ public partial class ChatScreenTests
 
         if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
         {
-            Assert.Contains("\n▸ Shell isolation                 🦋 off\n", output);
+            Assert.Contains("\n▸ Shell isolation                 🦋 unisolated\n", output);
         }
         else
         {

@@ -1596,7 +1596,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("cmd", _settings.Current.ShellDefault);
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 off\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  Shell prefer native tools       on\n  Shell default shell             powershell\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell policy: yolo\n", Output);
         Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
@@ -1629,7 +1629,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("bash", _settings.Current.ShellDefault);   // the second of the Mac's three
         Assert.Equal(180, _settings.Current.ShellTimeoutSeconds);
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
-        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 off\n  Shell isolation network         🧱 none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
+        AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                    🔒 ask\n  Shell allowed commands          2 prefixes\n  Shell police                    👮 patrol\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell prefer native tools       on\n  Shell default shell             zsh\n  Shell default timeout (s)       180\n  Shell max timeout (s)           600\n  Shell output max chars          30,000 chars\n  Shell code languages            powershell, python, node\n  Shell code default timeout (s)  300\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
         Assert.Contains("  · Shell policy: yolo\n", Output);
         Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
@@ -1661,7 +1661,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 off\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  \n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
+        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n  Shell isolation read folders    none\n  \n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             powershell\n", Output);
         pane.Dispose();
     }
 
@@ -1683,7 +1683,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
         Assert.Contains("  · Shell police: off", Output);
-        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 off\n  Shell isolation network         🧱 none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
+        Assert.Contains("\n▸ Shell police                    🥷 off\n  Shell police jurisdiction       all 5\n  Shell police forbidden          none\n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n  Shell isolation network         🧱 none\n" + Heading("── Commands") + "\n  Shell prefer native tools       on\n  Shell default shell             zsh\n", Output);
         pane.Dispose();
     }
 
@@ -3059,7 +3059,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("  · Shell police forbidden: rm -rf removed\n", Output);
         // The last entry removed: the cursor on the new last one, never the rule or past the list (2026-11-24).
         Assert.Matches(Regex.Escape("  · Shell police forbidden: rm -rf removed\n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n", Output);
-        Assert.Contains("\n▸ Shell police forbidden          1 string\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 off\n", Output);   // the watch only on Windows (2026-11-30)
+        Assert.Contains("\n▸ Shell police forbidden          1 string\n  \n" + Heading("── Isolation") + "\n  Shell isolation                 🦋 unisolated\n", Output);   // the watch only on Windows (2026-11-30)
         pane.Dispose();
     }
 

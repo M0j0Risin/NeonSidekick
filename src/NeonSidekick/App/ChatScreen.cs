@@ -2499,7 +2499,7 @@ internal sealed partial class ChatScreen
         {
             ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
             ToolbarItems.Police => !shown.ShellPolice ? Shell.ShellText.PoliceOff : ToolbarWatch(shown) ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol,   // its picker's words (2026-12-02)
-            ToolbarItems.Isolation => ToolbarIsolation(shown, host) ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-12-02; unavailable reads off (2026-12-03)
+            ToolbarItems.Isolation => Shell.ShellText.IsolationState(ToolbarIsolation(shown, host)),   // 2026-12-02; unavailable reads off (2026-12-03); isolated or unisolated (2026-12-04)
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14

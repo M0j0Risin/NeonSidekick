@@ -438,7 +438,8 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 on · 🧱</c>, <c>🫧 on · 🌍 🏡</c> or <c>🦋 off</c>, the toolbar's glyphs and then the network's
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 isolated · 🧱</c>, <c>🫧 isolated · 🌍 🏡</c> or <c>🦋 unisolated</c> (on and off until later on
+    /// 2026-12-04, <see cref="IsolationState"/>), the toolbar's glyphs and then the network's
     /// alone, as the Police row lists its jurisdiction's (<see cref="IsolationNetworks.Glyph"/>; 2026-12-04, the user's layout, after a day of
     /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>): both's two pictures spaced, as the police's are. Pinned. Since
     /// 2026-12-04 (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row
@@ -446,8 +447,8 @@ public static partial class ShellText
     /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
     public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
-        !isolation ? IsolationOffGlyph + " off"
-            : UI.ScreenPane.IsolationGlyph + " on" + Separator + (network == IsolationNetwork.Both
+        !isolation ? IsolationOffGlyph + " " + UnisolatedWord
+            : UI.ScreenPane.IsolationGlyph + " " + IsolatedWord + Separator + (network == IsolationNetwork.Both
                 ? IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Internet)) + " " + IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.Lan))
                 : IsolationNetworks.Glyph(IsolationNetworks.Name(network)));
 
@@ -474,6 +475,18 @@ public static partial class ShellText
     /// and the doctor's heading wear it (the upper rule's 🫧 went on 2026-12-02). Two cells, emoji by default (no selector).
     /// </summary>
     public const string IsolationOffGlyph = "🦋";
+
+    /// <summary>
+    /// Shell isolation's state in words (2026-12-04, the user's ask: not a bare on or off): <c>isolated</c> or <c>unisolated</c>, after 🫧 or 🦋 on its
+    /// picker, its settings row and their notices, the doctor's Isolation row and the toolbar's note. <c>/shell isolation on|off</c> keeps its words. Pinned.
+    /// </summary>
+    public static string IsolationState(bool on) => on ? IsolatedWord : UnisolatedWord;
+
+    /// <summary><see cref="IsolationState"/>'s words. Pinned.</summary>
+    public const string IsolatedWord = "isolated";
+
+    /// <inheritdoc cref="IsolatedWord"/>
+    public const string UnisolatedWord = "unisolated";
 
     /// <summary>The parts' separator.</summary>
     public const string Separator = " · ";
