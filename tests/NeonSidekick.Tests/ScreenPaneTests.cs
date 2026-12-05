@@ -6939,8 +6939,8 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Equal(0, ScreenPane.KvLeadCells("8-bit · llama", ""));
         Assert.Equal(0, ScreenPane.KvLeadCells("llama", "8-bit"));
         Assert.Equal(5, ScreenPane.KvLeadCells("8-bit · llama", "8-bit"));
-        Assert.Equal(ScreenPane.HintZone.Kv, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 26, "", 5).Zone);
-        Assert.Equal(ScreenPane.HintZone.Trailer, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, 26, "", 0).Zone);
+        Assert.Equal(ScreenPane.HintZone.Kv, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, 26, 5).Zone);
+        Assert.Equal(ScreenPane.HintZone.Trailer, ScreenPane.HintHitAt("", 0, 24, int.MaxValue, 38, int.MaxValue, -1, 0, -1, 0, -1, 0, -1, 0, 26, 0).Zone);
 
         _cursorTop = 100;
         using var pane = Pane();

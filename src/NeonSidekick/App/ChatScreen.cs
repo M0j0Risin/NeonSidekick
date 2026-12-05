@@ -2855,10 +2855,9 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(shown);
         var sides = ToolbarItems.Sides(shown.ToolbarOrder, shown.ToolbarRight);
         var policy = ToolbarPolicy(shown);
-        string pathMark = ShellPathMark(shown, host);
         ScreenPane.ToolbarItem? ItemOf(string id) => id switch
         {
-            ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path, pathMark) : null,
+            ToolbarItems.Path => path.Length > 0 ? ScreenPane.ToolbarItem.PathOf(path) : null,
             ToolbarItems.Model => model.Length > 0 ? ScreenPane.ToolbarItem.ModelOf(model, mark) : null,
             _ => ToolbarGlyph(id, policy, shown.ShellPolice, ToolbarWatch(shown), ToolbarIsolation(shown, host)) is { } glyph ? ScreenPane.ToolbarItem.GlyphOf(glyph, ToolbarItemOff(id, shown, noToolsOffered, eventLogsHere, directoryHere)) : null,
         };
@@ -2872,32 +2871,10 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The shell's mark after the working directory (2026-12-03, plan reactive-taco item #8, the user's ask and picks: as the reasoning mark
-    /// follows the model; the isolation glyph alone until 2026-12-04): <i>Shell policy</i>'s glyph, the police's, then isolation's, the
-    /// toolbar's own (<see cref="SettingsMenu.ValueGlyph"/>), as <c>🔒 🕵️ 🫧</c> (2026-12-04, the user's ask and order; the toolbar keeps its
-    /// slots too, the user's pick). While the policy is off, <c>🚫</c> alone: nothing runs, so neither the police nor isolation matter (the
-    /// user's pick). Isolation's glyph is left out where it isn't available here (no backend: never <see cref="Shell.ShellContainment.Available"/>,
-    /// which is true whenever isolation is off). The policy is the toolbar's own parse (<see cref="ToolbarPolicy"/>, never a warning for a
-    /// hand-edited word); detective only where the watch runs on <paramref name="host"/>. Pure.
+    /// The working directory as the tool bar and the hint row show it (the profile folder as <c>~</c>, 2026-10-04; shared later on 2026-10-12). From
+    /// 2026-12-03 to 2026-12-04 a shell mark followed it (the policy's, the police's and isolation's glyphs, each its own click); it went (the user's
+    /// call) because the toolbar's own policy, police and isolation items say the same.
     /// </summary>
-    public static string ShellPathMark(AppSettingsData shown, Shell.ShellHost? host)
-    {
-        ArgumentNullException.ThrowIfNull(shown);
-        var here = host ?? Shell.ShellHost.Here;
-        var policy = ToolbarPolicy(shown);
-        string policyGlyph = SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, Shell.CommandPolicy.Name(policy)) ?? "";
-        if (policy == Shell.CommandPolicyMode.Off)
-        {
-            return policyGlyph;
-        }
-
-        string police = ShellText.PoliceMode(shown.ShellPolice, shown.ShellPoliceWatch, here.Backends.HasFlag(Shell.ShellBackends.Watch));
-        string mark = policyGlyph + " " + SettingsMenu.ValueGlyph(SettingsField.ShellPolice, police);
-        return Shell.ShellContainment.Unavailability(here) is not null ? mark
-            : mark + " " + (shown.ShellIsolation ? ScreenPane.IsolationGlyph : ShellText.IsolationOffGlyph);
-    }
-
-    /// <summary>The working directory as the tool bar and the hint row show it (the profile folder as <c>~</c>, 2026-10-04; shared later on 2026-10-12).</summary>
     private string WorkingDirectoryLabel(AppSettingsData shown) =>
         ScreenPane.HomeTilde(WorkingDirectory.Resolve(shown.WorkingDirectory, _settings.ProfileDirectory), UserProfileFolder);
 
@@ -2908,11 +2885,6 @@ internal sealed partial class ChatScreen
         return policy;
     }
 
-    /// <summary>
-    /// The line a double-click on the hint row's shell mark runs (2026-12-04, the user's pick: each glyph its own row): the glyph's toolbar
-    /// landing (<see cref="ToolbarWord"/>: the policy's, the police's or isolation's row), isolation's for a glyph that is none of them.
-    /// </summary>
-    public static string PathMarkLine(string glyph) => ToolbarWord(glyph) ?? ShellText.IsolationLandingLine;
 
     /// <summary>The line the path's double-click runs: <c>/cwd browse</c>, the picker on the pane. Pinned.</summary>
     public const string CwdBrowseLine = "/cwd " + CwdBrowseWord;
@@ -2943,7 +2915,6 @@ internal sealed partial class ChatScreen
             ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
             ScreenPane.HintZone.Kv => ServerKvLine,   // 2026-12-04
             ScreenPane.HintZone.Path => CwdBrowseLine,
-            ScreenPane.HintZone.PathMark => PathMarkLine(row.Glyph),   // 2026-12-03: the shell mark after it, each glyph as its toolbar item (2026-12-04)
             ScreenPane.HintZone.Row or ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
             _ => null,
         },
@@ -3301,7 +3272,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.Status => ScreenPane.HintSlot.Strip,
                 // An armed hint takes the text sections' place; the model and the working directory pinned right keep theirs (2026-10-13).
                 StatusBarItems.Model when armed is null || right => ScreenPane.HintSlot.Model,
-                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective()), ShellPathMark(EffectiveView(), IsolationHost)),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
+                StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
                 StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : ""),
@@ -13818,7 +13789,6 @@ internal sealed partial class ChatScreen
                                 ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
                                 ScreenPane.HintZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
                                 ScreenPane.HintZone.Path => CwdBrowseLine,   // the working directory (later on 2026-10-12), as the tool bar's path
-                                ScreenPane.HintZone.PathMark => PathMarkLine(hint.Hit.Glyph),   // its shell mark (2026-12-03), each glyph as its toolbar item (2026-12-04)
                                 ScreenPane.HintZone.Usage => SlashCommands.UsageWord,
                                 _ => SlashCommands.SettingsWord,
                             };

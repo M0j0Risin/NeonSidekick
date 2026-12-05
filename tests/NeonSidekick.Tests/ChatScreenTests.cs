@@ -3055,17 +3055,10 @@ public partial class ChatScreenTests : IDisposable
     private int Tb(string glyph) => ToolbarColumns.X(_settings.Current, glyph, _toolbarHere);
 
     /// <summary>
-    /// <paramref name="path"/> as the toolbar draws it under the settings now with <paramref name="policy"/> and <paramref name="police"/>
-    /// (2026-12-03, plan reactive-taco item #8): its shell mark after it (policy, police and, where this system has isolation, 🫧 / 🦋;
-    /// 2026-12-04; 🚫 alone under off).
+    /// <paramref name="path"/> as the toolbar draws it in <paramref name="room"/> cells. It carried the shell mark from 2026-12-03 until 2026-12-04,
+    /// when the mark went (the user's call: the toolbar's own items say it).
     /// </summary>
-    private string Pathed(string path, CommandPolicyMode policy = CommandPolicyMode.Ask, bool police = true, int room = int.MaxValue)
-    {
-        var shown = Settings.AppSettings.Copy(_settings.Current);
-        shown.ShellCommandPolicy = CommandPolicy.Name(policy);
-        shown.ShellPolice = police;
-        return ScreenPane.PathAndMark(path, ChatScreen.ShellPathMark(shown, null), room);   // fitted in room cells as the toolbar fits it
-    }
+    private static string Pathed(string path, int room = int.MaxValue) => ScreenPane.FitPath(path, room);
 
     /// <summary>Two clicks on one cell, pushed to the scripted input.</summary>
     private void PushDoubleClick(int x, int y)
@@ -11116,8 +11109,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
-        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd, CommandPolicyMode.Off), 239), output);   // 🚫 under off since 2026-12-01
-        string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd, CommandPolicyMode.Yolo, police: false), 239);   // the shell mark while the policy isn't off (2026-12-03; the police off here)
+        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd), 239), output);   // 🚫 under off since 2026-12-01
+        string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd), 239);
         Assert.Contains(yolo, output);
         int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int landed = output.LastIndexOf(PolicyRowLanded("yolo"), StringComparison.Ordinal);
@@ -11146,8 +11139,8 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
-        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd, CommandPolicyMode.Off), 239), output);   // 🚫 under off since 2026-12-01
-        string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd, CommandPolicyMode.Yolo, police: false), 239);   // the shell mark while the policy isn't off (2026-12-03; the police off here)
+        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd), 239), output);   // 🚫 under off since 2026-12-01
+        string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd), 239);
         Assert.Contains(yolo, output);
         int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Automation · Voice · Toolbars ") + "\n", StringComparison.Ordinal);
         int landed = output.LastIndexOf(PolicyRowLanded("yolo"), StringComparison.Ordinal);
@@ -11199,7 +11192,7 @@ public partial class ChatScreenTests : IDisposable
 
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true), Pathed(cwd), 239), output);   // the disk there with Memory on and off alike
-        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false), Pathed(cwd, police: false), 239), output);
+        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false), Pathed(cwd), 239), output);
         Assert.Equal("off", _settings.Current.MemoryMode);
         Assert.False(_settings.Current.ShellPolice);
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
@@ -11214,7 +11207,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(output.IndexOf(settings, StringComparison.Ordinal) < output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal), output);   // the lock's pair: the policy's row
         Assert.DoesNotContain(ChatScreen.PoliceToolGlyph, output[output.LastIndexOf(policeOff, StringComparison.Ordinal)..]);   // the row under the last pane and after it: no officer
         Assert.Contains(ChatScreen.NinjaToolGlyph, output[output.LastIndexOf(policeOff, StringComparison.Ordinal)..]);           // the ninja instead
-        string ninjaRow = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false), Pathed(cwd, police: false), 239);
+        string ninjaRow = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false), Pathed(cwd), 239);
         Assert.True(output.IndexOf(ninjaRow, StringComparison.Ordinal) < output.LastIndexOf(policeOff, StringComparison.Ordinal), output);   // the ninja's pair: the police's row again
         Assert.True(output.LastIndexOf(settings, StringComparison.Ordinal) < output.LastIndexOf(policeOff, StringComparison.Ordinal), output);   // the click no longer lands on the blanks (/settings until 2026-10-02)
         Assert.All(new[] { "/memory" }, word => Assert.DoesNotContain("› " + word, output));
@@ -12370,7 +12363,7 @@ public partial class ChatScreenTests : IDisposable
             Key(Keys.Escape),
             input =>
             {
-                input.PushClick(226, 103);                       // the path ends before its shell mark (2026-12-04: three glyphs on 231–238, a blank at 230)
+                input.PushClick(226, 103);                       // the path
                 input.PushClick(225, 103);
             },
             Key(Keys.Escape),                                    // the folder picker closed: the directory kept
@@ -12442,7 +12435,7 @@ public partial class ChatScreenTests : IDisposable
             Key(Keys.Escape),
             input =>
             {
-                input.PushClick(226, 103);                       // the path ends before its shell mark (2026-12-04: three glyphs on 231–238, a blank at 230)
+                input.PushClick(226, 103);                       // the path
                 input.PushClick(225, 103);
             },
             Key(Keys.Escape),                                    // the folder picker closed: the directory kept
@@ -12699,7 +12692,7 @@ public partial class ChatScreenTests : IDisposable
             input => { int y = HintRowUnderPane(); input.PushClick(236, y); input.PushClick(236, y); },   // the name under the settings: the server picker
             input => { int y = HintRowUnderPane(); input.PushClick(238, y); input.PushClick(238, y); },   // the mark under the picker: the reasoning picker
             input => { int y = HintRowUnderPane(); input.PushClick(238, y); input.PushClick(238, y); },   // the mark under it: closed
-            input => { input.PushClick(226, 103); input.PushClick(225, 103); },                             // the path at the idle line: the folder picker (its shell mark on 231–238 since 2026-12-04)
+            input => { input.PushClick(226, 103); input.PushClick(225, 103); },                             // the path at the idle line: the folder picker
             input => { int y = ToolbarUnderPane(); input.PushClick(226, y); input.PushClick(225, y); },   // the path under it: closed, the directory kept
             Line("/settings"),
             input => { int y = HintRowUnderPane(); input.PushClick(60, y); input.PushClick(60, y); },     // the hint row's blanks under the settings: closed
@@ -12845,7 +12838,7 @@ public partial class ChatScreenTests : IDisposable
         StepsWhenIdle(
             input => { input.PushClick(0, 103); input.PushClick(1, 103); },       // 📊: the Usage pane
             Key(Keys.Escape),
-            input => { input.PushClick(226, 103); input.PushClick(225, 103); },   // the path (its shell mark on 231–238 since 2026-12-04): the folder picker
+            input => { input.PushClick(226, 103); input.PushClick(225, 103); },   // the path: the folder picker
             Key(Keys.Escape),
             Line("/exit"));
 
@@ -15009,7 +15002,7 @@ public partial class ChatScreenTests : IDisposable
                     PushDoubleClick(Tb(ChatScreen.SessionsToolGlyph), ToolbarUnder(ToolsText.Label));           // 💬 under it (later on 2026-09-21): closed, the Sessions opened (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
                     break;
                 case 4:
-                    PushDoubleClick(226, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened (its shell mark on 231–238 since 2026-12-04)
+                    PushDoubleClick(226, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened
                     break;
                 case 5:
                     Scripted().PushClick(ToolbarBlank(), 103);                  // the blanks at the busy row: the settings
@@ -15069,7 +15062,7 @@ public partial class ChatScreenTests : IDisposable
                     PushDoubleClick(Tb(ChatScreen.SessionsToolGlyph), ToolbarUnder(ToolsText.Label));           // 💬 under it (later on 2026-09-21): closed, the Sessions opened (+3 since 📱, 2026-10-14) (+3 since 🪄, 2026-11-01)
                     break;
                 case 4:
-                    PushDoubleClick(226, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened (its shell mark on 231–238 since 2026-12-04)
+                    PushDoubleClick(226, ToolbarUnder(UsageSessionsPaneTitle));            // the path under it: closed, nothing opened
                     break;
                 case 5:
                     Scripted().PushClick(ToolbarBlank(), 103);                  // the blanks at the busy row: the settings
@@ -27435,7 +27428,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the hint row 102, the toolbar 103
         StepsWhenIdle(
-            input => input.PushClick(226, 103, MouseButton.Right),   // the path: nothing (its shell mark on 231–238 since 2026-12-04)
+            input => input.PushClick(226, 103, MouseButton.Right),   // the path: nothing
             input => input.PushClick(ToolbarBlank(), 103, MouseButton.Right),   // the blanks: the settings (read off the row since 2026-10-17, the Mac pass: a macOS temp path reaches column 120)
             Key(Keys.Escape),
             input => input.PushClick(0, 103, MouseButton.Right),     // ⚙️: the settings

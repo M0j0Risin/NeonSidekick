@@ -350,9 +350,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The working directory on the hint row (later on 2026-10-12, Hint bar's Working directory): its first column and cells, −1 / 0 for none drawn whole.
     private int _hintPathColumn = -1;
     private int _hintPathCells;
-    private int _hintPathMarkColumn = -1;   // the isolation mark after the working directory (2026-12-03)
-    private int _hintPathMarkCells;
-    private string _hintPathMark = "";   // its glyphs (2026-12-04: policy, police, isolation), for the glyph a click lands on
 
     // The usage zone (HintZone.Usage, 2026-09-21) as last drawn, in either row: the token tally
     // (Usage) on the standing row, the spinner and its label on the busy row — its first column
@@ -525,13 +522,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         Path,
 
         /// <summary>
-        /// The shell mark after the working directory (2026-12-03, plan reactive-taco item #8, the user's ask): a double-click on one of its
-        /// glyphs (<see cref="HintHit.Glyph"/>; policy, police, isolation since 2026-12-04) lands on that glyph's row, as its toolbar item does.
-        /// Last, so the pinned numbers stand; its pairing key is <see cref="HintPathMarkKey"/> less the glyph's column.
-        /// </summary>
-        PathMark,
-
-        /// <summary>
         /// The embedded KV cache's precision leading the model's name (2026-12-04, the user's ask: <i>Show KV on tool bars</i>): a
         /// double-click lands on <c>/settings</c> › Embedded › KV cache (<c>/server kv</c>). Last, so the pinned numbers stand.
         /// </summary>
@@ -615,15 +605,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// One item of the toolbar (2026-10-13, <see cref="ToolbarParts"/>): a glyph — <paramref name="Off"/> on the off slab
-    /// (<see cref="Theme.ToolbarOff"/>) —, the path, or the model's name with its reasoning <paramref name="Mark"/>. Since 2026-12-03 (plan
-    /// reactive-taco item #8, the user's ask) the path carries a <paramref name="Mark"/> too: the isolation glyph (🫧 / 🦋), which hits as
-    /// the Isolation item's glyph.
+    /// (<see cref="Theme.ToolbarOff"/>) —, the path, or the model's name with its reasoning <paramref name="Mark"/>. The path carried a shell
+    /// mark from 2026-12-03 (plan reactive-taco item #8) until 2026-12-04 (the user's call: the toolbar's own policy, police and isolation
+    /// items say it).
     /// </summary>
     public readonly record struct ToolbarItem(ToolbarItemKind Kind, string Text, bool Off = false, string Mark = "")
     {
         public static ToolbarItem GlyphOf(string glyph, bool off = false) => new(ToolbarItemKind.Glyph, glyph, off);
 
-        public static ToolbarItem PathOf(string path, string mark = "") => new(ToolbarItemKind.Path, path, false, mark);
+        public static ToolbarItem PathOf(string path) => new(ToolbarItemKind.Path, path);
 
         public static ToolbarItem ModelOf(string name, string mark = "") => new(ToolbarItemKind.Model, name, false, mark);
 
@@ -899,7 +889,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_busyLabel is null && y == top + HintRowBelowCursor)
             {
-                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, -1, 0, -1, 0, x, _hintPathMark, _hintKvCells), null);
+                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, -1, 0, -1, 0, x, _hintKvCells), null);
             }
 
             return null;
@@ -976,10 +966,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         public static HintSlot Strip { get; } = new(HintSlotKind.Strip);
         public static HintSlot Model { get; } = new(HintSlotKind.Model);
         public static HintSlot Of(string text) => new(HintSlotKind.Text, text);
-        public static HintSlot Path(string text, string mark = "") => new(HintSlotKind.Path, text) { Mark = mark };
-
-        /// <summary>The working directory's isolation mark (2026-12-03, plan reactive-taco item #8): 🫧 / 🦋 after the path, "" for none.</summary>
-        public string Mark { get; init; } = "";
+        public static HintSlot Path(string text) => new(HintSlotKind.Path, text);
         public static HintSlot UsageOf(string text) => new(HintSlotKind.Usage, text);
         public static HintSlot Spinner { get; } = new(HintSlotKind.Spinner);
 
@@ -989,13 +976,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>The working directory on the hint row in the off-pane and pairing keys (later on 2026-10-12): far from every column's key. Pinned.</summary>
     public const int HintPathKey = -500_003;
-
-    /// <summary>
-    /// The base of the hint row's shell mark's pairing keys (2026-12-03, plan reactive-taco item #8): a glyph's key is this less its column
-    /// (2026-12-04, three glyphs, so a click on one then another doesn't pair), a band of its own below the lower rule's (−600 000) and above
-    /// the pictures' (−1 000 000); −500 006 alone until then.
-    /// </summary>
-    public const int HintPathMarkKey = -700_000;
 
     /// <summary>
     /// The timers on the hint row in the pairing keys (2026-10-13): far from every column's key. −500 005 since 2026-11-24 (the last-7
@@ -1927,25 +1907,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         return name.Length == 0 ? "" : TrailerText(name, mark);
     }
 
-    /// <summary>
-    /// The working directory and its isolation <paramref name="mark"/> in <paramref name="room"/> cells (2026-12-03, plan reactive-taco item #8:
-    /// <see cref="NameAndMark"/>'s shape): the path cut from the front ahead of the mark as <see cref="FitPath"/> cuts it, the mark never cut;
-    /// empty, the mark gone too, when the path collapses. Pure.
-    /// </summary>
-    public static string PathAndMark(string path, string mark, int room)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(mark);
-        if (room < 1 || path.Length == 0)
-        {
-            return "";
-        }
-
-        int markCells = mark.Length == 0 ? 0 : TextCells.Width(mark) + MarkSeparator.Length;
-        string fitted = FitPath(path, room - markCells);
-        return fitted.Length == 0 ? "" : TrailerText(fitted, mark);
-    }
-
     /// <summary>Between the toolbar's path and the model's name after it (2026-10-12). Pinned.</summary>
     public const string ToolbarModelSeparator = " · ";
 
@@ -2061,7 +2022,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         // The name first, in what all but the path leaves; then the path in what is left (the path collapses first, as it always did).
         bool nameRight = right.Any(r => r.Kind == ToolbarItemKind.Model);
         FitText(ToolbarItemKind.Model, (run, room) => NameAndMark(run.Text, run.Mark, nameRight ? Math.Min(Math.Max(1, cells / 2), room) : room), withoutPath: true);
-        FitText(ToolbarItemKind.Path, (run, room) => PathAndMark(run.Text, run.Mark, room), withoutPath: false);   // its isolation mark after it (2026-12-03)
+        FitText(ToolbarItemKind.Path, (run, room) => FitPath(run.Text, room), withoutPath: false);
         left = TrimDividers(left);
         right = TrimDividers(right);
 
@@ -5897,7 +5858,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return false;
             }
 
-            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, _hintPathMarkColumn, _hintPathMarkCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintPathMark, _hintKvCells);
+            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintKvCells);
             if (hit.Zone == HintZone.Row && _tallyColumn >= 0 && x >= _tallyColumn && x < _tallyColumn + _tallyCells)
             {
                 hit = new HintHit(HintZone.Usage, "", _tallyColumn);   // the busy row's tally apart from the spinner (2026-10-13)
@@ -5958,34 +5919,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         HintHitAt(strip, stripColumn, trailerColumn, trailerEnd, markColumn, markEnd, -1, 0, queuedColumn, queuedCells, usageColumn, usageCells, labelColumn, labelCells, x);
 
     /// <summary>
-    /// <see cref="HintHitAt(string, int, int, int, int, int, int, int, int, int, int, int, int)"/> with the working directory's
-    /// <paramref name="pathCells"/> from <paramref name="pathColumn"/> (−1 for none; later on 2026-10-12): <see cref="HintZone.Path"/>. Pinned.
+    /// The widest <c>HintHitAt</c>: <see cref="HintHitAt(string, int, int, int, int, int, int, int, int, int, int, int, int)"/> with the working
+    /// directory's <paramref name="pathCells"/> from <paramref name="pathColumn"/> (−1 for none; later on 2026-10-12): <see cref="HintZone.Path"/>;
+    /// and the KV cache's precision leading the name, <paramref name="kvCells"/> wide (2026-12-04). The path's shell mark, a zone of its own from
+    /// 2026-12-03, went on 2026-12-04 (the user's call: the toolbar's own items say it). Pinned.
     /// </summary>
-    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x) =>
-        HintHitAt(strip, stripColumn, trailerColumn, trailerEnd, markColumn, markEnd, pathColumn, pathCells, -1, 0, queuedColumn, queuedCells, usageColumn, usageCells, labelColumn, labelCells, x);
-
-    /// <summary>
-    /// The widest <c>HintHitAt</c> with the working directory's shell mark: the <paramref name="pathMarkCells"/> from
-    /// <paramref name="pathMarkColumn"/> (−1 for none; 2026-12-03, plan reactive-taco item #8) are <see cref="HintZone.PathMark"/>, ahead of the
-    /// path's, as the model's mark is ahead of its name. With the mark's text <paramref name="pathMark"/> (2026-12-04: policy, police,
-    /// isolation), the hit names the glyph under <paramref name="x"/> at that glyph's column, and a blank between two glyphs is the row's. Pinned.
-    /// </summary>
-    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int pathMarkColumn, int pathMarkCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, string pathMark = "", int kvCells = 0)
+    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, int kvCells = 0)
     {
         ArgumentNullException.ThrowIfNull(strip);
-        ArgumentNullException.ThrowIfNull(pathMark);
-        if (pathMarkColumn >= 0 && x >= pathMarkColumn && x < pathMarkColumn + pathMarkCells)
-        {
-            if (pathMark.Length == 0)
-            {
-                return new HintHit(HintZone.PathMark, "", pathMarkColumn);
-            }
-
-            return TryStripGlyphAt(pathMark, x - pathMarkColumn, out string markGlyph, out int glyphColumn)
-                ? new HintHit(HintZone.PathMark, markGlyph, pathMarkColumn + glyphColumn)
-                : new HintHit(HintZone.Row, "", -1);
-        }
-
         if (markColumn >= 0 && x >= markColumn && x < markEnd)
         {
             return new HintHit(HintZone.Mark, "", markColumn);
@@ -6148,18 +6089,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
                     return mark >= 0 && x >= mark ? new ToolbarHit(ToolbarZone.Mark, "", mark) : new ToolbarHit(ToolbarZone.Model, "", run.Column);
                 case ToolbarItemKind.Path:
-                    // The shell mark after the path (2026-12-03, plan reactive-taco item #8): each glyph its toolbar item's (policy, police,
-                    // isolation since 2026-12-04), so one click shows its note and a double-click lands on its row, by construction the item's
-                    // spot (the user's point); a blank between two is the row's.
-                    int pathMark = run.Mark.Length > 0 && run.Text.EndsWith(run.Mark, StringComparison.Ordinal) ? run.Column + run.Cells - TextCells.Width(run.Mark) : -1;
-                    if (pathMark < 0 || x < pathMark)
-                    {
-                        return new ToolbarHit(ToolbarZone.Path, "", run.Column);
-                    }
-
-                    return TryStripGlyphAt(run.Mark, x - pathMark, out string markGlyph, out int markColumn)
-                        ? new ToolbarHit(ToolbarZone.Glyph, markGlyph, pathMark + markColumn)
-                        : new ToolbarHit(ToolbarZone.Row, "", -1);
+                    return new ToolbarHit(ToolbarZone.Path, "", run.Column);
                 case ToolbarItemKind.Divider:
                     return new ToolbarHit(ToolbarZone.Row, "", -1);   // a divider is a blank's (later on 2026-10-13)
                 default:
@@ -8521,8 +8451,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _markEnd = int.MaxValue;
             _hintPathColumn = -1;
             _hintPathCells = 0;
-            _hintPathMarkColumn = -1;
-            _hintPathMarkCells = 0;
             _usageColumn = -1;
             _usageCells = 0;
             _labelColumn = -1;
@@ -8578,8 +8506,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintStripColumn = 0;
             _hintPathColumn = -1;   // the working directory is the standing row's alone
             _hintPathCells = 0;
-            _hintPathMarkColumn = -1;
-            _hintPathMarkCells = 0;
             // The usage zone: the frame, the label and the tally after the prefix — when the fit kept them
             // whole. A tally the fit cut leaves the frame and whichever comes first — the label, or the tally
             // ahead of a trailing one.
@@ -8931,7 +8857,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             {
                 HintSlotKind.Strip => new HintPart(HintPartKind.Strip, strip),
                 HintSlotKind.Model => model,
-                HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? "", slot.Mark ?? ""),
+                HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? ""),
                 HintSlotKind.Usage => new HintPart(HintPartKind.Usage, Spaced(slot.Text ?? "")),
                 _ => new HintPart(HintPartKind.Text, Spaced(slot.Text ?? "")),
             };
@@ -8992,7 +8918,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 HintSlotKind.Strip => new HintPart(HintPartKind.Strip, _strip()),
                 HintSlotKind.Usage => new HintPart(HintPartKind.Usage, usage),
                 HintSlotKind.Model => model,
-                HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? "", slot.Mark ?? ""),
+                HintSlotKind.Path => new HintPart(HintPartKind.Path, slot.Text ?? ""),
                 _ => null,
             };
             if (part is { } shown)
@@ -9030,8 +8956,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         ApplyHintZones(laid, max);
         _hintPathColumn = -1;   // no button under a reply, as the tool bar's path
         _hintPathCells = 0;
-        _hintPathMarkColumn = -1;
-        _hintPathMarkCells = 0;
         _usageColumn = -1;
         _usageCells = 0;
         _labelColumn = -1;
@@ -9085,17 +9009,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         var path = laid.Find(HintPartKind.Path);
         _hintPathColumn = path is { Whole: true } pa ? pa.Column : -1;
         _hintPathCells = path is { Whole: true } ? (path.Value.Last ? Math.Max(path.Value.Cells, max - path.Value.Column) : path.Value.Cells) : 0;
-        _hintPathMarkColumn = -1;
-        _hintPathMarkCells = 0;
-        _hintPathMark = "";
-        if (path is { Whole: true } marked && marked.Mark.Length > 0 && marked.Text.EndsWith(marked.Mark, StringComparison.Ordinal))
-        {
-            // The shell mark (2026-12-03, plan reactive-taco item #8): its cells to the path's end, the path's stopping before it.
-            _hintPathMark = marked.Mark;
-            _hintPathMarkColumn = marked.Column + marked.Cells - TextCells.Width(marked.Mark);
-            _hintPathMarkCells = _hintPathColumn + _hintPathCells - _hintPathMarkColumn;
-            _hintPathCells = _hintPathMarkColumn - _hintPathColumn;
-        }
     }
 
     /// <summary>
@@ -9160,7 +9073,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         var right = rightParts.Where(Present).ToList();
         bool nameRight = right.Any(part => part.Kind == HintPartKind.Model);
         FitText(HintPartKind.Model, (part, room) => FitTrailer(part.Text, part.Mark, nameRight ? Math.Min(max / 2, room) : room), withoutPath: true);
-        FitText(HintPartKind.Path, (part, room) => PathAndMark(part.Text, part.Mark, room), withoutPath: false);   // its isolation mark after it (2026-12-03)
+        FitText(HintPartKind.Path, (part, room) => FitPath(part.Text, room), withoutPath: false);
 
         bool cutFirst = false;
         bool spinnerRight = right.Any(part => part.Kind == HintPartKind.Spinner);

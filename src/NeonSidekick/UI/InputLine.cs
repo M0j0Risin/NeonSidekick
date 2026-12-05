@@ -556,7 +556,6 @@ public sealed partial class InputLine
     {
         ScreenPane.HintZone.Strip => 8 + hit.Column,
         ScreenPane.HintZone.Path => ScreenPane.HintPathKey,   // later on 2026-10-12: its number would be the strip's first column's
-        ScreenPane.HintZone.PathMark => ScreenPane.HintPathMarkKey - hit.Column,   // 2026-12-03: as the path's; one per glyph (2026-12-04)
         ScreenPane.HintZone.Kv => ScreenPane.HintKvKey,   // 2026-12-04: its number would be the strip's third column's
         _ => (int)hit.Zone,
     };
@@ -590,7 +589,7 @@ public sealed partial class InputLine
     /// What two clicks on the upper rule's session name must share to pair (2026-09-28): between the toolbar's keys (a column
     /// each, down from −5) and the pictures' (<see cref="PicturePairKey"/>, from −1 000 000 down), so it is no other part's. The fixed
     /// keys beside it (<see cref="ScreenPane.ToolbarModelKey"/> −500 002, <see cref="ScreenPane.HintPathKey"/> −500 003,
-    /// <see cref="ScreenPane.ToolbarMarkKey"/> −500 004, <see cref="ScreenPane.HintTimersKey"/> −500 005, <see cref="ScreenPane.HintPathMarkKey"/> −500 006) are each their own; the off-pane hint
+    /// <see cref="ScreenPane.ToolbarMarkKey"/> −500 004, <see cref="ScreenPane.HintTimersKey"/> −500 005) are each their own; the off-pane hint
     /// keys sit at −300 000 and −400 000, the lower rule's at −600 000 (2026-11-24, the last-7 review's #18). Pinned.
     /// </summary>
     public const int RuleTitlePairKey = -500_000;
