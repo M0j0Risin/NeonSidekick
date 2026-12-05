@@ -14,7 +14,7 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheAvatarRow_IsUnderMemoryMode_OnChat_ItsValueTheEmojiAndItsName_TheRobotByDefault()
     {
-        Assert.Equal(SettingsField.ModelAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][3]);   // Profile, Working directory, Memory mode, Avatar (the user's order, 2026-10-11)
+        Assert.Equal(SettingsField.ModelAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][8]);   // Avatars under Profile and Theme since 2026-12-04 (the user's asks); Profile, Working directory, Memory mode, Avatar from 2026-10-11
         Assert.Equal("Model avatar", SettingsMenu.FieldName(SettingsField.ModelAvatar));   // "Avatar" until 2026-10-12
         Assert.False(SettingsMenu.IsToggle(SettingsField.ModelAvatar));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.ModelAvatar));
@@ -29,7 +29,7 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheUserAvatarRow_IsUnderModelAvatar_SpeakNoEvilByDefault()
     {
-        Assert.Equal(SettingsField.UserAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][4]);   // right under Model avatar (2026-10-12, the user's ask)
+        Assert.Equal(SettingsField.UserAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][9]);   // right under Model avatar (2026-10-12, the user's ask)
         Assert.Equal("User avatar", SettingsMenu.FieldName(SettingsField.UserAvatar));
         Assert.False(SettingsMenu.IsToggle(SettingsField.UserAvatar));
         Assert.Equal("🙊", new AppSettingsData().UserAvatar);   // 🙊 again since 2026-11-01 (🙊 from 2026-10-13, 🧿 from 2026-10-18; none until then)
@@ -44,7 +44,7 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 120;
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // User avatar, under Model avatar: the picker
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // User avatar, under Model avatar (Avatars, under Profile and Theme since 2026-12-04): the picker
         _console.Input.PushText("fox");
         Push(Keys.Enter);                                                // 🦊
         Push(Keys.Enter);                                                // the picker again, the cursor on 🦊
@@ -66,7 +66,7 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 120;
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Avatar, under Memory mode (2026-10-11): the picker
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Model avatar, Avatars' first under Profile and Theme (2026-12-04; under Memory mode from 2026-10-11): the picker
         _console.Input.PushText("fox");       // a search: the results, 🦊 first, under the cursor
         Push(Keys.Enter, Keys.Escape);
 
@@ -85,7 +85,7 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 120;
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Model avatar (Avatars, since 2026-12-04)
         _console.Input.PushText("thumbs up");
         Push(Keys.Enter);                     // 👍: its six tones, the cursor on none
         Push(Keys.Right, Keys.Right, Keys.Right, Keys.Enter, Keys.Escape);   // medium
@@ -104,7 +104,7 @@ public partial class SettingsMenuTests
         _console.Profile.Width = 120;
         _settings.Update(d => d.ModelAvatar = "🦊");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the picker opens on Animals, the cursor on 🦊
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // the picker opens on Animals, the cursor on 🦊
         Push(Keys.Home, Keys.Right, Keys.Enter, Keys.Escape);   // 🎲, then 🚫
 
         await menu.ShowAsync(CancellationToken.None);
@@ -120,7 +120,7 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 120;
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Model avatar (Avatars, since 2026-12-04)
         _console.Input.PushText("animal");     // no animal takes a skin tone, so Enter takes the one landed on
         Push(Keys.Home, Keys.Enter);          // 🎲: the cursor onto a result
         Push(Keys.Enter, Keys.Escape);
@@ -140,7 +140,7 @@ public partial class SettingsMenuTests
         _console.Profile.Width = 160;
         Profiles.Create(_dir, "ada", new AppSettingsData { ModelAvatar = "🐙" });
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Model avatar (Avatars, since 2026-12-04)
         _console.Input.PushText("octopus");
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // the search cleared, the picker closed, the menu closed
 
@@ -159,7 +159,7 @@ public partial class SettingsMenuTests
         Profiles.Create(_dir, "ada", new AppSettingsData { ModelAvatar = "🐙" });
         EmojiPrefs.Load(_settings.ProfileDirectory).Picked("🦊");
         var (menu, pane) = PaneMenu();
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Model avatar (Avatars, since 2026-12-04)
         Push(Keys.ShiftTab);                  // no For you for "neon" (a word every profile has): Smileys first, Recent before it
         Push(Keys.Escape, Keys.Escape);
 

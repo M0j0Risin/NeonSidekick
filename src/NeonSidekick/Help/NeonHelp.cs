@@ -98,6 +98,14 @@ internal static class NeonHelp
             return pane;
         }
 
+        // A setting named as a command (2026-12-04, "/copy user prompt"): its whole name, ahead of the command it starts with. Only a
+        // name that itself starts with "/", compared as typed — Squash would make "/theme" the Theme setting.
+        if (Is("setting") && HelpLocation.Rows.Where(r => r.Label.StartsWith('/') && string.Equals(r.Label, q.Trim(), StringComparison.OrdinalIgnoreCase)
+            && HelpLocation.Of(r.Field, windows) is not null).Select(r => r.Field).ToList() is { Count: > 0 } slashNamed)
+        {
+            return string.Join("\n\n", slashNamed.Select(f => SwitchSetting(f, live, windows)));
+        }
+
         if (Is("command") && CommandOf(q) is { } command)
         {
             return HelpText.Command(command) + SeeAlso(command.Command, windows) + (any ? CommandsGroup(command.Command, live, windows) : "");
@@ -358,7 +366,8 @@ internal static class NeonHelp
     private static bool TabMatches(string tab, string words) =>
         string.Equals(tab, words, StringComparison.OrdinalIgnoreCase)
         || (words.Length >= 3 && tab.StartsWith(words, StringComparison.OrdinalIgnoreCase))
-        || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant");   // "homeassistant" is the title itself since 2026-10-10
+        || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
+        || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self hosted" or "selfhosted" or "http");   // Http until 2026-12-04
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";
 
@@ -399,7 +408,7 @@ internal static class NeonHelp
 
         return HelpLocation.Rows
             .Select((row, index) => (Row: row, Score: Score(words, row.Label + " " + row.Place, HelpSettings.Describe(row.Field)), Index: index))
-            .Where(i => i.Score > 0)
+            .Where(i => i.Score > 0 && !SettingsMenu.ShownOnly(i.Row.Field))   // a shown-only row is nothing to set (2026-12-04)
             .OrderByDescending(i => i.Score)
             .ThenBy(i => i.Row.Label.Length)
             .ThenBy(i => i.Index)

@@ -9,7 +9,17 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.EmbeddedLlm;
 
 /// <summary>A running embedded server: its <c>/v1</c> base on loopback, port, per-start key, backend, model id, and whether it reads images.</summary>
-public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision, KvChoice? Kv = null);
+public sealed record EmbeddedServerInfo(Uri BaseUrl, int Port, string ApiKey, LlamaBackend Backend, string ModelId, bool Vision, KvChoice? Kv = null, LayerSplit? Layers = null);
+
+/// <summary>
+/// Where a running model's layers went (2026-12-04, the user's ask): <paramref name="OnGpu"/> of <paramref name="Total"/> on the GPU, the
+/// rest in system memory, read from the main model's load line (<see cref="LlamaLoadReport.MainLayers"/>).
+/// </summary>
+public sealed record LayerSplit(int OnGpu, int Total)
+{
+    /// <summary>The layers llama.cpp left in system memory.</summary>
+    public int OnCpu => Total - OnGpu;
+}
 
 /// <summary>
 /// The KV cache a server started with (2026-12-02): its precision, and for a <c>fit</c> pick the short reason the settings row shows
@@ -143,7 +153,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
     private string? _record;        // a Mac's unguarded start (a test host): the record this host wrote itself
     private LlamaLaunch? _launch;
     private EmbeddedServerInfo? _info;
-    private LlamaLoadReport? _report;   // a VRAM-only start's, until its check
+    private LlamaLoadReport? _report;   // a start's, until it is ready (VRAM only's until its check)
     private KvPrecision _kv;            // the start in progress's cache, for its early exit's words (2026-12-02)
     private TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -164,6 +174,13 @@ public sealed class LlamaServerHost : ILlamaServerHost
     /// allowance and a clean load reads as a spill. Past it the check runs on what came.
     /// </summary>
     public TimeSpan LoadLinesWait { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How long a start with VRAM only off waits, after <c>/health</c> answered 200, for the load's last line, so its layer split is in
+    /// (2026-12-04): the line prints during the load, before ready, and only the pipe can lag. Short, unlike <see cref="LoadLinesWait"/>: a
+    /// build that never prints <c>model loaded</c> costs a second, and the split is taken as it then stands.
+    /// </summary>
+    public TimeSpan LayerLineGrace { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// The guard's executable on a Mac (2026-10-07, <see cref="LlamaGuard"/>): this app's own by default; null — a test host's
@@ -356,7 +373,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
         {
             _tail.Clear();
             _kv = kv;
-            _report = launch.VramOnly ? new LlamaLoadReport() : null;
+            _report = new LlamaLoadReport();   // every start's since 2026-12-04: the layer split
             _loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
@@ -391,12 +408,23 @@ public sealed class LlamaServerHost : ILlamaServerHost
             _launch = launch;
         }
 
+        LayerSplit? layers;
         try
         {
             await WaitReadyAsync(process, port, model, phase, cancellationToken).ConfigureAwait(false);
             if (launch.VramOnly)
             {
                 await CheckVramAsync(process.Id, launch.Backend, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await WaitLayerLineAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            // Read before the finally lets the report go (2026-12-04).
+            lock (_state)
+            {
+                layers = _report?.MainLayers;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException && Killed(process))
@@ -417,7 +445,7 @@ public sealed class LlamaServerHost : ILlamaServerHost
             }
         }
 
-        var info = new EmbeddedServerInfo(new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/v1")), port, key, launch.Backend, model.Id, launch.Vision, choice);
+        var info = new EmbeddedServerInfo(new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/v1")), port, key, launch.Backend, model.Id, launch.Vision, choice, layers);
         lock (_state)
         {
             // A kill between ready and here leaves no server to report: Running would name a dead process.
@@ -434,6 +462,28 @@ public sealed class LlamaServerHost : ILlamaServerHost
 
         DiagnosticLog.Info(Category, string.Create(CultureInfo.InvariantCulture, $"llama-server is ready on 127.0.0.1:{port} (pid {process.Id})."));
         return info;
+    }
+
+    /// <summary>
+    /// A start with VRAM only off (2026-12-04): waits up to <see cref="LayerLineGrace"/> for the load's last line, so the layer split is in;
+    /// past it the split stands as it is (often already in), noted at Debug.
+    /// </summary>
+    private async Task WaitLayerLineAsync(CancellationToken cancellationToken)
+    {
+        Task loaded;
+        lock (_state)
+        {
+            loaded = _loaded.Task;
+        }
+
+        try
+        {
+            await loaded.WaitAsync(LayerLineGrace, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            DiagnosticLog.Debug(Category, EmbeddedLlmText.LayerLineLate(LayerLineGrace));
+        }
     }
 
     /// <summary>
@@ -508,9 +558,16 @@ public sealed class LlamaServerHost : ILlamaServerHost
     {
         lock (_state)
         {
-            return _report?.OutOfMemory == true;
+            return RefusesForMemory(_launch?.VramOnly == true, _report);
         }
     }
+
+    /// <summary>
+    /// Whether an exit before ready is VRAM only's "did not fit" (2026-10-01): a VRAM-only start whose load lines include a failed device
+    /// allocation. Every start keeps a report since 2026-12-04 (the layer split), so an ordinary start's out-of-memory exit stays an early
+    /// exit, which auto's CUDA to Vulkan fallback sees.
+    /// </summary>
+    internal static bool RefusesForMemory(bool vramOnly, LlamaLoadReport? report) => vramOnly && report?.OutOfMemory == true;
 
     private async Task WaitReadyAsync(Process process, int port, EmbeddedModel model, Action<string>? phase, CancellationToken cancellationToken)
     {

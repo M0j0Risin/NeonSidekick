@@ -36,6 +36,13 @@ public sealed record MenuTab(string Title, IReadOnlyList<string> Rows)
     /// </summary>
     public bool Off { get; init; }
 
+    /// <summary>
+    /// A <c>│</c> before its title on the second strip instead of a <c>·</c> (2026-12-04, the user's ask: <c>/settings</c> › Servers'
+    /// <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>, <c>SettingsMenu.DividerBefore</c>). One cell either way, so the layout
+    /// and the click spans are the same.
+    /// </summary>
+    public bool DividerBefore { get; init; }
+
     /// <summary>The tab's hint row; null for the page's.</summary>
     public string? Hint { get; init; }
 
@@ -1643,6 +1650,9 @@ public sealed class MenuPane : INoticeSink
     /// <summary>The indices of the tabs that are <see cref="MenuTab.Off"/> (2026-10-16): the strip draws their titles dim and italic.</summary>
     private static HashSet<int> Offs(IReadOnlyList<MenuTab> tabs) => Enumerable.Range(0, tabs.Count).Where(i => tabs[i].Off).ToHashSet();
 
+    /// <summary>The indices of the sub-tabs a <see cref="MenuTab.DividerBefore"/> marks (2026-12-04): the second strip draws a │ before each.</summary>
+    private static HashSet<int> Dividers(IReadOnlyList<MenuTab> tabs) => Enumerable.Range(0, tabs.Count).Where(i => tabs[i].DividerBefore).ToHashSet();
+
     /// <summary>The indices of the buttons that are <see cref="MenuButton.On"/>: the strip draws them highlighted (later on 2026-09-29).</summary>
     private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons) => Enumerable.Range(0, buttons.Count).Where(i => buttons[i].On && !buttons[i].Hidden).ToHashSet();
 
@@ -1847,7 +1857,7 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } tabs && page.Tab >= 0 && page.Tab < tabs.Count && tabs[page.Tab].SubTabs is { Count: > 0 } subs
-            ? InfoPane.SubStripRows(StripLabel(page, width), Titles(subs), page.Sub, width, Badges(subs), Offs(subs))
+            ? InfoPane.SubStripRows(StripLabel(page, width), Titles(subs), page.Sub, width, Badges(subs), Offs(subs), Dividers(subs))
             : [];
     }
 

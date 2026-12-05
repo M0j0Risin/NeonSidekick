@@ -89,6 +89,7 @@ internal static class HelpLocation
     {
         SettingsField.WorkingDirectory => HelpText.WorkingDirectoryDefault,
         SettingsField.Profile => Profiles.DefaultName,
+        _ when SettingsMenu.ShownOnly(field) => HelpText.ShownOnlyDefault,   // 2026-12-04: no setting behind the row
         _ => SettingsMenu.FieldValue(field, new AppSettingsData(), ProfilePlaceholder) is { Length: > 0 } value ? value : HelpText.EmptyDefault,
     };
 

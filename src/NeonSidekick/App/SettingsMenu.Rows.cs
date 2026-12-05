@@ -1,4 +1,5 @@
 using NeonSidekick.Help;
+using NeonSidekick.Settings;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.App;
@@ -11,7 +12,7 @@ internal sealed partial class SettingsMenu
     /// The section headings of the long tabs (2026-10-04, the UI review: General, LLM and Botchat were long flat lists whose runs the
     /// <see cref="TabFields"/> comment named but the pane never showed): each heading over the field it names, drawn as a
     /// <see cref="SectionRule"/> the cursor never rests on. The LLM tab's split (2026-10-10) kept its runs on Common, Connection
-    /// over the URL now, and gave Http three of its own. Every other tab got its own later that day (the user's ask: the Anthropic
+    /// over the URL now, and gave Http (Self-hosted since 2026-12-04) three of its own. Every other tab got its own later that day (the user's ask: the Anthropic
     /// tab ran the Claude Code server, <c>/claude</c> and the Anthropic API together with nothing saying whose row was whose, and
     /// the rest wanted the same look): Anthropic's Claude Code (the executable both read), Claude Code server, <c>/claude</c>
     /// command and Anthropic API; Embedded, Docker, OpenAI, TTS, STT, Sessions and Advisors in runs of their own, a few rows moved
@@ -27,33 +28,40 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyDictionary<SettingsTab, IReadOnlyList<(SettingsField First, string Title)>> TabSections =
         new Dictionary<SettingsTab, IReadOnlyList<(SettingsField First, string Title)>>
         {
+            // Chat's ten (2026-12-04, the user's picks): Who and where, Input line, Transcript and Screen split, Outside apps gone to /tools.
             [SettingsTab.Chat] =
             [
-                (SettingsField.Profile, "Who and where"),
-                (SettingsField.QueueMode, "Input line"),
-                (SettingsField.TranscriptMarkdown, "Transcript"),
-                (SettingsField.Theme, "Screen"),
-                (SettingsField.DraftEditor, "Outside apps"),
+                (SettingsField.Profile, "Profile"),
+                (SettingsField.Theme, "Theme"),
+                (SettingsField.ModelAvatar, "Avatars"),
+                (SettingsField.QueueMode, "Queue"),
+                (SettingsField.KeepMessageHistory, "Input"),
+                (SettingsField.UserLineStyle, "Prompts"),
+                (SettingsField.TranscriptMarkdown, "Replies"),
+                (SettingsField.ShowImageThumbnails, "Thumbnails"),
+                (SettingsField.ShowHeader, "Layout"),
+                (SettingsField.CheckForUpdatesAtStart, "Updates"),
             ],
             [SettingsTab.Common] =
             [
-                (SettingsField.LlmUrl, "Connection"),
-                (SettingsField.LlmReasoning, "How it answers"),
+                (SettingsField.LlmUrl, "Connection"),   // the reasoning under the model since 2026-12-04; "How it answers" went
                 (SettingsField.LlmOfferTools, "Tools and limits"),
                 (SettingsField.LlmContextLength, "Context"),
                 (SettingsField.LlmPictureKeep, "Pictures and verbs"),
             ],
-            [SettingsTab.Http] =
+            [SettingsTab.Embedded] =
+            [
+                (SettingsField.EmbeddedLlmServer, "Server and models"),
+                (SettingsField.EmbeddedWarmup, "Loading"),          // 2026-12-04, the user's headings
+                (SettingsField.EmbeddedContextSize, "Context"),
+                (SettingsField.EmbeddedBackend, "GPU"),             // "GPU and memory" until then
+                (SettingsField.EmbeddedVision, "Vision and drafting"),
+            ],
+            [SettingsTab.SelfHosted] =
             [
                 (SettingsField.LlmScanMode, "Connection"),
                 (SettingsField.LlmPreserveThinking, "Thinking"),
                 (SettingsField.LlmSampling, "Sampling"),
-            ],
-            [SettingsTab.Embedded] =
-            [
-                (SettingsField.EmbeddedLlmServer, "Server and models"),
-                (SettingsField.EmbeddedBackend, "GPU and memory"),
-                (SettingsField.EmbeddedVision, "Vision and drafting"),
             ],
             [SettingsTab.Docker] =
             [
@@ -137,8 +145,8 @@ internal sealed partial class SettingsMenu
         [(SettingsField.AskUser, "Questions"), (SettingsField.AskMaxQuestions, "Limits")],
         [(SettingsField.WebTools, "Web"), (SettingsField.WebBrowserMode, "Browser"), (SettingsField.WebSearchMethod, "Search"), (SettingsField.WebMetasearchEngines, "Metasearch"), (SettingsField.WebSearxngUrl, "SearXNG (external)"), (SettingsField.WebDownloadMaxMegabytes, "Downloads")],
         [(SettingsField.ShellCommandPolicy, "Policy"), (SettingsField.ShellPolice, "Police"), (SettingsField.ShellIsolation, "Isolation"), (SettingsField.ShellPreferNative, "Commands"), (SettingsField.ShellCodeLanguages, "Scripts")],
-        [(SettingsField.FileTools, "Files"), (SettingsField.FileCheckpoints, "Checkpoints"), (SettingsField.FileTreeMaxLength, "/tree"), (SettingsField.FileMentionFolderMode, "Browsing"), (SettingsField.FileViewImageMaxPerCall, "Limits")],
-        [(SettingsField.ImageTools, "Editing"), (SettingsField.ImageEditOutputFolder, "Folders")],
+        [(SettingsField.FileTools, "Files"), (SettingsField.FileCheckpoints, "Checkpoints"), (SettingsField.FileTreeMaxLength, "/tree"), (SettingsField.FileMentionFolderMode, "Browsing"), (SettingsField.FileViewImageMaxPerCall, "Limits"), (SettingsField.DraftEditor, "Outside apps")],
+        [(SettingsField.ImageTools, "Editing"), (SettingsField.ImageEditOutputFolder, "Folders"), (SettingsField.ImageEditor, "Outside apps")],   // Outside apps off Chat since 2026-12-04 (the user's ask)
         [(SettingsField.UncTools, "Access"), (SettingsField.UncSharesOffered, "Shares")],
         [(SettingsField.PrintTools, "Printing"), (SettingsField.PrintDefaultPrinter, "Output")],
         [(SettingsField.CameraTools, "Shutter"), (SettingsField.CameraDevice, "Device"), (SettingsField.CameraOutputFolder, "Photos"), (SettingsField.CameraWatchSeconds, "Watch")],
@@ -247,13 +255,33 @@ internal sealed partial class SettingsMenu
         return row >= 0 && row < rows.Count ? rows[row] : null;
     }
 
-    /// <summary>The rows of settings tab <paramref name="tab"/> on the pane: a field, or null for a heading (<see cref="TabSections"/>). Pure.</summary>
+    /// <summary>
+    /// A row with no setting behind it, shown only (2026-12-04, <see cref="SettingsField.EmbeddedCpuLayers"/>): Enter and Space do nothing, it is never
+    /// changed, the settings search and the no-pane list leave it out, and its footer has no default line. Pure.
+    /// </summary>
+    public static bool ShownOnly(SettingsField field) => field == SettingsField.EmbeddedCpuLayers;
+
+    /// <summary>
+    /// The fields settings tab <paramref name="tab"/> shows with <paramref name="shown"/> in force (2026-12-04, as <c>/tools</c>' <see cref="ToolsText.ShownFields"/>):
+    /// <see cref="TabFields"/>, less <see cref="SettingsField.EmbeddedCpuLayers"/> while <see cref="AppSettingsData.EmbeddedVramOnly"/> is on (every layer
+    /// is on the GPU then). Everything that draws, numbers or maps a tab's rows reads it, so they agree. Pure.
+    /// </summary>
+    public static IReadOnlyList<SettingsField> ShownTabFields(int tab, AppSettingsData shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        return tab == (int)SettingsTab.Embedded && shown.EmbeddedVramOnly
+            ? TabFields[tab].Where(f => f != SettingsField.EmbeddedCpuLayers).ToList()
+            : TabFields[tab];
+    }
+
+    /// <summary>The rows of settings tab <paramref name="tab"/> with every field of <see cref="TabFields"/> shown: a field, or null for a heading (<see cref="TabSections"/>). Pure.</summary>
     public static IReadOnlyList<SettingsField?> TabRows(int tab) => s_tabRows[tab];
 
-    /// <summary>The pane row of <paramref name="field"/> on settings tab <paramref name="tab"/>, headings counted; −1 when the tab does not show it. Pure.</summary>
-    public static int RowOf(int tab, SettingsField field)
+    /// <summary>The row of <paramref name="field"/> in <see cref="TabRows(int)"/>, headings counted; −1 when the tab does not hold it. Pure.</summary>
+    public static int RowOf(int tab, SettingsField field) => IndexOfRow(s_tabRows[tab], field);
+
+    private static int IndexOfRow(IReadOnlyList<SettingsField?> rows, SettingsField field)
     {
-        var rows = s_tabRows[tab];
         for (int row = 0; row < rows.Count; row++)
         {
             if (rows[row] == field)
@@ -264,6 +292,16 @@ internal sealed partial class SettingsMenu
 
         return -1;
     }
+
+    /// <summary>The rows of settings tab <paramref name="tab"/> on the pane with <paramref name="shown"/> in force: a field, or null for a heading (<see cref="TabSections"/>, <see cref="ShownTabFields"/>). Pure.</summary>
+    public static IReadOnlyList<SettingsField?> TabRows(int tab, AppSettingsData shown)
+    {
+        var fields = ShownTabFields(tab, shown);
+        return ReferenceEquals(fields, TabFields[tab]) ? s_tabRows[tab] : SectionedRows(fields, TabSections.GetValueOrDefault((SettingsTab)tab));
+    }
+
+    /// <summary>The pane row of <paramref name="field"/> on settings tab <paramref name="tab"/> with <paramref name="shown"/> in force, headings counted; −1 when the tab does not show it. Pure.</summary>
+    public static int RowOf(int tab, SettingsField field, AppSettingsData shown) => IndexOfRow(TabRows(tab, shown), field);
 
     /// <summary>
     /// A row's name on a tab titled <paramref name="tabTitle"/> (2026-10-04, the UI review: the Botchat tab said "Botchat" seventeen
@@ -298,7 +336,7 @@ internal sealed partial class SettingsMenu
     /// compiled default on a last line of its own (<see cref="HelpLocation.Default"/>). Pinned.
     /// </summary>
     public static MenuFooter FieldFooter(SettingsField field) =>
-        new(PlainHelp(HelpSettings.Brief(field)), DefaultLabel + HelpLocation.Default(field));
+        new(PlainHelp(HelpSettings.Brief(field)), ShownOnly(field) ? null : DefaultLabel + HelpLocation.Default(field));   // a shown-only row has no default (2026-12-04)
 
     /// <summary>The start of the footer's last line. Pinned.</summary>
     public const string DefaultLabel = "Default: ";

@@ -328,6 +328,7 @@ public class EmbeddedLlmLiveTests
 
         Assert.Equal("tiny", info.ModelId);
         Assert.Equal(info, host.Running);
+        Assert.True(info.Layers is { Total: > 0 }, "the main model's layer split, read on every start (2026-12-04)");
         using (var http = new HttpClient())
         {
             var anonymous = await http.GetAsync(LlmEndpoint.ModelsUrl(info.BaseUrl));

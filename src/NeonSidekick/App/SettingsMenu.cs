@@ -1413,7 +1413,7 @@ public enum SettingsField
     /// <summary>
     /// A picker: the embedded server's KV cache, <c>fit 32k</c> to <c>fit 256k</c>, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>
     /// (<see cref="Settings.AppSettingsData.EmbeddedKvCache"/> and, for a <c>fit</c> row, <see cref="Settings.AppSettingsData.EmbeddedFitContext"/>;
-    /// 2026-12-02, the user's pick). The Embedded tab's row after <see cref="EmbeddedContextSize"/>, under GPU and memory; a change restarts the
+    /// 2026-12-02, the user's pick). The Embedded tab's row after <see cref="EmbeddedContextSize"/>, under Context (GPU and memory until 2026-12-04); a change restarts the
     /// server. <i>Embedded fit target</i> had a row of its own until later that day (the user's call: it only means anything under <c>fit</c>).
     /// </summary>
     EmbeddedKvCache,
@@ -1437,9 +1437,17 @@ public enum SettingsField
     /// 2026-12-04, the user's ask and name, <i>Show KV on tool bars</i>), the Embedded tab's row under <see cref="EmbeddedKvCache"/>. No reconnect.
     /// </summary>
     EmbeddedKvOnToolbars,
+
+    /// <summary>
+    /// Shown only (2026-12-04, the user's ask): the running main model's layers llama.cpp left in system memory (<c>12 of 65</c>), read from its load
+    /// line (<see cref="NeonSidekick.EmbeddedLlm.LayerSplit"/>); blank before a load. The Embedded tab's row under <see cref="EmbeddedGpuLayers"/>, hidden
+    /// while <see cref="EmbeddedVramOnly"/> is on (<see cref="SettingsMenu.ShownTabFields"/>). No setting behind it: Enter and Space do nothing, and the
+    /// search and the changed count skip it (<see cref="SettingsMenu.ShownOnly"/>).
+    /// </summary>
+    EmbeddedCpuLayers,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, Common, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Automation, TTS, STT, Toolbars since 2026-12-04 — Embedded before Http, renamed Self-hosted, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1468,21 +1476,23 @@ public enum SettingsTab
     Common,
 
     /// <summary>
-    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the scan mode and the
-    /// key, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and its Hugging Face switch. A local or LAN
-    /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
-    /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick): Embedded, Docker
-    /// and the Claude Code server run here too. Right after <see cref="Common"/>.
-    /// </summary>
-    Http,
-
     /// <summary>
     /// The embedded model's rows (2026-09-29): the <c>Embedded servers enabled</c> switch, the catalog door, the backend, the
-    /// context size, the GPU layers, the vision switch and the MTP switch — third since 2026-10-04 (LLM before it, the user's order),
+    /// context size, the GPU layers, the vision switch and the MTP switch — right after <see cref="Common"/> since 2026-12-04 (the user's ask:
+    /// <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>); after Http from 2026-10-10; third since 2026-10-04 (LLM before it, the user's order),
     /// second from later on 2026-09-29 (the user's order: General, Embedded, LLM, TTS, STT, Sessions, Botchat); after STT until then,
     /// where the Anthropic API's tab had stood.
     /// </summary>
     Embedded,
+
+    /// <summary>
+    /// The LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's call, out of the LLM tab): the scan mode and the
+    /// key, the thinking sent back and the reasoning estimate, the <c>/sampling</c> door and its Hugging Face switch. A local or LAN
+    /// server reads them, and the embedded LLM and Docker's containers, which are such servers too; the Anthropic API, the OpenAI API
+    /// and the Claude Code server have clients of their own that never do. "Http", not "Local" (the user's pick) until 2026-12-04, then
+    /// "Self-hosted" (the user's pick: the servers you run), after <see cref="Embedded"/>; right after <see cref="Common"/> until then.
+    /// </summary>
+    SelfHosted,
 
     /// <summary>The Docker servers' rows (2026-10-02, the user's ask: a Docker tab next to Embedded): the switch, the containers, the three waits and the exit stop.</summary>
     Docker,
@@ -1887,10 +1897,10 @@ internal sealed partial class SettingsMenu
     public const string StartupServerTitle = "🖥️ Pick an LLM server";
     public const string StartupServerKeys = "Enter = choose · Esc = the first listed";
 
-    private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>();
+    private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, HttpTabTitle, EmbeddedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
+    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, "Sessions", WebUiTabTitle, "Botchat", CommonTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, AnthropicTabTitle, OpenAITabTitle, AdvisorsTabTitle, AutomationTabTitle, "TTS", "STT", ToolbarsTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
     public const string ChatTabTitle = "Chat";
@@ -1907,8 +1917,14 @@ internal sealed partial class SettingsMenu
     /// <summary>The title of the bars' tab, last under Client after Web UI (2026-11-21, the user's name). Pinned.</summary>
     public const string ToolbarsTabTitle = "Toolbars";
 
-    /// <summary>The title of the tab of LLM rows only an OpenAI-compatible HTTP server reads (2026-10-10, the user's pick and casing). Pinned.</summary>
-    public const string HttpTabTitle = "Http";
+    /// <summary>The title of the tab of LLM rows only an OpenAI-compatible HTTP server reads (2026-12-04, the user's pick; "Http" from 2026-10-10). Pinned.</summary>
+    public const string SelfHostedTabTitle = "Self-hosted";
+
+    /// <summary>
+    /// The Servers tabs a <c>│</c> divider comes before on the sub-tab strip (2026-12-04, the user's ask): what every server reads, the servers you run,
+    /// the hosted APIs — <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>.
+    /// </summary>
+    public static readonly IReadOnlySet<SettingsTab> DividerBefore = new HashSet<SettingsTab> { SettingsTab.Embedded, SettingsTab.Anthropic };
 
     /// <summary>The embedded model tab's strip title (2026-09-29). Pinned.</summary>
     public const string EmbeddedTabTitle = "Embedded";
@@ -1925,7 +1941,11 @@ internal sealed partial class SettingsMenu
     /// General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03;
     /// General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; General, Sessions, LLM, TTS, STT from 2026-09-18, Sessions right after General; the Ask,
     /// Files and Web tabs are <c>/tools</c>' since 2026-09-19, <see cref="ToolsTabFields"/>, and the Skills tab
-    /// <c>/skills</c>' Options tab since later that day, <see cref="SkillsTabFields"/>).
+    /// <c>/skills</c>' Options tab since later that day, <see cref="SkillsTabFields"/>). Since 2026-12-04 (the user's asks) Embedded comes before
+    /// Http, renamed Self-hosted; Chat's runs are Profile, Theme, Avatars, Queue, Input, Prompts, Replies (with <c>LLM show thinking</c>, named
+    /// Transcript thinking, off Common), Thumbnails, Layout and Updates, the draft editor and the image viewer moved to <c>/tools</c> › Files'
+    /// File and Image menus (Outside apps); Common's reasoning sits under the model in Connection; Embedded's runs are Server and models, Loading,
+    /// Context, GPU and Vision and drafting. The history below is how it stood before.
     /// Chat (General until 2026-10-10) is spelled out in five runs (2026-10-01, the user's call: 24 rows grown by "under X" and "last" had scattered their
     /// kin — the working directory at the top and its header switch far below, the theme apart from the themed viewer): who and where
     /// (the profile, what a new one copies, where its files live, the memory it carries; since 2026-10-11 the avatar under them, the user's
@@ -1959,25 +1979,35 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> TabFields =
     [
-        [SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode, SettingsField.ModelAvatar, SettingsField.UserAvatar,
-         SettingsField.CheckForUpdatesAtStart, SettingsField.QueueMode, SettingsField.QueueCancelMode, SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.EmojiPicker, SettingsField.MidiInput,
-         SettingsField.TranscriptMarkdown, SettingsField.PastePreviewLines, SettingsField.ShowImageThumbnails, SettingsField.ImageThumbnailSize, SettingsField.CopyUserPrompt, SettingsField.UserLineStyle, SettingsField.ReplyFooter, SettingsField.WebFooter,
-         SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash, SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
-         SettingsField.DraftEditor, SettingsField.ImageEditor],
+        [SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode,
+         SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash,
+         SettingsField.ModelAvatar, SettingsField.UserAvatar,
+         SettingsField.QueueMode, SettingsField.QueueCancelMode,
+         SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.EmojiPicker, SettingsField.MidiInput,
+         SettingsField.UserLineStyle, SettingsField.PastePreviewLines, SettingsField.CopyUserPrompt,
+         SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.ReplyFooter, SettingsField.WebFooter,
+         SettingsField.ShowImageThumbnails, SettingsField.ImageThumbnailSize,
+         SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
+         SettingsField.CheckForUpdatesAtStart],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName,
          SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLogText, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
         [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
-        [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmOneLocalModel,
-         SettingsField.LlmReasoning, SettingsField.LlmShowThinking,
+        [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel,
          SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds,
          SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
+        // Embedded (2026-12-04, the user's ask): Server and models, Loading, Context, GPU (VRAM only above the budget and the layers it overrides,
+        // CPU layers shown under GPU layers), Vision and drafting; ahead of Self-hosted.
+        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType,
+         SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes,
+         SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars,
+         SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
+         SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         [SettingsField.LlmScanMode, SettingsField.LlmApiKey,
          SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate,
          SettingsField.LlmSampling, SettingsField.LlmSamplingFromHuggingFace],
-        [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
         [SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
          SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching],
@@ -2044,6 +2074,8 @@ internal sealed partial class SettingsMenu
     /// Image (2026-10-10, the user's ask, after File) is the File list's last five until then: <c>image_edit</c>'s quality, metadata, the edit mode, its output folder and the pasted pictures' folder.
     /// Since later still on 2026-10-10 each list is headed (<see cref="ToolsMenuSections"/>, the user's ask), YouTube's autoplay and voice moved after its search rows to sit under Playing.
     /// On 2026-10-28 (the checkpoints plan, the user's ask) the File list's four file checkpoint rows went in after the Recycle bin row they work with.
+    /// On 2026-12-04 (the user's ask) <c>/settings</c> › Chat's Outside apps moved here, each last under an Outside apps heading: the draft editor on File,
+    /// the image viewer on Image. Both work with their group's tools off, so they sit under the switch without hanging on it.
     /// With <see cref="TabFields"/> and <see cref="SkillsTabFields"/> they are every <see cref="SettingsField"/> once (pinned); the flat no-pane list keeps them all.
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> ToolsTabFields =
@@ -2051,8 +2083,8 @@ internal sealed partial class SettingsMenu
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
         [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
-        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults],
-        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder],
+        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileBrowserMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor],
+        [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.PastedImagesFolder, SettingsField.RenderOutputFolder, SettingsField.ImageEditor],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
         [SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine],
         [SettingsField.CameraTools, SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraOutputFolder, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds],
@@ -2631,7 +2663,7 @@ internal sealed partial class SettingsMenu
         SettingsField.TtsVoiceMix => "TTS voice mix (%)",
         SettingsField.MemoryMode => "Memory mode",
         SettingsField.WorkingDirectory => "Working directory (cwd)",
-        SettingsField.CopyUserPrompt => "Copy user prompt",
+        SettingsField.CopyUserPrompt => "/copy user prompt",   // the command it sets (2026-12-04, the user's ask; the key CopyUserPrompt stays)
         SettingsField.UserLineStyle => "User line style",
         SettingsField.DraftEditor => "Draft editor",
         SettingsField.ImageEditor => "Image viewer",   // "Image editor" until later still on 2026-09-24 (the user's call); the field and the setting keep the old name
@@ -2697,7 +2729,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmOfferTools => "LLM offer tools",
         SettingsField.LlmUseFunVerbs => "LLM fun verbs",
         SettingsField.LlmOneLocalModel => "LLM one local model",
-        SettingsField.LlmShowThinking => "LLM show thinking",
+        SettingsField.LlmShowThinking => "Transcript thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays)
         SettingsField.LlmPreserveThinking => "LLM preserve thinking",
         SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
         SettingsField.LlmSampling => "LLM sampling",
@@ -2924,6 +2956,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedKvCache => "Embedded KV cache",
         SettingsField.EmbeddedWarmup => "Embedded warm-up",
         SettingsField.EmbeddedKvOnToolbars => "Embedded show KV on tool bars",   // 2026-12-04, the user's name: the tab's row reads "Show KV on tool bars"
+        SettingsField.EmbeddedCpuLayers => "Embedded CPU layers",   // shown only (2026-12-04): the tab's row reads "CPU layers"
         SettingsField.AskUser => "Ask user",
         SettingsField.AskRepeatGuard => "Ask repeat guard",
         SettingsField.AskMaxQuestions => "Ask max questions",
@@ -4874,6 +4907,11 @@ internal sealed partial class SettingsMenu
                     continue;   // Space on a row that is no switch: nothing (2026-10-04); Enter opens its page
                 }
 
+                if (ShownOnly(field))
+                {
+                    continue;   // a shown-only row (2026-12-04): Enter does nothing either
+                }
+
                 // A group's row picks under its crumb (2026-10-10, /tools' groups' shape): Settings › Servers › LLM reasoning. The pane's
                 // tabbed page only: the flat list has no tabs, and its tab 0 is the Client group since later that day.
                 string root = Root;
@@ -5073,7 +5111,7 @@ internal sealed partial class SettingsMenu
                 }
 
                 int leaf = (int)TabAt(pick.Tab, pick.Sub);
-                if (TabRows(leaf)[pick.Row] is { } field)
+                if (TabRows(leaf, ShownData(saved))[pick.Row] is { } field)
                 {
                     return (field, shown, pick.Row, pick.Toggle, null);
                 }
@@ -5101,7 +5139,7 @@ internal sealed partial class SettingsMenu
         {
             for (int tab = 0; tab < TabFields.Count; tab++)
             {
-                int row = RowOf(tab, field);
+                int row = RowOf(tab, field, ShownData(saved));
                 if (row >= 0)
                 {
                     return (field, SettingsTabs(saved, _settings.ProfileName, tab), row, false, null);
@@ -5138,6 +5176,7 @@ internal sealed partial class SettingsMenu
     private MenuPage SettingsTabs(AppSettingsData saved, string profile, int tab)
     {
         var (at, shown) = PlaceOf((SettingsTab)tab);
+        var vis = ShownData(saved);   // the values that pick the rows shown (2026-12-04, ShownTabFields)
         var tabs = new MenuTab[StripTitles.Count];
         for (int s = 0; s < tabs.Length; s++)
         {
@@ -5152,15 +5191,23 @@ internal sealed partial class SettingsMenu
                 };
         }
 
-        return MenuPage.Tabbed(Title, tabs, at, SettingsTabKeys) with { Footer = (s, row) => TabRows((int)TabAt(s, 0))[row] is { } field ? FieldFooter(field, _settings.Current) : null };
+        return MenuPage.Tabbed(Title, tabs, at, SettingsTabKeys) with { Footer = (s, row) => TabRows((int)TabAt(s, 0), vis)[row] is { } field ? FieldFooter(field, _settings.Current) : null };
 
         // A letter typed on a tab starts the settings search (2026-10-04): the tab's filter, never shown, hands it over. Each tab says its own rows under the list.
-        MenuTab Leaf(SettingsTab t) => FieldsTab(TabTitles[(int)t], TabFields[(int)t], saved, profile, TabSections.GetValueOrDefault(t), shortNames: true) with
+        // A │ before Embedded and Anthropic on the Servers strip (2026-12-04, DividerBefore).
+        MenuTab Leaf(SettingsTab t) => FieldsTab(TabTitles[(int)t], ShownTabFields((int)t, vis), saved, profile, TabSections.GetValueOrDefault(t), shortNames: true) with
         {
             Filter = "",
-            Footer = row => row >= 0 && row < TabRows((int)t).Count && TabRows((int)t)[row] is { } field ? FieldFooter(field, _settings.Current) : null,
+            Footer = row => TabRows((int)t, vis) is var rows && row >= 0 && row < rows.Count && rows[row] is { } field ? FieldFooter(field, _settings.Current) : null,
+            DividerBefore = DividerBefore.Contains(t),
         };
     }
+
+    /// <summary>
+    /// The values that pick which rows a tab shows (2026-12-04, <see cref="ShownTabFields"/>): the effective ones, as <see cref="LiveNote"/> reads
+    /// <i>Embedded VRAM only</i>, else <paramref name="saved"/>.
+    /// </summary>
+    private AppSettingsData ShownData(AppSettingsData saved) => Effective?.Invoke() ?? saved;
 
     /// <summary>
     /// One tab of settings rows for a pane: <paramref name="fields"/> as <see cref="FieldLabel"/> rows padded to
@@ -5207,7 +5254,8 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private string? LiveNote(SettingsField field, AppSettingsData saved) => field switch
     {
-        SettingsField.EmbeddedGpuLayers when (Effective?.Invoke() ?? saved).EmbeddedVramOnly => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.GpuLayersUnusedVramOnly,
+        // the running model's split and VRAM only's mark (2026-12-04, the user's ask; the "unused:" note of 2026-12-02 until then)
+        SettingsField.EmbeddedGpuLayers => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.GpuLayersNote(saved.EmbeddedGpuLayers, (Effective?.Invoke() ?? saved).EmbeddedVramOnly, EmbeddedLlm?.Running?.Layers),
         SettingsField.MonitorProfileSetup when (Effective?.Invoke().MonitorSetups ?? saved.MonitorSetups) is not { Count: > 0 } => Monitors.MonitorText.SaveOneNote,
         SettingsField.SkillEditor or SettingsField.ReflectionAutoLearn => SkillsText.WhoWritesNote(field, Effective?.Invoke() ?? saved, HoldsLearningBack?.Invoke() == true),
         _ => null,
@@ -5252,6 +5300,8 @@ internal sealed partial class SettingsMenu
             // fit's pick on the running server and why (2026-12-02, the user's ask: as the backend row shows auto's)
             SettingsField.EmbeddedKvCache => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvRowValue(saved.EmbeddedKvCache, saved.EmbeddedFitContext,
                 NeonSidekick.EmbeddedLlm.EmbeddedContextSize.Effective(saved.EmbeddedContextSize) != NeonSidekick.EmbeddedLlm.EmbeddedContextSize.Default, embedded.Running?.Kv),
+            // the running main model's layers in system memory (2026-12-04, the user's ask), shown only
+            SettingsField.EmbeddedCpuLayers => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CpuLayersValue(embedded.Running?.Layers),
             _ => null,
         };
     }
@@ -6117,6 +6167,11 @@ internal sealed partial class SettingsMenu
     /// </summary>
     internal async Task<bool> EditAsync(SettingsField field, AppSettingsData saved, MenuPage page, int row, CancellationToken cancellationToken)
     {
+        if (ShownOnly(field))
+        {
+            return false;   // nothing to set (2026-12-04): Enter on the row does nothing, its footer says what it shows
+        }
+
         if (field == SettingsField.LlmSampling)
         {
             // A door, not a value (2026-09-28): the /sampling pane saves its own edits, so this row reports nothing changed.

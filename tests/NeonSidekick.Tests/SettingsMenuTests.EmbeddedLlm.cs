@@ -25,22 +25,24 @@ public partial class SettingsMenuTests
     private static int NormalRow(string id) => EmbeddedModelCatalog.Models.Where(m => !m.Uncensored).ToList().FindIndex(m => m.Id == id);
 
     [Fact]
-    public void TheTab_IsAfterHttp_WithItsRows_AllButTheDownloadModeAndIdleUnloadReconnecting()
+    public void TheTab_IsAfterCommon_WithItsRows_AllButTheDownloadModeAndIdleUnloadReconnecting()
     {
         int tab = (int)SettingsTab.Embedded;
         Assert.Equal("Embedded", SettingsMenu.TabTitles[tab]);
-        Assert.Equal("Http", SettingsMenu.TabTitles[tab - 1]);   // fourth since 2026-10-10 (the LLM tab split into Common and Http); third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
-        Assert.Equal("Common", SettingsMenu.TabTitles[tab - 2]);
-        Assert.Equal("Botchat", SettingsMenu.TabTitles[tab - 3]);   // the Client group's last since 2026-11-29 (Web UI before it, Toolbars a root tab last); Toolbars from 2026-11-21
-        Assert.Equal("Web UI", SettingsMenu.TabTitles[tab - 4]);   // between Sessions and Botchat since 2026-11-29 (the user's ask)
-        Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 1]);   // the Docker servers' tab next to it (2026-10-02, the user's ask)
-        Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 2]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
+        Assert.Equal("Common", SettingsMenu.TabTitles[tab - 1]);   // right after Common since 2026-12-04 (the user's ask); after Http from 2026-10-10; third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
+        Assert.Equal("Botchat", SettingsMenu.TabTitles[tab - 2]);   // the Client group's last since 2026-11-29 (Web UI before it, Toolbars a root tab last); Toolbars from 2026-11-21
+        Assert.Equal("Web UI", SettingsMenu.TabTitles[tab - 3]);   // between Sessions and Botchat since 2026-11-29 (the user's ask)
+        Assert.Equal("Self-hosted", SettingsMenu.TabTitles[tab + 1]);   // Http until 2026-12-04, before Embedded until then
+        Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 2]);   // the Docker servers' tab (2026-10-02, the user's ask: next to Embedded)
+        Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 3]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
         // The switch first and MTP last (2026-09-29, the user's asks); the VRAM budget under the GPU layers (later that day), the HF
         // download type under the catalog (2026-09-30; under the filter type until it went, 2026-10-02), VRAM only under the budget (2026-10-01),
         // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44); the warm-up under the idle unload, the KV cache
-        // and the fit target under the context length (2026-12-02).
-        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
-        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars)).ToList();
+        // and the fit target under the context length (2026-12-02). Since 2026-12-04 (the user's headings): Server and models, Loading (the warm-up,
+        // the idle unload), Context, GPU (the backend, VRAM only, the budget, the GPU layers and the shown CPU layers), Vision and drafting.
+        Assert.Equal([SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType, SettingsField.EmbeddedWarmup, SettingsField.EmbeddedIdleUnloadMinutes, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedKvCache, SettingsField.EmbeddedKvOnToolbars, SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter], SettingsMenu.TabFields[tab]);
+        Assert.Equal(["Server and models", "Loading", "Context", "GPU", "Vision and drafting"], SettingsMenu.TabSections[SettingsTab.Embedded].Select(s => s.Title));
+        var reconnecting = SettingsMenu.TabFields[tab].Where(f => f is not (SettingsField.EmbeddedHfDownloadType or SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.EmbeddedWarmup or SettingsField.EmbeddedKvOnToolbars or SettingsField.EmbeddedCpuLayers)).ToList();
         Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedKvOnToolbars));   // the bars only (2026-12-04): nothing restarts
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedKvOnToolbars));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.EmbeddedKvOnToolbars, new AppSettingsData(), "C:\\p"));
@@ -56,7 +58,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded idle unload (min)", "Embedded warm-up", "Embedded backend", "Embedded context length", "Embedded KV cache", "Embedded show KV on tool bars", "Embedded GPU layers", "Embedded VRAM budget (%)", "Embedded VRAM only", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload (min)", "Embedded context length", "Embedded KV cache", "Embedded show KV on tool bars", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget (%)", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -473,7 +475,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded idle unload (min) (2026-11-16, #44)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded idle unload (min) (2026-11-16, #44; under the warm-up, Loading, since 2026-12-04)
         Backspace(10);
         _console.Input.PushText("1441");
         Push(Keys.Enter);                       // refused
@@ -481,7 +483,7 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("20");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded context length (the switch first since 2026-09-29, the HF download type above since 2026-09-30; the filter type from later on 2026-09-29 to 2026-10-02; the warm-up above since 2026-12-02)
+        Push(Keys.Down, Keys.Enter); // Embedded context length, Context's first since 2026-12-04 (the switch first since 2026-09-29, the HF download type above since 2026-09-30; the filter type from later on 2026-09-29 to 2026-10-02; the warm-up above since 2026-12-02)
         Backspace(10);
         _console.Input.PushText("100");
         Push(Keys.Enter);                       // refused
@@ -489,11 +491,11 @@ public partial class SettingsMenuTests
         Backspace(10);
         _console.Input.PushText("16384");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (the KV cache above since 2026-12-02; the fit target too, earlier that day; Show KV on tool bars since 2026-12-04)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded GPU layers (GPU's fourth since 2026-12-04: the backend, VRAM only and the budget above it; CPU layers hidden under VRAM only)
         Backspace(10);
         _console.Input.PushText("ALL");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);            // Embedded VRAM budget (%) (later on 2026-09-29)
+        Push(Keys.Up, Keys.Enter);              // Embedded VRAM budget (%) (later on 2026-09-29; above the GPU layers since 2026-12-04)
         Backspace(10);
         _console.Input.PushText("49");
         Push(Keys.Enter);                       // refused
@@ -526,7 +528,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded KV cache: opens on fit 128k
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Embedded KV cache: opens on fit 128k (Context's second since 2026-12-04)
         Push(Keys.Up, Keys.Enter);                // fit 64k
         Push(Keys.Enter);                         // the picker again, on fit 64k
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // 192k, 256k, 16-bit, 8-bit … 8-bit
@@ -552,25 +554,90 @@ public partial class SettingsMenuTests
         Assert.Equal("8-bit     [#9A8BB8]about half the memory, as fast[/]", SettingsMenu.EmbeddedKvCacheLabel("8-bit"));
     }
 
-    /// <summary>GPU layers says it's unused while VRAM only is on (2026-12-02, the user's ask): the launch passes all whatever it says.</summary>
+    /// <summary>
+    /// GPU layers shows where the running model's layers went, and VRAM only's mark over a set count (2026-12-04, the user's ask; the
+    /// "unused:" note of 2026-12-02 until then); CPU layers shows the rest, hidden while VRAM only is on.
+    /// </summary>
     [Fact]
-    public async Task OnThePane_GpuLayers_SaysItsUnused_WhileVramOnlyIsOn()
+    public void TheGpuLayersNote_CountsTheRunningSplit_AndMarksACountVramOnlyOverrides()
     {
+        var split = new LayerSplit(53, 65);
+        Assert.Equal("53 of 65", EmbeddedLlmText.GpuLayersNote("auto", vramOnly: false, split));
+        Assert.Null(EmbeddedLlmText.GpuLayersNote("auto", vramOnly: false, null));   // unknown: blank
+        Assert.Null(EmbeddedLlmText.GpuLayersNote("auto", vramOnly: true, null));     // auto under VRAM only: nothing overridden
+        Assert.Equal("65 of 65", EmbeddedLlmText.GpuLayersNote("auto", vramOnly: true, new LayerSplit(65, 65)));
+        Assert.Equal("(VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, null));   // before a load
+        Assert.Equal("65 of 65 (VRAM only enabled)", EmbeddedLlmText.GpuLayersNote("50", vramOnly: true, new LayerSplit(65, 65)));
+        Assert.Equal("65 of 65", EmbeddedLlmText.GpuLayersNote("all", vramOnly: true, new LayerSplit(65, 65)));
+        Assert.Equal("12 of 65", EmbeddedLlmText.CpuLayersValue(split));
+        Assert.Equal("", EmbeddedLlmText.CpuLayersValue(null));
+        Assert.Equal("(VRAM only enabled)", EmbeddedLlmText.VramOnlyEnabledNote);
+    }
+
+    [Fact]
+    public async Task OnThePane_GpuLayers_ShowsTheRunningSplit_AndCpuLayers_TheRest_WhileVramOnlyIsOff()
+    {
+        _settings.Update(d => d.EmbeddedVramOnly = false);
+        var (menu, pane, embedded) = EmbeddedPane();
+        embedded.SetRunning(new EmbeddedServerInfo(new Uri("http://127.0.0.1:1/v1"), 1, "k", LlamaBackend.Cuda, "m", false, null, new LayerSplit(53, 65)));
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Escape);
+        await menu.ShowAsync(CancellationToken.None);
+        Assert.Contains("auto  53 of 65", Output);
+        Assert.Contains("CPU layers", Output);
+        Assert.Contains("12 of 65", Output);
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task OnThePane_VramOnly_HidesCpuLayers_AndMarksASetGpuLayerCount()
+    {
+        _settings.Update(d => d.EmbeddedGpuLayers = "50");   // VRAM only is on by default
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains("auto  " + EmbeddedLlmText.GpuLayersUnusedVramOnly, Output);   // VRAM only is on by default
+        Assert.Contains("50  (VRAM only enabled)", Output);
+        Assert.DoesNotContain("CPU layers", Output);
         pane.Dispose();
+    }
 
+    [Fact]
+    public void CpuLayers_IsShownOnly_OffTheSearch_TheChangedCount_AndTheNoPaneList()
+    {
+        Assert.True(SettingsMenu.ShownOnly(SettingsField.EmbeddedCpuLayers));
+        Assert.False(SettingsMenu.ShownOnly(SettingsField.EmbeddedGpuLayers));
+        Assert.Equal("CPU layers", SettingsMenu.RowName(SettingsField.EmbeddedCpuLayers, "Embedded"));
+        Assert.False(SettingsMenu.IsChanged(SettingsField.EmbeddedCpuLayers, new AppSettingsData(), "C:\\p"));
+        Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedCpuLayers));
+        Assert.False(SettingsMenu.IsLlmField(SettingsField.EmbeddedCpuLayers));
+        Assert.DoesNotContain(NeonSidekick.Help.NeonHelp.FindSettings("cpu layers"), r => r.Field == SettingsField.EmbeddedCpuLayers);
+        Assert.Null(SettingsMenu.FieldFooter(SettingsField.EmbeddedCpuLayers).Last);   // no default line
+        Assert.Equal(NeonSidekick.Help.HelpText.ShownOnlyDefault, NeonSidekick.Help.HelpLocation.Default(SettingsField.EmbeddedCpuLayers));
+        int tab = (int)SettingsTab.Embedded;
+        Assert.Contains(SettingsField.EmbeddedCpuLayers, SettingsMenu.ShownTabFields(tab, new AppSettingsData { EmbeddedVramOnly = false }));
+        Assert.DoesNotContain(SettingsField.EmbeddedCpuLayers, SettingsMenu.ShownTabFields(tab, new AppSettingsData { EmbeddedVramOnly = true }));
+        Assert.Equal(-1, SettingsMenu.RowOf(tab, SettingsField.EmbeddedCpuLayers, new AppSettingsData { EmbeddedVramOnly = true }));
+        // VRAM only sits above the row that comes and goes, so a flip keeps the cursor on it
+        Assert.Equal(SettingsMenu.RowOf(tab, SettingsField.EmbeddedVramOnly, new AppSettingsData { EmbeddedVramOnly = true }),
+            SettingsMenu.RowOf(tab, SettingsField.EmbeddedVramOnly, new AppSettingsData { EmbeddedVramOnly = false }));
+    }
+
+    [Fact]
+    public async Task EnterAndSpace_OnCpuLayers_DoNothing()
+    {
         _settings.Update(d => d.EmbeddedVramOnly = false);
-        var (off, offPane, _) = EmbeddedPane();
-        int before = Output.Length;
+        var (menu, pane, _) = EmbeddedPane();
+        var before = _settings.Current;
         GoTo(SettingsTab.Embedded);
+        Down(SettingsMenu.ShownTabFields((int)SettingsTab.Embedded, _settings.Current).ToList().IndexOf(SettingsField.EmbeddedCpuLayers));
+        Push(Keys.Enter);
+        Push(Keys.Char(' '));
         Push(Keys.Escape);
-        await off.ShowAsync(CancellationToken.None);
-        Assert.DoesNotContain(EmbeddedLlmText.GpuLayersUnusedVramOnly, Output[before..]);
-        offPane.Dispose();
+        await menu.ShowAsync(CancellationToken.None);
+        Assert.Equal(before.EmbeddedGpuLayers, _settings.Current.EmbeddedGpuLayers);
+        Assert.False(_settings.Current.EmbeddedVramOnly);
+        pane.Dispose();
     }
 
     [Fact]
@@ -588,7 +655,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (the idle unload above it since 2026-11-16, the warm-up since 2026-12-02)
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter); // Embedded backend: the page opens on auto (GPU's first since 2026-12-04, Loading and Context above it)
         bool mac = OperatingSystem.IsMacOS();   // a Mac's picker is auto and metal (2026-10-07)
         Push(mac ? new[] { Keys.Down, Keys.Enter } : new[] { Keys.Down, Keys.Down, Keys.Enter }); // vulkan, or metal
         Push(Keys.Escape);
@@ -652,8 +719,8 @@ public partial class SettingsMenuTests
     {
         _console.Profile.Width = 240;
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.Http);   // the Http tab since 2026-10-10, the LLM tab before
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Http].ToList().IndexOf(SettingsField.LlmReasoningEstimate));
+        GoTo(SettingsTab.SelfHosted);   // the Http tab since 2026-10-10, the LLM tab before
+        Down(SettingsMenu.TabFields[(int)SettingsTab.SelfHosted].ToList().IndexOf(SettingsField.LlmReasoningEstimate));
         Push(Keys.Enter);                       // the page opens on chars
         Push(Keys.Down, Keys.Enter);            // tokenize
         Push(Keys.Escape);

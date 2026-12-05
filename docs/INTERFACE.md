@@ -118,7 +118,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 ## Panes
 
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
-* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab.
+* **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' Automata): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab. In `/settings` › Servers a `│` sets apart what every server reads, the servers you run, and the hosted APIs.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
@@ -748,7 +748,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 
 #### What the page shows
 
-* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*LLM show thinking*), diffs and folded tool runs; not the panes you open at the PC.
+* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Transcript thinking*), diffs and folded tool runs; not the panes you open at the PC.
 * **Folds** follow *Diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
 * **The status row** over the message box shows the PC's spinner and clock while it works, and the usage at the right (`~` while estimated under *LLM mid-turn usage*). A tap on the usage opens the `/usage` figures in a card (typed `/usage` stays refused).

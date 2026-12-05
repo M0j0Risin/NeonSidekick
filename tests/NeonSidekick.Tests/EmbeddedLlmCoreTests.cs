@@ -415,7 +415,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(
             ["-m", @"C:\m\model.gguf", "--mmproj", @"C:\m\mmproj-F16.gguf", "--alias", "gemma-4-e2b", "--host", "127.0.0.1", "--port", "51234", "--api-key", "secret",
              "--jinja", "-c", "32768", "-ngl", "auto", "--parallel", "1", "--no-webui", "--log-colors", "off", "--temp", "1", "--top-p", "0.95", "--top-k", "64",
-             "-b", "2048", "-ub", "2048"],
+             "-b", "2048", "-ub", "2048", "-lv", "4"],   // -lv 4 on every start since 2026-12-04: the layer split
             LlamaArguments.Build(Launch(), 51234, "secret"));
     }
 
@@ -438,8 +438,8 @@ public class EmbeddedLlmCoreTests
         }
 
         Assert.DoesNotContain("-ctk", cuda);
-        Assert.Equal(["-ctk", "q8_0", "-ctv", "q8_0"], LlamaArguments.Build(Launch(), 1, "k", KvPrecision.Eight).TakeLast(4));
-        Assert.Equal(["-ctk", "q4_0", "-ctv", "q4_0"], LlamaArguments.Build(Launch() with { Backend = LlamaBackend.Vulkan }, 1, "k", KvPrecision.Four).TakeLast(4));
+        Assert.Equal(["-ctk", "q8_0", "-ctv", "q8_0", "-lv", "4"], LlamaArguments.Build(Launch(), 1, "k", KvPrecision.Eight).TakeLast(6));
+        Assert.Equal(["-ctk", "q4_0", "-ctv", "q4_0", "-lv", "4"], LlamaArguments.Build(Launch() with { Backend = LlamaBackend.Vulkan }, 1, "k", KvPrecision.Four).TakeLast(6));
         Assert.Equal(["-ctk", "q8_0", "-ctv", "q8_0", "-lv", "4"], LlamaArguments.Build(Launch(layers: "all") with { VramOnly = true }, 1, "k", KvPrecision.Eight).TakeLast(6));
 
         Assert.Equal(Launch(), Launch() with { KvCache = EmbeddedKvCache.Sixteen, FitContext = EmbeddedFitContext.Default });
@@ -713,13 +713,13 @@ public class EmbeddedLlmCoreTests
         var args = LlamaArguments.Build(Launch(layers: "all") with { VramOnly = true, DrafterPath = @"C:\m\mtp.gguf", Mtp = true }, 1, "k");
         Assert.Equal(["-md", @"C:\m\mtp.gguf", "-ngld", "all", "--spec-type"], args.Skip(4).Take(5));
         Assert.Equal(["-lv", "4"], args.TakeLast(2));
-        Assert.Equal("4", LlamaArguments.VramOnlyVerbosity);
+        Assert.Equal("4", LlamaArguments.LoadVerbosity);
 
-        // A head in the weights: no drafter file, so no -ngld. Off: neither.
+        // A head in the weights: no drafter file, so no -ngld. Off: no -ngld, and -lv 4 all the same (every start's since 2026-12-04, the layer split).
         Assert.DoesNotContain("-ngld", LlamaArguments.Build(Launch() with { VramOnly = true, Mtp = true }, 1, "k"));
         var off = LlamaArguments.Build(Launch() with { DrafterPath = @"C:\m\mtp.gguf", Mtp = true }, 1, "k");
         Assert.DoesNotContain("-ngld", off);
-        Assert.DoesNotContain("-lv", off);
+        Assert.Equal(["-lv", "4"], off.TakeLast(2));
         Assert.NotEqual(Launch(), Launch() with { VramOnly = true });   // a toggle restarts the server
     }
 
@@ -748,6 +748,8 @@ public class EmbeddedLlmCoreTests
         var partial = LlamaLoadReport.Parse(["load_tensors: offloaded 51/66 layers to GPU", "load_tensors: offloaded 4/4 layers to GPU", "llama_context: Vulkan_Host  output buffer size =     1.00 MiB"]);
         Assert.Equal((55, 70, 15), (partial.OffloadedLayers, partial.TotalLayers, partial.LayersOnCpu));
         Assert.Equal(1.0, partial.HostBufferMiB);
+        Assert.Equal(new LayerSplit(51, 66), partial.MainLayers);   // the main model's split, the drafter's 4/4 left out (2026-12-04)
+        Assert.Equal(15, partial.MainLayers!.OnCpu);
 
         // The two backends' failed allocations, as the spike logged them.
         Assert.True(LlamaLoadReport.Parse(["E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 16384.00 MiB on device 0: cudaMalloc failed: out of memory"]).OutOfMemory);
@@ -758,6 +760,22 @@ public class EmbeddedLlmCoreTests
         empty.Add(null);
         Assert.Equal((0, 0, 0.0, false), (empty.TotalLayers, empty.LayersOnCpu, empty.HostBufferMiB, empty.OutOfMemory));
         Assert.True(empty.Loaded);
+        Assert.Null(empty.MainLayers);   // no layer line: unknown, the rows blank
+        Assert.Equal(new LayerSplit(66, 66), report.MainLayers);
+    }
+
+    /// <summary>
+    /// Out of memory refuses for VRAM only alone (2026-12-04): every start keeps a report now, and an ordinary start's out-of-memory exit
+    /// stays an early exit, which auto's CUDA to Vulkan fallback sees.
+    /// </summary>
+    [Fact]
+    public void AnOutOfMemoryExit_RefusesForVramOnlyAlone()
+    {
+        var oom = LlamaLoadReport.Parse(["E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 16384.00 MiB on device 0: cudaMalloc failed: out of memory"]);
+        Assert.True(LlamaServerHost.RefusesForMemory(vramOnly: true, oom));
+        Assert.False(LlamaServerHost.RefusesForMemory(vramOnly: false, oom));
+        Assert.False(LlamaServerHost.RefusesForMemory(vramOnly: true, null));
+        Assert.False(LlamaServerHost.RefusesForMemory(vramOnly: true, LlamaLoadReport.Parse(CudaLoad)));
     }
 
     [Fact]

@@ -649,10 +649,12 @@ public sealed class InfoPane
     /// <summary>
     /// The second strip (2026-10-10, <see cref="SubStripLayout"/>): every row the label's width of blanks and the bar carried down, the
     /// first then <see cref="SubStripLead"/>, the titles drawn as the first strip draws them, <paramref name="active"/> underlined, those in
-    /// <paramref name="off"/> dim and italic (2026-10-16). Pinned.
+    /// <paramref name="off"/> dim and italic (2026-10-16), those in <paramref name="dividers"/> after a <see cref="ToggleSeparator"/> rather than a
+    /// <see cref="TitleSeparator"/> (2026-12-04, the user's ask: <c>/settings</c> › Servers' <c>Common │ Embedded · Self-hosted · Docker │ Anthropic · OpenAI</c>;
+    /// one cell either way, so the layout and the clicks are the same). Pinned.
     /// </summary>
-    public static IReadOnlyList<string> SubStripRows(string label, IReadOnlyList<string> titles, int active, int width, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? off = null) =>
-        TabStripRows(label, titles, Set(active), Theme.TabActive, width, badges, sub: true, off: off);
+    public static IReadOnlyList<string> SubStripRows(string label, IReadOnlyList<string> titles, int active, int width, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? off = null, IReadOnlySet<int>? dividers = null) =>
+        TabStripRows(label, titles, Set(active), Theme.TabActive, width, badges, sub: true, off: off, dividers: dividers);
 
     private static IReadOnlySet<int> Set(int active) => active < 0 ? new HashSet<int>() : new HashSet<int> { active };
 
@@ -668,8 +670,8 @@ public sealed class InfoPane
     // first titles (2026-10-14), a bar after each. off: the plain titles whose switch is off (2026-10-16), dim and italic.
     // buttons (2026-11-28, InfoTab.Button; a count since 2026-12-02, InfoTab.Buttons): the last titles are a tab's buttons, after a toggle's
     // when both, each drawn idle after a dim bar.
-    // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit.
-    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null)
+    // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit. dividers (same day): the titles a │ comes before.
+    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null, IReadOnlySet<int>? dividers = null)
     {
         int lead = actions?.Count ?? 0;
         ArgumentNullException.ThrowIfNull(label);
@@ -708,7 +710,7 @@ public sealed class InfoPane
             bool isToggle = toggle is not null && i == titles.Count - 1 - buttons;
             if (i > 0 && places[i - 1].Row == places[i].Row)
             {
-                line.Append($"[{separator}]{(isToggle || isButton || i <= lead ? ToggleSeparator : TitleSeparator)}[/]");
+                line.Append($"[{separator}]{(isToggle || isButton || i <= lead || dividers?.Contains(i) == true ? ToggleSeparator : TitleSeparator)}[/]");
             }
 
             // The spaces either side are unstyled (2026-10-07): the underline sits under the title alone; the click still takes them.

@@ -62,7 +62,7 @@ internal sealed partial class SettingsMenu
     public static bool IsChanged(SettingsField field, AppSettingsData data, string profileDirectory)
     {
         ArgumentNullException.ThrowIfNull(data);
-        if (field is SettingsField.Profile or SettingsField.EmbeddedModels or SettingsField.EmbeddedBackend or SettingsField.LlmSampling)
+        if (field is SettingsField.Profile or SettingsField.EmbeddedModels or SettingsField.EmbeddedBackend or SettingsField.LlmSampling || ShownOnly(field))
         {
             return false;
         }

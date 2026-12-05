@@ -26,7 +26,7 @@ public static class HelpText
     public const int MaxMatches = 8;
 
     // The panes' one-liners: README's Available Panes, kept short.
-    public const string SettingsPaneSummary = "the app's settings, in six tabs, three with a second row of tabs: Client (Chat: the profile and the screen; Sessions; Web UI; Botchat), Servers (Common: what every LLM server reads; Http: what only an OpenAI-compatible HTTP server reads; Embedded, Docker, Anthropic with the Claude Code server and /claude, OpenAI), Advisors (the profile advisors), Automation (plan mode's gap review, the Ralph loop and code audits), Voice (TTS: speech output; STT: voice input) and Toolbars (the bars and their order)";
+    public const string SettingsPaneSummary = "the app's settings, in six tabs, three with a second row of tabs: Client (Chat: the profile and the screen; Sessions; Web UI; Botchat), Servers (Common: what every LLM server reads; Embedded; Self-hosted: what only the servers you run read; Docker, Anthropic with the Claude Code server and /claude, OpenAI), Advisors (the profile advisors), Automation (plan mode's gap review, the Ralph loop and code audits), Voice (TTS: speech output; STT: voice input) and Toolbars (the bars and their order)";
     public const string ToolsPaneSummary = "the model's tools: Offered lists every tool, on or off (Enter flips one; Space on a group's heading switches the group, Enter opens its settings); Core, Files, Apps, Admin, Databases, Devices and Home hold each tool group's settings, one menu per group on a second row of tabs (←/→ step through every menu, Tab skips to the next main tab), with the pane's own options under Core › Options";
     public const string SkillsPaneSummary = "agent skills (SKILL.md folders): Offered lists and manages the installed skills, Reflection sets how the model writes and improves skills on its own, Options holds the skill switches and the project file";
     public const string McpPaneSummary = "external MCP servers: Servers lists and edits them, Tools shows what each offers, Options holds the master switch and the timeout";
@@ -36,6 +36,9 @@ public static class HelpText
 
     /// <summary>A default the menu shows as nothing (<see cref="HelpLocation.Default"/>). Pinned.</summary>
     public const string EmptyDefault = "(empty)";
+
+    /// <summary>The default <c>neon_help</c> gives a shown-only row, which has no setting behind it (2026-12-04, <see cref="SettingsMenu.ShownOnly"/>). Pinned.</summary>
+    public const string ShownOnlyDefault = "none: shown only";
 
     /// <summary>The <c>kind</c> words the tool takes (2026-10-25: <c>tool</c>, <c>interface</c>, <c>startup</c> and <c>files</c> joined the first five).</summary>
     public static readonly IReadOnlyList<string> Kinds = ["any", "command", "setting", "pane", "keys", "tool", "interface", "startup", "files"];

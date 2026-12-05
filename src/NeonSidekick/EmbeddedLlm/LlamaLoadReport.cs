@@ -50,6 +50,13 @@ public sealed partial class LlamaLoadReport
     /// <summary>The layers left in system RAM.</summary>
     public int LayersOnCpu => TotalLayers - OffloadedLayers;
 
+    /// <summary>
+    /// The main model's split (2026-12-04, the settings' GPU layers and CPU layers rows): the first load's layer line, or null before
+    /// one came. llama-server loads the weights before a <c>-md</c> drafter, whose line opens a second load; a drafting head inside the
+    /// weights prints none of its own.
+    /// </summary>
+    public LayerSplit? MainLayers => _loads.Count > 1 ? new LayerSplit(_loads[1].Offloaded, _loads[1].Total) : null;
+
     /// <summary>A report of <paramref name="lines"/>, in order.</summary>
     public static LlamaLoadReport Parse(IEnumerable<string> lines)
     {

@@ -270,8 +270,40 @@ public static class EmbeddedLlmText
     public static string KvNeedsFlashAttention(string word) =>
         $"Embedded KV cache {word} needs flash attention, which this backend doesn't offer; set it to 16-bit or fit";
 
-    /// <summary><i>Embedded GPU layers</i>' dim note while <i>Embedded VRAM only</i> is on, which passes <c>all</c> whatever it says (2026-12-02). Pinned.</summary>
-    public const string GpuLayersUnusedVramOnly = "unused: VRAM only puts every layer on the GPU";
+    /// <summary>
+    /// <i>Embedded GPU layers</i>' dim mark while <i>Embedded VRAM only</i> is on and the row is a set count, which VRAM only's <c>all</c>
+    /// overrides (2026-12-04, the user's pick; the "unused:" note of 2026-12-02 went, the footer's brief says it). Pinned.
+    /// </summary>
+    public const string VramOnlyEnabledNote = "(VRAM only enabled)";
+
+    /// <summary>
+    /// A layer count as the GPU layers and CPU layers rows show it (2026-12-04, the user's ask): <c>53 of 65</c>, from the running main
+    /// model's load line.
+    /// </summary>
+    public static string LayersOf(int layers, int total) =>
+        layers.ToString(CultureInfo.InvariantCulture) + " of " + total.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// <i>Embedded GPU layers</i>' dim note after its value (2026-12-04): the running main model's layers on the GPU (<c>53 of 65</c>), with
+    /// <see cref="VramOnlyEnabledNote"/> after it when VRAM only overrides a set count (before a load, the mark alone); null when there is
+    /// nothing to say.
+    /// </summary>
+    public static string? GpuLayersNote(string setting, bool vramOnly, LayerSplit? running)
+    {
+        string? count = running is { Total: > 0 } split ? LayersOf(split.OnGpu, split.Total) : null;
+        bool overridden = vramOnly
+            && !string.Equals(setting, EmbeddedGpuLayers.Auto, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(setting, EmbeddedGpuLayers.All, StringComparison.OrdinalIgnoreCase);
+        return overridden ? (count is null ? VramOnlyEnabledNote : count + " " + VramOnlyEnabledNote) : count;
+    }
+
+    /// <summary><i>Embedded CPU layers</i>' shown value (2026-12-04): the running main model's layers in system memory (<c>12 of 65</c>), or empty.</summary>
+    public static string CpuLayersValue(LayerSplit? running) =>
+        running is { Total: > 0 } split ? LayersOf(split.OnCpu, split.Total) : "";
+
+    /// <summary>The Debug note when a start's last load line did not come within its grace; the layer split stands as it is (2026-12-04).</summary>
+    public static string LayerLineLate(TimeSpan waited) =>
+        string.Create(CultureInfo.InvariantCulture, $"No \"model loaded\" line within {waited.TotalSeconds:0} s; the layer split stands as read.");
 
 
     /// <summary>The spinner while the started server loads the weights: <c>🦙 loading Gemma 4 12B</c> (same day, same call).</summary>

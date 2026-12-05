@@ -184,7 +184,7 @@ public partial class SettingsMenuTests
             [SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
             fields);
         var chat = SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList();
-        Assert.Equal(chat.IndexOf(SettingsField.MenuMaxHeight) + 1, chat.IndexOf(SettingsField.DraftEditor));
+        Assert.Equal(chat.IndexOf(SettingsField.MenuMaxHeight) + 1, chat.IndexOf(SettingsField.CheckForUpdatesAtStart));   // Layout, then Updates last (2026-12-04; the draft editor under it until it went to /tools)
         Assert.DoesNotContain(chat, fields.Contains);
 
         var (menu, pane) = PaneMenu();

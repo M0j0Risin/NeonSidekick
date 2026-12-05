@@ -10,7 +10,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat)
-  - [Servers](#servers): [Common](#common), [Http](#http), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
+  - [Servers](#servers): [Common](#common), [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
   - [Advisors](#advisors) · [Automation](#automation) · [Voice](#voice): [TTS](#tts), [STT](#stt) · [Toolbars](#toolbars)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
@@ -35,9 +35,13 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Profile | Switches profile for this run, or adds one from the picker's top row; each has its own settings, persona, memory, skills and sessions. | `neon` |
 | Working directory (cwd) | The folder the file and GitLib tools work in. Enter opens the [folder picker](INTERFACE.md#folder-picker); `/cwd <path>` sets one. | empty (the profile's `files\` folder) |
 | Memory mode | Each conversation opens with the memories unless `off`. `read-write`: the model also saves them. `read-only`: it never saves one. `off`: none. `/memory remember` saves in every mode. | `read-only` |
+| Theme | One of sixty-eight built-in themes, dark and light, or your own ([Custom themes](COMMANDS.md#custom-themes)). A change redraws the latest turns in it (`/sessions` has the rest); a light one wants *Themed background* on, or a light terminal. | `synthwave` |
+| Themed background | The terminal takes the theme's background, text and cursor colors while the app runs. | on |
+| Themed external windows | The [app's own windows](INTERFACE.md#the-apps-windows) wear the theme; off, they stay black. | on |
+| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient. Solid themes and a theme's own `paneRule` stay flat. | on |
+| Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
-| Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
 | Queue mode | `automatic`: a message sent during a reply waits in `/queue` and goes when it ends. `manual`: each waits for `➤ send` (`s`) or `/queue send`. `off`: no list. | `automatic` |
 | Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it. | `empty` |
 | Keep message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
@@ -45,24 +49,19 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
 | Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker. Ctrl+J opens it too, shown or not (not on a Mac). | on |
 | MIDI input | Runs the commands your MIDI buttons are bound to ([the MIDI pane](INTERFACE.md#the-midi-pane)), even with the terminal in the background. Only bound devices are opened. | off |
-| Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
-| Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
-| Show image thumbnails | A thumbnail of each picture you send, a tool fetches or makes, or `/botchat` draws. | on |
-| Image thumbnail size | Columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. | `small` |
-| Copy user prompt | `/copy` puts your prompt above the reply. | on |
 | User line style | Your sent line, here and on the Web UI's Chat tab: `quiet` (plain), `slab` (on a faint fill) or `bold` (in the user color). | `bold` |
+| Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
+| /copy user prompt | `/copy` puts your prompt above the reply. | on |
+| Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
+| Transcript thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | on |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
-| Theme | One of sixty-eight built-in themes, dark and light, or your own ([Custom themes](COMMANDS.md#custom-themes)). A change redraws the latest turns in it (`/sessions` has the rest); a light one wants *Themed background* on, or a light terminal. | `synthwave` |
-| Themed background | The terminal takes the theme's background, text and cursor colors while the app runs. | on |
-| Themed external windows | The [app's own windows](INTERFACE.md#the-apps-windows) wear the theme; off, they stay black. | on |
-| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient. Solid themes and a theme's own `paneRule` stay flat. | on |
-| Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
+| Show image thumbnails | A thumbnail of each picture you send, a tool fetches or makes, or `/botchat` draws. | on |
+| Image thumbnail size | Columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. | `small` |
 | Show header | The banner at startup and after `/clear`, `/splash`, `/theme` and a profile switch. `/header` flips it. | on |
 | Working directory in header | Shows the working directory at the right of the banner's title line. | off |
 | Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
-| Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. | empty (the system's editor for `.txt` files) |
-| Image viewer | Where a double-clicked picture opens: empty for the [picture viewer](INTERFACE.md#the-picture-viewer), `system` for the system's app, or a command given the path (`mspaint`). | empty (the picture viewer) |
+| Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
 
 #### Sessions
 
@@ -140,9 +139,8 @@ The LLM connection and every kind of server it can use.
 |---|---|---|
 | LLM URL | The server's OpenAI-compatible base URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`; `/server` fills it in. Empty: the app scans, then you pick a server, model and reasoning at startup. | empty |
 | LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
-| LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
 | LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). | `none` |
-| LLM show thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | on |
+| LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
 | LLM offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
 | LLM max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
 | LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
@@ -158,43 +156,6 @@ The LLM connection and every kind of server it can use.
 | LLM max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
 | LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. | 24 |
 | LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
-
-#### Http
-
-Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
-
-| Setting | What it does | Default |
-|---|---|---|
-| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
-| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
-| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
-
-#### Sampling per model
-
-Until you set something, sampling is left to the server and the model.
-
-* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
-
-| Field | Accepts | Sent as | Servers that honor it |
-|---|---|---|---|
-| temperature | 0 to 5 | `temperature` | all |
-| top_p | above 0, up to 1 | `top_p` | all |
-| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
-| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
-| presence_penalty | -2 to 2 | `presence_penalty` | all |
-| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
-| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
-| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
-
-* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
-* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
-* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
-* The Anthropic API, OpenAI API and Claude Code server are not affected.
 
 #### Embedded
 
@@ -241,15 +202,16 @@ The catalog, one row per model; the pane lists each build with its size.
 | Embedded servers enabled | Offers the embedded models; off, `/server` lists none, a running one stops and installed models stay on disk. Connect a model turns it on, and a plain `/profile reset` keeps it with an embedded URL. | off |
 | Embedded models | The catalog. Enter on an installed model offers *Use now* and *Remove* (asks, then deletes its folder); on any other, *Install*. | — |
 | Embedded download mode | `parallel` fetches each file over 8 connections (about twice as fast); `single` uses one. | `parallel` |
-| Embedded idle unload (min) | Unloads the embedded model after this many idle minutes (0–1440; 0 is off); the next message reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
 | Embedded warm-up | After each load, reads the next message's system prompt and tools ahead (🫖 on the lower rule; a double-click cancels it), so the first reply starts sooner. A message sent meanwhile waits for it; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | on |
-| Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
+| Embedded idle unload (min) | Unloads the embedded model after this many idle minutes (0–1440; 0 is off); the next message reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
 | Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget (%)*, else 512–262,144. | 0 (fit) |
 | Embedded KV cache | How precisely the context is held: `fit 32k` to `fit 256k` pick the most precise cache that holds that much on this GPU (with *Embedded context length* set, that length); `16-bit` (llama.cpp's default), `8-bit` (half the memory, as fast) or `4-bit` (a quarter; can cost quality on long contexts). The row shows what `fit` picked and why. A change restarts the server. | `fit 128k` |
 | Embedded show KV on tool bars | Shows the running embedded model's KV cache precision before its name on the toolbar and status bar, like `8-bit · qwen3 ●`; a long model name is cut first. A double-click on it opens *Embedded KV cache*. | `on` |
-| Embedded GPU layers | Layers on the GPU: `auto` (as many as free VRAM holds), `all`, or a number (0 runs on the CPU). Unused while *Embedded VRAM only* is on, which puts every layer on the GPU. | `auto` |
-| Embedded VRAM budget (%) | How full the GPU may get (other programs count): `off` (llama.cpp leaves 1 GiB free) or 50–99 %. It shrinks the context first, then moves layers to the CPU (much slower). A change restarts the server. | 91 % |
+| Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
 | Embedded VRAM only | Keeps the whole model on the GPU: if any lands in system RAM, the server stops and says what to lower. Refused on the CPU backend. | on |
+| Embedded VRAM budget (%) | How full the GPU may get (other programs count): `off` (llama.cpp leaves 1 GiB free) or 50–99 %. It shrinks the context first, then moves layers to the CPU (much slower). A change restarts the server. | 91 % |
+| Embedded GPU layers | Layers on the GPU: `auto` (as many as free VRAM holds), `all`, or a number (0 runs on the CPU); once loaded, the count too (`53 of 65`). Unused under *Embedded VRAM only*, which puts every layer on the GPU. | `auto` |
+| Embedded CPU layers | The running model's layers left in system memory, read at its load (`12 of 65`); blank before one. Shown only, and hidden while *Embedded VRAM only* is on. | none: shown only |
 | Embedded vision | Loads the vision projector so the model reads images (about 1 GB more for most). Off, images sent to it are refused. | on |
 | Embedded drafter | Drafts tokens ahead and checks them, for faster replies with the same text. Turn it off if a model misbehaves. | on |
 
@@ -261,6 +223,43 @@ The catalog, one row per model; the pane lists each build with its size.
 * **Sampling** follows each model card; `/sampling` overrides it.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context. The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
+
+#### Self-hosted
+
+Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
+
+| Setting | What it does | Default |
+|---|---|---|
+| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
+| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
+| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
+| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
+| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
+| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
+
+#### Sampling per model
+
+Until you set something, sampling is left to the server and the model.
+
+* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
+* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
+* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
+
+| Field | Accepts | Sent as | Servers that honor it |
+|---|---|---|---|
+| temperature | 0 to 5 | `temperature` | all |
+| top_p | above 0, up to 1 | `top_p` | all |
+| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
+| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
+| presence_penalty | -2 to 2 | `presence_penalty` | all |
+| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
+| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
+| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
+
+* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
+* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
+* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
+* The Anthropic API, OpenAI API and Claude Code server are not affected.
 
 #### Docker
 
@@ -690,6 +689,7 @@ The file tools and the places beyond the working directory they reach.
 | File browser/tree mode | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers, `/tree` and `/browse`; `show-hidden` lists them. | `show-hidden` |
 | File view image max images | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
 | File search max results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
+| Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. Works with *File tools* off. | empty (the system's editor for `.txt` files) |
 
 What *File deletes to Recycle bin* can't send to the bin is gone for good: a file on a share or removable drive (a purge there asks first), one too big for the bin, and a command's or script's deletes.
 
@@ -704,6 +704,7 @@ What *File deletes to Recycle bin* can't send to the bin is gone for good: a fil
 | Image edit output folder | Where `image_edit` writes when the model names no `to`: a folder under the profile's `images`. Empty writes beside the source. Not another picture setting's folder. | empty (beside the source) |
 | Pasted images folder | Where a pasted picture, or a picture or PDF sent from the Web UI, is saved, under the profile's `images`, for the picture tools. `/pasted view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `pasted` |
 | Render output folder | Where the render tools save their diagrams, charts and collages, under the profile's `images`; off the Files tab, deleted by a private conversation. `/render view`, `thumbs` and `purge` open or empty it. Not another picture setting's folder. | `render` |
+| Image viewer | Where a double-clicked picture opens: empty for the [picture viewer](INTERFACE.md#the-picture-viewer), `system` for the system's app, or a command given the path (`mspaint`). Works with *Image tools* off. | empty (the picture viewer) |
 
 #### Video
 

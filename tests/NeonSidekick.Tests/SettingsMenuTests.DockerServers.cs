@@ -17,7 +17,7 @@ public partial class SettingsMenuTests
     {
         int tab = (int)SettingsTab.Docker;
         Assert.Equal("Docker", SettingsMenu.TabTitles[tab]);
-        Assert.Equal("Embedded", SettingsMenu.TabTitles[tab - 1]);
+        Assert.Equal("Self-hosted", SettingsMenu.TabTitles[tab - 1]);   // Embedded, then Self-hosted (Http until 2026-12-04), before it
         Assert.Equal([SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit], SettingsMenu.TabFields[tab]);
         Assert.Equal(["Docker servers enabled", "Docker server containers", "Docker server match words", "Docker container stop timeout (s)", "Docker container post-stop delay (s)", "Docker container ready timeout (s)", "Docker containers one at a time", "Docker containers stop on exit"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));   // "Docker server …" until 2026-11-23 (the user's ask)
         // On the tab the five read Container… (the full names keep "Docker " for notices and help).

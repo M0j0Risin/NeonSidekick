@@ -77,8 +77,9 @@ public sealed record LlamaLaunch(
 /// NVFP4: <c>-c 0</c> took 262144 tokens with 51 of the layers on the GPU and ran at 12 tokens/s; no <c>-c</c> fitted
 /// 113152 tokens (84992 under a 91 % budget) with every layer on the GPU at ~107–111 tokens/s, as <c>-c 32768</c> ran.</item>
 /// <item>With <see cref="LlamaLaunch.VramOnly"/> (2026-10-01): <c>-ngld all</c> beside a drafter, so its layers stay on the GPU as
-/// the weights' do (<c>-ngl all</c>, from the service), and <c>-lv 4</c>, the level at which b11258 logs the load lines the host
-/// checks (<see cref="LlamaLoadReport"/>; about 28 more Debug lines a request). With <c>-ngl all</c> fit still shrinks an unset
+/// the weights' do (<c>-ngl all</c>, from the service). <c>-lv 4</c>, the level at which b11258 logs the load lines the host
+/// checks (<see cref="LlamaLoadReport"/>; about 28 more Debug lines a request), was VRAM only's and is every start's since 2026-12-04, for the
+/// layer counts the Embedded tab shows (<see cref="LoadVerbosity"/>). With <c>-ngl all</c> fit still shrinks an unset
 /// context — Qwen3.8 27B NVFP4 that day: 262144 to 137984 tokens, all 66 layers on the GPU — and with a set one it gives up
 /// ("n_gpu_layers already set by user"), so a context that does not fit fails to allocate instead of moving layers.</item>
 /// <item><c>-b 2048 -ub 2048</c> on CUDA (2026-12-02, the user's yes, no setting): measured that day with the pinned <c>llama-bench</c> on
@@ -207,11 +208,8 @@ public static class LlamaArguments
             "--top-k", launch.Sampling.TopK.ToString(CultureInfo.InvariantCulture),
         ]);
         AddMemoryFlags(args, launch, kv, explicitFull: false);
-        if (launch.VramOnly)
-        {
-            args.Add("-lv");
-            args.Add(VramOnlyVerbosity);
-        }
+        args.Add("-lv");
+        args.Add(LoadVerbosity);
 
         return args;
     }
@@ -259,8 +257,12 @@ public static class LlamaArguments
         }
     }
 
-    /// <summary>The <c>-lv</c> a VRAM-only launch passes: trace, where the load lines are. Pinned.</summary>
-    public const string VramOnlyVerbosity = "4";
+    /// <summary>
+    /// The <c>-lv</c> every launch passes: trace, where the load lines are. VRAM only's until 2026-12-04, every start's since (the user's
+    /// yes): the settings' GPU layers and CPU layers rows read the main model's <c>offloaded N/M layers to GPU</c> line on every load
+    /// (<see cref="LlamaLoadReport.MainLayers"/>). Pinned.
+    /// </summary>
+    public const string LoadVerbosity = "4";
 
     /// <summary>llama.cpp's <c>--spec-type</c> for <paramref name="draft"/>: <c>draft-dflash</c> or <c>draft-mtp</c>. Pinned.</summary>
     public static string SpecType(DraftKind draft) => draft == DraftKind.DFlash ? "draft-dflash" : "draft-mtp";

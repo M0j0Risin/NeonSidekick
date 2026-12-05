@@ -19,7 +19,7 @@ public static class ModelErrorText
     public const string UnreachableNextStep = "/server picks another; /settings › Servers › Common › LLM URL changes it.";
 
     /// <summary>What to do about a refused key. Pinned.</summary>
-    public const string KeyNextStep = "/settings › Servers › Http › LLM API key sets it (/settings › Servers › Anthropic or OpenAI for theirs).";
+    public const string KeyNextStep = "/settings › Servers › Self-hosted › LLM API key sets it (/settings › Servers › Anthropic or OpenAI for theirs).";
 
     /// <summary>What to do about a model the server does not have. Pinned.</summary>
     public const string ModelNextStep = "/model picks one the server lists.";

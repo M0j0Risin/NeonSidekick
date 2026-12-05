@@ -391,7 +391,7 @@ public class NeonHelpTests
         Assert.EndsWith("\nAsk for one menu (/tools sql) for its rows' defaults and what each does.", text, StringComparison.Ordinal);
         Assert.Equal("the menus Print, Camera (a second row of tabs under the tab; ←/→ step through them)", HelpText.MenusTab(["Print", "Camera"]));
         Assert.Equal([(ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
-        Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "Botchat"), (SettingsMenu.ServersTabTitle, "Common"), (SettingsMenu.ServersTabTitle, "Http")], HelpLocation.Menus("/settings").Take(6));   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the LLM tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
+        Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "Botchat"), (SettingsMenu.ServersTabTitle, "Common"), (SettingsMenu.ServersTabTitle, "Embedded")], HelpLocation.Menus("/settings").Take(6));   // Embedded after Common since 2026-12-04   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the LLM tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
     }
 
     [Fact]
@@ -450,6 +450,33 @@ public class NeonHelpTests
     public void ABadKind_IsAnErrorSentence()
     {
         Assert.Equal("Unknown kind 'color'; use any, command, setting, pane, keys, tool, interface, startup or files.", Invoke("x", "color"));
+    }
+
+    /// <summary>Self-hosted (Http until 2026-12-04) answers to its spaced name and its old one, as Home Assistant does to its README name.</summary>
+    [Fact]
+    public void TheSelfHostedTab_AnswersToItsOldName_AndSpaced()
+    {
+        string expected = "Tab /settings › " + SettingsMenu.ServersTabTitle + " › " + SettingsMenu.SelfHostedTabTitle + ":";
+        foreach (string asked in new[] { "/settings self-hosted", "/settings self hosted", "/settings selfhosted", "/settings http" })
+        {
+            Assert.StartsWith(expected, Invoke(asked), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A setting named as a command (2026-12-04, "/copy user prompt") answers to its whole name ahead of the command; the command still
+    /// answers to its own name and forms, and a command that is also a setting's plain name ("/theme") stays the command.
+    /// </summary>
+    [Fact]
+    public void ASlashNamedSetting_AnswersToItsWholeName_TheCommandsToTheirs()
+    {
+        Assert.Equal("/copy user prompt", SettingsMenu.FieldName(SettingsField.CopyUserPrompt));
+        Assert.StartsWith("Setting /copy user prompt\n", Invoke("/copy user prompt"), StringComparison.Ordinal);
+        Assert.StartsWith("Setting /copy user prompt\n", Invoke("/COPY USER PROMPT "), StringComparison.Ordinal);
+        Assert.StartsWith("Command /copy:", Invoke("/copy"), StringComparison.Ordinal);
+        Assert.StartsWith("Command /copy:", Invoke("/copy --thinking"), StringComparison.Ordinal);
+        Assert.StartsWith("Command /theme:", Invoke("/theme"), StringComparison.Ordinal);
+        Assert.StartsWith("Setting Transcript thinking\n", Invoke("Transcript thinking"), StringComparison.Ordinal);
     }
 
     [Fact]
