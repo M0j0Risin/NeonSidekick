@@ -179,7 +179,7 @@ public partial class SettingsMenuTests
         var first = EmbeddedModelCatalog.Models.First(m => filter.Matches(m));
         Assert.True(first.Uncensored);
         Assert.Equal(first.Id, menu.TakePendingEmbeddedModel()!.Id);
-        Assert.Contains(" size: any · show: all · ⇉ drafter · ⇅ sort (name) · ◌ uncensored ", Output);   // the catalog's show button after the size (one button each since later on 2026-10-13), uncensored last (later on 2026-09-30)
+        Assert.Contains(" size: any · show: all · ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // the catalog's show button after the size (one button each since later on 2026-10-13), uncensored last (later on 2026-09-30)
         Assert.Contains(" size: 8GB · show: all · ", Output);
         Assert.Contains(EmbeddedModelFilter.CatalogKeys, Output);
         pane.Dispose();
@@ -205,8 +205,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(big.Id, menu.TakePendingEmbeddedModel()!.Id);
         Assert.Contains(" › " + small.Display, Output);   // the sorted top row's page came first
-        Assert.Contains(" ⇉ drafter · ⇅ sort (name) · ◌ uncensored ", Output);   // uncensored last (later on 2026-09-30)
-        Assert.Contains(" ⇉ drafter · ⇅ sort (size) · ◌ uncensored ", Output);   // while sorted by size
+        Assert.Contains(" ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // uncensored last (later on 2026-09-30)
+        Assert.Contains(" ⇅ sort (size) · ⇉ drafter · ◌ uncensored ", Output);   // while sorted by size
         pane.Dispose();
     }
 

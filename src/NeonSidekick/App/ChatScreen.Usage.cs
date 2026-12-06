@@ -11,9 +11,10 @@ internal sealed partial class ChatScreen
 {
     /// <summary>
     /// The model line's server word (2026-12-05): the live URL's kind (an idle-unloaded embedded model's sentinel included), never the saved
-    /// LLM URL, which a blank scan leaves blank. The model beside it is the status bar's, <see cref="LlmSession.ShownModelId"/>.
+    /// LLM URL, which a blank scan leaves blank; a remote server by its host, a Docker one with its engine (<see cref="UsageText.ServerWordFor"/>,
+    /// 2026-12-06). The model beside it is the status bar's, <see cref="LlmSession.ShownModelId"/>.
     /// </summary>
-    private string? UsageServerWord() => UsageText.ServerWord(Advisors.AdvisorServer.Kind(_session.ShownBaseUrl?.ToString()));
+    private string? UsageServerWord() => UsageText.ServerWordFor(_session.ShownBaseUrl, _session.ShownDockerEngine);
 
     /// <summary>
     /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>, set or picked by <c>fit</c> (2026-12-04, the

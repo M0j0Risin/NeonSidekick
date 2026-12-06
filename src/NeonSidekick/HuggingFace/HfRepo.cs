@@ -43,12 +43,12 @@ public sealed partial record HfRepo(
     /// <summary>The name, after the slash.</summary>
     public string Name => Id[(Id.IndexOf('/', StringComparison.Ordinal) + 1)..];
 
-    /// <summary>Any <c>.gguf</c> file at all: the GGUF tab's rows all have one; the All tab's may not.</summary>
+    /// <summary>Any <c>.gguf</c> file at all: the pane's and hf_search's rows all have one; hf_search with all may list others.</summary>
     public bool IsGguf => Files.Any(f => f.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// A chat repo, not speech, pictures, video or embeddings (2026-12-05, the user's OK): a closed deny-list of <c>pipeline_tag</c>s, so a new
-    /// or missing tag stays shown. Only the GGUF tab hides the others.
+    /// or missing tag stays shown. The pane and hf_search without all leave the others out.
     /// </summary>
     public bool IsChat => Pipeline is null || !HfText.NonChatPipelines.Contains(Pipeline);
 

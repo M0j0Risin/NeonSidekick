@@ -575,6 +575,7 @@ public static class Profiles
         nameof(AppSettingsData.MonitorInputsSeen),
         nameof(AppSettingsData.MonitorSetups),
         nameof(AppSettingsData.ShellIsolationReadFolders),
+        nameof(AppSettingsData.SessionRetentionDays),
     };
 
     /// <summary>Copies <see cref="ResetKeptSettings"/> from <paramref name="from"/> onto <paramref name="to"/>, one by one (no reflection under AOT). The keys go as stored, protected or not.</summary>
@@ -607,6 +608,9 @@ public static class Profiles
         to.MonitorInputsSeen = from.MonitorInputsSeen;     // 2026-10-27: what this PC's monitors last reported, kept as its siblings
         to.MonitorSetups = from.MonitorSetups;             // 2026-11-30: this PC's monitor setups, its cabling (the profile setup is a plain setting, reset)
         to.ShellIsolationReadFolders = from.ShellIsolationReadFolders;   // 2026-11-30: this PC's toolchain folders, kept as its siblings
+        // 2026-12-06, review #2: the default went 0 → 30, so a reset that took the user's 0 (keep forever) back to the default purged the
+        // sessions past 30 days at the next open. --all still resets it, and its prompt says so.
+        to.SessionRetentionDays = from.SessionRetentionDays;
         // The embedded switch with a kept embedded URL (2026-10-22, a review: off by default since 2026-10-21, so a reset kept the URL and model and
         // took the switch away, and the saved URL then read as none — the failure the kept settings are for). Not one of ResetKeptSettings: it
         // follows the URL.

@@ -32,13 +32,6 @@ public sealed class HfLiveTests
         var header = await hub.HeaderAsync(first.Id, smallest.Paths[0], CancellationToken.None);
         Assert.True(header.Ok, hub.Sentence(header));
         Assert.False(string.IsNullOrEmpty(header.Value!.Architecture));
-
-        if (repo.Value.BaseModel is { } baseModel)
-        {
-            var quants = await hub.QuantsOfAsync(baseModel, CancellationToken.None);
-            Assert.True(quants.Ok, hub.Sentence(quants));
-            Assert.NotEmpty(quants.Value!);
-        }
     }
 }
 

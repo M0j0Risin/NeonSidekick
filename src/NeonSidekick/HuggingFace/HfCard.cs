@@ -73,12 +73,76 @@ public static partial class HfCard
     /// <summary>
     /// The card cleaned: front matter gone; lines that are only tags dropped; <c>&lt;img alt="x"&gt;</c> becomes <c>x</c> (nothing without an alt);
     /// <c>&lt;a href="u"&gt;t&lt;/a&gt;</c> becomes <c>[t](u)</c>, <c>&lt;br&gt;</c> a line break; every other tag stripped, its text kept;
-    /// entities decoded.
+    /// entities decoded. A code block (<c>```</c> or <c>~~~</c>) passes through untouched (2026-12-06, review #53: a chat template's
+    /// <c>&lt;start_of_turn&gt;</c> and <c>&lt;think&gt;</c> were stripped as HTML, and its comments too).
     /// </summary>
     public static string Clean(string readme)
     {
-        string text = Comment().Replace(WithoutFrontMatter(readme), "");
         var lines = new StringBuilder();
+        foreach (var (fenced, segment) in Segments(WithoutFrontMatter(readme)))
+        {
+            if (fenced)
+            {
+                foreach (string line in segment)
+                {
+                    lines.Append(line).Append('\n');
+                }
+            }
+            else
+            {
+                CleanProse(Comment().Replace(string.Join('\n', segment), ""), lines);
+            }
+        }
+
+        // Runs of blank lines left by the dropped markup become one.
+        return Blanks().Replace(lines.ToString(), "\n\n").Trim('\n');
+    }
+
+    /// <summary>
+    /// The text cut into runs of lines outside and inside code blocks, a block's fence lines with it (a fence: three or more backticks or
+    /// tildes after up to three spaces, closed by at least as many of the same; <c>NoteScanner.IsFence</c>'s rule, private there). A block
+    /// never closed runs to the end.
+    /// </summary>
+    private static List<(bool Fenced, List<string> Lines)> Segments(string text)
+    {
+        var segments = new List<(bool, List<string>)>();
+        List<string>? current = null;
+        bool inFence = false;
+        char fenceChar = '`';
+        int fenceLength = 0;
+        foreach (string line in text.Split('\n'))
+        {
+            string trimmed = line.TrimStart(' ');
+            int run = line.Length - trimmed.Length <= 3 && trimmed.Length >= 3 && trimmed[0] is '`' or '~' ? trimmed.TakeWhile(c => c == trimmed[0]).Count() : 0;
+            bool opens = !inFence && run >= 3;
+            bool closes = inFence && run >= fenceLength && trimmed[0] == fenceChar && trimmed[run..].Trim().Length == 0;
+            if (opens)
+            {
+                inFence = true;
+                fenceChar = trimmed[0];
+                fenceLength = run;
+                current = null;
+            }
+
+            if (current is null || segments[^1].Item1 != inFence)
+            {
+                current = [];
+                segments.Add((inFence, current));
+            }
+
+            current.Add(line);
+            if (closes)
+            {
+                inFence = false;
+                current = null;
+            }
+        }
+
+        return segments;
+    }
+
+    private static void CleanProse(string text, StringBuilder lines)
+    {
         foreach (string line in text.Split('\n'))
         {
             if (TagsOnly().IsMatch(line) && !Img().IsMatch(line) && !Anchor().IsMatch(line))
@@ -99,9 +163,6 @@ public static partial class HfCard
 
             lines.Append(done.TrimEnd()).Append('\n');
         }
-
-        // Runs of blank lines left by the dropped markup become one.
-        return Blanks().Replace(lines.ToString(), "\n\n").Trim('\n');
 
         static string Link(string inner, string href)
         {

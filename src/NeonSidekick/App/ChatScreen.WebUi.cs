@@ -1407,7 +1407,8 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            // The pane's buttons ahead of the address tabs (2026-10-14, the user's ask): 📱 Web UI │ enabled │ lan │ reset │ 192.168.1.217 · …
+            // The pane's buttons (2026-10-14, the user's ask): after the address tabs since 2026-12-06 (the user's call: one rule for every pane, the
+            // tabs first; ahead of them until then): 📱 Web UI │ 192.168.1.217 · … │ enabled │ lan │ reset │ copy, copy there while an address is listed.
             InfoAction[] buttons =
             [
                 new(WebUiText.EnabledButton(effective.WebUi), WebUiText.EnabledKey, WebUiText.EnabledWord) { Lit = effective.WebUi },

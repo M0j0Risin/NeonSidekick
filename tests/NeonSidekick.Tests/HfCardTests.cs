@@ -48,4 +48,13 @@ public sealed class HfCardTests
         Assert.True(HfCard.IsThin(thin));
         Assert.False(HfCard.IsThin(new string('x', HfCard.ThinChars)));
     }
+
+    [Fact]
+    public void Clean_LeavesACodeBlock_Untouched()
+    {
+        // Review #53: a chat template's tags and comments inside a code block were stripped as HTML.
+        string readme = "Intro <b>bold</b>\n```\n<start_of_turn>user\n<!-- kept -->\n&amp; <think>\n```\nAfter <i>it</i>\n~~~~\n<tool_call>\n~~~~";
+        string cleaned = HfCard.Clean(readme);
+        Assert.Equal("Intro bold\n```\n<start_of_turn>user\n<!-- kept -->\n&amp; <think>\n```\nAfter it\n~~~~\n<tool_call>\n~~~~", cleaned);
+    }
 }

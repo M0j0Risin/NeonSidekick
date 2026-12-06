@@ -100,7 +100,6 @@ internal sealed partial class LlmSession
         }
 
         var span = minutes();
-        bool busy = ExtrasBusy();
         var done = new List<ExtraIdleDone>();
         foreach (string id in due)
         {
@@ -119,15 +118,19 @@ internal sealed partial class LlmSession
                     continue;
                 }
 
+                // Read per entry (2026-12-06, review #4): a turn begun while an earlier extra stopped holds the rest.
                 since = entry.Since;
-                if (busy || entry.Use.InFlight > 0 || _time.GetUtcNow() - since < span)
+                if (ExtrasBusy() || entry.Use.InFlight > 0 || _time.GetUtcNow() - since < span)
                 {
                     RearmExtraLocked(entry, span);
                     continue;
                 }
             }
 
-            var (stopped, gateBusy) = embedded.StopExtra(id);
+            // By the entry's own address (review #4): a newer server of the model answers (null, false) and its entry is left alone below. A
+            // request that begins on the old server in the instant between the check and the stop still meets a closed server: the count
+            // isn't a gate.
+            var (stopped, gateBusy) = embedded.StopExtra(id, entry.LiveUrl);
             lock (_idleLock)
             {
                 if (gateBusy)

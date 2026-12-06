@@ -74,6 +74,30 @@ public sealed class DocumentCompareTests
     }
 
     [Fact]
+    public void ALongOneLineText_SplitsInBoundedTime_EachSentenceInPlace()
+    {
+        // Review #24: the builder was shortened once per sentence, quadratic on a 2M-character line.
+        var text = string.Concat(Enumerable.Range(0, 80_000).Select(i => "Word number " + i + " ends here. "));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var units = DocumentCompare.FromText(text, paragraphs: false);
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), watch.Elapsed.ToString());
+        Assert.Equal(80_000, units.Count);
+        Assert.Equal("Word number 0 ends here.", units[0].Text);
+        Assert.Equal("Word number 79999 ends here.", units[^1].Text);
+        Assert.All(units, u => Assert.Equal("line 1", u.Where));
+    }
+
+    [Fact]
+    public void ASentenceStartingInALaterPiece_IsPlacedThere()
+    {
+        var units = DocumentCompare.FromText("One. Two runs\non. Three.\nFour.", paragraphs: false);
+
+        Assert.Equal([("One.", "line 1"), ("Two runs on.", "line 1"), ("Three.", "line 2"), ("Four.", "line 3")], units.Select(u => (u.Text, u.Where)));
+    }
+
+    [Fact]
     public void TooManyDistinctSentences_IsNull()
     {
         var many = Enumerable.Range(0, Git.UnifiedDiff.MaxDistinctLines + 1).Select(i => new DocumentCompare.Unit("S" + i + ".", "x")).ToList();

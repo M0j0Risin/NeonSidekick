@@ -37,7 +37,7 @@ namespace NeonSidekick.UI;
 /// folds only once it is over. <see cref="ExpandAll"/> and <see cref="Toggle"/> are the runs'.</para>
 ///
 /// <para>Thinking (2026-09-26, the user's ask): the model's thinking block is a group too
-/// (<see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/>), its header line the summary and its rows the members. It is a
+/// (<see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/>), its header line the summary and its rows the members. It is a
 /// code block's kind — the header shows as drawn and every member streams while it is live — except
 /// that it keeps nothing: once over it always folds, to <c>▸ 💭 thought for 4.2s</c>, and unfolds as the
 /// runs do (a click, <see cref="ExpandAll"/>).</para>
@@ -436,14 +436,17 @@ public sealed class Scrollback
         /// <summary>A code block's group (<see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/>): the summary is its label, shown <see cref="Plain"/> until the block folds, and every member shows while it is live.</summary>
         public bool Code;
 
-        /// <summary>A thinking block's group (<see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/>): a code block's kind that is always over, so it folds the moment it ends.</summary>
-        public bool Thinking;
+        /// <summary>
+        /// A folded group (<see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/>): a thinking block's or, since 2026-12-06, a command's output
+        /// (Item #9): a code block's kind that is always over, so it folds the moment it ends.
+        /// </summary>
+        public bool Folded;
 
         /// <summary>An edit's diff (<see cref="FoldSpec"/>, 2026-10-04): its summary is its head row as drawn until it folds, every row shows while it is live, and it is never the open group.</summary>
         public bool Diff;
 
         /// <summary>Shown at full height while live, its summary as drawn until it folds: a code block, a thinking block or a diff.</summary>
-        public bool Streamed => Code || Thinking || Diff;
+        public bool Streamed => Code || Folded || Diff;
 
         /// <summary>The code block's label line as the reply drew it; null for a tool run (its summary hides until the run folds).</summary>
         public IReadOnlyList<Segment>? Plain;
@@ -452,7 +455,7 @@ public sealed class Scrollback
         public int? Size;
 
         /// <summary>More writes (or source lines) than it keeps: the summary shows and the members fold.</summary>
-        public bool Over => Thinking || (Keep > 0 && (Size ?? Units) > Keep);
+        public bool Over => Folded || (Keep > 0 && (Size ?? Units) > Keep);
 
         /// <summary>Folded or unfolded as the summary reads it: over, and — a code or thinking block — no longer live.</summary>
         public bool Folds => Over && !(Streamed && Live);
@@ -738,14 +741,14 @@ public sealed class Scrollback
         }
     }
 
-    /// <summary>A tool run is open: the next member joins it. An open code or thinking block is not one (<see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/>, <see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/>).</summary>
+    /// <summary>A tool run is open: the next member joins it. An open code or thinking block is not one (<see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/>, <see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/>).</summary>
     public bool GroupOpen => _open is { Streamed: false };
 
     /// <summary>A code block's group is open (<see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/>): its next rows join it.</summary>
     public bool CodeGroupOpen => _open is { Code: true };
 
-    /// <summary>A thinking block's group is open (<see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/>): its next rows join it.</summary>
-    public bool ThinkingGroupOpen => _open is { Thinking: true };
+    /// <summary>A thinking block's group is open (<see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/>): its next rows join it.</summary>
+    public bool FoldedGroupOpen => _open is { Folded: true };
 
     /// <summary>The open code block's label line as drawn; empty without one.</summary>
     public IReadOnlyList<Segment> CodeGroupLabel => _open is { Code: true, Plain: { } plain } ? plain : Array.Empty<Segment>();
@@ -785,7 +788,7 @@ public sealed class Scrollback
     /// The write being made starts a message (2026-11-01, message jumps; carried by the write since 2026-11-02, the review: a mark left
     /// pending was taken by whatever came next, a notice ahead of the reply, or a sent line typed under one). Set by the caller around
     /// one <see cref="Append(IReadOnlyList{Segment}, int)"/>, <see cref="BeginGroup"/>, <see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/>
-    /// or <see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/>: its first line with visible text takes it (a blank line never does), a
+    /// or <see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/>: its first line with visible text takes it (a blank line never does), a
     /// summary opened takes it, and it reads false once taken, so a caller sees whether the write had anywhere to put it.
     /// </summary>
     public bool StartsMessage { get; set; }
@@ -1525,34 +1528,34 @@ public sealed class Scrollback
     /// takes its row now as any line would — folding past <paramref name="keep"/> source lines once
     /// it is over (0 = never). <see cref="SetCodeGroupSummary(IReadOnlyList{Segment}, IReadOnlyList{Segment}, int)"/> gives the folded look and the size.
     /// </summary>
-    public void BeginCodeGroup(int keep, IReadOnlyList<Segment> label) => BeginStreamedGroup(keep, label, thinking: false, 0, 0);
+    public void BeginCodeGroup(int keep, IReadOnlyList<Segment> label) => BeginStreamedGroup(keep, label, folded: false, 0, 0);
 
     /// <summary><see cref="BeginCodeGroup(int, IReadOnlyList{Segment})"/> laid out at <paramref name="width"/>, the label rendered at <paramref name="born"/> (2026-10-29, the resize review).</summary>
-    public void BeginCodeGroup(int keep, IReadOnlyList<Segment> label, int width, int born) => BeginStreamedGroup(keep, label, thinking: false, width, born);
+    public void BeginCodeGroup(int keep, IReadOnlyList<Segment> label, int width, int born) => BeginStreamedGroup(keep, label, folded: false, width, born);
 
     /// <summary>
     /// Opens a thinking block's group (the open group ended first; an open last line closed) whose
     /// summary is <paramref name="header"/> — the block's header line as drawn while it streams —
-    /// folding the moment it ends. <see cref="SetThinkingGroupSummary(IReadOnlyList{Segment}, IReadOnlyList{Segment})"/> gives the folded look.
+    /// folding the moment it ends. <see cref="SetFoldedGroupSummary(IReadOnlyList{Segment}, IReadOnlyList{Segment})"/> gives the folded look.
     /// </summary>
-    public void BeginThinkingGroup(IReadOnlyList<Segment> header) => BeginStreamedGroup(0, header, thinking: true, 0, 0);
+    public void BeginFoldedGroup(IReadOnlyList<Segment> header) => BeginStreamedGroup(0, header, folded: true, 0, 0);
 
-    /// <summary><see cref="BeginThinkingGroup(IReadOnlyList{Segment})"/> laid out at <paramref name="width"/>, the header rendered at <paramref name="born"/> (2026-10-29, the resize review).</summary>
-    public void BeginThinkingGroup(IReadOnlyList<Segment> header, int width, int born) => BeginStreamedGroup(0, header, thinking: true, width, born);
+    /// <summary><see cref="BeginFoldedGroup(IReadOnlyList{Segment})"/> laid out at <paramref name="width"/>, the header rendered at <paramref name="born"/> (2026-10-29, the resize review).</summary>
+    public void BeginFoldedGroup(IReadOnlyList<Segment> header, int width, int born) => BeginStreamedGroup(0, header, folded: true, width, born);
 
     /// <summary>The open thinking block's summary folded (<paramref name="collapsed"/>) and unfolded (<paramref name="expanded"/>). Nothing without one.</summary>
-    public void SetThinkingGroupSummary(IReadOnlyList<Segment> collapsed, IReadOnlyList<Segment> expanded) => SetThinkingGroupSummary(collapsed, expanded, 0, 0);
+    public void SetFoldedGroupSummary(IReadOnlyList<Segment> collapsed, IReadOnlyList<Segment> expanded) => SetFoldedGroupSummary(collapsed, expanded, 0, 0);
 
-    /// <summary><see cref="SetThinkingGroupSummary(IReadOnlyList{Segment}, IReadOnlyList{Segment})"/> laid out at <paramref name="width"/>, rendered at <paramref name="born"/> (2026-10-29).</summary>
-    public void SetThinkingGroupSummary(IReadOnlyList<Segment> collapsed, IReadOnlyList<Segment> expanded, int width, int born)
+    /// <summary><see cref="SetFoldedGroupSummary(IReadOnlyList{Segment}, IReadOnlyList{Segment})"/> laid out at <paramref name="width"/>, rendered at <paramref name="born"/> (2026-10-29).</summary>
+    public void SetFoldedGroupSummary(IReadOnlyList<Segment> collapsed, IReadOnlyList<Segment> expanded, int width, int born)
     {
-        if (_open is { Thinking: true })
+        if (_open is { Folded: true })
         {
             SetGroupSummary(collapsed, expanded, width, born);
         }
     }
 
-    private void BeginStreamedGroup(int keep, IReadOnlyList<Segment> label, bool thinking, int width, int born)
+    private void BeginStreamedGroup(int keep, IReadOnlyList<Segment> label, bool folded, int width, int born)
     {
         ArgumentNullException.ThrowIfNull(label);
         if (width > 0)
@@ -1571,8 +1574,8 @@ public sealed class Scrollback
         TakeStart(summary);
         var group = new Group(_nextGroup++, Math.Max(0, keep), summary, Array.Empty<Segment>())
         {
-            Code = !thinking,
-            Thinking = thinking,
+            Code = !folded,
+            Folded = folded,
             Plain = label.Where(s => !s.IsControlCode && !s.IsLineBreak).ToList(),
         };
         summary.Group = group;

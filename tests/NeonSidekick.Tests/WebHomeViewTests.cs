@@ -431,4 +431,11 @@ public sealed class WebHomeViewTests
         Assert.Equal(WebUiText.ClaudeCodeServer, WebHomeView.ServerOf(new Uri("http://claude-code.localhost/v1")));
         Assert.Equal("192.168.1.5:8000", WebHomeView.ServerOf(new Uri("http://user:secret@192.168.1.5:8000/v1")));
     }
+
+    /// <summary>The page's not-set-up line names /tools' Home tab by the tabs' own titles (2026-12-06, review #41: it said /settings). Pinned.</summary>
+    [Fact]
+    public void HomeNotSetUp_NamesTheToolsTab()
+    {
+        Assert.Equal("Home Assistant isn't set up: /tools › Home › HomeAssistant.", NeonSidekick.WebUi.WebUiText.HomeNotSetUp);
+    }
 }

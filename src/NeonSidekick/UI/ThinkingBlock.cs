@@ -10,11 +10,11 @@ namespace NeonSidekick.UI;
 /// panel fill, under a tool line's indent — the whole of it every time, as a <see cref="ReplyBlock"/>
 /// is; the pane draws only its <see cref="Tail"/> while it streams. Plain text, not markdown: thinking
 /// is a draft, and half a table or fence mid-stream would jump about. When the pane commits it, the
-/// header is the summary of a thinking group (<see cref="Scrollback.BeginThinkingGroup"/>) and every
+/// header is the summary of a folded group (<see cref="Scrollback.BeginFoldedGroup(IReadOnlyList{Segment})"/>) and every
 /// row its members, so it folds to <see cref="ThinkingFoldText.Summary"/> with <see cref="Elapsed"/>
 /// the moment it ends.
 /// </summary>
-public sealed class ThinkingBlock : IRenderable
+public sealed class ThinkingBlock : IFoldingLiveBlock
 {
     /// <summary>The body's indent ahead of the panel fill: a tool line's, so the fill starts under the triangle.</summary>
     public const string Indent = "  ";
@@ -52,6 +52,16 @@ public sealed class ThinkingBlock : IRenderable
     /// no longer grows with the thought.
     /// </summary>
     public ThinkingBlock LiveView()
+    {
+        return LiveBody();
+    }
+
+    IRenderable IFoldingLiveBlock.LiveView() => LiveBody();
+
+    /// <summary>The fold's summary: <see cref="ThinkingFoldText.Summary"/> with how long it streamed.</summary>
+    public string Summary(bool expanded) => ThinkingFoldText.Summary(Elapsed ?? TimeSpan.Zero, expanded, Text);
+
+    private ThinkingBlock LiveBody()
     {
         string body = Text.Trim();
         if (body.Length == 0)

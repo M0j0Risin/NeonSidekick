@@ -100,7 +100,7 @@ public enum ProfileSection
     /// <summary>No section word: every setting but the target's working directory (<c>Profiles.CopySettings</c>).</summary>
     All,
 
-    /// <summary><c>keys</c>: the six API keys, mirrored (a key unset in the source clears the target's). <c>/keycopy</c> until 2026-10-09.</summary>
+    /// <summary><c>keys</c>: the seven API keys (the Hugging Face key since 2026-12-05), mirrored (a key unset in the source clears the target's). <c>/keycopy</c> until 2026-10-09.</summary>
     Keys,
 
     /// <summary><c>servers</c>: <c>ChatScreen.ProfileSettingGroups</c>, mirrored. <c>/srvcopy</c> until 2026-10-09.</summary>
@@ -1559,8 +1559,10 @@ internal sealed partial class ChatScreen
         _pdfReading = new PdfReading(_web.Browser, () => _web.Browser.Locate(_effective().WebBrowserPath));
         // The PDF editor (2026-10-14, the PDF plan's phase 4b): pdf_edit and /pdf's edits, pdf-lib in the same browser.
         _pdfEditing = new PdfEditing(_web.Browser, _files, () => _web.Browser.Locate(_effective().WebBrowserPath), _time);
+        // The favorites' guard, one for the file tools, /delete and the tree's Del (2026-12-06, review #12).
+        _favoriteHooks = new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow);
         _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate,
-            new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow), PrivateDeletesHooks());   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
+            _favoriteHooks, PrivateDeletesHooks());   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
         _rendering = new Render.PictureRendering(_web.Browser, () => _effective().WebBrowserPath);
         // The favorites tools' hooks (2026-11-29, G25): the copy asks on the pane and the page, is refused while private; a mark is a notice.
         _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time, FavoritesNow,
@@ -1717,7 +1719,7 @@ internal sealed partial class ChatScreen
         _processes = new ProcessRegistry(_runner, _random, SignalAlert);
         _allowList = new CommandAllowList(() => _effective().ShellCommandAllowed, allowed => _settings.Update(d => d.ShellCommandAllowed = [.. allowed]));
         _gate = new CommandGate(_effective, _allowList, ApproveCommandAsync);
-        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill, container: shellContainer, preparing: ShellPreparingFor);
+        _shellTools = ShellTools(_runner, _processes, _files, _gate, _interpreters, _effective, _random, spilled: _private.TrackSpill, container: shellContainer, preparing: ShellPreparingFor, watching: ShellWatchingFor);
         // The skills read the live roots too: the profile's folder moves with a switch, the
         // project file with the sandbox's root.
         string external = externalSkills ?? SkillRoots.DefaultExternalDirectory();
@@ -2640,13 +2642,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     private (bool Percent, bool Speed) PerfBarCovers()
     {
-        if (_pane.PerfRows == 0)
-        {
-            return (false, false);
-        }
-
-        var items = PerfBarItems.Resolve(EffectiveView().PerformanceBarItems);
-        return (items.Contains(PerfBarItems.Ctx), items.Contains(PerfBarItems.Toks));
+        // What the drawn bar shows whole (2026-12-06, review #20), not what is checked: a narrow row drops meters.
+        var shown = _pane.PerfShown;
+        return (shown.Contains(PerfBarItems.Ctx), shown.Contains(PerfBarItems.Toks));
     }
 
     /// <summary>The Status bar's usage: <paramref name="parts"/> less what <see cref="PerfBarCovers"/> says the bar shows, joined; empty for none.</summary>
@@ -3530,7 +3528,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+L", "cancel a background learning turn"));
         rows.Add(new("Ctrl+M", mac ? "open the model picker (in the app's windows; Ctrl+D in the terminal)" : "open the model picker", "/model"));
         rows.Add(new("Ctrl+N", "rename this session", "/rename"));   // 2026-10-18, the user's pick (Ctrl+Alt+R until then)
-        rows.Add(new("Ctrl+O", "expand or collapse tool calls, code, diffs and thinking"));
+        rows.Add(new("Ctrl+O", "expand or collapse tool calls, code, diffs, thinking and command output"));
         rows.Add(new("Ctrl+P", "open the profile pane", "/profile"));
         rows.Add(new("Ctrl+Q", "open the queue pane", "/queue"));
         rows.Add(new("Ctrl+R", "open the reasoning picker", "/reasoning"));
@@ -8735,12 +8733,43 @@ internal sealed partial class ChatScreen
     /// </summary>
     /// <param name="container">Shell isolation's Windows side (2026-11-30), which prepares an isolated start's container; null where there is none.</param>
     /// <param name="preparing">The status held while a prepare has real work: the screen's lower rule, headless's grants notice; null for none.</param>
-    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null, ShellContainer? container = null, Func<string, IDisposable>? preparing = null) => new AIFunction[]
+    /// <param name="watching">The view a foreground run streams into (2026-12-06, Item #9): the screen's transcript block; null (headless) for none.</param>
+    public static IReadOnlyList<AIFunction> ShellTools(ShellRunner runner, ProcessRegistry processes, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null, Action<string>? spilled = null, ShellContainer? container = null, Func<string, IDisposable>? preparing = null, Func<ProcessSession, IShellRunView?>? watching = null) => new AIFunction[]
     {
-        new RunCommandTool(runner, processes, files, gate, interpreters, effective, random) { Spilled = spilled, Container = container, Preparing = preparing },
+        new RunCommandTool(runner, processes, files, gate, interpreters, effective, random) { Spilled = spilled, Container = container, Preparing = preparing, Watching = watching },
         new ProcessTool(processes, files, effective, gate),
-        new ExecuteCodeTool(runner, files, gate, interpreters, effective, random, runsFolder) { Spilled = spilled, Container = container, Preparing = preparing },
+        new ExecuteCodeTool(runner, files, gate, interpreters, effective, random, runsFolder) { Spilled = spilled, Container = container, Preparing = preparing, Watching = watching },
     };
+
+    /// <summary>
+    /// The transcript's view of a model's foreground run (2026-12-06, Item #9, the user's ask): while <c>Transcript command output</c> is on and the
+    /// styled path draws a reply, the run's header and last lines stream under it, folded to its line count when it ends; null otherwise (the
+    /// tool waits as before). Read at each run, so the setting needs no reconnect.
+    /// </summary>
+    private IShellRunView? ShellWatchingFor(ProcessSession session)
+    {
+        var effective = _effective();
+        if (!effective.TranscriptCommandOutput)
+        {
+            return null;
+        }
+
+        int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
+        bool shown = _transcript.BeginShellOutput(
+            () => ShellText.OutputLiveHeader(session.Kind, session.Elapsed, session.Label),
+            expanded => ShellText.OutputFoldSummary(session.Output.TotalLines, session.Kind, expanded),
+            maxChars,
+            ShellText.CmdOutputCut(maxChars));
+        return shown ? new NeonShellRunView(_transcript) : null;
+    }
+
+    /// <summary>The transcript block a model's run streams into (Item #9): its lines on the tool's flow, the fold at its end.</summary>
+    private sealed class NeonShellRunView(TranscriptRenderer transcript) : IShellRunView
+    {
+        public void Lines(IReadOnlyList<OutputLine> lines) => transcript.AppendShellOutput([.. lines.Select(l => (l.Text, l.IsError))]);
+
+        public void Ended() => transcript.EndShellOutput();
+    }
 
     /// <summary><paramref name="tools"/> less <c>execute_code</c> while no language it may run is installed (2026-09-21, the <see cref="WebToolsFor"/> shape). Pure.</summary>
     public static IReadOnlyList<AIFunction> ShellToolsFor(IReadOnlyList<AIFunction> tools)
@@ -13083,7 +13112,7 @@ internal sealed partial class ChatScreen
     /// <summary>The <c>/profile push|pull</c> section words (2026-10-09), in the order the argument list offers them, each with its note. Pinned.</summary>
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
-        ("keys", ProfileSection.Keys, "the six API keys, mirrored"),
+        ("keys", ProfileSection.Keys, "the seven API keys, mirrored"),
         ("servers", ProfileSection.Servers, "the server settings: LLM, Embedded, Self-hosted, Docker, Anthropic and OpenAI"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
@@ -13252,18 +13281,18 @@ internal sealed partial class ChatScreen
     /// review): and the server in use, the embedded or Docker switch a kept URL keeps on (<see cref="Profiles.KeepOnReset"/>).
     /// </remarks>
     public static string ResetProfilePrompt(string name, bool all = false) =>
-        $"{NoticeGlyphs.Profile}Reset profile \"{name}\" to the default settings{(all ? "" : " (keeping its avatar, URLs, paths, keys and the server in use)")}?";
+        $"{NoticeGlyphs.Profile}Reset profile \"{name}\" to the default settings{(all ? " (sessions older than the default retention are then deleted)" : " (keeping its avatar, URLs, paths, keys, session retention and the server in use)")}?";
 
     /// <summary>
     /// The notice after a reset, the user's wording (2026-09-20): <c>; conversation cleared</c> when it
     /// was the loaded profile (the reset is a switch in all but the name). Pinned.
     /// </summary>
     public static string ProfileResetNotice(string name, bool loaded, bool all = false) =>
-        $"({NoticeGlyphs.Profile}reset profile \"{name}\" to the defaults{(all ? "" : "; avatar, URLs, paths, keys and the server in use kept")}{(loaded ? "; conversation cleared" : "")})";
+        $"({NoticeGlyphs.Profile}reset profile \"{name}\" to the defaults{(all ? "" : "; avatar, URLs, paths, keys, session retention and the server in use kept")}{(loaded ? "; conversation cleared" : "")})";
 
     /// <summary><c>/profile reset --all</c> (2026-09-27): the flag, and its note on the argument list. Pinned.</summary>
     public const string ResetAllFlag = "--all";
-    public const string ResetAllNote = "reset the avatar, URLs, paths, keys and the server in use too";
+    public const string ResetAllNote = "reset the avatar, URLs, paths, keys, session retention and the server in use too (old sessions then deleted)";
 
     public static string ProfileResetFailedError(string detail) => $"Could not reset the profile: {detail}";
 
@@ -14010,6 +14039,8 @@ internal sealed partial class ChatScreen
             await WaitIsolationAtExitAsync().ConfigureAwait(false);
             _comfy.Dispose();
             _ha.Dispose();
+            // The Hugging Face client the pane and the tools share (2026-12-06, review #9): headless disposes its own with `using`.
+            _hfHub.Dispose();
             // The Docker log window before its session goes (2026-10-23): its feed's loop never outlives the door it reads through.
             _closeDockerLogWindow?.Invoke();
             _docker.Dispose();

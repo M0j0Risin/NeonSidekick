@@ -19,6 +19,7 @@ public sealed class RunCommandToolTests : IDisposable
     private readonly List<CommandRequest> _asked = new();
     private CommandChoice? _answer = CommandChoice.Deny;
     private readonly ProcessRegistry _registry;
+    private readonly ShellRunner _runner;
     private int _signals;
     private readonly RunCommandTool _tool;
     private readonly CommandGate _gate;
@@ -32,8 +33,45 @@ public sealed class RunCommandToolTests : IDisposable
         var list = new CommandAllowList(() => _settings.ShellCommandAllowed, merged => _settings.ShellCommandAllowed = [.. merged]);
         _gate = new CommandGate(() => _settings, list, (request, _) => { _asked.Add(request); return Task.FromResult(_answer); });
         var runner = new ShellRunner(_time);
+        _runner = runner;
         _registry = new ProcessRegistry(runner, new Random(1), () => Interlocked.Increment(ref _signals));
         _tool = App.ChatScreen.ShellTools(runner, _registry, _files, _gate, _interpreters, () => _settings, new Random(1)).OfType<RunCommandTool>().Single();
+    }
+
+    /// <summary>A view that records what it was shown (2026-12-06, Item #9).</summary>
+    private sealed class RecordingView : IShellRunView
+    {
+        public List<string> Lines { get; } = [];
+
+        public int Ended { get; private set; }
+
+        public bool LinesAfterEnd { get; private set; }
+
+        void IShellRunView.Lines(IReadOnlyList<OutputLine> lines)
+        {
+            LinesAfterEnd |= Ended > 0 && lines.Count > 0;
+            Lines.AddRange(lines.Select(l => l.Text));
+        }
+
+        void IShellRunView.Ended() => Ended++;
+    }
+
+    /// <summary>
+    /// A foreground run streams into a view (2026-12-06, Item #9): its lines in order, the view ended once, before the result comes back; with
+    /// none the tool waits as before.
+    /// </summary>
+    [WindowsFact]
+    public async Task AWatchedRun_StreamsItsLines_AndEndsTheViewBeforeTheResult()
+    {
+        var view = new RecordingView();
+        var tool = new RunCommandTool(_runner, _registry, _files, _gate, _interpreters, () => _settings, new Random(1)) { Watching = _ => view };
+        string result = (string)(await tool.InvokeAsync(Args(("command", "echo one& echo two& echo three"))))!;
+
+        Assert.Contains("three", result);
+        Assert.Equal(["one", "two", "three"], view.Lines.Select(l => l.Trim()));
+        Assert.Equal(1, view.Ended);
+        Assert.False(view.LinesAfterEnd);
+        Assert.Contains("one", await Invoke(("command", "echo one")));   // no view: as before
     }
 
     public void Dispose()

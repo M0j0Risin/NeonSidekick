@@ -121,6 +121,16 @@ public partial class SidekickAppTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>Headless <c>/skills add</c> (2026-12-06, review #38): the screen's usage error, never text to the model.</summary>
+    [Fact]
+    public async Task Headless_SkillsAdd_IsTheUsageError_NeverAMessage()
+    {
+        string output = await Headless("/skills add https://example.com/skill.zip\n", exitCode: 4);
+
+        Assert.Contains("[error] " + NeonSidekick.Skills.SkillRecordText.SkillsUsageError, output);
+        Assert.Empty(_chat.Requests);
+    }
+
     /// <summary>Headless <c>/advisor list</c> (2026-11-23): the pane is the PC screen's, so an error naming the bare form (exit 4), nothing saved.</summary>
     [Fact]
     public async Task Headless_AdvisorList_NeedsTheScreen_AnError()

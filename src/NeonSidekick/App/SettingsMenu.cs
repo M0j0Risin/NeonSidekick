@@ -1441,8 +1441,15 @@ public enum SettingsField
     /// <summary>A toggle: whether a turn offers the Hugging Face tools (<see cref="Settings.AppSettingsData.HuggingFaceTools"/>, 2026-12-05). The HuggingFace tab of <c>/tools</c> › Apps, first.</summary>
     HuggingFaceTools,
 
-    /// <summary>Typed, masked: a Hugging Face access token, saved encrypted (<see cref="Settings.AppSettingsData.HuggingFaceApiKey"/>, 2026-12-05); empty clears it. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed, masked: a Hugging Face access token, saved encrypted (<see cref="Settings.AppSettingsData.HuggingFaceApiKey"/>, 2026-12-05); empty clears it.</summary>
     HuggingFaceApiKey,
+
+    /// <summary>
+    /// A toggle: whether a model's foreground command streams its output into the transcript, folded when it ends
+    /// (<see cref="Settings.AppSettingsData.TranscriptCommandOutput"/>, 2026-12-06, the user's ask). The Chat tab's transcript rows under
+    /// <see cref="LlmShowThinking"/>; no reconnect (read at each run). Last in the enum, as every newcomer.
+    /// </summary>
+    TranscriptCommandOutput,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1995,7 +2002,7 @@ internal sealed partial class SettingsMenu
          SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.ClearButton, SettingsField.EmojiPicker, SettingsField.MidiInput,
          SettingsField.QueueMode, SettingsField.QueueCancelMode,
          SettingsField.UserLineStyle, SettingsField.PastePreviewLines,
-         SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
+         SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
          SettingsField.CheckForUpdatesAtStart],
         // LLM second under Client, after Chat (2026-12-06, the user's change of mind).
         [SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel,
@@ -2607,7 +2614,7 @@ internal sealed partial class SettingsMenu
 
     public static bool IsToggle(SettingsField field) =>
         field is SettingsField.TtsOutput or SettingsField.SttInput or SettingsField.SttWake or SettingsField.SttInterrupt
-            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
+            or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingFromHuggingFace
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
             or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor
@@ -2753,6 +2760,7 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmOfferTools => "LLM offer tools",
         SettingsField.LlmUseFunVerbs => "LLM fun verbs",
         SettingsField.LlmOneLocalModel => "LLM one local model",
+        SettingsField.TranscriptCommandOutput => "Transcript command output",   // 2026-12-06, the user's ask and name
         SettingsField.LlmShowThinking => "Transcript thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays)
         SettingsField.LlmPreserveThinking => "LLM preserve thinking",
         SettingsField.LlmReasoningEstimate => "LLM reasoning estimate",
@@ -3164,6 +3172,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmUseFunVerbs => OnOff(data.LlmUseFunVerbs),
             SettingsField.LlmOneLocalModel => OnOff(data.LlmOneLocalModel),
             SettingsField.LlmShowThinking => OnOff(data.LlmShowThinking),
+            SettingsField.TranscriptCommandOutput => OnOff(data.TranscriptCommandOutput),
             SettingsField.LlmPreserveThinking => OnOff(data.LlmPreserveThinking),
             SettingsField.LlmReasoningEstimate => data.LlmReasoningEstimate,
             SettingsField.LlmSampling => SamplingText.Summary(data.LlmSampling),
@@ -5935,6 +5944,13 @@ internal sealed partial class SettingsMenu
                 };
                 // The buttons draw on their row under Embedded; while that section is gone their keys stay, drawn nowhere.
                 var buttons = !embedded ? null : page.ButtonsAt is null ? filter.Buttons().Select(b => b with { Hidden = true }).ToList() : filter.Buttons();
+                if (!order.Contains(cursor) && shown.Count > 0)
+                {
+                    // The cursor's row gone (a typed filter set it to -1, a button dropped it: 2026-12-06, review #40): the server in use when
+                    // it is shown, else OpeningServerRow's rule over the rows shown, never the first row (an embedded model with nothing in use).
+                    cursor = order.Contains(inUse) ? inUse : shown[OpeningServerRow([.. shown.Select(i => servers[i])])];
+                }
+
                 int opening = order.IndexOf(cursor);
                 if (await _pane.PickAsync(page with { Buttons = buttons }, noMatch ? 0 : ruled.RowOf(Math.Max(0, opening)), cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
@@ -9421,6 +9437,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmUseFunVerbs => data.LlmUseFunVerbs,
             SettingsField.LlmOneLocalModel => data.LlmOneLocalModel,
             SettingsField.LlmShowThinking => data.LlmShowThinking,
+            SettingsField.TranscriptCommandOutput => data.TranscriptCommandOutput,
             SettingsField.LlmPreserveThinking => data.LlmPreserveThinking,
             SettingsField.LlmSamplingFromHuggingFace => data.LlmSamplingFromHuggingFace,
             SettingsField.SessionSaveThinking => data.SessionSaveThinking,
@@ -9577,6 +9594,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.LlmUseFunVerbs: data.LlmUseFunVerbs = on; break;
             case SettingsField.LlmOneLocalModel: data.LlmOneLocalModel = on; break;
             case SettingsField.LlmShowThinking: data.LlmShowThinking = on; break;
+            case SettingsField.TranscriptCommandOutput: data.TranscriptCommandOutput = on; break;
             case SettingsField.LlmPreserveThinking: data.LlmPreserveThinking = on; break;
             case SettingsField.LlmSamplingFromHuggingFace: data.LlmSamplingFromHuggingFace = on; break;
             case SettingsField.SessionSaveThinking: data.SessionSaveThinking = on; break;
@@ -9740,6 +9758,7 @@ internal sealed partial class SettingsMenu
             ? on ? "picking another server unloads the embedded model" : "the embedded model stays loaded beside another server"
             : on ? "the embedded model and containers make way for another local model" : "local models can run side by side",
         SettingsField.LlmShowThinking => on ? "thinking shown in chat" : "thinking not shown in chat",
+        SettingsField.TranscriptCommandOutput => on ? "a running command's output shown in chat" : "a running command's output not shown in chat",
         SettingsField.LlmPreserveThinking => on ? "every turn's thinking goes back to the server" : "only the current turn's thinking goes back to the server",
         SettingsField.LlmSamplingFromHuggingFace => on ? "the model card's defaults when the server names none (huggingface.co)" : "only the server's own defaults, nothing fetched",
         SettingsField.SessionSaveThinking => on ? "thinking is saved with the session" : "thinking is not saved with the session",

@@ -83,6 +83,35 @@ public static class DockerServerWords
         return all.Where(c => chosen.Contains(c.Name) || Matches(c, sorted)).ToList();
     }
 
+    /// <summary>
+    /// The match word that made <paramref name="container"/> a server, as <paramref name="words"/> spell it (2026-12-06, the user's ask: the
+    /// /usage model line reads <c>qwen3-32b · Docker · sglang</c>): the image before the command, the earliest place in that text, a tie to the
+    /// longer word. Null when no word matches (the <see cref="LlmLabel"/> alone made it one, or the list is empty).
+    /// </summary>
+    public static string? Engine(DockerContainer container, IReadOnlyList<string> words)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        ArgumentNullException.ThrowIfNull(words);
+        (int Source, int At, string Word)? best = null;
+        foreach (string raw in words)
+        {
+            string word = Normalize(raw ?? "");
+            if (word.Length == 0)
+            {
+                continue;
+            }
+
+            int at = container.Image.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+            var found = at >= 0 ? (0, at, word) : container.Command.IndexOf(word, StringComparison.OrdinalIgnoreCase) is >= 0 and int c ? (1, c, word) : ((int, int, string)?)null;
+            if (found is { } f && (best is not { } b || f.Item1 < b.Source || (f.Item1 == b.Source && (f.Item2 < b.At || (f.Item2 == b.At && f.Item3.Length > b.Word.Length)))))
+            {
+                best = f;
+            }
+        }
+
+        return best?.Word;
+    }
+
     /// <summary><paramref name="word"/> trimmed: the form a word is saved and matched in.</summary>
     public static string Normalize(string word)
     {

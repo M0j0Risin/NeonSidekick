@@ -122,7 +122,7 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task HuggingFace_Tab_SearchesEveryModel_AndF5SearchesAgain()
+    public async Task HuggingFace_Tab_DoesNothing_AndF5SearchesAgain()
     {
         HfFixture();
         var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
@@ -136,9 +136,9 @@ public partial class ChatScreenTests
         await RunAsync();
 
         var searches = _http.Requests.Where(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).Select(r => r.Uri.AbsoluteUri).ToList();
-        Assert.True(searches.Count >= 3, string.Join('\n', searches));
-        Assert.Contains("filter=gguf", searches[0]);
-        Assert.DoesNotContain("filter=gguf", searches[^1]);   // the All tab, refreshed
+        // One tab since 2026-12-06 (the user's call: GGUF chat models only): Tab with no ghost asks nothing, F5 searches again.
+        Assert.Equal(2, searches.Count);
+        Assert.All(searches, s => Assert.Contains("filter=gguf", s));
     }
 
     [Fact]

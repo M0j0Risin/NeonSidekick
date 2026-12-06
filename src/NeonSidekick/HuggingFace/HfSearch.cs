@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using NeonSidekick.EmbeddedLlm;
 
 namespace NeonSidekick.HuggingFace;
 
@@ -23,13 +24,27 @@ public sealed record HfQuery(
     long? MinContext,
     bool Open,
     string? SizeWord = null,
-    string? ContextWord = null)
+    string? ContextWord = null,
+    bool SmallContext = false,
+    bool NoFit = false,
+    bool Cpu = false,
+    bool Terms = false,
+    bool Gated = false)
 {
     /// <summary>The empty search: the top repos.</summary>
     public static readonly HfQuery Empty = new([], [], null, [], false, null, null, false, false, false, false, null, false);
 
+    /// <summary>Any fit word lit (2026-12-06, the legend's filters): <c>fits</c>, <c>smallctx</c>, <c>nofit</c> or <c>cpu</c>, OR'd.</summary>
+    public bool AnyFitWord => Fits || SmallContext || NoFit || Cpu;
+
+    /// <summary>
+    /// Whether the server's size ceiling (<see cref="HfFit.FitsCeiling"/>) applies: some fit word lit and every lit one <c>fits</c> or <c>smallctx</c>
+    /// (🚫 and 🐢 rows are over it). The one rule the list, the tool and the printed path ask (2026-12-06).
+    /// </summary>
+    public bool WantsCeiling => (Fits || SmallContext) && !NoFit && !Cpu;
+
     /// <summary>Anything that only the local filter applies: the list then asks for 100 repos, so it stays full.</summary>
-    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Fits || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open;
+    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || AnyFitWord || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Terms || Gated;
 
     /// <summary>Anything beyond plain words: the reading line shows.</summary>
     public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null;
@@ -61,42 +76,131 @@ public static partial class HfSearch
     [GeneratedRegex(@"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)([bm])$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RangeWord();
 
-    [GeneratedRegex(@"^(\d+)([km])\+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>A context word: at most seven digits (2026-12-06, review #1: a long digit run overflowed <c>long.Parse</c> and crashed the app).</summary>
+    [GeneratedRegex(@"^(\d{1,7})([km])\+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ContextPlus();
 
     /// <summary>The words of <paramref name="text"/>: spaces split them, and a double-quoted run is one word, its quotes kept.</summary>
     public static IReadOnlyList<string> Split(string? text)
     {
-        var words = new List<string>();
-        var word = new StringBuilder();
+        string all = text ?? "";
+        return [.. Spans(all).Select(span => all.Substring(span.Start, span.Length))];
+    }
+
+    /// <summary>
+    /// Where each word of <paramref name="text"/> sits (2026-12-06, the legend's toggles): <see cref="Split"/>'s walk, one walk for both, so a
+    /// word's place and its text can't disagree. Pure.
+    /// </summary>
+    public static IReadOnlyList<(int Start, int Length)> Spans(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var spans = new List<(int, int)>();
+        int start = -1;
         bool quoted = false;
-        foreach (char c in text ?? "")
+        for (int i = 0; i < text.Length; i++)
         {
+            char c = text[i];
             if (c == '"')
             {
                 quoted = !quoted;
-                word.Append(c);
+                if (start < 0)
+                {
+                    start = i;
+                }
             }
             else if (char.IsWhiteSpace(c) && !quoted)
             {
-                if (word.Length > 0)
+                if (start >= 0)
                 {
-                    words.Add(word.ToString());
-                    word.Clear();
+                    spans.Add((start, i - start));
+                    start = -1;
                 }
             }
-            else
+            else if (start < 0)
             {
-                word.Append(c);
+                start = i;
             }
         }
 
-        if (word.Length > 0)
+        if (start >= 0)
         {
-            words.Add(word.ToString());
+            spans.Add((start, text.Length - start));
         }
 
-        return words;
+        return spans;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with <paramref name="word"/> toggled (2026-12-06, a legend click): each bare copy of it (case ignored; never a
+    /// quoted run or a <c>-word</c>, as <see cref="Parse"/> reads them) taken out, the doubled space closed, the rest kept as typed; with none,
+    /// the word added at the end after one space (none on an empty search or one already ending in a space). Pure.
+    /// </summary>
+    public static string Toggle(string text, string word)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(word);
+        var copies = Spans(text).Where(s => string.Equals(text.Substring(s.Start, s.Length), word, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (copies.Count == 0)
+        {
+            return text + (text.Length == 0 || char.IsWhiteSpace(text[^1]) ? "" : " ") + word;
+        }
+
+        var sb = new StringBuilder(text);
+        foreach (var (start, length) in Enumerable.Reverse(copies))
+        {
+            int end = start + length;
+            // The space after the word goes with it; at the end, the one before it.
+            if (end < sb.Length && sb[end] == ' ')
+            {
+                end++;
+            }
+            else if (start > 0 && sb[start - 1] == ' ')
+            {
+                sb.Remove(start - 1, end - start + 1);
+                continue;
+            }
+
+            sb.Remove(start, end - start);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>The legend's filter words (2026-12-06) lit in <paramref name="query"/>, as <see cref="HfText.LegendWords"/> spells them.</summary>
+    public static IReadOnlySet<string> Lit(HfQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var lit = new HashSet<string>(StringComparer.Ordinal);
+        void On(bool on, string word)
+        {
+            if (on)
+            {
+                lit.Add(word);
+            }
+        }
+
+        On(query.Fits, "fits");
+        On(query.SmallContext, "smallctx");
+        On(query.NoFit, "nofit");
+        On(query.Cpu, "cpu");
+        On(query.Drafter, "drafter");
+        On(query.Vision, "vision");
+        On(query.Tools, "tools");
+        On(query.Uncensored, "uncensored");
+        On(query.Terms, "terms");
+        On(query.Gated, "gated");
+        return lit;
+    }
+
+    /// <summary>
+    /// Whether the search names <paramref name="quant"/> (review #58: the Files tab's mark and opening cursor compared the raw label, the list's
+    /// filter the bare one, past <c>UD-</c>): a quant word matching its <see cref="HfQuant.Bare"/> label. Pure.
+    /// </summary>
+    public static bool QuantMarked(HfQuery query, HfQuant quant)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(quant);
+        return query.Quants.Any(want => QuantMatches(want, quant.Bare));
     }
 
     /// <summary>Reads <paramref name="text"/>: every word in the table's order, anything not recognized a plain word.</summary>
@@ -107,6 +211,7 @@ public static partial class HfSearch
         var quants = new List<string>();
         string? owner = null;
         bool fits = false, vision = false, tools = false, uncensored = false, drafter = false, open = false;
+        bool smallContext = false, noFit = false, cpu = false, terms = false, gated = false;
         long? min = null, max = null, context = null;
         string? sizeWord = null, contextWord = null;
         foreach (string raw in Split(text))
@@ -152,13 +257,33 @@ public static partial class HfSearch
             {
                 open = true;
             }
+            else if (lower == "smallctx")
+            {
+                smallContext = true;
+            }
+            else if (lower == "nofit")
+            {
+                noFit = true;
+            }
+            else if (lower == "cpu")
+            {
+                cpu = true;
+            }
+            else if (lower == "terms")
+            {
+                terms = true;
+            }
+            else if (lower == "gated")
+            {
+                gated = true;
+            }
             else if (QuantWord().IsMatch(word))
             {
                 quants.Add(HfQuants.Bare(word.ToUpperInvariant()));
             }
-            else if (ContextPlus().Match(lower) is { Success: true } plus)
+            else if (ContextPlus().Match(lower) is { Success: true } plus && long.TryParse(plus.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out long tokens))
             {
-                context = long.Parse(plus.Groups[1].Value, CultureInfo.InvariantCulture) * (plus.Groups[2].Value == "m" ? 1L << 20 : 1024);
+                context = checked(tokens * (plus.Groups[2].Value == "m" ? 1L << 20 : 1024));
                 contextWord = lower;
             }
             else if (SizeWord().Match(lower) is { Success: true } size)
@@ -195,17 +320,19 @@ public static partial class HfSearch
             }
         }
 
-        return new HfQuery(words, excludes, owner, quants, fits, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord);
+        return new HfQuery(words, excludes, owner, quants, fits, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
+            smallContext, noFit, cpu, terms, gated);
 
         static long Count(string number, string unit) =>
-            (long)(double.Parse(number, CultureInfo.InvariantCulture) * (unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9));
+            HfParse.Count(double.Parse(number, CultureInfo.InvariantCulture), unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9);
     }
 
     /// <summary>
-    /// Whether <paramref name="repo"/> passes the whole search, the instant local filter over loaded rows. <paramref name="fits"/> says whether a
-    /// repo's best fit is ✅; null when there are no fit marks, so <c>fits</c> filters nothing.
+    /// Whether <paramref name="repo"/> passes the whole search, the instant local filter over loaded rows. <paramref name="mark"/> gives a repo's
+    /// best quant's fit mark; null when there are no fit marks, so the fit words filter nothing. The lit fit words are OR'd (a row with any of
+    /// their marks passes, 2026-12-06), then AND'd with the rest.
     /// </summary>
-    public static bool Matches(HfQuery query, HfRepo repo, Func<HfRepo, bool>? fits = null)
+    public static bool Matches(HfQuery query, HfRepo repo, Func<HfRepo, FitMark?>? mark = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(repo);
@@ -238,8 +365,19 @@ public static partial class HfSearch
             && (!query.Drafter || repo.Drafter)
             && (query.MinContext is not { } context || repo.Context >= context)
             && (!query.Open || repo.OpenLicense)
-            && (!query.Fits || fits is null || fits(repo));
+            && (!query.Terms || !repo.OpenLicense)
+            && (!query.Gated || repo.Gated)
+            && (!query.AnyFitWord || mark is null || FitWordsKeep(query, mark(repo)));
     }
+
+    private static bool FitWordsKeep(HfQuery query, FitMark? mark) => mark switch
+    {
+        FitMark.Fits => query.Fits,
+        FitMark.SmallContext => query.SmallContext,
+        FitMark.WontFit => query.NoFit,
+        FitMark.PartlyCpu => query.Cpu,
+        _ => false,
+    };
 
     /// <summary>A quant word matches a label equal to it or starting with it then <c>_</c>: <c>Q5</c> is <c>Q5_K_M</c> and <c>Q5_0</c>, never <c>Q50</c>.</summary>
     public static bool QuantMatches(string want, string label) =>
@@ -265,7 +403,7 @@ public static partial class HfSearch
         }
 
         long? max = query.MaxParams;
-        if (query.Fits && fitsCeiling is { } ceiling)
+        if (query.WantsCeiling && fitsCeiling is { } ceiling)
         {
             max = max is null ? ceiling : Math.Min(max.Value, ceiling);
         }
@@ -293,7 +431,7 @@ public static partial class HfSearch
     /// <summary>The server's part of a search, to tell whether a changed search needs a new request.</summary>
     public static string ServerKey(HfQuery query) =>
         string.Join('|', string.Join(' ', query.Words), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
-            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.Fits ? "fits" : "", query.AppliesLocally ? "100" : "50");
+            query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.WantsCeiling ? "fits" : "", query.AppliesLocally ? "100" : "50");
 
     /// <summary>
     /// The caption's reading line: how the search was read, so a word taken as a keyword is never a surprise. Empty for plain words alone.
@@ -324,9 +462,23 @@ public static partial class HfSearch
             parts.Add("quant " + string.Join(" or ", query.Quants));
         }
 
-        if (query.Fits)
+        if (query.AnyFitWord)
         {
-            parts.Add(fitsNote is null ? HfText.FitsNoMarks : "✅ fits (" + fitsNote + ")");
+            // The lit fit words read as one part joined by " or ", as quants read, so OR doesn't look like AND (2026-12-06).
+            var fitWords = new List<string>();
+            foreach (var (on, glyph, words) in new[]
+            {
+                (query.Fits, FitMark.Fits, "fits"), (query.SmallContext, FitMark.SmallContext, "small context only"),
+                (query.NoFit, FitMark.WontFit, "won't fit"), (query.Cpu, FitMark.PartlyCpu, "partly on the CPU"),
+            })
+            {
+                if (on)
+                {
+                    fitWords.Add(EmbeddedLlm.EmbeddedLlmText.FitGlyph(glyph) + " " + words);
+                }
+            }
+
+            parts.Add(fitsNote is null ? HfText.FitsNoMarks : string.Join(" or ", fitWords) + " (" + fitsNote + ")");
         }
 
         if (query.SizeWord is { } size)
@@ -362,6 +514,16 @@ public static partial class HfSearch
         if (query.Open)
         {
             parts.Add("open license");
+        }
+
+        if (query.Terms)
+        {
+            parts.Add(HfText.LicenseGlyph + " license terms");
+        }
+
+        if (query.Gated)
+        {
+            parts.Add(HfText.GatedGlyph + " gated");
         }
 
         return string.Join(" · ", parts);

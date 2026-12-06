@@ -117,7 +117,7 @@ public sealed class AdvisorHostTests : IDisposable
         Assert.Single(_built);                                  // kept while its extra runs
         Assert.Equal(["gemma-4-12b"], embedded.ExtraStarts);
 
-        Assert.NotNull(embedded.StopExtra("gemma-4-12b").Stopped);   // the extra's idle unload
+        Assert.NotNull(embedded.StopExtra("gemma-4-12b", embedded.Extras.Single().BaseUrl).Stopped);   // the extra's idle unload
         Assert.Null((await host.LinkAsync(profile, CancellationToken.None)).Problem);
         Assert.Equal(2, _built.Count);                          // made again, not the stale link to the dead port
         Assert.Equal(["gemma-4-12b", "gemma-4-12b"], embedded.ExtraStarts);

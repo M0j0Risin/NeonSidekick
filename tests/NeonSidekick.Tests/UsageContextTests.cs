@@ -525,6 +525,26 @@ public class UsageContextTests
     }
 
     /// <summary>
+    /// The model line's server word for a URL (2026-12-06, review #35, the user's pick): self-hosted on this machine, the LAN or a tailnet, the
+    /// host for any other server, and a Docker server's engine word after it.
+    /// </summary>
+    [Fact]
+    public void TheModelLine_ServerWordFor_NamesARemoteHost_AndTheDockerEngine()
+    {
+        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://127.0.0.1:8080/v1"), null));
+        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://192.168.1.20:8000/v1"), null));
+        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box:8000/v1"), null));
+        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("http://gpu-box.local:8000/v1"), null));
+        Assert.Equal("self-hosted", UsageText.ServerWordFor(new Uri("https://gpu.tail1234.ts.net/v1"), null));
+        Assert.Equal("openrouter.ai", UsageText.ServerWordFor(new Uri("https://OpenRouter.ai/api/v1"), null));
+        Assert.Equal("embedded", UsageText.ServerWordFor(NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "ignored"));
+        var docker = NeonSidekick.Docker.DockerEndpoint.BaseUrl("sglang_a");
+        Assert.Equal("Docker · sglang", UsageText.ServerWordFor(docker, "sglang"));
+        Assert.Equal("Docker", UsageText.ServerWordFor(docker, null));
+        Assert.Null(UsageText.ServerWordFor(null, null));
+    }
+
+    /// <summary>
     /// The merged tab's stops (2026-11-27): a line per row but Free and Over, each line starting with its row's label, the first group the start.
     /// </summary>
     [Fact]

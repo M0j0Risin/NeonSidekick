@@ -8,7 +8,8 @@ namespace NeonSidekick.Docker;
 public sealed record DockerServerList(IReadOnlyList<DockerContainer> Chosen, IReadOnlyList<string> Missing, string? Error);
 
 /// <summary>A switch's outcome: the live URL the container answered on, its port and its model list; or the failure. The containers it stopped either way.</summary>
-public sealed record DockerSwitch(bool Ok, string? Error, Uri? LiveUrl, int Port, ProbeResult Models, IReadOnlyList<string> Stopped)
+/// <remarks><c>Engine</c>: the match word that made the container a server (<see cref="DockerServerWords.Engine"/>, 2026-12-06), for /usage's model line; null when none.</remarks>
+public sealed record DockerSwitch(bool Ok, string? Error, Uri? LiveUrl, int Port, ProbeResult Models, IReadOnlyList<string> Stopped, string? Engine = null)
 {
     public static DockerSwitch Failed(string error, IReadOnlyList<string> stopped) => new(false, error, null, 0, default, stopped);
 }
@@ -525,7 +526,7 @@ public sealed class DockerServerHost : IDockerServers
                 if (answers[i].Exists)
                 {
                     DiagnosticLog.Info(DockerText.Category, DockerServerText.Ready(target.Name, urls[i], answers[i].Detail));
-                    return new DockerSwitch(true, null, urls[i], urls[i].Port, answers[i], stopped);
+                    return new DockerSwitch(true, null, urls[i], urls[i].Port, answers[i], stopped, DockerServerWords.Engine(target, effective.DockerServerMatchWords));
                 }
             }
 

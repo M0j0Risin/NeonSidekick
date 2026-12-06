@@ -12,9 +12,6 @@ internal sealed partial class ChatScreen
     /// <summary>The id prefix of a <c>/cmd</c> run: its spill file's name and the log's.</summary>
     public const string CmdIdPrefix = "cmd_";
 
-    /// <summary>How often the live output is drawn when the pumps are quiet, and the longest a new line waits for its draw.</summary>
-    private static readonly TimeSpan CmdDrawInterval = TimeSpan.FromMilliseconds(100);
-
     /// <summary>
     /// <c>/cmd [--shell &lt;shell&gt;] &lt;command&gt;</c> (2026-10-09, the user's ask): a shell line typed by the user, run in the
     /// working directory, its output drawn live in the transcript. It passes what <c>run_command</c>'s line passes (the user's
@@ -265,7 +262,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The line run and drawn as it prints: the work task (never a pump thread) writes what came since the last draw at each
-    /// new line or <see cref="CmdDrawInterval"/>, until the body passes <c>Shell output max chars</c>, where one notice says so and
+    /// new line or <see cref="ProcessSession.DrawInterval"/>, until the body passes <c>Shell output max chars</c>, where one notice says so and
     /// the drawing stops — the line runs on. ESC kills it; so does the timeout. Null when it could not start (said on the transcript).
     /// </summary>
     private async Task<CmdRun?> RunCmdAsync(CommandRequest request, ShellKind kind, string executable, string workdir, AppSettingsData effective, ShellContainment containment, CancellationToken cancellationToken)
@@ -288,16 +285,6 @@ internal sealed partial class ChatScreen
         bool detached = false;
         try
         {
-            using var appended = new SemaphoreSlim(0);
-            void Wake()
-            {
-                if (appended.CurrentCount == 0)
-                {
-                    appended.Release();
-                }
-            }
-
-            session.Output.Appended += Wake;
             long cursor = 0;
             long shown = 0;
             bool cut = false;
@@ -310,49 +297,15 @@ internal sealed partial class ChatScreen
             using (_transcript.BeginBusy(ShellText.CmdRunning(request.Kind)))
             {
                 session.CloseInput();
-                long started = _time.GetTimestamp();
-                // One wait of each kind at a time, all ended with the loop, so none is left on the semaphore it outlives.
-                using var waits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                Task? line = null;
-                Task? tick = null;
+                // The shared watch (2026-12-06, Item #9: this loop moved into ProcessSession.WatchAsync, which the model's runs use too), on the
+                // session's clock, the screen's own (the runner is built on it). The pumps drain before Exited completes, so a draw sees the last line.
                 try
                 {
-                    while (true)
-                    {
-                        if (session.HasExited)
-                        {
-                            // The pumps drain before Exited completes, so the draw after the loop sees the last line.
-                            exited = true;
-                            break;
-                        }
-
-                        if (_time.GetElapsedTime(started) >= timeout)
-                        {
-                            break;
-                        }
-
-                        if (session.Detached.IsCompleted)
-                        {
-                            break;
-                        }
-
-                        line ??= appended.WaitAsync(waits.Token);
-                        tick ??= Task.Delay(CmdDrawInterval, _time, waits.Token);
-                        await Task.WhenAny(session.Exited, session.Detached, line, tick).ConfigureAwait(false);
-                        cancellationToken.ThrowIfCancellationRequested();
-                        line = line.IsCompleted ? null : line;
-                        tick = tick.IsCompleted ? null : tick;
-                        Draw();
-                    }
+                    exited = await session.WatchAsync(timeout, ProcessSession.DrawInterval, Draw, cancellationToken, session.Detached).ConfigureAwait(false) && session.HasExited;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     cancelled = true;
-                }
-                finally
-                {
-                    session.Output.Appended -= Wake;
-                    waits.Cancel();
                 }
 
                 // The one claim on the run's end (2026-12-05): lost to a move to the background, the line is the registry's now.

@@ -367,6 +367,7 @@ internal sealed partial class LlmSession : IDisposable
         Reconnecting();
         Remember(effective);
         DockerServedModel = null;
+        ShownDockerEngine = null;
         _clearedAll = false;
         try
         {
@@ -588,6 +589,7 @@ internal sealed partial class LlmSession : IDisposable
 
         var listed = result.Models.ModelIds;
         DockerServedModel = listed.Count == 1 ? listed[0] : null;
+        ShownDockerEngine = result.Engine;
         string model = saved is not null && (listed.Count == 0 || listed.Contains(saved, StringComparer.Ordinal)) ? saved
             : listed.Count > 0 ? listed[0] : saved ?? LlmEndpoint.FallbackModelId;
         var window = result.Models.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, model) : null;
@@ -940,6 +942,12 @@ internal sealed partial class LlmSession : IDisposable
     /// failed switch, an empty list, several); the endpoint's own pick is unchanged by it.
     /// </summary>
     public string? DockerServedModel { get; private set; }
+
+    /// <summary>
+    /// The match word that made the connected Docker container a server (<c>sglang</c>, 2026-12-06, the user's ask), for /usage's model line;
+    /// null at the start of every connect and on anything but a container that started.
+    /// </summary>
+    public string? ShownDockerEngine { get; private set; }
 
     /// <summary>
     /// The app's exit (2026-10-02): with <c>Docker containers stop on exit</c> on and this run having started a chosen container, the running
@@ -1895,7 +1903,10 @@ internal sealed partial class LlmSession : IDisposable
         }
 
         string? hfKey = HuggingFace.HfHub.Key(effective);
-        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId, effective.LlmSamplingFromHuggingFace ? "hf" : "", hfKey is null ? "" : "hfkey");
+        // Which key, not only whether one is set (2026-12-06, review #54: a corrected key kept the stale key's empty answer): a short hash, held
+        // in memory only.
+        string keyPart = hfKey is null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(hfKey)))[..16];
+        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId, effective.LlmSamplingFromHuggingFace ? "hf" : "", keyPart);
         if (_serverSampling is { } cached && cached.Key == key)
         {
             return cached.Found;

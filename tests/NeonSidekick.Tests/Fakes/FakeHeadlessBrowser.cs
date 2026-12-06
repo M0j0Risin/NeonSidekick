@@ -162,13 +162,20 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
             detail = PdfStopDetail;
         }
 
+        // As the real reader: at most MaxAnnotations come back, and a capped last page is dropped (review #44).
+        var annotations = options.Annotations ? PdfAnnotations.Where(a => a.Page >= options.AnnotationsFrom && a.Page <= through).Take(BrowserPdfReader.MaxAnnotations).ToList() : null;
+        if (annotations is not null)
+        {
+            through = BrowserPdfReader.CapAnnotations(annotations, options.AnnotationsFrom, through);
+        }
+
         var items = options.ItemPages is { } itemPages
             ? pages.Where(p => itemPages.Contains(p.Number) && PdfItems.ContainsKey(p.Number)).ToDictionary(p => p.Number, p => (IReadOnlyList<PdfTextItem>)PdfItems[p.Number])
             : null;
         bool ok = pages.Count > 0 || (wanted.Count == 0 && count > 0);
         return Task.FromResult(new PdfRead(ok, ok ? detail : Failure, count, pages)
         {
-            Annotations = options.Annotations ? PdfAnnotations.Where(a => a.Page >= options.AnnotationsFrom && a.Page <= through).ToList() : null,
+            Annotations = annotations,
             AnnotationsThrough = through,
             Items = items,
             Outline = options.Outline ? PdfOutline.ToList() : null,

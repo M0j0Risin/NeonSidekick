@@ -394,7 +394,7 @@ public partial class ChatScreenTests
         Assert.Equal("lan", _settings.Current.WebUiReach);
         Assert.Equal(WebUiAudience.LocalAreaNetwork, made[^1].Started!.Audience);
         string before = WebUiText.PaneTitle + " │ enabled │ local │ reset ";   // one address (localhost): a pane of one tab shows no title
-        string after = WebUiText.PaneTitle + " │ enabled │ lan │ reset ";
+        string after = " │ enabled │ lan │ reset ";   // after the address tabs when the LAN lists more than one (2026-12-06: the tabs first)
         Assert.Contains(before, output);
         Assert.Contains(after, output);
         Assert.True(output.IndexOf(before, StringComparison.Ordinal) < output.IndexOf(after, StringComparison.Ordinal), output);

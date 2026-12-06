@@ -7617,10 +7617,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("🪪 Delete profile \"x\" and everything in it (settings, memories, persona, operating rules, voice directive, MCP servers, sessions)?", ChatScreen.DeleteProfilePrompt("x"));
         // 2026-09-20, the user's wording: a reset takes the settings alone back, the notice names nothing else.
         // 2026-09-27: a plain reset keeps the URLs, paths and keys and says so; --all is the old wording.
-        Assert.Equal("🪪 Reset profile \"x\" to the default settings (keeping its avatar, URLs, paths, keys and the server in use)?", ChatScreen.ResetProfilePrompt("x"));   // the avatar 2026-10-10
-        Assert.Equal("🪪 Reset profile \"x\" to the default settings?", ChatScreen.ResetProfilePrompt("x", all: true));
-        Assert.Equal("(🪪 reset profile \"x\" to the defaults; avatar, URLs, paths, keys and the server in use kept; conversation cleared)", ChatScreen.ProfileResetNotice("x", loaded: true));
-        Assert.Equal("(🪪 reset profile \"x\" to the defaults; avatar, URLs, paths, keys and the server in use kept)", ChatScreen.ProfileResetNotice("x", loaded: false));
+        Assert.Equal("🪪 Reset profile \"x\" to the default settings (keeping its avatar, URLs, paths, keys, session retention and the server in use)?", ChatScreen.ResetProfilePrompt("x"));   // the avatar 2026-10-10, the session retention 2026-12-06 (review #2)
+        Assert.Equal("🪪 Reset profile \"x\" to the default settings (sessions older than the default retention are then deleted)?", ChatScreen.ResetProfilePrompt("x", all: true));
+        Assert.Equal("(🪪 reset profile \"x\" to the defaults; avatar, URLs, paths, keys, session retention and the server in use kept; conversation cleared)", ChatScreen.ProfileResetNotice("x", loaded: true));
+        Assert.Equal("(🪪 reset profile \"x\" to the defaults; avatar, URLs, paths, keys, session retention and the server in use kept)", ChatScreen.ProfileResetNotice("x", loaded: false));
         Assert.Equal("(🪪 reset profile \"x\" to the defaults; conversation cleared)", ChatScreen.ProfileResetNotice("x", loaded: true, all: true));
         Assert.Equal("(🪪 reset profile \"x\" to the defaults)", ChatScreen.ProfileResetNotice("x", loaded: false, all: true));
         Assert.Equal("--all", ChatScreen.ResetAllFlag);
@@ -13276,7 +13276,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+L", "cancel a background learning turn"),   // 2026-10-04, the user's ask
             new("Ctrl+M", "open the model picker", "/model"),   // later still on 2026-10-01
             new("Ctrl+N", "rename this session", "/rename"),   // 2026-10-18, the user's pick (Ctrl+Alt+R until then)
-            new("Ctrl+O", "expand or collapse tool calls, code, diffs and thinking"),   // 2026-09-22; diffs 2026-10-04
+            new("Ctrl+O", "expand or collapse tool calls, code, diffs, thinking and command output"),   // 2026-09-22; diffs 2026-10-04; command output 2026-12-06
             new("Ctrl+P", "open the profile pane", "/profile"),   // from Ctrl+Alt+P
             new("Ctrl+Q", "open the queue pane", "/queue"),   // 2026-10-05, the user's ask
             new("Ctrl+R", "open the reasoning picker", "/reasoning"),

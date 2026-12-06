@@ -1194,10 +1194,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
                             read.AnnotationsThrough = last;
                         }
 
-                        if (read.Annotations.Count >= BrowserPdfReader.MaxAnnotations)
-                        {
-                            read.AnnotationsThrough = pages;   // the cap reached: as far as this read lists
-                        }
+                        read.AnnotationsThrough = BrowserPdfReader.CapAnnotations(read.Annotations, options.AnnotationsFrom, read.AnnotationsThrough);
                     }
 
                     var wanted = options.PagesOf(pages);

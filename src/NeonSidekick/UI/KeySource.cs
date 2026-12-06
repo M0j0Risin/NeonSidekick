@@ -1389,6 +1389,10 @@ public sealed class KeySource : IAnsiConsoleInput
 
         if (editor is not null)
         {
+            // A 🌳 mention left by any phase (2026-12-06, review #5: a MIDI, home-bar, chord or click phase left it waiting for an unrelated later
+            // line), put in before the row is drawn again; FeedAsync's and LinePhase's own takes stay, and it lands once.
+            editor.TakeLater();
+
             // The pane's own slot emptied the row; the watch may have ended meanwhile, and the draft is still the session's.
             editor.Redraw();
         }

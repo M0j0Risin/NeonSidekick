@@ -28,23 +28,32 @@ public enum HfFailure
 
     /// <summary>The id failed <see cref="HfHub.IsRepoId"/>; nothing was sent.</summary>
     BadId,
+
+    /// <summary>
+    /// A 401 to a request that carried the <c>Hugging Face API key</c> (2026-12-06, review #17): the key is stale or revoked, which read as "no
+    /// such repo" or "gated" before.
+    /// </summary>
+    KeyRefused,
 }
 
-/// <summary>A Hugging Face call's answer, or why there is none.</summary>
-public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, string Detail = "", int? RetrySeconds = null)
+/// <summary>
+/// A Hugging Face call's answer, or why there is none. <paramref name="Cut"/>: the body stopped at its cap with more to come (2026-12-06,
+/// review #8: a README cut at <see cref="HfCard.MaxReadBytes"/> said nothing of it).
+/// </summary>
+public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, string Detail = "", int? RetrySeconds = null, bool Cut = false)
 {
     public bool Ok => Failure == HfFailure.None;
 
     public static HfOutcome<T> Fail(HfFailure failure, string detail = "", int? retry = null) => new(default, failure, detail, retry);
 
     /// <summary>The same failure carried over to another answer's type.</summary>
-    public HfOutcome<TOther> As<TOther>() => new(default, Failure, Detail, RetrySeconds);
+    public HfOutcome<TOther> As<TOther>() => new(default, Failure, Detail, RetrySeconds, Cut);
 }
 
 /// <summary>
 /// The calls <c>/hf</c> and the <c>hf_*</c> tools make (2026-12-05): over the app's gated client (the one <c>/youtube</c> uses), so the network
-/// mode and the LAN policy apply with no check of their own; redirects followed by <see cref="HopClientHandler"/> to huggingface.co and
-/// <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>Hugging Face API key</c> goes only to a request
+/// mode and the LAN policy apply with no check of their own; redirects followed by <see cref="HopClientHandler"/> to huggingface.co,
+/// <c>*.huggingface.co</c> and <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>Hugging Face API key</c> goes only to a request
 /// whose host is exactly <c>huggingface.co</c> (the CDN hop's URL is already signed, and the handler drops the header there). One per screen,
 /// shared by the pane and the tools. Never downloads a model: the one file read is a 64 KB range of a GGUF's header.
 /// </summary>
@@ -92,10 +101,15 @@ public sealed class HfHub : IDisposable
     /// <summary>Whether a key is set now.</summary>
     public bool KeySet => _key() is not null;
 
-    /// <summary>A redirect may go to huggingface.co or a <c>*.hf.co</c> host (the CDN); any other target ends the chain.</summary>
+    /// <summary>
+    /// A redirect may go to huggingface.co, a <c>*.huggingface.co</c> host (the LFS CDN, <c>cdn-lfs…</c>: 2026-12-06, review #47) or a
+    /// <c>*.hf.co</c> host (the Xet CDN); any other target ends the chain. The key stays on the exact host: the handler drops it on any other.
+    /// </summary>
     public static bool AllowedHop(Uri target) =>
         target.Scheme == Uri.UriSchemeHttps
-        && (string.Equals(target.Host, Host, StringComparison.OrdinalIgnoreCase) || target.Host.EndsWith(".hf.co", StringComparison.OrdinalIgnoreCase));
+        && (string.Equals(target.Host, Host, StringComparison.OrdinalIgnoreCase)
+            || target.Host.EndsWith("." + Host, StringComparison.OrdinalIgnoreCase)
+            || target.Host.EndsWith(".hf.co", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>One part of a repo id (<c>ServerSamplingProbe</c>'s rule, shared).</summary>
     public static bool IsRepoPart(string part) => Llm.ServerSamplingProbe.IsRepoPart(part);
@@ -128,24 +142,14 @@ public sealed class HfHub : IDisposable
             return got.As<HfRepo>();
         }
 
-        return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, "an answer that couldn't be read");
+        return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, HfText.Unreadable);
     }
 
-    /// <summary>Every GGUF quantized from <paramref name="baseId"/>, by downloads.</summary>
-    public async Task<HfOutcome<IReadOnlyList<HfRepo>>> QuantsOfAsync(string baseId, CancellationToken cancellationToken)
-    {
-        if (!IsRepoId(baseId))
-        {
-            return HfOutcome<IReadOnlyList<HfRepo>>.Fail(HfFailure.BadId);
-        }
-
-        var url = new Uri(HfSearch.ApiRoot + "?filter=" + Uri.EscapeDataString("base_model:quantized:" + baseId) + "&filter=gguf&sort=downloads&direction=-1&limit=50&"
-            + string.Join('&', HfSearch.Expand.Select(e => "expand%5B%5D=" + e)));
-        var got = await GetTextAsync(url, api: true, cancellationToken).ConfigureAwait(false);
-        return got.Ok ? new HfOutcome<IReadOnlyList<HfRepo>>(HfParse.Search(got.Value)) : got.As<IReadOnlyList<HfRepo>>();
-    }
-
-    /// <summary>The README, cut at <see cref="HfCard.MaxReadBytes"/>; <see cref="HfFailure.NotFound"/> for a repo with none, <see cref="HfFailure.Gated"/> for a gated one.</summary>
+    /// <summary>
+    /// The README, cut at <see cref="HfCard.MaxReadBytes"/> (<see cref="HfOutcome{T}.Cut"/> then, the cut backed up to a whole character, never a
+    /// U+FFFD; a leading byte-order mark dropped, so the front matter's <c>---</c> is seen: 2026-12-06, review #8); <see cref="HfFailure.NotFound"/>
+    /// for a repo with none, <see cref="HfFailure.Gated"/> for a gated one.
+    /// </summary>
     public async Task<HfOutcome<string>> CardAsync(string id, CancellationToken cancellationToken)
     {
         if (!IsRepoId(id))
@@ -154,7 +158,18 @@ public sealed class HfHub : IDisposable
         }
 
         var got = await GetBytesAsync(new Uri(Root + id + "/raw/main/README.md"), range: null, HfCard.MaxReadBytes, cancellationToken).ConfigureAwait(false);
-        return got.Ok ? new HfOutcome<string>(Encoding.UTF8.GetString(got.Value!)) : got.As<string>();
+        return got.Ok ? new HfOutcome<string>(Decode(got.Value!, got.Cut), Cut: got.Cut) : got.As<string>();
+    }
+
+    /// <summary>UTF-8 decoded without its byte-order mark; a cut body's last partial character left out (a decoder not flushed, as <c>DockerLogStream</c> reads).</summary>
+    public static string Decode(byte[] bytes, bool cut)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        int start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        var decoder = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetDecoder();
+        var chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length - start)];
+        int count = decoder.GetChars(bytes, start, bytes.Length - start, chars, 0, flush: !cut);
+        return new string(chars, 0, count);
     }
 
     /// <summary>The first <see cref="GgufHeader.ReadBytes"/> of a weight file, parsed; a ranged read, never the whole file.</summary>
@@ -172,7 +187,7 @@ public sealed class HfHub : IDisposable
             return got.As<GgufHeader>();
         }
 
-        return GgufHeader.Parse(got.Value) is { } header ? new HfOutcome<GgufHeader>(header) : HfOutcome<GgufHeader>.Fail(HfFailure.Failed, "no GGUF header in the first 64 KB");
+        return GgufHeader.Parse(got.Value) is { } header ? new HfOutcome<GgufHeader>(header) : HfOutcome<GgufHeader>.Fail(HfFailure.Failed, HfText.NoGgufHeader);
     }
 
     /// <summary>The sentence a failure shows, in the pane's placeholder row and the tools' answers.</summary>
@@ -183,7 +198,8 @@ public sealed class HfHub : IDisposable
         {
             HfFailure.Timeout => HfText.TimedOut,
             HfFailure.Refused => outcome.Detail,
-            HfFailure.NotFound => HfText.RepoNotFound(id ?? "", KeySet),
+            HfFailure.NotFound => id is { Length: > 0 } ? HfText.RepoNotFound(id, KeySet) : HfText.SearchNotFound,
+            HfFailure.KeyRefused => HfText.KeyRefused,
             HfFailure.Gated => HfText.GatedCard,
             HfFailure.RateLimited => HfText.RateLimited(outcome.RetrySeconds, KeySet),
             HfFailure.BadId => HfText.BadId,
@@ -220,15 +236,24 @@ public sealed class HfHub : IDisposable
                 request.Options.Set(WebHttp.RawBodyKey, true);
             }
 
+            bool keyed = false;
             if (string.Equals(url.Host, Host, StringComparison.OrdinalIgnoreCase) && _key() is { } key)
             {
                 request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+                keyed = true;
             }
 
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 return HfOutcome<byte[]>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
+            }
+
+            // A 401 to a request that carried the key: the key itself was refused (review #17).
+            if (response.StatusCode == HttpStatusCode.Unauthorized && keyed)
+            {
+                DiagnosticLog.Info(Category, $"{url.AbsolutePath}: the API key was refused (401)");
+                return HfOutcome<byte[]>.Fail(HfFailure.KeyRefused);
             }
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -243,7 +268,7 @@ public sealed class HfHub : IDisposable
 
             if (!response.IsSuccessStatusCode)
             {
-                return HfOutcome<byte[]>.Fail(HfFailure.Failed, "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                return HfOutcome<byte[]>.Fail(HfFailure.Failed, HfText.HttpStatus((int)response.StatusCode));
             }
 
             using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
@@ -260,12 +285,13 @@ public sealed class HfHub : IDisposable
                 buffer.Write(chunk, 0, read);
             }
 
-            if (api && buffer.Length >= cap)
+            bool cut = buffer.Length >= cap && await stream.ReadAsync(chunk.AsMemory(0, 1), budget.Token).ConfigureAwait(false) > 0;
+            if (api && cut)
             {
-                return HfOutcome<byte[]>.Fail(HfFailure.Failed, "an answer over 8 MB");
+                return HfOutcome<byte[]>.Fail(HfFailure.Failed, HfText.TooLarge);
             }
 
-            return new HfOutcome<byte[]>(buffer.ToArray());
+            return new HfOutcome<byte[]>(buffer.ToArray(), Cut: cut && range is null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

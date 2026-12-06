@@ -130,10 +130,12 @@ public sealed class CompareDocumentsTool : FileTool
         if (OfficeFile.IsAnyOfficePath(path))
         {
             var word = await Task.Run(() => OfficeReader.WordBody(files, path, DocumentCompare.MaxChars, cancellationToken), cancellationToken).ConfigureAwait(false);
+            // A read that stopped early (damage, a part too large) says so: its missing sentences would otherwise read as removed (review #23).
             return word.Refusal is { } refused
                 ? new Side(refused)
                 : new Side(null, word.Display, word.Markdown!, Markdown: true, Size: CompareText.Characters(word.Markdown!.Length),
-                    Note: word.Cut ? CompareText.ComparedChars(DocumentCompare.MaxChars, word.Display) : null, Marked: marked);
+                    Note: word.Note is { } stopped ? CompareText.ReadStopped(word.Display, stopped)
+                        : word.Cut ? CompareText.ComparedChars(DocumentCompare.MaxChars, word.Display) : null, Marked: marked);
         }
 
         var read = await Task.Run(() => files.ReadText(path, null, null, DocumentCompare.MaxChars), cancellationToken).ConfigureAwait(false);
@@ -176,8 +178,12 @@ public sealed class CompareDocumentsTool : FileTool
     /// <summary>The two sides compared and the answer written: the header, the notes, then the changes from <paramref name="fromChar"/> within the budget.</summary>
     private static string Answer(Side old, Side @new, int fromChar)
     {
-        bool paragraphs = old.Pages is null && @new.Pages is null;
-        var result = DocumentCompare.Compare(Units(old, paragraphs), Units(@new, paragraphs));
+        // One sentence rule for both sides: paragraph ends split only when both sides are the same kind (two Word bodies, two text files);
+        // a Word body's lines and a text file's blank lines differ, so a .docx against its .txt reads at sentences alone (2026-12-06, review #25).
+        bool paragraphs = old.Pages is null && @new.Pages is null && old.Markdown == @new.Markdown;
+        bool fenced = old.Marked || @new.Marked;
+        var fence = UntrustedText.FenceIf(fenced);
+        var result = DocumentCompare.Compare(Units(old, paragraphs, fenced), Units(@new, paragraphs, fenced));
         if (result is null)
         {
             return CompareText.TooDifferent(old.Display, @new.Display);
@@ -219,8 +225,9 @@ public sealed class CompareDocumentsTool : FileTool
         int end = Math.Min(total, start + budget);
         if (end < total)
         {
-            // Cut at a change's start; a change longer than the budget alone is cut at a line's end, else where the budget ends.
-            int lastStart = starts.LastOrDefault(s => s > start && s <= end, -1);
+            // Cut at a change's start; a change longer than the budget alone is cut at a line's end, else where the budget ends. A change
+            // starting right at (or two past) `start` is no cut: end = its start − 2 would page nowhere (2026-12-06, review #11).
+            int lastStart = starts.LastOrDefault(s => s > start + 2 && s <= end, -1);
             if (lastStart > start)
             {
                 end = lastStart - 2;
@@ -233,8 +240,6 @@ public sealed class CompareDocumentsTool : FileTool
             }
         }
 
-        bool fenced = old.Marked || @new.Marked;
-        var fence = UntrustedText.FenceIf(fenced);
         var sb = new StringBuilder(header);
         foreach (string note in notes)
         {
@@ -280,9 +285,10 @@ public sealed class CompareDocumentsTool : FileTool
 
     private static string Raw(List<(string Heading, string Lines)> blocks) => string.Join("\n\n", blocks.Select(b => b.Heading + "\n" + b.Lines));
 
-    private static IReadOnlyList<DocumentCompare.Unit> Units(Side side, bool paragraphs) =>
+    /// <summary>A side's sentences; a Word side's headings fenced when <paramref name="fenced"/> (they place every change, review #13).</summary>
+    private static IReadOnlyList<DocumentCompare.Unit> Units(Side side, bool paragraphs, bool fenced) =>
         side.Pages is { } pages ? DocumentCompare.FromPages(pages)
-        : side.Markdown ? DocumentCompare.FromMarkdown(side.Text, paragraphs)
+        : side.Markdown ? DocumentCompare.FromMarkdown(side.Text, paragraphs, fenced ? UntrustedText.Fenced : null)
         : DocumentCompare.FromText(side.Text, paragraphs);
 
     /// <summary>A side's note: a PDF read short (named against the other side), or a text past the cap.</summary>

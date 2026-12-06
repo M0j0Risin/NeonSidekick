@@ -64,6 +64,9 @@ public sealed class ExecuteCodeTool : AIFunction
     /// <summary>The lower rule's status while a first grant or a wait has real work; null for none (tests).</summary>
     public Func<string, IDisposable>? Preparing { get; init; }
 
+    /// <summary>The view a run streams into (2026-12-06, Item #9; <see cref="RunCommandTool.Watching"/>'s rule); null waits as before.</summary>
+    public Func<ProcessSession, IShellRunView?>? Watching { get; init; }
+
     public ExecuteCodeTool(ShellRunner runner, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random, string? runsFolder = null)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
@@ -349,34 +352,51 @@ public sealed class ExecuteCodeTool : AIFunction
 
             await using (session.ConfigureAwait(false))
             {
-                session.CloseInput();
-                bool exited;
+                // The view (2026-12-06, Item #9) folds in its own finally, inside the session's block, so ahead of its disposal and the result.
+                var view = Watching?.Invoke(session);
+                long cursor = 0;
+                void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
                 try
                 {
-                    exited = await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    session.TryClaimEnd();   // never moved: execute_code's runs stay (ProcessRegistry.Background refuses them)
-                    session.Kill();
-                    DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
-                    throw;
-                }
+                    session.CloseInput();
+                    bool exited;
+                    try
+                    {
+                        exited = view is null
+                            ? await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false)
+                            : await session.WatchAsync(timeout, ProcessSession.DrawInterval, Draw, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        session.TryClaimEnd();   // never moved: execute_code's runs stay (ProcessRegistry.Background refuses them)
+                        session.Kill();
+                        DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
+                        throw;
+                    }
 
-                if (!exited)
-                {
-                    session.Kill();
-                    await session.WaitAsync(RunCommandTool.KillGrace, CancellationToken.None).ConfigureAwait(false);
-                }
+                    if (!exited)
+                    {
+                        session.Kill();
+                        await session.WaitAsync(RunCommandTool.KillGrace, CancellationToken.None).ConfigureAwait(false);
+                    }
 
-                string header = exited
-                    ? ShellText.ScriptEndHeader(session, name, firstLine)
-                    : ShellText.WithLimit(ShellText.Tagged(ShellText.ScriptTimedOutHeader(name, timeout, firstLine), session.Isolated), session.LimitHit);
-                var lines = session.Output.Snapshot(out long dropped);
-                string body = ShellText.Body(lines, dropped);
-                string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, id, body, Spilled) : null;
-                DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, exited ? ShellText.EndOutcome(session) : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated), body.Length));
-                return ShellText.Finished(session, ShellText.Result(header, lines, maxChars, spill, dropped));
+                    string header = exited
+                        ? ShellText.ScriptEndHeader(session, name, firstLine)
+                        : ShellText.WithLimit(ShellText.Tagged(ShellText.ScriptTimedOutHeader(name, timeout, firstLine), session.Isolated), session.LimitHit);
+                    var lines = session.Output.Snapshot(out long dropped);
+                    string body = ShellText.Body(lines, dropped);
+                    string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, id, body, Spilled) : null;
+                    DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, exited ? ShellText.EndOutcome(session) : ShellText.Tagged("timed out after " + ShellText.Elapsed(timeout), session.Isolated), body.Length));
+                    return ShellText.Finished(session, ShellText.Result(header, lines, maxChars, spill, dropped));
+                }
+                finally
+                {
+                    if (view is not null)
+                    {
+                        Draw();
+                        view.Ended();
+                    }
+                }
             }
         }
         finally

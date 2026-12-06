@@ -89,7 +89,7 @@ From top to bottom:
 * **During a reply** Enter queues the message. Esc stops the speech, then closes an open list, then cancels the reply; it never clears your draft.
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
-* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them.
+* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Transcript command output*).
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
 * **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell isolation read folders*, or the outside write's folder), or an `icacls` line's command.
 * **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell isolation read folders* after a yes, and runs the doctor again. With isolation off and no other copy holding the container, a click on the 🗑️ line runs `/shell isolation purge` (asks first). The `try:` line runs `/shell doctor --try`.
@@ -174,7 +174,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search · ←/→ sort · Tab GGUF/all, or completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: `q` copy quant · `a` ask · `o` open on huggingface.co · `c` copy id |
+| `/hf` | type to search · ←/→ sort · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter or `q` copy it · `a` ask · `o` open on huggingface.co · `c` copy id |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -203,8 +203,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · `s` size · `d` drafter · `o` sort · `x` uncensored (on `/server`'s Embedded section) |
-| *Embedded models* | `s` size · `i` installed or not · `d` drafter · `o` sort · `x` uncensored |
+| `/server`, `/model` | Enter chooses · type to filter · `s` size · `o` sort · `d` drafter · `x` uncensored (on `/server`'s Embedded section) |
+| *Embedded models* | `s` size · `i` installed or not · `o` sort · `d` drafter · `x` uncensored |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
@@ -250,12 +250,13 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 ### The Hugging Face pane
 
-`/hf` lists Hugging Face repos: GGUF chat models, or every model on the All tab. Nothing is downloaded.
+`/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded.
 
 * **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the best quant for this GPU with its fit mark, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then ⚖️ license terms, 🔒 gated, 📦 in the embedded catalog, ✔ installed, ● running.
 * **`~` sizes** are estimated from the parameter count; a repo's page has exact ones.
-* **Hidden:** the GGUF tab leaves out speech, image, video and embedding models; the caption counts them.
-* **A repo's page:** Files (each quant's size, fit mark and the context it would get), Quants (every GGUF of the same base model) and Card (the model card).
+* **Hidden:** speech, image, video and embedding models are left out.
+* **The legend's items are filters:** a click adds or takes out their word in the search.
+* **A repo's page:** Files (each quant's size, fit mark, the context it would get and 📦 ✔ ●) and Card (the model card).
 
 ### The services and tasks panes
 
@@ -320,7 +321,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+L | cancels the background learning (🧠) | at once |
 | Ctrl+M | `/model` | waits |
 | Ctrl+N | `/rename` | over it |
-| Ctrl+O | folds or unfolds tool calls, code, diffs and thinking | at once |
+| Ctrl+O | folds or unfolds tool calls, code, diffs, thinking and command output | at once |
 | Ctrl+P | `/profile` | waits |
 | Ctrl+Q | `/queue` | over it |
 | Ctrl+R | `/reasoning` | over it |
@@ -710,7 +711,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI reach* to
 
 #### The pane's buttons
 
-* **The strip:** `📱 Web UI │ enabled │ lan │ reset │ HTTPS · 100.78.20.125 · 192.168.1.217`, three buttons ahead of the address tabs.
+* **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ enabled │ lan │ reset │ copy`, the address tabs, then the buttons.
 * `e` turns *Web UI* on or off, `l` switches *Web UI reach* between `lan` and `local`, `r` makes a new token after a yes (as `/webui reset`). The server restarts at once.
 * **copy** (`c`) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's.
 * **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.

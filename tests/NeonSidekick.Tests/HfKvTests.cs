@@ -165,4 +165,20 @@ public sealed class HfKvTests
         Assert.Equal(new HfContextPick(KvPrecision.Sixteen, null),
             HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 250_000)));
     }
+
+    [Fact]
+    public void Swa_APatternOfZero_MakesEveryLayerSlide()
+    {
+        // Review #10: llama.cpp's set_swa_pattern reads 0 as every layer sliding; it read as none.
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "gemma3")
+            .U32("gemma3.block_count", 12)
+            .U32("gemma3.attention.head_count_kv", 1)
+            .U32("gemma3.attention.key_length", 128)
+            .U32("gemma3.attention.value_length", 128)
+            .U32("gemma3.attention.sliding_window", 512)
+            .U32("gemma3.attention.sliding_window_pattern", 0)
+            .Header();
+        Assert.Equal(new HfKvShape(0, 12L * 512 * 512), HfKv.Of(header));
+    }
 }

@@ -203,6 +203,13 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public bool TabButtons { get; init; }
 
     /// <summary>
+    /// With <see cref="TabButtons"/> and one tab: that tab's title left off the strip, so it reads as the title and the buttons (2026-12-06,
+    /// <c>/hf</c>'s list, the user's ask: its one tab holds the sorts, which ←/→ still step). No tab is lit then, and a click on the strip
+    /// presses a button or nothing.
+    /// </summary>
+    public bool HideLoneTab { get; init; }
+
+    /// <summary>
     /// Heard with the tab's index each time a key or a click switches tabs inside a pick (2026-10-20, the code review of the Mac's
     /// <c>/eventlog</c>: it read every tab before it drew, each up to 30 s). A host that reads a tab on its first open starts the read here
     /// and shows the page again through <see cref="MenuPane.PickAsync"/>'s <c>stale</c> once it is in. Null for none.
@@ -237,6 +244,14 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// A blank row sits over it, apart from the title (2026-11-27, the user's ask), outside the caption's room. Null for none.
     /// </summary>
     public string? CaptionNote { get; init; }
+
+    /// <summary>
+    /// Buttons drawn in place of <see cref="CaptionNote"/>'s lines (2026-12-06, <c>/hf</c>'s legend, the user's ask: each item a filter), one entry
+    /// per line of the note: a list makes that line a row of buttons (one row, never wrapped, cut by the list's width; lit as the strip's are),
+    /// null keeps it a dim line. A click presses one: <see cref="MenuPick.Button"/> past <see cref="Buttons"/>, the legend's buttons in order.
+    /// They have no keys. Null (every other page): none.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<MenuButton>?>? CaptionButtons { get; init; }
 
     /// <summary>
     /// The auto-complete's ghost (2026-12-05, <c>/hf</c>'s search): dim text drawn right after the caption row's <see cref="MenuPane.GhostCaret"/>
@@ -743,6 +758,9 @@ public sealed class MenuPane : INoticeSink
     // Whether the last draw put the more row under the shown rows (2026-10-14: a click on it pages).
     private bool _moreShown;
     private int _captionRows;
+
+    /// <summary>The caption's rows as last drawn (2026-12-06), after the short window's cut: a click on a legend button reads its row here.</summary>
+    private IReadOnlyList<CaptionRow> _captionLayout = [];
     private int _stripRows = 1;
 
     // The status lines' rows as drawn, or the spacer's one (2026-11-07): a status added or cleared since the last draw moves no click.
@@ -898,15 +916,6 @@ public sealed class MenuPane : INoticeSink
         return (Math.Clamp(first, 0, count - shown), shown);
     }
 
-    /// <summary>
-    /// <paramref name="page"/>'s <see cref="MenuPage.Caption"/> and <see cref="MenuPage.CaptionNote"/> laid out for a row of
-    /// <paramref name="width"/> cells, each row with whether it is drawn dim (2026-11-20, the embedded models' legend): the note first,
-    /// dim, over the caption's rows (later on 2026-11-20, the user's call: the estimate above the legend), the caption's rows
-    /// (<see cref="CaptionRows"/>, or each of its lines through it under <see cref="MenuPage.CaptionKeepLines"/>, a line past the room
-    /// joined to the last row and cut with an ellipsis) still taking the room first, so the note is still the first cut. At most
-    /// <paramref name="maxRows"/>, plus a blank row over a drawn note (2026-11-27, the user's ask: the estimate apart from the title),
-    /// which goes with the note. A page with neither property gets <see cref="CaptionRows"/>' rows. Pure.
-    /// </summary>
     /// <summary>The caret a host ends its caption's search row with, after which <see cref="MenuPage.CaptionGhost"/> is drawn (2026-12-05).</summary>
     public const string GhostCaret = "▏";
 
@@ -942,47 +951,129 @@ public sealed class MenuPane : INoticeSink
         return null;
     }
 
-    public static IReadOnlyList<(string Text, bool Dim)> CaptionLines(MenuPage page, int width, int maxRows)
+    /// <summary>
+    /// <paramref name="page"/>'s <see cref="MenuPage.Caption"/> and <see cref="MenuPage.CaptionNote"/> laid out for a row of
+    /// <paramref name="width"/> cells, each row with whether it is drawn dim (2026-11-20, the embedded models' legend): the note first,
+    /// dim, over the caption's rows (later on 2026-11-20, the user's call: the estimate above the legend), the caption's rows
+    /// (<see cref="CaptionRows"/>, or each of its lines through it under <see cref="MenuPage.CaptionKeepLines"/>) still taking the room first, so
+    /// the note is still the first cut. At most <paramref name="maxRows"/>, plus a blank row over a drawn note (2026-11-27, the user's ask: the
+    /// estimate apart from the title), which goes with the note. A page with neither property gets <see cref="CaptionRows"/>' rows.
+    /// Under <see cref="MenuPage.CaptionKeepLines"/> (2026-12-06, <c>/hf</c>'s caption, the user's layout): an empty line is a blank row, and the
+    /// note keeps its line breaks, laid out line by line in the rows left, a line past them dropped whole. When the caption's rows, blanks
+    /// included, won't all fit, the blanks go first (they're only spacing) and there is no note; then a line past the room joins the last row,
+    /// cut with an ellipsis. So the rows shown never grow as the room shrinks. Pure.
+    /// </summary>
+    public static IReadOnlyList<(string Text, bool Dim)> CaptionLines(MenuPage page, int width, int maxRows) =>
+        [.. CaptionLayout(page, width, maxRows).Select(row => (row.Text, row.Dim))];
+
+    /// <summary>
+    /// <see cref="CaptionLines"/> with each row's buttons (2026-12-06, <see cref="MenuPage.CaptionButtons"/>): a button row's text is its titles as
+    /// <see cref="InfoPane.ButtonRowMarkup"/> lays them out, <see cref="CaptionRow.FirstButton"/> the index of its first among all the legend's.
+    /// The one layout the draw, the height (<see cref="TabBodyRows"/>), the clicks and the ghost's row read. Pure.
+    /// </summary>
+    public static IReadOnlyList<CaptionRow> CaptionLayout(MenuPage page, int width, int maxRows)
     {
         ArgumentNullException.ThrowIfNull(page);
+        if (page.CaptionKeepLines)
+        {
+            return KeptLayout(page, width, maxRows);
+        }
+
         var rows = new List<(string Text, bool Dim)>();
         if (page.Caption is { } caption)
         {
-            if (page.CaptionKeepLines)
-            {
-                var lines = caption.ReplaceLineEndings("\n").Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    int left = maxRows - rows.Count;
-                    if (left <= 0)
-                    {
-                        // No room for this line or the rest: they join the last row, cut with an ellipsis, as CaptionRows' overflow does.
-                        if (rows.Count > 0 && width > 0)
-                        {
-                            string rest = string.Join(' ', lines.Skip(i).Where(line => line.Trim().Length > 0));
-                            rows[^1] = (ScreenPane.Fit(rows[^1].Text + (rest.Length > 0 ? " " + rest : ""), width), false);
-                        }
-
-                        break;
-                    }
-
-                    rows.AddRange(CaptionRows(lines[i], width, left).Select(row => (row, false)));
-                }
-            }
-            else
-            {
-                rows.AddRange(CaptionRows(caption, width, maxRows).Select(row => (row, false)));
-            }
+            rows.AddRange(CaptionRows(caption, width, maxRows).Select(row => (row, false)));
         }
 
         if (page.CaptionNote is { } note && maxRows - rows.Count > 0)
         {
             // The rows the caption left, drawn over it (2026-11-20, the user's call), a blank row over them (2026-11-27, the user's ask).
-            return [("", true), .. CaptionRows(note, width, maxRows - rows.Count).Select(row => (row, true)), .. rows];
+            return [new CaptionRow("", true), .. CaptionRows(note, width, maxRows - rows.Count).Select(row => new CaptionRow(row, true)), .. rows.Select(r => new CaptionRow(r.Text, r.Dim))];
         }
 
         // A blank row over the caption on its own (2026-12-04, CaptionGap), as over a note.
-        return page.CaptionGap && rows.Count > 0 ? [("", false), .. rows] : rows;
+        var plain = rows.Select(r => new CaptionRow(r.Text, r.Dim)).ToList();
+        return page.CaptionGap && plain.Count > 0 ? [new CaptionRow("", false), .. plain] : plain;
+    }
+
+    /// <summary>One row of a caption as laid out: its text, whether dim, and the buttons it holds (a legend row), the first's index among them all.</summary>
+    public sealed record CaptionRow(string Text, bool Dim, IReadOnlyList<MenuButton>? Buttons = null, int FirstButton = 0);
+
+    /// <summary>A row of buttons' plain text, as <see cref="InfoPane.ButtonRowMarkup"/> lays its titles out.</summary>
+    public static string ButtonRowText(IReadOnlyList<MenuButton> buttons) =>
+        string.Join(InfoPane.TitleSeparator, buttons.Select(b => " " + b.Title + " "));
+
+    /// <summary><see cref="CaptionLayout"/> under <see cref="MenuPage.CaptionKeepLines"/> (2026-12-06).</summary>
+    private static List<CaptionRow> KeptLayout(MenuPage page, int width, int maxRows)
+    {
+        var rows = new List<(string Text, bool Dim)>();
+        if (page.Caption is { } caption)
+        {
+            var all = caption.ReplaceLineEndings("\n").Split('\n');
+            int full = all.Sum(line => line.Trim().Length == 0 ? 1 : CaptionRows(line, width, int.MaxValue).Count);
+            bool spaced = full <= maxRows && width > 0;
+            var lines = spaced ? all : [.. all.Where(line => line.Trim().Length > 0)];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    rows.Add(("", false));
+                    continue;
+                }
+
+                int left = maxRows - rows.Count;
+                if (left <= 0)
+                {
+                    // No room for this line or the rest: they join the last row, cut with an ellipsis, as CaptionRows' overflow does.
+                    if (rows.Count > 0 && width > 0)
+                    {
+                        string rest = string.Join(' ', lines.Skip(i).Where(line => line.Trim().Length > 0));
+                        rows[^1] = (ScreenPane.Fit(rows[^1].Text + (rest.Length > 0 ? " " + rest : ""), width), false);
+                    }
+
+                    break;
+                }
+
+                rows.AddRange(CaptionRows(lines[i], width, left).Select(row => (row, false)));
+            }
+
+            if (!spaced)
+            {
+                // Blanks dropped for room: no note either, so the legends go before the spacing and never come back on a shorter room.
+                return [.. rows.Select(r => new CaptionRow(r.Text, r.Dim))];
+            }
+        }
+
+        var noted = new List<CaptionRow>();
+        int room = maxRows - rows.Count;
+        if (page.CaptionNote is { } note && room > 0)
+        {
+            var noteLines = note.ReplaceLineEndings("\n").Split('\n');
+            int first = 0;
+            for (int i = 0; i < noteLines.Length && room > 0; i++)
+            {
+                var buttons = page.CaptionButtons is { } all && i < all.Count ? all[i] : null;
+                if (buttons is { Count: > 0 })
+                {
+                    noted.Add(new CaptionRow(ButtonRowText(buttons), true, buttons, first));
+                    first += buttons.Count;
+                    room--;
+                    continue;
+                }
+
+                var wrapped = CaptionRows(noteLines[i], width, room);
+                noted.AddRange(wrapped.Select(row => new CaptionRow(row, true)));
+                room -= wrapped.Count;
+            }
+        }
+
+        var caption2 = rows.Select(r => new CaptionRow(r.Text, r.Dim)).ToList();
+        if (noted.Count > 0)
+        {
+            return [new CaptionRow("", true), .. noted, .. caption2];
+        }
+
+        return page.CaptionGap && caption2.Count > 0 ? [new CaptionRow("", false), .. caption2] : caption2;
     }
 
     /// <summary>
@@ -1251,13 +1342,15 @@ public sealed class MenuPane : INoticeSink
                             count = SwitchTab(page, held, page.Tab, sub);
                         }
                         else if (at < main && page.Tabs is { } buttoned && page.TabButtons && page.Buttons is { Count: > 0 } stripButtons
-                            && InfoPane.TabAt(page.Title, [.. Titles(buttoned), .. Titles(stripButtons)], Width, click.X, at) is int struck)
+                            && InfoPane.TabAt(page.Title, [.. StripTabTitles(page, buttoned), .. Titles(stripButtons)], Width, click.X, at) is int struck)
                         {
-                            // A tabbed page with buttons (2026-10-15): a tab's title switches, a button's presses it.
-                            if (struck >= buttoned.Count)
+                            // A tabbed page with buttons (2026-10-15): a tab's title switches, a button's presses it. A lone tab left off the
+                            // strip (HideLoneTab, 2026-12-06) puts the buttons first.
+                            int tabsShown = StripTabTitles(page, buttoned).Count;
+                            if (struck >= tabsShown)
                             {
                                 _status.Clear();
-                                return new MenuPick(page.Tab, _cursor, Button: struck - buttoned.Count, Sub: page.Sub);
+                                return new MenuPick(page.Tab, _cursor, Button: struck - tabsShown, Sub: page.Sub);
                             }
 
                             if (struck != page.Tab)
@@ -1273,6 +1366,23 @@ public sealed class MenuPane : INoticeSink
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Button: button, Sub: page.Sub);
+                        }
+                    }
+                    else if (at >= _stripRows && at < _stripRows + _captionRows && at - _stripRows < _captionLayout.Count
+                        && _captionLayout[at - _stripRows] is { Buttons: { } legend } legendRow)
+                    {
+                        // A legend's button (2026-12-06, MenuPage.CaptionButtons): the caption is drawn right under the strip from column 0, one
+                        // row a line, so the click's row is the drawn row's; a press comes back past the title's buttons.
+                        if (_pane.DropsStaleClick(click, at, _clicks))
+                        {
+                            continue;
+                        }
+
+                        _clicks.Reset();
+                        if (InfoPane.ButtonRowAt(Titles(legend), click.X) is int legendPress)
+                        {
+                            _status.Clear();
+                            return new MenuPick(page.Tab, _cursor, Button: (page.Buttons?.Count ?? 0) + legendRow.FirstButton + legendPress, Sub: page.Sub);
                         }
                     }
                     else if (_sideWidth > 0 && click.X >= _listWidth)
@@ -1490,6 +1600,13 @@ public sealed class MenuPane : INoticeSink
                     // The completion's Tab (2026-12-05, /hf): the host takes the ghost in, and a second Tab cycles. Shift+Tab still steps the tab.
                     _status.Clear();
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Complete: true);
+                }
+
+                // Tab and Shift+Tab step whole tabs, so on a page of one tab they would "switch" to the same tab, a needless TabShown and
+                // redraw (2026-12-06, /hf's one tab): swallowed there; the arrows still walk its sub-tabs.
+                if (page.Tabs is { Count: 1 } && page.Sub >= 0 && k.Key == ConsoleKey.Tab && InfoPane.TabStep(k) is not null)
+                {
+                    continue;
                 }
 
                 if (page.Tabs is { } tabs && (tabs.Count > 1 || page.Sub >= 0) && (page.Grid is null || k.Key == ConsoleKey.Tab) && InfoPane.TabStep(k) is int step)
@@ -1764,6 +1881,16 @@ public sealed class MenuPane : INoticeSink
     /// <summary>The indices of the buttons that are <see cref="MenuButton.On"/>: the strip draws them highlighted (later on 2026-09-29).</summary>
     private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons) => Enumerable.Range(0, buttons.Count).Where(i => buttons[i].On && !buttons[i].Hidden).ToHashSet();
 
+    /// <summary>The tab titles a <see cref="MenuPage.TabButtons"/> strip draws: none for a lone tab under <see cref="MenuPage.HideLoneTab"/>.</summary>
+    private static List<string> StripTabTitles(MenuPage page, IReadOnlyList<MenuTab> tabs) => page.HideLoneTab && tabs.Count == 1 ? [] : Titles(tabs);
+
+    /// <summary>
+    /// What a <see cref="MenuPage.TabButtons"/> strip lights: the tab on show and the lit buttons, these counted after the tabs; with the lone
+    /// tab left off (<see cref="MenuPage.HideLoneTab"/>) the lit buttons alone, counted from the first.
+    /// </summary>
+    private static HashSet<int> StripLit(MenuPage page, IReadOnlyList<MenuTab> tabs, IReadOnlyList<MenuButton> buttons) =>
+        page.HideLoneTab && tabs.Count == 1 ? Lit(buttons) : TabAndLit(page.Tab, tabs.Count, buttons);
+
     /// <summary>A tabbed page's strip with buttons (2026-10-15, <see cref="MenuPage.TabButtons"/>): the tab on show and the lit buttons, these counted after the tabs.</summary>
     private static HashSet<int> TabAndLit(int tab, int tabs, IReadOnlyList<MenuButton> buttons)
     {
@@ -1940,7 +2067,7 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
-                ? InfoPane.TabStripMarkup(page.Title, [.. Titles(withButtons), .. Titles(tabButtons)], TabAndLit(page.Tab, withButtons.Count, tabButtons))
+                ? InfoPane.TabStripMarkup(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons))
             : page.Tabs is { } tabs ? InfoPane.TabStripMarkup(page.Title, Titles(tabs), page.Tab, Badges(tabs))
             : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripMarkup(page.Title, Titles(buttons), Lit(buttons))
             : TitleMarkup(page.Title);
@@ -1955,17 +2082,21 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
-                ? InfoPane.TabStripRows(page.Title, [.. Titles(withButtons), .. Titles(tabButtons)], TabAndLit(page.Tab, withButtons.Count, tabButtons), width)
+                ? InfoPane.TabStripRows(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons), width)
             : page.Tabs is { } tabs ? [.. InfoPane.TabStripRows(page.Title, Titles(tabs), page.Tab, width, Badges(tabs), Offs(tabs)), .. SubStripRows(page, width)]
             : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripRows(page.Title, Titles(buttons), Lit(buttons), width)
             : [TitleMarkup(page.Title)];
     }
 
-    /// <summary>The second strip's rows under <paramref name="page"/>'s first (2026-10-10, <see cref="MenuTab.SubTabs"/>): none when the tab on show holds no sub-tabs. Pure.</summary>
+    /// <summary>
+    /// The second strip's rows under <paramref name="page"/>'s first (2026-10-10, <see cref="MenuTab.SubTabs"/>): none when the tab on show holds no
+    /// sub-tabs, and none under <see cref="MenuPage.TabButtons"/>, whose strip <see cref="TopRows"/> draws without them (2026-12-06: counted here
+    /// all the same, the row that isn't there took /hf's ⟳ refresh click as a sort's). Pure.
+    /// </summary>
     public static IReadOnlyList<string> SubStripRows(MenuPage page, int width)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return page.Tabs is { } tabs && page.Tab >= 0 && page.Tab < tabs.Count && tabs[page.Tab].SubTabs is { Count: > 0 } subs
+        return !page.TabButtons && page.Tabs is { } tabs && page.Tab >= 0 && page.Tab < tabs.Count && tabs[page.Tab].SubTabs is { Count: > 0 } subs
             ? InfoPane.SubStripRows(StripLabel(page, width), Titles(subs), page.Sub, width, Badges(subs), Offs(subs))
             : [];
     }
@@ -1986,7 +2117,7 @@ public sealed class MenuPane : INoticeSink
     {
         if (page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons)
         {
-            return ([.. Titles(withButtons), .. Titles(tabButtons)], null);
+            return ([.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], null);
         }
 
         if (page.Tabs is { } tabs)
@@ -2018,7 +2149,8 @@ public sealed class MenuPane : INoticeSink
         {
             if (tab.SubTabs is { Count: > 0 } subs)
             {
-                int strip = InfoPane.SubStripLayout(label, Titles(subs), width, Badges(subs)).Rows;
+                // No second strip under TabButtons (SubStripRows), so no rows for it either (2026-12-06).
+                int strip = page.TabButtons ? 0 : InfoPane.SubStripLayout(label, Titles(subs), width, Badges(subs)).Rows;
                 tallest = Math.Max(tallest, strip + subs.Max(s => Body(s)));
                 continue;
             }
@@ -2028,8 +2160,11 @@ public sealed class MenuPane : INoticeSink
 
         return tallest;
 
-        // A grid tab (2026-10-10) is as tall as its lines.
-        int Body(MenuTab tab) => (tab.Caption is { } text ? CaptionRows(text, width, captionMaxRows).Count : 0)
+        // A grid tab (2026-10-10) is as tall as its lines. A page that keeps its caption's lines (2026-12-06, /hf: blank rows and a note of two
+        // lines) is measured as CaptionLayout draws it, the note and its blank too, so its height doesn't jump between sorts.
+        int Body(MenuTab tab) => (tab.Caption is { } text
+                ? page.CaptionKeepLines ? CaptionLayout(page with { Caption = text }, width, captionMaxRows).Count : CaptionRows(text, width, captionMaxRows).Count
+                : 0)
             + (page.Grid is { } grid ? MenuGrid.Lay(tab.Rows.Count, tab.Headings, r => tab.Rows[r].Length == 0, grid.Columns(width)).Count : tab.Rows.Count);
     }
 
@@ -2058,14 +2193,18 @@ public sealed class MenuPane : INoticeSink
         int content = _pane.MenuContentRows(Height, _inputRows);
         // A question's caption (2026-10-10, CaptionGrows) takes what the room leaves over a few list rows, not three.
         int captionMax = page.CaptionGrows ? CaptionRoom(content, _stripRows, _statusRows, footer, page.Rows.Count) : CaptionMaxRows;
-        // The caption's rows, a note over them dim (2026-11-20, CaptionLines).
-        var caption = CaptionLines(page, _listWidth, captionMax);
+        // The caption's rows, a note over them dim (2026-11-20, CaptionLines); a legend's buttons in their rows (2026-12-06, CaptionButtons).
+        var layout = CaptionLayout(page, _listWidth, captionMax);
+        _captionLayout = layout;
+        var caption = layout.Select(row => (row.Text, row.Dim)).ToList();
         // A blank row is a space: Rows adds a line break only after a child that rendered something.
         // The completion's ghost (2026-12-05, /hf): dim after the caret on its one row, every other row as ever.
         var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _listWidth) : null;
-        var captionLines = Drawn(caption.Select((row, at) => (IRenderable)new Markup(
-            row.Text.Length == 0 ? " " : Markup.Escape(row.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
-            row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
+        var captionLines = Drawn(layout.Select((row, at) => row.Buttons is { } legend
+            ? new FittedMarkup(InfoPane.ButtonRowMarkup(Titles(legend), Lit(legend)))
+            : (IRenderable)new Markup(
+                row.Text.Length == 0 ? " " : Markup.Escape(row.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
+                row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
         int header = Header;
         // The band gives way to the list on a short window (2026-11-24, the last-7 review's #55: a 5-row band on a 6-row pane left no list).

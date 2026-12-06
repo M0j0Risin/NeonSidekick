@@ -109,4 +109,22 @@ public sealed class HfParseTests
         Assert.True(HfTestData.Repo("a/b", pipeline: "image-text-to-text").IsChat);
         Assert.True(HfTestData.Repo("a/b", pipeline: "some-new-tag").IsChat);
     }
+
+    [Theory]
+    [InlineData("Mixtral-8x7B-Instruct", 56_000_000_000L)]
+    [InlineData("Mixtral-8x22B-v0.1", 176_000_000_000L)]
+    [InlineData("Llama-3-8B", 8_000_000_000L)]
+    [InlineData("tiny-4x500M", 2_000_000_000L)]
+    public void ParamsFromName_ReadsAMixturesNxM(string name, long expected) =>
+        // Review #60: the lookbehind rejected the 7B of 8x7B and nothing else matched; N×M is an upper bound, marked "(from the name)".
+        Assert.Equal(expected, HfParse.ParamsFromName(name));
+
+    [Fact]
+    public void Counts_PastALong_AreHeldToTheMax_NeverNegative()
+    {
+        // Review #1: a double past a long's range cast to garbage.
+        Assert.Equal(HfParse.MaxCount, HfParse.ParamsFromName("model-99999999999999999999B"));
+        Assert.Equal(HfParse.MaxCount, HfParse.ActiveFromName("x-A99999999999999999999B"));
+        Assert.Equal(HfParse.MaxCount, HfParse.Count(double.MaxValue, 1e9));
+    }
 }

@@ -137,21 +137,7 @@ public sealed class DeleteTool : FileTool
             return null;
         }
 
-        bool folder = Directory.Exists(full);
-        if (!folder && !File.Exists(full))
-        {
-            return null;
-        }
-
-        var guard = _favorites.Guard(full, folder);
-        if (guard == Favorites.FavoriteGuard.None)
-        {
-            return null;
-        }
-
-        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
-        return Favorites.FavoritesText.ToolError + (folder && guard == Favorites.FavoriteGuard.Favorite
-            ? Favorites.FavoritesText.DeleteFolderRefusedLine(name)
-            : Favorites.FavoritesText.DeleteGuardLine(guard, name));
+        // The one rule, shared with /delete and the tree's Del (2026-12-06, review #12).
+        return _favorites.DeleteRefusal(full) is { } line ? Favorites.FavoritesText.ToolError + line : null;
     }
 }

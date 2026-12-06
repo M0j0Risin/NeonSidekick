@@ -472,15 +472,23 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
         var wanted = within.Where(p => p >= from && p <= through).ToHashSet();
         var marks = PdfAnnotations.ToMarks(read.Annotations ?? []).Where(m => wanted.Contains(m.Page)).ToList();
         var byPage = marks.GroupBy(m => m.Page).OrderBy(g => g.Key).ToList();
+
+        // Where to go on (one tail, the "ask again with pages:" line), and the facts about one page (their own lines before it, never lost to
+        // a later tail: 2026-12-06, reviews #14 and #44). The cap is reached only by one page holding it alone (the reader drops a capped last
+        // page otherwise): its first marks listed and said, and the tail pointing past it, never at it again; none when it is the last page.
+        var pageNotes = new List<string>();
         string? tail = null;
-        if (through < read.PageCount && within.Any(p => p > through))
+        bool capped = read.Annotations is { Count: >= BrowserPdfReader.MaxAnnotations } all && wanted.Contains(all[^1].Page);
+        if (capped)
         {
-            tail = PdfText.AnnotationsStoppedAt(from, through, read.PageCount, PdfText.Spec([.. within.Where(p => p > through)]));
+            pageNotes.Add(PdfText.AnnotationsPageCapped(read.Annotations![^1].Page, BrowserPdfReader.MaxAnnotations));
         }
-        else if ((read.Annotations?.Count ?? 0) >= BrowserPdfReader.MaxAnnotations && marks.Count > 0)
+
+        if (through < read.PageCount && within.Where(p => p > through).ToList() is { Count: > 0 } after)
         {
-            int lastPage = marks[^1].Page;
-            tail = PdfText.AnnotationsCapped(BrowserPdfReader.MaxAnnotations, lastPage.ToString(CultureInfo.InvariantCulture) + "-");
+            tail = capped
+                ? PdfText.AnnotationsCapped(BrowserPdfReader.MaxAnnotations, PdfText.Spec(after))
+                : PdfText.AnnotationsStoppedAt(from, through, read.PageCount, PdfText.Spec(after));
         }
 
         if (marks.Count == 0)
@@ -489,7 +497,7 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
         }
 
         var body = new StringBuilder();
-        int budget = WorkingDirectory.MaxReadChars;
+        int budget = WorkingDirectory.MaxReadChars - 600;   // the header, the page notes and the tail
         int lastListed = 0;
         bool cut = false;
         foreach (var group in byPage)
@@ -499,16 +507,30 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             {
                 if (body.Length == 0)
                 {
-                    // One page alone past the room: its marks while they fit, at a mark's end.
-                    foreach (var (_, mark) in group)
+                    // One page alone past the room (review #14): listed compactly, each mark one line with its replies counted, each line
+                    // cut to its share of the room; what still won't fit is said.
+                    var pageMarks = group.ToList();
+                    int share = Math.Max(MinMarkChars, budget / pageMarks.Count);
+                    int listed = 0;
+                    foreach (var (_, mark) in pageMarks)
                     {
-                        string line = ReviewMarks.Format([mark], fence);
-                        if (body.Length > 0 && body.Length + line.Length + 1 > budget)
+                        int replies = RepliesUnder(mark);
+                        string count = replies > 0 ? " " + PdfText.RepliesCount(replies) : "";
+                        string line = ReviewMarks.Format([mark with { Replies = null }], fence);
+                        int room = share - count.Length;
+                        line = (line.Length <= room ? line : UntrustedText.CutClosed(line, room - 1) + "…") + count;
+                        if (body.Length + line.Length + 1 > budget)
                         {
                             break;
                         }
 
                         body.Append(body.Length > 0 ? "\n" : "").Append(line);
+                        listed++;
+                    }
+
+                    if (listed < pageMarks.Count)
+                    {
+                        pageNotes.Add(PdfText.AnnotationsPageCut(group.Key, listed, pageMarks.Count));
                     }
 
                     lastListed = group.Key;
@@ -522,12 +544,34 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             lastListed = group.Key;
         }
 
+        // The cut tail overwrites a stopped or capped one: it always points earlier.
         if (cut && within.Where(p => p > lastListed).ToList() is { Count: > 0 } rest)
         {
             tail = PdfText.AnnotationsCut(lastListed, PdfText.Spec(rest));
         }
 
-        return PdfText.AnnotationsHeader(display, marks.Count, byPage.Count) + "\n" + body + (tail is null ? "" : "\n" + tail);
+        string notes = pageNotes.Count == 0 ? "" : "\n" + string.Join("\n", pageNotes);
+        return PdfText.AnnotationsHeader(display, marks.Count, byPage.Count) + "\n" + body + notes + (tail is null ? "" : "\n" + tail);
+    }
+
+    /// <summary>The least room a mark's line gets on a page listed compactly (review #14).</summary>
+    private const int MinMarkChars = 200;
+
+    /// <summary>Every reply under a mark, at any depth, counted without recursion.</summary>
+    private static int RepliesUnder(ReviewMark mark)
+    {
+        int count = 0;
+        var stack = new Stack<ReviewMark>([mark]);
+        while (stack.Count > 0)
+        {
+            foreach (var reply in stack.Pop().Replies ?? [])
+            {
+                count++;
+                stack.Push(reply);
+            }
+        }
+
+        return count;
     }
 
     /// <summary><c>find</c>'s answer: the pages holding every word (the first <see cref="PdfFind.MaxResults"/>), a line from each.</summary>

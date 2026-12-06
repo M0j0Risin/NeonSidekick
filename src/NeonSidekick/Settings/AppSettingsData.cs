@@ -1171,9 +1171,18 @@ public sealed class AppSettingsData
     /// answer starts (a click, Ctrl+O or <c>/expand</c> unfolds it); on the styled path only, as <see cref="CodeCollapseCount"/>. Display only: the thinking is
     /// never spoken, never in the session log, in <c>/copy</c> only with <c>--thinking</c> (shown or
     /// not), and the request is the same either
-    /// way. Off, nothing of it is shown. On by default. No variable.
+    /// way. Off, nothing of it is shown. Off by default (2026-12-06, the user's ask; on until then). No variable.
     /// </summary>
-    public bool LlmShowThinking { get; set; } = true;
+    public bool LlmShowThinking { get; set; }
+
+    /// <summary>
+    /// Whether a model's foreground <c>run_command</c> and <c>execute_code</c> stream their output into the transcript (2026-12-06, the user's
+    /// ask and name): the run's header and its last five lines under it as they print, folded to <c>▸ ⌸ N lines of output (powershell)</c>
+    /// when it ends (a click, Ctrl+O or <c>/expand</c> unfolds it), on the styled path only, as <see cref="LlmShowThinking"/>. Display only: the
+    /// tool's answer to the model is the same either way, and <c>/process</c> shows the output live on or off. Off by default (2026-12-06, the
+    /// user's call). No variable.
+    /// </summary>
+    public bool TranscriptCommandOutput { get; set; }
 
     /// <summary>
     /// Whether every turn's thinking goes back to a local server, not only the turn in flight's (2026-09-28, the user's

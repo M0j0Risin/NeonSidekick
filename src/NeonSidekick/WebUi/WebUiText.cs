@@ -1336,8 +1336,8 @@ public static class WebUiText
     /// <summary>A tile, an action or a scene gone or changed since the page read it.</summary>
     public const string HomeChanged = "That changed since the page read it: look again.";
 
-    /// <summary>No URL or token for Home Assistant.</summary>
-    public const string HomeNotSetUp = "Home Assistant isn't set up: /settings › Tools › Home › HomeAssistant.";
+    /// <summary>No URL or token for Home Assistant: the path built from the tabs' own titles (2026-12-06, review #41: it said /settings, where no Home tab is).</summary>
+    public const string HomeNotSetUp = "Home Assistant isn't set up: /tools › " + App.ToolsText.HomeTabTitle + " › " + App.ToolsText.HomeAssistantTabTitle + ".";
 
     /// <summary>The live feed opening.</summary>
     public const string HomeConnecting = "Connecting to Home Assistant…";

@@ -103,7 +103,9 @@ internal sealed partial class ChatScreen
         if (await _folderPane.BrowseAsync(tree, cursor, browse, cancellationToken).ConfigureAwait(false) is { } mentioned
             && MentionOf(mentioned) is { } mention)
         {
-            if (underReply)
+            // Under a reply with a live row the mention waits for the line the watcher runs; with none (2026-12-06, review #5: nothing would ever
+            // take it) it goes in at once.
+            if (underReply && _keys.LiveRow)
             {
                 _input.Chat.InsertLater(mention);
             }
@@ -183,6 +185,9 @@ internal sealed partial class ChatScreen
         public void Error(string text) => _error ??= text;
     }
 
+    // The favorites' guard (2026-12-06, review #12): the file tools', /delete's and the tree's Del, one rule.
+    private readonly Favorites.FavoriteFileHooks _favoriteHooks;
+
     /// <summary>
     /// 🌳's Del (2026-12-05, the user's ask): <c>/delete</c>'s check, question and delete on the row, the question over the tree and the tree
     /// handed back. A refusal is the path row's error, nothing asked; No is the nothing line.
@@ -194,6 +199,12 @@ internal sealed partial class ChatScreen
         if (check.Outcome != FileOutcome.Ok)
         {
             return (FileText.Deleted(check), true, false);
+        }
+
+        // A favorite, or a folder holding one, is refused as the model's delete refuses it (2026-12-06, review #12): nothing asked.
+        if (check.Full is { } full2 && _favoriteHooks.DeleteRefusal(full2) is { } favorite)
+        {
+            return (favorite, true, false);
         }
 
         var bin = _files.RecycleDeletes?.Invoke();
@@ -231,6 +242,12 @@ internal sealed partial class ChatScreen
         if (check.Outcome != FileOutcome.Ok)
         {
             sink.Error(FileText.Deleted(check));
+            return;
+        }
+
+        if (check.Full is { } full && _favoriteHooks.DeleteRefusal(full) is { } favorite)
+        {
+            sink.Error(favorite);   // review #12: as the model's delete
             return;
         }
 

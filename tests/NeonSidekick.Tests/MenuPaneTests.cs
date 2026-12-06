@@ -2228,6 +2228,66 @@ public class MenuPaneTests : IDisposable
     /// with neither reads as before.
     /// </summary>
     [Fact]
+    public void CaptionLines_KeptLines_BlankRowsAndANoteOfTwoLines_CutNoteFirstThenTheBlanks()
+    {
+        // 2026-12-06 (/hf's caption, the user's layout): an empty line a blank row, the note line by line; the blanks go before the legends return.
+        var page = new MenuPage("t", ["a"], "h") { CaptionKeepLines = true, Caption = "\nSearch: x\n\n2 found", CaptionNote = "fit legend\ncap legend" };
+        Assert.Equal([("", true), ("fit legend", true), ("cap legend", true), ("", false), ("Search: x", false), ("", false), ("2 found", false)], MenuPane.CaptionLines(page, 40, 6));
+        Assert.Equal([("", true), ("fit legend", true), ("", false), ("Search: x", false), ("", false), ("2 found", false)], MenuPane.CaptionLines(page, 40, 5));
+        Assert.Equal([("", false), ("Search: x", false), ("", false), ("2 found", false)], MenuPane.CaptionLines(page, 40, 4));
+        Assert.Equal([("Search: x", false), ("2 found", false)], MenuPane.CaptionLines(page, 40, 3));
+        int last = int.MaxValue;
+        for (int room = 8; room >= 1; room--)
+        {
+            int count = MenuPane.CaptionLines(page, 40, room).Count;
+            Assert.True(count <= last, room.ToString(System.Globalization.CultureInfo.InvariantCulture));   // never grows as the room shrinks
+            last = count;
+        }
+
+        // The catalog's shape, one line and a note with CaptionGap, as today.
+        var catalog = new MenuPage("t", ["a"], "h") { CaptionKeepLines = true, CaptionGap = true, Caption = "legend", CaptionNote = "why none" };
+        Assert.Equal([("", true), ("why none", true), ("legend", false)], MenuPane.CaptionLines(catalog, 40, 2));
+        Assert.Equal([("", false), ("legend", false)], MenuPane.CaptionLines(catalog, 40, 1));
+    }
+
+    [Fact]
+    public void CaptionLayout_LegendButtons_AreOneRowEach_NumberedAfterTheTitlesButtons()
+    {
+        // 2026-12-06 (/hf's legend items as filters): a note line with buttons is a row of them, the first's index among all the legend's.
+        IReadOnlyList<MenuButton> fit = [new("✅ fits", null, On: true), new("🚫 won't fit", null)];
+        IReadOnlyList<MenuButton> caps = [new("👁️ vision", null), new("🔒 gated", null)];
+        var page = new MenuPage("t", ["a"], "h") { CaptionKeepLines = true, Caption = "Search: x", CaptionNote = "fit\ncaps", CaptionButtons = [fit, caps] };
+        var rows = MenuPane.CaptionLayout(page, 40, 6);
+        Assert.Same(fit, rows[1].Buttons);
+        Assert.Equal(0, rows[1].FirstButton);
+        Assert.Same(caps, rows[2].Buttons);
+        Assert.Equal(2, rows[2].FirstButton);
+        Assert.Equal(MenuPane.ButtonRowText(caps), rows[2].Text);
+        Assert.Equal(" 👁️ vision · 🔒 gated ", MenuPane.ButtonRowText(caps));
+        Assert.Null(rows[3].Buttons);
+    }
+
+    [Fact]
+    public void ALoneTab_UnderTabButtons_DrawsTheTitleAndButtons_NoSubStrip()
+    {
+        // 2026-12-06 (/hf's one tab): its title off the strip, ⟳ never lit by the tab's index; no sub strip drawn or counted (it took clicks).
+        var subs = new[] { "a", "b" }.Select(t => new MenuTab(t, ["row"])).ToList();
+        var page = MenuPage.Tabbed("Title", [new MenuTab("Only", ["row"]) { SubTabs = subs, Sub = 1 }], 0, "h") with
+        {
+            Buttons = [new MenuButton("⟳ refresh", null)],
+            TabButtons = true,
+            HideLoneTab = true,
+        };
+        string top = Spectre.Console.Markup.Remove(MenuPane.TopMarkup(page));
+        Assert.DoesNotContain("Only", top);
+        Assert.Contains("⟳ refresh", top);
+        Assert.DoesNotContain(Theme.TabActive.ToMarkup(), MenuPane.TopMarkup(page));
+        Assert.Empty(MenuPane.SubStripRows(page, 80));
+        Assert.Equal(1, MenuPane.TabBodyRows(page, 80));   // the row alone, no strip row
+        Assert.Contains("Only", Spectre.Console.Markup.Remove(MenuPane.TopMarkup(page with { HideLoneTab = false })));
+    }
+
+    [Fact]
     public void CaptionLines_PutTheDimNoteFirst_AndCutItFirst()
     {
         var plain = new MenuPage("t", ["a"], "h") { Caption = "Which color  do you\nlike best?" };

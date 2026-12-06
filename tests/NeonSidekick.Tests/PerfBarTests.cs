@@ -845,4 +845,21 @@ public class PerfBarTests
     {
         Assert.Equal(shown, PerfText.Share(value));
     }
+
+    /// <summary>
+    /// The meters a row shows whole (2026-12-06, review #20): every one when they fit; a narrow cut row counts a meter only when its whole text
+    /// fits, so CTX cut mid-value reads as not shown and the Status bar keeps its share.
+    /// </summary>
+    [Fact]
+    public void Shown_IsTheMetersDrawnWhole()
+    {
+        var items = Only("cpu", "ram", "ctx");
+        var reading = new PerfSnapshot(10, 20, null, null);
+        var wide = PerfBar.Render(PerfBarStyle.Text, items, reading, 120, context: 50)!;
+        Assert.Equal(new HashSet<string> { "cpu", "ram", "ctx" }, wide.Shown);
+
+        var narrow = PerfBar.Render(PerfBarStyle.Text, items, reading, 14, context: 50)!;
+        Assert.DoesNotContain("ctx", narrow.Shown!);
+        Assert.Contains("cpu", narrow.Shown!);
+    }
 }

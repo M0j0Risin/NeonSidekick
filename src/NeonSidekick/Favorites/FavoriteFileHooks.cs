@@ -12,6 +12,30 @@ namespace NeonSidekick.Favorites;
 public sealed record FavoriteFileHooks(Func<FavoritesSnapshot> Snapshot, Func<PictureFavorites?> Store)
 {
     /// <summary>What a delete of the file or folder at <paramref name="fullPath"/> must keep. Never throws.</summary>
+    /// <summary>
+    /// The refusal a delete of <paramref name="full"/> meets (2026-12-06, review #12: the model's delete refused a favorite, <c>/delete</c> and the
+    /// tree's Del didn't): a favorite, a folder holding one, or anything while the favorites can't be read; the bare line, null to go ahead (a
+    /// path that is neither file nor folder too). The tool adds its own prefix.
+    /// </summary>
+    public string? DeleteRefusal(string full)
+    {
+        ArgumentNullException.ThrowIfNull(full);
+        bool folder = Directory.Exists(full);
+        if (!folder && !File.Exists(full))
+        {
+            return null;
+        }
+
+        var guard = Guard(full, folder);
+        if (guard == FavoriteGuard.None)
+        {
+            return null;
+        }
+
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
+        return folder && guard == FavoriteGuard.Favorite ? FavoritesText.DeleteFolderRefusedLine(name) : FavoritesText.DeleteGuardLine(guard, name);
+    }
+
     public FavoriteGuard Guard(string fullPath, bool isDirectory)
     {
         FavoritesSnapshot snapshot;

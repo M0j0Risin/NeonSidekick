@@ -17,8 +17,15 @@ public static class CompareText
     /// <summary>A text file sentence's place.</summary>
     public static string Line(int line) => "line " + N(line);
 
-    /// <summary>A Word sentence's place: the heading above it, quoted, a long one cut.</summary>
-    public static string Heading(string heading) => "\"" + (heading.Length <= 60 ? heading : TextCut.Safe(heading, 60) + "…") + "\"";
+    /// <summary>
+    /// A Word sentence's place: the heading above it, quoted, a long one cut. <paramref name="fence"/> wraps the heading's words inside the
+    /// quotes (a side from the web: the heading is the document's own text, 2026-12-06, review #13); null = as it is.
+    /// </summary>
+    public static string Heading(string heading, Func<string, string>? fence = null)
+    {
+        string cut = heading.Length <= 60 ? heading : TextCut.Safe(heading, 60) + "…";
+        return "\"" + (fence is null ? cut : fence(cut)) + "\"";
+    }
 
     /// <summary>A side read as pages.</summary>
     public static string Pages(int count) => Count(count, "page");
@@ -52,6 +59,13 @@ public static class CompareText
 
     /// <summary>A side past <see cref="DocumentCompare.MaxChars"/>. Pinned.</summary>
     public static string ComparedChars(int max, string path) => $"(compared the first {N(max)} characters of {path})";
+
+    /// <summary>
+    /// A Word side whose read stopped early (damage past a point, a part too large: <paramref name="note"/> is <c>read_office</c>'s own note),
+    /// so its sentences after that point read as removed or added (2026-12-06, review #23). Pinned.
+    /// </summary>
+    public static string ReadStopped(string path, string note) =>
+        $"({path} was compared only up to where its read stopped, so changes after that point may not be real) {note}";
 
     /// <summary>A workbook or a deck. Pinned.</summary>
     public static string NotComparable(string path) =>

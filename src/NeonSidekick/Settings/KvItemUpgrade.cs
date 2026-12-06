@@ -30,7 +30,10 @@ public static class KvItemUpgrade
 
     /// <summary>
     /// A key every save since the KV item writes (<see cref="AppSettingsData.TranscriptThumbnails"/>, new in the same commit, b971aee2, never
-    /// in a release before it): a file without it was saved before the item, so its right lists are upgraded whatever their order says.
+    /// in a release before it): a file without it was saved before the item, so its right lists are upgraded whatever their order says. It
+    /// marks a file saved by b971aee2 or later, not one saved after this upgrade: a profile saved by b971aee2 before 223c1eba (2026-12-05,
+    /// a few hours, in no release) has the key and was never upgraded (2026-12-06, review #37; such profiles are fixed by hand, a listing and a
+    /// question after the build, since a load-time rule can't tell them from a user who moved kv off the right).
     /// </summary>
     public const string MarkerKey = nameof(AppSettingsData.TranscriptThumbnails);
 

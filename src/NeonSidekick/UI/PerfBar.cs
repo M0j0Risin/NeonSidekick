@@ -7,8 +7,11 @@ namespace NeonSidekick.UI;
 /// <summary>One run of the performance bar's row in one style.</summary>
 public readonly record struct PerfSegment(string Text, Style Style);
 
-/// <summary>The performance bar's row as the pane writes it: styled runs, and their text for the change check.</summary>
-public sealed record PerfRow(IReadOnlyList<PerfSegment> Segments)
+/// <summary>
+/// The performance bar's row as the pane writes it: styled runs, and their text for the change check. <paramref name="Shown"/>: the meters
+/// drawn whole (2026-12-06, review #20: the Status bar left out CTX and TOKS whenever the bar was up, though a narrow row had dropped them).
+/// </summary>
+public sealed record PerfRow(IReadOnlyList<PerfSegment> Segments, IReadOnlySet<string>? Shown = null)
 {
     /// <summary>The row's text, what the pane compares with the drawn one.</summary>
     public string Text { get; } = string.Concat(Segments.Select(s => s.Text));
@@ -81,7 +84,7 @@ public static class PerfBar
                 var drawn = groups.Select(g => Drawn(style, g, width)).ToArray();
                 if (Width(drawn) <= cells)
                 {
-                    return Lay(drawn, cells);
+                    return Lay(drawn, cells) with { Shown = Ids(groups) };
                 }
             }
         }
@@ -89,7 +92,7 @@ public static class PerfBar
         var text = groups.Select(Text).ToArray();
         if (Width(text) <= cells)
         {
-            return Lay(text, cells);
+            return Lay(text, cells) with { Shown = Ids(groups) };
         }
 
         // Room for the center (later on 2026-10-13): the text look, the right group giving way from its inner end, then the left.
@@ -105,12 +108,22 @@ public static class PerfBar
         var squeezed = kept.Select(Text).ToArray();
         if (squeezed.Any(g => g.Count > 0) && Width(squeezed) <= cells)
         {
-            return Lay(squeezed, cells);
+            return Lay(squeezed, cells) with { Shown = Ids(kept) };
         }
 
-        var alone = new[] { text[1], text[0], text[2] }.FirstOrDefault(g => g.Count > 0) ?? [];
-        return new PerfRow(Cut(alone, cells));
+        // The last resort cuts one group's row at the left: a meter counts as shown only when its whole text fits, so a CTX cut mid-value
+        // still reads as not shown (review #20).
+        var group = new[] { groups[1], groups[0], groups[2] }.FirstOrDefault(g => g.Count > 0) ?? [];
+        var whole = new HashSet<string>(StringComparer.Ordinal);
+        for (int k = 1; k <= group.Count && Width(Text(group.GetRange(0, k))) <= cells; k++)
+        {
+            whole.Add(group[k - 1].Id);
+        }
+
+        return new PerfRow(Cut(Text(group), cells), whole);
     }
+
+    private static HashSet<string> Ids(IEnumerable<List<Meter>> groups) => groups.SelectMany(g => g.Select(m => m.Id)).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The least blank between two groups that draw (later on 2026-10-13): a drawn look's separator.</summary>
     public static readonly int GroupGap = TextCells.Width(PerfText.MeterSeparator);
@@ -137,7 +150,11 @@ public static class PerfBar
     /// written after it — the share, or a network direction's rate (2026-09-30). A count (2026-10-05, PROC) is written alone, in
     /// <see cref="Color"/>, with nothing drawn.
     /// </summary>
-    private readonly record struct Meter(string Label, double Value, string ValueText, Color? Count = null);
+    private readonly record struct Meter(string Label, double Value, string ValueText, Color? Count = null)
+    {
+        /// <summary>The meter's <see cref="PerfBarItems"/> id (2026-12-06, review #20): which ones a row shows.</summary>
+        public string Id { get; init; } = "";
+    }
 
     /// <summary>The colour a meter's value takes: a count's own, else the load's.</summary>
     private static Style ValueStyle(Meter meter) => new(meter.Count ?? LoadColor(meter.Value));
@@ -147,6 +164,7 @@ public static class PerfBar
         var meters = new List<Meter>(PerfBarItems.Names.Length);
         foreach (string id in order.Where(items.Contains))
         {
+            int before = meters.Count;
             switch (id)
             {
                 case PerfBarItems.Cpu: Share(PerfText.CpuLabel, s => s.Cpu); break;
@@ -172,6 +190,11 @@ public static class PerfBar
                 case PerfBarItems.Proc:
                     meters.Add(new Meter(PerfText.ProcLabel, 0, PerfText.Count(processes), processes > 0 ? Theme.Good : Theme.Dim));
                     break;
+            }
+
+            if (meters.Count > before)
+            {
+                meters[^1] = meters[^1] with { Id = id };
             }
         }
 

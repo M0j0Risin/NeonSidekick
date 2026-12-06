@@ -36,7 +36,7 @@ public static class PdfAnnotations
             byId.TryAdd(a.Id, a);
         }
 
-        bool Grouped(PdfAnnotation a) => a.ReplyTo.Length > 0 && a.ReplyType == "Group" && byId.ContainsKey(a.ReplyTo);
+        bool Grouped(PdfAnnotation a) => a.ReplyTo.Length > 0 && a.ReplyType == "Group" && byId.ContainsKey(a.ReplyTo) && a.ReplyTo != a.Id;
         bool Reply(PdfAnnotation a) => a.ReplyTo.Length > 0 && a.ReplyType != "Group" && byId.ContainsKey(a.ReplyTo) && a.ReplyTo != a.Id;
 
         var replies = annotations.Where(Reply).GroupBy(a => a.ReplyTo, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
@@ -50,13 +50,14 @@ public static class PdfAnnotations
             if (a.Id.Length > 0 && groups.TryGetValue(a.Id, out var members))
             {
                 covered = string.Join(" … ", new[] { covered }.Concat(members.Select(m => m.Covered)).Where(c => c.Length > 0));
+                seen.UnionWith(members);   // folded in: never listed again (review #22)
             }
 
             var kids = a.Id.Length > 0 && replies.TryGetValue(a.Id, out var list) ? list.Where(k => !seen.Contains(k)).ToList() : [];
             return new ReviewMark(
                 reply ? "" : PdfText.AnnotationPage(a.Page),
                 reply ? ReviewMarks.Reply : KindWord(a.Kind),
-                a.Author,
+                Cut(a.Author, BrowserPdfReader.MaxAuthorChars),
                 Cut(a.Comment, BrowserPdfReader.MaxAnnotationChars),
                 covered.Length > 0 ? Cut(covered, BrowserPdfReader.MaxCoveredChars) : null,
                 [.. kids.Select(k => Mark(k, true))]);
@@ -73,7 +74,18 @@ public static class PdfAnnotations
             marks.Add((a.Page, Mark(a, false)));
         }
 
-        return marks;
+        // Every annotation listed once (2026-12-06, review #22): one no thread reached (replies in a cycle, a reply to a folded member) is a
+        // mark of its own, in page order.
+        var unreached = annotations.Where(a => !seen.Contains(a)).OrderBy(a => a.Page).ToList();
+        foreach (var a in unreached)
+        {
+            if (!seen.Contains(a))
+            {
+                marks.Add((a.Page, Mark(a, false)));
+            }
+        }
+
+        return [.. marks.OrderBy(m => m.Page)];
     }
 
     private static string Cut(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";

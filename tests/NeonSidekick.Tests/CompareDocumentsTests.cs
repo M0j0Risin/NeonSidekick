@@ -161,6 +161,77 @@ public sealed class CompareDocumentsTests : IDisposable
         Assert.StartsWith("Error: the comparison has ", await Compare("a.txt", "b.txt", 10_000_000));
     }
 
+    [Fact]
+    public async Task AChangeLongerThanTheBudget_PagesForward_NeverOnTheSameFromChar()
+    {
+        // Review #11: a change starting where a page began and longer than the budget cut at its own start, paging nowhere.
+        var filler = string.Concat(Enumerable.Range(1, 40).Select(i => "Keep sentence " + i + " as it was. "));
+        Write("a.txt", "Alpha one. " + filler + "Omega stays.");
+        Write("b.txt", "Alpha two. " + filler + string.Concat(Enumerable.Range(1, 1_500).Select(i => "Added sentence number " + i + " with a few more words. ")) + "Omega stays.");
+
+        int from = 0;
+        int pages = 0;
+        while (true)
+        {
+            string answer = await Compare("a.txt", "b.txt", from == 0 ? null : from);
+            Assert.True(answer.Length <= WorkingDirectory.MaxReadChars);
+            var part = System.Text.RegularExpressions.Regex.Match(answer, @"from_char (\d+) reads on");
+            if (!part.Success)
+            {
+                break;
+            }
+
+            int next = int.Parse(part.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.True(next > from, $"from_char {next} after {from}");
+            from = next;
+            Assert.True(++pages < 20, "paging never ended");
+        }
+
+        Assert.True(pages >= 2, pages.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task AWordFile_AgainstItsText_OneParagraphALine_HasNoChanges()
+    {
+        // Review #25: one sentence rule when the kinds differ; a Word body's lines no longer split where the text's don't.
+        File.WriteAllBytes(Path.Combine(_root, "report.docx"), TestOffice.Docx(
+            TestOffice.P("Results", "Heading1") + TestOffice.P("The trial ran for six weeks") + TestOffice.P("Everyone finished it.")));
+        Write("report.txt", "Results\nThe trial ran for six weeks\nEveryone finished it.\n");
+
+        Assert.Equal(CompareText.Same("report.docx", "report.txt"), await Compare("report.docx", "report.txt"));
+    }
+
+    [Fact]
+    public async Task AWordSide_ReadOnlyInPart_SaysWhereItsReadStopped()
+    {
+        // Review #23: damage past a point stops the body; the answer says so instead of listing the rest as removed with no word.
+        string doc = "<w:document xmlns:w=\"" + TestOffice.Transitional.W + "\"><w:body>" + TestOffice.P("Kept paragraph.") + "<w:p><w:r><w:t>broken";
+        File.WriteAllBytes(Path.Combine(_root, "new.docx"), TestOffice.Zip([
+            ("_rels/.rels", TestOffice.Rels(TestOffice.Transitional, ("rId1", "officeDocument", "word/document.xml"))), ("word/document.xml", doc)]));
+        Write("old.txt", "Kept paragraph. A sentence that went.");
+
+        string answer = await Compare("old.txt", "new.docx");
+
+        Assert.Contains(CompareText.ReadStopped("new.docx", OfficeText.DamagedPast("word/document.xml")), answer);
+        Assert.Equal(
+            "(new.docx was compared only up to where its read stopped, so changes after that point may not be real) (x)",
+            CompareText.ReadStopped("new.docx", "(x)"));
+    }
+
+    [WindowsFact]
+    public async Task ADownloadedWordSide_HasItsHeadingsFencedToo()
+    {
+        // Review #13: the heading that places a change is the document's own text, fenced as its sentences are.
+        File.WriteAllBytes(Path.Combine(_root, "a.docx"), TestOffice.Docx(TestOffice.P("Payment terms", "Heading1") + TestOffice.P("Pay in 30 days.")));
+        File.WriteAllBytes(Path.Combine(_root, "b.docx"), TestOffice.Docx(TestOffice.P("Payment terms", "Heading1") + TestOffice.P("Pay in 45 days.")));
+        File.WriteAllText(Path.Combine(_root, "b.docx") + MarkOfTheWeb.ZoneStream, "[ZoneTransfer]\r\nZoneId=3\r\n");
+
+        string answer = await Compare("a.docx", "b.docx");
+
+        Assert.Contains("\n## 1 · \"" + UntrustedText.QuoteOpen, answer);
+        Assert.Equal("\"Payment terms\"", CompareText.Heading("Payment terms"));
+    }
+
     [WindowsFact]
     public async Task ADownloadedSide_HasItsChangesFenced()
     {

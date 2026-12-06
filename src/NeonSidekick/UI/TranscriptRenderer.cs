@@ -1149,7 +1149,7 @@ public sealed class TranscriptRenderer : INoticeSink
                 return;
             }
 
-            EndThinking();
+            EndFolding();
         }
 
         if (_skipLeadingWhitespace)
@@ -1221,7 +1221,7 @@ public sealed class TranscriptRenderer : INoticeSink
     {
         _cellMark = null;
         Feed?.End();
-        EndThinking();
+        EndFolding();
         EndRun();
         _glyphPending = false;
         _speakerMarked = false;
@@ -1421,6 +1421,161 @@ public sealed class TranscriptRenderer : INoticeSink
 
     /// <summary>The thinking is streaming in the slot (<see cref="AppendThinking"/>).</summary>
     public bool ThinkingOpen => _thinkingOpen;
+
+    /// <summary>
+    /// Whatever folds in the slot ended, the thinking or a command's output (2026-12-06, Item #9): the one call every other write makes first,
+    /// so no write lands under a live block.
+    /// </summary>
+    private void EndFolding()
+    {
+        EndThinking();
+        EndShellOutput();
+    }
+
+    // A command's output in the slot (2026-12-06, Item #9): the view's header and summary, the lines kept and their characters, whether the
+    // block is on show yet (it opens on the first line), whether the cap was passed, and whether the reply had said nothing before it.
+    private Func<string>? _outputHeader;
+    private Func<bool, string>? _outputSummary;
+    private readonly List<(string Text, bool IsError)> _outputLines = [];
+    private long _outputChars;
+    private int _outputMax;
+    private string? _outputCut;
+    private bool _outputShown;
+    private bool _glyphAfterOutput;
+
+    /// <summary>A command's output is being watched (<see cref="BeginShellOutput"/>), shown or not yet.</summary>
+    public bool ShellOutputOpen => _outputHeader is not null;
+
+    /// <summary>
+    /// A foreground command's output to stream into the slot (2026-12-06, Item #9): <paramref name="header"/> read at every draw (its time ticks),
+    /// <paramref name="summary"/> the fold's words, the lines kept up to <paramref name="maxChars"/> and then <paramref name="cut"/> once. Nothing is
+    /// drawn until the first line (<see cref="AppendShellOutput"/>). False, and nothing is watched, on the plain path or outside a reply: the
+    /// caller waits as before then.
+    /// </summary>
+    public bool BeginShellOutput(Func<string> header, Func<bool, string> summary, int maxChars, string cut)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(summary);
+        if (!_assistantOpen || !_slot)
+        {
+            return false;
+        }
+
+        EndFolding();
+        _outputHeader = header;
+        _outputSummary = summary;
+        _outputLines.Clear();
+        _outputChars = 0;
+        _outputMax = Math.Max(1, maxChars);
+        _outputCut = null;
+        _pendingCut = cut;
+        _outputShown = false;
+        return true;
+    }
+
+    private string? _pendingCut;
+
+    /// <summary>
+    /// The lines printed since the last call, kept until the cap; none is a tick, the block laid out again with its header read afresh. The
+    /// first line opens the block: the reply said so far settled, the bare glyph out of the slot, a tool run ended (as thinking opens).
+    /// </summary>
+    public void AppendShellOutput(IReadOnlyList<(string Text, bool IsError)> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (_outputHeader is null)
+        {
+            return;
+        }
+
+        foreach (var line in lines)
+        {
+            if (_outputCut is not null)
+            {
+                break;
+            }
+
+            if (_outputChars + line.Text.Length > _outputMax)
+            {
+                _outputCut = _pendingCut;
+                break;
+            }
+
+            _outputLines.Add(line);
+            _outputChars += line.Text.Length + 1;
+        }
+
+        if (!_outputShown)
+        {
+            if (_outputLines.Count == 0)
+            {
+                return;   // a run that prints nothing shows no block
+            }
+
+            EndRun();
+            if (_state == LineState.MidText)
+            {
+                SettleReply();
+            }
+
+            using (_pane!.Batch())
+            {
+                _glyphAfterOutput = _state == LineState.GlyphOnly;
+                if (_glyphAfterOutput)
+                {
+                    DropSlot();
+                }
+                else if (_state == LineState.MidText)
+                {
+                    CommitSlot();
+                }
+            }
+
+            _heldWhitespace.Clear();
+            _outputShown = true;
+            _state = LineState.AtLineStart;
+        }
+
+        _pane!.SetLive(new ShellOutputBlock(_outputHeader(), [.. _outputLines], _outputCut, _outputSummary!, ended: false));
+    }
+
+    /// <summary>
+    /// The watched output ended: a shown block into the transcript, folded to its summary, the bare glyph back in the slot when the reply had said
+    /// nothing before it; nothing when no line came. Every other write calls it first (<see cref="EndFolding"/>).
+    /// </summary>
+    public void EndShellOutput()
+    {
+        if (_outputHeader is not { } header)
+        {
+            return;
+        }
+
+        _outputHeader = null;
+        if (!_outputShown)
+        {
+            return;
+        }
+
+        _outputShown = false;
+        using (_pane!.Batch())
+        {
+            _pane.SetLive(new ShellOutputBlock(header(), [.. _outputLines], _outputCut, _outputSummary!, ended: true));
+            _pane.CommitLive();
+            if (_glyphAfterOutput)
+            {
+                ClearReply();
+                _glyph = true;
+                SetReplyLive(new ReplyBlock("", glyph: true, codeKeep: _codeKeep, glyphText: _openGlyph, resolvePath: ReplyResolver, cellMark: _cellMark));
+                _state = LineState.GlyphOnly;
+            }
+            else
+            {
+                _state = LineState.AtLineStart;
+            }
+        }
+
+        _outputLines.Clear();
+        _skipLeadingWhitespace = true;
+    }
 
     /// <summary>
     /// The thinking block into the transcript, folded to its summary with the last elapsed time; the
@@ -1751,7 +1906,7 @@ public sealed class TranscriptRenderer : INoticeSink
     /// </summary>
     private void ToolWrite(IRenderable member, Action alone, bool sameUnit = false)
     {
-        EndThinking();
+        EndFolding();
         bool open = _run && _pane!.ToolGroupOpen;
         int keep = open ? 0 : ToolCollapseCount();
         if (!open && (_pane is not { Enabled: true } || keep <= 0))
@@ -1812,7 +1967,7 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary><see cref="WriteLine"/> for a block that renders its own rows and line breaks (<see cref="ToolDiff"/>).</summary>
     private void WriteBlock(IRenderable full, IRenderable inline)
     {
-        EndThinking();
+        EndFolding();
         _heldWhitespace.Clear();
         if (_state == LineState.GlyphOnly)
         {
@@ -1885,7 +2040,7 @@ public sealed class TranscriptRenderer : INoticeSink
     private void WriteLine(string fullMarkup, string inlineMarkup, ToolLink? link = null, string? tail = null)
     {
         string glued = fullMarkup + TimeMarkup(tail);
-        EndThinking();
+        EndFolding();
         _heldWhitespace.Clear();
         if (_pane is not { Enabled: true })
         {
@@ -1937,7 +2092,7 @@ public sealed class TranscriptRenderer : INoticeSink
 
     private void BreakIfMidText()
     {
-        EndThinking();
+        EndFolding();
         _heldWhitespace.Clear();
         if (_state == LineState.AtLineStart)
         {

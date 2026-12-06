@@ -75,8 +75,9 @@ public static class SettingsImportFixups
 
     /// <summary>
     /// Machine facts a plain reset keeps that the import carries as they are: servers reached the same way from either computer (the LLM, TTS,
-    /// SearXNG, ComfyUI, Home Assistant), the search method, the avatars (a profile's face, not this PC's), and the monitors' input names and
-    /// hidden inputs (they name the monitor's inputs; which one is this PC's goes, <see cref="AppSettingsData.MonitorPcInputs"/>).
+    /// SearXNG, ComfyUI, Home Assistant), the search method, the avatars (a profile's face, not this PC's), the monitors' input names and
+    /// hidden inputs (they name the monitor's inputs; which one is this PC's goes, <see cref="AppSettingsData.MonitorPcInputs"/>), and the
+    /// session retention (2026-12-06, review #2: the same on either computer).
     /// </summary>
     internal static readonly string[] CarriedOnPurpose =
     {
@@ -91,6 +92,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.UserAvatar),
         nameof(AppSettingsData.MonitorInputNames),
         nameof(AppSettingsData.MonitorInputsHidden),
+        nameof(AppSettingsData.SessionRetentionDays),
     };
 
     /// <summary>Applies the resets to <paramref name="root"/> in place: the keys reset, in a stable order, and whether anything changed.</summary>

@@ -563,24 +563,26 @@ public class EmbeddedModelsTests : IDisposable
             return host;
         });
 
-        Assert.Equal((null, false), service.StopExtra("tiny-model"));   // never started
-        await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
+        Assert.Equal((null, false), service.StopExtra("tiny-model", new Uri("http://127.0.0.1:1/v1")));   // never started
+        var first = await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
         await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.BotChat, null, CancellationToken.None);
-        var (stopped, busy) = service.StopExtra("TINY-MODEL");
+        Assert.Equal((null, false), service.StopExtra("tiny-model", new Uri("http://127.0.0.1:1/v1")));   // another address: not this server (review #4)
+        Assert.Equal(2, service.ExtrasOf(ExtraOwner.Advisor).Count + service.ExtrasOf(ExtraOwner.BotChat).Count);   // its owners kept
+        var (stopped, busy) = service.StopExtra("TINY-MODEL", first.BaseUrl);
         Assert.Equal("tiny-model", stopped!.ModelId);
         Assert.False(busy);
         Assert.Empty(service.Extras);
         Assert.Equal(1, hosts[0].Stops);
-        Assert.Equal((null, false), service.StopExtra("tiny-model"));   // already stopped
+        Assert.Equal((null, false), service.StopExtra("tiny-model", first.BaseUrl));   // already stopped
 
         // A start held open on its host: the stop answers busy at once, and works once the start is done.
         hosts[0].StartGate = _ => gate.Task;
         var starting = service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
-        Assert.Equal((null, true), service.StopExtra("tiny-model"));
+        Assert.Equal((null, true), service.StopExtra("tiny-model", first.BaseUrl));
         gate.SetResult();
-        await starting;
+        var again = await starting;
         Assert.Empty(service.ExtrasOf(ExtraOwner.BotChat));   // the start before held it for the advisor alone
-        Assert.NotNull(service.StopExtra("tiny-model").Stopped);
+        Assert.NotNull(service.StopExtra("tiny-model", again.BaseUrl).Stopped);
     }
 
     [Fact]

@@ -97,6 +97,7 @@ public sealed class DockerServerTests : IDisposable
         Assert.Equal(new Uri("http://127.0.0.1:8000/v1"), result.LiveUrl);
         Assert.Equal(8000, result.Port);
         Assert.Equal(["model-x"], result.Models.ModelIds);
+        Assert.Equal("vllm", result.Engine);   // the match word that made it a server, for /usage's model line (2026-12-06)
         Assert.Equal(["sglang_a", "paused_c"], result.Stopped);
         Assert.Equal(
             [

@@ -61,12 +61,23 @@ public static class ReviewMarks
         return "- " + string.Join(" · ", head) + (body.Length > 0 ? ": " + body : "");
     }
 
+    /// <summary>
+    /// One mark and its replies, depth first, without recursion (2026-12-06, review #22: a reply chain thousands deep overflowed the stack;
+    /// Word's threads are capped where they are built, but this format is shared, so it never recurses).
+    /// </summary>
     private static void Append(StringBuilder sb, ReviewMark mark, int depth, Func<string, string> fence)
     {
-        sb.Append(' ', depth * 2).Append(Line(mark, fence)).Append('\n');
-        foreach (var reply in mark.Replies ?? [])
+        var stack = new Stack<(ReviewMark Mark, int Depth)>();
+        stack.Push((mark, depth));
+        while (stack.Count > 0)
         {
-            Append(sb, reply, depth + 1, fence);
+            var (next, level) = stack.Pop();
+            sb.Append(' ', level * 2).Append(Line(next, fence)).Append('\n');
+            var replies = next.Replies ?? [];
+            for (int i = replies.Count - 1; i >= 0; i--)
+            {
+                stack.Push((replies[i], level + 1));
+            }
         }
     }
 }

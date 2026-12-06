@@ -201,7 +201,8 @@ public sealed record InfoToggle(string Title, char Key, string Word, Func<IRende
 
 /// <summary>
 /// A button of the whole pane (2026-10-14, the user's ask: <c>/webui</c>'s <c>enabled │ lan</c>, two switches ahead of its address tabs):
-/// <paramref name="Title"/> on the strip right after the label, before the tabs, a dim <c>│</c> after each; <paramref name="Key"/> presses it
+/// <paramref name="Title"/> on the strip after the tabs and a tab's toggle, before a tab's own buttons, a dim <c>│</c> before each (2026-12-06,
+/// the user's ask: the tabs first; right after the label, ahead of the tabs, until then); <paramref name="Key"/> presses it
 /// (while no find is typed), <paramref name="Word"/> is what the hint calls it. Pressed, by its key or a click, the pane closes and
 /// <see cref="InfoPane.Pressed"/> names it, for the host to act and open the pane again on what changed.
 /// </summary>
@@ -251,8 +252,8 @@ public sealed record InfoAction(string Title, char Key, string Word)
 /// is typed, the menus' rule for a button's key — swaps the tab's content for the toggle's and back, the view from the top as a tab
 /// switch starts it; the tab keeps it on for the visit, and the hint names the key (<see cref="ToggleHint"/>).</para>
 ///
-/// <para>The pane's buttons (2026-10-14, the user's ask, <see cref="InfoAction"/>): right after the label, ahead of the tabs, a dim <c>│</c>
-/// after each — <c>📱 Web UI │ enabled │ lan │ 192.168.1.217 · 100.78.20.125</c>. Its key or a click closes the pane, and
+/// <para>The pane's buttons (2026-10-14, the user's ask, <see cref="InfoAction"/>): after the tabs since 2026-12-06 (the user's ask: one rule for
+/// every pane, the tabs first), a dim <c>│</c> before each — <c>📱 Web UI │ 192.168.1.217 · 100.78.20.125 │ enabled │ lan │ reset │ copy</c>. Its key or a click closes the pane, and
 /// <see cref="Pressed"/> names it for the host to act on (<see cref="ButtonsHint"/>).</para>
 /// </summary>
 public sealed class InfoPane
@@ -629,17 +630,18 @@ public sealed class InfoPane
     }
 
     /// <summary>
-    /// The strip with the pane's buttons ahead of the titles (2026-10-14, <see cref="InfoAction"/>): each laid out as one more title before
-    /// the tabs' (so a click's <see cref="TabAt(string, IReadOnlyList{string}, int, int, int, IReadOnlyList{string?}?)"/> over the buttons, the
-    /// titles and the toggle answers a button's index first), a dim <see cref="ToggleSeparator"/> after each, lit while <see cref="InfoAction.Lit"/>;
-    /// then the titles and a tab's toggle as ever. Pinned.
+    /// The strip with the pane's buttons after the titles (2026-10-14, <see cref="InfoAction"/>; ahead of them until 2026-12-06, when the user
+    /// asked for the tabs first: the pane-wide actions keep their place whichever tab is on show, and a tab's own buttons stay last): the titles
+    /// and a tab's toggle as ever, then each action laid out as one more title (so a click's
+    /// <see cref="TabAt(string, IReadOnlyList{string}, int, int, int, IReadOnlyList{string?}?)"/> over the titles, the toggle and the actions answers
+    /// in that order), a dim <see cref="ToggleSeparator"/> before each, lit while <see cref="InfoAction.Lit"/>. Pinned.
     /// </summary>
     public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<InfoAction> actions, IReadOnlyList<string> titles, int active, int width, (string Title, bool On)? toggle = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(titles);
-        string[] all = [.. actions.Select(a => a.Title), .. titles, .. toggle is { } t ? [t.Title] : Array.Empty<string>()];
-        return TabStripRows(label, all, Set(active < 0 ? -1 : active + actions.Count), Theme.TabActive, width, null, toggle: toggle?.On, actions: actions);
+        string[] all = [.. titles, .. toggle is { } t ? [t.Title] : Array.Empty<string>(), .. actions.Select(a => a.Title)];
+        return TabStripRows(label, all, Set(active), Theme.TabActive, width, null, toggle: toggle?.On, actions: actions);
     }
 
     /// <summary><see cref="TabStripRows(string, IReadOnlyList{string}, int, int)"/> with any number of titles lit (later on 2026-09-29).</summary>
@@ -665,14 +667,15 @@ public sealed class InfoPane
     private static int TitleCells(IReadOnlyList<string> titles, IReadOnlyList<string?>? badges, int i) =>
         TextCells.Width(titles[i]) + 2 + (BadgeOf(badges, i) is { } badge ? TextCells.Width(badge) : 0);
 
-    // toggle: null for a strip of titles alone; else the last title is a toggle's (2026-10-12), on or off. actions: the pane's buttons, the
-    // first titles (2026-10-14), a bar after each. off: the plain titles whose switch is off (2026-10-16), dim and italic.
+    // toggle: null for a strip of titles alone; else the title after the tabs' is a toggle's (2026-10-12), on or off. actions: the pane's
+    // buttons, after the tabs and the toggle (2026-12-06; the first titles from 2026-10-14), a bar before each. off: the plain titles whose
+    // switch is off (2026-10-16), dim and italic.
     // buttons (2026-11-28, InfoTab.Button; a count since 2026-12-02, InfoTab.Buttons): the last titles are a tab's buttons, after a toggle's
     // when both, each drawn idle after a dim bar.
     // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit.
     private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null)
     {
-        int lead = actions?.Count ?? 0;
+        int actionCount = actions?.Count ?? 0;
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(titles);
         ArgumentNullException.ThrowIfNull(active);
@@ -702,18 +705,21 @@ public sealed class InfoPane
             }
         }
 
+        // From the end (2026-12-06): a tab's buttons last, the pane's actions before them, the toggle before those, the tabs first.
+        int actionStart = titles.Count - buttons - actionCount;
         for (int i = 0; i < titles.Count; i++)
         {
             var line = lines[places[i].Row];
             bool isButton = i >= titles.Count - buttons;
-            bool isToggle = toggle is not null && i == titles.Count - 1 - buttons;
+            bool isAction = i >= actionStart && i < titles.Count - buttons;
+            bool isToggle = toggle is not null && i == actionStart - 1;
             if (i > 0 && places[i - 1].Row == places[i].Row)
             {
-                line.Append($"[{separator}]{(isToggle || isButton || i <= lead ? ToggleSeparator : TitleSeparator)}[/]");
+                line.Append($"[{separator}]{(isToggle || isButton || isAction ? ToggleSeparator : TitleSeparator)}[/]");
             }
 
             // The spaces either side are unstyled (2026-10-07): the underline sits under the title alone; the click still takes them.
-            var style = i < lead ? (actions![i].Lit ? Theme.TabLit : Theme.TabIdle)
+            var style = isAction ? (actions![i - actionStart].Lit ? Theme.TabLit : Theme.TabIdle)
                 : isButton ? (litButtons is { } litOnes && i - (titles.Count - buttons) is int b && b < litOnes.Count && litOnes[b] ? Theme.TabLit : Theme.TabIdle)
                 : isToggle ? (toggle == true ? Theme.TabLit : Theme.TabIdle)
                 : off is not null && off.Contains(i) ? (active.Contains(i) ? Theme.TabActiveOff : Theme.TabOff)
@@ -903,7 +909,7 @@ public sealed class InfoPane
     /// <summary>The tab shown when the pane last closed (later on 2026-10-15): a host that opens it again after a button keeps the user's tab.</summary>
     public int LastTab { get; private set; }
 
-    // The pane's buttons this visit (2026-10-14): ahead of the tabs on the strip.
+    // The pane's buttons this visit (2026-10-14): after the tabs and a toggle on the strip, before a tab's buttons (2026-12-06).
     private IReadOnlyList<InfoAction> _actions = [];
 
     // The find off for this visit (2026-11-04, self-update, the user's call on the update panes): typed characters, Shift+letter, Ctrl+V and a right-click's paste do nothing, so nothing invites typing beside an Install button.
@@ -1149,26 +1155,27 @@ public sealed class InfoPane
                         else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int at) && at < _firstStripRows
                             && TabAt(label, StripTitles(shown, toggle, buttons), _width, click.X, at) is int hit)
                         {
-                            // The pane's buttons come first (2026-10-14); the toggle's title is the one past the tabs' (2026-10-12), the tab's buttons'
-                            // the ones after (2026-11-28; more than one since 2026-12-02). A title is a root's: its leaf, or the sub-tab a group shows (2026-11-28).
-                            if (hit < _actions.Count)
+                            // The tabs come first (2026-12-06, the user's ask; the pane's buttons led from 2026-10-14 until then); the toggle's title is
+                            // the one past the tabs' (2026-10-12), then the pane's buttons, then the tab's (2026-11-28; more than one since 2026-12-02). A
+                            // title is a root's: its leaf, or the sub-tab a group shows (2026-11-28).
+                            int past = hit - shown.Length;
+                            int afterToggle = past - (toggle is null ? 0 : 1);
+                            if (past < 0)
                             {
-                                Pressed = _actions[hit];
-                                return;
+                                next = LeafOf(hit, _kept[hit]);
                             }
-
-                            int past = hit - _actions.Count - shown.Length;
-                            if (past == 0 && toggle is not null)
+                            else if (past == 0 && toggle is not null)
                             {
                                 flip = true;
                             }
-                            else if (past - (toggle is null ? 0 : 1) is int pressedAt and >= 0 && pressedAt < buttons.Count)
+                            else if (afterToggle < _actions.Count)
+                            {
+                                Pressed = _actions[afterToggle];
+                                return;
+                            }
+                            else if (afterToggle - _actions.Count is int pressedAt && pressedAt < buttons.Count)
                             {
                                 press = buttons[pressedAt];
-                            }
-                            else
-                            {
-                                next = LeafOf(hit - _actions.Count, _kept[hit - _actions.Count]);
                             }
                         }
                         else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int subAt) && subAt >= _firstStripRows && subAt < _stripRows
@@ -1595,8 +1602,9 @@ public sealed class InfoPane
     }
 
     /// <summary>The first strip's titles (2026-11-28): the pane's buttons, the roots' titles, a toggle's and the tab's buttons'.</summary>
+    /// <summary>The strip's titles in order (2026-12-06, the user's ask): the tabs, a tab's toggle, the pane's actions, the tab's buttons.</summary>
     private string[] StripTitles(string[] shown, InfoToggle? toggle, IReadOnlyList<InfoButton> buttons) =>
-        [.. _actions.Select(a => a.Title), .. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title], .. buttons.Select(b => b.Title)];
+        [.. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title], .. _actions.Select(a => a.Title), .. buttons.Select(b => b.Title)];
 
     /// <summary>
     /// The cursor's row as drawn (2026-11-27): <see cref="StopPointer"/> in the margin, over the row's indent, and the row on the cursor's
@@ -1762,7 +1770,7 @@ public sealed class InfoPane
         bool toggled = toggle is not null && _toggled.Contains(active);
         var buttons = leaf.ShownButtons();
         string[] all = StripTitles(titles, toggle, buttons);
-        var strip = TabStripRows(label, all, Set(titles.Length == 0 ? -1 : root + _actions.Count), Theme.TabActive, width, null,
+        var strip = TabStripRows(label, all, Set(titles.Length == 0 ? -1 : root), Theme.TabActive, width, null,
             toggle: toggle is null ? null : toggled, actions: _actions, buttons: buttons.Count, litButtons: [.. buttons.Select(b => b.Lit?.Invoke() == true)]);
         _width = width;
 

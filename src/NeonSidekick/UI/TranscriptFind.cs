@@ -8,7 +8,7 @@ namespace NeonSidekick.UI;
 /// in the selection's colours (<see cref="ScreenPane.ShowFind"/>). Typing narrows it, newest first: the view goes to the match
 /// nearest the bottom, Enter or F3 to the next one up (older), Shift with either back down (newer), both wrapping; PgUp/PgDn and
 /// the wheel scroll as on the line. A fold hides what it holds, so the first Enter after the text changes (and <c>/find</c>'s
-/// words at once) opens every folded tool run, code block, diff and thinking block that holds the text
+/// words at once) opens every folded tool run, code block, diff, thinking block and command output (2026-12-06) that holds the text
 /// (<see cref="ScreenPane.UnfoldMatching"/>); the find folds them again as it ends. ESC (or Ctrl+C) ends it, the transcript back
 /// at the bottom and the input row back. The rows are what the screen shows, so a word the window wraps across two rows is not
 /// found, as in the info pane's find (<see cref="TextFind"/>).

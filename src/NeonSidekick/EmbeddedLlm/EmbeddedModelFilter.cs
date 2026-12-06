@@ -17,8 +17,8 @@ namespace NeonSidekick.EmbeddedLlm;
 /// name. Not saved either. Later that day (the user's ask) it named the order a press gives — <c>sort size</c> in name
 /// order, <c>sort name</c> sorted by size; since 2026-10-02 (the user's ask) it names the order shown — <c>sort (name)</c> in
 /// the catalog's order, <c>sort (size)</c> sorted by size — and is still never lit: the title carries the state.
-/// <c>drafter</c> (later on 2026-09-30, the user's ask) sits between uncensored and sort size on every list, a switch of its
-/// own like uncensored: lit, it keeps the models that can draft ahead (<see cref="EmbeddedModel.HasMtp"/>: a drafter file, MTP
+/// <c>drafter</c> (later on 2026-09-30, the user's ask) sits after sort on every list (2026-12-06, the user's ask: sort before drafter;
+/// it sat between the size and sort until then), a switch of its own like uncensored: lit, it keeps the models that can draft ahead (<see cref="EmbeddedModel.HasMtp"/>: a drafter file, MTP
 /// or DFlash, or a head built into the weights — README's Drafter column, <c>drafter</c> or <c>built in</c>).
 /// <para>Uncensored flipped later still on 2026-09-30 (the user's ask): the uncensored builds are left out by default, so a
 /// visit starts with the normal ones alone; lit, the list is the uncensored builds alone, dark the normal ones alone — two
@@ -123,8 +123,8 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// <summary>The uncensored button's key: X (U until later on 2026-09-30).</summary>
     public const char UncensoredKey = 'x';
 
-    /// <summary>The uncensored button's index: after sort size, last (later on 2026-09-30).</summary>
-    public static int UncensoredIndex(bool withInstalled = false) => SortSizeIndex(withInstalled) + 1;
+    /// <summary>The uncensored button's index: after drafter, last (later on 2026-09-30; after drafter since 2026-12-06).</summary>
+    public static int UncensoredIndex(bool withInstalled = false) => DrafterIndex(withInstalled) + 1;
 
     /// <summary>
     /// The sort button's title while sorted by size: the order shown (2026-10-02, the user's ask; <c>sort size</c>, then the
@@ -150,20 +150,23 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// <summary>The catalog's show button's index: after the size.</summary>
     public const int ShowIndex = 1;
 
-    /// <summary>The drafter button's index: after the size, and after the show button <paramref name="withInstalled"/>.</summary>
-    public static int DrafterIndex(bool withInstalled = false) => withInstalled ? ShowIndex + 1 : SizeIndex + 1;
+    /// <summary>
+    /// The sort size button's index: after the size, and after the show button <paramref name="withInstalled"/> (2026-12-06, the user's ask:
+    /// sort before drafter).
+    /// </summary>
+    public static int SortSizeIndex(bool withInstalled = false) => withInstalled ? ShowIndex + 1 : SizeIndex + 1;
 
-    /// <summary>The sort size button's index: after drafter.</summary>
-    public static int SortSizeIndex(bool withInstalled = false) => DrafterIndex(withInstalled) + 1;
+    /// <summary>The drafter button's index: after sort (2026-12-06).</summary>
+    public static int DrafterIndex(bool withInstalled = false) => SortSizeIndex(withInstalled) + 1;
 
     /// <summary>
     /// The filters' part of <c>/server</c>'s hint row. Pinned. Shortened later on 2026-09-30 (the user's ask): <c>1 / 2 = GB</c> for the
     /// size buttons, <c>s = sort</c>, <c>x = unc</c>; since later on 2026-10-13 the one size button is <c>s = size</c> and sort <c>o = sort</c>.
     /// </summary>
-    public const string Keys = "s = size · d = drafter · o = sort · x = unc";
+    public const string Keys = "s = size · o = sort · d = drafter · x = unc";
 
     /// <summary>The filters' part of the catalog's hint row, with the show button (later on 2026-09-29 as <c>i / u = inst / uninst</c>; <c>i = show</c> since later on 2026-10-13). Pinned.</summary>
-    public const string CatalogKeys = "s = size · i = show · d = drafter · o = sort · x = unc";
+    public const string CatalogKeys = "s = size · i = show · o = sort · d = drafter · x = unc";
 
     /// <summary>A size button's title: <c>8GB</c>. Pinned.</summary>
     public static string SizeButton(int gb) => gb.ToString(System.Globalization.CultureInfo.InvariantCulture) + "GB";
@@ -173,8 +176,8 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
 
     /// <summary>
     /// The buttons, the lit ones <see cref="MenuButton.On"/>: the size on S, then — <paramref name="withInstalled"/>, the catalog's — the
-    /// show button on I, each lit while it thins the list (later on 2026-10-13), then drafter on D, sort on O, and uncensored on X last
-    /// (later on 2026-09-30). <see cref="Press"/> reads the same layout.
+    /// show button on I, each lit while it thins the list (later on 2026-10-13), then sort on O, drafter on D (sort first since 2026-12-06,
+    /// the user's ask), and uncensored on X last (later on 2026-09-30). <see cref="Press"/> reads the same layout.
     /// </summary>
     public IReadOnlyList<MenuButton> Buttons(bool withInstalled = false)
     {
@@ -188,15 +191,15 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
             buttons.Add(new MenuButton(ShowButton(Installed), ShowKey, Installed is not null));
         }
 
-        buttons.Add(new MenuButton(DrafterButton, DrafterKey, Drafter));
         buttons.Add(new MenuButton(SortSize ? SortSizeButton : SortNameButton, SortSizeKey));   // the order shown, never lit
+        buttons.Add(new MenuButton(DrafterButton, DrafterKey, Drafter));
         buttons.Add(new MenuButton(UncensoredButton, UncensoredKey, Uncensored));
         return buttons;
     }
 
     /// <summary>
     /// The filter after the button at <paramref name="index"/> of <see cref="Buttons"/> is pressed: the size steps to the next
-    /// (<see cref="NextSize"/>), the show button likewise (<see cref="NextInstalled"/>); drafter, sort size and uncensored flip. Each
+    /// (<see cref="NextSize"/>), the show button likewise (<see cref="NextInstalled"/>); sort size, drafter and uncensored flip. Each
     /// leaves the others be; any other index changes nothing. <paramref name="canFit"/> (2026-11-16, #43) has no default, so each
     /// picker says whether its size button may stop at fits.
     /// </summary>

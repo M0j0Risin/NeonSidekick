@@ -64,12 +64,17 @@ internal sealed partial class ChatScreen
             return new HfFit(effective, null, LlamaBackend.Cpu, service: false, new HfLocal([], _ => false, OtherModel: other, OtherServer: endpoint?.BaseUrl.Host));
         }
 
-        var running = embedded.Running is { } info ? embedded.Catalog.FirstOrDefault(m => m.Id == info.ModelId) : null;
+        // The embedded model counts as running only while the session is on it (2026-12-06, review #63: one kept loaded under a self-hosted
+        // session showed as running, with that server's window), and its window is the session's (an embedded endpoint publishes none).
+        bool onEmbedded = endpoint is { } current && EmbeddedEndpoint.IsEmbedded(current.BaseUrl);
+        var running = onEmbedded && embedded.Running is { } info
+            ? embedded.Catalog.FirstOrDefault(m => string.Equals(m.Id, info.ModelId, StringComparison.OrdinalIgnoreCase))
+            : null;
         var local = new HfLocal(
             embedded.Catalog,
             m => embedded.State(m).IsInstalled,
             running,
-            running is null ? null : endpoint?.PublishedContextLength?.Tokens,
+            running is null ? null : session.ContextLength?.Tokens,
             running is null ? other : null,
             endpoint?.BaseUrl.Host);
         return new HfFit(effective, embedded.GpuBytes(), embedded.Backend(effective).Backend, service: true, local);
@@ -118,17 +123,17 @@ internal sealed partial class ChatScreen
         // No pane: the top hits as notices, hf_search's lines.
         var query = HfSearch.Parse(search);
         var fit = HfFitNow();
-        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, query.Fits ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
+        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, query.WantsCeiling ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
         if (!outcome.Ok)
         {
             sink.Error(_hfHub.Sentence(outcome));
             return;
         }
 
-        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.Fits : null)).Take(HfPrintedRows).ToList();
+        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
-            sink.Notice(HfText.NothingMatches(search, 0));
+            sink.Notice(HfText.NothingMatches(search));
             return;
         }
 

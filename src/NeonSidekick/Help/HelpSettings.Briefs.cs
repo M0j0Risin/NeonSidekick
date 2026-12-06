@@ -38,6 +38,7 @@ public static partial class HelpSettings
         SettingsField.UserLineStyle => "The look of your sent lines in the transcript and the Web UI: quiet (only the › in your color), slab (the line on a faint fill) or bold (all of it bold).",
         SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [Pasted text #n] placeholder (0–200; 0 = the placeholder alone).",
         SettingsField.TranscriptMarkdown => "Renders replies as Markdown, with syntax-highlighted code blocks. Off shows replies as plain text.",
+        SettingsField.TranscriptCommandOutput => "Streams a running command's last lines, folded when it ends; /process shows them too.",
         SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Transcript markdown.",
         SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view and the 📹 camera chip show theirs either way.",
         SettingsField.ReplyFooter => "Adds a dim line under each reply with its time, tokens, speed, tool calls and model.",
@@ -144,7 +145,7 @@ public static partial class HelpSettings
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
         SettingsField.LlmReasoningEstimate => "Fills in /usage's Reasoning count when the server doesn't count thinking: chars estimates from its length, tokenize asks llama.cpp for the exact count, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
-        SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; your API key is never sent.",
+        SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; only the Hugging Face API key goes with it.",
 
         // /settings › Local › Docker
         SettingsField.DockerServers => "Offers the chosen Docker containers as LLM servers in /server. Turning it off stops this run's containers at the reconnect.",

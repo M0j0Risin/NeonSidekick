@@ -455,6 +455,7 @@ public class ProfilesTests : IDisposable
             MonitorProfileSetup = "desk",
             TtsOutput = !new AppSettingsData().TtsOutput,
             WorkingDirectory = @"C:\elsewhere",
+            SessionRetentionDays = 0,   // keep forever (2026-12-06, review #2: the default 30 purged them after a reset)
         };
         Profiles.Create(_dir, "work", mine);
         string file = Profiles.ProfileFile(_dir, "work");
@@ -484,7 +485,8 @@ public class ProfilesTests : IDisposable
         Assert.Equal(["ausaa34-uid4355/0f", "ausaa34-uid4355/11"], kept.MonitorInputsSeen);   // what the monitors last reported (2026-10-27)
         Assert.Equal("desk", Assert.Single(kept.MonitorSetups!).Name);   // this PC's saved monitor setups (2026-11-30); the profile's pick among them is a plain setting
         Assert.Null(kept.MonitorProfileSetup);
-        Assert.Equal(27, Profiles.ResetKeptSettings.Length);   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
+        Assert.Equal(0, kept.SessionRetentionDays);   // review #2
+        Assert.Equal(28, Profiles.ResetKeptSettings.Length);   // the session retention 2026-12-06;   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
         Assert.Contains(nameof(AppSettingsData.ShellIsolationReadFolders), Profiles.ResetKeptSettings);   // this PC's paths, kept on a plain reset (2026-11-30); isolation itself goes back to off
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchEngines), Profiles.ResetKeptSettings);   // nothing hard to re-enter: a reset turns all five back on (2026-11-06, the user's call)
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchSafeSearch), Profiles.ResetKeptSettings);   // and returns it to off

@@ -659,6 +659,29 @@ public static partial class UsageText
         _ => null,
     };
 
+    /// <summary>
+    /// The model line's server word for the live <paramref name="url"/> (2026-12-06, review #35, the user's pick, option C): <see cref="ServerWord"/>'s,
+    /// but a server by URL reads <see cref="ServerSelfHosted"/> only when it is this machine, the LAN (<see cref="Web.LanPolicy.SpelledLan"/>) or a
+    /// tailnet (<c>.ts.net</c>), and its host name otherwise (<c>openrouter.ai</c>); a Docker server adds its <paramref name="engine"/>
+    /// (<c>Docker · sglang</c>, the user's ask) when one is known. Null for no server. Pure.
+    /// </summary>
+    public static string? ServerWordFor(Uri? url, string? engine)
+    {
+        string kind = Advisors.AdvisorServer.Kind(url?.ToString());
+        if (kind == Advisors.AdvisorServer.Http && url is not null && !IsLocalHost(url.Host))
+        {
+            return Llm.Tools.UntrustedText.OneLine(url.Host.ToLowerInvariant());
+        }
+
+        string? word = ServerWord(kind);
+        return kind == Advisors.AdvisorServer.Docker && word is not null && engine is { Length: > 0 }
+            ? word + Sep + Llm.Tools.UntrustedText.OneLine(engine)
+            : word;
+    }
+
+    private static bool IsLocalHost(string host) =>
+        Web.LanPolicy.SpelledLan(host) || host.TrimEnd('.').EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The model line's dim tail (2026-12-05): <c> · embedded · 8-bit</c>, each part only when known; empty with neither.</summary>
     public static string ModelLineTail(ContextFacts facts)
     {

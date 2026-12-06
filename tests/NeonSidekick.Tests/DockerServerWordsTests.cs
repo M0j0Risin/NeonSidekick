@@ -44,6 +44,21 @@ public class DockerServerWordsTests
     }
 
     [Fact]
+    public void Engine_IsTheMatchWord_AsTheListSpellsIt_TheImageFirst()
+    {
+        // 2026-12-06, the user's ask: /usage reads "qwen3-32b · Docker · sglang".
+        var words = DockerServerWords.Defaults;
+        Assert.Equal("sglang", DockerServerWords.Engine(Container("lmsysorg/sglang:latest"), words));
+        Assert.Equal("llama.cpp", DockerServerWords.Engine(Container("ghcr.io/ggml-org/llama.cpp:server"), words));
+        Assert.Equal("nvcr.io/nim", DockerServerWords.Engine(Container("nvcr.io/nim/meta/llama3:latest", "vllm serve x"), words));
+        Assert.Equal("sglang", DockerServerWords.Engine(Container("python:3.12", "python3 -m sglang.launch_server"), words));
+        Assert.Null(DockerServerWords.Engine(Container("acme/runner", labels: new Dictionary<string, string> { [DockerServerWords.LlmLabel] = "true" }), words));
+        Assert.Equal("SGLang", DockerServerWords.Engine(Container("lmsysorg/sglang"), ["SGLang"]));   // the user's case kept
+        Assert.Contains("llama.cpp", words);
+        Assert.Contains("nvcr.io/nim", words);
+    }
+
+    [Fact]
     public void AnEngine_MatchesByItsCommand_WhenTheImageSaysNothing()
     {
         Assert.True(DockerServerWords.Matches(Container("python:3.12", "python3 -m sglang.launch_server --model-path Qwen/Qwen3-8B"), DockerServerWords.Defaults));

@@ -425,7 +425,9 @@ public sealed class FolderPane
         Show();
     }
 
-    // The mention (2026-12-05): the row's full path, a folder's ending in a separator; null on an empty tree.
+    // The mention (2026-12-05): the row's full path, a folder's ending in a separator; null on an empty tree. On the root row (2026-12-06, review
+    // #50: the screen turned its path into no mention and the pane closed with nothing inserted) null too, with a note drawn at once: Alt+M's
+    // null path and the button's are bare continues that draw nothing.
     private string? Mentioned()
     {
         var tree = _tree!;
@@ -435,6 +437,13 @@ public sealed class FolderPane
         }
 
         var node = tree.Visible[_cursor];
+        if (node.Depth == 0)
+        {
+            _status = FolderText.RootNoMention;
+            Show();
+            return null;
+        }
+
         return node.IsFile || Path.EndsInDirectorySeparator(node.Path) ? node.Path : node.Path + Path.DirectorySeparatorChar;
     }
 

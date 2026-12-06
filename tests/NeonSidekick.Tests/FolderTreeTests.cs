@@ -441,8 +441,29 @@ public class FolderTreeTests
 
         Assert.True(stopped);
         Assert.Equal(0, row);
-        Assert.Equal([C, "a", "a1", "a2", "b", "c"], Names(tree));   // the root and a read whole (a folder's worth past 5), then b and c stay closed
-        Assert.False(tree.Visible[4].Expanded);
+        Assert.Equal([C, "a", "b", "c"], Names(tree));   // a's two rows would make 6: it stays closed (2026-12-06, review #16: it ran a folder's worth past)
+    }
+
+    /// <summary>One big folder never runs the walk past the cap (2026-12-06, review #16), and a collapse's kept flags are counted.</summary>
+    [Fact]
+    public void ExpandAll_ABigFolder_StaysClosed_AndTheCountMatchesAfterACollapse()
+    {
+        var big = Enumerable.Range(0, 2_000).Select(i => "f" + i + ".txt").ToArray();
+        var folders = new FakeFolders().Root(C).Add(C, "small", "big").AddFiles(P(C, "small"), "x.md").AddFiles(P(C, "big"), big);
+        var tree = new FolderTree(folders, withFiles: true);
+
+        var (_, stopped) = tree.ExpandAll(0, 500);
+
+        Assert.True(stopped);
+        Assert.True(tree.Visible.Count <= 500, tree.Visible.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.DoesNotContain(tree.Visible, n => n.Name == "f0.txt");
+
+        // small opened, then its parent closed and opened again by the walk: its kept rows counted, never past the cap.
+        tree.Collapse(0);
+        var (_, again) = tree.ExpandAll(0, 4);
+        Assert.True(again);
+        Assert.Equal([C, "small", "x.md", "big"], Names(tree));
+        Assert.False(tree.Visible[3].Expanded);   // big stays closed
     }
 
     /// <summary>

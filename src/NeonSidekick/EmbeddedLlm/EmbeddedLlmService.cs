@@ -94,10 +94,11 @@ public interface IEmbeddedLlm : IAsyncDisposable
 
     /// <summary>
     /// <paramref name="modelId"/>'s extra server stopped, every owner's hold dropped (2026-12-05, the extras' idle unload): <c>(info, false)</c>
-    /// stopped; <c>(null, false)</c> not running; <c>(null, true)</c> a start holds the extras' gate, so try again later. Never waits on the gate:
-    /// the screen's idle line calls it.
+    /// stopped; <c>(null, false)</c> not running, or running at another address than <paramref name="liveUrl"/> (2026-12-06, review #4: a newer
+    /// server of the same model, started since the countdown began, is never the one stopped); <c>(null, true)</c> a start holds the extras'
+    /// gate, so try again later. Never waits on the gate: the screen's idle line calls it.
     /// </summary>
-    (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId);
+    (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId, Uri liveUrl);
 
     /// <summary>Whether a start, main or extra, is in progress — the runtime's download included (2026-10-01, for the kill switch).</summary>
     bool Starting { get; }
@@ -333,9 +334,10 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
     public IReadOnlyList<EmbeddedServerInfo> StopExtras(ExtraOwner owner) => StopExtrasWhere(owner);
 
-    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId)
+    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId, Uri liveUrl)
     {
         ArgumentNullException.ThrowIfNull(modelId);
+        ArgumentNullException.ThrowIfNull(liveUrl);
         if (!_extrasGate.Wait(0))
         {
             return (null, true);   // a start holds the gate for a whole load: never wait on it from the idle line
@@ -346,7 +348,9 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             ILlamaServerHost? host = null;
             lock (_extrasLock)
             {
-                if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is { } extra)
+                // The server the countdown was for, by its address, before anything is dropped (review #4).
+                if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is { } extra
+                    && extra.Host.Running?.BaseUrl == liveUrl)
                 {
                     extra.Owners.Clear();
                     host = extra.Host;

@@ -917,10 +917,12 @@ public sealed class AppSettings : IDisposable
     /// </summary>
     private static AppSettingsData Load(string filePath)
     {
-        // A missing file is a new profile: the plain defaults, a 30-day Session retention with them.
+        // A missing file is a new profile: the plain defaults, a 30-day Session retention with them. Unless the profile already holds sessions
+        // (2026-12-06, review #36: a --url or variable user never saved a profile.json, yet has sessions.db): then every session is kept, as
+        // the unreadable file's fallback keeps them.
         if (!File.Exists(filePath))
         {
-            return new AppSettingsData();
+            return HoldsSessions(Path.GetDirectoryName(filePath)) ? FallbackDefaults() : new AppSettingsData();
         }
 
         try
@@ -978,9 +980,18 @@ public sealed class AppSettings : IDisposable
     /// The defaults a profile.json that can't be read falls back to (2026-12-05, a review finding): Session retention 0,
     /// every session kept. The compiled default is 30 days and the start purges at every profile bind; a broken or locked
     /// file must never cost sessions, and the fallback's first save writes this whole snapshot, so the 0 has to be here,
-    /// not a skip flag. A missing file is a new profile and keeps the plain defaults.
+    /// not a skip flag. A missing file is a new profile and keeps the plain defaults, unless the profile already holds sessions
+    /// (<see cref="HoldsSessions"/>, 2026-12-06, review #36), which takes these.
     /// </summary>
     internal static AppSettingsData FallbackDefaults() => new() { SessionRetentionDays = 0 };
+
+    /// <summary>
+    /// Whether the profile folder <paramref name="profileDirectory"/> holds a session store: <c>db/sessions/sessions.db</c>, or a legacy one at its
+    /// root that the store moves at its first open (review #36).
+    /// </summary>
+    internal static bool HoldsSessions(string? profileDirectory) =>
+        profileDirectory is { Length: > 0 } dir
+        && (File.Exists(Path.Combine(dir, Sessions.SessionStore.FolderName, Sessions.SessionStore.FileName)) || File.Exists(Path.Combine(dir, Sessions.SessionStore.FileName)));
 
     /// <summary>
     /// How a profile file is read: <see cref="SettingsJsonContext"/>'s metadata with a JSON <c>null</c> skipped for every property
@@ -1166,6 +1177,7 @@ public sealed class AppSettings : IDisposable
         LlmUseFunVerbs = source.LlmUseFunVerbs,
         LlmOneLocalModel = source.LlmOneLocalModel,
         LlmShowThinking = source.LlmShowThinking,
+        TranscriptCommandOutput = source.TranscriptCommandOutput,
         LlmPreserveThinking = source.LlmPreserveThinking,
         LlmReasoningEstimate = source.LlmReasoningEstimate,
         LlmSampling = LlmSamplingEntry.CopyAll(source.LlmSampling),

@@ -408,13 +408,14 @@ public class FolderPaneTests : IDisposable
         var (browser, screen, input) = Picker();
         using var _ = screen;
         var tree = new FolderTree(Disks().AddFiles(P(C, "Users", "bob"), "notes.txt"), withFiles: true);
-        input.Push(Plus, AltM);
+        input.Push(Plus, AltM, Keys.Escape);
 
+        // Alt+M on a root row (2026-12-06, review #50): no mention; the pane stays with the note drawn, until Esc.
         string? folder = await browser.BrowseAsync(tree, 0, Browse(), CancellationToken.None);
 
-        Assert.Equal(Path.EndsInDirectorySeparator(C) ? C : C + Path.DirectorySeparatorChar, folder);
+        Assert.Null(folder);
+        Assert.Contains(FolderText.RootNoMention[..20], _console.Output);   // the note, cut to the 40-cell pane
         Assert.Contains("notes.txt", tree.Visible.Select(n => n.Name));
-        Assert.False(screen.OverlayOpen);
 
         int notes = tree.Visible.ToList().FindIndex(n => n.Name == "notes.txt");
         input.Push(AltM);

@@ -445,8 +445,7 @@ public static class PictureMenu
         }
     }
 
-    /// <summary>The hook's splash folder, null when none is wired or it throws.</summary>
-    // ComfyOffered at a right-click: a throw reads as not offered (logged), the row left out.
+    /// <summary>ComfyOffered at a right-click: a throw reads as not offered (logged), the row left out.</summary>
     internal static bool ComfyOfferedNow()
     {
         try
@@ -460,6 +459,7 @@ public static class PictureMenu
         }
     }
 
+    /// <summary>The hook's splash folder, null when none is wired or it throws (its summary back on it: 2026-12-06, review #48).</summary>
     private static string? SplashFolderNow()
     {
         try

@@ -285,15 +285,15 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>The ids <see cref="StopExtra"/> was asked for, in order.</summary>
     public List<string> StopExtraCalls { get; } = new();
 
-    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId)
+    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId, Uri liveUrl)
     {
-        StopExtraCalls.Add(modelId);
+        StopExtraCalls.Add(modelId);   // the bare id, as before the URL came (2026-12-06)
         if (StopExtraBusy)
         {
             return (null, true);
         }
 
-        if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is not { } running)
+        if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase) && e.BaseUrl == liveUrl) is not { } running)
         {
             return (null, false);
         }

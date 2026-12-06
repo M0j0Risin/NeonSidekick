@@ -135,7 +135,7 @@ public static class HelpCommands
         ]),
         new("/collapse",
         [
-            new("/collapse", "Fold the tool runs, code blocks, diffs and thinking again."),
+            new("/collapse", "Fold the tool runs, code blocks, diffs, thinking and command output again."),
         ]),
         new("/comfy",
         [
@@ -204,7 +204,7 @@ public static class HelpCommands
         ]),
         new("/expand",
         [
-            new("/expand", "Unfold every folded tool run, code block, diff and thinking block, now and from here on. Ctrl+O switches between this and `/collapse`, as does ⤡ on the line above the input row (without a notice)."),
+            new("/expand", "Unfold every folded tool run, code block, diff, thinking block and command output, now and from here on. Ctrl+O switches between this and `/collapse`, as does ⤡ on the line above the input row (without a notice)."),
         ]),
         new("/explore",
         [
@@ -261,8 +261,8 @@ public static class HelpCommands
         ]),
         new("/hf",
         [
-            new("/hf", "Open the Hugging Face pane on the trending GGUF chat repos, each with its best-fitting quant for this GPU. Type to search, ←/→ for the sort, Tab for GGUF or every model, F5 to refresh, Enter to open a repo's page (files, quants, card). Browse only: nothing is downloaded."),
-            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `fits`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, `128k+`, `open` and `-word`. On a repo's page `q` copies `owner/repo:QUANT` for llama.cpp's `-hf`, `a` drafts a question about it."),
+            new("/hf", "Open the Hugging Face pane on the trending GGUF chat repos, each with its best-fitting quant for this GPU. Type to search, ←/→ for the sort, F5 to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
+            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `fits`, `smallctx`, `nofit`, `cpu`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, `128k+`, `open`, `terms`, `gated` and `-word`. On a repo's page Enter or `q` copies `owner/repo:QUANT` for llama.cpp's `-hf`, `a` drafts a question about it."),
         ]),
         new("/homebar",
         [
@@ -429,7 +429,7 @@ public static class HelpCommands
             new("/profile add|delete <name>", "Create or delete a profile."),
             new("/profile add <name> --fresh", "Create a profile from the default settings, copying nothing: no server, keys, memories or prompts."),
             new("/profile rename <name> <new-name>", "Rename a profile."),
-            new("/profile reset [<name>] [--all]", "Reset a profile to the defaults (the loaded one when no name is given), keeping its URLs, paths, keys, avatars and the server in use; `--all` resets those too."),
+            new("/profile reset [<name>] [--all]", "Reset a profile to the defaults (the loaded one when no name is given), keeping its URLs, paths, keys, avatars, session retention and the server in use; `--all` resets those too (and then deletes the sessions past the default retention)."),
             new("/profile push|pull <name>", "Copy every setting but the working directory to another profile (`push`) or from it into this one (`pull`). A pull clears the conversation; a section pulled (the forms below) applies at once, like a settings change, and the conversation stays."),
             new("/profile push|pull keys <name>", "Copy the seven API keys (*LLM API key*, *Anthropic API key*, *OpenAI API key*, *Home Assistant API key*, *YouTube API key*, *Web metasearch Brave API key*, *Hugging Face API key*) to another profile or from it, after a yes. They are mirrored: a key the source lacks is cleared in the target. Only saved keys are copied, encrypted ones as they are; a key set only by a `NEONSIDEKICK_*` variable is not."),
             new("/profile push|pull servers <name>", "Copy the server settings to another profile or from it, after a yes, replacing the target's. They are which server, model and reasoning (*LLM server scan mode*, *LLM URL*, *LLM model*, *LLM reasoning*), *LLM one local model*, *LLM reasoning estimate*, every model's sampling overrides and *LLM sampling from Hugging Face*, and the rows of the Embedded, Docker, Anthropic and OpenAI tabs but the API keys and *Embedded download mode*. The saved values are copied, not a `--url` or variable that overrides only this run; installed embedded models are shared by every profile already."),

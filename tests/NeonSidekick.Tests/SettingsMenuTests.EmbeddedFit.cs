@@ -120,8 +120,8 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("An estimate for this GPU", Output);   // /server's note went too (2026-12-02)
         Assert.Contains(EmbeddedLlmText.FitMarksLegend, Output);
         Assert.Contains(EmbeddedLlmText.CapabilityLegend, Output);
-        Assert.Contains(" size: any · ⇉ drafter · ", Output);   // /server's list still opens on any
-        Assert.Contains(" size: fits · ⇉ drafter · ", Output);
+        Assert.Contains(" size: any · ⇅ sort (name) · ", Output);   // /server's list still opens on any
+        Assert.Contains(" size: fits · ⇅ sort (name) · ", Output);
 
         _console.Input.PushText("e2b");         // typed: the filter's count the caption; the legend stays Embedded's rows (2026-12-06)
         Push(Keys.Enter);

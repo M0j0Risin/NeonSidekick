@@ -10,8 +10,10 @@ namespace NeonSidekick.Files;
 /// <list type="bullet">
 /// <item>The units are sentences, not lines: a PDF's lines break where its page does, so a line diff would mark rewrapped text as changed.
 /// Each side is cleaned (NFC, a word hyphenated across a line joined, runs of whitespace one space; a Word side's Markdown marks taken off),
-/// then split after <c>. ! ? : ;</c> before a capital or a digit. When neither side is a PDF, a paragraph's end splits too (a blank line in a
-/// text file, every line of a Word body); a PDF carries no paragraph ends, so with one a heading joins the sentence after it on both sides.</item>
+/// then split after <c>. ! ? : ;</c> before a capital or a digit. When both sides are the same kind of text (two Word bodies, two text
+/// files), a paragraph's end splits too (a blank line in a text file, every line of a Word body). A PDF carries no paragraph ends, and a Word
+/// body's and a text file's differ (2026-12-06, review #25: a .docx against its own .txt read as changed), so in any other pairing a
+/// heading joins the sentence after it on both sides and a soft break is a space either way.</item>
 /// <item>Each unit keeps where it began: a PDF's page, the heading above it in a Word body (<see cref="CompareText.Start"/> before the first),
 /// a text file's line.</item>
 /// <item>The diff is <see cref="UnifiedDiff.Hunks"/> over the two sentence lists, one sentence a "line", with one sentence of context; null
@@ -47,9 +49,10 @@ public static partial class DocumentCompare
 
     /// <summary>
     /// A Word body's Markdown as units: headings, list markers, table pipes and separators and links' targets taken off, each sentence placed
-    /// under the heading above it. <paramref name="paragraphs"/> ends a sentence at every line (no PDF on the other side).
+    /// under the heading above it. <paramref name="paragraphs"/> ends a sentence at every line (a Word body on the other side too).
+    /// <paramref name="fence"/> wraps a heading's words where they place a sentence (<see cref="CompareText.Heading"/>); null = as they are.
     /// </summary>
-    public static IReadOnlyList<Unit> FromMarkdown(string markdown, bool paragraphs)
+    public static IReadOnlyList<Unit> FromMarkdown(string markdown, bool paragraphs, Func<string, string>? fence = null)
     {
         ArgumentNullException.ThrowIfNull(markdown);
         var pieces = new List<Piece>();
@@ -65,7 +68,7 @@ public static partial class DocumentCompare
             if (Heading().Match(line) is { Success: true } heading)
             {
                 line = heading.Groups[1].Value.Trim();
-                where = CompareText.Heading(Unmark(line));
+                where = CompareText.Heading(Unmark(line), fence);
             }
             else if (line.StartsWith('|'))
             {
@@ -83,7 +86,7 @@ public static partial class DocumentCompare
         return Split(pieces);
     }
 
-    /// <summary>A text file as units, each placed on its line; <paramref name="paragraphs"/> ends a sentence at a blank line (no PDF on the other side).</summary>
+    /// <summary>A text file as units, each placed on its line; <paramref name="paragraphs"/> ends a sentence at a blank line (a text file on the other side too).</summary>
     public static IReadOnlyList<Unit> FromText(string text, bool paragraphs)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -155,7 +158,11 @@ public static partial class DocumentCompare
     private static string WhereOf(IReadOnlyList<Unit> units, int index) =>
         units.Count == 0 ? CompareText.Start : units[Math.Clamp(index, 0, units.Count - 1)].Where;
 
-    /// <summary>The pieces cleaned and joined, then cut into sentences; each placed where its first character came from.</summary>
+    /// <summary>
+    /// The pieces cleaned and joined, then cut into sentences; each placed where its first character came from. A sentence cut off moves
+    /// <c>head</c> on rather than removing it from the builder, and the builder is shortened once a piece (2026-12-06, review #24: a
+    /// <c>Remove(0, …)</c> per sentence was quadratic on a long one-line text).
+    /// </summary>
     private static List<Unit> Split(IEnumerable<Piece> pieces)
     {
         var units = new List<Unit>();
@@ -195,6 +202,7 @@ public static partial class DocumentCompare
 
                 int start = sb.Length;
                 sb.Append(text);
+                int head = 0;
                 int i = scanFrom;
                 while (i < sb.Length)
                 {
@@ -212,19 +220,23 @@ public static partial class DocumentCompare
 
                     if (j + 1 < sb.Length && sb[j] == ' ' && StartsSentence(sb[j + 1]))
                     {
-                        units.Add(new Unit(sb.ToString(0, j).Trim(), where));
-                        sb.Remove(0, j + 1);
-                        start -= j + 1;
-                        if (start <= 0)
+                        units.Add(new Unit(sb.ToString(head, j - head).Trim(), where));
+                        head = j + 1;
+                        if (start <= head)
                         {
                             where = piece.Where;
                         }
 
-                        i = 0;
+                        i = head;
                         continue;
                     }
 
                     i = j;
+                }
+
+                if (head > 0)
+                {
+                    sb.Remove(0, head);
                 }
 
                 // A sentence's end at the very end is decided by the next piece's first letter: looked at again then.

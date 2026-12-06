@@ -338,4 +338,75 @@ public static class ProcessWindowText
 
     /// <summary><c>/process</c> given more than one word. Pinned.</summary>
     public static string UsageError(string args) => $"/process takes nothing or a process id, not '{args}'.";
+
+    // ── /process's questions and notices (2026-12-06, review #45: moved here from ProcessMenu) ──
+
+    /// <summary>The question before the kill: <c>⚡ Stop proc_3f2a1b (npm run dev)?</c></summary>
+    public static string KillPrompt(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return App.ChatScreen.ProcessToolGlyph + " Stop " + session.Id + " (" + Label(session.Label) + ")?";
+    }
+
+    /// <summary>
+    /// The line under a foreground run's kill question (2026-12-05): what its waiter gets; null for a background run. Pinned.
+    /// </summary>
+    public static string? KillCaption(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.Moved || session.Mine && session.Owner is null ? null : session.Owner switch
+        {
+            ForegroundOwner.RunCommand or ForegroundOwner.ExecuteCode => "The model gets what it printed so far.",
+            ForegroundOwner.Cmd => "Your /cmd keeps what it printed so far.",
+            ForegroundOwner.Verify => "The Ralph loop stops.",
+            _ => null,
+        };
+    }
+
+    /// <summary>The question before a move to the background (2026-12-05): <c>⚡ Move run_7c1e09 (dotnet test …) to the background?</c> Pinned.</summary>
+    public static string BackgroundPrompt(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return App.ChatScreen.ProcessToolGlyph + " Move " + session.Id + " (" + Label(session.Label) + ") to the background?";
+    }
+
+    /// <summary>The line under it: who stops waiting. Pinned.</summary>
+    public static string BackgroundCaption(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.Owner == ForegroundOwner.Cmd ? "Your /cmd stops waiting; it keeps running." : "The model stops waiting; it keeps running.";
+    }
+
+    /// <summary>A declined move: the run stays where it was. Pinned.</summary>
+    public static string KeptForegroundNotice(string id) => "(" + App.ChatScreen.ProcessToolGlyph + " " + id + " kept in the foreground)";
+
+    /// <summary>
+    /// What a move to the background said (2026-12-05), the pane's and the window's alike: moved, or why not — already in the background, a
+    /// Ralph check, an <c>execute_code</c> run, ended, at the cap, the app closing. Pinned.
+    /// </summary>
+    public static string BackgroundNotice(BackgroundOutcome outcome, ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string glyph = App.ChatScreen.ProcessToolGlyph;
+        return outcome switch
+        {
+            BackgroundOutcome.Moved => "(" + glyph + " " + session.Id + " moved to the background)",
+            BackgroundOutcome.AlreadyBackground => "(" + glyph + " " + session.Id + " runs in the background already)",
+            BackgroundOutcome.RalphCheck => "(" + glyph + " " + session.Id + " can't move: the Ralph check waits for its result)",
+            BackgroundOutcome.Script => "(" + glyph + " " + session.Id + " can't move: execute_code's script folder goes when it ends)",
+            BackgroundOutcome.AtCap => ShellText.TooManyProcesses(ProcessRegistry.MaxRunning),
+            BackgroundOutcome.ShuttingDown => "(" + glyph + " " + session.Id + " can't move: the app is closing)",
+            _ => EndedNotice(session),
+        };
+    }
+
+    /// <summary>The kill sent: the exit's own line follows in the chat.</summary>
+    public static string StoppingNotice(string id) => "(" + App.ChatScreen.ProcessToolGlyph + " stopping " + id + ")";
+
+    /// <summary>The kill on a process that has ended already (or ended while the question stood): its state, nothing done.</summary>
+    public static string EndedNotice(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return "(" + App.ChatScreen.ProcessToolGlyph + " " + session.Id + " has ended: " + State(session) + ")";
+    }
 }

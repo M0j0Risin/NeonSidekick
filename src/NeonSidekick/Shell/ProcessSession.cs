@@ -90,6 +90,20 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// </summary>
     public bool TryClaimEnd() => Interlocked.CompareExchange(ref _hold, HoldEnding, HoldForeground) != HoldDetached;
 
+    /// <summary>
+    /// <see cref="TryClaimEnd"/> telling whose claim it is (2026-12-06, review #15): <paramref name="mine"/> when this call took it, not a claim
+    /// already made (the waiter's), so a stop whose kill fails gives back its own claim alone.
+    /// </summary>
+    internal bool TryClaimEndFresh(out bool mine)
+    {
+        int was = Interlocked.CompareExchange(ref _hold, HoldEnding, HoldForeground);
+        mine = was == HoldForeground;
+        return was != HoldDetached;
+    }
+
+    /// <summary>A claim taken by <see cref="TryClaimEndFresh"/> given back after a kill that failed (review #15): the run can be moved again.</summary>
+    internal void ReleaseEnd() => Interlocked.CompareExchange(ref _hold, HoldForeground, HoldEnding);
+
     /// <summary>The registry's claim before it adopts the run: false once its end was claimed (or it was moved already). Sets <see cref="Detached"/>.</summary>
     internal bool TryDetach()
     {
@@ -121,8 +135,8 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// </summary>
     public bool StoppedByUser => Killed && Volatile.Read(ref _userStop);
 
-    /// <summary>The user's stop asked for (<see cref="ProcessRegistry.StopByUser"/>), before the kill.</summary>
-    internal void MarkUserStop() => Volatile.Write(ref _userStop, true);
+    /// <summary>The user's stop asked for (<see cref="ProcessRegistry.StopByUser"/>), before the kill; <paramref name="on"/> false clears it after a kill that failed (review #15).</summary>
+    internal void MarkUserStop(bool on = true) => Volatile.Write(ref _userStop, on);
 
     /// <summary>
     /// Whether the child runs in a job of its own (2026-10-12, the shell review; Windows, <see cref="ProcessChild"/>): <see cref="Kill"/>
@@ -204,6 +218,68 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
         return true;
     }
 
+    /// <summary>
+    /// How often a watched run's view is drawn without a new line (2026-12-06, Item #9: <c>/cmd</c>'s private interval until then, shared now
+    /// with <c>run_command</c> and <c>execute_code</c>), so a header's time ticks.
+    /// </summary>
+    public static readonly TimeSpan DrawInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// <see cref="WaitAsync"/> that draws as the run prints (2026-12-06, Item #9; <c>/cmd</c>'s loop until then): <paramref name="draw"/> on the
+    /// caller's own flow (never a pump thread) at each new line and every <paramref name="interval"/>, on this session's clock. True once it
+    /// exited (drawn once more, the pumps drained) or <paramref name="orWhen"/> completed; false on the timeout; the token's cancellation throws.
+    /// One wait of each kind at a time, all ended with the loop.
+    /// </summary>
+    public async Task<bool> WatchAsync(TimeSpan timeout, TimeSpan interval, Action draw, CancellationToken cancellationToken, Task? orWhen = null)
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        using var appended = new SemaphoreSlim(0);
+        void Wake()
+        {
+            if (appended.CurrentCount == 0)
+            {
+                appended.Release();
+            }
+        }
+
+        Output.Appended += Wake;
+        long started = _time.GetTimestamp();
+        using var waits = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task? line = null;
+        Task? tick = null;
+        try
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (HasExited || orWhen?.IsCompleted == true)
+                {
+                    draw();
+                    return true;
+                }
+
+                var left = timeout - _time.GetElapsedTime(started);
+                if (left <= TimeSpan.Zero)
+                {
+                    return false;
+                }
+
+                line ??= appended.WaitAsync(waits.Token);
+                tick ??= Task.Delay(interval < left ? interval : left, _time, waits.Token);
+                await (orWhen is null ? Task.WhenAny(Exited, line, tick) : Task.WhenAny(Exited, orWhen, line, tick)).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                line = line.IsCompleted ? null : line;
+                tick = tick.IsCompleted ? null : tick;
+                draw();
+            }
+        }
+        finally
+        {
+            Output.Appended -= Wake;
+            waits.Cancel();
+        }
+    }
+
     /// <summary>Text to the child's stdin, as sent (a <c>submit</c> adds its own newline); a closed or exited child is a no-op that returns false.</summary>
     public async Task<bool> WriteAsync(string data, CancellationToken cancellationToken)
     {
@@ -259,6 +335,7 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
             // 2026-10-12: a background `server & exit` could not be stopped): the group kill reaches it.
             if (!_child.HasExited || (!HasExited && _child.HoldsLeftovers))
             {
+                // Set before the kill: the exit watch reads it as the exit lands, so set after it a fast kill would read as "exited N".
                 Killed = true;
                 _child.Kill();
                 return true;
@@ -266,7 +343,9 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)
         {
-            // Already gone, or not ours to kill: the wait ends either way.
+            // Already gone, or not ours to kill: the wait ends either way. Not killed by us (2026-12-06, review #15: a kill that threw left
+            // Killed set, so a later end read "stopped by the user").
+            Killed = false;
         }
 
         return false;

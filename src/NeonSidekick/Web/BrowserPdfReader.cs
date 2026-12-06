@@ -388,6 +388,33 @@ public static partial class BrowserPdfReader
 
     public const int MaxCoveredChars = 1_000;
 
+    /// <summary>The most characters of an annotation's author, and of its ids (2026-12-06, review #55: an author was kept whole).</summary>
+    public const int MaxAuthorChars = 200;
+
+    /// <summary>
+    /// A read's annotations at the cap (2026-12-06, review #44: the read said it went through every page, so a capped list was cached as whole
+    /// and the pages after it read as holding none). The last page's marks may be cut short, so they're dropped and the read goes through the
+    /// page before it, which is read whole next time. Only a first page holding the cap alone keeps its first marks, through that page.
+    /// Below the cap, <paramref name="through"/> as it is.
+    /// </summary>
+    public static int CapAnnotations(List<PdfAnnotation> marks, int from, int through)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+        if (marks.Count < MaxAnnotations)
+        {
+            return through;
+        }
+
+        int capped = marks[^1].Page;
+        if (capped > Math.Max(1, from))
+        {
+            marks.RemoveAll(a => a.Page >= capped);
+            return capped - 1;
+        }
+
+        return capped;
+    }
+
     /// <summary>The pages one evaluation reads the annotations of: a batch that comes back is kept when the run stops later.</summary>
     public const int AnnotationsBatch = 100;
 
@@ -418,8 +445,9 @@ public static partial class BrowserPdfReader
         "v = items.filter(i => { if (typeof i.str !== 'string' || !i.transform) { return false; } const cx = i.transform[4] + (i.width || 0) / 2; " +
         "const cy = i.transform[5] + (i.height || 0) / 2; return boxes.some(b => cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]); })" +
         ".map(i => i.str + (i.hasEOL ? ' ' : '')).join(''); } " +
-        "out.push({ p: n, k, a: String((a.titleObj && a.titleObj.str) || a.title || ''), c: c.slice(0, " + (MaxAnnotationChars + 1).ToString(CultureInfo.InvariantCulture) + "), " +
-        "v: v.slice(0, " + (MaxCoveredChars + 1).ToString(CultureInfo.InvariantCulture) + "), i: String(a.id || ''), r: String(a.inReplyTo || ''), t: String(a.replyType || '') }); } " +
+        "out.push({ p: n, k, a: String((a.titleObj && a.titleObj.str) || a.title || '').slice(0, " + (MaxAuthorChars + 1).ToString(CultureInfo.InvariantCulture) + "), c: c.slice(0, " + (MaxAnnotationChars + 1).ToString(CultureInfo.InvariantCulture) + "), " +
+        "v: v.slice(0, " + (MaxCoveredChars + 1).ToString(CultureInfo.InvariantCulture) + "), i: String(a.id || '').slice(0, " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), " +
+        "r: String(a.inReplyTo || '').slice(0, " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), t: String(a.replyType || '').slice(0, 20) }); } " +
         "page.cleanup(); } return { m: out }; })()";
 
     /// <summary>An answer of <see cref="AnnotationsExpression"/> read, spaces tidied; an entry of the wrong shape skipped, any other answer empty.</summary>

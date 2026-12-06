@@ -189,6 +189,20 @@ public static class PdfText
     public static string AnnotationsCapped(int max, string next) =>
         $"(the first {max.ToString("N0", CultureInfo.InvariantCulture)} comments and marks; ask again with pages: \"{next}\" for the rest)";
 
+    /// <summary>
+    /// One page holding more marks than one read lists (2026-12-06, review #44): its first <paramref name="max"/> are listed, the rest can't be.
+    /// Pinned.
+    /// </summary>
+    public static string AnnotationsPageCapped(int page, int max) =>
+        $"(p. {page.ToString(CultureInfo.InvariantCulture)} holds more than {max.ToString("N0", CultureInfo.InvariantCulture)} comments and marks; only its first {max.ToString("N0", CultureInfo.InvariantCulture)} can be listed)";
+
+    /// <summary>One page's marks past an answer's room (2026-12-06, review #14): how many of them were listed. Pinned.</summary>
+    public static string AnnotationsPageCut(int page, int listed, int total) =>
+        $"(p. {page.ToString(CultureInfo.InvariantCulture)} holds {total.ToString("N0", CultureInfo.InvariantCulture)} comments and marks; the first {listed.ToString("N0", CultureInfo.InvariantCulture)} are listed)";
+
+    /// <summary>A mark's replies counted in place of themselves, on a page listed compactly (review #14). Pinned.</summary>
+    public static string RepliesCount(int count) => count == 1 ? "(1 reply)" : $"({count.ToString("N0", CultureInfo.InvariantCulture)} replies)";
+
     /// <summary><c>tables</c>' warning under the header when a table was rebuilt (2026-12-05, Item #24). Pinned.</summary>
     public const string TablesRebuilt = "tables rebuilt from text positions: check figures against the page";
 

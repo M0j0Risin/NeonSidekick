@@ -1848,6 +1848,14 @@ public sealed partial class SidekickApp
                     continue;
                 }
 
+                if (LineParse(text) is (SlashCommand.Skills, { } skillsArgs) && skillsArgs.TrimStart().StartsWith("add", StringComparison.OrdinalIgnoreCase)
+                    && (skillsArgs.TrimStart().Length == 3 || char.IsWhiteSpace(skillsArgs.TrimStart()[3])))
+                {
+                    // /skills add (retired 2026-12-06): the screen's usage error, never text to the model (review #38), as /delete's.
+                    await HeadlessLineAsync("[error] " + Skills.SkillRecordText.SkillsUsageError).ConfigureAwait(false);
+                    continue;
+                }
+
                 if (LineParse(text) is (SlashCommand.Pasted, _))
                 {
                     await HeadlessLineAsync("[error] " + Images.ImageText.PastedNeedsScreen).ConfigureAwait(false);

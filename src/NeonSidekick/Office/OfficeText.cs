@@ -153,6 +153,16 @@ public static class OfficeText
     /// <summary>The comments past an answer's room under a sheet's table (2026-12-05, Item #23), counted. Pinned.</summary>
     public static string MoreComments(int count) => "…and " + Count(count, "more comment") + " in these cells; ask a smaller range";
 
+    /// <summary>A comment's replies past <see cref="OfficeComments.MaxReplies"/>, counted as its last reply (2026-12-06, review #19). Pinned.</summary>
+    public static string MoreReplies(int count) => "(and " + count.ToString("N0", CultureInfo.InvariantCulture) + (count == 1 ? " more reply)" : " more replies)");
+
+    /// <summary>
+    /// A whole sheet's comments on cells past its used range (empty cells), which its table never reaches (2026-12-06, review #30): counted, and
+    /// their first cells named so a range can be asked. Pinned.
+    /// </summary>
+    public static string CommentsOutside(int count, IEnumerable<string> cells, int more) =>
+        "(" + Count(count, "comment") + " on empty cells past the used range: " + string.Join(", ", cells) + (more > 0 ? ", …" : "") + "; ask those cells to read " + (count == 1 ? "it" : "them") + ")";
+
     /// <summary>The overview's defined names, which <c>range</c> takes by their references.</summary>
     public const string NamesHeading = "Defined names (give range the reference, not the name):";
 
@@ -285,9 +295,12 @@ public static class OfficeText
     public static string ChangeCounts(string author, int insertions, int deletions) =>
         (author.Length > 0 ? author : "(no author)") + ": " + Count(insertions, "insertion") + ", " + Count(deletions, "deletion");
 
-    /// <summary>One tracked change listed. Pinned.</summary>
-    public static string ChangeLine(string where, string author, bool inserted, string text) =>
-        "- " + where + (author.Length > 0 ? " · " + author : "") + ": " + (inserted ? "inserted" : "deleted") + " \"" + text + "\"";
+    /// <summary>One tracked change listed; <paramref name="table"/> a whole table, named by <see cref="TableChange"/> rather than quoted. Pinned.</summary>
+    public static string ChangeLine(string where, string author, bool inserted, string text, bool table = false) =>
+        "- " + where + (author.Length > 0 ? " · " + author : "") + ": " + (inserted ? "inserted" : "deleted") + " " + (table ? TableChange : "\"" + text + "\"");
+
+    /// <summary>A whole table inserted or deleted, as the tracked changes list names it (2026-12-06, review #27). Pinned.</summary>
+    public const string TableChange = "a table";
 
     /// <summary>The changes past <see cref="WordReader.MaxChangesListed"/>, counted. Pinned.</summary>
     public static string MoreChanges(int count) => "(and " + Count(count, "more change") + ")";

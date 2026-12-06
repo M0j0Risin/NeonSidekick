@@ -872,6 +872,14 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task ComfyInputAsync(string fullPath, string name, INoticeSink sink, CancellationToken cancellationToken)
     {
+        // A path holding " would split the draft's --image "…" (2026-12-06, review #33: a Mac file name may hold one): refused first, before any
+        // workflow is picked, the draft left as it is.
+        if (fullPath.Contains('"', StringComparison.Ordinal))
+        {
+            sink.Error(FavoritesText.ComfyInputQuote(name));
+            return;
+        }
+
         var workflows = ComfyCatalog(_settings).Workflows.Where(w => w.TakesImage).ToList();
         if (workflows.Count == 0 || string.IsNullOrWhiteSpace(_effective().ComfyUrl))
         {

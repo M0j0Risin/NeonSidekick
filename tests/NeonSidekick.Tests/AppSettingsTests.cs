@@ -121,7 +121,8 @@ public class AppSettingsTests : IDisposable
         LlmTurnTimeoutSeconds = 40,
         LlmUrl = "http://box:8000/v1",
         LlmUseFunVerbs = true,
-        LlmShowThinking = false,
+        LlmShowThinking = true,
+        TranscriptCommandOutput = true,
         LlmPreserveThinking = true,
         LlmSamplingFromHuggingFace = true,
         LlmSampling = new()
@@ -291,6 +292,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.LlmUrl, actual.LlmUrl);
         Assert.Equal(expected.LlmUseFunVerbs, actual.LlmUseFunVerbs);
         Assert.Equal(expected.LlmShowThinking, actual.LlmShowThinking);
+        Assert.Equal(expected.TranscriptCommandOutput, actual.TranscriptCommandOutput);
         Assert.Equal(expected.LlmPreserveThinking, actual.LlmPreserveThinking);
         Assert.Equal(expected.LlmSamplingFromHuggingFace, actual.LlmSamplingFromHuggingFace);
         Assert.Equal(Sampling(expected.LlmSampling), Sampling(actual.LlmSampling));
@@ -513,7 +515,7 @@ public class AppSettingsTests : IDisposable
             d.DockerServerOneAtATime = full.DockerServerOneAtATime;
             d.LlmTurnTimeoutSeconds = full.LlmTurnTimeoutSeconds;
             d.LlmUrl = full.LlmUrl;
-            d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
+            d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
             d.TtsHttpUrl = full.TtsHttpUrl;
             d.TtsOutput = full.TtsOutput;
             d.TtsSource = full.TtsSource;
@@ -686,7 +688,7 @@ public class AppSettingsTests : IDisposable
                 d.DockerServerOneAtATime = full.DockerServerOneAtATime;
                 d.LlmTurnTimeoutSeconds = full.LlmTurnTimeoutSeconds;
                 d.LlmUrl = full.LlmUrl;
-                d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
+                d.LlmUseFunVerbs = full.LlmUseFunVerbs; d.LlmShowThinking = full.LlmShowThinking; d.TranscriptCommandOutput = full.TranscriptCommandOutput; d.LlmPreserveThinking = full.LlmPreserveThinking; d.LlmSampling = LlmSamplingEntry.CopyAll(full.LlmSampling); d.LlmSamplingFromHuggingFace = full.LlmSamplingFromHuggingFace;
                 d.TtsHttpUrl = full.TtsHttpUrl;
                 d.TtsOutput = full.TtsOutput;
                 d.TtsSource = full.TtsSource;
@@ -1831,7 +1833,7 @@ public class AppSettingsTests : IDisposable
         Assert.True(s.LlmOneLocalModel);   // 2026-11-10: today's behavior
         Assert.True(s.DockerServerOneAtATime);
         Assert.False(s.LlmUseFunVerbs);
-        Assert.True(s.LlmShowThinking);
+        Assert.False(s.LlmShowThinking);   // off by default since 2026-12-06 (the user's ask)
         Assert.False(s.LlmPreserveThinking);
         Assert.Null(s.LlmSampling);
         Assert.False(s.LlmSamplingFromHuggingFace);
@@ -2209,5 +2211,33 @@ public class AppSettingsTests : IDisposable
         Assert.Equal([Skills.SkillScope.Profile], roots.WritableScopes);
         Assert.False(roots.Reads(Skills.SkillScope.Global));
         Assert.True(roots.Reads(Skills.SkillScope.External));
+    }
+
+    /// <summary>
+    /// A profile with no profile.json that already holds sessions (2026-12-06, review #36: a --url or variable user never saved one) loads with
+    /// every session kept; an empty folder is a new profile, 30 days.
+    /// </summary>
+    [Fact]
+    public void AMissingProfileFile_WithSessions_KeepsEverySession()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", "retention-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, NeonSidekick.Sessions.SessionStore.FolderName));
+            Assert.False(AppSettings.HoldsSessions(dir));
+            File.WriteAllText(Path.Combine(dir, NeonSidekick.Sessions.SessionStore.FolderName, NeonSidekick.Sessions.SessionStore.FileName), "");
+            Assert.True(AppSettings.HoldsSessions(dir));
+
+            string legacy = Path.Combine(dir, "legacy");
+            Directory.CreateDirectory(legacy);
+            File.WriteAllText(Path.Combine(legacy, NeonSidekick.Sessions.SessionStore.FileName), "");
+            Assert.True(AppSettings.HoldsSessions(legacy));
+            Assert.Equal(0, AppSettings.FallbackDefaults().SessionRetentionDays);
+            Assert.Equal(30, new AppSettingsData().SessionRetentionDays);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
     }
 }

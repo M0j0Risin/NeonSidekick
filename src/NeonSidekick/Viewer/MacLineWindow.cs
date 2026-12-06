@@ -341,7 +341,10 @@ internal sealed class MacLineWindow : AppKitWindow
         // ⌘ chords go on to AppKit (⌘` between windows, ⌘H).
         int vk = MacKeys.ToVirtualKey(key.KeyCode);
         bool control = (key.Flags & MacKeys.ControlFlag) != 0;
-        if (_feed.Key(vk, control, key.Repeat))
+        // A ⌘ or ⌥ chord is never the feed's bare key (2026-12-06, review #64: ⌘B read as B, a move to the background), as Windows' LogWindow
+        // skips the feed under Alt.
+        bool chord = (key.Flags & (MacKeys.CommandFlag | MacKeys.OptionFlag)) != 0;
+        if (!chord && _feed.Key(vk, control, key.Repeat))
         {
             UpdateTitle();
             return true;

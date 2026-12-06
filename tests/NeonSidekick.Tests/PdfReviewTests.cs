@@ -308,5 +308,134 @@ public sealed class PdfReviewTests : IDisposable
         Assert.Equal("p. 4 has a table-like block left as text; pages \"4\" with pictures: true shows the page to a model that reads pictures", PdfText.TableUnsure(4));
         Assert.Equal("p. 4's layout couldn't be read; its text is as usual", PdfText.TablesNotRead(4));
         Assert.Equal(2_000, BrowserPdfReader.MaxAnnotations);
+        Assert.Equal("(p. 7 holds more than 2,000 comments and marks; only its first 2,000 can be listed)", PdfText.AnnotationsPageCapped(7, 2_000));
+        Assert.Equal("(p. 7 holds 400 comments and marks; the first 96 are listed)", PdfText.AnnotationsPageCut(7, 96, 400));
+        Assert.Equal("(1 reply)", PdfText.RepliesCount(1));
+        Assert.Equal("(3 replies)", PdfText.RepliesCount(3));
+    }
+
+    // ── Review fixes (2026-12-06) ───────────────────────────────────────────
+
+    [Fact]
+    public void ToMarks_ACycle_ASelfGroup_AndAReplyToAFoldedMember_AreEachListedOnce()
+    {
+        // Review #22: mutual replies, a mark grouped with itself and a reply to a folded member were dropped and never counted.
+        var marks = PdfAnnotations.ToMarks(
+        [
+            new(1, "Text", "A", "One.", "", "1R", "2R", "R"),
+            new(1, "Text", "B", "Two.", "", "2R", "1R", "R"),
+            new(2, "Highlight", "C", "Self.", "x", "3R", "3R", "Group"),
+            new(3, "Highlight", "D", "Lead.", "first", "4R"),
+            new(3, "Highlight", "D", "", "second", "5R", "4R", "Group"),
+            new(3, "Text", "E", "To the member.", "", "6R", "5R", "R"),
+        ]);
+
+        string text = ReviewMarks.Format(marks.Select(m => m.Mark));
+        Assert.Single(Regex.Matches(text, "One\\."));
+        Assert.Single(Regex.Matches(text, "Two\\."));
+        Assert.Contains("- p. 2 · highlight · C: \"x\" — Self.", text, StringComparison.Ordinal);
+        Assert.Contains("- p. 3 · highlight · D: \"first … second\" — Lead.", text, StringComparison.Ordinal);
+        Assert.Contains("- p. 3 · note · E: To the member.", text, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(text, "second"));
+    }
+
+    [Fact]
+    public void ToMarks_CutsALongAuthor()
+    {
+        // Review #55: the author was kept whole.
+        var mark = Assert.Single(PdfAnnotations.ToMarks([new(1, "Text", new string('a', 5_000), "Hi.", "")])).Mark;
+        Assert.Equal(new string('a', BrowserPdfReader.MaxAuthorChars) + "…", mark.Author);
+        Assert.Contains(".slice(0, " + (BrowserPdfReader.MaxAuthorChars + 1) + ")", BrowserPdfReader.AnnotationsExpression(1, 2, 10), StringComparison.Ordinal);
+    }
+
+    private void Many(int pages, Func<int, int> perPage)
+    {
+        Pages(pages);
+        _browser.PdfAnnotations.Clear();
+        for (int page = 1; page <= pages; page++)
+        {
+            for (int i = 0; i < perPage(page); i++)
+            {
+                _browser.PdfAnnotations.Add(new(page, "Caret", "", "", ""));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Annotations_AtTheCap_EndingMidDocument_TheNextCallListsTheRest_NothingHeldAsWhole()
+    {
+        // Review #44: the capped read said it went through every page and was held whole, so the rest read as no marks.
+        Many(25, _ => 100);
+        string first = await Read(("annotations", true));
+        Assert.DoesNotContain("- p. 20 ·", first, StringComparison.Ordinal);
+        var next = Regex.Match(first, @"pages: ""(\d+)-25"" for the rest\)$");
+        Assert.True(next.Success, first[^200..]);
+        Assert.True(int.Parse(next.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) <= 20);
+
+        string rest = await Read(("annotations", true), ("pages", "20-25"));
+        Assert.Contains("- p. 20 · insert", rest, StringComparison.Ordinal);
+        Assert.Contains("- p. 25 · insert", rest, StringComparison.Ordinal);
+        Assert.Equal(20, _browser.PdfReadOptionsSeen.Last(o => o.Annotations).AnnotationsFrom);   // not held as whole: read again from p. 20
+
+        // A narrow range wholly before the cap has no tail (review #65).
+        Assert.DoesNotContain("ask again", await Read(("annotations", true), ("pages", "1-3")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Annotations_OnePageHoldingTheCap_SaysSo_AndPointsPastIt()
+    {
+        Many(3, page => page == 1 ? 2_500 : 1);
+        string answer = await Read(("annotations", true));
+
+        Assert.Single(Regex.Matches(answer, Regex.Escape(PdfText.AnnotationsPageCapped(1, BrowserPdfReader.MaxAnnotations))));
+        Assert.Matches(@"pages: ""2-3"" for the rest\)$", answer);
+        Assert.True(answer.Length <= WorkingDirectory.MaxReadChars, answer.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Annotations_OnePagePastTheRoom_IsListedCompactly_TheCountSaid()
+    {
+        // Review #14: the first mark went in whole whatever its size, and the rest of the page was dropped unsaid.
+        Pages(2);
+        _browser.PdfAnnotations.Clear();
+        for (int i = 0; i < 400; i++)
+        {
+            _browser.PdfAnnotations.Add(new(1, "Text", "Ana", i + " " + new string('c', 3_000), "", i + "R"));
+            for (int r = 0; r < 3; r++)
+            {
+                _browser.PdfAnnotations.Add(new(1, "Text", "Bo", "reply " + r, "", i + "R" + r, i + "R", "R"));
+            }
+        }
+
+        _browser.PdfAnnotations.Add(new(2, "Text", "Cy", "On two.", ""));
+        string answer = await Read(("annotations", true));
+
+        Assert.True(answer.Length <= WorkingDirectory.MaxReadChars, answer.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains(PdfText.RepliesCount(3), answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("  - reply", answer, StringComparison.Ordinal);
+        Assert.Matches(@"\(p\. 1 holds 400 comments and marks; the first \d+ are listed\)\n\(listed through p\. 1; ask again with pages: ""2"" for the rest\)$", answer);
+    }
+
+    [Fact]
+    public void Tables_TwoColumnsOfProse_BesideATable_KeepEachColumnInOrder()
+    {
+        // Review #18: rows were read left to right across the columns once a page held a table.
+        var items = new List<PdfTextItem>();
+        for (int r = 0; r < 4; r++)
+        {
+            items.Add(new PdfTextItem("Left line " + r, 50, 760 - r * 12, 200, 10, LineEnd: true));
+        }
+
+        for (int r = 0; r < 4; r++)
+        {
+            items.Add(new PdfTextItem("Right line " + r, 300, 760 - r * 12, 200, 10, LineEnd: true));
+        }
+
+        items.AddRange(Statement(600));
+        var rebuilt = PdfTables.Rebuild(items);
+
+        Assert.Equal(1, rebuilt.Tables);
+        Assert.StartsWith("Left line 0\nLeft line 1\nLeft line 2\nLeft line 3\nRight line 0\nRight line 1\nRight line 2\nRight line 3\n", rebuilt.Text, StringComparison.Ordinal);
+        Assert.Contains(StatementTable, rebuilt.Text, StringComparison.Ordinal);
     }
 }

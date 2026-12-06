@@ -632,6 +632,11 @@ public static class FavoritesText
 
     public const string NoComfyInput = "no ComfyUI workflow here takes a picture (or ComfyUI URL is empty)";
 
+    /// <summary>
+    /// Use as ComfyUI input on a picture whose path holds <c>"</c> (2026-12-06, review #33): the draft's <c>--image "…"</c> can't hold it. Pinned.
+    /// </summary>
+    public static string ComfyInputQuote(string name) => "can't use " + name + " as ComfyUI input: its path holds a \" (rename it first)";
+
     public static string ComfyPickTitle(string name) => $"{name}: which workflow?";
 
     public static string ComfyMoreImages(string workflow, int count) => $"{workflow} takes {Count(count)} pictures: add --image2{(count > 2 ? " and --image3" : "")} yourself";

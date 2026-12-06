@@ -174,74 +174,32 @@ internal sealed class ProcessMenu
         return ShellText.ListHeader(sessions.Count, sessions.Count(s => !s.HasExited));
     }
 
-    /// <summary>The question before the kill: <c>⚡ Stop proc_3f2a1b (npm run dev)?</c></summary>
-    public static string KillPrompt(ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return ChatScreen.ProcessToolGlyph + " Stop " + session.Id + " (" + ProcessWindowText.Label(session.Label) + ")?";
-    }
+    // The pane's questions and notices live in ProcessWindowText (2026-12-06, review #45: they were inline here); these forward, so the
+    // window and the pane can't drift.
 
-    /// <summary>
-    /// The line under a foreground run's kill question (2026-12-05): what its waiter gets; null for a background run. Pinned.
-    /// </summary>
-    public static string? KillCaption(ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return session.Moved || session.Mine && session.Owner is null ? null : session.Owner switch
-        {
-            ForegroundOwner.RunCommand or ForegroundOwner.ExecuteCode => "The model gets what it printed so far.",
-            ForegroundOwner.Cmd => "Your /cmd keeps what it printed so far.",
-            ForegroundOwner.Verify => "The Ralph loop stops.",
-            _ => null,
-        };
-    }
+    /// <summary><see cref="ProcessWindowText.KillPrompt"/>.</summary>
+    public static string KillPrompt(ProcessSession session) => ProcessWindowText.KillPrompt(session);
 
-    /// <summary>The question before a move to the background (2026-12-05): <c>⚡ Move run_7c1e09 (dotnet test …) to the background?</c> Pinned.</summary>
-    public static string BackgroundPrompt(ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return ChatScreen.ProcessToolGlyph + " Move " + session.Id + " (" + ProcessWindowText.Label(session.Label) + ") to the background?";
-    }
+    /// <summary><see cref="ProcessWindowText.KillCaption"/>.</summary>
+    public static string? KillCaption(ProcessSession session) => ProcessWindowText.KillCaption(session);
 
-    /// <summary>The line under it: who stops waiting. Pinned.</summary>
-    public static string BackgroundCaption(ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return session.Owner == ForegroundOwner.Cmd ? "Your /cmd stops waiting; it keeps running." : "The model stops waiting; it keeps running.";
-    }
+    /// <summary><see cref="ProcessWindowText.BackgroundPrompt"/>.</summary>
+    public static string BackgroundPrompt(ProcessSession session) => ProcessWindowText.BackgroundPrompt(session);
 
-    /// <summary>A declined move: the run stays where it was. Pinned.</summary>
-    public static string KeptForegroundNotice(string id) => "(" + ChatScreen.ProcessToolGlyph + " " + id + " kept in the foreground)";
+    /// <summary><see cref="ProcessWindowText.BackgroundCaption"/>.</summary>
+    public static string BackgroundCaption(ProcessSession session) => ProcessWindowText.BackgroundCaption(session);
 
-    /// <summary>
-    /// What a move to the background said (2026-12-05), the pane's and the window's alike: moved, or why not — already in the background, a
-    /// Ralph check, an <c>execute_code</c> run, ended, at the cap, the app closing. Pinned.
-    /// </summary>
-    public static string BackgroundNotice(BackgroundOutcome outcome, ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        string glyph = ChatScreen.ProcessToolGlyph;
-        return outcome switch
-        {
-            BackgroundOutcome.Moved => "(" + glyph + " " + session.Id + " moved to the background)",
-            BackgroundOutcome.AlreadyBackground => "(" + glyph + " " + session.Id + " runs in the background already)",
-            BackgroundOutcome.RalphCheck => "(" + glyph + " " + session.Id + " can't move: the Ralph check waits for its result)",
-            BackgroundOutcome.Script => "(" + glyph + " " + session.Id + " can't move: execute_code's script folder goes when it ends)",
-            BackgroundOutcome.AtCap => ShellText.TooManyProcesses(ProcessRegistry.MaxRunning),
-            BackgroundOutcome.ShuttingDown => "(" + glyph + " " + session.Id + " can't move: the app is closing)",
-            _ => EndedNotice(session),
-        };
-    }
+    /// <summary><see cref="ProcessWindowText.KeptForegroundNotice"/>.</summary>
+    public static string KeptForegroundNotice(string id) => ProcessWindowText.KeptForegroundNotice(id);
 
-    /// <summary>The kill sent: the exit's own line follows in the chat.</summary>
-    public static string StoppingNotice(string id) => "(" + ChatScreen.ProcessToolGlyph + " stopping " + id + ")";
+    /// <summary><see cref="ProcessWindowText.BackgroundNotice"/>.</summary>
+    public static string BackgroundNotice(BackgroundOutcome outcome, ProcessSession session) => ProcessWindowText.BackgroundNotice(outcome, session);
 
-    /// <summary>The kill on a process that has ended already (or ended while the question stood): its state, nothing done.</summary>
-    public static string EndedNotice(ProcessSession session)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        return "(" + ChatScreen.ProcessToolGlyph + " " + session.Id + " has ended: " + ProcessWindowText.State(session) + ")";
-    }
+    /// <summary><see cref="ProcessWindowText.StoppingNotice"/>.</summary>
+    public static string StoppingNotice(string id) => ProcessWindowText.StoppingNotice(id);
+
+    /// <summary><see cref="ProcessWindowText.EndedNotice"/>.</summary>
+    public static string EndedNotice(ProcessSession session) => ProcessWindowText.EndedNotice(session);
 
     /// <summary>
     /// The row <paramref name="session"/> stands on in <paramref name="rows"/> (the list read again; null rows are headings), or, once it is
@@ -371,7 +329,8 @@ internal sealed class ProcessMenu
                     (foreground, background) = Read();
                     if (foreground.Count + background.Count == 0)
                     {
-                        return;
+                        cursor = -1;   // 2026-12-06, review #46: the live "none yet" page, never a closed pane
+                        continue;
                     }
 
                     var next = Rows(foreground, background, running);
@@ -403,7 +362,8 @@ internal sealed class ProcessMenu
                 (foreground, background) = Read();
                 if (foreground.Count + background.Count == 0)
                 {
-                    return;
+                    cursor = -1;   // 2026-12-06, review #46: the live "none yet" page, never a closed pane
+                    continue;
                 }
 
                 cursor = CursorAfter(Rows(foreground, background, running), under, pick.Row);
@@ -416,7 +376,7 @@ internal sealed class ProcessMenu
     }
 
     /// <summary>The foreground runs and the registry's sessions, read now.</summary>
-    private (IReadOnlyList<ProcessSession> Foreground, IReadOnlyList<ProcessSession> Background) Read() => (_processes.Foreground(), _processes.List());
+    private (IReadOnlyList<ProcessSession> Foreground, IReadOnlyList<ProcessSession> Background) Read() => _processes.Snapshot();
 
     /// <summary>The first row that is a process, 0 for none.</summary>
     private static int FirstSessionRow(IReadOnlyList<ProcessSession?> entries)

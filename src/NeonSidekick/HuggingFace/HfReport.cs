@@ -200,7 +200,22 @@ public static class HfReport
             return "No fit marks: there is no embedded model support here.";
         }
 
-        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : EmbeddedLlmText.FitMarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0) + "; ~ is an estimate from the parameters";
+        return fit.WhyNone is { } why ? EmbeddedLlmText.FitNoneCaption(why) : EmbeddedLlmText.FitMarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0) + "; " + HfText.EstimateNote;
+    }
+
+    /// <summary>
+    /// The Files tab's legend row (2026-12-06): <see cref="Legend"/>'s three cases, the marks with the GPU but without the estimate's sentence,
+    /// which is a row of its own under the table (<see cref="HfText.EstimateNote"/>) when some size is an estimate.
+    /// </summary>
+    public static string LegendRow(HfFit fit)
+    {
+        ArgumentNullException.ThrowIfNull(fit);
+        if (!fit.Service || fit.WhyNone is not null)
+        {
+            return Legend(fit);
+        }
+
+        return EmbeddedLlmText.FitMarksLegend + " · GPU " + HfText.Gib(fit.GpuBytes ?? 0);
     }
 
     /// <summary>
@@ -253,7 +268,7 @@ public static class HfReport
         }
 
         text.Append(string.Join(" · ", head)).Append('\n');
-        if (fit.Local.RunningLine() is { } running)
+        if (fit.Local.RunningLine(m => UntrustedText.Fenced(UntrustedText.OneLine(m))) is { } running)
         {
             text.Append(running).Append('\n');
         }

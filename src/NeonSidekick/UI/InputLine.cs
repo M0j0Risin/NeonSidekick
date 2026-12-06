@@ -856,7 +856,7 @@ public sealed partial class InputLine
         // A queued line's events, ahead of the console (2026-09-18).
         var pending = replay is { Count: > 0 } ? new Queue<InputEvent>(replay) : null;
 
-        _pane.BeginInput();
+        _pane.BeginInput(chat: ReferenceEquals(line, _chat));   // the input buttons only on the chat editor's row (review #43)
         _hintClicks.Reset();
         try
         {

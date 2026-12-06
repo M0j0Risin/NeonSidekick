@@ -14,7 +14,7 @@ public sealed record HfContextPick(KvPrecision Precision, long? Context);
 
 /// <summary>
 /// The KV cache math behind the Files tab's context column (2026-12-05), mirroring llama.cpp's own layer rules (checked in its source: the
-/// hybrid layer rule in <c>src/models/qwen35moe.cpp</c>, <c>load_swa_pattern</c>, <c>is_mla()</c> in <c>llama-kv-cache.cpp</c>). Only shapes it
+/// hybrid layer rule in <c>src/models/qwen35moe.cpp</c>, <c>set_swa_pattern</c>, <c>is_mla()</c> in <c>llama-kv-cache.cpp</c>). Only shapes it
 /// knows are counted; anything else gives null, never a guess. Flash attention is assumed (the launch passes no <c>-fa</c>, so llama.cpp's
 /// <c>auto</c> applies). Pure.
 /// </summary>
@@ -115,7 +115,8 @@ public static class HfKv
             sliding = header.ArchFlags("attention.sliding_window_pattern") is { } flags
                 ? Enumerable.Range(0, layers).Select(i => i < flags.Length && flags[i]).ToArray()
                 : (header.ArchNumber("attention.sliding_window_pattern") is { } n ? (int)n : SwaDefaults.TryGetValue(arch, out int d) ? d : (int?)null) is { } pattern
-                    ? Enumerable.Range(0, layers).Select(i => pattern > 0 && i % pattern < pattern - 1).ToArray()
+                    // llama.cpp's set_swa_pattern: a pattern of 0 makes every layer slide (2026-12-06, review #10: read as none).
+                    ? Enumerable.Range(0, layers).Select(i => pattern == 0 || (pattern > 0 && i % pattern < pattern - 1)).ToArray()
                     : null;
             if (sliding is null)
             {

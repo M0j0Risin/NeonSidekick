@@ -238,10 +238,10 @@ public enum SlashCommand
     /// </summary>
     ProjectInit,
 
-    /// <summary><c>/expand</c>: every folded tool run, code block, diff (2026-10-04) and thinking block in the transcript unfolded, and the ones to come (2026-09-22, the user's ask: what <c>/tools expand</c> did that morning, as a root word). No argument; Ctrl+O flips the same state.</summary>
+    /// <summary><c>/expand</c>: every folded tool run, code block, diff (2026-10-04), thinking block and command output (2026-12-06) in the transcript unfolded, and the ones to come (2026-09-22, the user's ask: what <c>/tools expand</c> did that morning, as a root word). No argument; Ctrl+O flips the same state.</summary>
     Expand,
 
-    /// <summary><c>/collapse</c>: every tool run, code block and diff past its collapse count, and every thinking block, folded again (2026-09-22, the user's ask: what <c>/tools collapse</c> did, as a root word). No argument.</summary>
+    /// <summary><c>/collapse</c>: every tool run, code block and diff past its collapse count, and every thinking block and command output (2026-12-06), folded again (2026-09-22, the user's ask: what <c>/tools collapse</c> did, as a root word). No argument.</summary>
     Collapse,
 
     /// <summary>

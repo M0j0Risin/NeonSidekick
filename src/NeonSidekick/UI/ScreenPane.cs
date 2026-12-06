@@ -405,6 +405,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // pane's last row when drawn, under the toolbar.
     private Func<int, UI.PerfRow?> _perf = static _ => null;
     private int _perfRows;
+
+    // The meters the drawn performance bar shows whole (2026-12-06, review #20); empty without the bar.
+    private IReadOnlySet<string> _perfShown = new HashSet<string>();
     private string? _shownPerf;
 
     // The home bar (2026-10-12): the provider (asked with the row's cells; null = no row), the rows the last draw gave it
@@ -1353,6 +1356,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
+    /// The meters the last drawn performance bar showed whole (<see cref="PerfRow.Shown"/>, 2026-12-06, review #20), empty without one: the Status
+    /// bar leaves out only what is here.
+    /// </summary>
+    public IReadOnlySet<string> PerfShown
+    {
+        get { lock (_gate) { return _perfShown; } }
+    }
+
+    /// <summary>
     /// The session's picture strip (later still on 2026-09-24): drawn <see cref="UI.PictureStrip.Rows"/> tall under a rule of
     /// its own (<see cref="StripRuleRows"/>, 2026-09-25) and over the upper rule while this answers one with pictures in it, no overlay is open, the window keeps
     /// <see cref="StripTranscriptRows"/> transcript rows over the strip and the pane, and is at least
@@ -1446,8 +1458,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The fewest cells the draft keeps for itself before the button gives way (a very narrow window).
     private const int EmojiButtonMinCells = 10;
 
-    /// <summary>Whether the input row's buttons may show now: no overlay, and the idle line or a reply's live row (2026-12-05).</summary>
-    private bool InputButtonsAllowed() => _overlay is null && (_busyLabel is null || _liveRow());
+    /// <summary>
+    /// Whether the input row's buttons may show now: no overlay, and the chat editor's idle line (2026-12-06, review #43: a click works there
+    /// alone) or a reply's live row (2026-12-05; always the chat editor's).
+    /// </summary>
+    private bool InputButtonsAllowed() => _overlay is null && (_busyLabel is null ? Volatile.Read(ref _chatRead) : _liveRow());
+
+    // Whether the read on the row is the chat editor's (BeginInput's, 2026-12-06).
+    private bool _chatRead = true;
 
     /// <summary>Whether a layout at <paramref name="width"/> makes room for the emoji button now (see <see cref="EmojiButton"/>).</summary>
     private bool EmojiButtonApplies(int width) =>
@@ -5332,10 +5350,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The start of a read: the prompt glyph is written where the cursor is (disabled), or the
-    /// row is already on the screen (enabled). Either way the row's bookkeeping starts over.
+    /// row is already on the screen (enabled). Either way the row's bookkeeping starts over. <paramref name="chat"/>: the chat editor's read
+    /// (2026-12-06, review #43): the ✕ and ☺ buttons work only there, so another read (a name, a key, a path, <c>/draft</c>) draws neither.
     /// </summary>
-    public void BeginInput()
+    public void BeginInput(bool chat = true)
     {
+        Volatile.Write(ref _chatRead, chat);
         if (!Enabled)
         {
             _inner.Write(new RawText(InputLine.PromptGlyph, Theme.User));
@@ -6480,6 +6500,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         // the smallest pane and the toolbar; from here on the bars count as one (barRows) wherever the toolbar did alone.
         var perf = _perf(Math.Max(1, w - 1));
         int perfRows = perf is not null && h >= PaneRows + 2 + hintsRows + toolbarRows ? 1 : 0;
+        _perfShown = perfRows > 0 ? perf!.Shown ?? new HashSet<string>() : new HashSet<string>();
 
         // The home bar (2026-10-12) under the performance bar, the last row, when the window keeps a transcript row over the
         // smallest pane and the other bars: in a short window it goes first.
@@ -6706,10 +6727,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             // committed into the flow first (the terminal scrolls it away like any transcript), the tail
             // is drawn under the flow and lifted with the pane next time.
             List<SegmentLine>? live = null;
-            if (_live is ThinkingBlock { Streaming: true })
+            if (_live is IFoldingLiveBlock { Streaming: true })
             {
-                // Streaming thinking shows its tail (2026-09-26) and nothing of it is committed: the
-                // whole block goes into the flow as one group when it folds (FlushLive).
+                // Streaming thinking shows its tail (2026-09-26), a command's output too (2026-12-06, Item #9), and nothing of it is
+                // committed: the whole block goes into the flow as one group when it folds (FlushLive).
                 live = LiveLayout(w, region);
             }
             else if (_live is not null)
@@ -7272,9 +7293,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             _store.EndGroup();
         }
-        else if (_live is ThinkingBlock thinking)
+        else if (_live is IFoldingLiveBlock folding)
         {
-            EndThinkingGroup(thinking);
+            EndFoldedGroup(folding);
         }
 
         ForgetLive();
@@ -7286,8 +7307,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     private List<SegmentLine> LiveLayout(int width, int region)
     {
-        return _live is ThinkingBlock { Streaming: true } thinking
-            ? ThinkingBlock.Tail(RenderLines(thinking.LiveView(), _inner, width), region)
+        return _live is IFoldingLiveBlock { Streaming: true } folding
+            ? ThinkingBlock.Tail(RenderLines(folding.LiveView(), _inner, width), region)
             : ReplyLayout(width, out _, out _, out _, out _);
     }
 
@@ -7465,9 +7486,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     private void CommitLiveRowsAt(List<SegmentLine> lines, int from, int to, int width, bool final)
     {
-        if (_live is ThinkingBlock thinking)
+        if (_live is IFoldingLiveBlock folding)
         {
-            CommitThinkingRows(thinking, lines, from, to, final);
+            CommitFoldedRows(folding, lines, from, to, final);
             return;
         }
 
@@ -7830,23 +7851,22 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// Rows <paramref name="from"/> to <paramref name="to"/> of a thinking block (2026-09-26) into the
-    /// flow as a thinking group (<see cref="Scrollback.BeginThinkingGroup"/>): its header row the
-    /// summary, written as a code label is, every other row a member. The excess commit of a long
-    /// block carries on in the same group at the next commit; <paramref name="final"/> (the slot is
-    /// emptied: the answer started) folds it to <see cref="ThinkingFoldText.Summary"/>.
+    /// Rows <paramref name="from"/> to <paramref name="to"/> of a folding block (2026-09-26, a thinking block; a command's output since
+    /// 2026-12-06) into the flow as a folded group (<see cref="Scrollback.BeginFoldedGroup(IReadOnlyList{Segment})"/>): its header row the
+    /// summary, written as a code label is, every other row a member. The excess commit of a long block carries on in the same group at
+    /// the next commit; <paramref name="final"/> (the slot is emptied) folds it to the block's own <see cref="IFoldingLiveBlock.Summary"/>.
     /// </summary>
-    private void CommitThinkingRows(ThinkingBlock thinking, List<SegmentLine> lines, int from, int to, bool final)
+    private void CommitFoldedRows(IFoldingLiveBlock block, List<SegmentLine> lines, int from, int to, bool final)
     {
         for (int i = from; i < to; i++)
         {
             if (i == 0)
             {
                 var segments = new List<Segment>(lines[0]);
-                StoreStarting(() => _store.BeginThinkingGroup(segments, Width, BornWidth));
+                StoreStarting(() => _store.BeginFoldedGroup(segments, Width, BornWidth));
                 WriteSummaryRow(segments);
             }
-            else if (_store.ThinkingGroupOpen)
+            else if (_store.FoldedGroupOpen)
             {
                 var segments = new List<Segment>(lines[i].Count + 1);
                 segments.AddRange(lines[i]);
@@ -7861,22 +7881,21 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         if (final)
         {
-            EndThinkingGroup(thinking);
+            EndFoldedGroup(block);
         }
     }
 
-    /// <summary>The open thinking group given its summary, from the block's <see cref="ThinkingBlock.Elapsed"/>, and ended: it folds. Nothing without one.</summary>
-    private void EndThinkingGroup(ThinkingBlock thinking)
+    /// <summary>The open folded group given its summary, the block's own (<see cref="IFoldingLiveBlock.Summary"/>), and ended: it folds. Nothing without one.</summary>
+    private void EndFoldedGroup(IFoldingLiveBlock block)
     {
-        if (!_store.ThinkingGroupOpen)
+        if (!_store.FoldedGroupOpen)
         {
             return;
         }
 
-        var elapsed = thinking.Elapsed ?? TimeSpan.Zero;
-        _store.SetThinkingGroupSummary(
-            [new Segment(ThinkingFoldText.Summary(elapsed, expanded: false, thinking.Text), Theme.DimText)],
-            [new Segment(ThinkingFoldText.Summary(elapsed, expanded: true, thinking.Text), Theme.DimText)],
+        _store.SetFoldedGroupSummary(
+            [new Segment(block.Summary(expanded: false), Theme.DimText)],
+            [new Segment(block.Summary(expanded: true), Theme.DimText)],
             Width,
             BornWidth);
         _store.EndGroup();

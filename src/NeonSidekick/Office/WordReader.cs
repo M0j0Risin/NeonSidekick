@@ -79,15 +79,37 @@ public sealed partial class WordReader
     /// <summary>The most tracked changes listed one by one; the rest are counted.</summary>
     public const int MaxChangesListed = 200;
 
+    /// <summary>
+    /// The most comment ranges open at once (filling or full, 2026-12-06, review #26): a start past it is ignored, its comment then listed
+    /// without covered text, as one whose range never closes is.
+    /// </summary>
+    public const int MaxOpenRanges = 1_000;
+
+    /// <summary>
+    /// The deepest a comment's replies nest (2026-12-06, review #22): past it, the rest of the chain is listed as replies at that level, so a
+    /// chain thousands deep never recurses that far.
+    /// </summary>
+    public const int MaxReplyDepth = 50;
+
     private const string W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
     private const string W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
 
-    /// <summary>One tracked change met in the body: who, which way, its text, the heading above it.</summary>
-    private sealed record TrackedChange(string Author, bool Inserted, string Text, string? Heading);
+    /// <summary>One tracked change met in the body: who, which way, its text, the heading above it; <paramref name="Table"/> a whole table.</summary>
+    private sealed record TrackedChange(string Author, bool Inserted, string Text, string? Heading, bool Table = false);
 
     private readonly List<TrackedChange> _changes = [];
     private readonly Dictionary<string, (StringBuilder Text, string? Heading)> _openRanges = new(StringComparer.Ordinal);
+
+    /// <summary>Ranges whose covered text is full (review #26): kept for their end, no longer walked for every run of text.</summary>
+    private readonly Dictionary<string, (string Covered, string? Heading)> _fullRanges = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Covered, string? Heading)> _ranges = new(StringComparer.Ordinal);
+
+    /// <summary>The ids of the comment ranges started in the paragraphs being read (review #28): refiled when a paragraph turns out a heading.</summary>
+    private readonly List<string> _rangesStarted = [];
+    private int _paragraphs;
+
+    /// <summary>A whole block's insertion or deletion around the blocks being read (review #27): a table in it is marked and counted once.</summary>
+    private (bool Inserted, string Author)? _blockChange;
     private readonly List<(string Id, string Label)> _sectionRefs = [];
     private string? _heading;
     private string? _lastParaId;
@@ -207,6 +229,9 @@ public sealed partial class WordReader
                     }
 
                     return;
+                case "tbl" when _blockChange is { } change && !nested && !_aloud:
+                    ChangedTable(reader, emit, change.Inserted, change.Author);
+                    return;
                 case "tbl":
                     Table(reader, emit, nested);
                     return;
@@ -246,6 +271,27 @@ public sealed partial class WordReader
 
     /// <summary>A paragraph rendered: its heading's <c>#</c>s or its list mark, the text; empty when it holds none.</summary>
     private (string Text, bool List) Paragraph(XmlReader reader)
+    {
+        int changesAt = _changes.Count;
+        int rangesAt = _rangesStarted.Count;
+        _paragraphs++;
+        try
+        {
+            return Paragraph(reader, changesAt, rangesAt);
+        }
+        finally
+        {
+            _paragraphs--;
+            _rangesStarted.RemoveRange(rangesAt, _rangesStarted.Count - rangesAt);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Paragraph(XmlReader)"/>'s body. A heading in the main part is known only once its text is read, so the changes filed and the
+    /// comment ranges started while reading it (from <paramref name="changesAt"/> and <paramref name="rangesAt"/> on) are moved under it then
+    /// (2026-12-06, review #28: they were filed under the heading before), and the heading's name has its tracked-change marks taken off.
+    /// </summary>
+    private (string Text, bool List) Paragraph(XmlReader reader, int changesAt, int rangesAt)
     {
         var line = new Line(this);
         string? style = null;
@@ -303,7 +349,8 @@ public sealed partial class WordReader
         {
             if (_part == _main)
             {
-                _heading = text;
+                _heading = Unmarked(text);
+                Refile(changesAt, rangesAt);
             }
 
             return (new string('#', Math.Min(heading, 6)) + " " + text, false);
@@ -965,22 +1012,58 @@ public sealed partial class WordReader
 
         var byId = comments.GroupBy(c => c.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var shown = new HashSet<string>(StringComparer.Ordinal);
-        ReviewMark Mark(string id, bool reply)
+        List<string> Kids(string id) => replies.TryGetValue(id, out var list) ? [.. list.Where(k => !shown.Contains(k))] : [];
+
+        // Review #22: the nesting stops at MaxReplyDepth, the rest of the chain listed flat at that level, walked without recursion.
+        List<ReviewMark> Flat(string id)
+        {
+            var flat = new List<ReviewMark>();
+            var stack = new Stack<string>(Enumerable.Reverse(Kids(id)));
+            while (stack.Count > 0)
+            {
+                string next = stack.Pop();
+                if (!shown.Add(next))
+                {
+                    continue;
+                }
+
+                var c = byId[next];
+                flat.Add(new ReviewMark("", Files.ReviewMarks.Reply, c.Author, c.Text));
+                foreach (string kid in Enumerable.Reverse(Kids(next)))
+                {
+                    stack.Push(kid);
+                }
+            }
+
+            return flat;
+        }
+
+        ReviewMark Mark(string id, bool reply, int depth)
         {
             shown.Add(id);
             var c = byId[id];
-            var kids = replies.TryGetValue(id, out var list) ? list.Where(k => !shown.Contains(k)).ToList() : [];
+            List<ReviewMark> kids = depth < MaxReplyDepth ? [.. Kids(id).Select(k => Mark(k, true, depth + 1))] : Flat(id);
             if (reply)
             {
-                return new ReviewMark("", Files.ReviewMarks.Reply, c.Author, c.Text, Replies: [.. kids.Select(k => Mark(k, true))]);
+                return new ReviewMark("", Files.ReviewMarks.Reply, c.Author, c.Text, Replies: kids);
             }
 
             _ranges.TryGetValue(id, out var range);
             string where = range.Heading is { } heading ? OfficeText.Under(heading) : OfficeText.AtStart;
-            return new ReviewMark(where, OfficeText.CommentKind, c.Author, c.Text, range.Covered is { Length: > 0 } covered ? covered : null, [.. kids.Select(k => Mark(k, true))]);
+            return new ReviewMark(where, OfficeText.CommentKind, c.Author, c.Text, range.Covered is { Length: > 0 } covered ? covered : null, kids);
         }
 
-        var marks = tops.Where(id => !shown.Contains(id)).Select(id => Mark(id, false)).ToList();
+        // Every comment listed once: the threads from their tops, then any not reached from one (replies in a cycle, review #22) as their own
+        // marks, in document order.
+        var marks = tops.Where(id => !shown.Contains(id)).Select(id => Mark(id, false, 0)).ToList();
+        foreach (var c in comments)
+        {
+            if (!shown.Contains(c.Id))
+            {
+                marks.Add(Mark(c.Id, false, 0));
+            }
+        }
+
         if (marks.Count > 0)
         {
             Section(OfficeText.CommentsHeading, [Files.ReviewMarks.Format(marks)]);
@@ -1033,8 +1116,8 @@ public sealed partial class WordReader
     {
         if (_changes.Count == 0)
         {
-            _lastWasList = false;
-            Body(OfficeText.NoTrackedChanges, false);
+            // Under its heading, so it never reads as part of the section above (2026-12-06, review #29).
+            Section(OfficeText.TrackedChangesHeading, [OfficeText.NoTrackedChanges]);
             return;
         }
 
@@ -1048,7 +1131,7 @@ public sealed partial class WordReader
         {
             string where = change.Heading is { } heading ? OfficeText.Under(heading) : OfficeText.AtStart;
             string text = change.Text.Length <= 200 ? change.Text : Files.TextCut.Safe(change.Text, 200) + "…";
-            lines.Add(OfficeText.ChangeLine(where, change.Author, change.Inserted, text));
+            lines.Add(OfficeText.ChangeLine(where, change.Author, change.Inserted, text, change.Table));
         }
 
         if (_changes.Count > MaxChangesListed)
@@ -1081,37 +1164,122 @@ public sealed partial class WordReader
 
         if (reader.LocalName == "commentRangeStart")
         {
-            _openRanges[id] = (new StringBuilder(), _heading);
+            // Review #26: at most MaxOpenRanges open (filling or full); a start past it is left out, its comment listed without covered text.
+            if (_openRanges.ContainsKey(id) || _fullRanges.ContainsKey(id) || _openRanges.Count + _fullRanges.Count < MaxOpenRanges)
+            {
+                _fullRanges.Remove(id);
+                _openRanges[id] = (new StringBuilder(), _heading);
+                if (_paragraphs > 0)
+                {
+                    _rangesStarted.Add(id);
+                }
+            }
         }
         else if (_openRanges.Remove(id, out var open))
         {
             _ranges[id] = (open.Text.ToString().Trim(), open.Heading);
         }
+        else if (_fullRanges.Remove(id, out var full))
+        {
+            _ranges[id] = full;
+        }
     }
 
-    /// <summary>Text written into the paragraph, kept for every comment range open around it.</summary>
+    /// <summary>
+    /// Text written into the paragraph, kept for every comment range still filling around it; a range that fills moves to
+    /// <see cref="_fullRanges"/>, so the walk is only over ranges that still take text (2026-12-06, review #26).
+    /// </summary>
     private void Capture(ReadOnlySpan<char> text)
     {
-        foreach (var (_, open) in _openRanges)
+        List<string>? filled = null;
+        foreach (var (id, open) in _openRanges)
         {
             int room = MaxCoveredChars - open.Text.Length;
             if (room > 0)
             {
                 open.Text.Append(text[..Math.Min(text.Length, room)]);
             }
+
+            if (open.Text.Length >= MaxCoveredChars)
+            {
+                (filled ??= []).Add(id);
+            }
         }
+
+        MoveFull(filled);
     }
 
     /// <summary>A paragraph's end inside an open range: one space.</summary>
     private void CaptureBreak()
     {
-        foreach (var (_, open) in _openRanges)
+        List<string>? filled = null;
+        foreach (var (id, open) in _openRanges)
         {
             if (open.Text.Length > 0 && open.Text[^1] != ' ' && open.Text.Length < MaxCoveredChars)
             {
                 open.Text.Append(' ');
             }
+
+            if (open.Text.Length >= MaxCoveredChars)
+            {
+                (filled ??= []).Add(id);
+            }
         }
+
+        MoveFull(filled);
+    }
+
+    private void MoveFull(List<string>? filled)
+    {
+        foreach (string id in filled ?? [])
+        {
+            if (_openRanges.Remove(id, out var open))
+            {
+                _fullRanges[id] = (open.Text.ToString().Trim(), open.Heading);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A paragraph that turned out a heading (review #28): its tracked changes from <paramref name="changesAt"/> on, and the comment ranges
+    /// started in it, wherever they now are (still filling, full, or closed inside it), placed under it.
+    /// </summary>
+    private void Refile(int changesAt, int rangesAt)
+    {
+        for (int i = changesAt; i < _changes.Count; i++)
+        {
+            _changes[i] = _changes[i] with { Heading = _heading };
+        }
+
+        for (int i = rangesAt; i < _rangesStarted.Count; i++)
+        {
+            string id = _rangesStarted[i];
+            if (_openRanges.TryGetValue(id, out var open))
+            {
+                _openRanges[id] = (open.Text, _heading);
+            }
+            else if (_fullRanges.TryGetValue(id, out var full))
+            {
+                _fullRanges[id] = (full.Covered, _heading);
+            }
+            else if (_ranges.TryGetValue(id, out var closed))
+            {
+                _ranges[id] = (closed.Covered, _heading);
+            }
+        }
+    }
+
+    /// <summary>A heading's name as it is listed: a tracked deletion's words dropped, an insertion's marks taken off (review #28).</summary>
+    private static string Unmarked(string text)
+    {
+        if (!text.Contains(OfficeText.InsertOpen, StringComparison.Ordinal) && !text.Contains(OfficeText.DeleteOpen, StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        string kept = DeletedSpan().Replace(text, "");
+        kept = kept.Replace(OfficeText.InsertOpen, "", StringComparison.Ordinal).Replace(OfficeText.InsertClose, "", StringComparison.Ordinal);
+        return MultiSpace().Replace(kept, " ").Trim();
     }
 
     /// <summary>
@@ -1121,7 +1289,7 @@ public sealed partial class WordReader
     private void Change(XmlReader reader, Line line, bool inserted)
     {
         string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
-        int open = line.Mark(inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen);
+        int open = line.Mark(inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen, out bool spaced);
         int at = line.Length;
         bool before = _inDeletion;
         _inDeletion = before || !inserted;
@@ -1137,39 +1305,85 @@ public sealed partial class WordReader
         string text = line.Since(at).Trim();
         if (text.Length == 0)
         {
-            line.CutTo(open);
+            line.Unmark(open, spaced);
             return;
         }
 
-        line.Mark(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose);
+        line.Mark(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose, out _);
         if (_part == _main)
         {
             _changes.Add(new TrackedChange(author, inserted, text, _heading));
         }
     }
 
-    /// <summary>A whole block inserted or deleted (2026-12-05, Item #23): each of its paragraphs marked and kept as a change.</summary>
+    /// <summary>
+    /// A whole block inserted or deleted (2026-12-05, Item #23): each of its paragraphs marked and kept as a change. The marks go inside a
+    /// heading's <c>#</c>s or a list item's indent and mark (2026-12-06, review #27: <c>{++# Title++}</c> was no heading), and the change is
+    /// kept without them; a table in the block is marked and counted by <see cref="ChangedTable"/>.
+    /// </summary>
     private void BlockChange(XmlReader reader, Action<string, bool> emit, bool nested, bool inserted)
     {
         string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
         bool before = _inDeletion;
+        var outer = _blockChange;
         _inDeletion = before || !inserted;
+        _blockChange = (inserted, author);
         try
         {
             Blocks(reader, (t, list) =>
             {
-                emit((inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen) + t + (inserted ? OfficeText.InsertClose : OfficeText.DeleteClose), list);
+                string prefix = (list ? ListPrefix() : HeadingPrefix()).Match(t) is { Success: true } m ? m.Value : "";
+                string rest = t[prefix.Length..];
+                emit(prefix + (inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen) + rest + (inserted ? OfficeText.InsertClose : OfficeText.DeleteClose), list);
                 if (_part == _main)
                 {
-                    _changes.Add(new TrackedChange(author, inserted, t, _heading));
+                    _changes.Add(new TrackedChange(author, inserted, rest, _heading));
                 }
             }, nested);
         }
         finally
         {
             _inDeletion = before;
+            _blockChange = outer;
         }
     }
+
+    /// <summary>
+    /// A table inside a whole inserted or deleted block (review #27): its rows written whole, the open mark on a line before them and the close
+    /// mark after, and one change kept for it. A table with no rows written leaves no marks.
+    /// </summary>
+    private void ChangedTable(XmlReader reader, Action<string, bool> emit, bool inserted, string author)
+    {
+        int mark = _out.Length;
+        bool wasList = _lastWasList;
+        Body(inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen, false);
+        int opened = _out.Length;
+        Table(reader, emit, nested: false);
+        if (_out.Length == opened)
+        {
+            _out.Length = mark;
+            _lastWasList = wasList;
+            return;
+        }
+
+        Body(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose, false);
+        if (_part == _main)
+        {
+            _changes.Add(new TrackedChange(author, inserted, OfficeText.TableChange, _heading, Table: true));
+        }
+    }
+
+    [GeneratedRegex(@"^#{1,6} ", RegexOptions.CultureInvariant)]
+    private static partial Regex HeadingPrefix();
+
+    [GeneratedRegex(@"^ *(?:[-*+]|\d+[.)]) ", RegexOptions.CultureInvariant)]
+    private static partial Regex ListPrefix();
+
+    [GeneratedRegex(@"\{--.*?--\}", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex DeletedSpan();
+
+    [GeneratedRegex(@" {2,}", RegexOptions.CultureInvariant)]
+    private static partial Regex MultiSpace();
 
     private void Section(string heading, List<string> lines)
     {
@@ -1538,11 +1752,12 @@ public sealed partial class WordReader
 
         /// <summary>
         /// A tracked change's mark (2026-12-05, Item #23), written as it is: never escaped, never kept as covered text. Where it was written
-        /// from, so an empty change can be taken back.
+        /// from, so an empty change can be taken back, and <paramref name="spaced"/> when it wrote the pending space before it.
         /// </summary>
-        public int Mark(string mark)
+        public int Mark(string mark, out bool spaced)
         {
             int at = _text.Length;
+            spaced = false;
             if (owner.InFieldCode || Left == 0)
             {
                 return at;
@@ -1552,10 +1767,24 @@ public sealed partial class WordReader
             {
                 _text.Append(' ');
                 _spaceNext = false;
+                spaced = true;
             }
 
             _text.Append(mark);
             return at;
+        }
+
+        /// <summary>
+        /// An empty change's open mark taken back to <paramref name="at"/>, and the space it wrote owed again (2026-12-06, review #56: an empty
+        /// insertion between two words joined them).
+        /// </summary>
+        public void Unmark(int at, bool spaced)
+        {
+            CutTo(at);
+            if (spaced)
+            {
+                _spaceNext = true;
+            }
         }
 
         /// <summary>Text already built (a link's), placed outside any hidden mark.</summary>

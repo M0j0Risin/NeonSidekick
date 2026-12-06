@@ -139,7 +139,28 @@ public static partial class HfParse
     [GeneratedRegex(@"(?<![A-Za-z0-9])A(\d+(?:\.\d+)?)B(?![A-Za-z0-9])", RegexOptions.CultureInvariant)]
     private static partial Regex ActiveInName();
 
-    /// <summary>The parameters a name gives (<c>Qwen3.8-27B</c>, <c>35B-A3B</c>, <c>0.6B</c>, <c>500M</c>): the largest size word, never the active one.</summary>
+    /// <summary>A mixture of experts' <c>8x7B</c> (2026-12-06, review #60): the experts and each one's size.</summary>
+    [GeneratedRegex(@"(?<![A-Za-z0-9.])(\d+)[xX](\d+(?:\.\d+)?)([BbMm])(?![A-Za-z0-9])", RegexOptions.CultureInvariant)]
+    private static partial Regex ExpertsInName();
+
+    /// <summary>
+    /// The most parameters a count is taken as (2026-12-06, review #1): a typed or owner-written number past it (<c>99999999999999999999b</c>,
+    /// whose <c>double</c> is too large for a <c>long</c>) reads as this huge size, never a negative or garbage one.
+    /// </summary>
+    public const long MaxCount = 1_000_000_000_000_000;
+
+    /// <summary><paramref name="number"/> (a size word's digits) times <paramref name="unit"/>, held to <see cref="MaxCount"/>.</summary>
+    public static long Count(double number, double unit)
+    {
+        double value = number * unit;
+        return double.IsNaN(value) || value >= MaxCount ? MaxCount : value <= 0 ? 0 : (long)value;
+    }
+
+    /// <summary>
+    /// The parameters a name gives (<c>Qwen3.8-27B</c>, <c>35B-A3B</c>, <c>0.6B</c>, <c>500M</c>, <c>Mixtral-8x7B</c>): the largest size word,
+    /// never the active one. A mixture's <c>N</c>x<c>M</c> reads as N×M, an upper bound (the experts share their attention layers: Mixtral 8x7B
+    /// is 46.7B, not 56B), and "(from the name)" already marks it as a guess.
+    /// </summary>
     public static long? ParamsFromName(string name)
     {
         long? best = null;
@@ -151,7 +172,15 @@ public static partial class HfParse
             }
 
             double n = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-            long count = (long)(n * (m.Groups[2].Value is "B" or "b" ? 1e9 : 1e6));
+            long count = Count(n, m.Groups[2].Value is "B" or "b" ? 1e9 : 1e6);
+            best = best is null ? count : Math.Max(best.Value, count);
+        }
+
+        foreach (Match m in ExpertsInName().Matches(name ?? ""))
+        {
+            double experts = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            double each = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            long count = Count(experts * each, m.Groups[3].Value is "B" or "b" ? 1e9 : 1e6);
             best = best is null ? count : Math.Max(best.Value, count);
         }
 
@@ -160,7 +189,7 @@ public static partial class HfParse
 
     /// <summary>A mixture of experts' active parameters, from an <c>A3B</c> in the name.</summary>
     public static long? ActiveFromName(string name) =>
-        ActiveInName().Match(name ?? "") is { Success: true } m ? (long)(double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 1e9) : null;
+        ActiveInName().Match(name ?? "") is { Success: true } m ? Count(double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), 1e9) : null;
 
     private static string? Text(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;

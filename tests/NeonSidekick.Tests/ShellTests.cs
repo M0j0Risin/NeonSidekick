@@ -1462,4 +1462,15 @@ public sealed class ShellTests
         Assert.Null(ShellText.SpillLine("head\n" + ShellText.CutLine(5, null) + "\ntail"));
         Assert.Null(ShellText.SpillLine("no spill here"));
     }
+
+    /// <summary>A model's run streaming in the transcript (2026-12-06, Item #9): the live header and the fold's summary. Pinned.</summary>
+    [Fact]
+    public void OutputBlockWords_ArePinned()
+    {
+        Assert.Equal("  ▾ ⌸ powershell · 7 s: while($true) { x }", ShellText.OutputLiveHeader("powershell", TimeSpan.FromSeconds(7.6), "while($true)\n  { x }"));
+        Assert.Equal("  ▸ ⌸ 300 lines of output (powershell)", ShellText.OutputFoldSummary(300, "powershell", expanded: false));
+        Assert.Equal("  ▾ ⌸ 1 line of output (python)", ShellText.OutputFoldSummary(1, "python", expanded: true));
+        Assert.Equal("  ▸ ⌸ 1,200 lines of output (cmd)", ShellText.OutputFoldSummary(1_200, "cmd", expanded: false));
+        Assert.EndsWith("…", ShellText.OutputLiveHeader("cmd", TimeSpan.Zero, new string('x', 400)));
+    }
 }

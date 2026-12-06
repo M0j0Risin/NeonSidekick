@@ -35,10 +35,13 @@ public sealed record HfLocal(
     public EmbeddedModel? EntryFor(HfRepo repo, HfQuant quant) =>
         CatalogFor(repo).FirstOrDefault(m => quant.Paths.Any(p => string.Equals(p[(p.LastIndexOf('/') + 1)..], m.Model.Name, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>The running line, or null with nothing running.</summary>
-    public string? RunningLine() =>
-        Running is { } model ? HfText.RunningEmbedded(model.Display, model.Quant, model.Model.Bytes, RunningContext)
-        : OtherModel is { Length: > 0 } other ? HfText.RunningOther(other, OtherServer ?? "the server")
+    /// <summary>
+    /// The running line, or null with nothing running. <paramref name="model"/> shapes the other server's model id, the one part a server
+    /// reports (2026-12-06, review #57): the tool fences it, the pane keeps it to one line. The embedded line's words are the catalog's own.
+    /// </summary>
+    public string? RunningLine(Func<string, string> model) =>
+        Running is { } running ? HfText.RunningEmbedded(running.Display, running.Quant, running.Model.Bytes, RunningContext)
+        : OtherModel is { Length: > 0 } other ? HfText.RunningOther(model(other), OtherServer ?? HfText.TheServer)
         : null;
 }
 
@@ -153,8 +156,8 @@ public sealed class HfFit
             ?? quants[0];
     }
 
-    /// <summary>Whether a repo's best fit is ✅: the <c>fits</c> word's local check.</summary>
-    public bool Fits(HfRepo repo) => Best(repo)?.Mark == FitMark.Fits;
+    /// <summary>A repo's best quant's fit mark, the fit words' local check (2026-12-06; <c>Fits</c>, ✅ alone, until then).</summary>
+    public FitMark? BestMark(HfRepo repo) => Best(repo)?.Mark;
 
     /// <summary>
     /// The room left for the KV cache for one quant: usable − what it loads − projector compute (when the projector is counted) − the working
@@ -174,6 +177,22 @@ public sealed class HfFit
     /// <summary>The context a start would get for one quant, or null without marks.</summary>
     public HfContextPick? Context(HfRepo repo, long quantBytes, HfKvShape shape, long? modelContext) =>
         Room(repo, quantBytes) is { } room ? HfKv.Pick(shape, room, modelContext, Effective) : null;
+
+    /// <summary>
+    /// The Files tab's Context column heading (2026-12-06), <see cref="ContextHeader"/>'s short form: <c>Context (8-bit KV)</c>,
+    /// <c>Context (8-bit KV, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c> under <c>fit</c> (its rows name their precision).
+    /// </summary>
+    public string ContextHeading()
+    {
+        int set = EmbeddedContextSize.Effective(Effective.EmbeddedContextSize);
+        string? setWords = set > 0 ? HfText.ContextSet(set)[("context ".Length)..] : null;
+        if (EmbeddedKvCache.Fixed(Effective.EmbeddedKvCache) is { } fixedPrecision)
+        {
+            return "Context (" + EmbeddedKvCache.Word(fixedPrecision) + " KV" + (setWords is null ? "" : ", " + setWords) + ")";
+        }
+
+        return setWords is null ? "Context" : "Context (" + setWords + ")";
+    }
 
     /// <summary>The context column's header: <c>context at 8-bit KV</c>, the set size, or the estimate's note under <c>fit</c>.</summary>
     public string ContextHeader()

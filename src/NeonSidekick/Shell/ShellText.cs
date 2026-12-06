@@ -1058,6 +1058,26 @@ public static partial class ShellText
     /// The one notice where the live output stops being drawn (over <c>Shell output max chars</c>): the line runs on, and the
     /// whole output goes to the spill file at its end. Pinned.
     /// </summary>
+    /// <summary>The glyph of a command's output block in the transcript (2026-12-06, Item #9): one cell. Pinned.</summary>
+    public const string OutputGlyph = "⌸";
+
+    /// <summary>
+    /// A streaming output block's header (2026-12-06, Item #9): <c>  ▾ ⌸ powershell · 7 s: while($true) …</c>, the run's kind (the shell, or
+    /// <c>execute_code</c>'s language), its whole-second time as <c>/process</c> shows it, and its command cut to one line. Pinned.
+    /// </summary>
+    public static string OutputLiveHeader(string kind, TimeSpan elapsed, string command)
+    {
+        string line = string.Join(' ', (command ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return "  ▾ " + OutputGlyph + " " + kind + " · " + ElapsedWhole(elapsed) + ": " + (line.Length <= 160 ? line : line[..159] + "…");
+    }
+
+    /// <summary>
+    /// A folded output block's summary (2026-12-06, Item #9): <c>  ▸ ⌸ 300 lines of output (powershell)</c>, <c>▾</c> unfolded; every line the
+    /// run printed, even past the cap. Pinned.
+    /// </summary>
+    public static string OutputFoldSummary(long lines, string kind, bool expanded) =>
+        "  " + (expanded ? "▾" : "▸") + " " + OutputGlyph + " " + (lines == 1 ? "1 line" : lines.ToString("N0", CultureInfo.InvariantCulture) + " lines") + " of output (" + kind + ")";
+
     public static string CmdOutputCut(int maxChars) =>
         $"(output over {Count(maxChars)} characters: not shown from here; the whole output goes to {SpillFolderName}{Path.DirectorySeparatorChar} when it ends)";
 

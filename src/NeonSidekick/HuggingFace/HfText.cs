@@ -11,10 +11,11 @@ public static class HfText
     /// <summary>The pane's title.</summary>
     public const string Title = "🤗 Hugging Face";
 
-    /// <summary>The list's tabs. Pinned.</summary>
-    public const string GgufTab = "GGUF";
-
-    public const string AllTab = "All";
+    /// <summary>
+    /// The list's one tab, holding the sorts (2026-12-06, the user's call: the pane searches GGUF chat models alone; GGUF │ All until then). Its
+    /// title is left off the strip (<c>MenuPage.HideLoneTab</c>), so it is never seen.
+    /// </summary>
+    public const string ListTab = "Models";
 
     /// <summary>The sort sub-tabs, in strip order (the user's OK, 2026-12-05), and their names on the wire. Pinned.</summary>
     public static readonly IReadOnlyList<(string Title, string Wire)> Sorts =
@@ -27,7 +28,7 @@ public static class HfText
     ];
 
     /// <summary>
-    /// The <c>pipeline_tag</c>s the GGUF tab hides (2026-12-05, the user's OK): speech, pictures, video, audio and embeddings. A closed list, so a
+    /// The <c>pipeline_tag</c>s the pane and <c>hf_search</c> without <c>all</c> leave out (2026-12-05, the user's OK): speech, pictures, video, audio and embeddings. A closed list, so a
     /// new or missing tag stays shown. Pinned.
     /// </summary>
     public static readonly IReadOnlySet<string> NonChatPipelines = new HashSet<string>(StringComparer.Ordinal)
@@ -74,14 +75,17 @@ public static class HfText
     /// <summary>The caption's search row.</summary>
     public static string SearchRow(string typed) => "Search: " + typed + Caret;
 
-    /// <summary>The counts: <c>14 of 100</c> or <c>50 found</c>, the hidden non-chat repos, the sort.</summary>
-    public static string Counts(int shown, int loaded, bool filtered, int hidden, string sort)
+    /// <summary>The counts: <c>14 of 100</c> or <c>50 found</c>, then the sort (2026-12-06: no hidden non-chat count, the user's call).</summary>
+    public static string Counts(int shown, int loaded, bool filtered, string sort)
     {
         string count = filtered
             ? shown.ToString(CultureInfo.InvariantCulture) + " of " + loaded.ToString(CultureInfo.InvariantCulture)
             : loaded.ToString(CultureInfo.InvariantCulture) + " found";
-        return count + (hidden > 0 ? " · " + hidden.ToString(CultureInfo.InvariantCulture) + " non-chat hidden" : "") + " · sorted by " + sort;
+        return count + " · sorted by " + sort;
     }
+
+    /// <summary>The counts row before any answer.</summary>
+    public static string SortedBy(string sort) => "sorted by " + sort;
 
     // ── Placeholder rows ────────────────────────────────────────────────────
 
@@ -89,9 +93,11 @@ public static class HfText
 
     public const string NoLoadedMatch = "No loaded repo matches; searching Hugging Face…";
 
-    /// <summary>An answer with no repos, with the GGUF tab's hidden count.</summary>
-    public static string NothingMatches(string words, int hidden) =>
-        "Nothing on Hugging Face matches \"" + words + "\"." + (hidden > 0 ? " · " + hidden.ToString(CultureInfo.InvariantCulture) + " non-chat hidden: see the All tab" : "");
+    /// <summary>An answer with no repos (2026-12-06: no hidden count since the pane searches GGUF chat models alone, the user's call).</summary>
+    public static string NothingMatches(string words) => "Nothing on Hugging Face matches \"" + words + "\".";
+
+    /// <summary><c>hf_search</c>'s sort outside the five (review #7: inline in the tool until 2026-12-06). Pinned.</summary>
+    public static string BadSort => "sort must be one of: " + string.Join(", ", Sorts.Select(s => s.Title)) + ".";
 
     /// <summary>The list's ⟳ button (a click; F5 its key).</summary>
     public const string RefreshButton = "⟳ refresh";
@@ -99,17 +105,11 @@ public static class HfText
     /// <summary>The ghost while a second Tab would swap in the next match (2026-12-05): dim after the caret.</summary>
     public static string CycleGhost(string next) => "  Tab = " + next;
 
-    /// <summary>The Quants tab's line when no other GGUF names the base model.</summary>
-    public static string NoSiblings(string baseId) => "No GGUF repo names " + baseId + " as its base model.";
-
     /// <summary>A repo with no GGUF (the All tab): its files, unmarked.</summary>
     public const string NoGguf = "No GGUF files here; every file:";
 
-    /// <summary>The Files tab's stop keys, for the hint.</summary>
-    public const string FileStopKeys = "q = copy quant · a = ask";
-
-    /// <summary>The Quants tab's stop keys, for the hint.</summary>
-    public const string SiblingStopKeys = "Enter = open";
+    /// <summary>The Files tab's stop keys, for the cursor's hint (2026-12-06: Enter copies too, the quant cursor drawn at last). Pinned.</summary>
+    public const string FileStopKeys = "Enter/q = copy quant · a = ask";
 
     /// <summary>The list's status line while a repo page loads.</summary>
     public static string Opening(string id) => "Opening " + id + "…";
@@ -119,6 +119,35 @@ public static class HfText
     public const string TimedOut = "Hugging Face didn't answer in time; F5 tries again.";
 
     public static string Failed(string detail) => "Hugging Face couldn't be reached" + (detail.Length > 0 ? ": " + detail : "") + ".";
+
+    /// <summary>A failure's detail: an answer that didn't parse (2026-12-06, review #7: these were inline in <c>HfHub</c>).</summary>
+    public const string Unreadable = "an answer that couldn't be read";
+
+    /// <summary>A failure's detail: a weight file whose first 64 KB hold no GGUF header.</summary>
+    public const string NoGgufHeader = "no GGUF header in the first 64 KB";
+
+    /// <summary>A failure's detail: an API answer past <see cref="HfHub.MaxResponseBytes"/>.</summary>
+    public const string TooLarge = "an answer over 8 MB";
+
+    /// <summary>A failure's detail: an HTTP status with no meaning of its own here.</summary>
+    public static string HttpStatus(int code) => "HTTP " + code.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The key sent and refused with a 401 (2026-12-06, review #17: a stale key read as "no such repo"). Pinned.
+    /// </summary>
+    public const string KeyRefused = "Hugging Face refused the API key: it may be expired or revoked. Set a new one in /tools › Apps › HuggingFace, or clear it.";
+
+    /// <summary>A 401 or 403 to a request that names no repo (a search). Pinned.</summary>
+    public const string SearchNotFound = "Hugging Face refused the request.";
+
+    /// <summary><c>hf_card</c>'s lead line. Pinned.</summary>
+    public static string CardOf(string id) => id + "'s model card:";
+
+    /// <summary><c>hf_card base: true</c> on a repo that names none. Pinned.</summary>
+    public static string NoBaseModel(string id) => id + " names no base model.";
+
+    /// <summary>The Card tab's line under a card cut at its read cap (review #8). Pinned.</summary>
+    public const string CardCut = "(the card is longer; it is cut here)";
 
     /// <summary>429: <c>Hugging Face is limiting requests: try again in 42 s</c>, with the key's note when none is set.</summary>
     public static string RateLimited(int? seconds, bool keySet) =>
@@ -147,7 +176,8 @@ public static class HfText
 
     // ── The search's reading line ──────────────────────────────────────────
 
-    public const string FitsNoMarks = "fits: no fit marks";
+    /// <summary>A fit word read where no mark can be given (2026-12-06: for every fit word, <c>fits: no fit marks</c> until then).</summary>
+    public const string FitsNoMarks = "fit marks: none here";
 
     /// <summary>A search cut at the box's length.</summary>
     public static string SearchCut(int max) => "The search was cut to " + max.ToString(CultureInfo.InvariantCulture) + " characters.";
@@ -170,7 +200,39 @@ public static class HfText
         ("uncensored", "abliterated or uncensored"),
         ("drafter", "drafts for itself"),
         ("open", "an open license"),
+        ("smallctx", "best quant ⚠️ small context only"),
+        ("nofit", "best quant 🚫 won't fit"),
+        ("cpu", "best quant 🐢 partly on the CPU"),
+        ("terms", "⚖️ license terms to read"),
+        ("gated", "🔒 gated repos"),
     ];
+
+    /// <summary>
+    /// The legend's items as filters (2026-12-06, the user's ask: a click toggles the item's word in the search), each row's titles as the legend
+    /// reads them and the word each puts in: the fit row, then the capability row with the license and gated marks. Pinned.
+    /// </summary>
+    public static IReadOnlyList<(string Title, string Word)> FitLegendItems =>
+    [
+        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + " fits", "fits"),
+        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.SmallContext) + " small context only", "smallctx"),
+        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " won't fit", "nofit"),
+        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.PartlyCpu) + " partly on the CPU", "cpu"),
+    ];
+
+    /// <summary>The capability row's items and words, as <see cref="ListLegendTail"/> reads, in its order. Pinned.</summary>
+    public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems =>
+    [
+        (EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " drafter", "drafter"),
+        (EmbeddedLlm.EmbeddedLlmText.VisionGlyph + " vision", "vision"),
+        (EmbeddedLlm.EmbeddedLlmText.ToolsGlyph + " tools", "tools"),
+        (EmbeddedLlm.EmbeddedLlmText.UncensoredGlyph + " uncensored", "uncensored"),
+        (LicenseGlyph + " license terms", "terms"),
+        (GatedGlyph + " gated", "gated"),
+    ];
+
+    /// <summary>A legend press that would take the search past its length (2026-12-06). Pinned.</summary>
+    public static string SearchFull(int max) =>
+        "The search is at its " + max.ToString(CultureInfo.InvariantCulture) + " characters: take a word out first.";
 
     /// <summary>The owners the completion offers before any rows are loaded: the big quantizers and labs.</summary>
     public static readonly IReadOnlyList<string> Owners =
@@ -185,13 +247,13 @@ public static class HfText
     // ── The hints ──────────────────────────────────────────────────────────
 
     /// <summary>The list's hint with nothing typed. Pinned.</summary>
-    public const string HintIdle = "Enter = open · type = search · ←/→ sort · Tab = GGUF/all · F5 = refresh · Esc = close";
+    public const string HintIdle = "Enter = open · type = search · ←/→ sort · F5 = refresh · Esc = close";
 
     /// <summary>The list's hint with a search typed. Pinned.</summary>
-    public const string HintTyped = "Enter = open · ←/→ sort · Tab = GGUF/all · F5 = refresh · Backspace = erase · Esc = clear search";
+    public const string HintTyped = "Enter = open · ←/→ sort · F5 = refresh · Backspace = erase · Esc = clear search";
 
-    /// <summary>The list's hint while a completion is offered (F5 left out: it would make 119 cells, the limit). Pinned.</summary>
-    public const string HintOffer = "Enter = open · Tab = complete · ←/→ sort · Shift+Tab = GGUF/all · Backspace = erase · Esc = clear search";
+    /// <summary>The list's hint while a completion is offered. Pinned.</summary>
+    public const string HintOffer = "Enter = open · Tab = complete · ←/→ sort · F5 = refresh · Backspace = erase · Esc = clear search";
 
     /// <summary>The list's hint in its state.</summary>
     public static string ListHint(bool typed, bool offer) => offer ? HintOffer : typed ? HintTyped : HintIdle;
@@ -200,15 +262,21 @@ public static class HfText
 
     public const string FilesTab = "Files";
 
-    public const string QuantsTab = "Quants";
-
     public const string CardTab = "Card";
 
     public const string OpenAction = "open";
 
-    public const string CopyIdAction = "copy id";
+    /// <summary>
+    /// The copy-id action's title (2026-12-06, the user's ask: shorter; two spaces after ⧉, which Windows Terminal draws over one). Its hint word
+    /// is <see cref="CopyIdWord"/>. Pinned.
+    /// </summary>
+    public const string CopyIdAction = "⧉  id";
 
-    public const string CopyQuantButton = "⧉ copy quant";
+    /// <summary>The copy-id action's word in the hint (<c>c = copy id</c>), apart from its title. Pinned.</summary>
+    public const string CopyIdWord = "copy id";
+
+    /// <summary>The copy-quant button's title (2026-12-06, shorter as <see cref="CopyIdAction"/>). Pinned.</summary>
+    public const string CopyQuantButton = "⧉  quant";
 
     public const string AskButton = "? ask";
 
@@ -228,11 +296,6 @@ public static class HfText
     /// <summary>The ask with the tools off: the model couldn't read the repo.</summary>
     public const string AskOffNotice = "Hugging Face tools is off, so the model can't read the repo: turn it on in /tools › Apps › HuggingFace.";
 
-    /// <summary>The Quants tab's lead line.</summary>
-    public static string EveryGgufOf(string baseId, int count) =>
-        "Every GGUF of " + baseId + " · " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " repo" : " repos") + " · sorted by downloads";
-
-    public const string ThisOne = "(this one)";
 
     /// <summary>The quant families' one-line notes, keyed as <see cref="HfQuants.Families"/> gives them. Pinned.</summary>
     public static readonly IReadOnlyDictionary<string, string> QuantFamilies = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -266,13 +329,57 @@ public static class HfText
 
     public const string RunningRow = "● running";
 
+    /// <summary>The running line's server when none is known.</summary>
+    public const string TheServer = "the server";
+
     /// <summary>The header's catalog note.</summary>
     public static string InCatalog(int quants, bool installed) =>
         CatalogGlyph + " in the catalog" + (quants > 1 ? " (" + quants.ToString(CultureInfo.InvariantCulture) + " quants)" : "") + (installed ? " · " + InstalledGlyph + " installed" : "");
 
     /// <summary>The page's "other files" line.</summary>
-    public static string OtherFiles(int count, long bytes) =>
-        count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " file" : " files") + " · " + Size(bytes);
+    public static string OtherFiles(int count, long bytes) => FileCount(count) + " · " + Size(bytes);
+
+    /// <summary>A count of files: <c>1 file</c>, <c>4 files</c> (2026-12-06: the Files tab puts the count and the size in their own columns).</summary>
+    public static string FileCount(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " file" : " files");
+
+    /// <summary>
+    /// The Files tab's table heading (2026-12-06, the user's OK): Quant, Size, the context column's heading when there is one, the marks column
+    /// (no heading), <c>vs running</c> while an embedded model runs, File. Pinned.
+    /// </summary>
+    public static IReadOnlyList<string> QuantHeading(string? context, bool vsRunning) =>
+        ["Quant", "Size", .. context is null ? Array.Empty<string>() : [context], "", .. vsRunning ? ["vs running"] : Array.Empty<string>(), "File"];
+
+    /// <summary>The side files' names in the Quant column. Pinned.</summary>
+    public const string MmprojName = "mmproj";
+
+    public const string DrafterName = "drafter";
+
+    public const string OtherName = "other";
+
+    /// <summary>The mmproj row's note while the projector is counted.</summary>
+    public const string ProjectorCounted = "counted: Embedded vision is on";
+
+    /// <summary>The row under the table when some size is an estimate (2026-12-06; the end of the legend's line until then). Pinned.</summary>
+    public const string EstimateNote = "~ is an estimate from the parameters";
+
+    /// <summary>The page's parameters part: <c>27B parameters</c>, <c>(from the name)</c> after a count read off the repo's name (review #7).</summary>
+    public static string ParamsPart(long count, bool fromName) => HfRepo.ParamsLabel(count) + " parameters" + (fromName ? " (from the name)" : "");
+
+    /// <summary>The page's active parameters part.</summary>
+    public static string ActivePart(long count) => HfRepo.ParamsLabel(count) + " active";
+
+    /// <summary>The page's context part.</summary>
+    public static string ContextPart(long tokens) => "context " + tokens.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>The page's popularity parts.</summary>
+    public static string DownloadsPart(long count) => "⬇ " + HfRepo.CountLabel(count);
+
+    public static string LikesPart(long count) => "♥ " + HfRepo.CountLabel(count);
+
+    public static string UpdatedPart(DateTimeOffset updated) => "updated " + updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>The page's gated part, with the header read's note when the context needs the key.</summary>
+    public static string GatedPart(bool contextGated) => GatedGlyph + " gated" + (contextGated ? ": " + GatedContext : "");
 
     /// <summary>A license as the page names it: <c>apache-2.0 (open)</c>, <c>⚖️ qwen-community-1.0</c>, <c>⚖️ no license given</c>.</summary>
     public static string LicenseWords(HfRepo repo, Func<string, string> owned)
@@ -288,7 +395,8 @@ public static class HfText
             return "license " + repo.License + " (open)";
         }
 
-        return LicenseGlyph + " license " + (repo.LicenseName is { Length: > 0 } name ? owned(name) : repo.License);
+        // The license as the owner wrote it, either field, through `owned` (2026-12-06, review #52: a bare license id went out unfenced).
+        return LicenseGlyph + " license " + owned(repo.LicenseName is { Length: > 0 } name ? name : repo.License);
     }
 
     /// <summary>The group's sentence in the system prompt's tool descriptions.</summary>

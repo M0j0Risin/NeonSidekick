@@ -19,8 +19,10 @@ public sealed record PdfTableRebuild(string? Text, int Tables, int Unsure);
 /// table's row gap, is a wrapped cell joined to the cell above; otherwise a row with blanks;</item>
 /// <item>a block that looks like a table but fails (a run that spans two columns) stays text and is counted as unsure.</item>
 /// </list>
-/// A page with a table is written again from its rows, top to bottom: each other row its runs joined by a space, each table as Markdown
-/// with its cells made safe as <see cref="SqlText.TableCell"/> makes Word's. Rotated items are kept as text and never join a table.
+/// A page with a table is written again: the items outside every table in pdf.js's own order, a line ending where an item ends one (as the
+/// page's own text reads, so two columns of prose stay two columns: 2026-12-06, review #18, rows read left to right ran across them), and
+/// each table as Markdown at the place of its first item, its cells made safe as <see cref="SqlText.TableCell"/> makes Word's. Rotated items
+/// are kept as text and never join a table.
 /// </summary>
 public static class PdfTables
 {
@@ -29,14 +31,16 @@ public static class PdfTables
 
     private sealed record Run(double Left, double Right, string Text);
 
-    private sealed record Row(double Y, List<Run> Runs, bool Rotated);
+    /// <summary>A row: its baseline, its runs left to right, whether rotated, and the indexes of its items in pdf.js's order.</summary>
+    private sealed record Row(double Y, List<Run> Runs, bool Rotated, List<int> Items);
 
     /// <summary>The page's text rebuilt around its tables, or no text when none was found.</summary>
     public static PdfTableRebuild Rebuild(IReadOnlyList<PdfTextItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         var rows = Rows(items, out double line);
-        var output = new List<string>();
+        var tablesAt = new Dictionary<int, List<string>>();
+        var inTable = new HashSet<int>();
         int tables = 0, unsure = 0;
         for (int i = 0; i < rows.Count;)
         {
@@ -45,29 +49,47 @@ public static class PdfTables
                 if (found)
                 {
                     tables++;
-                    output.AddRange(table!);
+                    var indexes = rows.Skip(i).Take(end - i).SelectMany(r => r.Items).ToList();
+                    inTable.UnionWith(indexes);
+                    tablesAt[indexes.Min()] = table!;
                 }
                 else
                 {
                     unsure++;
-                    for (int r = i; r < end; r++)
-                    {
-                        output.Add(Plain(rows[r]));
-                    }
                 }
 
                 i = end;
                 continue;
             }
 
-            output.Add(Plain(rows[i]));
             i++;
         }
 
-        return new PdfTableRebuild(tables == 0 ? null : BrowserPdfReader.TidyText(string.Join("\n", output.Where(l => l.Length > 0))), tables, unsure);
-    }
+        if (tables == 0)
+        {
+            return new PdfTableRebuild(null, 0, unsure);
+        }
 
-    private static string Plain(Row row) => string.Join(" ", row.Runs.Select(r => r.Text));
+        var text = new System.Text.StringBuilder();
+        for (int n = 0; n < items.Count; n++)
+        {
+            if (tablesAt.TryGetValue(n, out var table))
+            {
+                text.Append('\n').AppendJoin('\n', table).Append('\n');
+            }
+
+            if (!inTable.Contains(n))
+            {
+                text.Append(items[n].Text);
+                if (items[n].LineEnd)
+                {
+                    text.Append('\n');
+                }
+            }
+        }
+
+        return new PdfTableRebuild(BrowserPdfReader.TidyText(text.ToString()), tables, unsure);
+    }
 
     /// <summary>The rows top to bottom, each its runs left to right; <paramref name="line"/> the median item height.</summary>
     private static List<Row> Rows(IReadOnlyList<PdfTextItem> items, out double line)
@@ -75,17 +97,17 @@ public static class PdfTables
         var heights = items.Where(i => i.H > 0 && i.Text.Trim().Length > 0).Select(i => i.H).Order().ToList();
         line = heights.Count > 0 ? heights[heights.Count / 2] : 10;
         double tolerance = line / 2;
-        var rows = new List<(double Y, List<PdfTextItem> Items, bool Rotated)>();
-        foreach (var item in items.Where(i => i.Text.Trim().Length > 0).OrderByDescending(i => i.Y))
+        var rows = new List<(double Y, List<(PdfTextItem Item, int Index)> Items, bool Rotated)>();
+        foreach (var (item, index) in items.Select((item, index) => (item, index)).Where(p => p.item.Text.Trim().Length > 0).OrderByDescending(p => p.item.Y))
         {
             int at = rows.FindIndex(r => !r.Rotated && !item.Rotated && Math.Abs(r.Y - item.Y) <= tolerance);
             if (at < 0)
             {
-                rows.Add((item.Y, [item], item.Rotated));
+                rows.Add((item.Y, [(item, index)], item.Rotated));
             }
             else
             {
-                rows[at].Items.Add(item);
+                rows[at].Items.Add((item, index));
             }
         }
 
@@ -94,7 +116,7 @@ public static class PdfTables
         foreach (var (y, list, rotated) in rows)
         {
             var runs = new List<Run>();
-            var sorted = rotated ? list : [.. list.OrderBy(i => i.X)];
+            var sorted = rotated ? list.Select(p => p.Item) : list.Select(p => p.Item).OrderBy(i => i.X);
             foreach (var item in sorted)
             {
                 string text = item.Text.Trim();
@@ -111,7 +133,7 @@ public static class PdfTables
                 }
             }
 
-            result.Add(new Row(y, runs, rotated));
+            result.Add(new Row(y, runs, rotated, [.. list.Select(p => p.Index)]));
         }
 
         return result;

@@ -19,6 +19,9 @@ public sealed class SlidesReader
     private readonly string _main;
     private readonly CancellationToken _cancellation;
     private readonly OfficeXml _x = new();
+
+    /// <summary>The presentation's comment authors, loaded once (2026-12-06, review #34) for every slide's comments.</summary>
+    private IReadOnlyDictionary<string, string>? _authors;
     private List<string?>? _slides;
     private int _left = int.MaxValue;
 
@@ -74,7 +77,9 @@ public sealed class SlidesReader
         });
 
         string notesText = notes && !aloud && _package.Related(part, "notesSlide") is { } notesPart ? Notes(notesPart) : "";
-        string comments = extras && !aloud && OfficeComments.OfSlide(_package, _main, part) is { Count: > 0 } marks ? Files.ReviewMarks.Format(marks) : "";
+        // The authors once per reader (2026-12-06, review #34), not per slide.
+        string comments = extras && !aloud && OfficeComments.OfSlide(_package, _main, part, _authors ??= OfficeComments.SlideAuthors(_package, _main)) is { Count: > 0 } marks
+            ? Files.ReviewMarks.Format(marks) : "";
         return new SlideText(number, title, hidden, string.Join("\n", body.Where(b => b.Length > 0)), notesText, comments);
     }
 

@@ -68,6 +68,9 @@ public class ConsistencyPassTests
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord, part: UsageText.ProjectHint),   // /usage › Automata › Project, read-only (2026-11-28, Item #18), its source toggle since 2026-11-29
         InfoPane.ToggleHint(UsageText.SourceToggleKey, UsageText.SourceToggleWord),   // /usage › Automata › Prompt's source toggle (2026-11-29)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
+        // /hf's hints (2026-12-06, the 2026-12-06 UI asks: none was here, so the 119 cells and the key spelling never saw them).
+        NeonSidekick.HuggingFace.HfText.HintIdle, NeonSidekick.HuggingFace.HfText.HintTyped, NeonSidekick.HuggingFace.HfText.HintOffer,
+        InfoPane.StopsHint(NeonSidekick.HuggingFace.HfText.FileStopKeys),
         InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering
@@ -118,6 +121,7 @@ public class ConsistencyPassTests
         InfoPane.ButtonsHint(Buttons(ServicesMenu.CopyAction, ServicesMenu.AskAction, ServicesMenu.StartAction, ServicesMenu.StopAction, ServicesMenu.RestartAction, ServicesMenu.StartTypeAction), tabs: false, cells: InfoPane.HintCells),
         InfoPane.ButtonsHint(Buttons(TasksMenu.CopyAction, TasksMenu.AskAction, TasksMenu.RunAction, TasksMenu.EndAction, TasksMenu.EnableAction, TasksMenu.DisableAction, TasksMenu.HistoryAction), tabs: false, cells: InfoPane.HintCells),
         InfoPane.ButtonsHint(Buttons(EventLogMenu.CopyAction, EventLogMenu.AskAction), tabs: true, cells: InfoPane.HintCells),
+        InfoPane.ButtonsHint([('o', NeonSidekick.HuggingFace.HfText.OpenAction), ('c', NeonSidekick.HuggingFace.HfText.CopyIdWord)], tabs: true, cells: InfoPane.HintCells),   // /hf's repo page off its quant cursor (2026-12-06)
         MenuFilter.Hint(SkillsMenu.LoadedKeys, "x"),
         MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "x", letteredButtons: true),
         MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true),   // the allowed list on the pane, no filter yet (2026-12-01)

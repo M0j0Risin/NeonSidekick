@@ -112,16 +112,32 @@ public sealed class ProcessRegistry : IDisposable
     {
         get
         {
-            int foreground = _runner.Foreground().Count(s => !s.HasExited && s.Elapsed >= ForegroundCountAfter);
+            var foreground = _runner.Foreground();
             lock (_lock)
             {
-                return _sessions.Count(s => !s.HasExited) + foreground;
+                // A run mid-move is in both lists for a moment (2026-12-06, review #51): counted once, as Find reads them.
+                return _sessions.Count(s => !s.HasExited)
+                    + foreground.Count(s => !s.HasExited && s.Elapsed >= ForegroundCountAfter && !_sessions.Contains(s));
             }
         }
     }
 
     /// <summary>The foreground runs still running (2026-12-05, the runner's list), oldest first: <c>/process</c>'s Foreground rows. Never the model's.</summary>
     public IReadOnlyList<ProcessSession> Foreground() => _runner.Foreground();
+
+    /// <summary>
+    /// Both lists at once, a run mid-move in the background's alone (2026-12-06, review #51: read in two calls, it could show twice):
+    /// <c>/process</c>'s rows.
+    /// </summary>
+    public (IReadOnlyList<ProcessSession> Foreground, IReadOnlyList<ProcessSession> Background) Snapshot()
+    {
+        var foreground = _runner.Foreground();
+        lock (_lock)
+        {
+            var background = _sessions.ToList();
+            return ([.. foreground.Where(f => !background.Contains(f))], background);
+        }
+    }
 
     /// <summary>
     /// Starts <paramref name="launch"/> as a background session; stdin stays open for <c>write</c>. <paramref name="mine"/> (2026-10-11):
@@ -302,7 +318,7 @@ public sealed class ProcessRegistry : IDisposable
     public bool StopForeground(ProcessSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.HasExited || !_runner.InForeground(session) || !session.TryClaimEnd())
+        if (session.HasExited || !_runner.InForeground(session) || !session.TryClaimEndFresh(out bool mine))
         {
             return false;
         }
@@ -310,6 +326,14 @@ public sealed class ProcessRegistry : IDisposable
         session.MarkUserStop();
         if (!session.Kill())
         {
+            // A kill that failed leaves the run as it was (2026-12-06, review #15): its user mark cleared, and the claim given back when it was
+            // this stop's own, so /process b can still move it; never the waiter's.
+            session.MarkUserStop(false);
+            if (mine)
+            {
+                session.ReleaseEnd();
+            }
+
             return false;
         }
 

@@ -21,7 +21,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         {
           "type": "object",
           "properties": {
-            "query": { "type": "string", "description": "Words in the repo id, plus any of: fits (a quant fits this PC's GPU), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), @owner, -word to leave out, \"quoted\" for a plain word. Empty for the trending repos." },
+            "query": { "type": "string", "description": "Words in the repo id, plus any of: fits (a quant fits this PC's GPU; smallctx, nofit and cpu for its other marks, any of them), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), terms (not an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the trending repos." },
             "sort": { "type": "string", "enum": ["trending", "downloads", "likes", "new", "updated"], "description": "The order; trending when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }
@@ -53,20 +53,20 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         var sort = HfText.Sorts.FirstOrDefault(s => s.Title == (sortWord.Length == 0 ? "trending" : sortWord));
         if (sort.Title is null)
         {
-            return "sort must be one of: " + string.Join(", ", HfText.Sorts.Select(s => s.Title)) + ".";
+            return HfText.BadSort;
         }
 
         var query = HfSearch.Parse(text);
         var fit = _fit();
         bool gguf = all != true;
-        var outcome = await _hub.SearchAsync(query, sort.Wire, gguf, query.Fits ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
+        var outcome = await _hub.SearchAsync(query, sort.Wire, gguf, query.WantsCeiling ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
         if (!outcome.Ok)
         {
             return _hub.Sentence(outcome);
         }
 
         var loaded = outcome.Value!.Where(r => !gguf || r.IsChat).ToList();
-        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.HasMarks ? fit.Fits : null)).ToList();
+        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null)).ToList();
         return UntrustedText.WithNote(HfReport.SearchAnswer(text, shown, loaded.Count, sort.Title, fit));
     }
 }
@@ -205,7 +205,7 @@ public sealed class HfCardTool(HfHub hub) : AIFunction
 
             if (repo.Value!.BaseModel is not { } baseId)
             {
-                return id + " names no base model.";
+                return HfText.NoBaseModel(id);
             }
 
             target = baseId;
@@ -217,7 +217,14 @@ public sealed class HfCardTool(HfHub hub) : AIFunction
             return card.Failure == HfFailure.NotFound ? HfText.NoCard : _hub.Sentence(card, target);
         }
 
+        // A read cut at its cap says so even when the cleaned card fits (review #8: a card of mostly markup can be cut and still fit).
         string cleaned = HfCard.Clean(card.Value!);
-        return UntrustedText.WithNote(target + "'s model card:\n" + UntrustedText.Capped(UntrustedText.Fenced(cleaned), "", HfCard.ToolChars, CutNote));
+        string body = UntrustedText.Capped(UntrustedText.Fenced(cleaned), "", HfCard.ToolChars, CutNote);
+        if (card.Cut && !body.EndsWith(CutNote, StringComparison.Ordinal))
+        {
+            body += CutNote;
+        }
+
+        return UntrustedText.WithNote(HfText.CardOf(target) + "\n" + body);
     }
 }

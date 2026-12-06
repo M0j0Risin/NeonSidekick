@@ -155,17 +155,7 @@ public sealed class HfHubTests
         using var hub = Hub(stub);
         Assert.Equal(HfFailure.BadId, (await hub.RepoAsync(id, CancellationToken.None)).Failure);
         Assert.Equal(HfFailure.BadId, (await hub.CardAsync(id, CancellationToken.None)).Failure);
-        Assert.Equal(HfFailure.BadId, (await hub.QuantsOfAsync(id, CancellationToken.None)).Failure);
         Assert.Empty(stub.Requests);
-    }
-
-    [Fact]
-    public async Task QuantsOf_AsksForTheBaseModelsGgufs()
-    {
-        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[]");
-        using var hub = Hub(stub);
-        await hub.QuantsOfAsync("Qwen/Qwen3-8B", CancellationToken.None);
-        Assert.Contains("filter=base_model%3Aquantized%3AQwen%2FQwen3-8B&filter=gguf&sort=downloads", stub.Requests[0].Uri.AbsoluteUri);
     }
 
     [Fact]
@@ -176,5 +166,56 @@ public sealed class HfHubTests
         Assert.False(HfHub.AllowedHop(new Uri("http://huggingface.co/a/b")));
         Assert.False(HfHub.AllowedHop(new Uri("https://huggingface.co.evil.com/")));
         Assert.False(HfHub.AllowedHop(new Uri("https://evilhf.co/")));
+
+        // Review #47: the LFS CDN under huggingface.co itself.
+        Assert.True(HfHub.AllowedHop(new Uri("https://cdn-lfs-us-1.huggingface.co/repos/x")));
+        Assert.False(HfHub.AllowedHop(new Uri("https://evilhuggingface.co/")));
+        Assert.False(HfHub.AllowedHop(new Uri("http://cdn-lfs.huggingface.co/x")));
+    }
+
+    [Fact]
+    public async Task A401_ToARequestCarryingTheKey_IsTheKeyRefused_AndASearchsIsNoEmptyRepo()
+    {
+        // Review #17: a stale key read as "No such repo…: " with an empty id, or as gated.
+        var stub = new StubHttpMessageHandler()
+            .Map(Api + "/a/b", HttpStatusCode.Unauthorized, "{}")
+            .Map(Api, HttpStatusCode.Unauthorized, "{}");
+        using var keyed = Hub(stub, key: "hf_stale");
+        var repo = await keyed.RepoAsync("a/b", CancellationToken.None);
+        Assert.Equal(HfFailure.KeyRefused, repo.Failure);
+        Assert.Equal(HfText.KeyRefused, keyed.Sentence(repo, "a/b"));
+
+        using var anonymous = Hub(stub);
+        var search = await anonymous.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, null, CancellationToken.None);
+        Assert.Equal(HfFailure.NotFound, search.Failure);
+        Assert.Equal(HfText.SearchNotFound, anonymous.Sentence(search));
+    }
+
+    [Fact]
+    public async Task ACardPastTheCap_IsCut_AtAWholeCharacter_AndSaysSo()
+    {
+        // Review #8: a README cut mid-character ended in U+FFFD, said nothing of the cut, and a BOM hid its front matter.
+        var body = new List<byte>([0xEF, 0xBB, 0xBF]);
+        body.AddRange(System.Text.Encoding.UTF8.GetBytes("---\nlicense: mit\n---\n"));
+        while (body.Count < HfCard.MaxReadBytes + 10)
+        {
+            body.AddRange(System.Text.Encoding.UTF8.GetBytes("é"));
+        }
+
+        if (body.Count % 2 == 0)
+        {
+            body.Add((byte)'x');
+        }
+
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/raw/main/README.md", (_, _) =>
+            Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.OK, [.. body], "text/plain")));
+        using var hub = Hub(stub);
+        var card = await hub.CardAsync("a/b", CancellationToken.None);
+
+        Assert.True(card.Cut);
+        Assert.StartsWith("---\nlicense: mit\n---\n", card.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain('�', card.Value!);
+        Assert.Equal("é", HfHub.Decode([0xC3, 0xA9, 0xC3], cut: true));
+        Assert.Equal("é�", HfHub.Decode([0xC3, 0xA9, 0xC3], cut: false));
     }
 }

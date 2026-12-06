@@ -1,4 +1,5 @@
 using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
 using NeonSidekick.Office;
 using static NeonSidekick.Tests.Fakes.TestOffice;
 
@@ -106,6 +107,130 @@ public sealed class OfficeExtrasTests
         Assert.Contains(OfficeText.NoTrackedChanges, none, StringComparison.Ordinal);
     }
 
+    /// <summary>A document with comments <c>0..count-1</c>, each one's parent the comment <paramref name="parentOf"/> names (null = a top).</summary>
+    private static byte[] ThreadedDocx(int count, Func<int, int?> parentOf, string body = "")
+    {
+        var d = Transitional;
+        var comments = new System.Text.StringBuilder($"<w:comments xmlns:w=\"{d.W}\" xmlns:w14=\"{W14}\">");
+        var extended = new System.Text.StringBuilder($"<w15:commentsEx xmlns:w15=\"{W15}\">");
+        for (int i = 0; i < count; i++)
+        {
+            comments.Append($"<w:comment w:id=\"{i}\" w:author=\"A{i}\"><w:p w14:paraId=\"{i + 1:X8}\"><w:r><w:t>Text {i}</w:t></w:r></w:p></w:comment>");
+            extended.Append(parentOf(i) is { } parent
+                ? $"<w15:commentEx w15:paraId=\"{i + 1:X8}\" w15:paraIdParent=\"{parent + 1:X8}\"/>"
+                : $"<w15:commentEx w15:paraId=\"{i + 1:X8}\"/>");
+        }
+
+        return Docx(body.Length > 0 ? body : P("Body."),
+            parts: [("word/comments.xml", comments + "</w:comments>"), ("word/commentsExtended.xml", extended + "</w15:commentsEx>")],
+            rels: [("rIdC", "comments", "comments.xml"), ("rIdX", CommentsExtendedRel, "commentsExtended.xml")]);
+    }
+
+    [Fact]
+    public void Word_AReplyChainThousandsDeep_Reads_TheDepthCapped()
+    {
+        // Review #22: one recursion per reply level overflowed the stack.
+        string deep = Read(ThreadedDocx(5_000, i => i == 0 ? null : i - 1), "doc.docx", new OfficeRequest(Extras: true));
+        Assert.Contains("- at the start · comment · A0: Text 0\n  - reply · A1: Text 1", deep, StringComparison.Ordinal);
+
+        // Past MaxReplyDepth the rest of the chain is listed at that level.
+        int count = WordReader.MaxReplyDepth + 20;
+        string answer = Read(ThreadedDocx(count, i => i == 0 ? null : i - 1), "doc.docx", new OfficeRequest(Extras: true));
+        Assert.Contains("\n" + new string(' ', (WordReader.MaxReplyDepth + 1) * 2) + $"- reply · A{count - 1}: Text {count - 1}", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string(' ', (WordReader.MaxReplyDepth + 2) * 2) + "- reply", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Word_ACycleOfReplies_ListsBoth()
+    {
+        // Review #22: comments answering each other had no top and were dropped.
+        string answer = Read(ThreadedDocx(3, i => i switch { 1 => 2, 2 => 1, _ => null }), "doc.docx", new OfficeRequest(Extras: true));
+
+        Assert.Contains("- at the start · comment · A0: Text 0", answer, StringComparison.Ordinal);
+        Assert.Contains("- at the start · comment · A1: Text 1\n  - reply · A2: Text 2", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Word_ManyUnclosedRanges_ReadInBoundedTime_ACommentPastTheCapStillListed()
+    {
+        // Review #26: every run of text walked every open range, and nothing bounded how many stayed open.
+        var body = new System.Text.StringBuilder("<w:p>");
+        for (int i = 0; i < 50_000; i++)
+        {
+            body.Append($"<w:commentRangeStart w:id=\"{i}\"/>");
+        }
+
+        for (int i = 0; i < 3_000; i++)
+        {
+            body.Append("<w:r><w:t xml:space=\"preserve\">w </w:t></w:r>");
+        }
+
+        body.Append("</w:p>");
+        var d = Transitional;
+        string comments = $"<w:comments xmlns:w=\"{d.W}\"><w:comment w:id=\"0\" w:author=\"Early\"><w:p><w:r><w:t>First.</w:t></w:r></w:p></w:comment>" +
+            "<w:comment w:id=\"49999\" w:author=\"Late\"><w:p><w:r><w:t>Past the cap.</w:t></w:r></w:p></w:comment></w:comments>";
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        string answer = Read(Docx(body.ToString(), parts: [("word/comments.xml", comments)], rels: [("rIdC", "comments", "comments.xml")]), "doc.docx", new OfficeRequest(Extras: true));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), watch.Elapsed.ToString());
+        Assert.Contains("- at the start · comment · Early: First.", answer, StringComparison.Ordinal);
+        Assert.Contains("- at the start · comment · Late: Past the cap.", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Word_AWholeBlockChange_MarksInsideTheHeadingsHashes_AndATableWhole()
+    {
+        // Review #27: "{++# Title++}" was no heading, and a table in the block was neither marked nor counted.
+        string table = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Cost</w:t></w:r></w:p></w:tc></w:tr>" +
+            "<w:tr><w:tc><w:p><w:r><w:t>Paper</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>4</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        string answer = Read(Docx("<w:ins w:id=\"1\" w:author=\"Ana Ruiz\">" + P("New part", "Heading1") + table + "</w:ins>"), "doc.docx", new OfficeRequest(Changes: true));
+
+        Assert.Contains("# {++New part++}", answer, StringComparison.Ordinal);
+        Assert.Contains("{++\n\n| Item | Cost |", answer, StringComparison.Ordinal);
+        Assert.Contains("| Paper | 4 |\n\n++}", answer, StringComparison.Ordinal);
+        Assert.Contains(OfficeText.ChangeCounts("Ana Ruiz", 2, 0), answer, StringComparison.Ordinal);
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("New part"), "Ana Ruiz", true, "New part"), answer, StringComparison.Ordinal);
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("New part"), "Ana Ruiz", true, "", table: true), answer, StringComparison.Ordinal);
+        Assert.Equal("- under \"X\" · Ana Ruiz: deleted a table", OfficeText.ChangeLine(OfficeText.Under("X"), "Ana Ruiz", false, "", table: true));
+    }
+
+    [Fact]
+    public void Word_AChangeInAHeading_IsListedUnderIt_ItsNameWithoutMarks()
+    {
+        // Review #28: the heading was known only after its changes were filed under the one before.
+        string body = P("Intro", "Heading1") +
+            "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Payment </w:t></w:r>" +
+            "<w:del w:id=\"1\" w:author=\"Ana Ruiz\"><w:r><w:delText>rules</w:delText></w:r></w:del><w:ins w:id=\"2\" w:author=\"Ana Ruiz\"><w:r><w:t>terms</w:t></w:r></w:ins></w:p>" +
+            "<w:p><w:ins w:id=\"3\" w:author=\"Ana Ruiz\"><w:r><w:t>Later words.</w:t></w:r></w:ins></w:p>";
+        string answer = Read(Docx(body), "doc.docx", new OfficeRequest(Changes: true));
+
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("Payment terms"), "Ana Ruiz", true, "terms"), answer, StringComparison.Ordinal);
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("Payment terms"), "Ana Ruiz", false, "rules"), answer, StringComparison.Ordinal);
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("Payment terms"), "Ana Ruiz", true, "Later words."), answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("under \"Intro\"", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Word_AnEmptyChange_KeepsTheSpaceBetweenWords()
+    {
+        // Review #56: the empty change's mark was taken back with the pending space.
+        string body = "<w:p><w:r><w:t>word</w:t></w:r><m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"/>" +
+            "<w:ins w:id=\"1\" w:author=\"A\"></w:ins><w:r><w:t>next</w:t></w:r></w:p>";
+        string answer = Read(Docx(body), "doc.docx", new OfficeRequest(Changes: true));
+
+        Assert.Contains("word " + OfficeText.Equation + " next", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("{++", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Word_NoTrackedChanges_SitsUnderItsHeading()
+    {
+        // Review #29: alone, it read as part of the section above.
+        string none = Read(Docx(P("Plain.")), "doc.docx", new OfficeRequest(Changes: true));
+        Assert.Contains(OfficeText.TrackedChangesHeading + "\n" + OfficeText.NoTrackedChanges, none, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Texts_ArePinned()
     {
@@ -182,6 +307,72 @@ public sealed class OfficeExtrasTests
         Assert.Contains(OfficeText.CommentsHeading + "\n- A1 · note · Ann Lee: ", answer, StringComparison.Ordinal);
         Assert.Matches(@"…and \d+ more comments in these cells; ask a smaller range$", answer);
         Assert.True(answer.Length <= WorkingDirectory.MaxReadChars + 1_000, answer.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void Excel_OneCellFillingTheBudget_WithALongThread_StaysUnderTheCap_RepliesCounted()
+    {
+        // Review #19: the first comment went in whole and a thread of any length with it, past the answer's cap.
+        var d = Transitional;
+        string big = new('v', 60_000);
+        string rows = $"<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>{big}</t></is></c></row>";
+        var threaded = new System.Text.StringBuilder("<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\">" +
+            $"<threadedComment ref=\"A1\" personId=\"{{P1}}\" id=\"{{C0}}\"><text>{new string('t', 5_000)}</text></threadedComment>");
+        for (int i = 1; i <= 30; i++)
+        {
+            threaded.Append($"<threadedComment ref=\"A1\" personId=\"{{P1}}\" id=\"{{C{i}}}\" parentId=\"{{C0}}\"><text>Reply {i} {new string('r', 900)}</text></threadedComment>");
+        }
+
+        threaded.Append("</ThreadedComments>");
+        string persons = "<personList xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\">" +
+            $"<person displayName=\"{new string('n', 500)}\" id=\"{{P1}}\"/></personList>";
+        byte[] file = Xlsx([new SheetSpec("S", SheetData(rows, "A1"), Threaded: threaded.ToString())], persons: persons);
+
+        string answer = Read(file, "book.xlsx", new OfficeRequest(Sheet: "S", Range: "A1", Extras: true));
+        Assert.True(answer.Length <= WorkingDirectory.MaxReadChars + 1_000, answer.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains(OfficeText.CommentsHeading, answer, StringComparison.Ordinal);
+
+        // The thread alone, read off a small block: twenty replies, then one counting the rest; author and text cut.
+        string thread = Read(Xlsx([new SheetSpec("S", SheetData("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", "A1"), Threaded: threaded.ToString())], persons: persons),
+            "book.xlsx", new OfficeRequest(Sheet: "S", Range: "A1", Extras: true));
+        Assert.Contains("  - reply · " + new string('n', OfficeComments.MaxAuthorChars - 1) + "…: Reply 20 ", thread, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reply 21 ", thread, StringComparison.Ordinal);
+        Assert.Contains("  - reply: " + OfficeText.MoreReplies(10), thread, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('t', UntrustedText.MaxValueChars), thread, StringComparison.Ordinal);
+        Assert.Equal("(and 10 more replies)", OfficeText.MoreReplies(10));
+    }
+
+    [Fact]
+    public void Excel_NotesOnEmptyCellsOnly_AreListed_AndOnesPastTheUsedRangeAreNamed()
+    {
+        // Review #30: the no-values answers listed no comments, and a whole-sheet read never said about ones past its used range.
+        var d = Transitional;
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>Ann Lee</author></authors><commentList>" +
+            "<comment ref=\"C3\" authorId=\"0\"><text><t>On an empty cell.</t></text></comment></commentList></comments>";
+        string empty = Read(Xlsx([new SheetSpec("S", SheetData(""), Notes: notes)]), "book.xlsx", new OfficeRequest(Sheet: "S", Extras: true));
+        Assert.Contains("- C3 · note · Ann Lee: On an empty cell.", empty, StringComparison.Ordinal);
+
+        string rows = "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>";
+        string past = Read(Xlsx([new SheetSpec("S", SheetData(rows, "A1"), Notes: notes)]), "book.xlsx", new OfficeRequest(Sheet: "S", Extras: true));
+        Assert.Contains(OfficeText.CommentsOutside(1, ["C3"], 0), past, StringComparison.Ordinal);
+        Assert.Equal("(1 comment on empty cells past the used range: C3; ask those cells to read it)", OfficeText.CommentsOutside(1, ["C3"], 0));
+        Assert.Equal("(12 comments on empty cells past the used range: A1, B2, …; ask those cells to read them)", OfficeText.CommentsOutside(12, ["A1", "B2"], 10));
+    }
+
+    [Fact]
+    public void Excel_ANoteAndAThreadOnOneCell_CountOne_AndListOne()
+    {
+        // Review #31: the overview's streamed count equals what a read lists (the note is the thread's placeholder).
+        var d = Transitional;
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>tc={{C1}}</author></authors><commentList>" +
+            "<comment ref=\"A1\" authorId=\"0\"><text><t>[Threaded comment] a placeholder</t></text></comment></commentList></comments>";
+        const string Threaded = "<ThreadedComments xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\">" +
+            "<threadedComment ref=\"A1\" personId=\"{P1}\" id=\"{C1}\"><text>Source?</text></threadedComment></ThreadedComments>";
+        byte[] file = Xlsx([new SheetSpec("S", SheetData("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", "A1"), Notes: notes, Threaded: Threaded)]);
+
+        Assert.Contains("1. S: A1, 1 comment", Read(file, "book.xlsx", new OfficeRequest(Extras: true)), StringComparison.Ordinal);
+        string read = Read(file, "book.xlsx", new OfficeRequest(Sheet: "S", Extras: true));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(read, @"^- A1 · ", System.Text.RegularExpressions.RegexOptions.Multiline));
     }
 
     // ── PowerPoint ──────────────────────────────────────────────────────────

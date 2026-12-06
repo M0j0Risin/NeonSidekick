@@ -280,8 +280,9 @@ public sealed class FolderTree
 
     /// <summary>
     /// ⊞ expand all (2026-12-05, the user's ask: <c>/tree</c>'s whole tree at once, on its pane): every folder opened depth first until
-    /// <see cref="Visible"/> holds <paramref name="cap"/> rows. A folder is read whole, so the walk may end a folder's worth past the cap.
-    /// Answers the row of the node the cursor was on, and whether folders were left closed.
+    /// <see cref="Visible"/> holds <paramref name="cap"/> rows. A folder opens only when the rows it reveals (its children, and theirs where a
+    /// collapse kept them marked open) fit under the cap (2026-12-06, review #16: one big folder ran past it); else it stays closed and the walk
+    /// stops with the note. The rows are laid out once, at the end. Answers the row of the node the cursor was on, and whether folders were left closed.
     /// </summary>
     public (int Row, bool Stopped) ExpandAll(int row, int cap)
     {
@@ -293,6 +294,7 @@ public sealed class FolderTree
         }
 
         bool stopped = false;
+        int count = _visible.Count;
         while (stack.Count > 0)
         {
             var node = stack.Pop();
@@ -301,7 +303,7 @@ public sealed class FolderTree
                 continue;
             }
 
-            if (_visible.Count >= cap)
+            if (count >= cap)
             {
                 // Folders left closed: the note says the walk stopped; files alone left don't count.
                 stopped = !node.Denied || stack.Any(n => !n.IsFile && !n.Denied);
@@ -315,8 +317,15 @@ public sealed class FolderTree
 
             if (!node.Expanded)
             {
+                int revealed = Revealed(node);
+                if (count + revealed > cap)
+                {
+                    stopped = true;
+                    break;
+                }
+
                 node.Expanded = true;
-                Rebuild();
+                count += revealed;
             }
 
             for (int i = node.Loaded.Count - 1; i >= 0; i--)
@@ -327,6 +336,22 @@ public sealed class FolderTree
 
         Rebuild();
         return (at is null ? 0 : Math.Max(0, _visible.IndexOf(at)), stopped);
+    }
+
+    /// <summary>The rows opening <paramref name="node"/> reveals: its children, and the rows under any of them still marked open.</summary>
+    private static int Revealed(FolderNode node)
+    {
+        int rows = 0;
+        foreach (var child in node.Loaded ?? [])
+        {
+            rows++;
+            if (!child.IsFile && child.Expanded && child.Loaded is not null)
+            {
+                rows += Revealed(child);
+            }
+        }
+
+        return rows;
     }
 
     /// <summary>

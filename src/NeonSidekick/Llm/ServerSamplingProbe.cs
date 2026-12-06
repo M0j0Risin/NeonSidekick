@@ -85,7 +85,19 @@ public sealed class ServerSamplingProbe
         if (found is null && huggingFace && HuggingFaceUrl(modelId) is { } card)
         {
             // Never the LLM's key: huggingface.co is not the server it was issued for. The Hugging Face key is, and opens a gated repo's file.
-            found = ParseGenerationConfig(await NativeRequest.TextAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false), modelId);
+            // A key sent and nothing back may be a stale key's 401 (2026-12-06, review #17): asked once more without it, so a public repo
+            // still reads, and the refusal logged when that works.
+            string? text = await NativeRequest.TextAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false);
+            if (text is null && !string.IsNullOrEmpty(huggingFaceKey))
+            {
+                text = await NativeRequest.TextAsync(_http, card, apiKey: null, Timeout, Category, cancellationToken).ConfigureAwait(false);
+                if (text is not null)
+                {
+                    DiagnosticLog.Info(Category, $"The Hugging Face API key was refused for {modelId}'s card; it was read without the key.");
+                }
+            }
+
+            found = ParseGenerationConfig(text, modelId);
         }
 
         DiagnosticLog.Info(Category, found is { } server

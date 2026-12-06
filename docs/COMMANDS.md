@@ -58,7 +58,7 @@ Elsewhere:
 | `/draft` | Writes the next message in your editor; it's sent when you save and close. |
 | `/echo <text>` | Prints a line as a reply, spoken when *TTS output* is on. |
 | `/find [<words>]` | Finds words in the transcript, every match marked. |
-| `/expand`, `/collapse` | Unfold every tool run, code block, diff and thinking block from here on, or fold them again. |
+| `/expand`, `/collapse` | Unfold every tool run, code block, diff, thinking block and command output from here on, or fold them again. |
 | `/queue [clear]` | Lists the messages queued during a reply, to remove, clear or send; `clear` drops them all. |
 | `/queue mode automatic\|manual\|off` | Sets *Queue mode*: queued messages go when the reply ends, wait for **➤ send**, or aren't kept. |
 | `/queue send` | Sends the next queued message now, as **➤ send** does: at the idle line while the queue is held or under *Queue mode* `manual`; under a reply only under `manual`, when it ends. |
@@ -116,7 +116,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 |---|---|
 | `/profile [<name>]` | Switches profiles for this run: a picker (its top row adds one), or the one named. See [Profiles](#profiles). |
 | `/profile add\|delete <name>`, `/profile add <name> --fresh`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts, or with `--fresh` from the default settings, copying nothing; deletes one, or renames one. |
-| `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys and avatars (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
+| `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys, avatars and session retention (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory; a pull clears the conversation. |
 | `/profile push\|pull keys <name>` | Copies the seven API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
@@ -558,7 +558,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 ### Hugging Face search
 
-Type in `/hf`'s box to search: the loaded rows filter at once, and Hugging Face is asked again after a short pause. Tab completes the last word.
+Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at once, and Hugging Face is asked again after a short pause. Tab completes the last word.
 
 | Typed | Keeps repos |
 |---|---|
@@ -567,13 +567,18 @@ Type in `/hf`'s box to search: the loaded rows filter at once, and Hugging Face 
 | `-word` | whose id lacks the word |
 | `@owner` | of one owner |
 | `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |
-| `fits` | whose best quant fits this GPU (✅) |
+| `fits` | whose best quant fits this GPU (✅); with `smallctx`, `nofit`, `cpu`, any of those marks |
+| `smallctx` | whose best quant fits with a small context only (⚠️) |
+| `nofit` | whose best quant won't fit (🚫) |
+| `cpu` | whose best quant runs partly on the CPU (🐢) |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
 | `vision`, `tools`, `uncensored`, `drafter` | with that capability |
 | `128k+`, `32k+`, `1m+` | with at least that context |
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
+| `terms` | not under an open license (⚖️) |
+| `gated` | gated: accept the terms on huggingface.co first (🔒) |
 
-* **On a repo's page,** `q` on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes; Ollama wants `hf.co/` before it.
+* **On a repo's page,** Enter or `q` on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes; Ollama wants `hf.co/` before it.
 * **Keys and glyphs:** [INTERFACE.md](INTERFACE.md#the-hugging-face-pane).
 
 ### Your own shell line

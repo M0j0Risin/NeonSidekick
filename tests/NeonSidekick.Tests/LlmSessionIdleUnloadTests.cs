@@ -183,6 +183,44 @@ public class LlmSessionIdleUnloadTests
         Assert.NotNull(_embedded.Running);
     }
 
+    /// <summary>
+    /// The extras' stop names the server by its address (2026-12-06, review #4): a newer server of the same model is never the one stopped.
+    /// </summary>
+    [Fact]
+    public async Task AnExtrasStop_ByItsOldAddress_LeavesANewerServerAlone()
+    {
+        var info = await _embedded.StartExtraAsync(EmbeddedModelCatalog.Find("gemma-4-12b", _embedded.Catalog)!, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
+        Assert.Equal((null, false), _embedded.StopExtra("gemma-4-12b", new Uri("http://127.0.0.1:1/v1")));
+        Assert.Single(_embedded.Extras);
+        Assert.NotNull(_embedded.StopExtra("gemma-4-12b", info.BaseUrl).Stopped);
+        Assert.Equal(["gemma-4-12b", "gemma-4-12b"], _embedded.StopExtraCalls);
+    }
+
+    /// <summary>
+    /// /hf's "Running:" line (2026-12-06, review #63): the embedded model counts as running only while the session is on it, with the
+    /// session's window; one kept loaded under a self-hosted session leaves that server's model on the line.
+    /// </summary>
+    [Fact]
+    public async Task HfFit_TheRunningModel_IsTheOneTheSessionIsOn()
+    {
+        using var session = Session();
+        var embedded = Embedded(oneLocal: false);
+        Assert.True(await session.ConnectAsync(embedded, CancellationToken.None));
+        var on = ChatScreen.HfFitFor(embedded, session).Local;
+        Assert.Equal("gemma-4-e2b", on.Running?.Id);
+        Assert.Equal(session.ContextLength?.Tokens, on.RunningContext);
+        Assert.NotNull(on.RunningContext);
+        Assert.Null(on.OtherModel);
+
+        var lm = new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1", EmbeddedLlmServer = true, LlmOneLocalModel = false };
+        Assert.True(await session.ConnectAsync(lm, CancellationToken.None));
+        Assert.True(session.EmbeddedParked);
+        var off = ChatScreen.HfFitFor(lm, session).Local;
+        Assert.Null(off.Running);
+        Assert.Null(off.RunningContext);
+        Assert.Equal("qwen", off.OtherModel);
+    }
+
     [Fact]
     public async Task AParkedModel_IsStoppedAlone_ItsServerInUseKept()
     {

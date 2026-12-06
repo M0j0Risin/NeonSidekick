@@ -72,6 +72,9 @@ public sealed class ExcelReader
     private List<CellFormat>? _formats;
     private bool _extras;
 
+    /// <summary>The workbook's persons, loaded once (review #31) for every sheet's threaded comments.</summary>
+    private IReadOnlyDictionary<string, string>? _persons;
+
     public ExcelReader(OfficePackage package, string main, CancellationToken cancellationToken)
     {
         _package = package ?? throw new ArgumentNullException(nameof(package));
@@ -184,7 +187,8 @@ public sealed class ExcelReader
             }
 
             used[sheet.Number] = range;
-            int comments = _extras && sheet.IsWorksheet && !damaged && sheet.Part is { } part ? OfficeComments.OfSheet(_package, _main, part).Count : 0;
+            // Counted by streaming (2026-12-06, review #31): no part parsed whole, no persons, for a number alone.
+            int comments = _extras && sheet.IsWorksheet && !damaged && sheet.Part is { } part ? OfficeComments.Count(_package, part) : 0;
             sb.Append('\n').Append(OfficeText.SheetLine(sheet.Number, sheet.Shown, range?.ToString(), sheet.State, sheet.Kind, damaged, comments));
             listed++;
         }
@@ -282,15 +286,19 @@ public sealed class ExcelReader
         bool cells = asked is { WholeColumns: false, WholeRows: false };
         var used = cells ? Dimension(sheet) : UsedRange(sheet);
         var bound = cells ? asked : used is null ? null : asked is null ? used : asked.Intersect(used);
+
+        // The sheet's comments (2026-12-05, Item #23), read before the no-values answers so those list theirs too (2026-12-06, review #30:
+        // notes on empty cells only were never shown).
+        var all = _extras && sheet.Part is { } sheetPart ? OfficeComments.OfSheet(_package, _main, sheetPart, _persons ??= OfficeComments.Persons(_package, _main)) : [];
         if (bound is null)
         {
-            return asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
+            string none = asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
+            var area = asked ?? Spanning(all);
+            return area is null ? none : none + CommentsUnder([.. all], area, budget - none.Length);
         }
 
-        // The sheet's comments in the asked cells (2026-12-05, Item #23): their room taken off the table's, at most a quarter of it.
-        var marks = _extras && sheet.Part is { } sheetPart
-            ? OfficeComments.OfSheet(_package, _main, sheetPart).Where(m => In(bound, m.Column, m.Row)).ToList()
-            : [];
+        // The comments in the asked cells: their room taken off the table's, at most a quarter of it.
+        var marks = all.Where(m => In(bound, m.Column, m.Row)).ToList();
         int reserve = Math.Min(budget / 4, marks.Sum(m => Files.ReviewMarks.Format([m.Mark]).Length + 1) + OfficeText.CommentsHeading.Length + 2);
 
         if (asked is { IsOneCell: true })
@@ -299,7 +307,7 @@ public sealed class ExcelReader
             string value = rows.Count > 0 && rows[0].Cells.TryGetValue(bound.FirstColumn, out string? v) ? v : "";
             value = value.Length > WorkingDirectory.MaxReadChars - reserve ? TextCut.Safe(value, WorkingDirectory.MaxReadChars - reserve) + "…" : value;
             string one = OfficeText.RangeHeader(display, quoted, bound.ToString(), used?.ToString(), null) + "\n" + OfficeText.OneCell(bound.ToString(), value) + (oneNote is null ? "" : "\n" + oneNote);
-            return one + CommentsUnder(marks, bound, budget - one.Length);
+            return one + CommentsUnder(marks, bound, Math.Max(budget - one.Length, 0));
         }
 
         string table = Table(sheet, bound, formulas, budget - reserve, int.MaxValue, out var shown, out var next, out var columns);
@@ -310,22 +318,42 @@ public sealed class ExcelReader
                 return table;
             }
 
-            // Nothing in the block: the error names the sheet's real used range, scanned now if it must be.
+            // Nothing in the block: the error names the sheet's real used range, scanned now if it must be; with extras, the block's comments.
             used ??= UsedRange(sheet);
-            return asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
+            string none = asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
+            return none + CommentsUnder(marks, bound, budget - none.Length);
         }
 
         string answer = OfficeText.RangeHeader(display, quoted, shown.ToString(), used?.ToString(), next is null ? null : CellReference.WithSheet(sheet.Name, next),
             columns is null ? null : CellReference.WithSheet(sheet.Name, columns)) + "\n" + table;
-        return answer + CommentsUnder(marks, shown, budget - answer.Length);
+        answer += CommentsUnder(marks, shown, budget - answer.Length);
+
+        // A whole sheet read: the comments on empty cells past the used range, which no page of it reaches, are counted and named (review #30).
+        if (asked is null && all.Where(m => !In(bound, m.Column, m.Row)).Select(m => m.Mark.Where).ToList() is { Count: > 0 } outside)
+        {
+            answer += "\n" + OfficeText.CommentsOutside(outside.Count, outside.Take(MaxOutsideNamed), outside.Count - MaxOutsideNamed);
+        }
+
+        return answer;
     }
+
+    /// <summary>The most cells <see cref="OfficeText.CommentsOutside"/> names.</summary>
+    private const int MaxOutsideNamed = 10;
+
+    /// <summary>The block spanning every comment's cell; null with none (review #30: a whole-sheet read of a sheet with no values).</summary>
+    private static CellRange? Spanning(IReadOnlyList<(int Column, int Row, Files.ReviewMark Mark)> marks) =>
+        marks.Count == 0 ? null : new CellRange(marks.Min(m => m.Column), marks.Min(m => m.Row), marks.Max(m => m.Column), marks.Max(m => m.Row));
+
+    /// <summary>The least room the first comment under a table is cut to; with less, every comment is counted instead (review #19).</summary>
+    private const int MinCommentChars = 200;
 
     private static bool In(CellRange range, int column, int row) =>
         column >= range.FirstColumn && column <= range.LastColumn && row >= range.FirstRow && row <= range.LastRow;
 
     /// <summary>
     /// The comments of the cells <paramref name="shown"/> under the table (2026-12-05, Item #23), row then column: whole ones while they fit
-    /// <paramref name="room"/>, the rest counted. Empty without any.
+    /// <paramref name="room"/>, the rest counted. Empty without any. The first is cut to the room like the rest are held to it (2026-12-06,
+    /// review #19: it went in whole, past the answer's cap); with under <see cref="MinCommentChars"/> left, none is listed and all are counted.
     /// </summary>
     private static string CommentsUnder(List<(int Column, int Row, Files.ReviewMark Mark)> marks, CellRange shown, int room)
     {
@@ -340,7 +368,17 @@ public sealed class ExcelReader
         foreach (var (_, _, mark) in inShown)
         {
             string line = Files.ReviewMarks.Format([mark]);
-            if (listed > 0 && sb.Length + line.Length + 1 > room - 100)
+            if (listed == 0)
+            {
+                int left = room - sb.Length - 100;
+                if (left < MinCommentChars)
+                {
+                    break;
+                }
+
+                line = line.Length <= left ? line : UntrustedText.CutClosed(line, left - 1) + "…";
+            }
+            else if (sb.Length + line.Length + 1 > room - 100)
             {
                 break;
             }

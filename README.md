@@ -219,7 +219,7 @@ The short version; [INTERFACE.md](docs/INTERFACE.md) has every key, bar and wind
 * **↑/↓** bring back earlier messages.
 * **`/`** lists commands, **`@`** files and folders, **`#`** skills and **`$`** tools.
 * **A right-click or Alt+V** pastes a copied picture (in Windows Terminal Ctrl+V pastes text; on a Mac, see [What differs](docs/MAC.md#what-differs)).
-* **Ctrl+O** opens or folds tool calls, code, diffs and thinking.
+* **Ctrl+O** opens or folds tool calls, code, diffs, thinking and command output.
 * **✕** at the line's end clears what you typed (↑ brings it back).
 * **Ctrl+J** opens an emoji picker on Windows; the *Emoji picker* setting adds a ☺ at the line's end for it.
 

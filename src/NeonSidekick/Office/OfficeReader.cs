@@ -251,26 +251,30 @@ public static class OfficeReader
     /// A Word document's body for <c>compare_documents</c> (2026-12-05, Item #21): the Markdown <see cref="WordReader"/> writes under
     /// <see cref="WordReader.BodyOnly"/>, up to <paramref name="limit"/> characters (<c>Cut</c> when there was more), scrubbed, with its display path; or the sentence
     /// <c>read_office</c> would give (the same opening, size, password, kind and damage refusals, through one <see cref="WithPackage"/>).
+    /// <c>Note</c> is the read's own note (<see cref="OfficeText.DamagedPast"/>, <see cref="OfficeText.RestTooLarge"/>): the body stops early
+    /// there, so the caller says so rather than read the rest as removed (2026-12-06, review #23).
     /// </summary>
-    public static (string? Markdown, bool Cut, string Display, string? Refusal) WordBody(WorkingDirectory files, string path, int limit, CancellationToken cancellationToken, OfficeLimits? limits = null)
+    public static (string? Markdown, bool Cut, string Display, string? Refusal, string? Note) WordBody(WorkingDirectory files, string path, int limit, CancellationToken cancellationToken, OfficeLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         limits ??= OfficeLimits.Default;
         if (Open(files, path, limits, out string display, out var refused) is not { } stream)
         {
-            return (null, false, display, refused);
+            return (null, false, display, refused, null);
         }
 
         using (stream)
         {
             bool cut = false;
+            string? note = null;
             var (text, error) = WithPackage(stream, display, OfficeKind.Word, limits, (package, main) =>
             {
                 var read = new WordReader(package, main, limit + 1, aloud: false, cancellationToken) { BodyOnly = true }.Read();
                 cut = read.More || read.Text.Length > limit;
+                note = read.Note;
                 return TextCut.Safe(read.Text, limit);
             });
-            return error is not null ? (null, false, display, error) : (UntrustedText.Scrub(text!), cut, display, null);
+            return error is not null ? (null, false, display, error, null) : (UntrustedText.Scrub(text!), cut, display, null, note);
         }
     }
 

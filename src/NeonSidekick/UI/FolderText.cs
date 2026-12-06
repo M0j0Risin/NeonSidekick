@@ -64,6 +64,9 @@ public static class FolderText
     public const string VaultHint = "Enter = open · Space = expand · +/- = all · Esc = back";
 
     /// <summary>The path row's note when ⊞ stopped at the cap (a folder is read whole, hence "about"). Pinned.</summary>
+    /// <summary>Alt+M or @ on the tree's root row (2026-12-06, review #50): the root has no name to mention. Pinned.</summary>
+    public const string RootNoMention = "The top folder has no name to mention; pick a file or folder under it.";
+
     public static string ExpandStoppedNote(int cap) =>
         "(stopped at about " + cap.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " entries: File /tree max entries)";
 

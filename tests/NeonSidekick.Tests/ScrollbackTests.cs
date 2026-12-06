@@ -405,7 +405,7 @@ public class ScrollbackTests
     {
         var store = new Scrollback();
         store.Append(Segments("before\n"), 40);
-        store.BeginThinkingGroup(Segments("  ▾ thinking"));
+        store.BeginFoldedGroup(Segments("  ▾ thinking"));
         for (int i = 1; i <= rows; i++)
         {
             store.Append(Segments($"    t{i}\n"), 40, member: true);
@@ -413,7 +413,7 @@ public class ScrollbackTests
 
         if (end)
         {
-            store.SetThinkingGroupSummary(Segments("  ▸ T"), Segments("  ▾ T"));
+            store.SetFoldedGroupSummary(Segments("  ▸ T"), Segments("  ▾ T"));
             store.EndGroup();
         }
 
@@ -427,7 +427,7 @@ public class ScrollbackTests
 
         Assert.Equal(new[] { "before", "  ▾ thinking", "    t1", "    t2", "    t3" }, Texts(store.Rows(40)));
         Assert.False(store.TakeReshaped());
-        Assert.True(store.ThinkingGroupOpen);
+        Assert.True(store.FoldedGroupOpen);
         Assert.False(store.CodeGroupOpen);
         Assert.False(store.GroupOpen);
         Assert.False(store.Toggle(Assert.NotNull(store.GroupAtRow(1))));
@@ -440,7 +440,7 @@ public class ScrollbackTests
 
         Assert.Equal(new[] { "before", "  ▸ T" }, Texts(store.Rows(40)));
         Assert.True(store.TakeReshaped());
-        Assert.False(store.ThinkingGroupOpen);
+        Assert.False(store.FoldedGroupOpen);
 
         int id = Assert.NotNull(store.GroupAtRow(1));
         Assert.True(store.Toggle(id));
@@ -462,10 +462,10 @@ public class ScrollbackTests
     }
 
     [Fact]
-    public void Thinking_SummaryIsForThinkingOnly()
+    public void FoldedSummary_IsForAFoldedGroupOnly()
     {
         var store = Code(keep: 1, size: 2, rows: 2);
-        store.SetThinkingGroupSummary(Segments("  ▸ T"), Segments("  ▾ T"));
+        store.SetFoldedGroupSummary(Segments("  ▸ T"), Segments("  ▾ T"));
         store.EndGroup();
 
         Assert.Equal(new[] { "before", "  ▸ S" }, Texts(store.Rows(40)));

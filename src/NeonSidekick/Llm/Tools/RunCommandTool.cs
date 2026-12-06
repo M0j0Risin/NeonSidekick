@@ -78,6 +78,12 @@ public sealed class RunCommandTool : AIFunction
     /// <summary>The lower rule's status while a first grant or a wait has real work (§4): held around the prepare; null for none (tests).</summary>
     public Func<string, IDisposable>? Preparing { get; init; }
 
+    /// <summary>
+    /// The view a foreground run streams into (2026-12-06, Item #9: the screen's transcript block, while <c>Transcript command output</c> is on
+    /// and the styled path draws); null (headless, the tests, the plain path) waits as before, showing nothing until the end.
+    /// </summary>
+    public Func<ProcessSession, IShellRunView?>? Watching { get; init; }
+
     public RunCommandTool(ShellRunner runner, ProcessRegistry registry, WorkingDirectory files, CommandGate gate, Interpreters interpreters, Func<AppSettingsData> effective, Random random)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
@@ -349,13 +355,19 @@ public sealed class RunCommandTool : AIFunction
         // Disposed by hand, not by an await using (2026-12-05, the user's ask: /process can move the run to the background, and the registry owns
         // it from then on). Every end goes through the session's one claim: a move that won it means no kill and no dispose here.
         bool detached = false;
+        IShellRunView? view = null;
+        long cursor = 0;
+        void Draw() => view?.Lines(session.Output.Since(cursor, out cursor));
         try
         {
             session.CloseInput();
             bool exited;
+            view = Watching?.Invoke(session);
             try
             {
-                exited = await session.WaitAsync(timeout, cancellationToken, session.Detached).ConfigureAwait(false);
+                exited = view is null
+                    ? await session.WaitAsync(timeout, cancellationToken, session.Detached).ConfigureAwait(false)
+                    : await session.WatchAsync(timeout, ProcessSession.DrawInterval, Draw, cancellationToken, session.Detached).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -403,6 +415,14 @@ public sealed class RunCommandTool : AIFunction
         }
         finally
         {
+            // The view folds ahead of the result (so the fold comes before the 🛠️ note) and of the disposal, the lines printed since its last
+            // draw (a timeout's kill grace) drawn first; on a move to the background, what came so far (the rest is /process's).
+            if (view is not null)
+            {
+                Draw();
+                view.Ended();
+            }
+
             if (!detached)
             {
                 await session.DisposeAsync().ConfigureAwait(false);

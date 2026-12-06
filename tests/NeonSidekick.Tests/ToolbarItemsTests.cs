@@ -178,4 +178,22 @@ public sealed class ToolbarItemsTests
         Assert.Equal("[[ ]] 📺  YouTube                 " + Theme.DimMarkup("/youtube list"), ToolbarItems.Label("youtube", false));   // the Camera live viewer's place until 2026-10-08
         Assert.Equal("[[ ]] 🎞️  Comfy viewer            " + Theme.DimMarkup("/comfy view"), ToolbarItems.Label("comfyview", false));
     }
+
+    /// <summary>
+    /// SETTINGS.md's Tool bar row names the default count of every item (2026-12-06, review #42: it said 51 after kv and 🤗 made 52), held to
+    /// the code here.
+    /// </summary>
+    [Fact]
+    public void SettingsMd_TheToolBarRow_CountsTheDefaultsOfEveryItem()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NeonSidekick.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        string row = File.ReadAllLines(Path.Combine(dir.FullName, "docs", "SETTINGS.md")).Single(l => l.StartsWith("| Tool bar |", StringComparison.Ordinal));
+        Assert.Contains($"({ToolbarItems.Defaults.Length} of {ToolbarItems.Names.Length})", row, StringComparison.Ordinal);
+    }
 }

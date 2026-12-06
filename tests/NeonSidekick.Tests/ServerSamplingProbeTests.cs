@@ -157,6 +157,18 @@ public class ServerSamplingProbeTests
         Assert.DoesNotContain(stub.Requests, r => r.Uri.Host != "huggingface.co" && r.Authorization == "Bearer hf_key");
     }
 
+    /// <summary>A stale key's 401 (2026-12-06, review #17): asked once more without the key, so a public repo's card still reads.</summary>
+    [Fact]
+    public async Task ARefusedKey_IsTriedOnceWithout_AndThePublicCardReads()
+    {
+        var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, (request, _) => Task.FromResult(request.Headers.Authorization is null
+            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, GenerationConfig)
+            : StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}")));
+        var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_stale");
+        Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
+        Assert.Equal(["Bearer hf_stale", null], stub.Requests.Where(r => r.Uri.Host == "huggingface.co").Select(r => r.Authorization));
+    }
+
     [Fact]
     public async Task AGatedCard_OrAnIdThatIsNoRepo_IsNothing()
     {
