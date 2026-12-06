@@ -5,6 +5,48 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
+/// <summary><c>/botchat</c>'s limits (2026-12-05, feature idea #38's first part): the leading switches and their words.</summary>
+public class BotChatLimitsTests
+{
+    [Fact]
+    public void ParseLimits_TakesTheLeadingSwitches_AndLeavesTheRest()
+    {
+        Assert.Equal((20, (int?)null, "ada", (string?)null), BotChat.ParseLimits("--turns 20 ada"));
+        Assert.Equal((3, 5, "-- x", (string?)null), BotChat.ParseLimits(" --MINUTES 5  --turns 3 -- x"));
+        Assert.Equal((0, (int?)null, "", (string?)null), BotChat.ParseLimits("--turns 0"));
+        Assert.Equal(((int?)null, (int?)null, "ada --turns 5", (string?)null), BotChat.ParseLimits("ada --turns 5"));   // they lead only
+        Assert.Equal(((int?)null, (int?)null, "", (string?)null), BotChat.ParseLimits(""));
+        Assert.Equal(BotChat.LimitUsageError("--turns"), BotChat.ParseLimits("--turns").Error);
+        Assert.Equal(BotChat.LimitUsageError("--turns"), BotChat.ParseLimits("--turns x ada").Error);
+        Assert.Equal(BotChat.LimitUsageError("--turns"), BotChat.ParseLimits("--turns -1").Error);
+        Assert.Equal(BotChat.LimitUsageError("--turns"), BotChat.ParseLimits("--turns 1001").Error);
+        Assert.Equal(BotChat.LimitUsageError("--minutes"), BotChat.ParseLimits("--minutes 1441").Error);
+        Assert.Null(BotChat.ParseLimits("--minutes 1440").Error);
+        var (resume, line) = BotChat.ParseResume("--resume --turns 10 hi");
+        Assert.True(resume);
+        Assert.Equal((10, (int?)null, "hi", (string?)null), BotChat.ParseLimits(line));
+    }
+
+    [Fact]
+    public void TheLimitsWords_ArePinned()
+    {
+        Assert.Equal("--turns", BotChat.TurnsSwitch);
+        Assert.Equal("--minutes", BotChat.MinutesSwitch);
+        Assert.Equal("end after this many replies", BotChat.TurnsNote);
+        Assert.Equal("end after this many minutes", BotChat.MinutesNote);
+        Assert.Equal("--turns needs a whole number, 0 for none", BotChat.LimitUsageError("--turns"));
+        Assert.Equal("Put --resume first: /botchat --resume --turns 5", BotChat.ResumeFirstError);
+        Assert.Equal("(botchat: reached its limit of 1 reply)", BotChat.LimitNotice(1, null, false));
+        Assert.Equal("(botchat: reached its limit of 20 replies)", BotChat.LimitNotice(20, null, false));
+        Assert.Equal("(botchat: reached its limit of 1 minute)", BotChat.LimitNotice(null, 1, false));
+        Assert.Equal("(botchat: reached its limit of 30 minutes)", BotChat.LimitNotice(null, 30, false));
+        Assert.Equal("(botchat: reached its limit of 20 replies; /botchat --resume answers your line)", BotChat.LimitNotice(20, null, true));
+        Assert.Equal("must be 0 (none) or 1 to 1000", SettingsMenu.BotChatMaxTurnsRangeError);
+        Assert.Equal("none", SettingsMenu.BotChatNoLimitLabel);
+        Assert.Equal(0, new Settings.AppSettingsData().BotChatMaxTurns);
+    }
+}
+
 /// <summary><c>/botchat</c>'s pure half (2026-09-24): the cast and topic, the next speaker, each speaker's view and prompt.</summary>
 public class BotChatTests
 {

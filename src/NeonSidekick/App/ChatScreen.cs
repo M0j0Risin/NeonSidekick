@@ -758,7 +758,7 @@ internal sealed partial class ChatScreen
     /// The process window on a session, with Ctrl+K's stop (2026-10-05, <c>/process &lt;id&gt;</c>; <c>Viewer.ProcessWindow.Show</c>).
     /// Null = no window here: <c>/process &lt;id&gt;</c> says so, the list still shows.
     /// </summary>
-    private readonly Action<ProcessSession, Action<ProcessSession>>? _openProcessWindow;
+    private readonly Action<ProcessSession, Viewer.ProcessWindowActs>? _openProcessWindow;
 
     /// <summary>The picture viewer closed, the camera's window left alone, true when one was open (later on 2026-10-02, Ctrl+Alt+U's second press: <c>Viewer.PictureWindow.CloseViewer</c>). Null = no viewer here.</summary>
     private readonly Func<bool>? _closeViewer;
@@ -1414,7 +1414,7 @@ internal sealed partial class ChatScreen
         Action<string>? followThumbs = null,
         Action<string>? showInViewer = null,
         Func<bool>? closeThumbs = null,
-        Action<ProcessSession, Action<ProcessSession>>? openProcessWindow = null,
+        Action<ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
         Func<bool>? closeDockerLogWindow = null,
         Viewer.IVideoPlayer? videoPlayer = null,
@@ -1438,7 +1438,8 @@ internal sealed partial class ChatScreen
         Func<int, CancellationToken, Task<WebUi.TailscaleServeResult?>>? tailscaleServe = null,
         Updates.IUpdater? updater = null,
         Midi.IMidiSystem? midiSystem = null,
-        Shell.ShellContainer? shellContainer = null)
+        Shell.ShellContainer? shellContainer = null,
+        Func<string?, string?>? locateClaude = null)
     {
         // The updater (2026-11-04, self-update): the app's over the install folder, a fake in tests, none by default, so no test can reach GitHub.
         _updater = updater;
@@ -1776,11 +1777,11 @@ internal sealed partial class ChatScreen
             StatusKv = () => HintOn(StatusBarItems.Kv) ? EmbeddedKvWord() ?? "" : "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
-            Usage = () => HintOn(StatusBarItems.Usage) ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : "",
+            Usage = () => HintOn(StatusBarItems.Usage) ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ContextLength)) : "",   // less what the perf bar shows (2026-12-05)
             // The tally on the busy row too (2026-09-25, the user's ask), as LLM mid-turn usage says: re-read on every
             // tick, so the estimate moves with the stream and a flipped setting shows at once. TryParse, not Resolve: the
             // draw must not warn on a hand-edited word, the turn's start does. None under a /botchat turn — not tallied.
-            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : UsageText.BusyHintPart(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read()) ?? "",
+            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : StatusUsage(UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())),
             // A ComfyUI generation's label leaves the busy row (2026-11-27, the user's call): its time is on the lower rule's left
             // (PendingPictures.RuleText); after the tally from 2026-09-25 until then.
             HideLabel = ComfyText.IsGeneratingLabel,
@@ -1944,6 +1945,8 @@ internal sealed partial class ChatScreen
         {
             // A picker opened mid-turn closes on the watcher task: its saved line waits for the turn task.
             Flow = _flow,
+            // Claude Code executable's band names the claude it finds (2026-12-05, the user's ask); none in tests unless one passes it.
+            LocateClaude = locateClaude,
             // The home bar's picker reads the registries through the live feed (2026-10-12).
             HomeCatalog = _homeLive.CatalogAsync,
             // The Tool bar checklist lists the items this system shows (2026-10-22): the screen's, read at each call, since tests set it after the build.
@@ -2278,8 +2281,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     public const string BrowserLinksToolGlyph = "⭐";
 
-    /// <summary>The line the saved links' item runs (later on 2026-10-13): <c>/browser list</c>.</summary>
-    public const string BrowserLinksToolLine = BrowserCommand.Word + " " + BrowserCommand.ListWord;
+    /// <summary>The line the links' item runs (later on 2026-10-13): <c>/browser links</c> (<c>list</c> until 2026-12-05).</summary>
+    public const string BrowserLinksToolLine = BrowserCommand.Word + " " + BrowserCommand.LinksWord;
 
     /// <summary>
     /// The saved prompts' item (2026-10-13, the user's ask and pick: a megaphone, what is said often): <see cref="PromptsToolLine"/>,
@@ -2599,7 +2602,8 @@ internal sealed partial class ChatScreen
     /// null — no row, the sampler stopped — while no meter is checked (<see cref="PerfBarItems"/>, 2026-09-30), else the
     /// latest reading of the checked ones in the look (<see cref="PerfBar.Render"/>), the sampler reading what they need
     /// alone (<see cref="PerfBarItems.Reads"/>). PROC (2026-10-05) is the registry's running count, read here at each tick, so a
-    /// start or an exit shows without the sampler. CTX (2026-11-21) is the context share, <see cref="UsageText.ContextPercent"/>, read here too.
+    /// start or an exit shows without the sampler. CTX (2026-11-21) is the context share, <see cref="UsageText.ContextPercent"/>, read here too,
+    /// and TOKS (2026-12-05) the model's speed, <see cref="UsageText.TokensPerSecond"/>.
     /// </summary>
     private PerfRow? PerfBarRow(int cells)
     {
@@ -2616,12 +2620,41 @@ internal sealed partial class ChatScreen
         int processes = items.Contains(PerfBarItems.Proc) ? _processes.Running : 0;
         // CTX (2026-11-21, the user's ask): counted as the Status bar counts it, from the same figures on the same thread; unlike BusyUsage it
         // stays through a connect and a /botchat turn (the main chat's figure; a bot's assistant has no meter).
-        int? context = items.Contains(PerfBarItems.Ctx)
-            ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(shown.LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())
-            : null;
+        var mode = MidTurnUsageMode.TryParse(shown.LlmMidTurnUsage, out var parsed) ? parsed : MidTurnUsageMode.DefaultMode;
+        var live = _session.Meter.Read();
+        int? context = items.Contains(PerfBarItems.Ctx) ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, mode, live) : null;
+        double? speed = items.Contains(PerfBarItems.Toks) ? UsageText.TokensPerSecond(_session.Usage, mode, live) : null;   // 2026-12-05, the user's ask
         var sides = PerfBarItems.Sides(shown.PerformanceBarOrder, shown.PerformanceBarLeft, shown.PerformanceBarRight);   // the groups, later on 2026-10-13
         return PerfBar.Render(PerfBarMode.Parse(shown.PerformanceBarLook), items, latest, cells, processes, sides.All,
-            sides.Left.ToHashSet(StringComparer.Ordinal), sides.Right.ToHashSet(StringComparer.Ordinal), context);
+            sides.Left.ToHashSet(StringComparer.Ordinal), sides.Right.ToHashSet(StringComparer.Ordinal), context, speed);
+    }
+
+    /// <summary>
+    /// What the performance bar shows of the Status bar's usage (2026-12-05, the user's ask: no figure twice): its CTX meter the share, its TOKS
+    /// meter the speed, each while checked and the bar drawn in the last draw (<see cref="ScreenPane.PerfRows"/>: 0 with no meters or a window too
+    /// short for it), so a resize that drops the bar brings the figures back at the next tick. The token count is never covered.
+    /// </summary>
+    private (bool Percent, bool Speed) PerfBarCovers()
+    {
+        if (_pane.PerfRows == 0)
+        {
+            return (false, false);
+        }
+
+        var items = PerfBarItems.Resolve(EffectiveView().PerformanceBarItems);
+        return (items.Contains(PerfBarItems.Ctx), items.Contains(PerfBarItems.Toks));
+    }
+
+    /// <summary>The Status bar's usage: <paramref name="parts"/> less what <see cref="PerfBarCovers"/> says the bar shows, joined; empty for none.</summary>
+    private string StatusUsage(UsageParts? parts)
+    {
+        if (parts is null)
+        {
+            return "";
+        }
+
+        var (percent, speed) = PerfBarCovers();
+        return parts.Without(percent, speed).Joined;
     }
 
     /// <summary>
@@ -3272,7 +3305,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
-                StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? UsageText.HintPart(_session.Usage, _session.ContextLength) ?? "" : ""),
+                StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ContextLength)) : ""),
                 _ => null,
             };
             if (slot is { } placed)
@@ -3911,7 +3944,7 @@ internal sealed partial class ChatScreen
     public const string SkillsOffError = "Agent skills is off (/tools › Core › Skills).";   // its place since 2026-11-30
 
     /// <summary>The refusal for <c>/learn</c> while the setting <c>LLM offer tools</c> is off: nothing could carry the skill. Pinned.</summary>
-    public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Servers › Common): a skill rides a tool result, so none can be loaded.";
+    public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Servers › LLM): a skill rides a tool result, so none can be loaded.";
 
     /// <summary>
     /// The line a withdrawn turn hands back (<see cref="TurnOutcome.Withdrawn"/>): put on the chat line's row at once,
@@ -4002,11 +4035,11 @@ internal sealed partial class ChatScreen
             if (click.Opener && _pane.TryHitLink(click.X, click.Y, out string target))
             {
                 // A link chord-clicked (2026-11-01, clickable links and paths), ahead of the fold toggle: a web address opened at once,
-                // a path answered as /browse on it, the pane over the reply as the typed command's.
+                // a path answered as /tree on it, the pane over the reply as the typed command's.
                 _queuedClicks.Reset();
                 if (LinkText.PathOf(target) is { } path)
                 {
-                    return BrowsePathLine(path);
+                    return TreePathLine(path);
                 }
 
                 OpenLink(target);
@@ -6086,7 +6119,7 @@ internal sealed partial class ChatScreen
         ProfileSection.AvatarUser => "user avatar",
         ProfileSection.AvatarModel => "model avatar",
         ProfileSection.Mcp => "MCP servers",
-        ProfileSection.Links => "saved links",
+        ProfileSection.Links => "links",
         ProfileSection.YouTube => "saved videos",
         ProfileSection.Midi => "MIDI bindings",
         ProfileSection.Monitors => "monitor settings and setups",   // the setups since 2026-11-30
@@ -6549,7 +6582,7 @@ internal sealed partial class ChatScreen
             case SlashCommand.Cwd:
                 return MentionCompleter.Matches([new(CwdHomeWord, CwdDefaultNote), new(CwdBrowseWord, FolderText.BrowseNote)], argText);
 
-            case SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Browse:
+            case SlashCommand.Explore or SlashCommand.Terminal:
                 return MentionCompleter.Matches(sources.Folders(argText).Select(folder => new CompletionItem(folder, "")).ToList(), argText);
 
             case SlashCommand.Vault:
@@ -6977,13 +7010,13 @@ internal sealed partial class ChatScreen
     /// argument list's (2026-09-30), since the command takes a bare path. The file lists of <see cref="ArgumentPaths"/>
     /// (<c>/read</c>, <c>/view</c>, <c>/print</c>, <c>/pdf</c>, <c>/docx</c> since 2026-10-29), and the folder lists of <c>/tree</c>, <c>/explore</c>, <c>/terminal</c> and <c>/vault</c>
     /// (later on 2026-09-30, the review's catch: a JS sandbox's <c>@types</c> folder opened the @ list under <c>/tree @ty</c>), and
-    /// <c>/cwd</c>'s list of any drive's folders (2026-10-05), <c>/open</c>'s files and <c>/browse</c>'s folders (2026-10-09), and <c>/video</c>'s
-    /// video files (2026-11-13). Pinned.
+    /// <c>/cwd</c>'s list of any drive's folders (2026-10-05), <c>/open</c>'s files, and <c>/video</c>'s
+    /// video files (2026-11-13); <c>/tree</c> takes a file too and <c>/delete</c> either (2026-12-05). Pinned.
     /// </summary>
     public static bool TakesPathArgument(string command) =>
         SlashCommands.Parse(command).Command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
             or SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Vault or SlashCommand.Cwd
-            or SlashCommand.Open or SlashCommand.Browse or SlashCommand.Video;
+            or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video;
 
     /// <summary>
     /// The path list for a command whose argument is a sandbox path — <c>/read</c> (2026-09-17),
@@ -7052,7 +7085,8 @@ internal sealed partial class ChatScreen
             return files with { Paths = [.. Viewer.VideoFileCommand.VerbsStarting(argText), .. files.Paths] };
         }
 
-        if (kind == SlashCommand.Open)
+        // /tree takes a file as well as a folder, and /delete either (2026-12-05): /open's list of both.
+        if (kind is SlashCommand.Open or SlashCommand.Tree or SlashCommand.Delete)
         {
             return OpenPaths(argText, sources);
         }
@@ -7971,7 +8005,8 @@ internal sealed partial class ChatScreen
     /// given <paramref name="editing"/>). Seventeen with <c>read_office</c> after them (2026-10-28, the Office plan, the user's pick), which
     /// follows <c>read_pdf</c>'s place and stays in whether <paramref name="reading"/> is null or not: it needs no browser. Nineteen with
     /// <c>convert_to_docx</c> and <c>convert_to_xlsx</c> after <c>open</c> (2026-10-29, the Office writing plan), always built (no browser either),
-    /// so <c>convert_to_pdf</c> and <c>pdf_edit</c> stay last.
+    /// so <c>convert_to_pdf</c> and <c>pdf_edit</c> stay last. Twenty with <c>compare_documents</c> after <c>read_office</c> (2026-12-05, Item #21),
+    /// always built: without <paramref name="reading"/> its PDF side is refused with <c>read_pdf</c>'s no-browser sentence.
     /// </summary>
     /// <param name="images">The profile's images folder (2026-10-09): the picture tools read (and <c>image_edit</c> writes) a full path there, and <c>search_files</c> and <c>file_info</c> read one (later that day, the user's call: the model could not list it to find the newest pictures); null = the working directory alone.</param>
     /// <param name="openPicture"><c>open</c>'s picture, opened where a double-click would (2026-10-11, <see cref="OpenTool"/>); null = the <paramref name="openFile"/> like any file (headless).</param>
@@ -7997,6 +8032,7 @@ internal sealed partial class ChatScreen
         tools.AddRange(
         [
             new ReadOfficeTool(files, effective, unc, images),
+            new CompareDocumentsTool(files, reading, effective, unc, images),
             new WriteFileTool(files),
             new PatchFileTool(files),
             new CreateDirectoryTool(files),
@@ -8785,6 +8821,7 @@ internal sealed partial class ChatScreen
         ReadFileTool.ToolName,
         ReadPdfTool.ToolName,
         ReadOfficeTool.ToolName,
+        CompareDocumentsTool.ToolName,
         ViewImageTool.ToolName,
         GenerateImageTool.ToolName,
         SetSplashImageTool.ToolName,
@@ -9246,7 +9283,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The tool loop's guard for a turn (<see cref="Assistant.ContextGuard"/>): the window
-    /// (<see cref="LlmSession.ContextLength"/> — the Common tab's figure else the server's), the share
+    /// (<see cref="LlmSession.ContextLength"/> — the LLM tab's figure else the server's), the share
     /// <c>LLM auto compact (%)</c> and the mode <c>LLM tool compact type</c> (<c>compact</c>, the default since 2026-09-28,
     /// <c>prune</c>, <c>stop</c> or <c>nothing</c>); null while the window is unknown. <paramref name="replyFloor"/> (2026-10-18,
     /// <see cref="PlanReplyFloor"/>) is the least room it leaves for the next reply, passed by the main chat's turns alone.
@@ -11229,8 +11266,7 @@ internal sealed partial class ChatScreen
     {
         var replies = _session.Usage.Replies;
         string? model = TurnModel();
-        return UsageText.ContextLines(ContextFacts())
-            .Concat(UsageText.ModelLines(UsageModelsFacts(_sessions.ModelStats()), UsageLineWidth()))   // after the breakdown (2026-11-29, the pane's order); the one-model copy since 2026-11-30
+        return UsageText.ContextLines(ContextFacts())   // the model line first since 2026-12-05 (the one-model copy after the breakdown until then)
             .Concat(UsageText.TrendLines(replies))
             .Concat(UsageText.Lines(_session.Usage))
             .Concat(UsageText.RecordLines(replies, _sessions.ModelBests(model), model));
@@ -11385,20 +11421,17 @@ internal sealed partial class ChatScreen
         return await _folderPane.PickAsync(tree, cursor, cancellationToken).ConfigureAwait(false);
     }
 
-    // ── /tree ───────────────────────────────────────────────────────────────
+    // ── /tree's text tree (the pane: ChatScreen.Tree.cs, 2026-12-05) ─────────
 
     /// <summary>
-    /// <c>/tree [path]</c>: the folders and files under the working directory (or the folder named,
-    /// resolved through the sandbox) as notice lines, <see cref="TreeText"/>'s picture; the walk
-    /// stops at <c>File /tree max length</c> entries and a file's size rides along under <c>File /tree show sizes</c>.
-    /// What it lists follows <c>File browser/tree mode</c>, as the folder browsers do (2026-09-23, the user's call):
-    /// <c>default</c> leaves out hidden and system entries and every dot-file and dot-folder, <c>show-hidden</c> lists
-    /// them all. A <c>.git</c> folder at any depth is left out either way since 2026-09-30 (the user's ask: as the
-    /// root's <c>.trash</c> was until 2026-10-01), unless it is the folder asked for. A path outside the root, missing or a file is the usual file error.
+    /// <c>/tree [path]</c>'s text tree, where there is no pane or the line came from the Web UI (2026-12-05; all of <c>/tree</c> until then):
+    /// the folders and files under the working directory (or the folder named, a file's folder since 2026-12-05) as notice lines,
+    /// <see cref="TreeText"/>'s picture; the walk stops at <c>File /tree max length</c> entries and a file's size rides along under
+    /// <c>File /tree show sizes</c>. What it lists follows <c>File browser/tree mode</c>, as the folder browsers do (2026-09-23, the user's call):
+    /// <c>default</c> leaves out hidden and system entries and every dot-file and dot-folder, <c>show-hidden</c> lists them all. A <c>.git</c>
+    /// folder at any depth is left out either way since 2026-09-30, unless it is the folder asked for. A path outside the root or missing is the
+    /// usual file error.
     /// </summary>
-    private Task HandleTreeAsync(string args, CancellationToken cancellationToken) =>
-        ShowWalkAsync(TreeLines(args, out string? error), error, TreeText.PaneLabel("/tree", args), _transcript, cancellationToken);
-
     /// <summary><c>/tree</c>'s walk as its lines; null with the error line (later on 2026-09-27: split out so a reply's info pane shows the same).</summary>
     private IReadOnlyList<string>? TreeLines(string args, out string? error)
     {
@@ -11406,7 +11439,14 @@ internal sealed partial class ChatScreen
         var effective = _effective();
         int cap = Math.Clamp(effective.FileTreeMaxLength, WorkingDirectory.MinTreeLength, WorkingDirectory.MaxTreeLength);
         bool showHidden = FileBrowserMode.Resolve(effective) == FileBrowserVisibility.ShowHidden;
-        var result = _files.FileTree(args, cap, hideDotEntries: !showHidden, showHidden: showHidden, hideGitFolders: true);
+        // A file's argument (2026-12-05: completion offers files to /tree now) walks its folder.
+        string walked = args.Trim();
+        if (walked.Length > 0 && _files.Resolve(walked, forWrite: false, out string named) == FileOutcome.Ok && File.Exists(named))
+        {
+            walked = _files.Relative(Path.GetDirectoryName(named) ?? named);
+        }
+
+        var result = _files.FileTree(walked, cap, hideDotEntries: !showHidden, showHidden: showHidden, hideGitFolders: true);
         if (result.Outcome != FileOutcome.Ok)
         {
             error = TreeText.Error(result);
@@ -11442,9 +11482,6 @@ internal sealed partial class ChatScreen
     /// <c>/tree</c>'s error line — and a path through a dot-folder (<c>.obsidian</c>, <c>.trash/…</c>) is the
     /// missing one, since the vault tools never show those.
     /// </summary>
-    private Task HandleVaultAsync(string args, CancellationToken cancellationToken) =>
-        ShowWalkAsync(VaultLines(args, out string? error), error, TreeText.PaneLabel("/vault", args), _transcript, cancellationToken);
-
     /// <summary><c>/vault</c>'s walk as its lines; null with the error line (later on 2026-09-27, as <see cref="TreeLines"/>).</summary>
     private IReadOnlyList<string>? VaultLines(string args, out string? error)
     {
@@ -11657,7 +11694,7 @@ internal sealed partial class ChatScreen
     public const string OpenUsageError = "Usage: /open <file>";
 
     /// <summary>What follows <c>/open</c>'s error on a folder: the two commands that take one. Pinned.</summary>
-    public const string OpenFolderHint = " (/explore or /browse opens a folder)";
+    public const string OpenFolderHint = " (/explore or /tree opens a folder)";
 
     /// <summary>
     /// <c>/open &lt;file&gt;</c> (2026-10-09, the user's ask: "similar to /view but limits the choices to files"): a file under the
@@ -11682,68 +11719,6 @@ internal sealed partial class ChatScreen
         }
 
         _transcript.Notice(OpenOpenedNotice(result.Relative));
-    }
-
-    // ── /browse (2026-10-09) ────────────────────────────────────────────────
-
-    /// <summary><c>/browse</c>'s line on the pane's path row after Enter opened a file. Pinned.</summary>
-    public static string BrowseOpenedLine(string relative) => NoticeGlyphs.OpenFile + "opened " + FileText.Name(relative) + " in its default app";
-
-    /// <summary>
-    /// <c>/browse [folder]</c> (2026-10-09, the user's ask: "similar to /tree", the pane like <c>/cwd browse</c>'s): the working
-    /// directory's folders and files as a tree on the pane (<see cref="FolderPane.BrowseAsync"/> over <see cref="SandboxEntries"/>),
-    /// rooted at the sandbox's root and opened on the folder named — resolved through the sandbox as <c>/tree</c> resolves one, outside
-    /// the root, missing or a file the usual error. Enter on a file hands it to <see cref="WorkingDirectory.Open"/> (<c>filesOnly</c>, the
-    /// sandbox checked again on every open) and the default app, the line shown on the pane, which stays open (the user's pick).
-    /// With no pane there is no tree, as <c>/cwd browse</c>. Under a reply it is a <see cref="MidTurnClass.Pane"/> as <c>/tree</c> is:
-    /// its lines go to <paramref name="sink"/>, the flow there.
-    /// </summary>
-    private async Task HandleBrowseAsync(string args, INoticeSink sink, CancellationToken cancellationToken)
-    {
-        if (!_folderPane.Enabled)
-        {
-            sink.Notice(FolderText.BrowseNeedsPaneNotice);
-            return;
-        }
-
-        // A file as well as a folder (2026-11-01, clickable links and paths): its folder opens with the file at the cursor.
-        string folder = args.Trim();
-        var outcome = _files.Resolve(folder, forWrite: false, out string full);
-        bool file = false;
-        if (outcome == FileOutcome.Ok && folder.Length > 0 && !Directory.Exists(full))
-        {
-            file = File.Exists(full);
-            outcome = file ? FileOutcome.Ok : FileOutcome.Missing;
-        }
-
-        if (outcome != FileOutcome.Ok)
-        {
-            sink.Error(FileText.Error(outcome, folder, "browse"));
-            return;
-        }
-
-        string root = _files.Root;
-        try
-        {
-            Directory.CreateDirectory(root);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Left to the tree: the root opens as denied.
-        }
-
-        var tree = new FolderTree(new SandboxEntries(root, FileBrowserMode.Resolve(_effective())), withFiles: true);
-        int cursor = tree.ExpandTo(folder.Length == 0 ? root : full, selectFile: file);
-        if (cursor < 0 || cursor >= tree.Visible.Count || !tree.Visible[cursor].IsFile)
-        {
-            tree.Expand(cursor);   // the folder named (or the root, or a hidden file's folder) open, its entries in view
-        }
-
-        await _folderPane.BrowseAsync(tree, cursor, path =>
-        {
-            var result = _files.Open(_files.Relative(path), _openFile, filesOnly: true);
-            return result.Outcome == FileOutcome.Ok ? (BrowseOpenedLine(result.Relative), false) : (FileText.Opened(result), true);
-        }, cancellationToken).ConfigureAwait(false);
     }
 
     // ── /terminal (2026-10-03) ──────────────────────────────────────────────
@@ -12314,38 +12289,40 @@ internal sealed partial class ChatScreen
     /// <see cref="ViewerText.Opened"/> notice. A bad path is <c>view_image</c>'s <c>Error:</c> line. Everything goes through the
     /// flow sink, so it is safe under a reply. Any thread.
     /// </summary>
-    private void OpenInViewer(string path)
+    private void OpenInViewer(string path, INoticeSink? sink = null)
     {
+        // 🌳's Enter (2026-12-05) hands its own sink, the path row's; every other caller the flow.
+        sink ??= _flow;
         var outcome = _files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            _flow.Error(FileText.Error(outcome, path, "view"));
+            sink.Error(FileText.Error(outcome, path, "view"));
             return;
         }
 
         bool folder = Directory.Exists(full);
         if (!folder && !File.Exists(full))
         {
-            _flow.Error(FileText.Error(FileOutcome.Missing, _files.Relative(full), "view"));
+            sink.Error(FileText.Error(FileOutcome.Missing, _files.Relative(full), "view"));
             return;
         }
 
         if (!folder && PdfFile.IsPdfPath(full))
         {
-            OpenPdf(path);   // here too: a /view under a reply comes straight here (gap 64)
+            OpenPdf(path, sink);   // here too: a /view under a reply comes straight here (gap 64)
             return;
         }
 
         if (!folder && !ImageFile.IsImagePath(full))
         {
-            _flow.Error(FileText.Error(FileOutcome.NotAnImage, _files.Relative(full), "view"));
+            sink.Error(FileText.Error(FileOutcome.NotAnImage, _files.Relative(full), "view"));
             return;
         }
 
         var open = folder ? _openViewer : _viewPicture;
         if (open is null)
         {
-            _flow.Error(ViewerText.UnavailableHere);
+            sink.Error(ViewerText.UnavailableHere);
             return;
         }
 
@@ -12357,12 +12334,12 @@ internal sealed partial class ChatScreen
                 PointAt(full);   // /view <picture>: a point for the page (later on 2026-10-15); a folder points at nothing
             }
 
-            _flow.Notice(ViewerText.Opened(folder ? full : Path.GetDirectoryName(full) ?? full));
-            _flow.Notice(ViewerText.KeysHere);
+            sink.Notice(ViewerText.Opened(folder ? full : Path.GetDirectoryName(full) ?? full));
+            sink.Notice(ViewerText.KeysHere);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PlatformNotSupportedException or ArgumentException)
         {
-            _flow.Error(ViewerText.Failed(full, ex.Message));
+            sink.Error(ViewerText.Failed(full, ex.Message));
         }
     }
 
@@ -13098,7 +13075,7 @@ internal sealed partial class ChatScreen
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
         ("keys", ProfileSection.Keys, "the six API keys, mirrored"),
-        ("servers", ProfileSection.Servers, "the server settings: Common, Self-hosted, Embedded, Docker, Anthropic and OpenAI"),
+        ("servers", ProfileSection.Servers, "the server settings: LLM, Self-hosted, Embedded, Docker, Anthropic and OpenAI"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
         ("toolbar", ProfileSection.Toolbar, "the toolbar's items, order and sides"),
@@ -13111,7 +13088,7 @@ internal sealed partial class ChatScreen
         ("prompts", ProfileSection.SavedPrompts, "your prompts (/prompts), added (or replaced with overwrite)"),   // 2026-10-13, /prompts' list
         // 2026-10-25 (the user's ask): the profile's other files and lists.
         ("mcp", ProfileSection.Mcp, "the profile's own MCP servers, added (same-named ones replaced with overwrite)"),
-        ("links", ProfileSection.Links, "the Browser window's saved links, added (or replaced with overwrite)"),
+        ("links", ProfileSection.Links, "the Browser window's links, added (or replaced with overwrite)"),
         ("youtube", ProfileSection.YouTube, "the saved YouTube videos and playlists, added (or replaced with overwrite)"),
         ("midi", ProfileSection.Midi, "the MIDI bindings, added (or replaced with overwrite)"),   // 2026-11-12
         ("monitors", ProfileSection.Monitors, "the monitor input names, hidden inputs, PC inputs and setups, added (or replaced with overwrite)"),
@@ -13875,11 +13852,11 @@ internal sealed partial class ChatScreen
 
                         break;
                     case InputResult.BrowsePath browse:
-                        // A path's chord-click in the transcript (2026-11-01, clickable links and paths): /browse on it through the dispatch,
+                        // A path's chord-click in the transcript (2026-11-01, clickable links and paths): /tree on it through the dispatch (/browse until 2026-12-05),
                         // the file at the cursor — no transcript row, the draft back after, as the session's name.
                         _timers.Acknowledge();
                         DisarmExit();
-                        if (await HandleAsync(BrowsePathLine(browse.Path), [], cancellationToken).ConfigureAwait(false))
+                        if (await HandleAsync(TreePathLine(browse.Path), [], cancellationToken).ConfigureAwait(false))
                         {
                             return 0;
                         }
@@ -16610,11 +16587,11 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Tree:
-                await HandleTreeAsync(args, cancellationToken).ConfigureAwait(false);
+                await HandleTreeAsync(args, _transcript, underReply: false, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Vault:
-                await HandleVaultAsync(args, cancellationToken).ConfigureAwait(false);
+                await HandleVaultAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Explore:
@@ -16625,8 +16602,8 @@ internal sealed partial class ChatScreen
                 HandleOpen(args);
                 return false;
 
-            case SlashCommand.Browse:
-                await HandleBrowseAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
+            case SlashCommand.Delete:
+                await HandleDeleteAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Browser:
@@ -18196,6 +18173,36 @@ internal sealed partial class ChatScreen
 
         string starter = _settings.ProfileName;
         var (resume, resumeLine) = BotChat.ParseResume(args);
+        // The limits (2026-12-05, feature idea #38's first part): --turns and --minutes lead the line, or follow --resume; the rest is as ever.
+        var limits = BotChat.ParseLimits(resume ? resumeLine : args);
+        if (limits.Error is { } limitError)
+        {
+            _transcript.Error(limitError);
+            return false;
+        }
+
+        if (!resume && (limits.Turns is not null || limits.Minutes is not null))
+        {
+            // After the limits, --resume or --kill would read as the topic: say where they go instead.
+            string first = limits.Words.Split([' ', '\t'], 2)[0];
+            if (string.Equals(first, BotChat.ResumeSwitch, StringComparison.OrdinalIgnoreCase))
+            {
+                _transcript.Error(BotChat.ResumeFirstError);
+                return false;
+            }
+
+            if (string.Equals(first, BotChat.KillSwitch, StringComparison.OrdinalIgnoreCase))
+            {
+                _transcript.Error(BotChat.KillUsageError);
+                return false;
+            }
+        }
+
+        if (resume)
+        {
+            resumeLine = limits.Words;
+        }
+
         var saved = resume ? _lastBotChat : null;
         if (resume && saved is null)
         {
@@ -18216,8 +18223,11 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        var (names, topic) = saved is not null ? (saved.Cast, saved.Topic) : BotChat.ParseArgs(args, Profiles.List(_settings.StorageDirectory), starter);
+        var (names, topic) = saved is not null ? (saved.Cast, saved.Topic) : BotChat.ParseArgs(limits.Words, Profiles.List(_settings.StorageDirectory), starter);
         var effective = _effective();
+        // Resolved once (2026-12-05): a switch, else the resumed chat's own, else the setting (turns) or none; a change mid-chat waits for the next.
+        int turnLimit = Math.Clamp(limits.Turns ?? saved?.Turns ?? effective.BotChatMaxTurns, 0, BotChat.MaxTurns);
+        int minuteLimit = Math.Clamp(limits.Minutes ?? saved?.Minutes ?? 0, 0, BotChat.MaxMinutes);
         var cast = BuildBotCast(names, starter, effective);
         if (cast.Count < 2)
         {
@@ -18303,6 +18313,7 @@ internal sealed partial class ChatScreen
         }
 
         int replies = saved?.Replies ?? 0;
+        int startReplies = replies;   // the limit counts this run's replies (2026-12-05)
         if (resumeLine.Length > 0)
         {
             // The line after --resume joins the chat as the user's, as a line typed under a reply does.
@@ -18359,6 +18370,10 @@ internal sealed partial class ChatScreen
         // What the user and this profile were just talking about (2026-10-10, Botchat recent context; the advisors' lesson: /advisor's
         // advisor knew nothing of the conversation until it was sent the recent messages): read once, as the chat begins.
         var recent = effective.BotChatRecentContext ? NeonSidekick.Advisors.AdvisorRecent.Lines(_session.History.Messages) : null;
+        // The limit's clock from here, so the minutes count the chat itself, not the links' and models' setup (2026-12-05).
+        var started = _time.GetUtcNow();
+        bool turnsReached = false;
+        bool minutesReached = false;
         try
         {
             // Ctrl+Alt+B (2026-10-11, RequestBotEnd) may end the chat between bots too: under a picture's spinner, or a listen.
@@ -18367,6 +18382,20 @@ internal sealed partial class ChatScreen
                 // The lines typed under the last reply join the chat as the user's, in order; then the pictures made meanwhile.
                 TakeInterjections(lines);
                 ShowReadyBotPictures(pictures);
+                // A limit reached (2026-12-05): checked before the next bot, so the last reply and its voice are done. The pictures under way
+                // finish first under the usual watch (Esc drops them), so the last reply's picture isn't lost.
+                turnsReached = turnLimit > 0 && replies - startReplies >= turnLimit;
+                minutesReached = !turnsReached && minuteLimit > 0 && _time.GetUtcNow() - started >= TimeSpan.FromMinutes(minuteLimit);
+                if (turnsReached || minutesReached)
+                {
+                    if (pictures.Any(p => !p.Job.IsCompleted))
+                    {
+                        await WaitForBotSpeechAsync(null, lines, pictures, ladder, 0, cancellationToken, hold: Task.WhenAll(pictures.Select(p => p.Job))).ConfigureAwait(false);
+                    }
+
+                    break;
+                }
+
                 // The user asked to talk (2026-10-02: the push-to-talk key, or the wake phrase with TTS off): the listen before the
                 // next bot, whose turn answers it; then the wake phrase armed again where it may be.
                 if (_botTalk && await BotListenAsync(lines, cancellationToken).ConfigureAwait(false))
@@ -18662,7 +18691,7 @@ internal sealed partial class ChatScreen
             if (lines.Count > 0)
             {
                 // The last speaker is the last bot line's: a reply cancelled before a word never joined the lines, so its bot has not spoken.
-                _lastBotChat = new BotChatState(starter, castNames, topic, lines.ToList(), lines.LastOrDefault(line => !line.IsUser)?.Speaker, replies, sessionId, _private.StretchId);
+                _lastBotChat = new BotChatState(starter, castNames, topic, lines.ToList(), lines.LastOrDefault(line => !line.IsUser)?.Speaker, replies, sessionId, _private.StretchId, Turns: turnLimit, Minutes: minuteLimit);
             }
 
             // The pictures still rendering are dropped with the chat; those already made are drawn below.
@@ -18677,6 +18706,11 @@ internal sealed partial class ChatScreen
         }
 
         ShowReadyBotPictures(pictures);
+        if (turnsReached || minutesReached)
+        {
+            _transcript.Notice(BotChat.LimitNotice(turnsReached ? turnLimit : null, minutesReached ? minuteLimit : null, lines.Count > 0 && lines[^1].IsUser));
+        }
+
         _transcript.Notice(BotChat.StoppedNotice(replies));
         return false;
     }
@@ -18697,7 +18731,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void StopBotExtras(bool asked)
     {
-        var stopped = _session.Embedded?.StopExtras(NeonSidekick.EmbeddedLlm.ExtraOwner.BotChat) ?? [];
+        var stopped = _session.StopExtras(NeonSidekick.EmbeddedLlm.ExtraOwner.BotChat);   // the session's: their idle clocks go with them (2026-12-05)
         if (stopped.Count > 0)
         {
             var catalog = _session.Embedded!.Catalog;
@@ -19514,21 +19548,51 @@ internal sealed partial class ChatScreen
         var profiles = sources.Profiles();
         var words = argText.Split([' ', '\t'], StringSplitOptions.None);
         var typed = words[..^1].Where(word => word.Length > 0).ToList();
-        if (typed.Any(word => !profiles.Any(name => Profiles.NameEquals(name, word))))
+        // --resume first, then the limit pairs (2026-12-05): skipped before the profile check; a switch awaiting its number offers nothing.
+        bool resumed = typed.Count > 0 && string.Equals(typed[0], BotChat.ResumeSwitch, StringComparison.OrdinalIgnoreCase);
+        int lead = resumed ? 1 : 0;
+        var used = new List<string>();
+        while (lead < typed.Count && (string.Equals(typed[lead], BotChat.TurnsSwitch, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(typed[lead], BotChat.MinutesSwitch, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (lead + 1 >= typed.Count)
+            {
+                return [];
+            }
+
+            used.Add(typed[lead]);
+            lead += 2;
+        }
+
+        var named = typed.Skip(lead).ToList();
+        string prefix = argText[..(argText.Length - words[^1].Length)];
+        var limits = new[] { (BotChat.TurnsSwitch, BotChat.TurnsNote), (BotChat.MinutesSwitch, BotChat.MinutesNote) }
+            .Where(limit => !used.Any(word => string.Equals(word, limit.Item1, StringComparison.OrdinalIgnoreCase)))
+            .Select(limit => new CompletionItem(prefix + limit.Item1, limit.Item2))
+            .ToList();
+        if (resumed)
+        {
+            return named.Count == 0 ? MentionCompleter.Matches(limits, argText) : [];
+        }
+
+        if (named.Any(word => !profiles.Any(name => Profiles.NameEquals(name, word))))
         {
             return [];
         }
 
-        string prefix = argText[..(argText.Length - words[^1].Length)];
         var offered = profiles
-            .Where(name => !Profiles.NameEquals(name, sources.LoadedProfile) && !typed.Any(word => Profiles.NameEquals(word, name)))
+            .Where(name => !Profiles.NameEquals(name, sources.LoadedProfile) && !named.Any(word => Profiles.NameEquals(word, name)))
             .Select(name => new CompletionItem(prefix + name, BotChat.ProfileNote))
             .ToList();
-        if (typed.Count == 0)
+        if (named.Count == 0)
         {
-            // Only as the first word (2026-09-25): after a name it would be the topic's. --kill the same (later on 2026-09-29).
-            offered.Add(new CompletionItem(BotChat.ResumeSwitch, BotChat.ResumeNote));
-            offered.Add(new CompletionItem(BotChat.KillSwitch, BotChat.KillNote));
+            offered.AddRange(limits);
+            if (lead == 0)
+            {
+                // Only as the first word (2026-09-25): after a name it would be the topic's. --kill the same (later on 2026-09-29).
+                offered.Add(new CompletionItem(BotChat.ResumeSwitch, BotChat.ResumeNote));
+                offered.Add(new CompletionItem(BotChat.KillSwitch, BotChat.KillNote));
+            }
         }
 
         return MentionCompleter.Matches(offered, argText);

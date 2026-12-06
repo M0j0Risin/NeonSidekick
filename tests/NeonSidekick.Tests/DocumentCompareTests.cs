@@ -1,0 +1,82 @@
+using NeonSidekick.Files;
+
+namespace NeonSidekick.Tests;
+
+/// <summary><see cref="DocumentCompare"/> (2026-12-05, Item #21): sentences, not lines, each placed where it began.</summary>
+public sealed class DocumentCompareTests
+{
+    private static DocumentCompare.Result Diff(IReadOnlyList<DocumentCompare.Unit> a, IReadOnlyList<DocumentCompare.Unit> b) => DocumentCompare.Compare(a, b)!;
+
+    [Fact]
+    public void OneSentenceChanged_IsOneHunk_WithASentenceOfContextEachSide()
+    {
+        var old = DocumentCompare.FromText("One is here. Two is here. Three is here. Four is here. Five is here.", paragraphs: false);
+        var @new = DocumentCompare.FromText("One is here. Two is here. Three was here. Four is here. Five is here.", paragraphs: false);
+
+        var result = Diff(old, @new);
+
+        var hunk = Assert.Single(result.Hunks);
+        Assert.Equal(["  Two is here.", "- Three is here.", "+ Three was here.", "  Four is here."], hunk.Lines);
+        Assert.Equal((1, 1), (result.Removed, result.Added));
+    }
+
+    [Fact]
+    public void AMovedSentence_IsRemovedAndAdded()
+    {
+        var old = DocumentCompare.FromText("Alpha one. Beta two. Gamma three. Delta four.", false);
+        var @new = DocumentCompare.FromText("Beta two. Gamma three. Delta four. Alpha one.", false);
+
+        var result = Diff(old, @new);
+
+        Assert.Equal((1, 1), (result.Removed, result.Added));
+        Assert.Contains(result.Hunks.SelectMany(h => h.Lines), l => l == "- Alpha one.");
+        Assert.Contains(result.Hunks.SelectMany(h => h.Lines), l => l == "+ Alpha one.");
+    }
+
+    [Fact]
+    public void APdfWrappedOtherwise_AgainstWordsMarkdown_IsTheSame_HyphensJoined_MarksIgnored()
+    {
+        var pdf = DocumentCompare.FromPages([(1, "Terms\nThe buyer pays on re-\nceipt of the invoice. Payment is due\nwithin 30 days."), (2, "Disputes go to the courts\nof Ohio. See [the] rules.")]);
+        var word = DocumentCompare.FromMarkdown("# Terms\n\nThe buyer pays on receipt of the invoice. Payment is due within 30 days.\n\n- Disputes go to the courts of Ohio. See \\[the\\] [rules](https://example.com).", paragraphs: false);
+
+        Assert.Empty(Diff(pdf, word).Hunks);
+    }
+
+    [Fact]
+    public void ASentenceOverAPagesEnd_StaysOne_PlacedWhereItBegins()
+    {
+        var units = DocumentCompare.FromPages([(1, "First one. The second runs"), (2, "over the page. Third.")]);
+
+        Assert.Equal(["First one.", "The second runs over the page.", "Third."], units.Select(u => u.Text));
+        Assert.Equal(["p. 1", "p. 1", "p. 2"], units.Select(u => u.Where));
+    }
+
+    [Fact]
+    public void Places_AreTheHeadingAbove_StartBeforeIt_AndALinesNumber()
+    {
+        var word = DocumentCompare.FromMarkdown("Intro text.\n\n## Payment terms\n\nPay soon.\n\n| a | b |\n| --- | --- |\n| c\\|d | e |", paragraphs: true);
+        Assert.Equal([("Intro text.", "start"), ("Payment terms", "\"Payment terms\""), ("Pay soon.", "\"Payment terms\""), ("a b", "\"Payment terms\""), ("c|d e", "\"Payment terms\"")], word.Select(u => (u.Text, u.Where)));
+
+        var text = DocumentCompare.FromText("Line one\nwraps here.\n\nNew paragraph", paragraphs: true);
+        Assert.Equal([("Line one wraps here.", "line 1"), ("New paragraph", "line 4")], text.Select(u => (u.Text, u.Where)));
+    }
+
+    [Fact]
+    public void AHunksPlaces_AreEachSidesFirstChange()
+    {
+        var old = DocumentCompare.FromPages([(3, "Keep this. Old words here."), (4, "End.")]);
+        var @new = DocumentCompare.FromMarkdown("# Terms\n\nKeep this. New words here. End.", paragraphs: false);
+
+        var hunk = Assert.Single(Diff(old, @new).Hunks, h => h.Lines.Any(l => l.StartsWith('-')));
+
+        Assert.Equal("p. 3", hunk.OldWhere);
+        Assert.Equal("\"Terms\"", hunk.NewWhere);
+    }
+
+    [Fact]
+    public void TooManyDistinctSentences_IsNull()
+    {
+        var many = Enumerable.Range(0, Git.UnifiedDiff.MaxDistinctLines + 1).Select(i => new DocumentCompare.Unit("S" + i + ".", "x")).ToList();
+        Assert.Null(DocumentCompare.Compare(many, [new DocumentCompare.Unit("Other.", "x")]));
+    }
+}

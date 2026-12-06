@@ -59,9 +59,11 @@ public static class PerfBar
     /// right, with no center) is cut at the row's left. A meter that goes leaves nothing behind. <paramref name="context"/> is CTX's share
     /// (2026-11-21, the user's ask): the model's context window in use, drawn as a share like CPU's, its value past 100 as the Status bar
     /// writes it; null while the window is unknown, which draws CTX as a dim dash (<see cref="PerfText.CtxUnknown"/>, a review), not left out.
+    /// <paramref name="speed"/> is TOKS' figure (2026-12-05, the user's ask): the model's tokens per second, a whole number alone as PROC's
+    /// count, a dim dash while null (no reply yet, or another model's).
     /// </summary>
     public static PerfRow? Render(PerfBarStyle style, IReadOnlySet<string> items, PerfSnapshot latest, int cells, int processes = 0, IReadOnlyList<string>? order = null,
-        IReadOnlySet<string>? left = null, IReadOnlySet<string>? right = null, double? context = null)
+        IReadOnlySet<string>? left = null, IReadOnlySet<string>? right = null, double? context = null, double? speed = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0)
@@ -71,7 +73,7 @@ public static class PerfBar
 
         var none = new HashSet<string>(StringComparer.Ordinal);
         var sides = ItemOrder.SplitCentered(order ?? PerfBarItems.Names, left ?? none, right ?? none);
-        var groups = new[] { sides.Left, sides.Center!, sides.Right }.Select(g => Meters(items, latest, processes, context, g)).ToArray();
+        var groups = new[] { sides.Left, sides.Center!, sides.Right }.Select(g => Meters(items, latest, processes, context, speed, g)).ToArray();
         if (style != PerfBarStyle.Text)
         {
             foreach (int width in MeterWidths)
@@ -140,7 +142,7 @@ public static class PerfBar
     /// <summary>The colour a meter's value takes: a count's own, else the load's.</summary>
     private static Style ValueStyle(Meter meter) => new(meter.Count ?? LoadColor(meter.Value));
 
-    private static List<Meter> Meters(IReadOnlySet<string> items, PerfSnapshot latest, int processes, double? context, IReadOnlyList<string> order)
+    private static List<Meter> Meters(IReadOnlySet<string> items, PerfSnapshot latest, int processes, double? context, double? speed, IReadOnlyList<string> order)
     {
         var meters = new List<Meter>(PerfBarItems.Names.Length);
         foreach (string id in order.Where(items.Contains))
@@ -160,6 +162,12 @@ public static class PerfBar
                     meters.Add(context is { } share
                         ? new Meter(PerfText.CtxLabel, PerfMath.Clamp(share), PerfText.Share(share))
                         : new Meter(PerfText.CtxLabel, 0, PerfText.CtxUnknown, Theme.Dim));
+                    break;
+                case PerfBarItems.Toks:
+                    // 2026-12-05: the Status bar's tok/s rounded as UsageText.Speed's F0 rounds (to even at a half, Math.Round's default too).
+                    meters.Add(speed is { } rate
+                        ? new Meter(PerfText.ToksLabel, 0, PerfText.Count((int)Math.Round(rate)), Theme.Good)
+                        : new Meter(PerfText.ToksLabel, 0, PerfText.CtxUnknown, Theme.Dim));
                     break;
                 case PerfBarItems.Proc:
                     meters.Add(new Meter(PerfText.ProcLabel, 0, PerfText.Count(processes), processes > 0 ? Theme.Good : Theme.Dim));

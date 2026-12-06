@@ -1152,7 +1152,7 @@ public sealed class KeySource : IAnsiConsoleInput
                         // hook is asked with or without a line hook (it spends a pair on the scroll's
                         // hint itself); a line it answers with none to run it is dropped.
                         if (onClick?.Invoke(click) is { } clicked && onLine is not null
-                            && !await ServiceAsync(LinePhase(onLine, new WatchedLine(clicked, []), []), stop, null).ConfigureAwait(false))
+                            && !await ServiceAsync(LinePhase(onLine, new WatchedLine(clicked, []), [], editor), stop, null).ConfigureAwait(false))
                         {
                             return accepted ? Interrupt.Accept : Interrupt.None;
                         }
@@ -1301,7 +1301,7 @@ public sealed class KeySource : IAnsiConsoleInput
     /// ended, taken off the buffer's tail) goes back on it when the hook declined the line or
     /// failed — a hook that fails leaves the line as type-ahead.
     /// </summary>
-    private static Func<Task<IReadOnlyList<InputEvent>>> LinePhase(Func<WatchedLine, Task<bool>> onLine, WatchedLine offered, IReadOnlyList<InputEvent> line) => async () =>
+    private static Func<Task<IReadOnlyList<InputEvent>>> LinePhase(Func<WatchedLine, Task<bool>> onLine, WatchedLine offered, IReadOnlyList<InputEvent> line, InputLine.Editor? editor = null) => async () =>
     {
         bool consumed;
         try
@@ -1313,6 +1313,7 @@ public sealed class KeySource : IAnsiConsoleInput
             consumed = false;
         }
 
+        editor?.TakeLater();   // a clicked path's 🌳 mention (2026-12-05): no line on the row to wait for
         return consumed ? [] : line;
     };
 
@@ -1448,6 +1449,7 @@ public sealed class KeySource : IAnsiConsoleInput
                 editor.Accept(line);
             }
 
+            editor.TakeLater();   // a mention the line's pane left (2026-12-05), after the line has gone
             return [];
         }
 

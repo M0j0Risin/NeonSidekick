@@ -151,11 +151,11 @@ public enum SlashCommand
     Open,
 
     /// <summary>
-    /// <c>/browse [&lt;folder&gt;]</c> (2026-10-09, the user's ask: "similar to /tree", the pane like <c>/cwd browse</c>'s): the working
-    /// directory's folders and files as a tree on the pane, from its root or a folder under it; Enter on a file opens it in its default
-    /// app and the pane stays.
+    /// <c>/delete &lt;path&gt;</c> (2026-12-05, the user's ask: as <c>/open</c> opens one): a file or a folder with everything in it,
+    /// always after a yes, to the Recycle bin under <c>File deletes to Recycle bin</c>. Refused headless. (<c>/browse</c> stood here from
+    /// 2026-10-09 until 2026-12-05, when <c>/tree</c> took its pane.)
     /// </summary>
-    Browse,
+    Delete,
 
     /// <summary>
     /// <c>/browser [url]</c> (2026-10-13, the user's ask, with the bot checks): the Browser window (WebView2) on a page, or the blank
@@ -217,7 +217,7 @@ public enum SlashCommand
     /// <summary><c>/loop &lt;count&gt; [delay] &lt;message&gt;</c> | <c>/loop infinite [delay] &lt;message&gt;</c>: the message sent that many times, or until ESC or Ctrl+C, each reply waited for as if typed again (2026-09-21, the user's ask), and with a delay (<c>30s</c>, <c>5m</c>; 2026-09-24) that long a gap after each reply. Refused mid-turn like <see cref="Draft"/>: it sends what the running turn cannot take.</summary>
     Loop,
 
-    /// <summary><c>/botchat [profile …] [topic]</c> (2026-09-24, the user's ask): the profiles talk to each other — the named ones, or every profile when none is named — each reply in the speaker's own persona and voice, on this profile's LLM server and model (or, under <c>Botchat servers</c> <c>multi</c>, each on its own profile's), one turn after another, a random speaker each time but never the same one twice running, until ESC or Ctrl+C. The tools are the Botchat tab's (none by default). A line typed meanwhile joins the chat as the user's; the chat is saved as a session. Refused mid-turn like <see cref="Loop"/>.</summary>
+    /// <summary><c>/botchat [--turns n] [--minutes n] [profile …] [topic]</c> (2026-09-24, the user's ask; the limits 2026-12-05): the profiles talk to each other — the named ones, or every profile when none is named — each reply in the speaker's own persona and voice, on this profile's LLM server and model (or, under <c>Botchat servers</c> <c>multi</c>, each on its own profile's), one turn after another, a random speaker each time but never the same one twice running, until ESC or Ctrl+C. The tools are the Botchat tab's (none by default). A line typed meanwhile joins the chat as the user's; the chat is saved as a session. Refused mid-turn like <see cref="Loop"/>.</summary>
     BotChat,
 
     /// <summary><c>/plan &lt;requirement&gt;</c> (2026-09-26, the user's ask): plan mode — the model researches with read-only tools, asks what it needs and presents a plan saved as <c>.neon/plans/&lt;name&gt;.md</c>; nothing changes until the user approves it on the pane or with <c>/plan approve [--fresh]</c>. While planning, <c>/plan</c> or <c>/plan show</c> says where it stands, <c>/plan cancel</c> leaves, anything else is more detail. Outside it, <c>/plan ralph [name] [passes]</c> (and <c>/plan approve --ralph</c> while planning, 2026-10-18) runs a plan as a Ralph loop, one step a fresh pass. Refused mid-turn like <see cref="Loop"/>.</summary>
@@ -542,8 +542,7 @@ public static class SlashCommands
             new(Advisors.AdvisorText.Word, Advisors.AdvisorText.HelpSummary),
             new("/bench", "benchmark the connected model"),
             new("/botchat", "let the profiles talk to each other"),
-            new("/browse", "browse the working directory's files"),
-            new("/browser", "the Browser window and its saved links"),
+            new("/browser", "the Browser window and its links"),
             new("/claude", "ask Claude Code from the chat"),
             new(Camera.CameraText.Word, Camera.CameraText.HelpSummary),
             new(NeonSidekick.Screen.ScreenText.Word, NeonSidekick.Screen.ScreenText.HelpSummary),
@@ -588,6 +587,7 @@ public static class SlashCommands
             new("/msgclear", "clear the profile's message history"),
             new("/new", "start over, keeping the screen"),
             new("/open", "open a file in its default app"),
+            new("/delete", "delete a file or folder, after a yes"),
             new(Images.PastedCommand.Word, "view, browse or purge pasted pictures"),   // 2026-10-18
             new("/perfbar", "show or hide the performance bar"),
             new(HomeAssistant.HomeBarText.Command, "show, hide or edit the home bar"),
@@ -621,11 +621,11 @@ public static class SlashCommands
             new("/timer", "timers, stopwatches and timed prompts"),
             new("/toolbar", ToolbarItems.HelpSummary),
             new("/tools", "switch the model's tools on or off"),
-            new("/tree", "show the working directory's tree"),
+            new("/tree", "browse the working directory's files"),
             new("/tts", "toggle speech output"),
             new(Updates.UpdateText.Word, "update the app from its GitHub releases"),
             new("/usage", "context, sessions, bench, automata"),   // sessions since 2026-12-04; the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
-            new("/vault", "show the Obsidian vault's tree"),
+            new("/vault", "browse the Obsidian vault"),
             new("/view", "view images, folders, PDFs or videos"),
             new(Viewer.VideoFileCommand.Word, "play a video file, or control it"),
             new("/webui", "serve the chat to a browser"),
@@ -727,7 +727,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browse", "/browser", "/open", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -814,7 +814,7 @@ public static class SlashCommands
             "/vault" => SlashCommand.Vault,
             "/explore" => SlashCommand.Explore,
             "/open" => SlashCommand.Open,
-            "/browse" => SlashCommand.Browse,
+            "/delete" => SlashCommand.Delete,
             "/browser" => SlashCommand.Browser,
             "/terminal" => SlashCommand.Terminal,
             "/shortcut" => SlashCommand.Shortcut,
@@ -941,7 +941,7 @@ public static class SlashCommands
         or SlashCommand.Learn
         or SlashCommand.Sys
         or SlashCommand.Memory or SlashCommand.Profile or SlashCommand.Prompts or SlashCommand.Favorites or SlashCommand.Private or SlashCommand.Commands or SlashCommand.Custom or SlashCommand.Timer
-        or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Browse or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
+        or SlashCommand.Cwd or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Explore or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Browser or SlashCommand.Terminal or SlashCommand.Shortcut or SlashCommand.Copy or SlashCommand.Session or SlashCommand.Rename or SlashCommand.GitUser
         or SlashCommand.Loop or SlashCommand.Plan or SlashCommand.CodeAudit or SlashCommand.ProjectInit or SlashCommand.BotChat or SlashCommand.Claude or SlashCommand.Advisor or SlashCommand.Cmd or SlashCommand.Queue or SlashCommand.Skills or SlashCommand.Bench or SlashCommand.Shell
         or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.Monitor or SlashCommand.Midi or SlashCommand.Camera or SlashCommand.Screen or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx or SlashCommand.Perf or SlashCommand.HomeBar or SlashCommand.Toolbar or SlashCommand.Header or SlashCommand.Ask or SlashCommand.Rewind or SlashCommand.Undo
         or SlashCommand.Log or SlashCommand.Process or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi

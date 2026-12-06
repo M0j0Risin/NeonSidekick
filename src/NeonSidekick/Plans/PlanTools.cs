@@ -31,6 +31,8 @@ public static class PlanTools
         "read_pdf",
         // Office files (2026-10-28, the Office plan): read_office reads a document, a workbook or slides; nothing changes
         "read_office",
+        // two versions of a document compared (2026-12-05, Item #21): compare_documents reads both; nothing changes
+        "compare_documents",
         // pictures' headers (2026-10-04): image_info reads, image_edit writes a new file so it is not here
         "image_info",
         // git

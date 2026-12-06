@@ -214,7 +214,7 @@ public sealed class BrowserLinksTests : IDisposable
     public void MenuItems_Empty_ASavedPage_AndAPageThatCannotBeSaved()
     {
         var empty = BrowserLinks.MenuItems([], "https://a.example/");
-        Assert.Equal(["Save this page", "", "No saved links yet"], empty.Select(i => i.Label));
+        Assert.Equal(["Save this page", "", "No links yet"], empty.Select(i => i.Label));
         Assert.True(empty[0].Enabled);
         Assert.Equal(BrowserLinks.ToggleCommand, empty[0].Command);
         Assert.False(empty[2].Enabled);
@@ -244,7 +244,7 @@ public sealed class BrowserLinksTests : IDisposable
         var first = items.First(i => i.Children is not null).Children!;
         Assert.Equal(25, first.Count);
         Assert.Equal(BrowserLinks.RowBase + 15, first[0].Command);
-        Assert.Equal("10 more in /browser list", items[^1].Label);
+        Assert.Equal("10 more in /browser links", items[^1].Label);
         Assert.False(items[^1].Enabled);
         Assert.Equal(25, items.Count);   // the toggle, a separator, 15, 7 submenus and the note
 
@@ -276,12 +276,12 @@ public sealed class BrowserLinksTests : IDisposable
         Assert.Equal("3. News — https://example.com/news", BrowserLinkText.PrintedRow(3, named));
         Assert.Equal("1. https://example.com/", BrowserLinkText.PrintedRow(1, bare));
 
-        Assert.Equal("⭐ Saved links", BrowserLinkText.PaneTitle);
-        Assert.Equal("https://example.com/news is saved already, as \"News\"; ✎ name on /browser list renames it.", BrowserLinkText.AlreadySaved(named));
-        Assert.Equal("Error: There is no saved link 9: the list runs 1 to 2.", BrowserLinkText.NotSaved("9", 2));
-        Assert.Equal("Error: There is no saved link 1: none is saved yet.", BrowserLinkText.NotSaved("1", 0));
-        Assert.Equal("Error: \"x.example\" is no saved link: give its number in /browser list or its address.", BrowserLinkText.NotSaved("x.example", 2));
-        Assert.Equal("⭐ Remove all 3 saved links?", BrowserLinkText.ClearPrompt(3));
+        Assert.Equal("⭐ Links", BrowserLinkText.PaneTitle);
+        Assert.Equal("https://example.com/news is saved already, as \"News\"; ✎ name on /browser links renames it.", BrowserLinkText.AlreadySaved(named));
+        Assert.Equal("Error: There is no link 9: the list runs 1 to 2.", BrowserLinkText.NotSaved("9", 2));
+        Assert.Equal("Error: There is no link 1: none is saved yet.", BrowserLinkText.NotSaved("1", 0));
+        Assert.Equal("Error: \"x.example\" is no link: give its number in /browser links or its address.", BrowserLinkText.NotSaved("x.example", 2));
+        Assert.Equal("⭐ Remove all 3 links?", BrowserLinkText.ClearPrompt(3));
         Assert.Null(BrowserLinkText.Refusal(BrowserLinkOutcome.Done));
         Assert.True(BrowserLinkText.Matches("exam", bare));
         Assert.True(BrowserLinkText.Matches("NEWS", named));
@@ -297,15 +297,17 @@ public sealed class BrowserLinksTests : IDisposable
     [InlineData("save", BrowserVerb.Save)]
     [InlineData("save example.com", BrowserVerb.Save)]
     [InlineData("SAVE example.com My page", BrowserVerb.Save)]
-    [InlineData("list", BrowserVerb.List)]
-    [InlineData("list --CLEAR", BrowserVerb.ClearList)]
+    [InlineData("links", BrowserVerb.List)]
+    [InlineData("links --CLEAR", BrowserVerb.ClearList)]
+    [InlineData("list", BrowserVerb.Unknown)]   // links since 2026-12-05, no alias
+    [InlineData("list --clear", BrowserVerb.Unknown)]
     [InlineData("unsave 2", BrowserVerb.Unsave)]
     [InlineData("unsave https://a.example/", BrowserVerb.Unsave)]
     [InlineData("clear history", BrowserVerb.Clear)]
     [InlineData("clear ALL", BrowserVerb.Clear)]
     [InlineData("save notaurl", BrowserVerb.Unknown)]
     [InlineData("unsave", BrowserVerb.Unknown)]
-    [InlineData("list extra", BrowserVerb.Unknown)]
+    [InlineData("links extra", BrowserVerb.Unknown)]
     [InlineData("clear", BrowserVerb.Unknown)]
     [InlineData("clear cookies", BrowserVerb.Unknown)]
     [InlineData("not a url", BrowserVerb.Unknown)]
@@ -330,14 +332,15 @@ public sealed class BrowserLinksTests : IDisposable
         Assert.StartsWith("'not a url' is not an http or https address. Usage: /browser [url]", BrowserCommand.Parse("not a url").Error);
 
         Assert.Equal([true, true, true, true, false, false, false, false, false],
-            new[] { "list", "list --clear", "clear all", "save", "save a.example", "unsave 1", "1", "clear history", "example.com" }.Select(BrowserCommand.IsPane));
+            new[] { "links", "links --clear", "clear all", "save", "save a.example", "unsave 1", "1", "clear history", "example.com" }.Select(BrowserCommand.IsPane));
     }
 
     [Fact]
     public void Complete_TheVerbs_ThenListsSwitch_AndClearsWords()
     {
-        Assert.Equal(["save", "list", "unsave", "clear"], BrowserCommand.Complete("").Select(c => c.Text));
-        Assert.Equal(["list --clear"], BrowserCommand.Complete("list ").Select(c => c.Text));
+        Assert.Equal(["save", "links", "unsave", "clear"], BrowserCommand.Complete("").Select(c => c.Text));
+        Assert.Equal(["links --clear"], BrowserCommand.Complete("links ").Select(c => c.Text));
+        Assert.Empty(BrowserCommand.Complete("list "));   // the old verb is never offered (2026-12-05)
         Assert.Equal(["clear history", "clear all"], BrowserCommand.Complete("clear ").Select(c => c.Text));
         Assert.Empty(BrowserCommand.Complete("save example.com "));
     }
@@ -349,10 +352,10 @@ public sealed class BrowserLinksTests : IDisposable
         var now = DateTimeOffset.UnixEpoch;
         IReadOnlyList<BrowserLink> Links() => [new("https://a.example/", "Alpha", now), new("https://b.example/", null, now)];
 
-        Assert.Equal(["save", "list", "unsave", "clear", "1", "2"], BrowserCommand.Complete("", Links, unsaveOnly: false).Select(c => c.Text));
+        Assert.Equal(["save", "links", "unsave", "clear", "1", "2"], BrowserCommand.Complete("", Links, unsaveOnly: false).Select(c => c.Text));
         Assert.Equal([new UI.CompletionItem("unsave 1", "Alpha"), new UI.CompletionItem("unsave 2", "https://b.example/")], BrowserCommand.Complete("unsave ", Links, unsaveOnly: false));
         Assert.Empty(BrowserCommand.Complete("1", Links, unsaveOnly: false));   // typed in full
-        Assert.Equal(["save", "list", "unsave", "clear"], BrowserCommand.Complete("", Links, unsaveOnly: true).Select(c => c.Text));   // the page: a number would open a window on the PC
+        Assert.Equal(["save", "links", "unsave", "clear"], BrowserCommand.Complete("", Links, unsaveOnly: true).Select(c => c.Text));   // the page: a number would open a window on the PC
         Assert.Equal(["unsave 1", "unsave 2"], BrowserCommand.Complete("unsave ", Links, unsaveOnly: true).Select(c => c.Text));
     }
 
@@ -360,14 +363,14 @@ public sealed class BrowserLinksTests : IDisposable
     [Fact]
     public void WithNoWindow_TheCaptionAndTheEmptyLinesNameNoWindow()
     {
-        Assert.Equal("2 saved links; Enter opens one in the Browser window.", BrowserLinkText.Caption(2));
-        Assert.Equal("2 saved links; Enter opens one in your browser.", BrowserLinkText.Caption(2, window: false));
-        Assert.Equal("No saved links yet: a adds one.", BrowserLinkText.EmptyRowNoWindow);
-        Assert.Equal("No saved links yet: /browser save <url> adds one.", BrowserLinkText.NoneSavedNoWindow);
+        Assert.Equal("2 links; Enter opens one in the Browser window.", BrowserLinkText.Caption(2));
+        Assert.Equal("2 links; Enter opens one in your browser.", BrowserLinkText.Caption(2, window: false));
+        Assert.Equal("No links yet: a adds one.", BrowserLinkText.EmptyRowNoWindow);
+        Assert.Equal("No links yet: /browser save <url> adds one.", BrowserLinkText.NoneSavedNoWindow);
         Assert.Equal(BrowserLinkText.NoneSaved, BrowserLinkText.NoneSavedFor(true));
         Assert.Equal(BrowserLinkText.NoneSavedNoWindow, BrowserLinkText.NoneSavedFor(false));
         var notes = BrowserCommand.Words.ToDictionary(w => w.Word, w => w.Note);
-        Assert.Equal(BrowserCommand.WindowHere(), notes[BrowserCommand.ListWord].Contains("Browser window", StringComparison.Ordinal));
+        Assert.Equal(BrowserCommand.WindowHere(), notes[BrowserCommand.LinksWord].Contains("Browser window", StringComparison.Ordinal));
         Assert.Equal(BrowserCommand.WindowHere(), notes[BrowserCommand.SaveWord].Contains("Browser window", StringComparison.Ordinal));
     }
 
@@ -377,11 +380,11 @@ public sealed class BrowserLinksTests : IDisposable
         var links = Links();
         Assert.Equal(["Saved \"Ex\" (https://example.com/)."], BrowserCommand.Headless(links, "save example.com Ex"));
         // Off Windows the caption has no Browser window to promise (2026-10-17, the Mac pass).
-        Assert.Equal([BrowserCommand.WindowHere() ? "1 saved link; Enter opens one in the Browser window." : "1 saved link; Enter opens one in your browser.", "1. Ex — https://example.com/"], BrowserCommand.Headless(links, "list"));
-        Assert.Equal(["Removed \"Ex\" from the saved links."], BrowserCommand.Headless(links, "unsave 1"));
-        Assert.Equal([BrowserLinkText.NoneSavedFor(BrowserCommand.WindowHere())], BrowserCommand.Headless(links, "list"));
+        Assert.Equal([BrowserCommand.WindowHere() ? "1 link; Enter opens one in the Browser window." : "1 link; Enter opens one in your browser.", "1. Ex — https://example.com/"], BrowserCommand.Headless(links, "links"));
+        Assert.Equal(["Removed \"Ex\" from your links."], BrowserCommand.Headless(links, "unsave 1"));
+        Assert.Equal([BrowserLinkText.NoneSavedFor(BrowserCommand.WindowHere())], BrowserCommand.Headless(links, "links"));
         links.Add("https://a.example/", null, out _);
-        Assert.Equal(["Removed 1 saved link."], BrowserCommand.Headless(links, "list --clear"));   // headless: at once
+        Assert.Equal(["Removed 1 link."], BrowserCommand.Headless(links, "links --clear"));   // headless: at once
         Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "example.com"));
         Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "save"));
         Assert.Equal(["Error: " + Web.BotCheckText.ClearUsage], BrowserCommand.Headless(links, "clear"));
@@ -417,5 +420,15 @@ public sealed class BrowserLinksTests : IDisposable
         File.WriteAllText(FilePath, "{ not json");
         Assert.Equal(new BrowserLinkImport(BrowserLinkOutcome.Done, 1, 0), Links().Import(theirs, overwrite: false));
         Assert.Equal("{ not json", File.ReadAllText(FilePath + ".bad"));
+    }
+
+    /// <summary><c>/browser list</c> is gone (2026-12-05, the user's ask: <c>/browser links</c>, no alias): it and its clear get the usage, which names links.</summary>
+    [Fact]
+    public void TheOldListVerb_GetsTheUsage_NamingLinks()
+    {
+        Assert.Equal(BrowserLinkText.Usage, BrowserCommand.Parse("list").Error);
+        Assert.Equal(BrowserLinkText.Usage, BrowserCommand.Parse("list --clear").Error);
+        Assert.Contains("/browser links [--clear]", BrowserLinkText.Usage, StringComparison.Ordinal);
+        Assert.Equal(["Error: " + BrowserLinkText.Usage], BrowserCommand.Headless(Links(), "list"));
     }
 }

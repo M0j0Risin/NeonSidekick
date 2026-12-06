@@ -300,6 +300,14 @@ public class SkillsTextTests
         Assert.Empty(SkillsText.ScopeTabs(Facts(enabled: false, skills: [Haiku])));
         Assert.Equal([null, SkillScope.Profile, SkillScope.External], SkillsText.ScopeTabs(Facts(skills: [Haiku, Pdf]) with { Roots = Facts().Roots with { GlobalOn = false } }));   // no global sub-tab while Global skills is off (2026-10-13)
 
+        // Profile alone (2026-12-05, the user's ask, /commands' rule): all only while two or more scopes have a sub-tab.
+        var globalOff = Facts().Roots with { GlobalOn = false };
+        Assert.Equal([SkillScope.Profile], SkillsText.ScopeTabs(Facts(skills: [Haiku]) with { Roots = globalOff }));
+        var underProfile = new SkillProblem(Path.Combine(Roots.Of(SkillScope.Profile), "broken"), "no SKILL.md");
+        Assert.Equal([SkillScope.Profile], SkillsText.ScopeTabs(Facts(skills: [Haiku], problems: [underProfile]) with { Roots = globalOff }));
+        var stray = new SkillProblem(Path.Combine(Path.GetTempPath(), "elsewhere", "broken"), "no SKILL.md");   // under no root: listed on all alone, so all stays
+        Assert.Equal([null, SkillScope.Profile], SkillsText.ScopeTabs(Facts(skills: [Haiku], problems: [stray]) with { Roots = globalOff }));
+
         Assert.Equal(["all", "profile", "global", "external"], new SkillScope?[] { null, SkillScope.Profile, SkillScope.Global, SkillScope.External }.Select(SkillsText.ScopeTitle));
         Assert.Equal("(no profile skills)", SkillsText.ScopeNoneLine(SkillScope.Profile));
         var facts = Facts(skills: [Haiku, Pdf], shadowed: [Hidden]);

@@ -23,7 +23,7 @@ namespace NeonSidekick.App;
 /// viewer's place on 2026-10-08 (the user's ask: the live viewer's item gone, <c>/camera live</c> and Ctrl+Alt+V still open its window),
 /// <c>/youtube list</c>'s saved videos (a pane); a saved <c>liveview</c> is an unknown word, dropped as any is. Later that day (the
 /// user's ask) 📺 moved behind 🪟, the two viewers together again. ⭐ Saved links after 📺 on 2026-10-13 (the user's ask and pick, off by
-/// default): <c>/browser list</c>, the Browser window's saved links (a pane). 🙋 Ask on 2026-10-09 (the user's ask): the <c>Ask user</c> switch
+/// default): <c>/browser links</c> (<c>list</c> until 2026-12-05), the Browser window's links (a pane; ⭐ Links since then). 🙋 Ask on 2026-10-09 (the user's ask): the <c>Ask user</c> switch
 /// between the disk and the lock, <c>/tools ask</c>. The order is the user's to change since 2026-10-12 (the user's ask, the home bar
 /// picker's move keys on this checklist): <see cref="Order"/> over <see cref="Settings.AppSettingsData.ToolbarOrder"/>, the path
 /// always last until 2026-10-13; <see cref="Names"/> is the default order, which <c>⊡ default</c> puts back with the checks. Since
@@ -87,7 +87,7 @@ public static class ToolbarItems
     public const string ComfyThumbs = "comfythumbs"; // 2026-10-04, the user's ask: 🪟, /comfy thumbs
     public const string Favorites = "favorites";     // 2026-11-29, the user's ask and pick: 💖, /favorites (a pane; after 🪟, off by default)
     public const string YouTube = "youtube";         // 2026-10-08, the user's ask: 📺, /youtube list (a pane; after 🪟 later that day)
-    public const string BrowserLinks = "browserlinks";   // later on 2026-10-13, the user's ask: ⭐, /browser list (a pane), after 📺, off by default
+    public const string BrowserLinks = "browserlinks";   // later on 2026-10-13, the user's ask: ⭐, /browser links (a pane), after 📺, off by default
     public const string Prompts = "prompts";             // 2026-10-13, the user's ask: 📣, /prompts (a pane), after ⭐, off by default; after 💾 and checked by default since 2026-10-14 (the user's ask)
     public const string ShoppingList = "shoppinglist"; // 2026-10-11, the user's ask: 🛒, /shopping's list (a pane), after 📺; the Shopping tools switch (id shopping, after Print) until later that day
     public const string Path = "path";
@@ -231,7 +231,7 @@ public static class ToolbarItems
         ComfyThumbs => "Comfy thumb viewer",
         Favorites => "Favorites",
         YouTube => "YouTube",
-        BrowserLinks => "Saved links",
+        BrowserLinks => "Links",   // "Saved links" until 2026-12-05 (the user's ask); the id browserlinks stays, saved in profiles
         Prompts => "Prompts",   // "Saved prompts" until 2026-11-29 (the user's ask)
         ShoppingList => "Shopping list",
         Path => "Working directory path",

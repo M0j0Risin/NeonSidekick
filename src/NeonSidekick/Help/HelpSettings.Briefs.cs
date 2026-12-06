@@ -59,11 +59,12 @@ public static partial class HelpSettings
         // /settings › Client › Botchat
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
         SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
-        SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill or you quit.",
+        SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle unload, or you quit.",
         SettingsField.BotChatLimitedComfyWorkflows => "The ComfyUI workflows the bots may draw with. With none ticked, the chat is talk only. Needs ComfyUI tools on and a ComfyUI URL.",
         SettingsField.BotChatImageMode => "Who draws: automatic, the app draws a picture from each reply; autonomous, the bots get generate_image and draw when they choose.",
         SettingsField.BotChatImg2ImgMode => "Which picture a rework starts from: the latest one, or any of the last 8 (chat-history). Needs an image-to-image workflow among the bots' workflows.",
         SettingsField.BotChatImageAsync => "Lets the next bot speak while a picture renders; the picture appears when nothing is streaming. Off holds each reply until its picture is drawn.",
+        SettingsField.BotChatMaxTurns => "Ends a botchat after this many replies when /botchat has no --turns (0 = no limit).",
         SettingsField.BotChatNonTtsDelaySeconds => "A pause after each reply when no voice plays, so you have time to read it (0–30 s; 0 = no pause). Sending a line ends the pause.",
         SettingsField.BotChatLimitedTools => "The tools the bots get: camera, clock, image, questions, screen, timers, web and YouTube. A tool is offered only while this chat would offer it too.",
         SettingsField.BotChatLimitedSkills => "The skills the bots may load. With none ticked, the bots get no skill tool. Needs Agent skills.",
@@ -96,11 +97,11 @@ public static partial class HelpSettings
         SettingsField.HintsBar => "Gives the key hints a bar of their own above the Status bar. auto shows it while there is a hint, always keeps it, off puts the hints on the Status bar.",
         SettingsField.StatusBarItems => "Which sections the Status bar under the input line shows, in what order and on which side. Enter opens the checklist.",
         SettingsField.ToolbarItems => "Which icons and items the tool bar shows, in what order and on which side. Enter opens the checklist, where you can also add dividers or hide the bar.",
-        SettingsField.ShowPerformanceBar => "Which meters the performance bar shows (CPU, RAM, GPU and its memory, network, context in use, background processes), where, and how they look. Enter opens the checklist.",
+        SettingsField.ShowPerformanceBar => "Which meters the performance bar shows (CPU, RAM, GPU and its memory, network, context in use, speed, background processes), where, and how they look. Enter opens the checklist.",
         SettingsField.ShowHomeBar => "A bar of chips for Home Assistant rooms and devices (and the shopping list) that shows their state and switches them. Enter opens the picker.",
         SettingsField.BarOrder => "The top-to-bottom order of the bars under the input line: Hints, Status, Tool, Performance and Home. Each bar's own row shows or hides it.",
 
-        // /settings › Servers › Common
+        // /settings › Servers › LLM
         SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Empty scans for a server and lets you pick one at startup.",
         SettingsField.LlmModel => "The model id. Empty takes the first model the server lists. /model picks one.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
@@ -110,7 +111,7 @@ public static partial class HelpSettings
         SettingsField.LlmRequestTimeoutSeconds => "The longest one HTTP request to the server may take (up to 3600 s).",
         SettingsField.LlmTurnTimeoutSeconds => "The longest one whole turn may take, its tool calls included (up to 21,600 s).",
         SettingsField.LlmContextLength => "The model's context window in tokens, used for the usage percentage. 0 takes the server's own figure.",
-        SettingsField.LlmMidTurnUsage => "The token usage on the status bar during a reply: estimate updates it live (marked ~); last-known shows the last finished request's figures.",
+        SettingsField.LlmMidTurnUsage => "The token usage on the status bar during a reply: estimate updates it live; last-known shows the last finished request's figures.",
         SettingsField.LlmMaxTurns => "The user turns the model sees before the oldest drop off (1–500). auto keeps them all while auto compact can run, and 24 otherwise.",
         SettingsField.LlmAutoCompactPercent => "Compacts the conversation before your next message once the context window is this full (1–100 %; 0 = off). LLM tool compact mode acts at the same share mid-reply.",
         SettingsField.LlmCompactType => "/compact's method: summary folds the older turns into one summary the model writes; prune replaces bulky tool results with short stubs and keeps every turn.",
@@ -126,7 +127,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter on one installs, uses or removes it. The title row's buttons filter and sort the list.",
         SettingsField.EmbeddedHfDownloadType => "Model downloads from Hugging Face: parallel uses 8 connections per file, about twice as fast; single uses one.",
         SettingsField.EmbeddedWarmup => "Reads the prompt ahead after each embedded load, so the first message answers sooner. 🫖 shows meanwhile.",
-        SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model unloads after this many idle minutes, and the next message loads it again. 0 keeps it.",
+        SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model, and any extra server, unload after this many idle minutes; the next use loads it again. 0 keeps them.",
         SettingsField.EmbeddedContextSize => "The server's context window in tokens (512–262,144). 0 fits the largest context that keeps every layer on the GPU.",
         SettingsField.EmbeddedKvCache => "The KV cache's precision: fit 128k (32k to 256k) picks the most precise one that holds that much; 16-bit, 8-bit (half the memory) or 4-bit (a quarter).",
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",
@@ -205,7 +206,7 @@ public static partial class HelpSettings
         SettingsField.CodeAuditPassToolCalls => "The tool calls an audit pass is asked to report within (0–500; 0 = no budget). Guidance only: the next pass picks up what one left.",
         SettingsField.CodeAuditStopTone => "The tone played when a /code-audit stops on its own: silent, chime, bell, beep or alarm. Never for a stop you caused. This PC only.",
 
-        // /settings › Voice › TTS
+        // /settings › Client › TTS
         SettingsField.TtsOutput => "Reads replies aloud. Code blocks and tables are never read.",
         SettingsField.TtsSource => "in-process runs the Kokoro voice inside the app (downloaded on first use); http uses a Kokoro-FastAPI server at TTS HTTP URL.",
         SettingsField.TtsHttpUrl => "The Kokoro-FastAPI server's base URL, used while TTS source is http.",
@@ -216,7 +217,7 @@ public static partial class HelpSettings
         SettingsField.TtsVoiceMix => "The first voice's share of the blend (0–100 %).",
         SettingsField.TtsSpeed => "The speaking speed, as a multiplier (0.5–2.0).",
 
-        // /settings › Voice › STT
+        // /settings › Client › STT
         SettingsField.SttInput => "Turns the microphone on: the push-to-talk key records a spoken message.",
         SettingsField.SttDestination => "Where your speech goes: chat sends it to the model at once; draft adds it to the input line for you to edit and send.",
         SettingsField.SttPushToTalkKey => "The key that records: F1–F8, Insert, Home, End, PageUp or PageDown.",
@@ -291,10 +292,10 @@ public static partial class HelpSettings
         SettingsField.FileCheckpointKeepDays => "Clears file checkpoints older than this when the profile loads (0–3650 days; 0 = never by age).",
         SettingsField.FileCheckpointMaxMegabytes => "The most one working folder's checkpoints may hold (100–102,400 MB); the oldest go first.",
         SettingsField.FileCheckpointLargestFileMegabytes => "The largest file a checkpoint copies (1–2,048 MB). A bigger file is still changed, but can't be undone.",
-        SettingsField.FileTreeMaxLength => "The most entries /tree prints before it stops (1–10000).",
-        SettingsField.FileTreeShowSizes => "/tree shows each file's size.",
+        SettingsField.FileTreeMaxLength => "The most entries expand all opens in /tree and /vault, and the text tree prints (1–10000).",
+        SettingsField.FileTreeShowSizes => "/tree and /vault show each file's size.",
         SettingsField.FileMentionFolderMode => "Picking a folder from the @ list: remain keeps the list open inside it; apply writes @folder/ and closes.",
-        SettingsField.FileBrowserMode => "Hidden files in the folder browsers, /tree and /browse: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
+        SettingsField.FileBrowserMode => "Hidden files in the folder browsers and /tree: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
         SettingsField.FileViewImageMaxPerCall => "The most pictures one view_image call loads, and pages one read_pdf call draws (1–100).",
         SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5000).",
         SettingsField.DraftEditor => "The program /draft opens your draft in (such as code --wait); it must wait until the file is closed. Empty uses your default editor for .txt files. Works with File tools off.",

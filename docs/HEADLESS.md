@@ -142,7 +142,7 @@ They need no server unless the row says so.
 | `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `readfolders`, `doctor --try` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `readfolders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
-| `/prompts …`, `/browser save\|list\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and saved links; `list --clear` empties a list without asking. Other `/browser` forms are errors. |
+| `/prompts …`, `/browser save\|links\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and links; `list --clear` or `links --clear` empties a list without asking. Other `/browser` forms are errors. |
 | `/youtube …` | Searches (needs a *YouTube API key*) and lists playlists and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
 | `/video …` | An error: video files play only on the screen. |
 | `/camera list`, `/screen list` | List the cameras, or the monitors and windows (macOS 14+ on a Mac); other forms are errors. |
@@ -192,7 +192,7 @@ Any other `/…` line is sent to the model as a message, so `/model gemma` switc
 | `/memory`, `/sessions`, `/imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
 | `/loop` | Repeat the line, or loop in the script. |
 | `/usage` | `--log` records the run. |
-| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/sys`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/browse`, `/terminal`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
+| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/sys`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/delete`, `/terminal`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
 
 ## Flags in headless runs
 

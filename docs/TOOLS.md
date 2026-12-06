@@ -41,7 +41,7 @@ Under *Web tools*.
 | `web_search` | `query, max_results?, since?` | Searches with *Web search method* (the built-in metasearch or SearXNG): title, URL, snippet. |
 | `web_fetch` | `url, offset?, find?, outline?` | A page as Markdown, 32,000 characters at a time (a `#anchor` starts there). Also text, JSON, XML, CSV, and a PDF's outline and first 40 pages ([Reading PDFs](#reading-pdfs)). |
 | `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web browser open*; a YouTube link where *YouTube open links in* says. |
-| `web_links` | `filter?` | Your saved links (as `/browser list` shows), at most 100; `filter` keeps those holding all its words. |
+| `web_links` | `filter?` | Your saved links (as `/browser links` shows), at most 100; `filter` keeps those holding all its words. |
 | `web_save_link` | `action, url, name?` | `add`, `remove` or `rename` a saved link; `url` may be its `web_links` number, or `current` for the Browser window's page. |
 | `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web download max (MB)*. Marked as from the internet (Mark of the Web, a Mac's quarantine), so SmartScreen, Gatekeeper and Office's Protected View check it; `unzip` passes the mark on. |
 
@@ -56,7 +56,7 @@ Under *Web tools*.
 
 #### The Browser window
 
-The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't pass. Its bar, keys, history and saved links: [The Browser window](INTERFACE.md#the-browser-window).
+The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't pass. Its bar, keys, history and links: [The Browser window](INTERFACE.md#the-browser-window).
 
 * **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web browser botcheck window* says whether it asks first.
 * **Solving:** Esc, *Give up*, closing the window or 5 minutes gives up. Once the check is gone and the page settles, the window closes and the tool goes on with that page.
@@ -71,7 +71,7 @@ Under *Shell policy*. Commands run in the working directory, guarded by *Shell p
 * `/shell doctor` shows which tools run isolated and how to fix one that doesn't; `/shell check <line>` shows what a line would meet ([Shell commands](COMMANDS.md#shell-commands)).
 * Commands run hidden, with colors, pagers and input off; a line over 8,192 characters is cut.
 * A command that times out, or that you stop with Esc, stops with everything it started. A program it opens (`code .`) stays open until the app closes, even after a crash (on a Mac a crash leaves it).
-* Background commands stop when the app closes, even after a crash; `/process` lists them ([process window](INTERFACE.md#the-process-window)).
+* Background commands stop when the app closes, even after a crash; `/process` lists them, and foreground ones while they run, which it can stop or move to the background ([process window](INTERFACE.md#the-process-window)).
 * **On a Mac,** a daemon a command starts can slip away, and a command that asks at the terminal (a `sudo` password) fails at once.
 * **Limits:** on Windows each command and everything it starts may hold at most 1,024 processes and 75% of the PC's memory. A command that reaches one goes on; its result says which limit it hit.
 * **Admin rights:** commands never run elevated, even when the app is. For an elevated prompt use `/terminal` (Ctrl+.). The app's own admin tools are unaffected.
@@ -175,8 +175,9 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 | `search_files` | `text?, path?, files?, regex?, context?, output?, order?, limit?, depth?` | Searches text files for a word, phrase or regex. Without `text`, lists a folder, a tree (`depth` 2–4), matching names or the newest files (the `images` folder too). |
 | `file_info` | `path?, paths?` | A file's size, time, lines, words, line ending and BOM, or a folder's counts; also whether something exists. No path is the working directory; `paths` checks up to 20. |
 | `read_file` | `path?, paths?, start_line?, max_lines?` | Reads a text file or part of it (a negative `start_line` counts from the end) in its encoding: UTF-8, UTF-16 or UTF-32, else Windows-1252 as a guess the header names. `paths` reads up to 20 whole, sharing 32,000 characters; a line over 32,000 characters is cut. |
-| `read_pdf` | `path, pages?, pictures?, find?, fields?, share?` | A PDF's text page by page; `find` lists pages holding words, `pictures` sends pages as pictures, `fields` lists a form's fields ([Reading PDFs](#reading-pdfs)). |
-| `read_office` | `path, sheet?, range?, slides?, notes?, formulas?, from_char?, share?` | A Word document as Markdown, an Excel workbook's sheets and cells as tables, or a PowerPoint deck's slides ([Reading Office files](#reading-office-files)). |
+| `read_pdf` | `path, pages?, pictures?, find?, fields?, annotations?, tables?, from_char?, share?` | A PDF's text page by page, or its outline, form fields, comments or tables ([Reading PDFs](#reading-pdfs)). |
+| `read_office` | `path, sheet?, range?, slides?, notes?, formulas?, from_char?, extras?, changes?, share?` | A Word document, an Excel workbook or a PowerPoint deck as text; `extras` and `changes` read what reviewers left ([Reading Office files](#reading-office-files)). |
+| `compare_documents` | `old, new, from_char?` | What changed between two versions of a PDF, Word or text file, sentence by sentence, with each change's page or heading ([Comparing documents](#comparing-documents)). |
 | `write_file` | `path, content, mode?` | Writes a text file: `create` (default), `overwrite` or `append`. Without a mode it replaces only a file the model read whole, wrote or patched, unchanged since. Keeps the file's encoding, BOM and line ending; an append stops at 8 MB. |
 | `patch_file` | `path, old_text?, new_text?, replace_all?, edits?` | Replaces `old_text` once (or everywhere, with `replace_all`), tolerating spacing, indentation and quotes; a one-line `old_text` must match closely. `edits` makes several changes in order, all or none, and skips one already made. |
 | `create_directory` | `path` | Creates a folder and any missing parents. |
@@ -225,6 +226,8 @@ With *File checkpoints* on, each turn keeps what the file tools changed, so `/un
 
 * **Pages:** `"3"`, `"2-5"`, `"5-"` or `"1,3,7-9"` (up to 100 parts), physical numbers (the printed one shows beside). Left out, it starts at page 1 with the outline; a long read comes in part, `next` naming what's left. A page past 32,000 characters is cut; `from_char` with that one page reads on.
 * **`find`** lists up to 20 pages holding every word (any case or accent, hyphen-split too) in the first 2,000 pages. **`pictures`** sends pages as pictures (up to *File view image max images*). **`fields`** lists a form's fields for `pdf_edit`, values cut at 1,000 characters.
+* **Comments:** `annotations: true` lists notes, highlights (with the text they mark), stamps and drawings with their authors, replies nested, up to 2,000. `pages` narrows it.
+* **Tables:** `tables: true` rebuilds clearly aligned tables as Markdown; borderless or merged-cell ones stay text, and the answer says which page to view as a picture.
 * **Limits:** 32 MB; a locked PDF is refused. Chinese, Japanese and Korean read. `share`, or a `\\server\share` path, reads one on an offered UNC share in place.
 * **Kept apart:** read in a page cut off from the network, in its own browser profile, never the web tools' cookies.
 * **On the web:** `web_fetch` reads a PDF link's outline and first 40 pages; `download_file` then `read_pdf` reads the rest.
@@ -237,9 +240,16 @@ With *File checkpoints* on, each turn keeps what the file tools changed, so `/un
 * **Word:** the body as Markdown, then footnotes, endnotes and comments; `from_char` reads on. Tracked changes read as accepted, hidden text marked.
 * **Excel:** without `sheet`, every sheet's used range and first rows. `sheet` and `range` (`A1:F200`, `B7`, `A:C`, `2:10`) read cells as Excel shows them; `formulas: true` adds formulas. Hidden rows and columns are named.
 * **PowerPoint:** slides in order; `slides` picks some (`"2-5"`), `notes: true` adds speaker notes; hidden slides are marked.
-* **Not read:** headers and footers, a sheet's notes and comments, charts and pictures (a marker stands in), pivot caches, slide comments, a layout's text. Macros never run, and nothing outside the file is fetched.
+* **`extras: true`:** adds Word's headers and footers, each comment with the heading above it and the text it covers, a sheet's notes and comments in the cells shown, and a slide's comments, replies nested.
+* **`changes: true`:** Word's tracked changes read as `{++inserted++}` and `{--deleted--}`, then each author's insertions and deletions listed. Formatting changes aren't listed.
+* **Not read:** charts and pictures (a marker stands in), pivot caches, a layout's text. Macros never run, and nothing outside the file is fetched.
 * **Refused, saying what to do:** old `.doc`/`.xls`/`.ppt`, `.xlsb`, OpenDocument, protected, labeled or damaged files. Up to 100 MB; a file open in Office still reads. `share` reads one on an offered UNC share.
 * **Downloaded files:** fenced as a downloaded PDF is ([Reading PDFs](#reading-pdfs)).
+
+#### Comparing documents
+
+* **How:** `compare_documents` lists the sentences removed and added between two versions, either a PDF, a Word document or a text file. Sentence by sentence, so a PDF's line breaks don't count; formatting isn't compared.
+* **Limits:** Excel and PowerPoint are refused, and a file on a share is copied in first. A PDF side needs the browser `read_pdf` uses.
 
 #### Writing Office files
 
@@ -421,7 +431,7 @@ Turn on *Docker servers enabled* and tick them in *Docker server containers* (`/
 * The list holds containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. Examples: [vLLM](DOCKER_VLLM_WIN.md), [SGLang](DOCKER_SGLANG_WIN.md).
 * **Picking one:** `/server` lists a row per chosen container; `docker:<container>` picks one (also in `--url` and `NEONSIDEKICK_LLM_URL`).
 * **Switching** stops the other chosen containers, then starts this one and waits until it's ready ([the Docker timeouts](SETTINGS.md#docker)). A failed stop starts nothing; Esc or Ctrl+C cancels the wait, not a stop or start already sent.
-* **Clearing the GPU:** with [LLM one local model](SETTINGS.md#common) on, the running chosen containers stop before the embedded model loads or a server on this computer connects (`localhost`, `0.0.0.0`, a blank *LLM URL*). Ones the app didn't start stop too; the transcript names each.
+* **Clearing the GPU:** with [LLM one local model](SETTINGS.md#llm) on, the running chosen containers stop before the embedded model loads or a server on this computer connects (`localhost`, `0.0.0.0`, a blank *LLM URL*). Ones the app didn't start stop too; the transcript names each.
   * A container publishing that server's port, or on the `host` network, is that server and keeps running. One behind a proxy on another port: pick it as `docker:<name>`, or leave it unticked.
   * Bots' and advisors' embedded models clear the GPU the same way, sparing the container in use. They share a running container but never start one.
 * Other servers leave the containers running. *Docker containers stop on exit* stops them at exit.

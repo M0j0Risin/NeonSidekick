@@ -122,7 +122,7 @@ internal sealed partial class ChatScreen
             await EndTurnAsync(closePane: cmdCts.IsCancellationRequested, cancellationToken, run: true).ConfigureAwait(false);
         }
 
-        if (run is { } done)
+        if (run is { Detached: false } done)
         {
             KeepCmdRun(ShellText.CmdWord + " " + args.Trim(), request.Kind, request.Command, background: false, done, effective);
         }
@@ -256,8 +256,12 @@ internal sealed partial class ChatScreen
         return UI.MentionCompleter.Matches(items, argText);
     }
 
-    /// <summary>A finished <c>/cmd</c> run: what the history keeps (<see cref="ShellText.Result"/>), its body's length and whether ESC ended it.</summary>
-    private sealed record CmdRun(string Result, long Chars, bool Cancelled);
+    /// <summary>
+    /// A finished <c>/cmd</c> run: what the history keeps (<see cref="ShellText.Result"/>), its body's length and whether ESC ended it.
+    /// <paramref name="Detached"/> (2026-12-05): moved to the background from <c>/process</c>, so nothing is kept now; its end is reported
+    /// as a <c>/cmd --bg</c> run's (<see cref="ReportCmdRuns"/>).
+    /// </summary>
+    private sealed record CmdRun(string Result, long Chars, bool Cancelled, bool Detached = false);
 
     /// <summary>
     /// The line run and drawn as it prints: the work task (never a pump thread) writes what came since the last draw at each
@@ -272,7 +276,7 @@ internal sealed partial class ChatScreen
         ProcessSession session;
         try
         {
-            session = _runner.Start(ShellCommandLine.For(kind, request.Command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, CmdIdPrefix));
+            session = _runner.Start(ShellCommandLine.For(kind, request.Command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, CmdIdPrefix), owner: ForegroundOwner.Cmd);
         }
         catch (ShellStartException ex)
         {
@@ -280,7 +284,9 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        await using (session.ConfigureAwait(false))
+        // Disposed by hand (2026-12-05): a run moved to the background from /process is the registry's from then on, never killed here.
+        bool detached = false;
+        try
         {
             using var appended = new SemaphoreSlim(0);
             void Wake()
@@ -325,9 +331,14 @@ internal sealed partial class ChatScreen
                             break;
                         }
 
+                        if (session.Detached.IsCompleted)
+                        {
+                            break;
+                        }
+
                         line ??= appended.WaitAsync(waits.Token);
                         tick ??= Task.Delay(CmdDrawInterval, _time, waits.Token);
-                        await Task.WhenAny(session.Exited, line, tick).ConfigureAwait(false);
+                        await Task.WhenAny(session.Exited, session.Detached, line, tick).ConfigureAwait(false);
                         cancellationToken.ThrowIfCancellationRequested();
                         line = line.IsCompleted ? null : line;
                         tick = tick.IsCompleted ? null : tick;
@@ -344,13 +355,24 @@ internal sealed partial class ChatScreen
                     waits.Cancel();
                 }
 
-                if (!exited)
+                // The one claim on the run's end (2026-12-05): lost to a move to the background, the line is the registry's now.
+                detached = !session.TryClaimEnd();
+                if (!exited && !detached)
                 {
                     session.Kill();
                     await session.WaitAsync(Llm.Tools.RunCommandTool.KillGrace, CancellationToken.None).ConfigureAwait(false);
                 }
 
                 Draw();
+            }
+
+            if (detached)
+            {
+                // Its end comes back as a /cmd --bg run's (Mine, alerted to ReportCmdRuns), kept in this conversation.
+                _cmdConversations[session.Id] = _conversation;
+                _transcript.Notice(Viewer.ProcessWindowText.CmdMovedNotice(session.Id));
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, ShellText.Tagged("moved to the background after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
+                return new CmdRun("", 0, Cancelled: false, Detached: true);
             }
 
             string header = cancelled
@@ -388,6 +410,13 @@ internal sealed partial class ChatScreen
             DiagnosticLog.Info(ShellKinds.Category, ShellText.CmdLogLine(request.Kind, request.Command, outcome, body.Length));
             string result = ShellText.Result(header, lines, maxChars, spill, dropped);
             return new CmdRun(hint is null ? result : result + "\n\n" + hint, body.Length, cancelled);
+        }
+        finally
+        {
+            if (!detached)
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 

@@ -9,7 +9,8 @@ namespace NeonSidekick.App;
 /// The app's <see cref="IAdvisorHost"/> (2026-10-10, the profile advisors): an advisor's profile read off disk without loading it
 /// (<see cref="Profiles.ReadProfileFile"/>, its <c>persona.md</c>), and its link made by the session the way a <c>/botchat</c> bot's is
 /// (<see cref="LlmSession.LinkAsync(AppSettingsData, BotEmbeddedMode, ExtraOwner, CancellationToken)"/>) under <c>Advisor embedded mode</c>,
-/// an extra embedded server held as <see cref="ExtraOwner.Advisor"/>'s (2026-10-16: a botchat's end no longer stops it).
+/// an extra embedded server held as <see cref="ExtraOwner.Advisor"/>'s (2026-10-16: a botchat's end no longer stops it; since 2026-12-05 the
+/// idle unload does, by <c>Embedded idle unload (min)</c>, and a kept link on it is made again).
 /// A link is kept for the advisor's later calls while the session's server, the advisor's <c>profile.json</c> and the mode are
 /// as they were; otherwise, or after <see cref="Forget"/>, it is disposed and made again. Disposed with the screen (or headless).
 /// An advisor on the Claude Code server runs its turns with the tools under its thread's conversation, on a <c>claude</c> process
@@ -25,8 +26,9 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
     private readonly Dictionary<string, Kept> _links = new(StringComparer.OrdinalIgnoreCase);
 
     // Running: the embedded server as the link was made (2026-11-16, the review's #75): a parked model's idle unload or kill stops it with the
-    // endpoint unchanged, and a link kept over it would point at the dead port. Compared by reference: each start is a new record.
-    private sealed record Kept(BotLink Link, LlmEndpoint? Main, EmbeddedLlm.EmbeddedServerInfo? Running, DateTime Written, BotEmbeddedMode Mode);
+    // endpoint unchanged, and a link kept over it would point at the dead port. Compared by reference: each start is a new record. Extra: the
+    // extra server the link was made on (2026-12-05, feature idea #27: an extra's idle unload changes neither of the others), null on any other.
+    private sealed record Kept(BotLink Link, LlmEndpoint? Main, EmbeddedLlm.EmbeddedServerInfo? Running, DateTime Written, BotEmbeddedMode Mode, EmbeddedLlm.EmbeddedServerInfo? Extra = null);
 
     /// <param name="session">The session the links are made by (and whose server a blank URL borrows).</param>
     /// <param name="home">The home the profiles live under.</param>
@@ -62,7 +64,8 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
         {
             if (_links.TryGetValue(profile.Name, out var kept))
             {
-                if (ReferenceEquals(kept.Main, main) && ReferenceEquals(kept.Running, running) && kept.Written == written && kept.Mode == mode)
+                if (ReferenceEquals(kept.Main, main) && ReferenceEquals(kept.Running, running) && kept.Written == written && kept.Mode == mode
+                    && (kept.Extra is null || _session.Embedded?.Extras.Any(e => ReferenceEquals(e, kept.Extra)) == true))
                 {
                     return (Wrap(kept.Link), null);
                 }
@@ -85,7 +88,9 @@ internal sealed class AdvisorHost : IAdvisorHost, IDisposable
         lock (_gate)
         {
             _links.Remove(profile.Name, out raced);
-            _links[profile.Name] = new Kept(link, main, running, written, mode);
+            // The extra a multi-server link runs on, found after the link (it starts during LinkAsync) by its URL, as the session finds the main one.
+            var extra = link.Endpoint.LiveUrl is { } live ? _session.Embedded?.Extras.FirstOrDefault(e => e.BaseUrl == live) : null;
+            _links[profile.Name] = new Kept(link, main, running, written, mode, extra);
         }
 
         DisposeQuietly(raced?.Link);

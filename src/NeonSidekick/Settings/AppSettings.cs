@@ -1364,6 +1364,7 @@ public sealed class AppSettings : IDisposable
         BotChatImg2ImgMode = source.BotChatImg2ImgMode,
         BotChatImageAsync = source.BotChatImageAsync,
         BotChatNonTtsDelaySeconds = source.BotChatNonTtsDelaySeconds,
+        BotChatMaxTurns = source.BotChatMaxTurns,
         BotChatLimitedTools = source.BotChatLimitedTools is null ? null : [.. source.BotChatLimitedTools],
         BotChatLimitedSkills = source.BotChatLimitedSkills is null ? null : [.. source.BotChatLimitedSkills],
         BotChatMemory = source.BotChatMemory,

@@ -177,7 +177,7 @@ public sealed class RalphVerifier : IRalphVerifier
         ProcessSession session;
         try
         {
-            session = _runner.Start(ShellCommandLine.For(shell, command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, IdPrefix));
+            session = _runner.Start(ShellCommandLine.For(shell, command, executable, workdir) with { Containment = containment }, ShellRunner.NewId(_random, IdPrefix), owner: ForegroundOwner.Verify);
         }
         catch (ShellStartException ex)
         {
@@ -203,6 +203,7 @@ public sealed class RalphVerifier : IRalphVerifier
 
             if (!exited)
             {
+                session.TryClaimEnd();   // never moved: a check returns its result (ProcessRegistry.Background refuses it)
                 session.Kill();
                 await session.WaitAsync(Llm.Tools.RunCommandTool.KillGrace, CancellationToken.None).ConfigureAwait(false);
             }
@@ -211,7 +212,8 @@ public sealed class RalphVerifier : IRalphVerifier
             string tail = string.Join('\n', lines.Skip(Math.Max(0, lines.Count - RalphLog.TailLines)).Select(l => l.Text));
             // A check the watch stopped is the police's kind (2026-11-30), which stops the loop, its text the hit's 👮 line; a limit leaves the kind
             // to the exit code and names the limit in the tail.
-            var kind = cancelled ? RalphCheckKind.Cancelled
+            // The user's stop from /process (2026-12-05) is Esc's kind: the loop stops as the user's, never judged failed and run again.
+            var kind = cancelled || session.StoppedByUser ? RalphCheckKind.Cancelled
                 : session.WatchHit is not null ? RalphCheckKind.Refused
                 : !exited ? RalphCheckKind.TimedOut
                 : session.ExitCode == 0 ? RalphCheckKind.Passed

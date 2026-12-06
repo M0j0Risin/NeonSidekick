@@ -262,7 +262,7 @@ internal sealed partial class MacBrowserWindow
         var (menuRows, chose) = await Main(() => MacPictureMenu.ProbeRows(rows, BrowserLinks.RowBase)).ConfigureAwait(false);
         if (menuRows != rows.Count || !chose)
         {
-            return (false, "the saved links' menu did not hand its choice back");
+            return (false, "the links' menu did not hand its choice back");
         }
 
         steps.Add($"the bar's {bar.Item1} buttons with tooltips and a menu");

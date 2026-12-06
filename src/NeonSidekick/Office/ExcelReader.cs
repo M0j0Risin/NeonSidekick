@@ -25,7 +25,8 @@ public enum SheetKind
 /// cut past <see cref="MaxCellChars"/> (a one-cell range gives it whole), at most <see cref="MaxColumnsShown"/> columns; a cut names the next
 /// range, always with its sheet. Hidden rows and columns are read and named on one line above the table. A worksheet is streamed and stops
 /// once the asked rows are passed; a cell's value is shown as <see cref="NumberFormats"/> says, a formula's cached value (the formula when
-/// none is cached), <c>formulas: true</c> adding it. Notes, comments, charts, pictures and pivot caches aren't read in v1.
+/// none is cached), <c>formulas: true</c> adding it. Notes and comments only with <c>extras</c> (2026-12-05, Item #23: the cells shown, under the
+/// table, and each sheet's count in the overview); charts, pictures and pivot caches aren't read.
 /// </summary>
 public sealed class ExcelReader
 {
@@ -69,6 +70,7 @@ public sealed class ExcelReader
     private List<string>? _strings;
     private string? _stringsPart;
     private List<CellFormat>? _formats;
+    private bool _extras;
 
     public ExcelReader(OfficePackage package, string main, CancellationToken cancellationToken)
     {
@@ -88,8 +90,9 @@ public sealed class ExcelReader
     }
 
     /// <summary>The answer for <c>read_office</c>: the overview with no <paramref name="sheet"/> or <paramref name="range"/>, else the range's table.</summary>
-    public string Read(string display, string? sheet, string? range, bool formulas, int budget)
+    public string Read(string display, string? sheet, string? range, bool formulas, int budget, bool extras = false)
     {
+        _extras = extras;
         LoadWorkbook();
         string? rangeSheet = null;
         CellRange? asked = null;
@@ -181,7 +184,8 @@ public sealed class ExcelReader
             }
 
             used[sheet.Number] = range;
-            sb.Append('\n').Append(OfficeText.SheetLine(sheet.Number, sheet.Shown, range?.ToString(), sheet.State, sheet.Kind, damaged));
+            int comments = _extras && sheet.IsWorksheet && !damaged && sheet.Part is { } part ? OfficeComments.OfSheet(_package, _main, part).Count : 0;
+            sb.Append('\n').Append(OfficeText.SheetLine(sheet.Number, sheet.Shown, range?.ToString(), sheet.State, sheet.Kind, damaged, comments));
             listed++;
         }
 
@@ -283,15 +287,22 @@ public sealed class ExcelReader
             return asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
         }
 
+        // The sheet's comments in the asked cells (2026-12-05, Item #23): their room taken off the table's, at most a quarter of it.
+        var marks = _extras && sheet.Part is { } sheetPart
+            ? OfficeComments.OfSheet(_package, _main, sheetPart).Where(m => In(bound, m.Column, m.Row)).ToList()
+            : [];
+        int reserve = Math.Min(budget / 4, marks.Sum(m => Files.ReviewMarks.Format([m.Mark]).Length + 1) + OfficeText.CommentsHeading.Length + 2);
+
         if (asked is { IsOneCell: true })
         {
             var rows = Cells(sheet, bound, formulas, int.MaxValue, 1, whole: true, out _, out _, out _, out string? oneNote);
             string value = rows.Count > 0 && rows[0].Cells.TryGetValue(bound.FirstColumn, out string? v) ? v : "";
-            value = value.Length > WorkingDirectory.MaxReadChars ? TextCut.Safe(value, WorkingDirectory.MaxReadChars) + "…" : value;
-            return OfficeText.RangeHeader(display, quoted, bound.ToString(), used?.ToString(), null) + "\n" + OfficeText.OneCell(bound.ToString(), value) + (oneNote is null ? "" : "\n" + oneNote);
+            value = value.Length > WorkingDirectory.MaxReadChars - reserve ? TextCut.Safe(value, WorkingDirectory.MaxReadChars - reserve) + "…" : value;
+            string one = OfficeText.RangeHeader(display, quoted, bound.ToString(), used?.ToString(), null) + "\n" + OfficeText.OneCell(bound.ToString(), value) + (oneNote is null ? "" : "\n" + oneNote);
+            return one + CommentsUnder(marks, bound, budget - one.Length);
         }
 
-        string table = Table(sheet, bound, formulas, budget, int.MaxValue, out var shown, out var next, out var columns);
+        string table = Table(sheet, bound, formulas, budget - reserve, int.MaxValue, out var shown, out var next, out var columns);
         if (shown is null)
         {
             if (table.Length > 0)
@@ -304,8 +315,46 @@ public sealed class ExcelReader
             return asked is null ? OfficeText.SheetHoldsNoValues(display, quoted) : OfficeText.NoValues(display, quoted, rangeText, used?.ToString());
         }
 
-        return OfficeText.RangeHeader(display, quoted, shown.ToString(), used?.ToString(), next is null ? null : CellReference.WithSheet(sheet.Name, next),
+        string answer = OfficeText.RangeHeader(display, quoted, shown.ToString(), used?.ToString(), next is null ? null : CellReference.WithSheet(sheet.Name, next),
             columns is null ? null : CellReference.WithSheet(sheet.Name, columns)) + "\n" + table;
+        return answer + CommentsUnder(marks, shown, budget - answer.Length);
+    }
+
+    private static bool In(CellRange range, int column, int row) =>
+        column >= range.FirstColumn && column <= range.LastColumn && row >= range.FirstRow && row <= range.LastRow;
+
+    /// <summary>
+    /// The comments of the cells <paramref name="shown"/> under the table (2026-12-05, Item #23), row then column: whole ones while they fit
+    /// <paramref name="room"/>, the rest counted. Empty without any.
+    /// </summary>
+    private static string CommentsUnder(List<(int Column, int Row, Files.ReviewMark Mark)> marks, CellRange shown, int room)
+    {
+        var inShown = marks.Where(m => In(shown, m.Column, m.Row)).ToList();
+        if (inShown.Count == 0)
+        {
+            return "";
+        }
+
+        var sb = new StringBuilder("\n\n").Append(OfficeText.CommentsHeading);
+        int listed = 0;
+        foreach (var (_, _, mark) in inShown)
+        {
+            string line = Files.ReviewMarks.Format([mark]);
+            if (listed > 0 && sb.Length + line.Length + 1 > room - 100)
+            {
+                break;
+            }
+
+            sb.Append('\n').Append(line);
+            listed++;
+        }
+
+        if (listed < inShown.Count)
+        {
+            sb.Append('\n').Append(OfficeText.MoreComments(inShown.Count - listed));
+        }
+
+        return sb.ToString();
     }
 
     /// <summary>

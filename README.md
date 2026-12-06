@@ -103,8 +103,8 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 ### Research & notes
 * **Web search & pages:** a built-in metasearch (Bing, Brave, DuckDuckGo, Startpage, Wikipedia) or your own SearXNG server; reads pages (in a real browser when needed) and downloads files.
 * **A web browser** (`/browser`, macOS 14+ on a Mac): sign in to a site or pass its bot check, and the web tools borrow its cookies.
-* **PDFs:** read on disk or the web, attached to a message or `/view`ed; merge, split, rotate and fill them in.
-* **Office files:** the model reads Word documents, Excel workbooks and PowerPoint decks, and writes Word and Excel files (`/docx`, and query results to Excel); `/read` reads a document or deck aloud.
+* **PDFs:** read on disk or the web (with their comments and tables), attached to a message or `/view`ed; merge, split, rotate and fill them in.
+* **Office files:** the model reads Word documents (with comments and tracked changes), Excel workbooks and PowerPoint decks, compares two versions of a document, and writes Word and Excel files (`/docx`, and query results to Excel); `/read` reads a document or deck aloud.
 * **Obsidian:** search, read, write and link notes in your vault.
 
 ### IT & admin
@@ -252,7 +252,7 @@ Everything is set from panes; the highlighted row's description and default show
 
 | Pane | Opens with | What's in it |
 |---|---|---|
-| `/settings` | Ctrl+/ or `//` | The app: chat, sessions and botchat (Client), model servers (Servers), advisors, gap reviews, code audits and the Ralph loop (Plans), and voice. |
+| `/settings` | Ctrl+/ or `//` | The app: chat, sessions, botchat, voice and the bars (Client), model servers (Servers), advisors, and gap reviews, code audits and the Ralph loop (Plans). |
 | `/tools` | Ctrl+T | Which tools the model may use, and their options. |
 | `/skills` | Ctrl+Alt+S | Agent skills and self-learning. |
 | `/mcp` | Ctrl+Alt+D | External MCP servers. |

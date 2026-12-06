@@ -153,9 +153,9 @@ public partial class ChatScreenTests
         _settings.Update(d => d.ToolsDisabled = [Llm.Tools.SearchFilesTool.ToolName]);
         PushLine("/usage");
         _console.Input.PushKey(Keys.Enter);
-        for (int i = 0; i < 19; i++)
+        for (int i = 0; i < 20; i++)
         {
-            _console.Input.PushKey(Keys.Down);   // past Files' eighteen tools offered, onto the one off
+            _console.Input.PushKey(Keys.Down);   // past Files' nineteen tools offered, onto the one off
         }
 
         _console.Input.PushKey(Keys.Char(' '));

@@ -55,7 +55,7 @@ public enum BrowserLinkOutcome
 
 /// <summary>
 /// The profile's saved links (2026-10-13, the user's ask: web links kept like <c>/youtube list</c>'s saved videos, chosen in the Browser
-/// window's ☆ menu or on <c>/browser list</c>'s pane), in <see cref="FileName"/> beside <c>youtube.json</c>, in the user's order (a new
+/// window's ☆ menu or on <c>/browser links</c>'s pane), in <see cref="FileName"/> beside <c>youtube.json</c>, in the user's order (a new
 /// one last). <c>YouTubeLibrary</c>'s shape — read on each use, a save a temp file moved over the old one, a failure logged and reported,
 /// never thrown — with a static lock, since the Browser window's thread and the screen each make their own over the same file. Unlike the
 /// window's history, a list the user built is never written over unseen: a broken file is moved aside to <c>.bad</c> before the first write,
@@ -497,7 +497,7 @@ public sealed class BrowserLinks
     /// The ☆ menu over <paramref name="list"/> for the page at <paramref name="current"/>: <see cref="BrowserLinkText.SaveThisPage"/> (or
     /// <see cref="BrowserLinkText.RemoveThisPage"/> when it is saved; off for a page that cannot be saved or a list that cannot be changed),
     /// a separator, the first <see cref="RootRows"/> links, the next ones in up to <see cref="MaxSubmenus"/> submenus of
-    /// <see cref="SubmenuRows"/> (<c>16–40</c>…), then a dim note of how many more <c>/browser list</c> has; one dim
+    /// <see cref="SubmenuRows"/> (<c>16–40</c>…), then a dim note of how many more <c>/browser links</c> has; one dim
     /// <see cref="BrowserLinkText.NoneInMenu"/> row with none. A link's command is <see cref="RowBase"/> plus its index. Pure.
     /// </summary>
     public static IReadOnlyList<ContextMenuItem> MenuItems(IReadOnlyList<BrowserLink> list, string? current, bool writable = true)
@@ -589,13 +589,13 @@ public sealed class BrowserLinks
             var file = JsonSerializer.Deserialize(File.ReadAllText(_filePath), BrowserJsonContext.Default.BrowserLinksFile);
             if (file is null)
             {
-                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; starting with no saved links (it is moved aside at the next save).");
+                DiagnosticLog.Warn(Category, $"{FileName} is empty or null; starting with no links (it is moved aside at the next save).");
                 return new Loaded([], FileState.Broken);
             }
 
             if (file.Version > Version)
             {
-                DiagnosticLog.Warn(Category, $"{FileName} is version {file.Version.ToString(CultureInfo.InvariantCulture)}, from a newer NeonSidekick; it is left alone and the saved links cannot be changed here.");
+                DiagnosticLog.Warn(Category, $"{FileName} is version {file.Version.ToString(CultureInfo.InvariantCulture)}, from a newer NeonSidekick; it is left alone and the links cannot be changed here.");
                 return new Loaded([], FileState.Newer);
             }
 
@@ -604,7 +604,7 @@ public sealed class BrowserLinks
         }
         catch (JsonException ex)
         {
-            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no saved links (it is moved aside at the next save): {ex.Message}", ex);
+            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no links (it is moved aside at the next save): {ex.Message}", ex);
             return new Loaded([], FileState.Broken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

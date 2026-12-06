@@ -490,6 +490,40 @@ public sealed class ThumbsTests
         Assert.Equal((300, 980), ContextMenuState.PlaceSub(100, 300, 1050, 200, 100, 0, 0, 1920, 1080));
     }
 
+    /// <summary>Use as ComfyUI input… (2026-12-05) follows Attach only while offered, and runs its own command.</summary>
+    [Fact]
+    public void PictureMenu_Build_TheComfyRow_FollowsAttach_OnlyWhenOffered()
+    {
+        var off = PictureMenu.Build(thumbs: true, @"D:\pics\cat.png", "beside-original");
+        var on = PictureMenu.Build(thumbs: true, @"D:\pics\cat.png", "beside-original", comfyOffered: true);
+
+        Assert.DoesNotContain(PictureMenuText.ComfyInput, off.Select(r => r.Label));
+        int attach = on.Select(r => r.Label).ToList().IndexOf(PictureMenuText.Attach);
+        Assert.Equal(PictureMenuText.ComfyInput, on[attach + 1].Label);
+        Assert.Equal((int)PictureCommand.ComfyInput, on[attach + 1].Command);
+        Assert.Equal(off.Count + 1, on.Count);
+    }
+
+    /// <summary>A throwing hook reads as not offered; a hook answering true offers it.</summary>
+    [Fact]
+    public void PictureMenu_ComfyOfferedNow_AThrowIsNotOffered()
+    {
+        var saved = PictureMenu.ComfyOffered;
+        try
+        {
+            PictureMenu.ComfyOffered = () => throw new IOException("unreadable");
+            Assert.False(PictureMenu.ComfyOfferedNow());
+            PictureMenu.ComfyOffered = () => true;
+            Assert.True(PictureMenu.ComfyOfferedNow());
+            PictureMenu.ComfyOffered = null;
+            Assert.False(PictureMenu.ComfyOfferedNow());
+        }
+        finally
+        {
+            PictureMenu.ComfyOffered = saved;
+        }
+    }
+
     [Fact]
     public void PictureMenu_Build_TheRows_TheOwnFormatGreyed_TheModeLast()
     {

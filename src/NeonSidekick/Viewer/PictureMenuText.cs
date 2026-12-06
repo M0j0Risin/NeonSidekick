@@ -34,6 +34,9 @@ public static class PictureMenuText
     /// <summary>The same row on a Mac (2026-10-07): Finder opened on the picture.</summary>
     public const string ShowInFinder = "Show in Finder";
     public const string Attach = "Attach to the chat";
+
+    /// <summary>The row under Attach (2026-12-05, the user's ask): <c>/favorites</c>' own words for it.</summary>
+    public const string ComfyInput = "Use as ComfyUI input…";
     public const string Print = "Print";
 
     /// <summary>The row that copies the picture into the profile's splash images (2026-11-23, the user's ask).</summary>

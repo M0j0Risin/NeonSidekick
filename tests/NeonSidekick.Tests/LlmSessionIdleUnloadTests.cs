@@ -313,4 +313,172 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal(LlmSession.UnloadDue.None, session.TakeUnloadDue());
         Assert.Equal("gemma-4-12b", _embedded.Running!.ModelId);
     }
+
+    // ── The extras' idle unload (2026-12-05, feature idea #27): each extra on a clock of its own, by the same setting ──
+
+    /// <summary>An advisor's link on an extra server for gemma-4-12b beside the main gemma-4-e2b.</summary>
+    private async Task<BotLink> ExtraLinkAsync(LlmSession session, ExtraOwner owner = ExtraOwner.Advisor)
+    {
+        var (link, problem) = await session.LinkAsync(Embedded("gemma-4-12b"), BotEmbeddedMode.MultiServer, owner, CancellationToken.None);
+        Assert.Null(problem);
+        Assert.Equal(FakeEmbeddedLlm.ExtraUrl(1), link!.Endpoint.LiveUrl);
+        return link;
+    }
+
+    /// <summary>One whole request on <paramref name="link"/>.</summary>
+    private async Task AskAsync(BotLink link)
+    {
+        _clients[^1].EnqueueText("ok");
+        await foreach (var _ in link.Client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")]))
+        {
+        }
+    }
+
+    [Fact]
+    public async Task AnExtra_UnloadsAfterTheMinutes_OnAClockOfItsOwn()
+    {
+        using var session = Session();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+        using var link = await ExtraLinkAsync(session);
+
+        _time.Advance(TimeSpan.FromMinutes(10));
+        await AskAsync(link);                                   // the extra's use: its clock from now, the main's untouched
+        _time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(1, _dues);                                 // the main model's due alone
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Empty(_embedded.StopExtraCalls);
+
+        _time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(2, _dues);
+        Assert.True(session.UnloadPending);
+        var done = Assert.Single(session.UnloadIdleExtras());
+        Assert.Equal(("gemma-4-12b", EmbeddedModelCatalog.Find("gemma-4-12b", _embedded.Catalog)!.Display, Twenty), (done.ModelId, done.Display, done.Idle));
+        Assert.Equal(["gemma-4-12b"], _embedded.StopExtraCalls);
+        Assert.Empty(_embedded.Extras);
+        Assert.Equal("gemma-4-e2b", _embedded.Running!.ModelId);   // the main model stays: its own due is the screen's other branch
+        Assert.Equal(LlmSession.UnloadDue.Idle, session.TakeUnloadDue());
+        Assert.False(session.UnloadPending);
+    }
+
+    [Fact]
+    public void TheExtrasTexts_ArePinned()
+    {
+        Assert.Equal("🦙 Unloaded Qwen3 8B, an extra server, after 20 min idle; the next call that needs it loads it again", EmbeddedLlmText.IdleUnloadedExtraNotice("Qwen3 8B", Twenty));
+        Assert.Equal("Unloaded the extra qwen3-8b after 20 min idle.", EmbeddedLlmText.IdleUnloadedExtraLogLine("qwen3-8b", Twenty));
+    }
+
+    [Fact]
+    public async Task AnExtra_IsHeld_ByARequestInFlight_ARequestBeforeTheDrain_AndTheScreensWork()
+    {
+        using var session = Session();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+        using var link = await ExtraLinkAsync(session);
+
+        _clients[^1].EnqueueText("one", "two");
+        var held = link.Client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")]).GetAsyncEnumerator();
+        Assert.True(await held.MoveNextAsync());
+        _time.Advance(Twenty * 3);
+        Assert.Empty(session.UnloadIdleExtras());
+        await held.DisposeAsync();                              // its end arms the full minutes from now
+        _time.Advance(Twenty);
+
+        // The due fired; a request beginning before the drain withdraws it.
+        _clients[^1].EnqueueText("again");
+        var again = link.Client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")]).GetAsyncEnumerator();
+        Assert.True(await again.MoveNextAsync());
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Empty(_embedded.StopExtraCalls);
+        await again.DisposeAsync();
+
+        // The screen busy (a turn, a botchat, a Ralph loop between passes): the fire re-arms the full minutes.
+        _busy = true;
+        _time.Advance(Twenty * 2);
+        Assert.Empty(session.UnloadIdleExtras());
+        _busy = false;
+        _time.Advance(Twenty);
+        Assert.Single(session.UnloadIdleExtras());
+        Assert.Empty(_embedded.Extras);
+    }
+
+    [Fact]
+    public async Task AnExtra_TheSetting_LoweredFiresAtOnce_OffArmsNothing_AndABusyGateTriesAgainInAMinute()
+    {
+        using var session = Session();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+        using var link = await ExtraLinkAsync(session);
+
+        _time.Advance(TimeSpan.FromMinutes(6));
+        _minutes = TimeSpan.FromMinutes(5);
+        session.RearmIdle();                                    // from the last use, never from now: 6 > 5, so at once
+        _time.Advance(TimeSpan.FromTicks(1));
+        _embedded.StopExtraBusy = true;                         // another extra loading holds the gate
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Equal(["gemma-4-12b"], _embedded.StopExtraCalls);
+        _embedded.StopExtraBusy = false;
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Single(session.UnloadIdleExtras());
+
+        // Off: a new extra's link arms nothing.
+        _minutes = TimeSpan.Zero;
+        session.RearmIdle();
+        int timers = _time.TimerCount;
+        using var second = await ExtraLinkAsync2(session);
+        Assert.Equal(timers, _time.TimerCount);
+        _time.Advance(Twenty * 3);
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Single(_embedded.Extras);
+    }
+
+    private async Task<BotLink> ExtraLinkAsync2(LlmSession session)
+    {
+        var (link, problem) = await session.LinkAsync(Embedded("gemma-4-12b"), BotEmbeddedMode.MultiServer, ExtraOwner.Advisor, CancellationToken.None);
+        Assert.Null(problem);
+        return link!;
+    }
+
+    [Fact]
+    public async Task AnExtrasEntry_EndsWithItsServer_KillBotStopAndAStopBehindItsBack()
+    {
+        using var session = Session();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+
+        // The kill switch with a request in flight; a new extra of the model starts; the old request's end arms nothing for it.
+        using var link = await ExtraLinkAsync(session);
+        _clients[^1].EnqueueText("one", "two");
+        var held = link.Client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")]).GetAsyncEnumerator();
+        Assert.True(await held.MoveNextAsync());
+        session.KillEmbedded();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+        using var fresh = await ExtraLinkAsync2(session);
+        _time.Advance(TimeSpan.FromMinutes(15));
+        int timers = _time.TimerCount;
+        await held.DisposeAsync();
+        Assert.Equal(timers, _time.TimerCount);
+        _time.Advance(TimeSpan.FromMinutes(5));                 // the fresh extra's own 20 minutes, from its link
+        Assert.Single(session.UnloadIdleExtras());
+
+        // A botchat's end lets go of the bots' extra: its entry and timer go with it.
+        using var bot = await ExtraLinkAsync2Bot(session);
+        timers = _time.TimerCount;
+        Assert.Single(session.StopExtras(ExtraOwner.BotChat));
+        Assert.Equal(timers - 1, _time.TimerCount);
+
+        // Stopped behind the session's back (a model removed in /settings): the due drains to nothing, and the entry is gone.
+        using var advisor = await ExtraLinkAsync2(session);
+        _embedded.StopExtras();
+        _time.Advance(Twenty);
+        _embedded.StopExtraCalls.Clear();
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Equal(["gemma-4-12b"], _embedded.StopExtraCalls);
+        _time.Advance(Twenty * 2);
+        Assert.Empty(session.UnloadIdleExtras());
+        Assert.Equal(["gemma-4-12b"], _embedded.StopExtraCalls);   // never asked again
+    }
+
+    private async Task<BotLink> ExtraLinkAsync2Bot(LlmSession session)
+    {
+        var (link, problem) = await session.LinkAsync(Embedded("gemma-4-12b"), BotEmbeddedMode.MultiServer, ExtraOwner.BotChat, CancellationToken.None);
+        Assert.Null(problem);
+        return link!;
+    }
 }

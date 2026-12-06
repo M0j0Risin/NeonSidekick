@@ -221,8 +221,8 @@ public sealed partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("Copy 2 saved links into \"work\"?", output);
-        Assert.Contains("(1 saved link copied into \"work\", 1 already there)", output);
+        Assert.Contains("Copy 2 links into \"work\"?", output);
+        Assert.Contains("(1 link copied into \"work\", 1 already there)", output);
         Assert.Equal([("https://EXAMPLE.com/b", "Theirs"), ("https://example.com/a", "A")], new BrowserLinks(ProfileDir("work")).List().Select(l => (l.Url, l.Name)));
         Assert.Equal(2, here.List().Count);
     }

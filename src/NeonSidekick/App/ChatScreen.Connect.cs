@@ -16,7 +16,7 @@ public enum ConnectChoice
     /// </summary>
     Scan,
 
-    /// <summary>Type the server's URL (<c>Settings › Servers › Common › LLM URL</c>).</summary>
+    /// <summary>Type the server's URL (<c>Settings › Servers › LLM › LLM URL</c>).</summary>
     Url,
 
     /// <summary>

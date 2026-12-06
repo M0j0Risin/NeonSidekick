@@ -45,9 +45,12 @@ public static class PerfText
 
     /// <summary>
     /// The share of the model's context window in use (2026-11-21, the user's ask), counted as the Status bar counts it, drawn as a meter
-    /// between NET↑ and PROC (<see cref="CtxUnknown"/> while the window is unknown). Pinned.
+    /// between NET↑ and TOKS (PROC until 2026-12-05; <see cref="CtxUnknown"/> while the window is unknown). Pinned.
     /// </summary>
     public const string CtxLabel = "CTX";
+
+    /// <summary>The model's tokens per second (2026-12-05, the user's ask): the Status bar's tok/s figure, a number alone as PROC's is. Pinned.</summary>
+    public const string ToksLabel = "TOKS";
 
     /// <summary>The model's background processes still running (2026-10-05, the user's ask): a count, not a share. Pinned.</summary>
     public const string ProcLabel = "PROC";
@@ -61,6 +64,7 @@ public static class PerfText
     public const string NetDownNote = "download rate (bits/s)";
     public const string NetUpNote = "upload rate (bits/s)";
     public const string CtxNote = "context window in use";
+    public const string ToksNote = "the model's tokens per second";
     public const string ProcNote = "background processes";
 
     /// <summary>The <c>Performance bar</c> row's value with no meter checked (App.PerfBarItems.Value).</summary>

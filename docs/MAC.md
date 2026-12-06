@@ -40,12 +40,12 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 | Screen capture | Works (macOS 14+) | A window minimized or on another Space is listed once brought up; without Screen Recording, `screen_list` lists only monitors. |
 | YouTube playback | Works (macOS 14+) | Safari's WebKit; before macOS 14, no video window and so no Web UI Video tab. |
 | Video files (`/view`, `/video`, `play_video`) | Default app | Open in QuickTime Player (or the file's app), which the model can't control; under `webui-window`, they play on the Web UI's Video tab (macOS 14+). |
-| The Browser window (`/browser`) and bot checks in a window | Works (macOS 14+) | WebKit ([below](#the-browser-window-on-a-mac)); without it (before 14, over SSH), saved links open in your default browser, bot checks are refused and `/view report.pdf` opens in Preview. |
+| The Browser window (`/browser`) and bot checks in a window | Works (macOS 14+) | WebKit ([below](#the-browser-window-on-a-mac)); without it (before 14, over SSH), links open in your default browser, bot checks are refused and `/view report.pdf` opens in Preview. |
 | Performance bar | Works | VRAM shows as **GMEM** ([The performance bar](INTERFACE.md#the-performance-bar)). |
 | `/terminal` | Works | A new Terminal window, or an iTerm2 tab. |
 | `/shortcut` | Works | A `.command` file on the Desktop, opening in iTerm2 or Terminal. |
 | Printing | Works (CUPS) | System Settings › Printers & Scanners' printers; no Office files ([below](#files--printing)). |
-| PDFs: `convert_to_pdf`, `/pdf`, `read_pdf`, `pdf_edit`, attaching | Works, browser only | Edge, Chrome, Brave or Chromium in `/Applications`, or *Web browser path*'s; no `printer` engine. |
+| PDFs: `convert_to_pdf`, `/pdf`, `read_pdf`, `pdf_edit`, `compare_documents` (a PDF side), attaching | Works, browser only | Edge, Chrome, Brave or Chromium in `/Applications`, or *Web browser path*'s; no `printer` engine. |
 | Rendered pictures: `render_picture`, `render_chart`, `render_collage` | Works | The same browsers as the PDF tools. |
 | Docker tools and `/docker` | Works | Docker Desktop, OrbStack, Colima or Rancher Desktop; CPU and memory are the Linux VM's ([Docker on a Mac](TOOLS.md#docker-on-a-mac)). |
 | Event logs: the event-log tools and `/eventlog` | Works on an administrator account | The unified log, crash reports, install.log and `.logarchive` folders; no remote computers or `.evtx` ([Event logs on a Mac](TOOLS.md#event-logs-on-a-mac)). |
@@ -72,7 +72,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 
 ### Keys & mouse
 
-* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too. On its Sessions tab ⌫ purges (asking) while no filter is typed, and Option+H presses 📁 here only with Option as Meta.
+* **Stand-in keys.** A Mac terminal can't send some chords, so Ctrl+D opens `/model`, Ctrl+] `/terminal`, Ctrl+Option+A `/memory`. On a bottom-pane list, Delete is fn+⌫ ([Keyboard shortcuts](INTERFACE.md#keyboard-shortcuts)); on `/usage`'s Bench tab ⌫ deletes, and Shift+⌫ presses ⊠ clear all (🗑️ delete all on Bench) too. On its Sessions tab ⌫ purges (asking) while no filter is typed, and Option+H presses 📁 here only with Option as Meta, as Option+M mentions a row on `/tree`.
 * **Word keys.** Option+←/→ moves by word; Option+Delete deletes one.
 * **Message jumps.** Option+↑/↓ jumps between messages; so does Ctrl+↑/↓ unless Mission Control holds it (System Settings › Keyboard › Keyboard Shortcuts; `/keycheck` says when).
 * **No key for these.** Shift+F3 goes back in a find. Turn on *Emoji picker* and click the ☺ (Ctrl+J arrives as a line break).
@@ -109,7 +109,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 
 ## The Browser window on a Mac
 
-The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windows: `/browser`, bot checks (from the web tools or a Web UI page), saved links, history, `/view report.pdf`, `/webui browser`, and *… open links in* `browser-window`. What differs:
+The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windows: `/browser`, bot checks (from the web tools or a Web UI page), links, history, `/view report.pdf`, `/webui browser`, and *… open links in* `browser-window`. What differs:
 
 * **WebKit, as Safari:** it sends Safari's user agent, so the web tools replay a check's cookies with Safari's headers.
 * **Safari's keys:** listed in [The Browser window](INTERFACE.md#the-browser-window).

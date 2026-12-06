@@ -199,7 +199,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Help => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,   // /help <words> (2026-10-14): a message to the model, or the manual's block in the transcript the turn owns
         SlashCommand.Settings or SlashCommand.Sys or SlashCommand.Memory
             or SlashCommand.Usage or SlashCommand.About or SlashCommand.MsgClear or SlashCommand.Mcp or SlashCommand.Tools
-            or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Browse
+            or SlashCommand.Tree or SlashCommand.Vault or SlashCommand.Delete
             or SlashCommand.HomeAssistant or SlashCommand.Docker or SlashCommand.EventLog or SlashCommand.Net or SlashCommand.Services or SlashCommand.Tasks or SlashCommand.Ad or SlashCommand.KeyCheck or SlashCommand.YouTube or SlashCommand.Video or SlashCommand.Shopping => MidTurnClass.Pane,
         SlashCommand.Reasoning or SlashCommand.Queue or SlashCommand.Sampling => hasArgs ? MidTurnClass.Quick : MidTurnClass.Pane,
         SlashCommand.Session => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
@@ -721,15 +721,16 @@ internal sealed partial class ChatScreen
                 await MsgClearAsync(cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Tree:
-                // /tree and /vault under a reply (later on 2026-09-27): the walk on the info pane, not in the reply.
-                await ShowWalkAsync(TreeLines(args, out string? treeError), treeError, TreeText.PaneLabel("/tree", args), _flow, cancellationToken).ConfigureAwait(false);
-                break;
-            case SlashCommand.Browse:
-                // /browse under a reply (2026-10-09): the tree on the pane as /tree's walk is; an open is the shell's, nothing the turn holds.
-                await HandleBrowseAsync(args, _flow, cancellationToken).ConfigureAwait(false);
+                // /tree and /vault under a reply (later on 2026-09-27; the panes since 2026-12-05): over the reply, an open the shell's, nothing the
+                // turn holds; the text walk on the info pane where there is no pane or the line came from the page.
+                await HandleTreeAsync(args, _flow, underReply: true, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Vault:
-                await ShowWalkAsync(VaultLines(args, out string? vaultError), vaultError, TreeText.PaneLabel("/vault", args), _flow, cancellationToken).ConfigureAwait(false);
+                await HandleVaultAsync(args, _flow, cancellationToken).ConfigureAwait(false);
+                break;
+            case SlashCommand.Delete:
+                // /delete under a reply (2026-12-05): the question on the pane over the reply, its lines through the flow.
+                await HandleDeleteAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Reasoning:
                 if (await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false))
@@ -785,7 +786,7 @@ internal sealed partial class ChatScreen
                 await HandleShoppingAsync(args, _flow, spinner: false, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Browser:
-                // /browser list, list --clear, clear all and a bare save (later on 2026-10-13): the saved links' pane, a question, or the
+                // /browser links, links --clear, clear all and a bare save (later on 2026-10-13): the saved links' pane, a question, or the
                 // window's answer waited on, on the watcher with the reply streaming on (BrowserCommand.IsPane).
                 await HandleBrowserAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;

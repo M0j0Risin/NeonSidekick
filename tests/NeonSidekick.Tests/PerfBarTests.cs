@@ -46,8 +46,8 @@ public class PerfBarTests
     [Fact]
     public void TheMeters_ArePinned_TheDefaultsWithCtx()
     {
-        Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21
-        Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21; TOKS between them, 2026-12-05
+        Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "TOKS", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
         Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], PerfBarItems.Defaults);   // CTX since 2026-11-30, the user's ask
         Assert.Null(new AppSettingsData().PerformanceBarItems);
         Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Names.Where(PerfBarItems.Resolve(null).Contains));   // null: the defaults (2026-10-02; none before)
@@ -354,7 +354,7 @@ public class PerfBarTests
         // 2026-11-21, the user's ask: the screen supplies the share, no reader samples it.
         Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("ctx")));
         Assert.Equal(PerfBarItems.NetUp, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ctx) - 1]);
-        Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ctx) + 1]);
+        Assert.Equal(PerfBarItems.Toks, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ctx) + 1]);   // TOKS since 2026-12-05; PROC until then
         Assert.Contains(PerfBarItems.Ctx, PerfBarItems.Defaults);   // among the defaults since 2026-11-30 (off by default until then)
 
         var text = PerfBar.Render(PerfBarStyle.Text, Only("cpu", "ctx", "proc"), Reading, 120, processes: 1, context: 87)!;
@@ -384,6 +384,34 @@ public class PerfBarTests
             string cpu = PerfBar.Render(style, Only("cpu"), Reading, 120)!.Text.Trim();
             string ctx = PerfBar.Render(style, Only("ctx"), PerfSnapshot.None, 120, context: 34)!.Text.Trim();
             Assert.Equal(cpu["CPU".Length..], ctx[PerfText.CtxLabel.Length..]);
+        }
+    }
+
+    [Fact]
+    public void Toks_IsTheModelsSpeed_AWholeNumberAlone_ADashWithNone()
+    {
+        // 2026-12-05, the user's ask: the Status bar's tok/s on the bar; the screen supplies it, no reader samples it, off by default.
+        Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("toks")));
+        Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Toks) + 1]);
+        Assert.DoesNotContain(PerfBarItems.Toks, PerfBarItems.Defaults);
+        Assert.Equal("TOKS", PerfText.ToksLabel);
+        Assert.Equal("the model's tokens per second", PerfBarItems.Describe(PerfBarItems.Toks));
+
+        var row = PerfBar.Render(PerfBarStyle.Text, Only("cpu", "toks"), Reading, 120, speed: 41.6)!;
+        Assert.Equal(Centered("CPU  34% · " + PerfText.ToksLabel + "   42", 120), row.Text);
+        Assert.Equal(new Style(Theme.Good), row.Segments.Single(s => s.Text == "  42").Style);
+
+        // Rounded as the Status bar's F0 rounds: a half to even on .NET, so both read 86 (review #7, pass 28).
+        Assert.Equal("86 tok/s", UsageText.Speed(86.5, 0));
+        Assert.Equal(PerfText.ToksLabel + "   86", PerfBar.Render(PerfBarStyle.Text, Only("toks"), PerfSnapshot.None, 120, speed: 86.5)!.Text.Trim());
+        Assert.Equal(PerfText.ToksLabel + "   86", PerfBar.Render(PerfBarStyle.Text, Only("toks"), PerfSnapshot.None, 120, speed: 85.6)!.Text.Trim());
+
+        // None (no reply yet, or another model's): a dim dash in every look, never a blank row.
+        foreach (var style in new[] { PerfBarStyle.Text, PerfBarStyle.Gauge, PerfBarStyle.Led })
+        {
+            var alone = PerfBar.Render(style, Only("toks"), PerfSnapshot.None, 120)!;
+            Assert.Equal(PerfText.ToksLabel + " " + PerfText.CtxUnknown, alone.Text.Trim());
+            Assert.Equal(new Style(Theme.Dim), alone.Segments.Single(s => s.Text == PerfText.CtxUnknown).Style);
         }
     }
 

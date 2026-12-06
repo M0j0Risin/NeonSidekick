@@ -1260,6 +1260,90 @@ public static partial class BotChat
             : (false, "");
     }
 
+    // ── Limits (2026-12-05, feature idea #38's first part, the user's pick) ───────────────
+
+    /// <summary>The switch that ends a chat after this many bot replies (this run's, so a resume counts afresh). Pinned.</summary>
+    public const string TurnsSwitch = "--turns";
+
+    /// <summary>The switch that ends a chat after this many minutes of this run. Pinned.</summary>
+    public const string MinutesSwitch = "--minutes";
+
+    /// <summary>The argument list's note beside <see cref="TurnsSwitch"/>. Pinned.</summary>
+    public const string TurnsNote = "end after this many replies";
+
+    /// <summary>The argument list's note beside <see cref="MinutesSwitch"/>. Pinned.</summary>
+    public const string MinutesNote = "end after this many minutes";
+
+    /// <summary>The most <see cref="TurnsSwitch"/> takes (and <c>Botchat max turns</c>).</summary>
+    public const int MaxTurns = 1000;
+
+    /// <summary>The most <see cref="MinutesSwitch"/> takes: a day.</summary>
+    public const int MaxMinutes = 1440;
+
+    /// <summary>A limit switch whose number is missing or out of range. Pinned.</summary>
+    public static string LimitUsageError(string flag) => $"{flag} needs a whole number, 0 for none";
+
+    /// <summary><c>/botchat --turns 5 --resume</c>: the resume has to lead. Pinned.</summary>
+    public const string ResumeFirstError = "Put --resume first: /botchat --resume --turns 5";
+
+    /// <summary>
+    /// The leading <see cref="TurnsSwitch"/> and <see cref="MinutesSwitch"/> pairs taken off <paramref name="args"/> (either or both, any order,
+    /// ignoring case): their numbers (0 = none), the rest of the line for the names and topic, or the usage error. A switch after a profile or
+    /// after <see cref="TopicSeparator"/> is the topic's. Pure.
+    /// </summary>
+    public static (int? Turns, int? Minutes, string Words, string? Error) ParseLimits(string args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        int? turns = null;
+        int? minutes = null;
+        string rest = args.Trim();
+        while (rest.Length > 0)
+        {
+            int split = rest.IndexOfAny([' ', '	']);
+            string word = split < 0 ? rest : rest[..split];
+            bool isTurns = string.Equals(word, TurnsSwitch, StringComparison.OrdinalIgnoreCase);
+            if (!isTurns && !string.Equals(word, MinutesSwitch, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            string flag = isTurns ? TurnsSwitch : MinutesSwitch;
+            string after = split < 0 ? "" : rest[(split + 1)..].TrimStart();
+            int next = after.IndexOfAny([' ', '	']);
+            string number = next < 0 ? after : after[..next];
+            if (!int.TryParse(number, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int value)
+                || value > (isTurns ? MaxTurns : MaxMinutes))
+            {
+                return (null, null, "", LimitUsageError(flag));
+            }
+
+            if (isTurns)
+            {
+                turns = value;
+            }
+            else
+            {
+                minutes = value;
+            }
+
+            rest = next < 0 ? "" : after[(next + 1)..].TrimStart();
+        }
+
+        return (turns, minutes, rest, null);
+    }
+
+    /// <summary>
+    /// The notice when a limit ends the chat, before <see cref="StoppedNotice"/> (2026-12-05): the one reached; with the user's line last
+    /// (typed at the limit, unanswered), that <c>/botchat --resume</c> answers it. Pinned.
+    /// </summary>
+    public static string LimitNotice(int? turns, int? minutes, bool lineWaiting)
+    {
+        string limit = turns is { } t ? UsageText.Plural(t, "reply", "replies") : UsageText.Plural(minutes ?? 0, "minute", "minutes");
+        return lineWaiting
+            ? $"(botchat: reached its limit of {limit}; /botchat --resume answers your line)"
+            : $"(botchat: reached its limit of {limit})";
+    }
+
     /// <summary>When there is no chat of this run to resume.</summary>
     public const string NothingToResumeError = "There is no /botchat to resume in this run: start one with /botchat.";
 
@@ -1412,9 +1496,10 @@ public sealed record BotChatLine(string Speaker, string Text, bool IsUser = fals
 /// <summary>
 /// A stopped <c>/botchat</c>, kept for <see cref="BotChat.ResumeSwitch"/> (2026-09-25): in memory, this run only. The profile it
 /// was started from, the cast's names in order, the topic, the shared lines, who spoke last — a name, so it maps onto a cast
-/// rebuilt without one of them — the replies so far and its session row, if any.
+/// rebuilt without one of them — the replies so far and its session row, if any, and its limits (2026-12-05: a resume without switches keeps
+/// them; 0 is none).
 /// </summary>
-public sealed record BotChatState(string Starter, IReadOnlyList<string> Cast, string Topic, IReadOnlyList<BotChatLine> Lines, string? LastSpeaker, int Replies, long? SessionId, string Private = "");
+public sealed record BotChatState(string Starter, IReadOnlyList<string> Cast, string Topic, IReadOnlyList<BotChatLine> Lines, string? LastSpeaker, int Replies, long? SessionId, string Private = "", int Turns = 0, int Minutes = 0);
 
 /// <summary>
 /// One bot of the chat: its profile's name, its persona (null = the default) and <c>vocalia.md</c> directive,

@@ -46,16 +46,20 @@ public static class BrowserCommand
     public const string Word = "/browser";
 
     public const string SaveWord = "save";
-    public const string ListWord = "list";
+    /// <summary>The links' pane (<c>list</c> until 2026-12-05, the user's ask: no alias, a bare <c>list</c> gets <see cref="BrowserLinkText.Usage"/>).</summary>
+    public const string LinksWord = "links";
+
+    /// <summary>The verb <see cref="LinksWord"/> replaced (2026-12-05): answered with the usage, never read as an address.</summary>
+    public const string RetiredListWord = "list";
     public const string UnsaveWord = "unsave";
 
-    /// <summary>The switch after <c>list</c> that empties the list, <c>/youtube list --clear</c>'s.</summary>
+    /// <summary>The switch after <c>links</c> that empties the list, <c>/youtube list --clear</c>'s.</summary>
     public const string ClearSwitch = "--clear";
 
     /// <summary>
     /// Whether this run has a Browser window (2026-10-18, the Mac Browser plan: Windows', or a Mac's on macOS 14 or later with a desktop;
     /// <c>Program</c> sets it on a Mac): the words name the window where there is one. Off Windows there was none until then (2026-10-17, the
-    /// Mac pass): <c>save</c> takes a link, and Enter on <c>list</c>'s rows opens one in the default browser.
+    /// Mac pass): <c>save</c> takes a link, and Enter on <c>links</c>' rows opens one in the default browser.
     /// </summary>
     public static Func<bool> WindowHere { get; set; } = OperatingSystem.IsWindows;
 
@@ -63,8 +67,8 @@ public static class BrowserCommand
     public static IReadOnlyList<(string Word, string Note)> Words =>
     [
         (SaveWord, WindowHere() ? "save the page the Browser window shows, or /browser save <url> [name]" : "save a link: /browser save <url> [name]"),
-        (ListWord, WindowHere() ? "the saved links: Enter opens one in the Browser window; /browser list --clear empties it" : "the saved links: Enter opens one in your browser; /browser list --clear empties it"),
-        (UnsaveWord, "take a saved link off the list: /browser unsave <n|url>"),
+        (LinksWord, WindowHere() ? "your links: Enter opens one in the Browser window; /browser links --clear empties it" : "your links: Enter opens one in your browser; /browser links --clear empties it"),
+        (UnsaveWord, "take a link off the list: /browser unsave <n|url>"),
         (BotCheckText.ClearWord, "clear the Browser window's history, or everything it keeps: /browser clear history|all"),
     ];
 
@@ -106,11 +110,12 @@ public static class BrowserCommand
                     : Error($"'{address}' is not an http or https address. " + BrowserLinkText.Usage);
             }
 
-            case ListWord when rest.Length == 0:
+            case LinksWord when rest.Length == 0:
                 return new BrowserCommandLine(BrowserVerb.List);
-            case ListWord when rest.Equals(ClearSwitch, StringComparison.OrdinalIgnoreCase):
+            case LinksWord when rest.Equals(ClearSwitch, StringComparison.OrdinalIgnoreCase):
                 return new BrowserCommandLine(BrowserVerb.ClearList);
-            case ListWord:
+            case LinksWord:
+            case RetiredListWord:   // links since 2026-12-05: the old verb answers the usage, which names it
                 return Error(BrowserLinkText.Usage);
             case UnsaveWord when rest.Length == 0:
                 return Error(BrowserLinkText.Usage);
@@ -130,7 +135,7 @@ public static class BrowserCommand
 
     /// <summary>
     /// Whether the line waits on the watcher under a reply rather than running on the turn task (later on 2026-10-13): the pane
-    /// (<c>list</c>), the questions (<c>list --clear</c>, <c>clear all</c>) and a bare <c>save</c>, which waits for the window's answer.
+    /// (<c>links</c>), the questions (<c>links --clear</c>, <c>clear all</c>) and a bare <c>save</c>, which waits for the window's answer.
     /// </summary>
     public static bool IsPane(string? args) => Parse(args) switch
     {
@@ -166,13 +171,13 @@ public static class BrowserCommand
         static string LinkNote(BrowserLink link) => string.IsNullOrWhiteSpace(link.Name) ? link.Url : link.Name;
     }
 
-    /// <summary>The input line's argument list after <c>/browser </c>: the verbs while the first word is typed; then <c>--clear</c> after <c>list</c>, <c>history</c> and <c>all</c> after <c>clear</c>.</summary>
+    /// <summary>The input line's argument list after <c>/browser </c>: the verbs while the first word is typed; then <c>--clear</c> after <c>links</c>, <c>history</c> and <c>all</c> after <c>clear</c>.</summary>
     public static IReadOnlyList<UI.CompletionItem> Complete(string argText)
     {
         ArgumentNullException.ThrowIfNull(argText);
-        if (argText.StartsWith(ListWord + " ", StringComparison.OrdinalIgnoreCase))
+        if (argText.StartsWith(LinksWord + " ", StringComparison.OrdinalIgnoreCase))
         {
-            return UI.MentionCompleter.Matches([new(ListWord + " " + ClearSwitch, "take every saved link off the list, after a yes")], argText);
+            return UI.MentionCompleter.Matches([new(LinksWord + " " + ClearSwitch, "take every link off the list, after a yes")], argText);
         }
 
         if (argText.StartsWith(BotCheckText.ClearWord + " ", StringComparison.OrdinalIgnoreCase))
@@ -180,7 +185,7 @@ public static class BrowserCommand
             return UI.MentionCompleter.Matches(
             [
                 new(BotCheckText.ClearWord + " " + BotCheckText.ClearHistoryWord, "the pages the Browser window visited"),
-                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "everything it keeps for this profile, after a yes; your saved links stay"),
+                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "everything it keeps for this profile, after a yes; your links stay"),
             ], argText);
         }
 
@@ -188,8 +193,8 @@ public static class BrowserCommand
     }
 
     /// <summary>
-    /// A <c>/browser</c> line headless (later on 2026-10-13): the saved links need no window, so <c>save &lt;url&gt; [name]</c>,
-    /// <c>list</c> (printed), <c>list --clear</c> (at once, <c>/youtube list --clear</c>'s headless rule) and <c>unsave</c> work; anything
+    /// A <c>/browser</c> line headless (later on 2026-10-13): the links need no window, so <c>save &lt;url&gt; [name]</c>,
+    /// <c>links</c> (printed), <c>links --clear</c> (at once, <c>/youtube list --clear</c>'s headless rule) and <c>unsave</c> work; anything
     /// else wants the window, <see cref="BotCheckText.BrowserNeedsScreen"/>. The lines to print, an error's led by <c>Error: </c>.
     /// </summary>
     public static IReadOnlyList<string> Headless(BrowserLinks links, string? args)

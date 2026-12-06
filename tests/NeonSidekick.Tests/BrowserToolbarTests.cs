@@ -149,7 +149,7 @@ public sealed class BrowserToolbarTests
             [BrowserToolbar.BackGlyph, BrowserToolbar.ForwardGlyph, BrowserToolbar.ReloadGlyph, BrowserToolbar.StopGlyph, BrowserToolbar.HomeGlyph,
              BrowserToolbar.HistoryGlyph, BrowserToolbar.LinksGlyph, BrowserToolbar.SavedGlyph, BrowserToolbar.LockGlyph, BrowserToolbar.NotSecureGlyph, BrowserToolbar.GoGlyph, BrowserToolbar.OpenGlyph]);
         Assert.Equal("Segoe MDL2 Assets", BrowserToolbar.GlyphFace);
-        Assert.Equal(["Back", "Forward", "Reload", "Home", "History", "Saved links", "Go", "Open in your browser"], BrowserBarLayout.Buttons.Select(OnHttps.Name));
+        Assert.Equal(["Back", "Forward", "Reload", "Home", "History", "Links", "Go", "Open in your browser"], BrowserBarLayout.Buttons.Select(OnHttps.Name));
         Assert.True(BrowserBarState.Initial.Enabled(BrowserToolItem.History));   // never off: an empty list opens its one dim row
         Assert.True(BrowserBarState.Initial.Enabled(BrowserToolItem.Links));     // the same, and Save this page off there
 

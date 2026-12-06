@@ -5,6 +5,18 @@ using NeonSidekick.Diagnostics;
 
 namespace NeonSidekick.Shell;
 
+/// <summary>
+/// Who waits on a foreground run (2026-12-05, the user's ask: <c>/process</c> lists them): the model's <c>run_command</c> or <c>execute_code</c>,
+/// the user's <c>/cmd</c>, or the Ralph loop's check.
+/// </summary>
+public enum ForegroundOwner
+{
+    RunCommand,
+    ExecuteCode,
+    Cmd,
+    Verify,
+}
+
 /// <summary>A child that could not be started: the sentence names the executable and Windows' reason.</summary>
 public sealed class ShellStartException(string message) : Exception(message);
 
@@ -27,6 +39,8 @@ public sealed class ShellStartException(string message) : Exception(message);
 public sealed class ShellRunner
 {
     private readonly TimeProvider _time;
+    private readonly object _foregroundLock = new();
+    private readonly List<ProcessSession> _foreground = new();
     private int _adminDropped;
 
     public ShellRunner(TimeProvider time)
@@ -92,17 +106,58 @@ public sealed class ShellRunner
     /// session's dispose ends what is left of it; a crash does not. A foreground command's group stays tracked after its leader is reaped
     /// while anything in it runs (2026-10-22, review F2), so the app's exit kill reaches it.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="owner"/> (2026-12-05, the user's ask): a foreground run, listed in <see cref="Foreground"/> from its start until its exit
+    /// (a dispose completes it too) or until <see cref="ProcessRegistry.Background"/> adopts it, so <c>/process</c> shows it and can stop it.
+    /// </remarks>
     /// <exception cref="ShellStartException">The program could not be started (missing, refused, not a program).</exception>
-    public ProcessSession Start(ProcessLaunch launch, string id, bool tiedToApp = false)
+    public ProcessSession Start(ProcessLaunch launch, string id, bool tiedToApp = false, ForegroundOwner? owner = null)
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(id);
         launch = CheckContainment(launch);
         ShellChild child = OperatingSystem.IsMacOS() ? GroupChild.Start(launch, tiedToApp) : StartProcess(launch, id, tiedToApp);
-        var session = new ProcessSession(id, launch, child, _time);
+        var session = new ProcessSession(id, launch, child, _time) { Owner = owner };
         DiagnosticLog.Debug(ShellKinds.Category, $"{id}: started pid {child.Pid.ToString(CultureInfo.InvariantCulture)} ({launch.Kind}) {launch.Label}");
+        if (owner is not null)
+        {
+            lock (_foregroundLock)
+            {
+                _foreground.Add(session);
+            }
+
+            _ = session.Exited.ContinueWith(_ => Leave(session), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
         _ = PumpAndCompleteAsync(session, child);
         return session;
+    }
+
+    /// <summary>The foreground runs still running (2026-12-05), oldest first: <c>/process</c>'s Foreground rows.</summary>
+    public IReadOnlyList<ProcessSession> Foreground()
+    {
+        lock (_foregroundLock)
+        {
+            return _foreground.ToList();
+        }
+    }
+
+    /// <summary>Whether <paramref name="session"/> is one of <see cref="Foreground"/>'s.</summary>
+    internal bool InForeground(ProcessSession session)
+    {
+        lock (_foregroundLock)
+        {
+            return _foreground.Contains(session);
+        }
+    }
+
+    /// <summary><paramref name="session"/> off the foreground list: its exit, or the registry's adoption. False when it wasn't there.</summary>
+    internal bool Leave(ProcessSession session)
+    {
+        lock (_foregroundLock)
+        {
+            return _foreground.Remove(session);
+        }
     }
 
     /// <summary>

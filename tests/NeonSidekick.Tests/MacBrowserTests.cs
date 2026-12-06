@@ -962,9 +962,9 @@ public class MacBrowserTests
         try
         {
             BrowserCommand.WindowHere = () => true;
-            Assert.Contains("Browser window", BrowserCommand.Words.Single(w => w.Word == BrowserCommand.ListWord).Note, StringComparison.Ordinal);
+            Assert.Contains("Browser window", BrowserCommand.Words.Single(w => w.Word == BrowserCommand.LinksWord).Note, StringComparison.Ordinal);
             BrowserCommand.WindowHere = () => false;
-            Assert.Contains("your browser", BrowserCommand.Words.Single(w => w.Word == BrowserCommand.ListWord).Note, StringComparison.Ordinal);
+            Assert.Contains("your browser", BrowserCommand.Words.Single(w => w.Word == BrowserCommand.LinksWord).Note, StringComparison.Ordinal);
         }
         finally
         {
@@ -976,13 +976,13 @@ public class MacBrowserTests
     public void Help_OnAMac_TheBrowserFormsAreTheWindows_WithSafarisKeys()
     {
         Assert.False(NeonSidekick.Help.HelpMac.Forms.ContainsKey("/browser <n>"));
-        Assert.False(NeonSidekick.Help.HelpMac.Forms.ContainsKey("/browser list"));
+        Assert.False(NeonSidekick.Help.HelpMac.Forms.ContainsKey("/browser links"));
         string browse = NeonSidekick.Help.HelpMac.Forms["/browser [<url>]"];
         Assert.Contains("⌘L", browse, StringComparison.Ordinal);
         Assert.Contains("macOS 14", browse, StringComparison.Ordinal);
         Assert.DoesNotContain("Ctrl+", browse, StringComparison.Ordinal);
         Assert.DoesNotContain("hidden", NeonSidekick.Help.HelpMac.Forms["/browser clear history|all"], StringComparison.Ordinal);
-        string tree = NeonSidekick.Help.HelpMac.Forms["/browse [<folder>|<file>]"];   // 2026-11-03: a path's chord is a Mac's
+        string tree = NeonSidekick.Help.HelpMac.Forms["/tree [<folder>|<file>]"];   // 2026-11-03: a path's chord is a Mac's (/browse's form until 2026-12-05)
         Assert.Contains("Option+click", tree, StringComparison.Ordinal);
         Assert.DoesNotContain("Ctrl+", tree, StringComparison.Ordinal);
         Assert.Contains("Browser window", NeonSidekick.Help.HelpMac.Settings[NeonSidekick.App.SettingsField.ThemedExternalWindows], StringComparison.Ordinal);

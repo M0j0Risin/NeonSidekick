@@ -13,7 +13,8 @@ public static class TestOffice
     /// <summary>One dialect's namespaces and relationship types.</summary>
     public sealed record Dialect(string W, string S, string P, string A, string R, string M, string RelBase)
     {
-        public string Rel(string kind) => RelBase + kind;
+        /// <summary>A relationship type: <paramref name="kind"/> under the dialect's base, or a whole URI as given (Microsoft's 2017/2018 parts).</summary>
+        public string Rel(string kind) => kind.Contains("://", StringComparison.Ordinal) ? kind : RelBase + kind;
     }
 
     public static readonly Dialect Transitional = new(
@@ -123,7 +124,20 @@ public static class TestOffice
     /// One sheet of a workbook: its name, its worksheet XML's content (inside <c>worksheet</c>), its state, or a chart sheet; <paramref name="Kind"/>
     /// another relationship kind (<c>dialogsheet</c>, <c>xlMacrosheet</c>) for a sheet that isn't a worksheet (2026-10-28, review P5-11).
     /// </summary>
-    public sealed record SheetSpec(string Name, string Content, string? State = null, bool Chart = false, string? Raw = null, string? Kind = null);
+    /// <remarks>
+    /// <paramref name="Notes"/> and <paramref name="Threaded"/> (2026-12-05, Item #23): the sheet's legacy comments part and its threaded comments
+    /// part, each a whole part's XML, related from the sheet.
+    /// </remarks>
+    public sealed record SheetSpec(string Name, string Content, string? State = null, bool Chart = false, string? Raw = null, string? Kind = null, string? Notes = null, string? Threaded = null);
+
+    /// <summary>Microsoft's relationship types for the 2017/2018 comment parts (2026-12-05, Item #23), as current Office writes them.</summary>
+    public const string ThreadedCommentRel = "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment";
+
+    public const string PersonRel = "http://schemas.microsoft.com/office/2017/10/relationships/person";
+
+    public const string ModernCommentsRel = "http://schemas.microsoft.com/office/2018/10/relationships/comments";
+
+    public const string AuthorsRel = "http://schemas.microsoft.com/office/2018/10/relationships/authors";
 
     /// <summary>A worksheet's <c>sheetData</c> rows, with an optional <c>dimension</c>.</summary>
     public static string SheetData(string rows, string? dimension = null, string cols = "") =>
@@ -131,7 +145,7 @@ public static class TestOffice
 
     /// <summary>A workbook of <paramref name="sheets"/>, its shared strings and styles (cellXfs as numFmtIds, custom codes by id).</summary>
     public static byte[] Xlsx(IEnumerable<SheetSpec> sheets, IEnumerable<string>? shared = null, IEnumerable<int>? xfs = null, IDictionary<int, string>? codes = null,
-        bool date1904 = false, string definedNames = "", Dialect? dialect = null, bool sharedRaw = false, CompressionLevel level = CompressionLevel.Optimal)
+        bool date1904 = false, string definedNames = "", Dialect? dialect = null, bool sharedRaw = false, CompressionLevel level = CompressionLevel.Optimal, string? persons = null)
     {
         var d = dialect ?? Transitional;
         var list = sheets.ToList();
@@ -153,6 +167,29 @@ public static class TestOffice
             string target = $"{kind.ToLowerInvariant()}s/sheet{i + 1}.xml";
             rels.Add((id, kind, target));
             parts.Add(("xl/" + target, sheet.Raw ?? (kind == "worksheet" ? $"<worksheet xmlns=\"{d.S}\" xmlns:r=\"{d.R}\">{sheet.Content}</worksheet>" : $"<{kind} xmlns=\"{d.S}\"/>")));
+            var sheetRels = new List<(string, string, string)>();
+            if (sheet.Notes is { } notes)
+            {
+                sheetRels.Add(("rIdC", "comments", $"../comments{i + 1}.xml"));
+                parts.Add(($"xl/comments{i + 1}.xml", notes));
+            }
+
+            if (sheet.Threaded is { } threaded)
+            {
+                sheetRels.Add(("rIdT", ThreadedCommentRel, $"../threadedComments/threadedComment{i + 1}.xml"));
+                parts.Add(($"xl/threadedComments/threadedComment{i + 1}.xml", threaded));
+            }
+
+            if (sheetRels.Count > 0)
+            {
+                parts.Add(($"xl/{kind.ToLowerInvariant()}s/_rels/sheet{i + 1}.xml.rels", Rels(d, [.. sheetRels])));
+            }
+        }
+
+        if (persons is not null)
+        {
+            rels.Add(("rIdP", PersonRel, "persons/person.xml"));
+            parts.Add(("xl/persons/person.xml", persons));
         }
 
         sb.Append("</sheets>");
@@ -201,7 +238,8 @@ public static class TestOffice
     }
 
     /// <summary>One slide: its shape tree's content, hidden or not, its notes' text.</summary>
-    public sealed record SlideSpec(string Shapes, bool Hidden = false, string? Notes = null);
+    /// <remarks><paramref name="LegacyComments"/> and <paramref name="ModernComments"/> (2026-12-05, Item #23): whole comment parts, related from the slide.</remarks>
+    public sealed record SlideSpec(string Shapes, bool Hidden = false, string? Notes = null, string? LegacyComments = null, string? ModernComments = null);
 
     /// <summary>A shape with a placeholder of <paramref name="placeholder"/> (null for none) holding <paramref name="lines"/>.</summary>
     public static string Shape(string? placeholder, params string[] lines) =>
@@ -212,7 +250,7 @@ public static class TestOffice
     /// A presentation of <paramref name="slides"/>, listed in <c>presentation.xml</c> in that order but stored under file names in
     /// <paramref name="fileOrder"/> (1-based numbers), so a reader that goes by file names reads them wrongly.
     /// </summary>
-    public static byte[] Pptx(IEnumerable<SlideSpec> slides, Dialect? dialect = null, IReadOnlyList<int>? fileOrder = null)
+    public static byte[] Pptx(IEnumerable<SlideSpec> slides, Dialect? dialect = null, IReadOnlyList<int>? fileOrder = null, string? commentAuthors = null, string? authors = null)
     {
         var d = dialect ?? Transitional;
         var list = slides.ToList();
@@ -226,11 +264,41 @@ public static class TestOffice
             sb.Append($"<p:sldId id=\"{256 + i}\" r:id=\"rIdSlide{i + 1}\"/>");
             rels.Add(($"rIdSlide{i + 1}", "slide", $"slides/slide{file}.xml"));
             parts.Add(($"ppt/slides/slide{file}.xml", $"<p:sld {ns}{(list[i].Hidden ? " show=\"0\"" : "")}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{list[i].Shapes}</p:spTree></p:cSld></p:sld>"));
+            var slideRels = new List<(string, string, string)>();
             if (list[i].Notes is { } notes)
             {
-                parts.Add(($"ppt/slides/_rels/slide{file}.xml.rels", Rels(d, ("rIdN", "notesSlide", $"../notesSlides/notesSlide{file}.xml"))));
+                slideRels.Add(("rIdN", "notesSlide", $"../notesSlides/notesSlide{file}.xml"));
                 parts.Add(($"ppt/notesSlides/notesSlide{file}.xml", $"<p:notes {ns}><p:cSld><p:spTree>{Shape("sldImg")}{Shape("body", notes)}</p:spTree></p:cSld></p:notes>"));
             }
+
+            if (list[i].LegacyComments is { } legacy)
+            {
+                slideRels.Add(("rIdC", "comments", $"../comments/comment{file}.xml"));
+                parts.Add(($"ppt/comments/comment{file}.xml", legacy));
+            }
+
+            if (list[i].ModernComments is { } modern)
+            {
+                slideRels.Add(("rIdM", ModernCommentsRel, $"../comments/modernComment_{file}.xml"));
+                parts.Add(($"ppt/comments/modernComment_{file}.xml", modern));
+            }
+
+            if (slideRels.Count > 0)
+            {
+                parts.Add(($"ppt/slides/_rels/slide{file}.xml.rels", Rels(d, [.. slideRels])));
+            }
+        }
+
+        if (commentAuthors is not null)
+        {
+            rels.Add(("rIdCA", "commentAuthors", "commentAuthors.xml"));
+            parts.Add(("ppt/commentAuthors.xml", commentAuthors));
+        }
+
+        if (authors is not null)
+        {
+            rels.Add(("rIdAu", AuthorsRel, "authors.xml"));
+            parts.Add(("ppt/authors.xml", authors));
         }
 
         sb.Append("</p:sldIdLst></p:presentation>");

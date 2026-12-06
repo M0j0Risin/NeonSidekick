@@ -267,4 +267,35 @@ public partial class ChatScreenTests
         Assert.StartsWith(PasteBlocks.FileLabel(1, picture) + " add this to my splash images", user.Text);
         Assert.True(File.Exists(Path.Combine(_settings.ProfileSplashDirectory, "lucia.png")));
     }
+
+    /// <summary>
+    /// The picture menu's Use as ComfyUI input… (2026-12-05) from a window's thread: the idle line fills with <c>/imagine</c> on the one
+    /// workflow that takes a picture, as <c>/favorites</c>' row does; with no ComfyUI address, the same error <c>/favorites</c> gives.
+    /// </summary>
+    [Fact]
+    public async Task TheMenusComfyInput_FillsTheIdleLine_OrSaysWhyNot()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ComfyUrl = "http://comfy.lan:8188"; d.ComfyWorkflowsOffered = ["edit"]; });
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "edit.json"),
+            "{\"3\":{\"class_type\":\"KSampler\",\"inputs\":{\"seed\":\"{{seed}}\"}},\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}},\"10\":{\"class_type\":\"LoadImage\",\"inputs\":{\"image\":\"{{image}}\"}}}");
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        string picture = Path.Combine(files, "cat.png");
+        File.WriteAllBytes(picture, Fakes.FakeHeadlessBrowser.TinyPng);
+        StepsWhenIdle(
+            _ => _running!.ComfyInputPicture(picture),
+            input =>
+            {
+                input.Push(Keys.Escape);                                         // the filled line cleared
+                _settings.Update(d => d.ComfyUrl = "");
+                _running!.ComfyInputPicture(picture);
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("/imagine edit --image \"" + picture + "\"", output);
+        Assert.Contains("  ✗ " + NeonSidekick.Favorites.FavoritesText.NoComfyInput, output);
+        Assert.Empty(_chat.Requests);
+    }
 }

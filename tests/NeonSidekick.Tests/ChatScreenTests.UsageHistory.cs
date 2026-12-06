@@ -95,11 +95,11 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Context draws the one-model copy (<c>── Model </c>, 2026-11-30) above Trend with the connected model's row, and Bench draws the full
-    /// table (<c>── Models</c>) first. The rule's text with the space after it tells the two apart.
+    /// Context draws the model line over its meter (2026-12-05; the one-model copy, <c>── Model </c>, above Trend 2026-11-30..12-05), and Bench
+    /// draws the full table (<c>── Models</c>) first.
     /// </summary>
     [Fact]
-    public async Task UsagePane_TheContextTab_DrawsTheModelCopyAboveTrend_AndBenchTheModels()
+    public async Task UsagePane_TheContextTab_DrawsTheModelLine_AndBenchTheModels()
     {
         UsagePane();
         ReplyWithUsage();
@@ -109,10 +109,9 @@ public partial class ChatScreenTests
 
         int bench = output.IndexOf("/usage bench", StringComparison.Ordinal);
         string context = output[..bench];
-        int model = context.IndexOf(SectionRule.Lead + " " + UsageText.ModelHeading + " ", StringComparison.Ordinal);
-        int trend = context.IndexOf(SectionRule.Lead + " " + UsageText.TrendHeading, StringComparison.Ordinal);
-        Assert.True(model > 0, "the Model copy");
-        Assert.True(trend < 0 || trend > model, "Model above Trend");
+        Assert.DoesNotContain(SectionRule.Lead + " Model ", context, StringComparison.Ordinal);   // the copy is gone
+        string modelLine = "\n" + new string(' ', SystemPromptSummary.BodyIndent) + _session.ShownModelId;
+        Assert.Contains(modelLine, context, StringComparison.Ordinal);   // the model line, over the meter
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, context, StringComparison.Ordinal);
         Assert.Contains(SectionRule.Lead + " " + UsageText.ModelsHeading, output[bench..], StringComparison.Ordinal);
     }

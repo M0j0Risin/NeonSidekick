@@ -154,6 +154,7 @@ public class ThemeTests
         Assert.True(Contrast(p.Dim, p.PanelBg) >= 3, $"{name}: dim on panel {Contrast(p.Dim, p.PanelBg):0.0}");
         Assert.True(Contrast(p.Bad, p.Bg) >= 3, $"{name}: bad on bg {Contrast(p.Bad, p.Bg):0.0}");
         Assert.True(Contrast(p.Good, p.Bg) >= 3, $"{name}: good on bg {Contrast(p.Good, p.Bg):0.0}");
+        Assert.True(Contrast(p.Tint, p.Bg) >= 2.5, $"{name}: tint on bg {Contrast(p.Tint, p.Bg):0.0}");   // the cache meter's new prompt (2026-12-05; Good and Dim above)
         Assert.True(Contrast(p.Bg, p.Secondary) >= 4.5, $"{name}: the selection {Contrast(p.Bg, p.Secondary):0.0}");
         Assert.NotEqual(p.Good, p.Bad);
         Assert.NotEqual(p.Primary, p.Secondary);

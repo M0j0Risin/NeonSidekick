@@ -80,7 +80,7 @@ public abstract record InputResult
     public sealed record LowerRuleItem(LowerRuleKind Kind, string Draft) : InputResult;
 
     /// <summary>
-    /// A path's link chord-clicked in the transcript (2026-11-01, clickable links and paths): the screen runs <c>/browse</c> on
+    /// A path's link chord-clicked in the transcript (2026-11-01, clickable links and paths): the screen runs <c>/tree</c> on
     /// <see cref="Path"/> (a full path), the file at the cursor; <see cref="Draft"/> as <see cref="HintRow"/>'s. Only from the chat line's
     /// own read: any other read (a typed yes/no) would take it for a no.
     /// </summary>

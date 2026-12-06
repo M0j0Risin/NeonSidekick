@@ -40,7 +40,7 @@ From top to bottom:
 * **The transcript**, under the banner (*Show header*). PgUp/PgDn scroll, Ctrl+Home/Ctrl+End jump to the ends. A resize lays notices and the banner out again; replies re-wrap only when narrower.
 * **Message jumps:** Ctrl+↑/↓ goes to the previous or next message (Option+↑/↓ on a Mac, [MAC.md](MAC.md#keys--mouse)).
 * **Scrolled up**, a row under the transcript counts the rows written since you left the bottom and names the top message; a double-click goes back down.
-* **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/browse`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
+* **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/tree`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
 * **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
@@ -53,7 +53,7 @@ From top to bottom:
   * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click ends it after the pass in progress (`· ending`); another before then takes that back.
   * **📥** an embedded model's download; **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
-  * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the background processes running.
+  * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
   * **A narrow window** drops 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🛡️, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
@@ -122,7 +122,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
-* **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/tree`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
+* **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
 * **Lettered buttons** (`/webui`, an `/ad` card, `/help`'s key check…): a letter presses its button; Shift+letter starts the filter or the find.
 * **Pasting** into a filter or a find (Ctrl+V or a right-click) adds its first line, up to 40 characters.
 * **Asking first:** a remove asks, with No highlighted; `y` or `n` answers.
@@ -153,7 +153,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/project-init`'s questions (which file, a long file, a new conversation) | Enter chooses · Esc cancels |
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
-| Info panes (`/help`, `/usage`, `/about`, `/tree`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
+| Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions and the biggest sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
@@ -177,8 +177,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
-| `/browser list` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
-| `/youtube`, `/youtube list`, `/browser list` | `d` or Del removes (asks) · `c` or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
+| `/browser links` | Enter opens in the [Browser window](#the-browser-window) · `a` add · `n` name · `e` address |
+| `/youtube`, `/youtube list`, `/browser links` | `d` or Del removes (asks) · `c` or Shift+Del clears all (asks) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | **Tools and safety** | |
 | `/tools` › Offered | Enter or Space switches a tool · Space on a heading switches its group, Enter opens its settings · type to filter |
 | *Shell allowed commands* | top row adds (a command; its prefixes are saved) · Enter or Del removes (asks; a *This session* row is forgotten for the session) · `c` or Shift+Del clears all (asks) · type to filter |
@@ -204,7 +204,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | **Servers and processes** | |
 | `/server`, `/model` | Enter chooses · type to filter |
 | *Embedded models* | `s` size · `i` installed or not · `d` drafter · `o` sort · `x` uncensored |
-| `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `f` all, running, ended |
+| `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
 | **Skills** | |
 | `/skills` › + New skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
@@ -212,7 +212,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` or Shift+Del clears all (asks) |
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
-| `/commands` | ←/→ all, profile, global, then the Options tab · **new command…** asks a name and where, then opens the template · type to filter |
+| `/commands` | ←/→ the scopes (`all` only while there is more than one), then the Options tab · **new command…** asks a name and where, then opens the template · type to filter |
 | `/commands` › a command | Enter: use (to the draft line), move, copy, rename, edit, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: rename, edit, delete (a hidden global one: move) · a Skipped file: edit, delete |
 | **Shopping** | |
 | `/shopping` | Enter or Space ticks · `i` add · `p` place at an aisle or section · `r` rename · Del remove · `a` tick all · `c` clear ticked · `s` stores · `+` / `-` quantity |
@@ -287,10 +287,11 @@ Windows only. `/monitor` or a right-click on the home bar's 🖥️.
 * **Opens from** `/cwd browse` and the *Working directory (cwd)* and *Obsidian vault* rows: a folder tree, with `⌂ profile` (the profile's `files` folder) and `▣ images` above the drives.
 * **Keys:** Space, → and ← (or a click on a folder's icon) open and close folders, `-` collapses all, and Enter or a double-click on a name chooses.
 
-### File browser
+### Tree pane
 
-* **`/browse [<folder>]`** opens a tree of the working directory, folders first. *File browser/tree mode* decides what is listed; `.git` folders and links are left out.
-* **Keys:** Space, → and ← open and close folders, `-` collapses all, and Enter or a double-click opens a file in its default app.
+* **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File browser/tree mode* decides what `/tree` lists; `.git` folders and links are left out.
+* **Keys:** Space, → and ← open and close folders, `-` collapses all and `+` expands all. Enter or a double-click opens a file: a picture, PDF or video as `/view` does, anything else in its default app (always on 💎).
+* **Alt+M** (or `@ mention`, 🌳 only) closes the pane with the row as an `@` mention on the input line. **Del** deletes the row after a yes; on 💎 one note or attachment, where the vault sends deleted files.
 
 ## Keyboard shortcuts
 
@@ -341,7 +342,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
 * **A MIDI button** you bound runs its command as a shortcut does, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
-* **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*LLM URL* is kept); another server stays ([LLM one local model](SETTINGS.md#common)).
+* **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*LLM URL* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+., Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
 * **A chord that does nothing** may be another program's global hotkey: `/keycheck`, or `k` on `/help`'s Keys tab, lists what holds each one.
@@ -349,10 +350,10 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 ## Commands typed during a reply
 
 * **Open their pane over the reply:**
-  * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/browse`
+  * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
   * Settings: `/settings`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
-  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/shopping`, `/browser list`, `/camera list`, `/ha states`, `/process`, `/update`, `/update rollback`
+  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
@@ -430,7 +431,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 📄 ⚡ | always | the [log window](#the-log-window); `/process` |
 | 🎞️ 🪟 | always | the [picture viewer](#the-picture-viewer); the [thumbnail browser](#the-thumbnail-browser) (ComfyUI's folder) |
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
-| 📺 ⭐ 🛒 | always | `/youtube list`, `/browser list`, `/shopping` |
+| 📺 ⭐ 🛒 | always | `/youtube list`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
 | **Model name** and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
@@ -441,11 +442,13 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 
 ## The performance bar
 
-Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
+Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
 
 * Values turn amber from 60 % and red from 85 %. A meter the machine can't read is left out.
-* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the model's background processes running.
+* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the running processes.
 * CTX is the share of the model's context window in use, counted as the Status bar counts it. It shows – until the window is known.
+* TOKS is the model's tokens per second, the Status bar's figure, as a number; – until a reply has run.
+* While the bar shows CTX or TOKS, the Status bar leaves out its % or tok/s.
 * **On a Mac** RAM is Activity Monitor's *Memory Used*; GMEM is the GPU's share of what macOS lets it use.
 * Meters are pinned left, center (the default) or right. On a narrow row they shrink, then show numbers only, then the side groups give way.
 * A double-click or a right-click on the bar opens `/settings`.
@@ -544,7 +547,7 @@ A right-click in the viewer or the thumbnail browser.
 
 * **The other window:** Open in the viewer (in the thumbnail browser), Show in the thumbnails (in the viewer: the picture's folder, or the favorites set it's showing, the picture selected).
 * **Edits:** rotate and flip, color (grayscale, sepia, negative, polaroid), resize, convert (PNG, JPEG, GIF, BMP), shrink the file under a size, strip metadata losslessly. *Image edit mode* decides whether an edit writes `photo-edited.png` or replaces the picture.
-* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on).
+* **The file:** copy its path, show it in Explorer (Finder on a Mac), attach, use it as ComfyUI input (with a workflow that takes a picture), print or add it to the splash images, or delete it without asking (for good unless *File deletes to Recycle bin* is on).
 * **Favorites:** ★ Favorite marks or unmarks it; Categories › puts it in one category per click (several at once: the `/favorites` pane or the Web UI). Make categories in `/favorites`.
 
 ### The thumbnail browser
@@ -581,8 +584,9 @@ A right-click in the viewer or the thumbnail browser.
 
 ### The process window
 
-* `/process <id>` (or Enter on `/process`'s list, ⚡) shows a background process's last 5,000 lines live, with the log window's keys, stderr in the warning color. The title shows the id, command and state (`running`, `exited 0`, `stopped by you`).
+* `/process <id>` (or Enter on `/process`'s list, ⚡) shows a process's last 5,000 lines live, a foreground run's too, with the log window's keys, stderr in the warning color. The title shows the id, command and state (`running`, `exited 0`, `stopped by you`).
 * **Ctrl+K** twice within 3 seconds stops it and everything it started; the model hears of it.
+* **B** twice within 3 seconds moves a foreground `run_command` or `/cmd` run to the background: the wait ends and it keeps running.
 
 ### The Docker log window
 
@@ -619,19 +623,19 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
 * **The address box:** words that aren't an address search with *Web search method* (DuckDuckGo's site under `metasearch`, which has no results page); `file:`, `javascript:` and local paths are refused.
 * **Keys:** Ctrl+W closes; F5 or Ctrl+R reloads; Alt+← / Alt+→ go back and forward; Ctrl+L, Alt+D or F6 go to the address box (Esc there restores it).
-* **More keys:** Ctrl+H the history; Ctrl+D saves or unsaves the page; Ctrl+Shift+O the saved links; Esc stops a load and never closes the window.
+* **More keys:** Ctrl+H the history; Ctrl+D saves or unsaves the page; Ctrl+Shift+O the links; Esc stops a load and never closes the window.
 * **Its keys win:** inside it, Ctrl+W and Ctrl+H are its own, not the terminal's. Ctrl+B in the terminal opens and closes it (never under tmux, whose prefix is Ctrl+B).
 * **On a Mac**, Safari's keys (its other differences: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)):
   * ⌘W closes, ⌘R reloads, ⌘[ / ⌘] (or a mouse's side buttons) go back and forward, ⌘L the address box, ⌘⇧H home.
-  * ⌘Y the history, ⌘D saves, ⌘⇧O or ⌘⌥B the saved links, ⌘. or Esc stops.
+  * ⌘Y the history, ⌘D saves, ⌘⇧O or ⌘⌥B the links, ⌘. or Esc stops.
   * ⌘F finds (⌘G, ⌘⇧G), ⌘+ ⌘- ⌘0 zoom, ⌘P prints; ⌘C, ⌘V and the other editing keys work in the address box and the page.
   * Full screen is ⌃⌘F; a page's own full screen fills a Space of its own, as in Safari.
 * **Full screen:** F11, keeping the bar. A page's own full screen (a video's button) takes the window and hides the bar. Esc leaves the page's first, then F11's.
 * **History** (🕘, Ctrl+H): newest first, older by day, with **Clear history**. *Web browser privacy* `clear-history` clears it at each close; `keep-history` keeps it in `<profile>\configs\browser-history.json`. Cookies and sign-ins stay either way.
-* **Saved links** (☆, ★ on a saved page): up to 190, the first 15 on the menu, the rest in submenus, all on `/browser list` (⭐). Kept in `<profile>\configs\browser-links.json`.
+* **Links** (☆, ★ on a saved page): up to 190, the first 15 on the menu, the rest in submenus, all on `/browser links` (⭐). Kept in `<profile>\configs\browser-links.json`.
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
-* **Clearing:** `/browser clear history` clears the history now. `/browser clear all` asks, then clears the history, cookies, sign-ins, cache and site settings; saved links stay.
+* **Clearing:** `/browser clear history` clears the history now. `/browser clear all` asks, then clears the history, cookies, sign-ins, cache and site settings; your links stay.
 * **A PDF:** `/view report.pdf` shows a working-directory PDF in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
   * Not kept in the history, can't be saved as a link, hands no cookies over. A policy that makes Edge download PDFs makes the window download it.
   * Where the window can't take it (a bot check waiting, no WebView2 runtime, a Mac before macOS 14 or over SSH), it opens in its own program (Preview on a Mac).
@@ -663,7 +667,7 @@ Not kept:
 Kept on purpose:
 
 * What the tools change (files, commits, databases, the home).
-* What you save yourself: `/memory remember`, `/learn`, prompts, commands, exports, prints, plans, audits and saved links.
+* What you save yourself: `/memory remember`, `/learn`, prompts, commands, exports, prints, plans, audits and links.
 
 Out of its reach:
 
@@ -706,7 +710,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI reach* to
 
 * `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web browser open* `browser-window`, else in your default browser (always, with `--external`).
 * **The link:** the default browser signs in as *Web UI sign in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web browser privacy* is `keep-history`, else the usual one.
-* The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or saved links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
+* The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 
 #### Away from home
 
@@ -751,7 +755,7 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 * **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Transcript thinking*), diffs and folded tool runs; not the panes you open at the PC.
 * **Folds** follow *Diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
-* **The status row** over the message box shows the PC's spinner and clock while it works, and the usage at the right (`~` while estimated under *LLM mid-turn usage*). A tap on the usage opens the `/usage` figures in a card (typed `/usage` stays refused).
+* **The status row** over the message box shows the PC's spinner and clock while it works, and the usage at the right, live under *LLM mid-turn usage*. A tap on the usage opens the `/usage` figures in a card (typed `/usage` stays refused).
 * **🧠** leads the row while a reflection runs; two taps cancel it, as Ctrl+L does.
 * **⏭️** shows during a botchat and does what Esc does at the PC: stops the voice, then the bot, then the chat. Over a picture's spinner it skips the picture.
 * **👥** shows after a botchat stops, as at the PC; a tap carries it on as Ctrl+Alt+B does, its voices on this page under 🔊.

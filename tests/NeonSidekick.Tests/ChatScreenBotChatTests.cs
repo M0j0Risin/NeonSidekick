@@ -566,10 +566,110 @@ public partial class ChatScreenTests
     {
         var sources = new ChatScreen.ArgumentSources(() => ["neon", "ada", "max"], "neon", [], _ => [], _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false), _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false));
 
-        Assert.Equal(new[] { "ada", "max", BotChat.ResumeSwitch, BotChat.KillSwitch }, ChatScreen.BotChatChoices("", sources).Select(i => i.Text));   // --kill later on 2026-09-29
+        Assert.Equal(new[] { "ada", "max", BotChat.TurnsSwitch, BotChat.MinutesSwitch, BotChat.ResumeSwitch, BotChat.KillSwitch }, ChatScreen.BotChatChoices("", sources).Select(i => i.Text));   // --kill later on 2026-09-29; the limits 2026-12-05
         Assert.Equal(new[] { "ada max" }, ChatScreen.BotChatChoices("ada ", sources).Select(i => i.Text));   // --resume only first
         Assert.Empty(ChatScreen.BotChatChoices("pizza ", sources));
         Assert.Empty(ChatScreen.BotChatChoices("ada -- ", sources));   // after the separator the topic is free text
+
+        // The limits (2026-12-05): a pair skipped before the profiles, the other switch still offered; a switch awaiting its number offers nothing.
+        Assert.Equal(new[] { "--turns 20 ada", "--turns 20 max", "--turns 20 " + BotChat.MinutesSwitch }, ChatScreen.BotChatChoices("--turns 20 ", sources).Select(i => i.Text));
+        Assert.Empty(ChatScreen.BotChatChoices("--turns ", sources));
+        Assert.Equal(new[] { "--resume " + BotChat.TurnsSwitch, "--resume " + BotChat.MinutesSwitch }, ChatScreen.BotChatChoices("--resume ", sources).Select(i => i.Text));
+        Assert.Empty(ChatScreen.BotChatChoices("--resume hello ", sources));
+    }
+
+    /// <summary>
+    /// <c>/botchat --turns n</c> (2026-12-05, feature idea #38's limits): the chat ends after n replies with the limit's line before the stop's;
+    /// a resume goes on for as many again (counted from each run), keeping the limit; the setting is the default; Esc before it says no limit.
+    /// </summary>
+    [Fact]
+    public async Task BotChat_Turns_EndsAfterThatManyReplies_AndAResumeKeepsTheLimit()
+    {
+        BotChatFixture();
+        for (int i = 0; i < 6; i++)
+        {
+            _chat.EnqueueText("Line " + i + ".");
+        }
+
+        PushLine("/botchat --turns 2 -- pizza");
+        PushLine("/botchat --resume");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(4, _chat.Requests.Count);
+        Assert.Equal(2, output.Split("  · " + BotChat.LimitNotice(2, null, lineWaiting: false) + "\n").Length - 1);
+        Assert.Contains("  · " + BotChat.LimitNotice(2, null, false) + "\n  · " + BotChat.StoppedNotice(2) + "\n", output);
+        Assert.Contains("  · " + BotChat.StoppedNotice(4) + "\n", output);
+        Assert.Contains(BotChat.StartNotice(["neon", "ada"], "pizza"), output);
+    }
+
+    [Fact]
+    public async Task BotChat_MaxTurns_IsTheDefault_AndEscBeforeItSaysNoLimit()
+    {
+        BotChatFixture();
+        _settings.Update(d => d.BotChatMaxTurns = 3);
+        for (int i = 0; i < 6; i++)
+        {
+            _chat.EnqueueText("Line ", i + ".");   // two chunks: Esc comes at the second
+        }
+
+        EscDuringRequest(5);
+        PushLine("/botchat");
+        PushLine("/botchat --turns 0");                         // 0: none, the setting overridden; Esc ends it
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(5, _chat.Requests.Count);
+        Assert.Single(output.Split("(botchat: reached its limit of 3 replies)").Skip(1));
+        Assert.Contains("  · " + BotChat.StoppedNotice(3) + "\n", output);
+        Assert.Contains("  · " + BotChat.StoppedNotice(2) + "\n", output);
+    }
+
+    [Fact]
+    public async Task BotChat_Minutes_TheReplyAtTheLimitFinishes_ThenTheChatEnds()
+    {
+        BotChatFixture();
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+        _chat.EnqueueText("never");
+        _chat.BeforeUpdate = (i, _) =>
+        {
+            if (_chat.Requests.Count == 2 && i == 0)
+            {
+                _time.Advance(TimeSpan.FromMinutes(2));   // the minute passes during the second reply
+            }
+
+            return Task.CompletedTask;
+        };
+        PushLine("/botchat --minutes 1");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Contains("● Two.", output);
+        Assert.Contains("  · " + BotChat.LimitNotice(null, 1, false) + "\n  · " + BotChat.StoppedNotice(2) + "\n", output);
+    }
+
+    [Fact]
+    public async Task BotChat_Limits_BadNumbers_AndASwitchAfterThem_AreRefused()
+    {
+        BotChatFixture();
+        PushLine("/botchat --turns x");
+        PushLine("/botchat --minutes 1441");
+        PushLine("/botchat --turns 5 --resume");
+        PushLine("/botchat --turns 5 --kill");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(BotChat.LimitUsageError(BotChat.TurnsSwitch), output);
+        Assert.Contains(BotChat.LimitUsageError(BotChat.MinutesSwitch), output);
+        Assert.Contains(BotChat.ResumeFirstError, output);
+        Assert.Contains(BotChat.KillUsageError, output);
+        Assert.Empty(_chat.Requests);
     }
 
     /// <summary>ESC twice during each of the <paramref name="requests"/>th requests (1-based): one stop per chat (<see cref="EscDuringRequest"/>).</summary>

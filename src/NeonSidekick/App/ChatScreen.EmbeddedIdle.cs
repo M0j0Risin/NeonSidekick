@@ -58,6 +58,12 @@ internal sealed partial class ChatScreen
                 _session.MarkCrashed();
                 break;
         }
+
+        // The extras' dues apart from the main model's (2026-12-05, feature idea #27): one line per extra stopped.
+        foreach (var done in _session.UnloadIdleExtras())
+        {
+            _transcript.Notice(EmbeddedLlmText.IdleUnloadedExtraNotice(done.Display, done.Idle));
+        }
     }
 
     /// <summary>

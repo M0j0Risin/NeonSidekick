@@ -277,7 +277,7 @@ internal static class HelpInterface
 
     /// <summary>
     /// A bar by its full name (<c>tool bar</c>, <c>home bar</c>; the commands' one-word names <c>toolbar</c>, <c>perfbar</c> and <c>homebar</c>
-    /// reach here only under <c>kind: interface</c>), else a toolbar item by its title (<c>saved links</c>, <c>shell police icon</c>); null for none.
+    /// reach here only under <c>kind: interface</c>), else a toolbar item by its title (<c>links</c>, <c>shell police icon</c>); null for none.
     /// </summary>
     public static string? ByName(string q, bool windows)
     {

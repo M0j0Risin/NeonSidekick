@@ -15,7 +15,7 @@ public sealed record WebLinkHooks(Func<BrowserLinks> Links, TimeProvider Time, F
 
 /// <summary>
 /// <c>web_links(filter?)</c> (later still on 2026-10-13, the user's ask): the profile's saved links (<see cref="BrowserLinks"/>, the ones
-/// <c>/browser list</c> and the Browser window's ☆ menu show), numbered by their place in the whole list so <c>web_save_link</c> can name one
+/// <c>/browser links</c> and the Browser window's ☆ menu show), numbered by their place in the whole list so <c>web_save_link</c> can name one
 /// by it, each with its name, address and when it was saved. <c>filter</c> keeps the links holding every one of its words
 /// (<see cref="BrowserLinkText.MatchesWords"/>); at most <see cref="MaxListed"/> rows. Reads the file only; headless and macOS too, and
 /// plan mode keeps it. The <c>youtube_saved</c> shape.

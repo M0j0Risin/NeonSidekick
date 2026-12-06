@@ -266,7 +266,7 @@ public class FolderPaneTests : IDisposable
         Assert.False(screen.OverlayOpen);
     }
 
-    /// <summary><c>/browse</c> (2026-10-14, the user's ask): a double-click on a file's name opens it, as Enter does, the pane left open; one on a folder's opens it.</summary>
+    /// <summary><c>/tree</c>'s pane (2026-10-14 as <c>/browse</c>, the user's ask): a double-click on a file's name opens it, as Enter does, the pane left open; one on a folder's opens it.</summary>
     [Fact]
     public async Task Browse_ADoubleClickOnAFile_OpensIt_OnAFolder_OpensTheFolder()
     {
@@ -282,7 +282,7 @@ public class FolderPaneTests : IDisposable
         input.PushClick(14, 103);                        // the pair: Users open
         input.Push(Keys.Escape);
 
-        await browser.BrowseAsync(tree, users, path => { opened.Add(path); return ("opened " + Path.GetFileName(path), false); }, CancellationToken.None);
+        await browser.BrowseAsync(tree, users, Browse((path, _) => { opened.Add(path); return Task.FromResult(("opened " + Path.GetFileName(path), false)); }), CancellationToken.None);
 
         Assert.Equal([P(C, "notes.txt")], opened);
         Assert.Contains("opened notes.txt", Output);
@@ -368,5 +368,144 @@ public class FolderPaneTests : IDisposable
         Assert.False(none.Enabled);
         await Assert.ThrowsAsync<InvalidOperationException>(() => none.PickAsync(new FolderTree(Disks()), 0, CancellationToken.None));
         Assert.Equal(InfoPane.TabStripMarkup(FolderText.Title, [FolderText.CollapseAllButton], -1), FolderPane.StripMarkup());
+    }
+
+    // ── 🌳 Tree and 💎 Vault (2026-12-05) ──
+
+    private static FolderBrowse Browse(Func<string, CancellationToken, Task<(string Line, bool Error)>>? open = null, bool mention = true) =>
+        new(FolderText.TreeTitle, FolderText.TreeHint, open ?? ((_, _) => Task.FromResult(("", false)))) { Mention = mention };
+
+    private static ConsoleKeyInfo AltM => new('m', ConsoleKey.M, false, true, false);
+
+    private static ConsoleKeyInfo Del => new('\0', ConsoleKey.Delete, false, false, false);
+
+    private static ConsoleKeyInfo Plus => new('+', ConsoleKey.OemPlus, true, false, false);
+
+    /// <summary>The first column of the strip that is button <paramref name="index"/> under <paramref name="browse"/>'s title.</summary>
+    private static int ButtonColumn(FolderBrowse browse, int index) =>
+        Enumerable.Range(0, 80).First(x => FolderPane.ButtonAt(browse.Title, browse.Buttons, x) == index);
+
+    /// <summary>🌳's strip: the title and its three buttons; 💎's (no mention) two. Each button's column answers its index.</summary>
+    [Fact]
+    public void TheTreeStrip_HoldsThreeButtons_TheVaultsTwo()
+    {
+        var tree = Browse();
+        var vault = Browse(mention: false) with { };
+        Assert.Equal([FolderText.CollapseAllButton, FolderText.ExpandAllButton, FolderText.MentionButton], tree.Buttons);
+        Assert.Equal([FolderText.CollapseAllButton, FolderText.ExpandAllButton], vault.Buttons);
+        Assert.Equal(FolderText.TreeTitle + " │ " + FolderText.CollapseAllButton + " · " + FolderText.ExpandAllButton + " · " + FolderText.MentionButton + " ",
+            Markup.Remove(FolderPane.StripMarkup(tree.Title, tree.Buttons)));
+        Assert.True(ButtonColumn(tree, 0) < ButtonColumn(tree, 1));
+        Assert.True(ButtonColumn(tree, 1) < ButtonColumn(tree, 2));
+        Assert.Null(FolderPane.ButtonAt(tree.Title, tree.Buttons, 0));
+        Assert.Equal(2, TextCells.Width(FolderText.TreeGlyph));
+    }
+
+    /// <summary><c>+</c> expands every folder; Alt+M closes the pane with the row: a folder's path ends in a separator, a file's doesn't.</summary>
+    [Fact]
+    public async Task Plus_ExpandsAll_AltM_MentionsTheRow()
+    {
+        var (browser, screen, input) = Picker();
+        using var _ = screen;
+        var tree = new FolderTree(Disks().AddFiles(P(C, "Users", "bob"), "notes.txt"), withFiles: true);
+        input.Push(Plus, AltM);
+
+        string? folder = await browser.BrowseAsync(tree, 0, Browse(), CancellationToken.None);
+
+        Assert.Equal(Path.EndsInDirectorySeparator(C) ? C : C + Path.DirectorySeparatorChar, folder);
+        Assert.Contains("notes.txt", tree.Visible.Select(n => n.Name));
+        Assert.False(screen.OverlayOpen);
+
+        int notes = tree.Visible.ToList().FindIndex(n => n.Name == "notes.txt");
+        input.Push(AltM);
+        Assert.Equal(P(C, "Users", "bob", "notes.txt"), await browser.BrowseAsync(tree, notes, Browse(), CancellationToken.None));
+    }
+
+    /// <summary>💎 (no mention): Alt+M does nothing and the pane stays until Esc; ⊞'s button expands all.</summary>
+    [Fact]
+    public async Task WithoutMention_AltMIsNothing_TheExpandButtonExpands()
+    {
+        var (browser, screen, input) = Picker();
+        using var _ = screen;
+        var tree = new FolderTree(Disks(), withFiles: true);
+        var vault = Browse(mention: false);
+        input.Push(AltM);
+        input.PushClick(ButtonColumn(vault, 1), 100);
+        input.Push(Keys.Escape);
+
+        Assert.Null(await browser.BrowseAsync(tree, 0, vault, CancellationToken.None));
+        Assert.Contains("System32", tree.Visible.Select(n => n.Name));
+    }
+
+    /// <summary>
+    /// Del hands the row to the callback: a removal takes it out of the tree, the cursor in range and the line on the path row; a refusal
+    /// shows on the path row and the row stays. The picker has no Del.
+    /// </summary>
+    [Fact]
+    public async Task Del_AsksTheCallback_ARemovalTakesTheRowOut_ARefusalShows()
+    {
+        var (browser, screen, input) = Picker();
+        using var _ = screen;
+        var tree = new FolderTree(new FakeFolders().Root(C).AddFiles(C, "a.txt", "b.txt"), withFiles: true);
+        tree.Expand(0);
+        var asked = new List<string>();
+        var browse = Browse() with
+        {
+            Delete = (path, _) =>
+            {
+                asked.Add(path);
+                return Task.FromResult(Path.GetFileName(path) == "a.txt" ? ("gone a.txt", false, true) : ("Error: kept", true, false));
+            },
+        };
+        input.Push(Keys.Down, Del, Del, Keys.Escape);   // a.txt deleted, the cursor onto b.txt, which is refused
+
+        await browser.BrowseAsync(tree, 0, browse, CancellationToken.None);
+
+        Assert.Equal([P(C, "a.txt"), P(C, "b.txt")], asked);
+        Assert.Equal([C, "b.txt"], tree.Visible.Select(n => n.Name));
+        Assert.Contains("gone a.txt", Output);
+        Assert.Contains("Error: kept", Output);
+
+        // The picker: Del is nothing, the pick goes on.
+        var folders = new FolderTree(Disks());
+        input.Push(Del, Keys.Enter);
+        Assert.Equal(C, await browser.PickAsync(folders, 0, CancellationToken.None));
+    }
+
+    /// <summary>Sizes (2026-12-05): a file row ends in its size, dim and right-aligned, while on; a folder row never; off, none.</summary>
+    [Fact]
+    public async Task Sizes_EndAFileRow_WhileOn()
+    {
+        var (browser, screen, input) = Picker();
+        using var _ = screen;
+        var folders = new FakeFolders().Root(C).Add(C, "docs").AddFiles(C, "a.txt").Size(P(C, "a.txt"), 4200);
+        var tree = new FolderTree(folders, withFiles: true);
+        tree.Expand(0);
+        input.Push(Keys.Escape);
+        await browser.BrowseAsync(tree, 0, Browse() with { ShowSizes = true }, CancellationToken.None);
+
+        string size = NeonSidekick.Files.FileText.Size(4200);
+        Assert.Contains(" docs\n", Output);   // a folder: no size
+        Assert.Matches(@"◦ a\.txt +" + System.Text.RegularExpressions.Regex.Escape(size) + "\n", Output);
+
+        var off = new TestConsole().Interactive();
+        Assert.Equal(FolderText.RowMarkup(tree.Visible[2]), FolderText.RowMarkup(tree.Visible[2], showSizes: false, 37));
+        Assert.Equal(FolderText.RowMarkup(tree.Visible[1]), FolderText.RowMarkup(tree.Visible[1], showSizes: true, 37));
+        off.Dispose();
+    }
+
+    /// <summary>A narrow row cuts the name, never the size.</summary>
+    [Fact]
+    public void ASizedRow_CutsTheNameFirst()
+    {
+        var folders = new FakeFolders().Root(C).AddFiles(C, "a-very-long-file-name-indeed.txt").Size(P(C, "a-very-long-file-name-indeed.txt"), 1_100);
+        var tree = new FolderTree(folders, withFiles: true);
+        tree.Expand(0);
+
+        string row = Markup.Remove(FolderText.RowMarkup(tree.Visible[1], showSizes: true, 24));
+
+        Assert.EndsWith(NeonSidekick.Files.FileText.Size(1_100), row);
+        Assert.Contains("…", row);
+        Assert.Equal(24, TextCells.Width(row));
     }
 }

@@ -288,9 +288,18 @@ public static partial class ShellText
         ArgumentNullException.ThrowIfNull(session);
         string header = session.StoppedBy == ShellStop.Watch
             ? StoppedHeader(kind, session.Elapsed, label)
-            : ExitHeader(kind, session.ExitCode ?? -1, session.Elapsed, label);
+            : session.StoppedByUser
+                ? UserStoppedHeader(kind, session.Elapsed, label)
+                : ExitHeader(kind, session.ExitCode ?? -1, session.Elapsed, label);
         return WithLimit(Tagged(header, session.Isolated), session.LimitHit);
     }
+
+    /// <summary>
+    /// <c>stopped by the user after 1.2 s (powershell): dotnet test</c> (2026-12-05): a foreground run the user stopped from <c>/process</c>,
+    /// read after the watch's stop and before the exit code (a killed run exits 1, which would read as a failure). Scripts too. Pinned.
+    /// </summary>
+    public static string UserStoppedHeader(string kind, TimeSpan elapsed, string label) =>
+        $"{StoppedByUserWords} after {Elapsed(elapsed)} ({kind}): {label}";
 
     /// <summary><see cref="EndHeader"/> for <c>execute_code</c>: <see cref="ScriptStoppedHeader"/> or <see cref="ScriptExitHeader"/>.</summary>
     public static string ScriptEndHeader(ProcessSession session, string language, string firstLine)
@@ -298,17 +307,24 @@ public static partial class ShellText
         ArgumentNullException.ThrowIfNull(session);
         string header = session.StoppedBy == ShellStop.Watch
             ? ScriptStoppedHeader(language, session.Elapsed, firstLine)
-            : ScriptExitHeader(language, session.ExitCode ?? -1, session.Elapsed, firstLine);
+            : session.StoppedByUser
+                ? UserStoppedHeader(language, session.Elapsed, firstLine)
+                : ScriptExitHeader(language, session.ExitCode ?? -1, session.Elapsed, firstLine);
         return WithLimit(Tagged(header, session.Isolated), session.LimitHit);
     }
 
-    /// <summary>The outcome a command's log line names at its end: <c>exit 0 in 1.2 s</c>, <c>stopped by the police after 1.2 s</c>, tagged when isolated. Pinned.</summary>
+    /// <summary>
+    /// The outcome a command's log line names at its end: <c>exit 0 in 1.2 s</c>, <c>stopped by the police after 1.2 s</c>, <c>stopped by the user after
+    /// 1.2 s</c> (2026-12-05), tagged when isolated. Pinned.
+    /// </summary>
     public static string EndOutcome(ProcessSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         string outcome = session.StoppedBy == ShellStop.Watch
             ? $"{StoppedByPoliceWords} after {Elapsed(session.Elapsed)}"
-            : $"exit {N(session.ExitCode ?? -1)} in {Elapsed(session.Elapsed)}";
+            : session.StoppedByUser
+                ? $"{StoppedByUserWords} after {Elapsed(session.Elapsed)}"
+                : $"exit {N(session.ExitCode ?? -1)} in {Elapsed(session.Elapsed)}";
         return Tagged(outcome + LimitTail(session.LimitHit), session.Isolated);
     }
 

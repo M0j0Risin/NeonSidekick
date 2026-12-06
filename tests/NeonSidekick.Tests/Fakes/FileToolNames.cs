@@ -10,7 +10,8 @@ public static class FileToolNames
     /// <c>image_edit</c> became a group of their own (<see cref="ImageToolNames"/>, the user's ask); fifteen since 2026-10-14, <c>read_pdf</c>
     /// after <c>read_file</c> (the PDF plan); sixteen later that day, <c>pdf_edit</c> after <c>convert_to_pdf</c>; seventeen since 2026-10-28,
     /// <c>read_office</c> after <c>read_pdf</c> (the Office plan); nineteen since 2026-10-29, <c>convert_to_docx</c> and <c>convert_to_xlsx</c>
-    /// after <c>open</c> (the Office writing plan).
+    /// after <c>open</c> (the Office writing plan); twenty since 2026-12-05, <c>compare_documents</c> after <c>read_office</c> (built with or
+    /// without a PDF reader: its PDF side is refused without one).
     /// </summary>
     public static readonly string[] All =
     [
@@ -20,6 +21,7 @@ public static class FileToolNames
         ReadFileTool.ToolName,
         ReadPdfTool.ToolName,
         ReadOfficeTool.ToolName,
+        CompareDocumentsTool.ToolName,
         WriteFileTool.ToolName,
         PatchFileTool.ToolName,
         CreateDirectoryTool.ToolName,
@@ -36,7 +38,7 @@ public static class FileToolNames
     ];
 
     /// <summary>
-    /// The sixteen (thirteen until <c>read_office</c>, 2026-10-28; fourteen until the Office converters, 2026-10-29) <c>ChatScreen.FileTools</c> builds without a PDF converter, reader and editor (the tests that build the list alone;
+    /// The seventeen (sixteen until <c>compare_documents</c>, 2026-12-05; thirteen until <c>read_office</c>, 2026-10-28; fourteen until the Office converters, 2026-10-29) <c>ChatScreen.FileTools</c> builds without a PDF converter, reader and editor (the tests that build the list alone;
     /// 2026-10-03). An explicit list since 2026-10-14 (the PDF plan's gap 33): <c>read_pdf</c> is optional too, and not last.
     /// </summary>
     public static readonly string[] WithoutPdf = [.. All.Where(n => n is not ConvertToPdfTool.ToolName and not ReadPdfTool.ToolName and not PdfEditTool.ToolName)];

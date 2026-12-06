@@ -285,7 +285,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/browser list</c> (later on 2026-10-13): the saved links on <see cref="BrowserLinksMenu"/>'s pane, Enter opening one in the
+    /// <c>/browser links</c> (later on 2026-10-13): the saved links on <see cref="BrowserLinksMenu"/>'s pane, Enter opening one in the
     /// Browser window, or in the default browser where there is none (2026-10-17, the Mac pass, the user's call: it said there was no
     /// window until then); without the pane, the rows as notices through <paramref name="sink"/>.
     /// </summary>
@@ -343,7 +343,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>/browser list --clear</c> (later on 2026-10-13): one yes/no, then every saved link taken off; none saved is said, asked nothing.</summary>
+    /// <summary><c>/browser links --clear</c> (later on 2026-10-13): one yes/no, then every saved link taken off; none saved is said, asked nothing.</summary>
     private async Task ClearBrowserLinksAsync(INoticeSink sink, CancellationToken cancellationToken)
     {
         var links = BrowserLinksNow();

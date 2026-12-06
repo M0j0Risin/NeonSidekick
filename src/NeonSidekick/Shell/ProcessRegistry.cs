@@ -24,6 +24,31 @@ public readonly record struct ProcessAlert(
     ShellLimitHit? LimitHit = null,
     bool Isolated = false);
 
+/// <summary>How <see cref="ProcessRegistry.Background"/> went (2026-12-05): the pane and the window turn it into a notice.</summary>
+public enum BackgroundOutcome
+{
+    /// <summary>Adopted: listed, tied to the app, its waiter returned.</summary>
+    Moved,
+
+    /// <summary>It runs in the background already.</summary>
+    AlreadyBackground,
+
+    /// <summary>A Ralph check: the loop waits for its result.</summary>
+    RalphCheck,
+
+    /// <summary>An <c>execute_code</c> run: its script folder goes when the call ends.</summary>
+    Script,
+
+    /// <summary>It has ended, or its waiter claimed its end first.</summary>
+    Ended,
+
+    /// <summary>The owner's background cap is reached.</summary>
+    AtCap,
+
+    /// <summary>The registry was disposed (the app's exit).</summary>
+    ShuttingDown,
+}
+
 /// <summary>How <see cref="ProcessRegistry.Find"/> read a session id.</summary>
 public enum FindOutcome
 {
@@ -36,7 +61,7 @@ public enum FindOutcome
 /// The background processes <c>run_command</c> started (2026-09-21): one board per screen, alive
 /// for the process like the <see cref="Timers.TimerBoard"/> — nothing is persisted, and a child
 /// still running when the app closes is killed by <see cref="Dispose"/> (a crash leaves it to
-/// Windows). Ids are <c>proc_</c> and six hex digits; any unique prefix finds one. At most
+/// Windows). Ids are <c>proc_</c> and six hex digits, or a moved foreground run's own <c>run_</c>/<c>cmd_</c> (2026-12-05, <see cref="Background"/>); any unique prefix finds one. At most
 /// <see cref="MaxRunning"/> of the model's and as many of the user's own run at once and the newest <see cref="MaxKept"/> finished ones stay for
 /// <c>poll</c> / <c>log</c> until <c>close</c> or eviction. A session started with <c>notify</c>
 /// queues a <see cref="ProcessAlert"/> when it exits and calls <c>signal</c> (the screen's, which
@@ -73,17 +98,30 @@ public sealed class ProcessRegistry : IDisposable
 
     public bool HasAlerts => !_alerts.IsEmpty;
 
-    /// <summary>How many are still running; the performance bar's PROC reads it at the pane's tick (2026-10-05).</summary>
+    /// <summary>
+    /// How long a foreground run must have run before <see cref="Running"/> counts it (2026-12-05, the user's pick): a long one shows <c>⚡ 1</c>,
+    /// a quick <c>git status</c> never blinks the rule.
+    /// </summary>
+    public static readonly TimeSpan ForegroundCountAfter = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// How many are still running; the performance bar's PROC and the lower rule's <c>⚡ n</c> read it at the pane's tick (2026-10-05). The
+    /// foreground runs too since 2026-12-05, once they have run <see cref="ForegroundCountAfter"/>.
+    /// </summary>
     public int Running
     {
         get
         {
+            int foreground = _runner.Foreground().Count(s => !s.HasExited && s.Elapsed >= ForegroundCountAfter);
             lock (_lock)
             {
-                return _sessions.Count(s => !s.HasExited);
+                return _sessions.Count(s => !s.HasExited) + foreground;
             }
         }
     }
+
+    /// <summary>The foreground runs still running (2026-12-05, the runner's list), oldest first: <c>/process</c>'s Foreground rows. Never the model's.</summary>
+    public IReadOnlyList<ProcessSession> Foreground() => _runner.Foreground();
 
     /// <summary>
     /// Starts <paramref name="launch"/> as a background session; stdin stays open for <c>write</c>. <paramref name="mine"/> (2026-10-11):
@@ -203,7 +241,10 @@ public sealed class ProcessRegistry : IDisposable
         }
     }
 
-    /// <summary>The session whose id starts with <paramref name="prefix"/> (trimmed, case-insensitive), unique; <paramref name="matches"/> names the candidates when several do.</summary>
+    /// <summary>
+    /// The session whose id starts with <paramref name="prefix"/> (trimmed, case-insensitive), unique; <paramref name="matches"/> names the candidates
+    /// when several do. The user's: a foreground run is found too (2026-12-05).
+    /// </summary>
     public FindOutcome Find(string prefix, out ProcessSession? session, out IReadOnlyList<string> matches) => Find(prefix, includeMine: true, out session, out matches);
 
     /// <summary><see cref="Find"/> for the model's <c>process</c> tool (2026-10-11): the user's own runs (<see cref="ProcessSession.Mine"/>) are not there.</summary>
@@ -213,9 +254,11 @@ public sealed class ProcessRegistry : IDisposable
     {
         ArgumentNullException.ThrowIfNull(prefix);
         string wanted = prefix.Trim();
+        var foreground = includeMine ? _runner.Foreground() : [];
         lock (_lock)
         {
-            var found = wanted.Length == 0 ? [] : _sessions.Where(s => (includeMine || !s.Mine) && s.Id.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+            var found = wanted.Length == 0 ? [] : _sessions.Concat(foreground.Where(f => !_sessions.Contains(f)))
+                .Where(s => (includeMine || !s.Mine) && s.Id.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
             matches = found.Select(s => s.Id).ToList();
             session = found.Count == 1 ? found[0] : null;
             return found.Count switch { 0 => FindOutcome.None, 1 => FindOutcome.Found, _ => FindOutcome.Ambiguous };
@@ -248,6 +291,99 @@ public sealed class ProcessRegistry : IDisposable
 
         DiagnosticLog.Info(ShellKinds.Category, $"{session.Id}: stopped by the user ({session.Kind}) {session.Label}");
         return true;
+    }
+
+    /// <summary>
+    /// The user's stop of a foreground run (2026-12-05, <c>/process</c>'s kill and the window's Ctrl+K twice on one): marked
+    /// <see cref="ProcessSession.StoppedByUser"/> and killed, nothing alerted — the waiting caller reports it ("stopped by the user").
+    /// The end claimed first, so a run moved to the background meanwhile is the registry's (<see cref="StopByUser"/> then). False when
+    /// it isn't a foreground run, has ended, or the kill didn't land.
+    /// </summary>
+    public bool StopForeground(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.HasExited || !_runner.InForeground(session) || !session.TryClaimEnd())
+        {
+            return false;
+        }
+
+        session.MarkUserStop();
+        if (!session.Kill())
+        {
+            return false;
+        }
+
+        DiagnosticLog.Info(ShellKinds.Category, $"{session.Id}: stopped by the user in the foreground ({session.Kind}) {session.Label}");
+        return true;
+    }
+
+    /// <summary>The user's stop, wherever the run is: <see cref="StopForeground"/> for a foreground one, else <see cref="StopByUser"/>.</summary>
+    public bool Stop(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _runner.InForeground(session) ? StopForeground(session) : StopByUser(session);
+    }
+
+    /// <summary>
+    /// A foreground run moved to the background (2026-12-05, the user's ask: <c>/process</c>'s <c>b</c>, the window's B twice): only a
+    /// <c>run_command</c> or <c>/cmd</c> run still running. Under the lock, as <see cref="Start"/>: refused once disposed, the owner's cap
+    /// counted with the starts under way, then the run's detach claimed (its waiter's end claim loses from here, and the reverse), the
+    /// model's run notified (<see cref="ProcessSession.Notify"/>) or the user's kept as theirs (<see cref="ProcessSession.Mine"/>), its child
+    /// tied to the app, listed and watched. The waiter then returns without a kill.
+    /// </summary>
+    public BackgroundOutcome Background(ProcessSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        lock (_lock)
+        {
+            if (_sessions.Contains(session))
+            {
+                return BackgroundOutcome.AlreadyBackground;
+            }
+
+            switch (session.Owner)
+            {
+                case ForegroundOwner.Verify:
+                    return BackgroundOutcome.RalphCheck;
+                case ForegroundOwner.ExecuteCode:
+                    return BackgroundOutcome.Script;
+                case null:
+                    return BackgroundOutcome.AlreadyBackground;
+            }
+
+            if (session.HasExited || !_runner.InForeground(session))
+            {
+                return BackgroundOutcome.Ended;
+            }
+
+            if (_disposed)
+            {
+                return BackgroundOutcome.ShuttingDown;
+            }
+
+            bool mine = session.Owner == ForegroundOwner.Cmd;
+            if (_sessions.Count(s => !s.HasExited && s.Mine == mine) + _startingCount[mine ? 1 : 0] >= MaxRunning)
+            {
+                return BackgroundOutcome.AtCap;
+            }
+
+            if (!session.TryDetach())
+            {
+                return BackgroundOutcome.Ended;
+            }
+
+            session.Notify = !mine;
+            session.Mine = mine;
+            session.Moved = true;
+            session.TieToApp();
+            _runner.Leave(session);
+            _sessions.Add(session);
+            Evict();
+        }
+
+        session.Watched = WatchAsync(session);
+        DiagnosticLog.Info(ShellKinds.Category, $"{session.Id}: moved to the background by the user after {ShellText.Elapsed(session.Elapsed)} ({session.Kind}) {session.Label}");
+        return BackgroundOutcome.Moved;
     }
 
     /// <summary>Every session, oldest first.</summary>

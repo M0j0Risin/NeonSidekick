@@ -106,6 +106,53 @@ public static class TestPdfs
         return Build(objects, "");
     }
 
+    /// <summary>
+    /// One reviewed page (2026-12-05, Item #22): a sticky note, a highlight whose quad covers the line "net 30 days" alone, a reply to the
+    /// highlight, and a link and a form widget that the annotations' list leaves out.
+    /// </summary>
+    public static byte[] Annotated()
+    {
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 10 0 R >> >> /Contents 4 0 R /Annots [5 0 R 6 0 R 7 0 R 8 0 R 9 0 R] >>",
+            Stream("BT /F1 12 Tf 72 720 Td (Terms:) Tj ET BT /F1 12 Tf 72 700 Td (net 30 days) Tj ET BT /F1 12 Tf 72 680 Td (apply.) Tj ET"),
+            "<< /Type /Annot /Subtype /Text /Rect [400 700 420 720] /Contents (Check the date.) /T (Ana Ruiz) >>",
+            "<< /Type /Annot /Subtype /Highlight /Rect [70 696 160 714] /QuadPoints [70 714 160 714 70 696 160 696] /Contents (Should this be 45?) /T (Ana Ruiz) /C [1 1 0] >>",
+            "<< /Type /Annot /Subtype /Text /Rect [400 650 420 670] /Contents (Agreed, 45.) /T (Bo Chen) /IRT 6 0 R /RT /R >>",
+            "<< /Type /Annot /Subtype /Link /Rect [72 600 200 620] /A << /S /URI /URI (https://example.com) >> >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [72 550 300 570] /P 3 0 R /DA (/Helv 12 Tf 0 g) >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        };
+        return Build(objects, "");
+    }
+
+    /// <summary>
+    /// One page with a small statement table placed with <c>Td</c> (2026-12-05, Item #24): a line of prose, a header and three rows (the amounts
+    /// right-aligned at x 340 by Helvetica's widths), then a line of prose.
+    /// </summary>
+    public static byte[] Table()
+    {
+        static string At(double x, int y, string text) => "BT /F1 10 Tf " + x.ToString("0.##", CultureInfo.InvariantCulture) + " " + N(y) + " Td (" + text + ") Tj ET ";
+        string content =
+            At(50, 740, "Statement for November") +
+            At(50, 700, "Date") + At(150, 700, "Description") + At(305.54, 700, "Amount") +
+            At(50, 686, "2026-11-02") + At(150, 686, "Coffee") + At(320.54, 686, "4.50") +
+            At(50, 672, "2026-11-03") + At(150, 672, "Train") + At(314.98, 672, "12.00") +
+            At(50, 658, "2026-11-04") + At(150, 658, "Lunch") + At(320.54, 658, "9.25") +
+            At(50, 620, "Thank you.");
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            Stream(content.TrimEnd()),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        };
+        return Build(objects, "");
+    }
+
     /// <summary>One page whose form is XFA alone (2026-10-14, gap 25): an AcroForm with no fields and an <c>/XFA</c> stream.</summary>
     public static byte[] XfaOnly()
     {

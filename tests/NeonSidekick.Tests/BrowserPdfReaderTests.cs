@@ -123,6 +123,50 @@ public sealed class BrowserPdfReaderTests
     /// The PDF plan's gaps 44, 91, 92 and 94 on the machine's own browser (2026-10-14): exactly the pages asked, a picture of only the one
     /// asked, the outline's two levels with their pages, the printed labels, and a page past the end left out.
     /// </summary>
+    /// <summary>
+    /// The annotations script on the machine's own browser (2026-12-05, Item #22): the note and the highlight with the one line its quad
+    /// covers, the reply pointing at the highlight, the link and the widget left out; then the marks as <c>read_pdf</c> lists them.
+    /// </summary>
+    [Fact]
+    public async Task TheMachinesBrowser_ReadsTheAnnotations_TheHighlightsText_AndTheReply()
+    {
+        var browser = LiveBrowser(out string? executable);
+        if (executable is null)
+        {
+            return;   // no browser installed: nothing to prove here
+        }
+
+        var read = await browser.ReadPdfAsync(executable, TestPdfs.Annotated(), new PdfReadOptions(Pages: [], Annotations: true), CancellationToken.None);
+
+        Assert.True(read.Ok, read.Detail);
+        Assert.Equal(1, read.AnnotationsThrough);
+        Assert.Equal(["Text", "Highlight", "Text"], read.Annotations!.Select(a => a.Kind));
+        Assert.Equal("net 30 days", read.Annotations![1].Covered);
+        Assert.Equal(read.Annotations![1].Id, read.Annotations![2].ReplyTo);
+        Assert.Equal(
+            "- p. 1 · note · Ana Ruiz: Check the date.\n- p. 1 · highlight · Ana Ruiz: \"net 30 days\" — Should this be 45?\n  - reply · Bo Chen: Agreed, 45.",
+            NeonSidekick.Files.ReviewMarks.Format(NeonSidekick.Pdf.PdfAnnotations.ToMarks(read.Annotations!).Select(m => m.Mark)));
+    }
+
+    /// <summary>The text items' places on the machine's own browser (2026-12-05, Item #24): the statement's table found and written as Markdown.</summary>
+    [Fact]
+    public async Task TheMachinesBrowser_GivesTheItemsPlaces_AndTheTableIsFound()
+    {
+        var browser = LiveBrowser(out string? executable);
+        if (executable is null)
+        {
+            return;   // no browser installed: nothing to prove here
+        }
+
+        var read = await browser.ReadPdfAsync(executable, TestPdfs.Table(), new PdfReadOptions(Pages: [1], Pictures: false, ItemPages: [1]), CancellationToken.None);
+
+        Assert.True(read.Ok, read.Detail);
+        var rebuilt = NeonSidekick.Pdf.PdfTables.Rebuild(read.Items![1]);
+        Assert.Equal(
+            "Statement for November\n| Date | Description | Amount |\n| --- | --- | --- |\n| 2026-11-02 | Coffee | 4.50 |\n| 2026-11-03 | Train | 12.00 |\n| 2026-11-04 | Lunch | 9.25 |\nThank you.",
+            rebuilt.Text);
+    }
+
     [Fact]
     public async Task TheMachinesBrowser_ReadsTheAskedPages_TheOutline_AndTheLabels()
     {

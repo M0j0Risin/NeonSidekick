@@ -45,7 +45,7 @@ internal sealed class QueueMenu
     /// <summary>The one button on the title row (2026-09-21), drawn as a dim tab: every queued message dropped.</summary>
     public const string ClearAllButton = "⊠ clear all";
 
-    /// <summary>The key that is the button, in the other panes that share it (<c>/prompts</c>, <c>/browser list</c>, <c>/youtube list</c>, a skill's revert page).</summary>
+    /// <summary>The key that is the button, in the other panes that share it (<c>/prompts</c>, <c>/browser links</c>, <c>/youtube list</c>, a skill's revert page).</summary>
     public const char ClearAllKey = 'c';
 
     /// <summary>

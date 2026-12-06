@@ -30,14 +30,14 @@ public static class ProcessWindow
     /// <summary>
     /// The window on <paramref name="session"/>: the open one brought forward when it shows that session already, else the open
     /// one switched to it in place (<see cref="LogWindowThread.Swap"/>), at the bottom and following; a new one only when none is
-    /// open. <paramref name="stop"/>
-    /// is Ctrl+K's second press, on the window's thread. Throws <see cref="InvalidOperationException"/> with the reason when no
-    /// window could be made.
+    /// open. <paramref name="acts"/>' stop
+    /// is Ctrl+K's second press, its background B's (2026-12-05), on the window's thread. Throws <see cref="InvalidOperationException"/> with the
+    /// reason when no window could be made.
     /// </summary>
-    public static void Show(ProcessSession session, Action<ProcessSession> stop)
+    public static void Show(ProcessSession session, ProcessWindowActs acts)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(stop);
+        ArgumentNullException.ThrowIfNull(acts);
         if (!IsAvailable)
         {
             throw new PlatformNotSupportedException(ProcessWindowText.UnavailableHere);
@@ -45,7 +45,7 @@ public static class ProcessWindow
 
         if (OperatingSystem.IsMacOS())
         {
-            MacLineWindows.ShowProcess(session, stop);
+            MacLineWindows.ShowProcess(session, acts);
             return;
         }
 
@@ -60,14 +60,14 @@ public static class ProcessWindow
 
                 // Another process: the open window swapped onto it (2026-10-05, the code review: a close and a reopen held the
                 // caller for up to twelve seconds, a slash command under a reply among them). Only a window gone meanwhile opens anew.
-                if (open.Swap(new ProcessFeed(session, stop, TimeProvider.System)))
+                if (open.Swap(new ProcessFeed(session, acts.Stop, TimeProvider.System, acts.Background)))
                 {
                     s_session = session;
                     return;
                 }
             }
 
-            var window = new LogWindowThread(new ProcessFeed(session, stop, TimeProvider.System), "Process window", Position, Placed);
+            var window = new LogWindowThread(new ProcessFeed(session, acts.Stop, TimeProvider.System, acts.Background), "Process window", Position, Placed);
             s_open = window;
             s_session = session;
             window.Start();
@@ -95,3 +95,9 @@ public static class ProcessWindow
         return alive;
     }
 }
+
+/// <summary>
+/// What the process window does on the screen's behalf (2026-12-05): <paramref name="Stop"/> is Ctrl+K's second press, <paramref name="Background"/>
+/// B's (a foreground run moved to the background); both on the window's thread, writing nothing to the screen.
+/// </summary>
+public sealed record ProcessWindowActs(Action<ProcessSession> Stop, Action<ProcessSession> Background);

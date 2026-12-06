@@ -106,6 +106,12 @@ public sealed class ReadOfficeTests : IDisposable
         Assert.Equal(OfficeText.WrongArgument("from_char", OfficeKind.Excel), await Call(("path", "b.xlsx"), ("from_char", 10)));
         Assert.Equal(OfficeText.WrongArgument("slides", OfficeKind.Excel), await Call(("path", "b.xlsx"), ("slides", "1")));
         Assert.Equal(OfficeText.WrongArgument("range", OfficeKind.Slides), await Call(("path", "c.pptx"), ("range", "A1")));
+        Assert.Equal(OfficeText.WrongArgument("changes", OfficeKind.Excel), await Call(("path", "b.xlsx"), ("changes", true)));   // Word's alone (2026-12-05, Item #23)
+        Assert.Equal(OfficeText.WrongArgument("changes", OfficeKind.Slides), await Call(("path", "c.pptx"), ("changes", true)));
+        Assert.Equal(FileText.BadBoolean("extras", "maybe"), await Call(("path", "a.docx"), ("extras", "maybe")));
+        Assert.StartsWith("a.docx", await Call(("path", "a.docx"), ("extras", true), ("changes", true)), StringComparison.Ordinal);
+        Assert.StartsWith("b.xlsx", await Call(("path", "b.xlsx"), ("extras", true)), StringComparison.Ordinal);
+        Assert.StartsWith("c.pptx", await Call(("path", "c.pptx"), ("extras", true)), StringComparison.Ordinal);
         Assert.Equal(OfficeText.FromCharNeedsOneSlide, await Call(("path", "c.pptx"), ("slides", "1-2"), ("from_char", 5)));
         Assert.Equal(OfficeText.FromCharNeedsOneSlide, await Call(("path", "c.pptx"), ("from_char", 5)));
         Assert.StartsWith("c.pptx (slide 2 of 2)", await Call(("path", "c.pptx"), ("slides", "2"), ("from_char", 3)), StringComparison.Ordinal);

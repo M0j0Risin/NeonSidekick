@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Claude;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
 
@@ -8,12 +9,59 @@ namespace NeonSidekick.Tests;
 public partial class SettingsMenuTests
 {
     [Fact]
+    public void ClaudeExecutable_TheBand_NamesTheClaudeFound_LookingOncePerValue()
+    {
+        // 2026-12-05, the user's ask: the row reads (auto), and its band says which claude /claude would run.
+        const string found = @"C:\Users\me\.local\bin\claude.exe";
+        string? answer = found;
+        var asked = new List<string?>();
+        string Band() => _menu.FieldFooter(SettingsField.ClaudeCodeExecutable, _settings.Current).Text;
+        string Brief() => SettingsMenu.FieldFooter(SettingsField.ClaudeCodeExecutable).Text;
+
+        Assert.Equal(Brief(), Band());   // no lookup seam (a test screen): today's band, nothing looked at
+        _menu.LocateClaude = c => { asked.Add(c); return answer; };
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableFound(found), Band());
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableFound(found), Band());
+        Assert.Single(asked);   // kept for the visit, keyed by the value
+
+        answer = null;
+        _settings.Update(d => d.ClaudeCodeExecutable = @"C:\gone\claude.exe");   // a saved path whose file went away
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableNotFound(set: true), Band());
+        Assert.Equal(2, asked.Count);
+        Assert.Equal(@"C:\gone\claude.exe", asked[1]);
+
+        _settings.Update(d => d.ClaudeCodeExecutable = "");   // emptied: looked up again, none found
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableNotFound(set: false), Band());
+        Assert.Equal(3, asked.Count);
+
+        // An override is the value that runs: the band locates it, and names it when it is no file.
+        _overrides[SettingsField.ClaudeCodeExecutable] = "NEONSIDEKICK_CLAUDE_CODE_EXE";
+        _menu.Effective = () => new AppSettingsData { ClaudeCodeExecutable = @"D:\tools\claude.exe" };
+        answer = @"D:\tools\claude.exe";
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableFound(@"D:\tools\claude.exe"), Band());
+        Assert.Equal(@"D:\tools\claude.exe", asked[^1]);
+        _menu.Effective = () => new AppSettingsData { ClaudeCodeExecutable = @"D:\nope.exe" };
+        answer = null;
+        Assert.Equal(Brief() + " " + ClaudeText.ExecutableNotFoundOverride, Band());
+    }
+
+    [Fact]
+    public void ClaudeExecutable_TheBandsTexts_ArePinned()
+    {
+        Assert.Equal("(auto)", SettingsMenu.ClaudeAutoLabel);   // (looked up) until 2026-12-05
+        Assert.Equal(@"Found: C:\x\claude.exe", ClaudeText.ExecutableFound(@"C:\x\claude.exe"));
+        Assert.Equal("Not found: install Claude Code, or set its path here.", ClaudeText.ExecutableNotFound(set: false));
+        Assert.Equal("Not found: no file at that path.", ClaudeText.ExecutableNotFound(set: true));
+        Assert.Equal("Not found: no file at the path NEONSIDEKICK_CLAUDE_CODE_EXE gives.", ClaudeText.ExecutableNotFoundOverride);
+    }
+
+    [Fact]
     public void TheClaudeAndOpenAITabs_AreAfterDocker_BeforeAdvisors()
     {
         // Advisors before TTS and STT (the Voice group) later still on 2026-10-10 (the user's order).
         // Chat (General until then), Sessions and Botchat first, the Client group, since later on 2026-10-10 (the user's call); Common and Http in its place since 2026-10-10
         // (the user's call: the LLM tab split); LLM second since 2026-10-04 (the user's order); after OpenAI from 2026-10-03 until then.
-        Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "Common", "Self-hosted", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Plans", "TTS", "STT", "Layout"], SettingsMenu.TabTitles);   // Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
+        Assert.Equal(["Chat", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout", "LLM", "Self-hosted", "Embedded", "Docker", "Anthropic", "OpenAI", "Advisors", "Plans"], SettingsMenu.TabTitles);   // Embedded before Http, renamed Self-hosted, since 2026-12-04 (the user's asks); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Automation between Advisors and Voice since 2026-10-21 (the user's ask); Toolbars after Web UI since 2026-11-21
         Assert.Equal(SettingsMenu.AnthropicTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Anthropic]);
         Assert.Equal(SettingsMenu.OpenAITabTitle, SettingsMenu.TabTitles[(int)SettingsTab.OpenAI]);
         Assert.Equal(33, SettingsMenu.LabelWidthOf(SettingsMenu.TabFields[(int)SettingsTab.Anthropic]));   // "Claude Code command permissions" since later on 2026-10-10 ("slash command", 39, from 2026-10-10, /claude's rows here); "Anthropic API prompt caching" (30) from 2026-10-04, "Claude API prompt caching" (27) before
@@ -22,8 +70,11 @@ public partial class SettingsMenuTests
         // The OpenAI tab keeps its rows' whole names (2026-10-10, the user's call: "API key" said nothing of whose); the others shorten.
         Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.OpenAITabTitle));
         Assert.False(SettingsMenu.KeepsWholeNames("Botchat") || SettingsMenu.KeepsWholeNames(SettingsMenu.AnthropicTabTitle));
-        // Common's and Http's rows all start "LLM ", never their tab's title, so they show whole (2026-10-10).
-        Assert.Equal("LLM URL", SettingsMenu.RowName(SettingsField.LlmUrl, SettingsMenu.CommonTabTitle));
+        // The LLM tab's rows all start "LLM ", its title since 2026-12-05 (Common until then), so it keeps whole names as OpenAI does: they
+        // still match /settings search, neon_help and the docs word for word (the user's call, "keep the LLM prefix for now").
+        Assert.Equal("LLM", SettingsMenu.LlmTabTitle);
+        Assert.True(SettingsMenu.KeepsWholeNames(SettingsMenu.LlmTabTitle));
+        Assert.Equal("URL", SettingsMenu.RowName(SettingsField.LlmUrl, SettingsMenu.LlmTabTitle));   // the short form KeepsWholeNames spares: the pane draws "LLM URL" (the Groups test)
         Assert.Equal("LLM server scan mode", SettingsMenu.RowName(SettingsField.LlmScanMode, SettingsMenu.SelfHostedTabTitle));
     }
 

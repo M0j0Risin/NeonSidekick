@@ -81,8 +81,8 @@ public sealed class ToolbarItemsTests
     }
 
     /// <summary>
-    /// ⭐ Saved links (later on 2026-10-13, the user's ask and pick): after 📺 in the default order, beside 📺 wherever a saved order moved
-    /// it, unchecked in a saved checklist and not among the defaults, double-clicked to <c>/browser list</c>.
+    /// ⭐ Links ("Saved links" until 2026-12-05; later on 2026-10-13, the user's ask and pick): after 📺 in the default order, beside 📺 wherever a saved order moved
+    /// it, unchecked in a saved checklist and not among the defaults, double-clicked to <c>/browser links</c>.
     /// </summary>
     [Fact]
     public void TheSavedLinksItem_FollowsYouTube_OffByDefault()
@@ -91,9 +91,10 @@ public sealed class ToolbarItemsTests
         Assert.Equal([ToolbarItems.YouTube, ToolbarItems.BrowserLinks], ToolbarItems.Order(saved).Take(2));
         Assert.DoesNotContain(ToolbarItems.BrowserLinks, ToolbarItems.Defaults);
         Assert.Equal("⭐", ToolbarItems.Glyph(ToolbarItems.BrowserLinks));
-        Assert.Equal("Saved links", ToolbarItems.Title(ToolbarItems.BrowserLinks));
-        Assert.Equal("/browser list", ToolbarItems.Describe(ToolbarItems.BrowserLinks));
-        Assert.Equal("/browser list", ChatScreen.ToolbarWord(ChatScreen.BrowserLinksToolGlyph));
+        Assert.Equal("Links", ToolbarItems.Title(ToolbarItems.BrowserLinks));
+        Assert.Equal("browserlinks", ToolbarItems.BrowserLinks);   // the saved id stays, so a profile with ⭐ on keeps it
+        Assert.Equal("/browser links", ToolbarItems.Describe(ToolbarItems.BrowserLinks));
+        Assert.Equal("/browser links", ChatScreen.ToolbarWord(ChatScreen.BrowserLinksToolGlyph));
     }
 
     /// <summary>

@@ -1536,6 +1536,12 @@ public static class FileText
             return Error(result.Outcome, Shown(result.Relative), "delete", result.Detail);
         }
 
+        // A link (2026-12-05, /delete's question says only the link goes): never "everything in it", what it points to untouched.
+        if (result.IsLink)
+        {
+            return "deleted the link " + Shown(result.Relative) + " (what it points to stays)";
+        }
+
         string what = result.IsDirectory ? "the folder " + Shown(result.Relative) + " and everything in it" : Shown(result.Relative);
         return result.Way switch
         {

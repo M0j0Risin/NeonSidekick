@@ -5194,7 +5194,7 @@ public sealed class WorkingDirectory
     /// Hands a file or folder (blank = the root) to <paramref name="opener"/>, the shell's "open with" call.
     /// <paramref name="foldersOnly"/> refuses a file with <see cref="FileOutcome.IsAFile"/> before the opener is
     /// called (the <c>/explore</c> command browses; the <c>open</c> tool takes either). <paramref name="filesOnly"/> is the
-    /// mirror (2026-10-09, <c>/open</c> and <c>/browse</c>): a folder is <see cref="FileOutcome.IsDirectory"/>, the opener never called.
+    /// mirror (2026-10-09, <c>/open</c> and <c>/tree</c>'s pane): a folder is <see cref="FileOutcome.IsDirectory"/>, the opener never called.
     /// </summary>
     public OpenResult Open(string relative, Action<string> opener, bool foldersOnly = false, bool filesOnly = false)
     {

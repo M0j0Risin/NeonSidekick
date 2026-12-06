@@ -228,7 +228,7 @@ public class ItemOrderTests
     public void ThePerformanceBar_DrawsItsMeters_AndItsRowValue_InTheSavedOrder()
     {
         // A saved order is a full one (the checklist saves every meter); RAM first.
-        List<string> saved = ["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "ctx", "proc"];
+        List<string> saved = ["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "proc"];
         var items = new HashSet<string>(["cpu", "ram"], StringComparer.Ordinal);
         var reading = new PerfSnapshot(34, 50, null, null);
         string usual = PerfBar.Render(PerfBarStyle.Text, items, reading, 120)!.Text;
@@ -239,6 +239,8 @@ public class ItemOrderTests
         Assert.Equal(saved, PerfBarItems.Order(saved));
         // A profile saved before CTX (2026-11-21): it lands after NET↑, its neighbour, the rest kept.
         Assert.Equal(saved, PerfBarItems.Order(["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "proc"]));
+        // A profile saved with CTX but before TOKS (2026-12-05): it lands after CTX.
+        Assert.Equal(saved, PerfBarItems.Order(["ram", "cpu", "gpu", "vram", "net", "netdown", "netup", "ctx", "proc"]));
         Assert.Equal("RAM, CPU · text", PerfBarItems.Value(["cpu", "ram"], "text", saved));
         Assert.Equal("CPU, RAM · text", PerfBarItems.Value(["cpu", "ram"], "text"));
     }

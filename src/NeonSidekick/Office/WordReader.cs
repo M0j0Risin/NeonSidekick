@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Office;
 
@@ -15,7 +16,9 @@ public sealed record WordText(string Text, bool More, string? Note);
 /// markers for what isn't text (<see cref="OfficeText.Picture"/>, chart, diagram, equation, embedded object or document). Tracked
 /// insertions kept and deletions dropped, a move read at its new place only; a field shows its result, never its code; hidden text marked
 /// (<see cref="OfficeText.HiddenOpen"/>). Footnotes, endnotes and comments (with author) follow the body; headers and footers are page
-/// furniture and left out. <c>aloud</c> gives plain paragraphs for <c>/read</c>: no marks, markers, hidden text or notes.
+/// furniture and left out unless <see cref="Extras"/> (2026-12-05, Item #23), which also places each comment under its heading with the text
+/// it covers and nests its replies; <see cref="Changes"/> reads tracked changes as changes (<c>{++…++}</c>, <c>{--…--}</c>) and lists them by
+/// author after the body. <c>aloud</c> gives plain paragraphs for <c>/read</c>: no marks, markers, hidden text or notes.
 /// Stops once the asked length is passed. Nothing outside the package is opened: a link is its URL as text.
 /// </summary>
 public sealed partial class WordReader
@@ -52,6 +55,44 @@ public sealed partial class WordReader
 
     private bool InFieldCode => _fields.Contains(true);
 
+    /// <summary>
+    /// The body alone, for <c>compare_documents</c> (2026-12-05, Item #21): no after-body notes or comments, no markers for what isn't text,
+    /// no footnote marks, no hidden text, as <c>aloud</c> leaves them out; but the Markdown headings, links and tables kept for its normalizer.
+    /// </summary>
+    public bool BodyOnly { get; init; }
+
+    /// <summary>What leaves things out: read aloud, or the body alone (<see cref="BodyOnly"/>).</summary>
+    private bool Bare => _aloud || BodyOnly;
+
+    /// <summary>
+    /// What <c>read_office</c> otherwise leaves out (2026-12-05, Item #23, <c>extras: true</c>): the headers and footers the sections name, each
+    /// distinct text once, and the comments placed under their heading with the text they cover, replies nested.
+    /// </summary>
+    public bool Extras { get; init; }
+
+    /// <summary>Tracked changes read as changes (2026-12-05, Item #23, <c>changes: true</c>): marked inline and listed by author after the body.</summary>
+    public bool Changes { get; init; }
+
+    /// <summary>The most characters a comment's covered text keeps.</summary>
+    public const int MaxCoveredChars = 1_000;
+
+    /// <summary>The most tracked changes listed one by one; the rest are counted.</summary>
+    public const int MaxChangesListed = 200;
+
+    private const string W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+    private const string W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
+
+    /// <summary>One tracked change met in the body: who, which way, its text, the heading above it.</summary>
+    private sealed record TrackedChange(string Author, bool Inserted, string Text, string? Heading);
+
+    private readonly List<TrackedChange> _changes = [];
+    private readonly Dictionary<string, (StringBuilder Text, string? Heading)> _openRanges = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Covered, string? Heading)> _ranges = new(StringComparer.Ordinal);
+    private readonly List<(string Id, string Label)> _sectionRefs = [];
+    private string? _heading;
+    private string? _lastParaId;
+    private bool _inDeletion;
+
     /// <summary>The document's text up to the limit. Damage before any text throws <see cref="OfficeDamagedException"/>; after some, the text stands with a note.</summary>
     public WordText Read()
     {
@@ -79,11 +120,20 @@ public sealed partial class WordReader
                 return 0;
             });
 
-            if (!_aloud)
+            if (!Bare)
             {
                 Notes("footnotes", "footnote", OfficeText.FootnotesHeading, "^");
                 Notes("endnotes", "endnote", OfficeText.EndnotesHeading, "^e");
                 Comments();
+                if (Extras)
+                {
+                    HeadersFooters();
+                }
+
+                if (Changes)
+                {
+                    TrackedChanges();
+                }
             }
         }
         catch (StopReading)
@@ -149,6 +199,7 @@ public sealed partial class WordReader
             switch (reader.LocalName)
             {
                 case "p":
+                    _lastParaId = reader.GetAttribute("paraId", W14);
                     var (text, list) = Paragraph(reader);
                     if (text.Length > 0)
                     {
@@ -159,11 +210,23 @@ public sealed partial class WordReader
                 case "tbl":
                     Table(reader, emit, nested);
                     return;
+                case "ins" or "moveTo" when Changes && !Bare:
+                    BlockChange(reader, emit, nested, inserted: true);
+                    return;
+                case "del" or "moveFrom" when Changes && !Bare:
+                    BlockChange(reader, emit, nested, inserted: false);
+                    return;
+                case "sectPr" when Extras && !Bare:
+                    SectionRefs(reader);
+                    return;
+                case "commentRangeStart" or "commentRangeEnd" when Extras && !Bare:
+                    CommentRange(reader);
+                    break;
                 case "sdt" or "sdtContent" or "customXml" or "ins" or "moveTo" or "smartTag" or "txbxContent":
                     Blocks(reader, emit, nested);
                     return;
                 case "altChunk":
-                    if (!_aloud)
+                    if (!Bare)
                     {
                         emit(OfficeText.EmbeddedDocument, false);
                     }
@@ -215,6 +278,11 @@ public sealed partial class WordReader
                         });
                         return;
                     }
+                    else if (Extras && !Bare && _x.Is(reader, OfficeXml.W, "sectPr"))
+                    {
+                        SectionRefs(reader);
+                        return;
+                    }
 
                     OfficeXml.Skip(reader);
                 });
@@ -225,6 +293,7 @@ public sealed partial class WordReader
         });
 
         string text = line.Finish();
+        CaptureBreak();
         if (text.Length == 0 || _aloud)
         {
             return (text, false);
@@ -232,6 +301,11 @@ public sealed partial class WordReader
 
         if (style is not null && _headings.TryGetValue(style, out int heading))
         {
+            if (_part == _main)
+            {
+                _heading = text;
+            }
+
             return (new string('#', Math.Min(heading, 6)) + " " + text, false);
         }
 
@@ -265,6 +339,15 @@ public sealed partial class WordReader
                 case "hyperlink":
                     Hyperlink(reader, line);
                     return;
+                case "ins" or "moveTo" when Changes && !Bare:
+                    Change(reader, line, inserted: true);
+                    return;
+                case "del" or "moveFrom" when Changes && !Bare:
+                    Change(reader, line, inserted: false);
+                    return;
+                case "commentRangeStart" or "commentRangeEnd" when Extras && !Bare:
+                    CommentRange(reader);
+                    break;
                 case "ins" or "moveTo" or "smartTag" or "sdt" or "sdtContent" or "customXml" or "fldSimple" or "dir" or "bdo":
                     OfficeXml.Children(reader, () => Inline(reader, line));
                     return;
@@ -303,6 +386,9 @@ public sealed partial class WordReader
                 case "t":
                     line.Add(OfficeXml.Text(reader, line.Left), hidden);
                     return;
+                case "delText" when _inDeletion:
+                    line.Add(OfficeXml.Text(reader, line.Left), hidden);
+                    return;
                 case "fldChar":
                     Field(_x.Attr(reader, "fldCharType", OfficeXml.W));
                     OfficeXml.Skip(reader);
@@ -326,7 +412,7 @@ public sealed partial class WordReader
                     OleObject(reader, line, hidden);
                     return;
                 case "footnoteReference" or "endnoteReference":
-                    if (!_aloud)
+                    if (!Bare)
                     {
                         line.Add("[" + (reader.LocalName == "footnoteReference" ? "^" : "^e") + _x.Attr(reader, "id", OfficeXml.W) + "]", hidden);
                     }
@@ -783,11 +869,17 @@ public sealed partial class WordReader
         Section(heading, lines);
     }
 
-    /// <summary>Comments after the body, each with its author.</summary>
+    /// <summary>Comments after the body, each with its author; under <see cref="Extras"/> placed, with what they cover and their replies.</summary>
     private void Comments()
     {
         if (_package.Related(_main, "comments") is not { } part)
         {
+            return;
+        }
+
+        if (Extras)
+        {
+            PlacedComments(part);
             return;
         }
 
@@ -808,6 +900,275 @@ public sealed partial class WordReader
         }));
 
         Section(heading: OfficeText.CommentsHeading, lines);
+    }
+
+    /// <summary>
+    /// The comments as review marks (2026-12-05, Item #23): each under the heading above its range, with the text the range covers, and its
+    /// replies nested by <c>commentsExtended.xml</c>'s <c>paraIdParent</c> when the part is there (a reply's parent named by its last paragraph's
+    /// <c>w14:paraId</c>). A part that won't read leaves the comments unthreaded.
+    /// </summary>
+    private void PlacedComments(string part)
+    {
+        var comments = new List<(string Id, string Author, string Text, string? ParaId)>();
+        Whole(part, reader => OfficeXml.Children(reader, () =>
+        {
+            if (_x.Is(reader, OfficeXml.W, "comment"))
+            {
+                string id = _x.Attr(reader, "id", OfficeXml.W) ?? "";
+                string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
+                var texts = new List<string>();
+                _lastParaId = null;
+                Blocks(reader, (t, _) => texts.Add(t), nested: true);
+                comments.Add((id, author, string.Join(" ", texts), _lastParaId));
+            }
+            else
+            {
+                OfficeXml.Skip(reader);
+            }
+        }));
+
+        var parents = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (_package.Related(_main, "commentsExtended") is { } extended)
+        {
+            try
+            {
+                Whole(extended, reader => OfficeXml.Children(reader, () =>
+                {
+                    if (reader.LocalName == "commentEx" && reader.GetAttribute("paraId", W15) is { Length: > 0 } paraId && reader.GetAttribute("paraIdParent", W15) is { Length: > 0 } parent)
+                    {
+                        parents[paraId] = parent;
+                    }
+
+                    OfficeXml.Skip(reader);
+                }));
+            }
+            catch (OfficeReadException)
+            {
+                parents.Clear();
+            }
+        }
+
+        var byPara = comments.Where(c => c.ParaId is not null).GroupBy(c => c.ParaId!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
+        var replies = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var tops = new List<string>();
+        foreach (var c in comments)
+        {
+            if (c.ParaId is { } paraId && parents.TryGetValue(paraId, out string? parentPara) && byPara.TryGetValue(parentPara, out string? parentId) && parentId != c.Id)
+            {
+                (replies.TryGetValue(parentId, out var list) ? list : replies[parentId] = []).Add(c.Id);
+            }
+            else
+            {
+                tops.Add(c.Id);
+            }
+        }
+
+        var byId = comments.GroupBy(c => c.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        ReviewMark Mark(string id, bool reply)
+        {
+            shown.Add(id);
+            var c = byId[id];
+            var kids = replies.TryGetValue(id, out var list) ? list.Where(k => !shown.Contains(k)).ToList() : [];
+            if (reply)
+            {
+                return new ReviewMark("", Files.ReviewMarks.Reply, c.Author, c.Text, Replies: [.. kids.Select(k => Mark(k, true))]);
+            }
+
+            _ranges.TryGetValue(id, out var range);
+            string where = range.Heading is { } heading ? OfficeText.Under(heading) : OfficeText.AtStart;
+            return new ReviewMark(where, OfficeText.CommentKind, c.Author, c.Text, range.Covered is { Length: > 0 } covered ? covered : null, [.. kids.Select(k => Mark(k, true))]);
+        }
+
+        var marks = tops.Where(id => !shown.Contains(id)).Select(id => Mark(id, false)).ToList();
+        if (marks.Count > 0)
+        {
+            Section(OfficeText.CommentsHeading, [Files.ReviewMarks.Format(marks)]);
+        }
+    }
+
+    /// <summary>The headers and footers the sections name (2026-12-05, Item #23): each part read once, a text met under two labels listed once.</summary>
+    private void HeadersFooters()
+    {
+        var found = new List<(string Text, List<string> Labels)>();
+        foreach (var (id, label) in _sectionRefs)
+        {
+            if (_package.Rel(_main, id) is not { External: false } rel || !_package.Has(rel.Target))
+            {
+                continue;
+            }
+
+            var texts = new List<string>();
+            try
+            {
+                Whole(rel.Target, reader => Blocks(reader, (t, _) => texts.Add(t), nested: true));
+            }
+            catch (OfficeReadException)
+            {
+                continue;
+            }
+
+            string text = string.Join(" ", texts).Trim();
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            int same = found.FindIndex(f => f.Text == text);
+            if (same < 0)
+            {
+                found.Add((text, [label]));
+            }
+            else if (!found[same].Labels.Contains(label))
+            {
+                found[same].Labels.Add(label);
+            }
+        }
+
+        Section(OfficeText.HeadersFootersHeading, [.. found.Select(f => "- " + string.Join(", ", f.Labels) + ": " + f.Text)]);
+    }
+
+    /// <summary>The tracked changes after the body (2026-12-05, Item #23): each author's counts, then the changes in order up to <see cref="MaxChangesListed"/>.</summary>
+    private void TrackedChanges()
+    {
+        if (_changes.Count == 0)
+        {
+            _lastWasList = false;
+            Body(OfficeText.NoTrackedChanges, false);
+            return;
+        }
+
+        var lines = new List<string>();
+        foreach (var group in _changes.GroupBy(c => c.Author, StringComparer.Ordinal))
+        {
+            lines.Add(OfficeText.ChangeCounts(group.Key, group.Count(c => c.Inserted), group.Count(c => !c.Inserted)));
+        }
+
+        foreach (var change in _changes.Take(MaxChangesListed))
+        {
+            string where = change.Heading is { } heading ? OfficeText.Under(heading) : OfficeText.AtStart;
+            string text = change.Text.Length <= 200 ? change.Text : Files.TextCut.Safe(change.Text, 200) + "…";
+            lines.Add(OfficeText.ChangeLine(where, change.Author, change.Inserted, text));
+        }
+
+        if (_changes.Count > MaxChangesListed)
+        {
+            lines.Add(OfficeText.MoreChanges(_changes.Count - MaxChangesListed));
+        }
+
+        Section(OfficeText.TrackedChangesHeading, lines);
+    }
+
+    /// <summary>A section's header and footer references (2026-12-05, Item #23), recorded in order, each part once.</summary>
+    private void SectionRefs(XmlReader reader) => OfficeXml.Children(reader, () =>
+    {
+        bool header = _x.Is(reader, OfficeXml.W, "headerReference");
+        if ((header || _x.Is(reader, OfficeXml.W, "footerReference")) && _x.Attr(reader, "id", OfficeXml.R) is { } id && !_sectionRefs.Exists(s => s.Id == id))
+        {
+            _sectionRefs.Add((id, OfficeText.HeaderFooterLabel(header, _x.Attr(reader, "type", OfficeXml.W))));
+        }
+
+        OfficeXml.Skip(reader);
+    });
+
+    /// <summary>A comment's range opening or closing in the body (2026-12-05, Item #23): the text between is kept as what it covers.</summary>
+    private void CommentRange(XmlReader reader)
+    {
+        if (_part != _main || _x.Attr(reader, "id", OfficeXml.W) is not { } id)
+        {
+            return;
+        }
+
+        if (reader.LocalName == "commentRangeStart")
+        {
+            _openRanges[id] = (new StringBuilder(), _heading);
+        }
+        else if (_openRanges.Remove(id, out var open))
+        {
+            _ranges[id] = (open.Text.ToString().Trim(), open.Heading);
+        }
+    }
+
+    /// <summary>Text written into the paragraph, kept for every comment range open around it.</summary>
+    private void Capture(ReadOnlySpan<char> text)
+    {
+        foreach (var (_, open) in _openRanges)
+        {
+            int room = MaxCoveredChars - open.Text.Length;
+            if (room > 0)
+            {
+                open.Text.Append(text[..Math.Min(text.Length, room)]);
+            }
+        }
+    }
+
+    /// <summary>A paragraph's end inside an open range: one space.</summary>
+    private void CaptureBreak()
+    {
+        foreach (var (_, open) in _openRanges)
+        {
+            if (open.Text.Length > 0 && open.Text[^1] != ' ' && open.Text.Length < MaxCoveredChars)
+            {
+                open.Text.Append(' ');
+            }
+        }
+    }
+
+    /// <summary>
+    /// A tracked insertion or deletion inside a paragraph (2026-12-05, Item #23): its text between CriticMarkup's marks, written as plain
+    /// characters, and kept for the list after the body with its author and the heading above it. One that holds no text leaves no marks.
+    /// </summary>
+    private void Change(XmlReader reader, Line line, bool inserted)
+    {
+        string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
+        int open = line.Mark(inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen);
+        int at = line.Length;
+        bool before = _inDeletion;
+        _inDeletion = before || !inserted;
+        try
+        {
+            OfficeXml.Children(reader, () => Inline(reader, line));
+        }
+        finally
+        {
+            _inDeletion = before;
+        }
+
+        string text = line.Since(at).Trim();
+        if (text.Length == 0)
+        {
+            line.CutTo(open);
+            return;
+        }
+
+        line.Mark(inserted ? OfficeText.InsertClose : OfficeText.DeleteClose);
+        if (_part == _main)
+        {
+            _changes.Add(new TrackedChange(author, inserted, text, _heading));
+        }
+    }
+
+    /// <summary>A whole block inserted or deleted (2026-12-05, Item #23): each of its paragraphs marked and kept as a change.</summary>
+    private void BlockChange(XmlReader reader, Action<string, bool> emit, bool nested, bool inserted)
+    {
+        string author = OfficeXml.Plain(_x.Attr(reader, "author", OfficeXml.W) ?? "");
+        bool before = _inDeletion;
+        _inDeletion = before || !inserted;
+        try
+        {
+            Blocks(reader, (t, list) =>
+            {
+                emit((inserted ? OfficeText.InsertOpen : OfficeText.DeleteOpen) + t + (inserted ? OfficeText.InsertClose : OfficeText.DeleteClose), list);
+                if (_part == _main)
+                {
+                    _changes.Add(new TrackedChange(author, inserted, t, _heading));
+                }
+            }, nested);
+        }
+        finally
+        {
+            _inDeletion = before;
+        }
     }
 
     private void Section(string heading, List<string> lines)
@@ -1134,12 +1495,12 @@ public sealed partial class WordReader
 
         public void Add(string text, bool hidden)
         {
-            if (text.Length == 0 || owner.InFieldCode || (hidden && owner._aloud) || Left == 0)
+            if (text.Length == 0 || owner.InFieldCode || (hidden && owner.Bare) || Left == 0)
             {
                 return;
             }
 
-            if (hidden != _hidden && !owner._aloud)
+            if (hidden != _hidden && !owner.Bare)
             {
                 _text.Append(hidden ? OfficeText.HiddenOpen : OfficeText.HiddenClose);
                 _hidden = hidden;
@@ -1151,7 +1512,50 @@ public sealed partial class WordReader
             }
 
             _spaceNext = false;
-            _text.Append(text.AsSpan(0, Math.Min(text.Length, Math.Max(Left, 0))));
+            var added = text.AsSpan(0, Math.Min(text.Length, Math.Max(Left, 0)));
+            if (owner._openRanges.Count > 0)
+            {
+                owner.Capture(added);
+            }
+
+            _text.Append(added);
+        }
+
+        /// <summary>How long the paragraph's text is so far.</summary>
+        public int Length => _text.Length;
+
+        /// <summary>The paragraph's text from <paramref name="at"/> on.</summary>
+        public string Since(int at) => at >= _text.Length ? "" : _text.ToString(at, _text.Length - at);
+
+        /// <summary>The paragraph cut back to <paramref name="at"/> characters.</summary>
+        public void CutTo(int at)
+        {
+            if (at < _text.Length)
+            {
+                _text.Length = at;
+            }
+        }
+
+        /// <summary>
+        /// A tracked change's mark (2026-12-05, Item #23), written as it is: never escaped, never kept as covered text. Where it was written
+        /// from, so an empty change can be taken back.
+        /// </summary>
+        public int Mark(string mark)
+        {
+            int at = _text.Length;
+            if (owner.InFieldCode || Left == 0)
+            {
+                return at;
+            }
+
+            if (_spaceNext && _text.Length > 0 && !char.IsWhiteSpace(_text[^1]))
+            {
+                _text.Append(' ');
+                _spaceNext = false;
+            }
+
+            _text.Append(mark);
+            return at;
         }
 
         /// <summary>Text already built (a link's), placed outside any hidden mark.</summary>
@@ -1160,7 +1564,7 @@ public sealed partial class WordReader
         /// <summary>A marker for what isn't text; none read aloud.</summary>
         public void Marker(string marker, bool hidden)
         {
-            if (!owner._aloud)
+            if (!owner.Bare)
             {
                 Piece(marker, hidden);
             }
@@ -1169,7 +1573,7 @@ public sealed partial class WordReader
         /// <summary>A piece that stands apart from the words around it: a space before and after.</summary>
         public void Piece(string text, bool hidden)
         {
-            if (text.Length == 0 || owner.InFieldCode || (hidden && owner._aloud))
+            if (text.Length == 0 || owner.InFieldCode || (hidden && owner.Bare))
             {
                 return;
             }

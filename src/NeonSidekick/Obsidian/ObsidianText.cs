@@ -224,6 +224,28 @@ public static class ObsidianText
     /// <summary><c>vault_delete</c> named a folder (2026-09-22): only a note or an attachment goes. Pinned.</summary>
     public static string IsAFolder(string path) => $"Error: {path} is a folder; vault_delete takes one note or attachment at a time.";
 
+    /// <summary>💎 Vault's Del on a folder row (2026-12-05): refused unasked, in the user's words, not the model's. Pinned.</summary>
+    public const string PaneFolderNotDeleted = "Del deletes one note or attachment at a time; a folder stays.";
+
+    /// <summary>
+    /// 💎 Vault's Del question (2026-12-05, the user's ask): where the note goes (the system's bin or the vault's <c>.trash</c>, as the vault's
+    /// <i>Deleted files</i> setting sends it), then the notes and canvases still linking to it, the first three and a count. Pinned.
+    /// </summary>
+    public static string PaneDeletePrompt(string relative, bool toBin, IReadOnlyList<string> linkedFrom)
+    {
+        ArgumentNullException.ThrowIfNull(linkedFrom);
+        string where = toBin ? "It goes to the " + Files.FileText.RecycleBinName + "." : "It goes to the vault's .trash.";
+        string links = "";
+        if (linkedFrom.Count > 0)
+        {
+            const int Shown = 3;
+            string list = string.Join(", ", linkedFrom.Take(Shown)) + (linkedFrom.Count > Shown ? " and " + (linkedFrom.Count - Shown).ToString(System.Globalization.CultureInfo.InvariantCulture) + " more" : "");
+            links = " " + Count(linkedFrom.Count, "note") + " still " + (linkedFrom.Count == 1 ? "links" : "link") + " to it: " + list + ".";
+        }
+
+        return App.ChatScreen.ObsidianToolGlyph + " Delete " + relative + "? " + where + links;
+    }
+
     /// <summary><c>vault_delete</c> called while the setting <c>Obsidian allow delete (.trash)</c> is off (2026-09-22; the row's name since 2026-09-23): the guard behind the offer. Pinned.</summary>
     public const string DeleteOff = "Error: deleting is off; the user can turn on Obsidian allow delete (.trash) on the Obsidian tab of /tools.";
 

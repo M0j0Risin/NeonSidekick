@@ -190,7 +190,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (!await ConfirmAsync(ListSectionPrompt(SavedLinkCount(links.Count), "saved links", other, overwrite, pull), cancellationToken).ConfigureAwait(false))
+        if (!await ConfirmAsync(ListSectionPrompt(SavedLinkCount(links.Count), "links", other, overwrite, pull), cancellationToken).ConfigureAwait(false))
         {
             _flow.Notice(KeptNotice);
             return;
@@ -203,7 +203,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        _flow.Notice(ListSectionNotice(SavedLinkCount(result.Added), result.Skipped, "saved links", other, overwrite, pull));
+        _flow.Notice(ListSectionNotice(SavedLinkCount(result.Added), result.Skipped, "links", other, overwrite, pull));
         if (pull)
         {
             _browserWindow?.LinksChanged();
@@ -689,7 +689,7 @@ internal sealed partial class ChatScreen
 
     private static string McpServerCount(int count) => Counted(count, "MCP server", "MCP servers");
 
-    private static string SavedLinkCount(int count) => Counted(count, "saved link", "saved links");
+    private static string SavedLinkCount(int count) => Counted(count, "link", "links");
 
     private static string SavedVideoCount(int count) => Counted(count, "saved video", "saved videos");
 
@@ -774,12 +774,12 @@ internal sealed partial class ChatScreen
     /// <summary>After a pull while a connect wave runs: <c>/mcp</c>'s Reload row connects them.</summary>
     public const string ProfileMcpReloadLaterNotice = "(" + McpText.Glyph + " the servers are still connecting: /mcp's Reload row picks up the copied ones)";
 
-    /// <summary><c>links</c> with nothing to copy: <c>(nothing to copy: this profile has no saved links)</c>, or <c>"work"</c> on a pull.</summary>
-    public static string ProfileLinksNothingNotice(string profile, bool pull) => $"(nothing to copy: {SourceName(profile, pull)} has no saved links)";
+    /// <summary><c>links</c> with nothing to copy: <c>(nothing to copy: this profile has no links)</c>, or <c>"work"</c> on a pull.</summary>
+    public static string ProfileLinksNothingNotice(string profile, bool pull) => $"(nothing to copy: {SourceName(profile, pull)} has no links)";
 
     /// <summary>A links copy the target refused (a newer version's file, one that can't be read or written): nothing changed.</summary>
     public static string ProfileLinksFailedError(BrowserLinkOutcome outcome, string profile, bool pull) =>
-        $"Could not copy into {(pull ? "this profile" : $"\"{profile}\"")}'s saved links: "
+        $"Could not copy into {(pull ? "this profile" : $"\"{profile}\"")}'s links: "
         + (outcome == BrowserLinkOutcome.Newer ? BrowserLinkText.NewerFile : BrowserLinkText.SaveFailed);
 
     /// <summary><c>youtube</c> with nothing to copy: <c>(nothing to copy: this profile has no saved videos)</c>, or <c>"work"</c> on a pull.</summary>

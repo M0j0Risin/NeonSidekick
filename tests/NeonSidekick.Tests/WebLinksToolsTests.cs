@@ -9,7 +9,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The saved-link tools (later still on 2026-10-13, the user's ask): <c>web_links</c> and <c>web_save_link</c> over the profile's
-/// <c>browser-links.json</c>, the list <c>/browser list</c> and the Browser window's ☆ menu show; <c>current</c> through a fake window.
+/// <c>browser-links.json</c>, the list <c>/browser links</c> and the Browser window's ☆ menu show; <c>current</c> through a fake window.
 /// </summary>
 public sealed class WebLinksToolsTests : IDisposable
 {
@@ -221,7 +221,7 @@ public sealed class WebLinksToolsTests : IDisposable
     {
         await Save(("action", "add"), ("url", "https://example.com/"), ("name", "Example"));
 
-        // /browser list's printed rows read the same file.
+        // /browser links's printed rows read the same file.
         var sink = new RecordingSink();
         ChatScreen.PrintBrowserLinks(Links().List(), sink);
         Assert.Contains(BrowserLinkText.PrintedRow(1, Links().List()[0]), sink.Notices);

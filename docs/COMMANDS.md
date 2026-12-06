@@ -81,7 +81,7 @@ Elsewhere:
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
-| `/usage` | The Context tab: what fills the window (the prompt, each tool group, the history, pictures, thinking), the model in use across saved sessions, the replies' trend, the token table, records and side runs. `~` marks an estimate; on the embedded server the count leads with its KV cache precision (`8-bit · ~38,286 of 213,760`). Its keys are in [Pane keys](INTERFACE.md#pane-keys). |
+| `/usage` | The Context tab: the model with its server and KV precision, what fills the window (the prompt, each tool group, the history, pictures, thinking), the replies' trend, the token table with its cache split, records and side runs. `~` marks an estimate. Its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them, then the session database's size, coverage and biggest sessions. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and what each test checks. |
@@ -125,7 +125,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull persona <name> [overwrite]`, `/profile push\|pull operata <name> [overwrite]`, `/profile push\|pull vocalia <name> [overwrite]` | Copies `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (the spoken-reply directive). |
 | `/profile push\|pull avatar user\|model <name>` | Copies the *User avatar* or the *Model avatar*. |
 | `/profile push\|pull mcp <name> [overwrite]` | Copies the profile's own MCP servers as written (env, headers, args, oauth), keeping the target's comments; `overwrite` replaces same-named ones. |
-| `/profile push\|pull links <name> [overwrite]`, `/profile push\|pull youtube <name> [overwrite]`, `/profile push\|pull midi <name> [overwrite]` | Copies the Browser window's saved links, the saved YouTube videos and playlists (with where each was left), or the MIDI bindings. |
+| `/profile push\|pull links <name> [overwrite]`, `/profile push\|pull youtube <name> [overwrite]`, `/profile push\|pull midi <name> [overwrite]` | Copies the Browser window's links, the saved YouTube videos and playlists (with where each was left), or the MIDI bindings. |
 | `/profile push\|pull monitors <name> [overwrite]` | Copies the monitor input names, hidden inputs and PC inputs, keeping the target's own; a bare push or pull replaces them. |
 | `/profile push\|pull skills <name>` | Copies the profile's own skills, skipping one the target has (by folder or name); a copy starts with no history. |
 | `/profile push\|pull commands <name> [overwrite]` | Copies the profile's [custom commands](#custom-commands), skipping (or with `overwrite`, replacing) the target's; of two names differing only by case, the one that runs goes. Ends with a count; Esc stops it. |
@@ -162,16 +162,16 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | Command | What it does |
 |---|---|
 | `/cwd [<path>\|~\|browse]` | Shows or changes the working directory (a missing folder is created, quotes dropped); `~` is the profile's `files` folder, `browse` the [folder picker](INTERFACE.md#folder-picker). |
-| `/tree [<path>]` | A tree of the working directory in a pane; hidden entries per *File browser/tree mode*, `.git` only when named. |
-| `/browse [<folder>\|<file>]` | Browses the working directory as a tree, opening files in their default app; a file opens its folder at that file. See [File browser](INTERFACE.md#file-browser). |
+| `/tree [<folder>\|<file>]` | Browses the working directory on the 🌳 Tree pane, opening files, mentioning or deleting them; the Web UI gets a text tree. See [Tree pane](INTERFACE.md#tree-pane). |
 | `/explore [<folder>]` | Opens the working directory, or a folder in it, in your file browser. |
 | `/open <file>` | Opens a file from the working directory in its default app. |
-| `/vault [<path>]` | A tree of the *Obsidian vault*, like `/tree`; needs *Obsidian tools* on. |
+| `/delete <path>` | Deletes a file or a folder with everything in it, after a yes, to the Recycle bin under *File deletes to Recycle bin*. `/undo` doesn't bring it back; the Recycle bin does. |
+| `/vault [<path>]` | The same pane over the *Obsidian vault* (💎 Vault); needs *Obsidian tools* on. See [Tree pane](INTERFACE.md#tree-pane). |
 | `/terminal [<folder>]` | Opens a terminal there: Windows Terminal (else a console window), or on a Mac Terminal or iTerm2. |
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
-| `/process`, `/process <id>` | Lists the background processes (the model's and your `/cmd --bg` ones), or opens one in the [process window](INTERFACE.md#the-process-window). |
+| `/process`, `/process <id>` | Lists the running and kept processes, foreground and background, with live times; the band shows a running one's newest output. `<id>` opens one in the [process window](INTERFACE.md#the-process-window). |
 
 ### Pictures, camera and screen
 
@@ -230,17 +230,17 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 
 ### Web and video
 
-* **The Browser window** (macOS 14+ on a Mac): its bar, keys, history and saved links are in [Using the app](INTERFACE.md#the-browser-window), its bot checks in [TOOLS.md](TOOLS.md#the-browser-window).
+* **The Browser window** (macOS 14+ on a Mac): its bar, keys, history and links are in [Using the app](INTERFACE.md#the-browser-window), its bot checks in [TOOLS.md](TOOLS.md#the-browser-window).
 * **YouTube** (playing needs macOS 14+ on a Mac): saved videos and quota are in [TOOLS.md](TOOLS.md#youtube), the window's keys in [The video window](INTERFACE.md#the-video-window).
 
 | Command | What it does |
 |---|---|
 | `/browser [<url>]` | Opens a page (or *Web browser home page*) in the Browser window, to sign in or pass a bot check; on close its cookies go to the web tools. |
-| `/browser clear history\|all` | Clears its history, or after a yes everything it keeps (cookies and sign-ins too); saved links stay. |
-| `/browser <n>` | Opens saved link *n* in the Browser window; with no window (headless, or a Mac with no Browser window: [MAC.md](MAC.md#what-works)), in your default browser. |
+| `/browser clear history\|all` | Clears its history, or after a yes everything it keeps (cookies and sign-ins too); your links stay. |
+| `/browser <n>` | Opens link *n* in the Browser window; with no window (headless, or a Mac with no Browser window: [MAC.md](MAC.md#what-works)), in your default browser. |
 | `/browser save [<url> [<name>]]` | Saves a link (words after the address name it), or with no address the window's page. |
-| `/browser list`, `/browser list --clear` | The saved links in a pane (with no window, they open in your default browser); `--clear` removes them all after a yes. |
-| `/browser unsave <n>\|<url>` | Removes one saved link. |
+| `/browser links`, `/browser links --clear` | Your links in a pane (with no window, they open in your default browser); `--clear` removes them all after a yes. |
+| `/browser unsave <n>\|<url>` | Removes one link. |
 | `/youtube` | The saved videos in a pane, as `/youtube list`. |
 | `/youtube status` | Says what the video player is playing. |
 | `/youtube <words>`, `/youtube search <words>` | Searches YouTube into a picker (needs a *YouTube API key*; 100 quota units a search); use `search` when the words start with one of `/youtube`'s own (`play`, `list`…). |
@@ -394,7 +394,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/code-audit fix [<name>]` | Starts plan mode on a report's open findings (the newest report without a name). Each step names the findings it closes, and the app ticks them as steps pass. |
 | `/code-audit resume [<name>] [model\|advisor\|any\|confirm] [<passes>]` | Runs more passes on a kept report (the newest without a name). |
 | `/project-init [<focus> ...]` | Drafts the working folder's `NEON.md` from a survey of it, shown on a pane before anything is written. See [Project notes](#project-notes). |
-| `/botchat [<profile> ...] [--] [<topic>]` | Lets profiles talk to each other until you stop them. See [Bot conversations](#bot-conversations). |
+| `/botchat [--turns <n>] [--minutes <n>] [<profile> ...] [--] [<topic>]` | Lets profiles talk to each other until you stop them, or until a limit. See [Bot conversations](#bot-conversations). |
 | `/botchat --resume [<line>]`, `/botchat --kill` | Carries on the last bot conversation, or stops the extra embedded servers the bots started. |
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /imagine\|/read <arguments>` | Sends a message, or runs `/imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
@@ -526,6 +526,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.
 * **Servers:** this profile's, or each bot's own under *Botchat servers* `multi`. `/botchat --kill` stops the extra embedded servers (*Botchat embedded mode*).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors; bots on the Claude Code server get no tools.
+* **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
 * **From the Web UI:** the chat shows on the page; its voices play there while *Web UI voice controls* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI voice controls* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
 * **Saved** as its own session under *Session logging*, except in a [private conversation](INTERFACE.md#private-conversations).
@@ -789,7 +790,7 @@ Start with `/theme export <name> [<new-name>]`: it writes `themes/<new-name>.jso
 
 ### Voice presets
 
-*TTS voice preset* (`/settings` › Voice › [TTS](SETTINGS.md#tts)) picks from the seven built-ins (amanda, neon, richard, hunter, larry, jack, willow) and your own.
+*TTS voice preset* (`/settings` › Client › [TTS](SETTINGS.md#tts)) picks from the seven built-ins (amanda, neon, richard, hunter, larry, jack, willow) and your own.
 
 Yours are JSON files in the home's `voices` folder (and subfolders one level deep), named for the preset; one named like a built-in replaces it. Changes apply without a restart.
 

@@ -54,6 +54,12 @@ public enum PictureCommand
     /// so no command's number moves, and outside <see cref="PictureActions.IsEdit"/>'s range.
     /// </summary>
     ShowInThumbs,
+
+    /// <summary>
+    /// Use as ComfyUI input… (2026-12-05, the user's ask: <c>/favorites</c>' row in the picture menus): a workflow that takes a picture, then
+    /// <c>/imagine</c> on the chat's line. Last, so no command's number moves, and outside <see cref="PictureActions.IsEdit"/>'s range.
+    /// </summary>
+    ComfyInput,
 }
 
 /// <summary>The settings a menu edit reads (2026-10-04): <c>Image edit quality</c>, <c>Image edit metadata</c> and <c>Image edit mode</c>.</summary>

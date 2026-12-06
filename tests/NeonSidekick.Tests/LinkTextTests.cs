@@ -87,7 +87,7 @@ public class LinkTextTests : IDisposable
     {
         string chord = LinkText.Chord;
         Assert.Equal(chord + " opens https://example.com/", LinkText.HoverHint("https://example.com/", null, outside: false, LinkText.HintWidth));
-        Assert.Equal(chord + @" shows src\Foo.cs in /browse", LinkText.HoverHint(LinkText.PathLink(@"C:\w\src\Foo.cs"), @"src\Foo.cs", outside: false, LinkText.HintWidth));
+        Assert.Equal(chord + @" shows src\Foo.cs in /tree", LinkText.HoverHint(LinkText.PathLink(@"C:\w\src\Foo.cs"), @"src\Foo.cs", outside: false, LinkText.HintWidth));
         Assert.Equal(@"C:\old\Foo.cs is outside the working folder", LinkText.HoverHint(LinkText.PathLink(@"C:\old\Foo.cs"), null, outside: true, LinkText.HintWidth));
 
         string longUrl = "https://example.com/" + new string('a', 300);

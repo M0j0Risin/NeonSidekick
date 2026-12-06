@@ -6,7 +6,7 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// <c>/browser list</c> (later on 2026-10-13, the user's ask: the Browser window's saved links on a pane like <c>/youtube list</c>'s): the
+/// <c>/browser links</c> (later on 2026-10-13, the user's ask: the Browser window's saved links on a pane like <c>/youtube list</c>'s): the
 /// profile's saved links (<see cref="BrowserLinks"/>) on a <see cref="MenuPage"/>, name and address in uniform columns
 /// (<see cref="BrowserLinkText.PaneRow"/>), typing filters (Shift for a letter a button has). Enter or a double-click opens the highlighted
 /// one in the Browser window through the open the screen hands in, the pane staying open with its answer on the status line. The buttons

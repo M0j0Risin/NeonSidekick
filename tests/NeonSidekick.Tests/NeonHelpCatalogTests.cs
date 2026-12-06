@@ -168,7 +168,8 @@ public class NeonHelpCatalogTests
     public void ABareWordTool_IsTheToolAlone_ButACommandsWordStaysTheCommand()
     {
         Assert.StartsWith("Tool `zip`:", Win("zip"), StringComparison.Ordinal);
-        Assert.StartsWith("Tool `delete`:", Win("delete"), StringComparison.Ordinal);
+        Assert.StartsWith("Command /delete:", Win("delete"), StringComparison.Ordinal);   // a command too since 2026-12-05: the command
+        Assert.StartsWith("Tool `delete`:", Win("delete tool"), StringComparison.Ordinal);
         Assert.StartsWith("Tool `copy`:", Win("copy tool"), StringComparison.Ordinal);
 
         string copy = Win("copy");
@@ -526,7 +527,7 @@ public class NeonHelpCatalogTests
         string both = Win("--url and --model");
         Assert.Contains("Flag `--url <url>`:", both, StringComparison.Ordinal);
         Assert.Contains("Flag `--model <id>`:", both, StringComparison.Ordinal);
-        Assert.Contains("Overrides: LLM URL at /settings › Servers › Common › LLM URL", both, StringComparison.Ordinal);
+        Assert.Contains("Overrides: LLM URL at /settings › Servers › LLM › LLM URL", both, StringComparison.Ordinal);
     }
 
     [Fact]

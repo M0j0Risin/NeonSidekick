@@ -19,18 +19,20 @@ internal sealed partial class ChatScreen
         if (_pane.Enabled && !FromWebNow)
         {
             // The menu reads the list and says NoneYet itself. From the Web UI's page (later on 2026-10-14) the list card below instead.
-            return new ProcessMenu(_processes, sink, _menuPane, OpenProcessWindow).ShowAsync(cancellationToken);
+            return new ProcessMenu(_processes, sink, _menuPane, OpenProcessWindow, _pane.Time).ShowAsync(cancellationToken);
         }
 
-        var sessions = _processes.List();
+        // The foreground runs first (2026-12-05), the ids padded to the widest so the columns line up, the times in whole seconds as the pane's.
+        var sessions = _processes.Foreground().Concat(_processes.List()).ToList();
         if (sessions.Count == 0)
         {
             sink.Notice(ProcessWindowText.NoneYet);
             return Task.CompletedTask;
         }
 
+        int idCells = ProcessMenu.IdCells(sessions);
         var lines = new List<string> { ProcessMenu.Caption(sessions), "" };
-        lines.AddRange(sessions.Select(ProcessWindowText.Row));
+        lines.AddRange(sessions.Select(s => ProcessWindowText.Row(s, idCells)));
         lines.Add("");
         lines.Add(ProcessWindowText.ListHint);
         return ShowLinesAsync(ProcessWindowText.PaneLabel, lines, sink, cancellationToken);
@@ -78,8 +80,12 @@ internal sealed partial class ChatScreen
 
         try
         {
+            // The stop picks the foreground's or the registry's (2026-12-05); B twice moves a foreground run and says so in the chat.
+            // The window's thread never writes: the move's line is queued for the transcript's one writer, as the shell's lines are.
             var registry = _processes;
-            _openProcessWindow(session, stopped => registry.StopByUser(stopped));
+            _openProcessWindow(session, new ProcessWindowActs(
+                stopped => registry.Stop(stopped),
+                moved => QueueShellNotice(ProcessMenu.BackgroundNotice(registry.Background(moved), moved))));
             sink.Notice(ProcessWindowText.OpenedNotice(session.Id));
             return true;
         }
@@ -90,7 +96,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>/process</c>'s argument list: every session's id, newest first, noted with its state and command (<see cref="ProcessWindowText.CompletionNote"/>).</summary>
+    /// <summary><c>/process</c>'s argument list: every session's id, newest first, noted with its state and command (<see cref="ProcessWindowText.CompletionNote"/>); foreground runs too (2026-12-05).</summary>
     private IReadOnlyList<CompletionItem> ProcessChoices() =>
-        _processes.List().Reverse().Select(s => new CompletionItem(s.Id, ProcessWindowText.CompletionNote(s))).ToList();
+        _processes.Foreground().Concat(_processes.List()).Reverse().Select(s => new CompletionItem(s.Id, ProcessWindowText.CompletionNote(s))).ToList();
 }

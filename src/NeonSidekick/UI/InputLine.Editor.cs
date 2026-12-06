@@ -358,6 +358,27 @@ public sealed partial class InputLine
             RecordChange(before, null);   // the emoji pick, one undo step (2026-11-29)
         }
 
+        /// <summary>
+        /// Text for the cursor once the line the watcher is running is taken (2026-12-05, 🌳's mention under a reply: <see cref="Accept"/> empties
+        /// the row after the command returns, so an insert before it would go with the line). <see cref="TakeLater"/> puts it in.
+        /// </summary>
+        public void InsertLater(string text)
+        {
+            ArgumentNullException.ThrowIfNull(text);
+            Volatile.Write(ref _later, text);
+        }
+
+        /// <summary><see cref="InsertLater"/>'s text at the cursor, once; nothing when none waits.</summary>
+        public void TakeLater()
+        {
+            if (Interlocked.Exchange(ref _later, null) is { } text)
+            {
+                InsertAtCursor(text);
+            }
+        }
+
+        private string? _later;
+
         /// <summary>The keys go to a pane (a mid-turn command's, a tool's question): the list closes; <see cref="Redraw"/> brings the row back after.</summary>
         public void Suspend() => CloseList();
 
@@ -1545,7 +1566,7 @@ public sealed partial class InputLine
             else if (click.Opener && pane.TryHitLink(click.X, click.Y, out string target) && TryOpenLink(target) is { } browse)
             {
                 // A link chord-clicked (2026-11-01, clickable links and paths), ahead of the fold toggle so one in a run's summary opens
-                // rather than folds: a web address opened at once, the draft untouched; a path ends the read for /browse, the draft back after.
+                // rather than folds: a web address opened at once, the draft untouched; a path ends the read for /tree, the draft back after.
                 _anchor = -1;
                 hintClicks.Reset();
                 if (browse.Length > 0)

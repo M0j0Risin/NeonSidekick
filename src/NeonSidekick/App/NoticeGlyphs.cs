@@ -61,7 +61,7 @@ public static class NoticeGlyphs
     /// <summary>The working directory: <c>/cwd</c>, <c>/explore</c>.</summary>
     public const string Folder = "📂 ";
 
-    /// <summary><c>/open</c>'s notice and <c>/browse</c>'s status line (2026-10-09): a file handed to its default app.</summary>
+    /// <summary><c>/open</c>'s notice and <c>/tree</c>'s path row (2026-10-09, <c>/browse</c>'s until 2026-12-05): a file handed to its default app.</summary>
     public const string OpenFile = "📄 ";
 
     /// <summary><c>/terminal</c>'s notice (2026-10-03).</summary>

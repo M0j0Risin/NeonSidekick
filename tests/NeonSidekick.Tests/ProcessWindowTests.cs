@@ -308,7 +308,7 @@ public sealed class ProcessWindowTests : IDisposable
         // The model's list and log say the same as its poll, not "exit 1" (2026-10-05, the code review).
         Assert.Equal(session.Id + "  stopped by the user 0.0 s     cmd        ping -n 30 127.0.0.1 >nul", ShellText.ListRow(session));
         Assert.Equal(session.Id + " no lines (stopped by the user): ping -n 30 127.0.0.1 >nul", ShellText.LogHeader(session, 0, 0));
-        Assert.Equal(session.Id + "  stopped by you 0.0 s     cmd        ping -n 30 127.0.0.1 >nul", ProcessWindowText.Row(session));
+        Assert.Equal(session.Id + "  stopped by you 0 s       cmd        ping -n 30 127.0.0.1 >nul", ProcessWindowText.Row(session));   // whole seconds since 2026-12-05
 
         Assert.False(_registry.StopByUser(session));   // exited already
     }
@@ -383,7 +383,7 @@ public sealed class ProcessWindowTests : IDisposable
         Assert.Equal("", ProcessWindowText.RuleTitle(0));      // none running: the bare rule
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(ProcessWindowText.RuleGlyph));   // ⚡ is wide (2026-11-24)
         Assert.Equal(4, NeonSidekick.UI.TextCells.Width(ProcessWindowText.RuleTitle(3)));   // ⚡ 3 with its space (2026-11-27): one cell wider than ▶ 3 was
-        Assert.Equal(session.Id + "  exited 0       0.0 s     cmd        echo one", ProcessWindowText.Row(session));
+        Assert.Equal(session.Id + "  exited 0       0 s       cmd        echo one", ProcessWindowText.Row(session));   // whole seconds since 2026-12-05
         Assert.Equal("exited 0 · echo one", ProcessWindowText.CompletionNote(session));
         Assert.Equal("echo one echo two", ProcessWindowText.Label("echo one\r\n  echo two\n"));
         Assert.Equal(new string('x', 79) + "…", ProcessWindowText.Label(new string('x', 200)));

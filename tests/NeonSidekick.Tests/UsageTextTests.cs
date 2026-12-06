@@ -602,10 +602,40 @@ public class UsageTextTests
 
         var live = new StreamMeter.Reading(true, 500, 40);
         var estimate = UsageText.BusyHintParts(tally, Window, MidTurnUsage.Estimate, live)!;
-        Assert.Equal(("~1.7k / 4.1k", "~42%", "~40 tok/s"), (estimate.Tokens, estimate.Percent, estimate.Speed));
+        Assert.Equal(("1.7k / 4.1k", "42%", "40 tok/s"), (estimate.Tokens, estimate.Percent, estimate.Speed));
         Assert.Equal(UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, live), estimate.Joined);
         Assert.Equal(UsageText.BusyHintPart(tally, Window, MidTurnUsage.LastKnown, live), UsageText.BusyHintParts(tally, Window, MidTurnUsage.LastKnown, live)!.Joined);
         Assert.Equal("46 tok/s", UsageText.BusyHintParts(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 1, null))!.Speed);   // no rate yet: the last known, unmarked
+    }
+
+    [Fact]
+    public void TokensPerSecond_IsTheBusyRowsSpeed_TheLiveRateEvenWhileHidden()
+    {
+        // TOKS (2026-12-05, the user's ask): the busy row's speed from one place.
+        var tally = Filled();
+        var live = new StreamMeter.Reading(true, 500, 40);
+        Assert.Equal(46, UsageText.TokensPerSecond(tally, MidTurnUsage.Estimate, StreamMeter.Reading.Idle)!.Value, 0);   // the last known
+        Assert.Equal((double?)40, UsageText.TokensPerSecond(tally, MidTurnUsage.Estimate, live));   // the live rate
+        Assert.Equal(46, UsageText.TokensPerSecond(tally, MidTurnUsage.LastKnown, live)!.Value, 0);   // last-known takes no live rate
+        Assert.Equal(46, UsageText.TokensPerSecond(tally, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 1, null))!.Value, 0);   // no rate yet
+        Assert.Equal("40 tok/s", UsageText.BusyHintParts(tally, Window, MidTurnUsage.Estimate, live)!.Speed);   // the row's own
+
+        tally.HideFromHint();   // a connect: the old model's speed goes, the new one's live rate shows
+        Assert.Null(UsageText.TokensPerSecond(tally, MidTurnUsage.Estimate, StreamMeter.Reading.Idle));
+        Assert.Equal((double?)40, UsageText.TokensPerSecond(tally, MidTurnUsage.Estimate, live));
+        Assert.Null(UsageText.TokensPerSecond(new TokenTally(), MidTurnUsage.Estimate, StreamMeter.Reading.Idle));   // never ran
+    }
+
+    [Fact]
+    public void UsageParts_Without_DropsWhatThePerfBarShows_NeverTheTokens()
+    {
+        // 2026-12-05, the user's ask: no figure twice.
+        var parts = UsageText.HintParts(Filled(), Window)!;
+        Assert.Equal("1.2k / 4.1k · 30% · 46 tok/s", parts.Joined);
+        Assert.Equal("1.2k / 4.1k · 46 tok/s", parts.Without(percent: true, speed: false).Joined);
+        Assert.Equal("1.2k / 4.1k · 30%", parts.Without(percent: false, speed: true).Joined);
+        Assert.Equal("1.2k / 4.1k", parts.Without(percent: true, speed: true).Joined);
+        Assert.Equal(parts.Joined, parts.Without(false, false).Joined);
     }
 
     [Fact]
@@ -620,7 +650,7 @@ public class UsageTextTests
         var live = new StreamMeter.Reading(true, 500, 40);
         Assert.Equal(30, UsageText.ContextPercent(tally, Window, MidTurnUsage.LastKnown, live));   // last known: moves at a report
         Assert.Equal(42, UsageText.ContextPercent(tally, Window, MidTurnUsage.Estimate, live));    // estimate: known plus the chunks
-        Assert.Equal("~" + UsageText.ContextPercent(tally, Window, MidTurnUsage.Estimate, live) + "%",
+        Assert.Equal(UsageText.ContextPercent(tally, Window, MidTurnUsage.Estimate, live) + "%",
             UsageText.BusyHintParts(tally, Window, MidTurnUsage.Estimate, live)!.Percent);
 
         Assert.Null(UsageText.ContextPercent(tally, null, MidTurnUsage.LastKnown, idle));   // the window unknown: left out
@@ -633,18 +663,18 @@ public class UsageTextTests
     }
 
     [Fact]
-    public void BusyHintPart_Estimate_AddsTheStreamedChunks_Marked_AndFallsBackOutsideAStream()
+    public void BusyHintPart_Estimate_AddsTheStreamedChunks_Unmarked_AndFallsBackOutsideAStream()
     {
         var tally = Filled();
 
-        // The last request's 1,240 plus 500 chunks, at the chunks' rate; every figure marked.
-        Assert.Equal("~1.7k / 4.1k · ~42% · ~40 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
-        Assert.Equal("~1.7k tokens · ~40 tok/s", UsageText.BusyHintPart(tally, null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
-        // One chunk in, no rate yet: the context marked, the last known speed unmarked (2026-10-26).
-        Assert.Equal("~1.2k / 4.1k · ~30% · 46 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 1, null)));
-        Assert.Equal("~12 tokens", UsageText.BusyHintPart(new TokenTally(), null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 12, null)));   // none known
+        // The last request's 1,240 plus 500 chunks, at the chunks' rate; unmarked since 2026-12-05 (the user's ask: every figure was marked ~).
+        Assert.Equal("1.7k / 4.1k · 42% · 40 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
+        Assert.Equal("1.7k tokens · 40 tok/s", UsageText.BusyHintPart(tally, null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
+        // One chunk in, no rate yet: the context estimated, the last known speed (2026-10-26).
+        Assert.Equal("1.2k / 4.1k · 30% · 46 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 1, null)));
+        Assert.Equal("12 tokens", UsageText.BusyHintPart(new TokenTally(), null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 12, null)));   // none known
         // The very first request of a conversation estimates from nothing.
-        Assert.Equal("~12 tokens · ~6 tok/s", UsageText.BusyHintPart(new TokenTally(), null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 12, 6)));
+        Assert.Equal("12 tokens · 6 tok/s", UsageText.BusyHintPart(new TokenTally(), null, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 12, 6)));
 
         // The prefill (no chunk yet) and between requests: the last known figures, unmarked.
         Assert.Equal("1.2k / 4.1k · 30% · 46 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 0, null)));
@@ -661,8 +691,8 @@ public class UsageTextTests
         Assert.Null(UsageText.HintPart(tally, Window));
         Assert.Null(UsageText.BusyHintPart(tally, Window, MidTurnUsage.LastKnown, new StreamMeter.Reading(true, 500, 40)));
         Assert.Null(UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, StreamMeter.Reading.Idle));
-        Assert.Equal("~1.7k / 4.1k · ~42% · ~40 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
-        Assert.Equal("~1.7k / 4.1k · ~42%", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, null)));   // no old speed before the rate
+        Assert.Equal("1.7k / 4.1k · 42% · 40 tok/s", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, 40)));
+        Assert.Equal("1.7k / 4.1k · 42%", UsageText.BusyHintPart(tally, Window, MidTurnUsage.Estimate, new StreamMeter.Reading(true, 500, null)));   // no old speed before the rate
         Assert.StartsWith("Tokens — last reply: 1,240 ", UsageText.Lines(tally)[0], StringComparison.Ordinal);   // /usage keeps them
         Assert.Equal(1_240, tally.LastRequest.Total);   // and the headline's count is the same figure
 
@@ -889,6 +919,59 @@ public class UsageTextTests
         Assert.DoesNotContain(writes, l => l.StartsWith("  " + UsageText.CacheReadLabel, StringComparison.Ordinal));
 
         Assert.DoesNotContain(Tab(With(plain, plain)), l => l.StartsWith("  Cache", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The cache meter (2026-12-05, the user's pick): This run's prompt read from the cache against the rest, over the Tokens table, only with a
+    /// cache read. An Anthropic-shaped run (413k in, 302k of it read from the cache) reads 73% cached and 111k new: the reads aren't counted twice.
+    /// </summary>
+    [Fact]
+    public void TheTokensSection_OpensWithTheCacheMeter_OnlyWithACacheReadThisRun()
+    {
+        var run = Usage(413_000, 14_900, 3, 1, 10, reasoning: 4_100) with { CacheRead = 302_000 };
+        var pieces = UsageText.CachePieces(run);
+        Assert.Equal([(ContextPiece.CacheRead, 302_000L), (ContextPiece.NewPrompt, 111_000L), (ContextPiece.Completion, 10_800L), (ContextPiece.Thinking, 4_100L)], pieces);
+        Assert.Equal("This run · 73% cached", UsageText.CacheHeadline(run));
+        Assert.Equal("73% cached", UsageText.CachedShare(73));
+        Assert.Equal(["cache read 302.0k", "new prompt 111.0k", "completion 10.8k", "thinking 4.1k"], UsageText.CacheLegend(pieces).Select(p => p.Word + " " + p.Value));
+        Assert.Equal(["cache read 50", "new prompt 50"], UsageText.CacheLegend(UsageText.CachePieces(Usage(100, 0, 1, 0, 0) with { CacheRead = 50 })).Select(p => p.Word + " " + p.Value));   // no completion, no thinking
+        Assert.Empty(UsageText.CachePieces(run with { CacheRead = 0 }));
+        Assert.Equal(100, UsageText.CachePieces(Usage(100, 0, 1, 0, 0) with { CacheRead = 500 })[0].Tokens);   // never past the prompt
+
+        static TokenTally One(TokenUsage usage)
+        {
+            var tally = new TokenTally();
+            tally.BeginTurn();
+            tally.Add(usage);
+            tally.EndTurn();
+            return tally;
+        }
+
+        string[] lines = Tab(One(run), width: 120);
+        int rule = Array.FindIndex(lines, l => l.Contains(SectionRule.Lead + " " + UsageText.TokensHeading, StringComparison.Ordinal));
+        Assert.EndsWith("This run · 73% cached", lines[rule + 1].TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains('▰', lines[rule + 1]);
+        Assert.DoesNotContain('▱', lines[rule + 1]);   // the pieces fill it: nothing free
+        Assert.StartsWith("  ", lines[rule + 2], StringComparison.Ordinal);
+        Assert.Contains("cache read 302.0k", lines[rule + 2], StringComparison.Ordinal);
+
+        // No cache read this run (a /clear after one): no meter, the table right under the rule.
+        var cleared = One(run);
+        cleared.ResetConversation();
+        cleared.BeginTurn();
+        cleared.Add(Usage(100, 20, 1, 0.5, 1));
+        cleared.EndTurn();
+        string[] after = Tab(cleared, width: 120);
+        int at = Array.FindIndex(after, l => l.Contains(SectionRule.Lead + " " + UsageText.TokensHeading, StringComparison.Ordinal));
+        Assert.DoesNotContain(after, l => l.Contains("cached", StringComparison.Ordinal));
+        Assert.Contains(UsageText.ThisRunColumn, after[at + 1], StringComparison.Ordinal);   // the table's head
+
+        Assert.Equal('█', UsageText.PieceGlyph(ContextPiece.CacheRead, noColor: true));
+        Assert.Equal('▓', UsageText.PieceGlyph(ContextPiece.NewPrompt, noColor: true));
+        Assert.Equal('▒', UsageText.PieceGlyph(ContextPiece.Completion, noColor: true));
+        Assert.Equal(Theme.Good, UsageText.PieceColor(ContextPiece.CacheRead));
+        Assert.Equal(Theme.Tint, UsageText.PieceColor(ContextPiece.NewPrompt));
+        Assert.Equal(Theme.Dim, UsageText.PieceColor(ContextPiece.Completion));
     }
 
     /// <summary>The dots and dashes are dim, Last reply's figures bold (2026-11-30, Item #3).</summary>

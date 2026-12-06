@@ -44,6 +44,15 @@ internal abstract class ShellChild : IDisposable
     /// <summary>Ends the child and what it started: the job or the group, then the tree walk.</summary>
     public abstract void Kill();
 
+    /// <summary>
+    /// A foreground child made a background one (2026-12-05, the user's ask: <c>/process</c>'s <c>b</c> and the window's B twice,
+    /// <see cref="ProcessRegistry.Background"/>): from now on the dispose ends what is left of it, as a background start's does. A no-op
+    /// once tied, and for a child with nothing to tie.
+    /// </summary>
+    public virtual void TieToApp()
+    {
+    }
+
     public abstract void Dispose();
 }
 
@@ -64,7 +73,7 @@ internal sealed class ProcessChild : ShellChild
     // 2026-12-03 (the review's #47): the dispose's hand-over and every read of _job take it, so a read on another thread never meets a closed
     // (and maybe reused) handle. Lock order: this, then ChildJob's kept list, then ShellWatch's table.
     private readonly Lock _jobGate = new();
-    private readonly bool _keepUntilExit;
+    private bool _keepUntilExit;   // cleared by TieToApp (2026-12-05), under the job's gate
     private WatchHit? _watchStop;
     private ShellLimitHit? _limitHit;
 
@@ -198,6 +207,15 @@ internal sealed class ProcessChild : ShellChild
         {
             // The job ended everything in it, so the kill landed (2026-10-20, a review: a throw from the walk after that, on a shell already
             // gone while its leftovers drained, made ProcessSession.Kill report a stop that had worked as failed).
+        }
+    }
+
+    /// <summary>The job closed at the dispose from now on (kill-on-close), not kept until the app's exit.</summary>
+    public override void TieToApp()
+    {
+        lock (_jobGate)
+        {
+            _keepUntilExit = false;
         }
     }
 

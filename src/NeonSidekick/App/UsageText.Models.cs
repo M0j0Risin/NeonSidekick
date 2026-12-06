@@ -14,7 +14,8 @@ namespace NeonSidekick.App;
 // Since 2026-11-29 (the user's ask and picks) it is the Context tab's Models section, under the tree and above Trend (ModelsSection), and
 // /usage models opens Context at it.
 // Since 2026-11-30 (the user's ask and picks) the full table is Bench's again, at its top as Models (no Model column word, no rules, the
-// model in use marked), and Context keeps a one-row copy headed Model (ModelSection: the model in use, unmarked); /usage models is gone.
+// model in use marked), and Context kept a one-row copy headed Model (the model in use, unmarked); /usage models is gone.
+// Since 2026-12-05 (the user's pick) the copy is gone too: Context's model line names the model, its server and KV (UsageText.ModelLine).
 
 public static partial class UsageText
 {
@@ -23,12 +24,6 @@ public static partial class UsageText
     /// (the user's ask). Pinned.
     /// </summary>
     public const string ModelsHeading = "Models";
-
-    /// <summary>The Context tab's one-model copy's heading (2026-11-30, the user's pick). Pinned.</summary>
-    public const string ModelHeading = "Model";
-
-    /// <summary>The copy's line when the model in use has no saved turns (2026-11-30, the user's pick). Pinned.</summary>
-    public static string ModelNoTurns(string model) => "No saved turns for " + model + " yet.";
 
     /// <summary>
     /// What the Models table and its Context copy draw (2026-11-30; <c>ContextModels</c> until then): the saved sessions' models, Session
@@ -53,61 +48,6 @@ public static partial class UsageText
             : new Text(row.Text, style);
     }
 
-    /// <summary>
-    /// The Context tab's copy (2026-11-30, the user's ask and picks): its rule over the one row of the model in use (unmarked: the user's call,
-    /// with one model there's nothing to pick out), else <see cref="ModelNoTurns"/> dim with the private or logging-off note; empty with no
-    /// model connected. <paramref name="width"/> is the body's. Pure.
-    /// </summary>
-    public static IReadOnlyList<IRenderable> ModelSection(ModelsFacts facts, int width) =>
-        [.. ModelCopy(facts, width) is { } rows
-            ? rows.Select(r => (IRenderable)new Indented(ModelsRowShown(r), SystemPromptSummary.BodyIndent)).Prepend(new SectionRule(SectionRule.Markup(ModelHeading)))
-            : []];
-
-    /// <summary>The copy's plain lines (2026-11-30): its heading's line, then its rows indented; none with no model connected. Pure.</summary>
-    public static IEnumerable<string> ModelLines(ModelsFacts facts, int width)
-    {
-        if (ModelCopy(facts, Math.Max(1, width - SystemPromptSummary.BodyIndent)) is not { } rows)
-        {
-            yield break;
-        }
-
-        yield return SectionRule.Lead + " " + ModelHeading;
-        string indent = new(' ', SystemPromptSummary.BodyIndent);
-        foreach (var (text, _, _) in rows)
-        {
-            yield return text.Length == 0 ? "" : indent + text;
-        }
-    }
-
-    /// <summary>The copy's rows, or null with no model connected: the model in use's stats (by any case, side turns out) through <see cref="ModelsRows"/>.</summary>
-    private static IReadOnlyList<(string Text, bool Dim, string? Marked)>? ModelCopy(ModelsFacts facts, int width)
-    {
-        ArgumentNullException.ThrowIfNull(facts);
-        if (facts.Current is not { } current)
-        {
-            return null;
-        }
-
-        var mine = facts.Stats.Where(s => !SessionText.IsSideTurnModel(s.Model) && s.Model.Equals(current, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (mine.Count > 0)
-        {
-            return ModelsRows(mine, facts.Logging, Math.Max(1, width), facts.IsPrivate);
-        }
-
-        var rows = new List<(string, bool, string?)>();
-        void Wrapped(string text) => rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width)).Select(line => (line, true, (string?)null)));
-        Wrapped(ModelNoTurns(current));
-        if (facts.IsPrivate)
-        {
-            Wrapped(PrivateText.UsageNote);
-        }
-        else if (!facts.Logging)
-        {
-            Wrapped(ModelsLoggingOff);
-        }
-
-        return rows;
-    }
 
     /// <summary>The tab with nothing saved. Pinned.</summary>
     public const string ModelsEmpty = "No saved turns yet. These figures come from saved sessions.";

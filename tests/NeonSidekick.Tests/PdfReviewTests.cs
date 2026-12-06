@@ -1,0 +1,312 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.AI;
+using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
+using NeonSidekick.Pdf;
+using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// <c>read_pdf annotations: true</c> (2026-12-05, Item #22) and <c>tables: true</c> (Item #24): the pure parts (the marks' shape, the
+/// browser's answers read, the table finder) and the tool over <see cref="FakeHeadlessBrowser"/> (caching, narrowing, a read stopped short,
+/// a long list cut, the refusals, a page rebuilt around its table).
+/// </summary>
+public sealed class PdfReviewTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", "pdfreview-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root;
+    private readonly AppSettingsData _settings = new();
+    private readonly FakeHeadlessBrowser _browser = new();
+    private readonly ReadPdfTool _tool;
+
+    private static readonly byte[] PdfHead = Encoding.ASCII.GetBytes("%PDF-1.7\n% made for a test\n%%EOF\n");
+
+    public PdfReviewTests()
+    {
+        _root = Path.Combine(_dir, "files");
+        Directory.CreateDirectory(_root);
+        var files = new WorkingDirectory(() => _root, new ManualTimeProvider());
+        _tool = new ReadPdfTool(files, new PdfReading(_browser, () => _browser.Executable), () => _settings);
+        File.WriteAllBytes(Path.Combine(_root, "a.pdf"), PdfHead);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { /* best effort */ }
+    }
+
+    private void Pages(int count, Func<int, string>? text = null)
+    {
+        _browser.PdfReadPages.Clear();
+        for (int i = 1; i <= count; i++)
+        {
+            _browser.PdfReadPages.Add(new PdfPageRead(i, text?.Invoke(i) ?? "page " + i, null, 0, 0));
+        }
+    }
+
+    private async Task<string> Read(params (string Name, object? Value)[] values)
+    {
+        var arguments = new AIFunctionArguments { ["path"] = "a.pdf" };
+        foreach (var (name, value) in values)
+        {
+            arguments[name] = value;
+        }
+
+        return (string)(await _tool.InvokeAsync(arguments, CancellationToken.None))!;
+    }
+
+    // ── The marks ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ToMarks_NamesTheKinds_NestsReplies_FoldsGroups_KeepsOrphans_CutsLongText()
+    {
+        var marks = PdfAnnotations.ToMarks(
+        [
+            new(3, "Highlight", "Ana", "Should this be 45?", "net 30 days", "12R"),
+            new(3, "Text", "Bo", "Agreed, 45.", "", "13R", "12R", "R"),
+            new(3, "Highlight", "Ana", "", "and here", "14R", "12R", "Group"),
+            new(1, "Text", "", "Check the date.", "", "10R"),
+            new(2, "Text", "Cy", "An orphan.", "", "20R", "99R", "R"),
+            new(4, "Square", "Di", new string('c', BrowserPdfReader.MaxAnnotationChars + 1), ""),
+            new(4, "Caret", "", "", ""),
+        ]);
+
+        Assert.Equal([1, 2, 3, 4, 4], marks.Select(m => m.Page));
+        Assert.Equal(
+            "- p. 1 · note: Check the date.\n- p. 2 · note · Cy: An orphan.\n- p. 3 · highlight · Ana: \"net 30 days … and here\" — Should this be 45?\n  - reply · Bo: Agreed, 45.\n" +
+            "- p. 4 · shape · Di: " + new string('c', BrowserPdfReader.MaxAnnotationChars) + "…\n- p. 4 · insert",
+            ReviewMarks.Format(marks.Select(m => m.Mark)));
+    }
+
+    [Fact]
+    public void KindWords_ArePinned()
+    {
+        Assert.Equal(
+            ["note", "text box", "highlight", "underline", "strikeout", "squiggly", "insert", "stamp", "drawing", "shape", "shape"],
+            new[] { "Text", "FreeText", "Highlight", "Underline", "StrikeOut", "Squiggly", "Caret", "Stamp", "Ink", "Line", "Polygon" }.Select(PdfAnnotations.KindWord));
+    }
+
+    [Fact]
+    public void ReadAnnotations_AndReadItems_TakeTheirShapes_SkippingOthers()
+    {
+        using var marks = JsonDocument.Parse("""{ "m": [ { "p": 2, "k": "Text", "a": " Ana  Ruiz ", "c": "Hi\nthere", "v": "", "i": "5R", "r": "", "t": "" }, { "k": "Text" }, 7 ] }""");
+        var read = Assert.Single(BrowserPdfReader.ReadAnnotations(marks.RootElement));
+        Assert.Equal(new PdfAnnotation(2, "Text", "Ana Ruiz", "Hi there", "", "5R", "", ""), read);
+        using var other = JsonDocument.Parse("[1]");
+        Assert.Empty(BrowserPdfReader.ReadAnnotations(other.RootElement));
+
+        using var items = JsonDocument.Parse("""{ "i": [ ["Date", 50, 700.5, 20, 10, 0, 1], ["x"], ["Up", 1, 2, 3, 4, 1] ] }""");
+        Assert.Equal([new PdfTextItem("Date", 50, 700.5, 20, 10, false, true), new PdfTextItem("Up", 1, 2, 3, 4, true, false)], BrowserPdfReader.ReadItems(items.RootElement)!);
+        Assert.Null(BrowserPdfReader.ReadItems(other.RootElement));
+    }
+
+    // ── read_pdf annotations ────────────────────────────────────────────────
+
+    private void Reviewed()
+    {
+        Pages(3);
+        _browser.PdfAnnotations.Clear();
+        _browser.PdfAnnotations.AddRange(
+        [
+            new(1, "Text", "Ana", "Check the date.", "", "10R"),
+            new(3, "Highlight", "Ana", "Should this be 45?", "net 30 days", "12R"),
+            new(3, "Text", "Bo", "Agreed, 45.", "", "13R", "12R", "R"),
+        ]);
+    }
+
+    [Fact]
+    public async Task Annotations_ListTheMarks_ByPage_AndAreHeld_ThePagesNarrowingThem()
+    {
+        Reviewed();
+        Assert.Equal(
+            "a.pdf: 2 comments and marks on 2 pages\n- p. 1 · note · Ana: Check the date.\n- p. 3 · highlight · Ana: \"net 30 days\" — Should this be 45?\n  - reply · Bo: Agreed, 45.",
+            await Read(("annotations", true)));
+        Assert.Equal(1, _browser.PdfReadOptionsSeen.Count(o => o.Annotations));
+        Assert.Empty(_browser.PdfReadOptionsSeen[0].Pages!);   // no page's text read
+
+        Assert.StartsWith("a.pdf: 1 comment or mark on 1 page\n- p. 3 · highlight", await Read(("annotations", true), ("pages", "3")), StringComparison.Ordinal);
+        Assert.Equal(PdfText.NoAnnotations("a.pdf"), await Read(("annotations", true), ("pages", "2")));
+        Assert.Equal(1, _browser.PdfReadOptionsSeen.Count(o => o.Annotations));   // held: the browser not asked again
+    }
+
+    [Fact]
+    public async Task Annotations_AReadStoppedShort_SaysWhereToGoOn_AndIsNotHeld()
+    {
+        Reviewed();
+        _browser.PdfAnnotationsThrough = 1;
+        string answer = await Read(("annotations", true));
+        Assert.Equal("a.pdf: 1 comment or mark on 1 page\n- p. 1 · note · Ana: Check the date.\n" + PdfText.AnnotationsStoppedAt(1, 1, 3, "2-3"), answer);
+
+        _browser.PdfAnnotationsThrough = null;
+        Assert.Contains("p. 3 · highlight", await Read(("annotations", true), ("pages", "2-3")), StringComparison.Ordinal);
+        Assert.Equal(2, _browser.PdfReadOptionsSeen.Count(o => o.Annotations));
+        Assert.Equal(2, _browser.PdfReadOptionsSeen.Last().AnnotationsFrom);
+    }
+
+    [Fact]
+    public async Task Annotations_PastTheRoom_AreCutAtAPagesEnd_TheNextPagesNamed()
+    {
+        Pages(40);
+        _browser.PdfAnnotations.Clear();
+        for (int page = 1; page <= 40; page++)
+        {
+            _browser.PdfAnnotations.Add(new(page, "Text", "Ana", "first " + new string('a', 1_000), ""));
+            _browser.PdfAnnotations.Add(new(page, "Text", "Ana", "second " + new string('b', 1_000), ""));
+        }
+
+        string answer = await Read(("annotations", true));
+        var cut = Regex.Match(answer, @"\(listed through p\. (\d+); ask again with pages: ""(\d+)-40"" for the rest\)$");
+        Assert.True(cut.Success, answer[^200..]);
+        int through = int.Parse(cut.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(through + 1, int.Parse(cut.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains("- p. " + through + " · note · Ana: second", answer, StringComparison.Ordinal);   // the page whole
+        Assert.True(answer.Length <= WorkingDirectory.MaxReadChars + 500);
+
+        string rest = await Read(("annotations", true), ("pages", (through + 1) + "-40"));
+        Assert.Contains("\n- p. " + (through + 1) + " · note · Ana: first", rest, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Annotations_AndTables_Refuse_WhatTheyDontCombineWith()
+    {
+        Reviewed();
+        Assert.Equal(PdfText.AnnotationsWith, await Read(("annotations", true), ("find", "x")));
+        Assert.Equal(PdfText.AnnotationsWith, await Read(("annotations", true), ("pictures", true)));
+        Assert.Equal(PdfText.AnnotationsWith, await Read(("annotations", true), ("tables", true)));
+        Assert.Equal(PdfText.AnnotationsWith, await Read(("annotations", true), ("pages", "1"), ("from_char", 5)));
+        Assert.Equal(PdfText.FieldsAlone, await Read(("fields", true), ("annotations", true)));
+        Assert.Equal(PdfText.FieldsAlone, await Read(("fields", true), ("tables", true)));
+        Assert.Equal(PdfText.TablesWith, await Read(("tables", true), ("find", "x")));
+        Assert.Equal(PdfText.TablesWith, await Read(("tables", true), ("pictures", true)));
+        Assert.Equal(FileText.BadBoolean("annotations", "maybe"), await Read(("annotations", "maybe")));
+        Assert.Equal(FileText.BadBoolean("tables", "maybe"), await Read(("tables", "maybe")));
+    }
+
+    // ── The table finder ────────────────────────────────────────────────────
+
+    private static PdfTextItem I(string text, double x, double y, double? w = null) => new(text, x, y, w ?? text.Length * 5, 10);
+
+    private static List<PdfTextItem> Statement(double top = 700) =>
+    [
+        I("Statement for November", 50, top + 40),
+        I("Date", 50, top), I("Description", 150, top), I("Amount", 300, top),
+        I("2026-11-02", 50, top - 14), I("Coffee", 150, top - 14), I("4.50", 310, top - 14),
+        I("2026-11-03", 50, top - 28), I("Train", 150, top - 28), I("12.00", 305, top - 28),
+        I("2026-11-04", 50, top - 42), I("Lunch", 150, top - 42), I("9.25", 310, top - 42),
+        I("Thank you.", 50, top - 80),
+    ];
+
+    private const string StatementTable =
+        "| Date | Description | Amount |\n| --- | --- | --- |\n| 2026-11-02 | Coffee | 4.50 |\n| 2026-11-03 | Train | 12.00 |\n| 2026-11-04 | Lunch | 9.25 |";
+
+    [Fact]
+    public void Tables_AGrid_ReadsAsMarkdown_TheHeaderFirst_TheFiguresByTheirRightEdges_ProseAroundInOrder()
+    {
+        var rebuilt = PdfTables.Rebuild(Statement());
+        Assert.Equal(1, rebuilt.Tables);
+        Assert.Equal(0, rebuilt.Unsure);
+        Assert.Equal("Statement for November\n" + StatementTable + "\nThank you.", rebuilt.Text);
+    }
+
+    [Fact]
+    public void Tables_AWrappedCell_JoinsTheCellAbove_AndAWordInPieces_IsOneCell()
+    {
+        var items = new List<PdfTextItem>
+        {
+            I("Item", 50, 700), I("Note", 150, 700), I("Cost", 300, 700),
+            I("E", 50, 686, 5), I("gg", 55, 686, 10), I("s", 65, 686, 5), I(" ", 70, 686, 3), I("Coffee beans and", 150, 686), I("4.50", 310, 686),
+            I("a croissant", 150, 678),
+            I("Tea", 50, 664), I("Green", 150, 664), I("3.00", 310, 664),
+            I("Milk", 50, 650), I("Whole", 150, 650), I("1.25", 310, 650),
+        };
+
+        Assert.Equal("| Item | Note | Cost |\n| --- | --- | --- |\n| Eggs | Coffee beans and a croissant | 4.50 |\n| Tea | Green | 3.00 |\n| Milk | Whole | 1.25 |", PdfTables.Rebuild(items).Text);
+    }
+
+    [Fact]
+    public void Tables_TwoRows_ProseInColumns_AndRotatedText_AreNoTable_ASpanningCellIsUnsure()
+    {
+        Assert.Null(PdfTables.Rebuild([.. Statement().Where(i => i.Y >= 686 || i.Y < 600)]).Text);   // header and one row
+
+        var prose = new List<PdfTextItem>();
+        for (int r = 0; r < 6; r++)
+        {
+            prose.Add(I("The left column runs on with a long line of words " + r, 50, 700 - r * 12, 200));
+            prose.Add(I("The right column runs on with a long line too " + r, 300, 700 - r * 12, 200));
+        }
+
+        Assert.Equal(new PdfTableRebuild(null, 0, 0), PdfTables.Rebuild(prose));
+        Assert.Equal(0, PdfTables.Rebuild([.. Statement().Select(i => i with { Rotated = true })]).Tables);
+
+        var spanning = Statement();
+        spanning.Add(I("Total", 50, 644));
+        spanning.Add(I("Subtotal for the whole month", 150, 644, 170));   // across Description and Amount
+        var unsure = PdfTables.Rebuild(spanning);
+        Assert.Equal(new PdfTableRebuild(null, 0, 1), unsure);
+    }
+
+    // ── read_pdf tables ─────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Tables_RebuildTheReadPages_SayingSo_APageWithoutItemsReadAsUsual()
+    {
+        Pages(3, i => "plain page " + i);
+        _browser.PdfItems[2] = Statement();
+        _browser.PdfItems[3] = [I("Just prose.", 50, 700)];
+
+        string answer = await Read(("pages", "1-3"), ("tables", true));
+        Assert.StartsWith(PdfText.HeaderNext("a.pdf", [1, 2, 3], 3, null) + "\n" + PdfText.TablesRebuilt + "\n", answer, StringComparison.Ordinal);
+        Assert.Contains("plain page 1", answer, StringComparison.Ordinal);
+        Assert.Contains(StatementTable, answer, StringComparison.Ordinal);
+        Assert.Contains("plain page 3", answer, StringComparison.Ordinal);   // no table: the page's own text
+        Assert.EndsWith("\n" + PdfText.TablesNotRead(1), answer, StringComparison.Ordinal);
+        Assert.Equal([1, 2, 3], _browser.PdfReadOptionsSeen.Last().ItemPages!);
+
+        string plain = await Read(("pages", "2"));
+        Assert.DoesNotContain("| Date", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain(PdfText.TablesRebuilt, plain, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Tables_ALongRebuiltPage_IsCut_ItsNoteKeepingTables_AndFromCharReadsOn()
+    {
+        Pages(1, _ => "short");
+        var items = Statement(top: 30_000);
+        for (int r = 0; r < 1_200; r++)
+        {
+            items.Add(I("A long line of prose number " + r.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + " goes here.", 50, 20_000 - r * 15));
+        }
+
+        _browser.PdfItems[1] = items;
+        string first = await Read(("pages", "1"), ("tables", true));
+        var note = Regex.Match(first, @"from_char (\d+) with tables: true\)$");
+        Assert.True(note.Success, first[^300..]);
+        Assert.Contains(StatementTable, first, StringComparison.Ordinal);
+
+        string rest = await Read(("pages", "1"), ("tables", true), ("from_char", int.Parse(note.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.Contains("number 1199 goes here.", rest, StringComparison.Ordinal);
+        Assert.DoesNotContain("| Date", rest, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Texts_ArePinned()
+    {
+        Assert.Equal("Error: annotations lists comments and marks and reads no page text; with it, only pages narrows the list", PdfText.AnnotationsWith);
+        Assert.Equal("Error: tables reads page text with its tables; with it, only pages and from_char", PdfText.TablesWith);
+        Assert.Equal("Error: fields lists the form's fields and reads no page; leave out pages, find, pictures, annotations and tables with it", PdfText.FieldsAlone);
+        Assert.Equal("a.pdf: 14 comments and marks on 5 pages", PdfText.AnnotationsHeader("a.pdf", 14, 5));
+        Assert.Equal("a.pdf: no comments or marks on these pages", PdfText.NoAnnotations("a.pdf"));
+        Assert.Equal("(listed through p. 13; ask again with pages: \"14-\" for the rest)", PdfText.AnnotationsCut(13, "14-"));
+        Assert.Equal("(read the marks on pages 1–1,400 of 2,000; ask again with pages: \"1401-2000\" for the rest)", PdfText.AnnotationsStoppedAt(1, 1_400, 2_000, "1401-2000"));
+        Assert.Equal("(the first 2,000 comments and marks; ask again with pages: \"12-\" for the rest)", PdfText.AnnotationsCapped(2_000, "12-"));
+        Assert.Equal("tables rebuilt from text positions: check figures against the page", PdfText.TablesRebuilt);
+        Assert.Equal("p. 4 has a table-like block left as text; pages \"4\" with pictures: true shows the page to a model that reads pictures", PdfText.TableUnsure(4));
+        Assert.Equal("p. 4's layout couldn't be read; its text is as usual", PdfText.TablesNotRead(4));
+        Assert.Equal(2_000, BrowserPdfReader.MaxAnnotations);
+    }
+}

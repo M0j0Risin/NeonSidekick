@@ -27,6 +27,12 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     private bool _inputClosed;
     private bool _disposed;
     private bool _userStop;
+    private int _hold;   // HoldForeground, HoldEnding or HoldDetached (2026-12-05): who owns the run's end
+    private readonly TaskCompletionSource _detached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private const int HoldForeground = 0;
+    private const int HoldEnding = 1;
+    private const int HoldDetached = 2;
 
     internal ProcessSession(string id, ProcessLaunch launch, ShellChild child, TimeProvider time)
     {
@@ -63,6 +69,41 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// exit is always alerted (<see cref="ProcessAlert.Mine"/>) for the screen's report, never a seeded poll. Set before the watch starts.
     /// </summary>
     public bool Mine { get; internal set; }
+
+    /// <summary>
+    /// Who waits on a foreground run (2026-12-05, the user's ask: <c>/process</c> lists foreground runs too), set by <see cref="ShellRunner.Start"/>
+    /// and kept after the run leaves its list: the footer's waiter clause, and which runs <see cref="ProcessRegistry.Background"/> may move.
+    /// Null for a run the registry started, and for the doctor's probes.
+    /// </summary>
+    public ForegroundOwner? Owner { get; internal set; }
+
+    /// <summary>Whether <see cref="ProcessRegistry.Background"/> moved it from the foreground (2026-12-05): the footer says so while it stays listed.</summary>
+    public bool Moved { get; internal set; }
+
+    /// <summary>Completes once <see cref="TryDetach"/> won (2026-12-05): the waiter's wait ends there, and it returns without a kill.</summary>
+    public Task Detached => _detached.Task;
+
+    /// <summary>
+    /// The waiter's claim before it kills the run (a timeout, Esc, the user's stop): false once the run was moved to the background, which
+    /// then owns it (2026-12-05, review #2 pass 11: a move landing as the timeout fired would adopt a run the tool then killed). True again
+    /// for a second claim.
+    /// </summary>
+    public bool TryClaimEnd() => Interlocked.CompareExchange(ref _hold, HoldEnding, HoldForeground) != HoldDetached;
+
+    /// <summary>The registry's claim before it adopts the run: false once its end was claimed (or it was moved already). Sets <see cref="Detached"/>.</summary>
+    internal bool TryDetach()
+    {
+        if (Interlocked.CompareExchange(ref _hold, HoldDetached, HoldForeground) != HoldForeground)
+        {
+            return false;
+        }
+
+        _detached.TrySetResult();
+        return true;
+    }
+
+    /// <summary>The child tied to the app from now on (<see cref="ShellChild.TieToApp"/>): a moved run ends with the registry, as a background start does.</summary>
+    internal void TieToApp() => _child.TieToApp();
 
     /// <summary>How many lines the last <c>poll</c> had seen; the registry's cursor into <see cref="Output"/>.</summary>
     public long PollCursor { get; set; }

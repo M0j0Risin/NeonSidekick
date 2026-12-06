@@ -47,7 +47,7 @@ public static class BrowserText
     public const string StopName = "Stop";
     public const string HomeName = "Home";
     public const string HistoryName = "History";
-    public const string LinksName = "Saved links";
+    public const string LinksName = "Links";   // "Saved links" until 2026-12-05 (the user's ask)
     public const string GoName = "Go";
     public const string OpenName = "Open in your browser";
 

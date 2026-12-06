@@ -35,6 +35,8 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
     public const string PicturesArgument = "pictures";
     public const string FindArgument = "find";
     public const string FieldsArgument = "fields";
+    public const string AnnotationsArgument = "annotations";
+    public const string TablesArgument = "tables";
 
     /// <summary>
     /// Where one page's text starts (2026-10-22, review S8: a page past the cap was cut with no way to its rest, and the hint sent a text-only
@@ -66,6 +68,8 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             "pictures": { "type": "boolean", "description": "true also sends the pages themselves as pictures (a scan, a chart, a form, a page with no text), a few per call." },
             "find": { "type": "string", "description": "Words to look for: lists the pages that hold every word, with a line from each, instead of the text. Combine with pages to search only those." },
             "fields": { "type": "boolean", "description": "true lists the PDF's form fields instead of its text: each name, kind, value and the values it takes, for pdf_edit's fill_form." },
+            "annotations": { "type": "boolean", "description": "true lists the comments, highlights and notes reviewers left instead of the text, each with its page, author and the text it marks; pages narrows it." },
+            "tables": { "type": "boolean", "description": "true rebuilds clearly aligned tables on the pages read as Markdown tables, from the text's positions." },
             "from_char": { "type": "integer", "description": "With one page in pages: the character of its text to start at, to read on past a long page's cut (its note names the number)." }{{(shares ? ShareProperty : "")}}
           },
           "required": ["path"]
@@ -83,7 +87,8 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
         "Reads a PDF under the working directory (the user's cwd / current directory): its text page by page, starting with the outline of its bookmarks when no pages are given. " +
         "pages takes physical page numbers (\"3\", \"2-5\", \"5-\", \"1,3,7-9\"); a page's printed number shows beside it when it differs. " +
         "A long PDF comes back in part, its header naming the pages to read next. find lists the pages that hold every word given. " +
-        "pictures: true sends the pages as pictures too (for a scan, a chart or a form; it needs a model that sees pictures). fields: true lists a form's fields. read_file cannot read a PDF.";
+        "pictures: true sends the pages as pictures too (for a scan, a chart or a form; it needs a model that sees pictures). fields: true lists a form's fields. " +
+        "annotations: true lists comments, highlights and notes with their authors. tables: true rebuilds clearly aligned tables as Markdown. read_file cannot read a PDF.";
 
     private const string ShareDescription = " With share, or a full \\\\server\\share path, it reads a PDF on that UNC share where it is.";
 
@@ -129,6 +134,16 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             return FileText.BadBoolean(FieldsArgument, raw);
         }
 
+        if (ReadFlag(arguments, AnnotationsArgument, out raw) is not { } annotations)
+        {
+            return FileText.BadBoolean(AnnotationsArgument, raw);
+        }
+
+        if (ReadFlag(arguments, TablesArgument, out raw) is not { } tables)
+        {
+            return FileText.BadBoolean(TablesArgument, raw);
+        }
+
         string find = ToolArguments.ReadString(arguments, FindArgument).Trim();
         string spec = ToolArguments.ReadString(arguments, PagesArgument).Trim().Trim('"');
         if (find.Length > 0 && pictures)
@@ -136,9 +151,14 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             return PdfText.FindNoPictures;
         }
 
-        if (fields && (find.Length > 0 || pictures || spec.Length > 0))
+        if (fields && (find.Length > 0 || pictures || spec.Length > 0 || annotations || tables))
         {
             return PdfText.FieldsAlone;
+        }
+
+        if (tables && !annotations && (find.Length > 0 || pictures))
+        {
+            return PdfText.TablesWith;
         }
 
         PdfPageRange? range = null;
@@ -152,19 +172,24 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             return ClockText.BadInteger(FromCharArgument, rawFrom);
         }
 
+        if (annotations && (find.Length > 0 || pictures || tables || fromChar > 0))
+        {
+            return PdfText.AnnotationsWith;
+        }
+
         if (fromChar > 0 && (range is null || range.Resolve(int.MaxValue).Count != 1))
         {
             return PdfText.FromCharNeedsOnePage;
         }
 
-        var request = new Request(spec, range, pictures, find, ViewImageTool.LimitOf(_effective()), fields, fromChar ?? 0);
+        var request = new Request(spec, range, pictures, find, ViewImageTool.LimitOf(_effective()), fields, fromChar ?? 0, annotations, tables);
         string? share = ToolArguments.ReadString(arguments, ShareArgument).Trim() is { Length: > 0 } named ? named : null;
         return share is null && !OnAShare(path)
             ? await ReadLocalAsync(path, request, cancellationToken).ConfigureAwait(false)
             : await ReadOnShareAsync(share, path, request, cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed record Request(string Spec, PdfPageRange? Range, bool Pictures, string Find, int PictureLimit, bool Fields = false, int FromChar = 0);
+    private sealed record Request(string Spec, PdfPageRange? Range, bool Pictures, string Find, int PictureLimit, bool Fields = false, int FromChar = 0, bool Annotations = false, bool Tables = false);
 
     private async Task<object?> ReadLocalAsync(string path, Request request, CancellationToken cancellationToken)
     {
@@ -245,12 +270,34 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
             return form.Error ?? scope(PdfText.FieldList(display, form.Fields ?? [], form.PureXfa, fence));
         }
 
+        if (request.Annotations)
+        {
+            // The marks alone (2026-12-05, Item #22): every page's from the range's first, cached with the document when read whole.
+            int from = request.Range?.First ?? 1;
+            var reviewed = await _reading.ReadAsync(key, display, bytes, new PdfAsk([], [], Outline: false, Labels: false, MaxPages: 0, Annotations: true, AnnotationsFrom: from), cancellationToken).ConfigureAwait(false);
+            if (reviewed.Error is { } failed)
+            {
+                return failed;
+            }
+
+            if (reviewed.PageCount == 0)
+            {
+                return PdfText.NoPages(display);
+            }
+
+            var within = request.Range?.Resolve(reviewed.PageCount) ?? [.. Enumerable.Range(1, reviewed.PageCount)];
+            return within.Count == 0
+                ? PdfText.PastTheEnd(display, reviewed.PageCount, request.Spec)
+                : scope(AnnotationsAnswer(display, reviewed, within, from, fence));
+        }
+
         bool finding = request.Find.Length > 0;
         IReadOnlyList<int>? pages = request.Range?.Resolve(PdfPageRange.LastOf(request.Range.First, PdfReading.MaxPagesPerRead));
         var pictures = !request.Pictures ? [] : (pages ?? [.. Enumerable.Range(1, request.PictureLimit)]).Take(request.PictureLimit).ToList();
         var ask = finding
             ? new PdfAsk(pages, [], Outline: false, Labels: true, AllPages: pages is null, MaxPages: PdfReading.MaxPagesPerRead)
-            : new PdfAsk(pages?.Take(PagesPerCall).ToList(), pictures, Outline: request.Range is null, Labels: true, MaxPages: PagesPerCall);
+            : new PdfAsk(pages?.Take(PagesPerCall).ToList(), pictures, Outline: request.Range is null, Labels: true, MaxPages: PagesPerCall,
+                ItemPages: request.Tables ? [.. (pages ?? [.. Enumerable.Range(1, PagesPerCall)]).Take(PagesPerCall)] : null);
         var read = await _reading.ReadAsync(key, display, bytes, ask, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
         {
@@ -318,11 +365,36 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
         var shown = new List<int>();
         bool anyText = false;
         int budget = WorkingDirectory.MaxReadChars;
+        var tableNotes = new List<(int Page, string Note)>();
+        bool rebuilt = false;
         foreach (int page in asked)
         {
             if (!read.Texts.TryGetValue(page, out string? pageText))
             {
                 break;   // not read: past this call's pages, or the read stopped short
+            }
+
+            // tables (2026-12-05, Item #24): the page rebuilt from its text's positions before from_char and the cut, so both work on it.
+            if (request.Tables)
+            {
+                if (read.Items?.TryGetValue(page, out var items) != true)
+                {
+                    tableNotes.Add((page, PdfText.TablesNotRead(page)));
+                }
+                else
+                {
+                    var tables = PdfTables.Rebuild(items!);
+                    if (tables.Text is { } withTables)
+                    {
+                        pageText = withTables;
+                        rebuilt = true;
+                    }
+
+                    if (tables.Unsure > 0)
+                    {
+                        tableNotes.Add((page, PdfText.TableUnsure(page)));
+                    }
+                }
             }
 
             // A long page read on from where its cut said (2026-10-22, review S8).
@@ -347,7 +419,7 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
                 if (pageText.Length > Math.Max(room, 0) && shown.Count == 0)
                 {
                     int cut = NeonSidekick.Files.TextCut.SafeLength(pageText, Math.Min(Math.Max(room, 1000), pageText.Length));
-                    body.Append('\n').Append(fence(pageText[..cut])).Append('\n').Append(PdfText.PageCut(page, skipped + cut, skipped + pageText.Length));
+                    body.Append('\n').Append(fence(pageText[..cut])).Append('\n').Append(PdfText.PageCut(page, skipped + cut, skipped + pageText.Length, request.Tables ? PdfText.KeepTables : ""));
                 }
                 else
                 {
@@ -376,7 +448,86 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
         string header = shown.Count == 0
             ? PdfText.ReadFailed(display, read.Detail.Length > 0 ? read.Detail : "no page could be read")
             : PdfText.HeaderNext(display, shown, read.PageCount, nextSpec);
+        if (rebuilt)
+        {
+            header += "\n" + PdfText.TablesRebuilt;
+        }
+
+        foreach (var (_, note) in tableNotes.Where(n => shown.Contains(n.Page)))
+        {
+            body.Append('\n').Append(note);
+        }
+
         return (body.Length == 0 ? header : header + "\n" + body, shown);
+    }
+
+    /// <summary>
+    /// <c>annotations</c>' answer (2026-12-05, Item #22): the header, then the marks of the pages asked in page order, whole pages while they fit
+    /// <see cref="WorkingDirectory.MaxReadChars"/> (a page alone past it cut at a mark's end), then where to go on: a list cut for room, a read
+    /// that stopped short, or the cap reached. Each mark's author, comment and covered text fenced where built.
+    /// </summary>
+    private static string AnnotationsAnswer(string display, PdfPages read, IReadOnlyList<int> within, int from, Func<string, string> fence)
+    {
+        int through = Math.Min(read.AnnotationsThrough, read.PageCount);
+        var wanted = within.Where(p => p >= from && p <= through).ToHashSet();
+        var marks = PdfAnnotations.ToMarks(read.Annotations ?? []).Where(m => wanted.Contains(m.Page)).ToList();
+        var byPage = marks.GroupBy(m => m.Page).OrderBy(g => g.Key).ToList();
+        string? tail = null;
+        if (through < read.PageCount && within.Any(p => p > through))
+        {
+            tail = PdfText.AnnotationsStoppedAt(from, through, read.PageCount, PdfText.Spec([.. within.Where(p => p > through)]));
+        }
+        else if ((read.Annotations?.Count ?? 0) >= BrowserPdfReader.MaxAnnotations && marks.Count > 0)
+        {
+            int lastPage = marks[^1].Page;
+            tail = PdfText.AnnotationsCapped(BrowserPdfReader.MaxAnnotations, lastPage.ToString(CultureInfo.InvariantCulture) + "-");
+        }
+
+        if (marks.Count == 0)
+        {
+            return PdfText.NoAnnotations(display) + (tail is null ? "" : "\n" + tail);
+        }
+
+        var body = new StringBuilder();
+        int budget = WorkingDirectory.MaxReadChars;
+        int lastListed = 0;
+        bool cut = false;
+        foreach (var group in byPage)
+        {
+            string block = ReviewMarks.Format(group.Select(g => g.Mark), fence);
+            if (body.Length + block.Length + 1 > budget)
+            {
+                if (body.Length == 0)
+                {
+                    // One page alone past the room: its marks while they fit, at a mark's end.
+                    foreach (var (_, mark) in group)
+                    {
+                        string line = ReviewMarks.Format([mark], fence);
+                        if (body.Length > 0 && body.Length + line.Length + 1 > budget)
+                        {
+                            break;
+                        }
+
+                        body.Append(body.Length > 0 ? "\n" : "").Append(line);
+                    }
+
+                    lastListed = group.Key;
+                }
+
+                cut = true;
+                break;
+            }
+
+            body.Append(body.Length > 0 ? "\n" : "").Append(block);
+            lastListed = group.Key;
+        }
+
+        if (cut && within.Where(p => p > lastListed).ToList() is { Count: > 0 } rest)
+        {
+            tail = PdfText.AnnotationsCut(lastListed, PdfText.Spec(rest));
+        }
+
+        return PdfText.AnnotationsHeader(display, marks.Count, byPage.Count) + "\n" + body + (tail is null ? "" : "\n" + tail);
     }
 
     /// <summary><c>find</c>'s answer: the pages holding every word (the first <see cref="PdfFind.MaxResults"/>), a line from each.</summary>

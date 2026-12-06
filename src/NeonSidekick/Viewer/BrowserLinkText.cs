@@ -4,7 +4,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Viewer;
 
 /// <summary>
-/// The saved links' wording (2026-10-13, the user's ask: <see cref="BrowserLinks"/>): <c>/browser list</c>'s pane, the <c>/browser</c>
+/// The links' wording (2026-10-13, the user's ask: <see cref="BrowserLinks"/>; "saved links" until 2026-12-05, the user's ask, the model's texts aside): <c>/browser links</c>' pane, the <c>/browser</c>
 /// verbs' answers and the Browser window's ☆ menu. An answer leading with <c>Error: </c> is shown as an error, the rest as a notice
 /// (the <c>/youtube</c> answers' rule). Pinned by the tests.
 /// </summary>
@@ -15,7 +15,7 @@ public static class BrowserLinkText
     // ── The pane ─────────────────────────────────────────────────────────────
 
     /// <summary>The pane's title: the toolbar item's ⭐, as <c>📺 Saved videos</c> is the YouTube item's. Pinned.</summary>
-    public const string PaneTitle = "⭐ Saved links";
+    public const string PaneTitle = "⭐ Links";
 
     public const string AddButton = "⊕ add";
     public const char AddKey = 'a';
@@ -35,16 +35,16 @@ public static class BrowserLinkText
     public const string PaneKeys = "Enter = open · a = add · n = name · e = address · d = remove · c = clear · " + MenuFilter.TypeOrShiftAndCloseKeys;
 
     /// <summary>The one dim row of an empty list, under the same buttons, so add works on it. Pinned.</summary>
-    public const string EmptyRow = "No saved links yet: a adds one, and Ctrl+D in the Browser window saves its page.";
+    public const string EmptyRow = "No links yet: a adds one, and Ctrl+D in the Browser window saves its page.";
 
     /// <summary><see cref="EmptyRow"/> where there is no Browser window (2026-10-17, the Mac pass): no Ctrl+D to name. Pinned.</summary>
-    public const string EmptyRowNoWindow = "No saved links yet: a adds one.";
+    public const string EmptyRowNoWindow = "No links yet: a adds one.";
 
-    /// <summary>No saved links, on the transcript (a printed list, a clear of none).</summary>
-    public const string NoneSaved = "No saved links yet: /browser save <url> adds one, and Ctrl+D in the Browser window saves its page.";
+    /// <summary>No links, on the transcript (a printed list, a clear of none).</summary>
+    public const string NoneSaved = "No links yet: /browser save <url> adds one, and Ctrl+D in the Browser window saves its page.";
 
     /// <summary><see cref="NoneSaved"/> where there is no Browser window (2026-10-17, the Mac pass). Pinned.</summary>
-    public const string NoneSavedNoWindow = "No saved links yet: /browser save <url> adds one.";
+    public const string NoneSavedNoWindow = "No links yet: /browser save <url> adds one.";
 
     /// <summary>
     /// The count over the pane's rows and the printed list. With no Browser window (<paramref name="window"/> false: a Mac, 2026-10-17,
@@ -123,9 +123,9 @@ public static class BrowserLinkText
     /// missing name is filled).
     /// </summary>
     public static string AlreadySaved(BrowserLink link) =>
-        link.Name is { Length: > 0 } ? $"{link.Url} is saved already, as {Name(link)}; ✎ name on /browser list renames it." : $"{link.Url} is saved already.";
+        link.Name is { Length: > 0 } ? $"{link.Url} is saved already, as {Name(link)}; ✎ name on /browser links renames it." : $"{link.Url} is saved already.";
 
-    public static string Removed(BrowserLink link) => $"Removed {Name(link)} from the saved links.";
+    public static string Removed(BrowserLink link) => $"Removed {Name(link)} from your links.";
 
     /// <summary>
     /// <c>web_save_link</c>'s <see cref="Removed"/> (2026-11-16, the web-tools review's #19): a saved name can be a page's title, so the model
@@ -136,7 +136,7 @@ public static class BrowserLinkText
         ArgumentNullException.ThrowIfNull(link);
         return link.Name is { Length: > 0 } name
             ? Llm.Tools.UntrustedText.WithNote($"Removed \"{Llm.Tools.UntrustedText.Fenced(name)}\" from the saved links.")
-            : Removed(link);
+            : $"Removed {Name(link)} from the saved links.";   // the model's words keep "saved links" (2026-12-05): apart from a page's links
     }
 
     public static string Renamed(BrowserLink link, string? name) =>
@@ -145,22 +145,22 @@ public static class BrowserLinkText
     public static string Readdressed(BrowserLink link, string url) => $"{Name(link)} goes to {url} now.";
 
     /// <summary>The question before the pane's remove.</summary>
-    public static string RemovePrompt(BrowserLink link) => $"⭐ Remove {Name(link)} from the saved links?";
+    public static string RemovePrompt(BrowserLink link) => $"⭐ Remove {Name(link)} from your links?";
 
-    /// <summary>The question before the pane's clear all and <c>/browser list --clear</c>. Pinned.</summary>
-    public static string ClearPrompt(int count) => count == 1 ? "⭐ Remove the one saved link?" : $"⭐ Remove all {Links(count)}?";
+    /// <summary>The question before the pane's clear all and <c>/browser links --clear</c>. Pinned.</summary>
+    public static string ClearPrompt(int count) => count == 1 ? "⭐ Remove the one link?" : $"⭐ Remove all {Links(count)}?";
 
-    /// <summary>Every saved link taken off. Pinned.</summary>
+    /// <summary>Every link taken off. Pinned.</summary>
     public static string Cleared(int count) => $"Removed {Links(count)}.";
 
-    /// <summary>What names no saved link: for a number, the list's size with it.</summary>
+    /// <summary>What names no link: for a number, the list's size with it.</summary>
     public static string NotSaved(string? text, int count) =>
         int.TryParse((text ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _)
-            ? ErrorPrefix + $"There is no saved link {text!.Trim()}: " + (count == 0 ? "none is saved yet." : $"the list runs 1 to {count.ToString(CultureInfo.InvariantCulture)}.")
-            : ErrorPrefix + $"\"{text}\" is no saved link: give its number in /browser list or its address.";
+            ? ErrorPrefix + $"There is no link {text!.Trim()}: " + (count == 0 ? "none is saved yet." : $"the list runs 1 to {count.ToString(CultureInfo.InvariantCulture)}.")
+            : ErrorPrefix + $"\"{text}\" is no link: give its number in /browser links or its address.";
 
     /// <summary>The list could not be written (the log has why).</summary>
-    public const string SaveFailed = "Could not write the saved links (" + BrowserLinks.FileName + "); the log says why.";
+    public const string SaveFailed = "Could not write the links (" + BrowserLinks.FileName + "); the log says why.";
 
     /// <summary>The file is a newer NeonSidekick's: left alone, nothing changed. Pinned.</summary>
     public const string NewerFile = BrowserLinks.FileName + " was saved by a newer NeonSidekick; update to change it.";
@@ -170,7 +170,7 @@ public static class BrowserLinkText
     /// <summary>An address with a user name or password: the list is a plain file. Pinned.</summary>
     public const string Credentials = "An address with a user name or password in it is not saved: " + BrowserLinks.FileName + " is a plain file.";
 
-    public const string Duplicate = "Another saved link has that address already.";
+    public const string Duplicate = "Another link has that address already.";
 
     /// <summary>A local PDF the window shows (2026-10-14): a copy that goes when the window closes, so no link. Pinned.</summary>
     /// <summary>A Web UI sign-in link offered for saving (later on 2026-10-15). Pinned.</summary>
@@ -192,8 +192,8 @@ public static class BrowserLinkText
         _ => null,
     };
 
-    /// <summary>The <c>/browser</c> saved-link verbs' usage. Pinned.</summary>
-    public const string Usage = "Usage: /browser save [<url> [name]] · /browser list [--clear] · /browser unsave <n|url> · /browser <n> opens a saved link";
+    /// <summary>The <c>/browser</c> link verbs' usage. Pinned.</summary>
+    public const string Usage = "Usage: /browser save [<url> [name]] · /browser links [--clear] · /browser unsave <n|url> · /browser <n> opens a link";
 
     /// <summary>The pane's add, name or address with no input row to type on.</summary>
     public const string NeedsInput = "Typing an address or a name needs the input row: /browser save <url> [name] adds one.";
@@ -276,17 +276,17 @@ public static class BrowserLinkText
 
     public const string SaveThisPage = "Save this page";
     public const string RemoveThisPage = "Remove this page";
-    public const string NoneInMenu = "No saved links yet";
+    public const string NoneInMenu = "No links yet";
 
     /// <summary>An overflow submenu's name: the numbers of its first and last links, <c>16–40</c>. Pinned.</summary>
     public static string SubmenuLabel(int first, int last) =>
         first.ToString(CultureInfo.InvariantCulture) + "–" + last.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The dim row past the menu's room. Pinned.</summary>
-    public static string MoreInList(int count) => $"{count.ToString(CultureInfo.InvariantCulture)} more in /browser list";
+    public static string MoreInList(int count) => $"{count.ToString(CultureInfo.InvariantCulture)} more in /browser links";
 
     private static string Links(int count) =>
-        $"{count.ToString(CultureInfo.InvariantCulture)} saved link{(count == 1 ? "" : "s")}";
+        $"{count.ToString(CultureInfo.InvariantCulture)} link{(count == 1 ? "" : "s")}";
 
     /// <summary><paramref name="text"/> in exactly <paramref name="width"/> cells: cut with an ellipsis, or padded with blanks.</summary>
     private static string Cell(string text, int width)

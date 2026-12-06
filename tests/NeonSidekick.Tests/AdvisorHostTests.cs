@@ -88,6 +88,42 @@ public sealed class AdvisorHostTests : IDisposable
         Assert.Equal(3, _built.Count);   // the profile file changed: linked anew
     }
 
+    /// <summary>
+    /// A kept link on an extra embedded server (2026-12-05, feature idea #27): an extra's idle unload changes neither the main endpoint nor the
+    /// main server, so the link remembers its extra and is made again once that extra is gone, which starts it afresh.
+    /// </summary>
+    [Fact]
+    public async Task ALinkOnAnExtra_IsMadeAgain_OnceItsExtraStopped()
+    {
+        var embedded = new FakeEmbeddedLlm().Installed("gemma-4-12b");
+        Profiles.Create(_home, "coder", new AppSettingsData { LlmUrl = "embedded", LlmModel = "gemma-4-12b", EmbeddedLlmServer = true });
+        _effective = new AppSettingsData { AdvisorList = [new AdvisorEntry("coder", "coder")], AdvisorEmbedded = "multi-server" };
+        using var session = new LlmSession(
+            new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            (LlmEndpoint _, LlmTimeouts _, ChatClientFor owner) =>
+            {
+                _built.Add(owner);
+                var client = new FakeChatClient();
+                _clients.Add(client);
+                return client;
+            },
+            embedded: embedded);
+        using var host = new AdvisorHost(session, () => _home, () => _effective);
+        var profile = host.Read("coder")!;
+
+        Assert.Null((await host.LinkAsync(profile, CancellationToken.None)).Problem);
+        Assert.Null((await host.LinkAsync(profile, CancellationToken.None)).Problem);
+        Assert.Single(_built);                                  // kept while its extra runs
+        Assert.Equal(["gemma-4-12b"], embedded.ExtraStarts);
+
+        Assert.NotNull(embedded.StopExtra("gemma-4-12b").Stopped);   // the extra's idle unload
+        Assert.Null((await host.LinkAsync(profile, CancellationToken.None)).Problem);
+        Assert.Equal(2, _built.Count);                          // made again, not the stale link to the dead port
+        Assert.Equal(["gemma-4-12b", "gemma-4-12b"], embedded.ExtraStarts);
+        Assert.True(_clients[0].Disposed);
+    }
+
     [Fact]
     public async Task Reset_DisposesEveryLink_AndTheNextCallLinksAnew()
     {

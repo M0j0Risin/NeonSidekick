@@ -139,7 +139,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  · Files (19)", output, StringComparison.Ordinal);
+        Assert.Contains("  · Files (20)", output, StringComparison.Ordinal);
         Assert.DoesNotContain("  · Persona — ", output, StringComparison.Ordinal);
         Assert.DoesNotContain("  · Skills — ", output, StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.NothingCounted, output, StringComparison.Ordinal);

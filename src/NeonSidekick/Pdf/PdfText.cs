@@ -158,8 +158,49 @@ public static class PdfText
     public static string PastTheEnd(string path, int pageCount, string spec) =>
         $"Error: '{path}' has {Pages(pageCount)}; pages \"{spec}\" names none of them";
 
-    /// <summary><c>fields</c> asked with pages, find or pictures (gap 98). Pinned.</summary>
-    public const string FieldsAlone = "Error: fields lists the form's fields and reads no page; leave out pages, find and pictures with it";
+    /// <summary><c>fields</c> asked with pages, find, pictures, annotations or tables (gap 98; the last two 2026-12-05). Pinned.</summary>
+    public const string FieldsAlone = "Error: fields lists the form's fields and reads no page; leave out pages, find, pictures, annotations and tables with it";
+
+    /// <summary><c>annotations</c> with <c>find</c>, <c>pictures</c>, <c>tables</c> or <c>from_char</c> (2026-12-05, Item #22). Pinned.</summary>
+    public const string AnnotationsWith = "Error: annotations lists comments and marks and reads no page text; with it, only pages narrows the list";
+
+    /// <summary><c>tables</c> with <c>find</c> or <c>pictures</c> (2026-12-05, Item #24). Pinned.</summary>
+    public const string TablesWith = "Error: tables reads page text with its tables; with it, only pages and from_char";
+
+    /// <summary>A mark's place (2026-12-05, Item #22). Pinned.</summary>
+    public static string AnnotationPage(int page) => "p. " + page.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary><c>annotations</c>' header: how many marks on how many pages (2026-12-05, Item #22). Pinned.</summary>
+    public static string AnnotationsHeader(string path, int marks, int pages) =>
+        $"{path}: " + (marks == 1 ? "1 comment or mark" : marks.ToString("N0", CultureInfo.InvariantCulture) + " comments and marks") + " on " + Pages(pages);
+
+    /// <summary>No marks on the pages asked (2026-12-05, Item #22). Pinned.</summary>
+    public static string NoAnnotations(string path) => $"{path}: no comments or marks on these pages";
+
+    /// <summary>A list past an answer's room, cut at a page's end (2026-12-05, Item #22). Pinned.</summary>
+    public static string AnnotationsCut(int listedThrough, string next) =>
+        $"(listed through p. {listedThrough.ToString(CultureInfo.InvariantCulture)}; ask again with pages: \"{next}\" for the rest)";
+
+    /// <summary>A read of the marks that stopped short (2026-12-05, Item #22): what it read, and where to go on. Pinned.</summary>
+    public static string AnnotationsStoppedAt(int from, int through, int pageCount, string next) =>
+        $"(read the marks on pages {from.ToString("N0", CultureInfo.InvariantCulture)}–{through.ToString("N0", CultureInfo.InvariantCulture)} of {pageCount.ToString("N0", CultureInfo.InvariantCulture)}; ask again with pages: \"{next}\" for the rest)";
+
+    /// <summary>The most marks one read lists, reached (2026-12-05, Item #22). Pinned.</summary>
+    public static string AnnotationsCapped(int max, string next) =>
+        $"(the first {max.ToString("N0", CultureInfo.InvariantCulture)} comments and marks; ask again with pages: \"{next}\" for the rest)";
+
+    /// <summary><c>tables</c>' warning under the header when a table was rebuilt (2026-12-05, Item #24). Pinned.</summary>
+    public const string TablesRebuilt = "tables rebuilt from text positions: check figures against the page";
+
+    /// <summary>A table-like block left as text (2026-12-05, Item #24). Pinned.</summary>
+    public static string TableUnsure(int page) =>
+        $"p. {page.ToString(CultureInfo.InvariantCulture)} has a table-like block left as text; pages \"{page.ToString(CultureInfo.InvariantCulture)}\" with pictures: true shows the page to a model that reads pictures";
+
+    /// <summary>A page whose text positions couldn't be read (2026-12-05, Item #24). Pinned.</summary>
+    public static string TablesNotRead(int page) => $"p. {page.ToString(CultureInfo.InvariantCulture)}'s layout couldn't be read; its text is as usual";
+
+    /// <summary>The cut note's tail under <c>tables</c> (2026-12-05, Item #24): an offset into the rebuilt page. Pinned.</summary>
+    public const string KeepTables = " with tables: true";
 
     /// <summary>The most fields <c>read_pdf</c> lists.</summary>
     public const int MaxFieldLines = 200;
@@ -296,8 +337,8 @@ public static class PdfText
         "(no text on these pages: a scan or pictures only; call read_pdf again with pictures: true to look at them)";
 
     /// <summary>A page longer than the read's cap, cut (gap 90). Pinned.</summary>
-    public static string PageCut(int page, int shown, int total) =>
-        $"(page {page.ToString(CultureInfo.InvariantCulture)} cut at {shown.ToString("N0", CultureInfo.InvariantCulture)} of {total.ToString("N0", CultureInfo.InvariantCulture)} characters; next: pages \"{page.ToString(CultureInfo.InvariantCulture)}\" with from_char {shown.ToString(CultureInfo.InvariantCulture)})";
+    public static string PageCut(int page, int shown, int total, string tail = "") =>
+        $"(page {page.ToString(CultureInfo.InvariantCulture)} cut at {shown.ToString("N0", CultureInfo.InvariantCulture)} of {total.ToString("N0", CultureInfo.InvariantCulture)} characters; next: pages \"{page.ToString(CultureInfo.InvariantCulture)}\" with from_char {shown.ToString(CultureInfo.InvariantCulture)}{tail})";
 
     /// <summary><c>from_char</c> without exactly one page (2026-10-22, review S8). Prompt text.</summary>
     public const string FromCharNeedsOnePage = "Error: from_char reads on within one page: give pages a single page number with it";

@@ -17,10 +17,16 @@ public interface IFolderSource
     bool Exists(string path);
 
     /// <summary>
-    /// The files of <paramref name="path"/> as full paths, in list order (2026-10-09, <c>/browse</c>): read only by a tree made
+    /// The files of <paramref name="path"/> as full paths, in list order (2026-10-09, <c>/browse</c>; <c>/tree</c>'s since 2026-12-05): read only by a tree made
     /// <c>withFiles</c>, after <see cref="Children"/>; none by default, so a folder picker's source never lists one.
     /// </summary>
     IReadOnlyList<string> Files(string path) => [];
+
+    /// <summary>
+    /// A file's length in bytes as <see cref="Files"/> found it (2026-12-05, <c>/tree</c>'s sizes: kept from the listing, no stat per drawn
+    /// row); null when the source keeps none.
+    /// </summary>
+    long? Size(string path) => null;
 }
 
 /// <summary>
@@ -123,8 +129,11 @@ public sealed class FolderNode
         IsFile = isFile;
     }
 
-    /// <summary>A file, listed by a tree made <c>withFiles</c> (2026-10-09, <c>/browse</c>): a leaf never read or expanded.</summary>
+    /// <summary>A file, listed by a tree made <c>withFiles</c> (2026-10-09, <c>/browse</c>, <c>/tree</c> since 2026-12-05): a leaf never read or expanded.</summary>
     public bool IsFile { get; }
+
+    /// <summary>A file's length in bytes, from the source's listing (<see cref="IFolderSource.Size"/>, 2026-12-05); null for a folder or none kept.</summary>
+    public long? Size { get; internal set; }
 
     /// <summary>A <see cref="FolderShortcut"/>'s root: <see cref="Name"/> is its label, drawn behind <see cref="ShortcutGlyph"/>.</summary>
     public bool IsShortcut => ShortcutGlyph is not null;
@@ -173,7 +182,7 @@ public sealed class FolderTree
 
     /// <param name="source">Where the folders come from.</param>
     /// <param name="shortcuts">Named roots listed above the source's, in the order given; none by default.</param>
-    /// <param name="withFiles">Each folder's files listed after its subfolders, Explorer's order (2026-10-09, <c>/browse</c>); folders alone by default.</param>
+    /// <param name="withFiles">Each folder's files listed after its subfolders, Explorer's order (2026-10-09, <c>/tree</c>'s since 2026-12-05); folders alone by default.</param>
     public FolderTree(IFolderSource source, IReadOnlyList<FolderShortcut>? shortcuts = null, bool withFiles = false)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -269,6 +278,86 @@ public sealed class FolderTree
         return root is null ? 0 : _roots.IndexOf(root);
     }
 
+    /// <summary>
+    /// ⊞ expand all (2026-12-05, the user's ask: <c>/tree</c>'s whole tree at once, on its pane): every folder opened depth first until
+    /// <see cref="Visible"/> holds <paramref name="cap"/> rows. A folder is read whole, so the walk may end a folder's worth past the cap.
+    /// Answers the row of the node the cursor was on, and whether folders were left closed.
+    /// </summary>
+    public (int Row, bool Stopped) ExpandAll(int row, int cap)
+    {
+        var at = row >= 0 && row < _visible.Count ? _visible[row] : null;
+        var stack = new Stack<FolderNode>();
+        for (int i = _roots.Count - 1; i >= 0; i--)
+        {
+            stack.Push(_roots[i]);
+        }
+
+        bool stopped = false;
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            if (node.IsFile)
+            {
+                continue;
+            }
+
+            if (_visible.Count >= cap)
+            {
+                // Folders left closed: the note says the walk stopped; files alone left don't count.
+                stopped = !node.Denied || stack.Any(n => !n.IsFile && !n.Denied);
+                break;
+            }
+
+            if (!Load(node) || node.Loaded!.Count == 0)
+            {
+                continue;
+            }
+
+            if (!node.Expanded)
+            {
+                node.Expanded = true;
+                Rebuild();
+            }
+
+            for (int i = node.Loaded.Count - 1; i >= 0; i--)
+            {
+                stack.Push(node.Loaded[i]);
+            }
+        }
+
+        Rebuild();
+        return (at is null ? 0 : Math.Max(0, _visible.IndexOf(at)), stopped);
+    }
+
+    /// <summary>
+    /// The node at <paramref name="row"/> taken out of its parent's list (2026-12-05, a delete in the tree pane): its rows go, an opened
+    /// folder's with it, and nothing is read again. A parent left empty draws as a leaf. Answers the cursor's row after: the next row, else
+    /// the one before. A root, or a row off the list, is left alone.
+    /// </summary>
+    public int Remove(int row)
+    {
+        if (row < 0 || row >= _visible.Count)
+        {
+            return 0;
+        }
+
+        int parentRow = ParentOf(row);
+        if (parentRow < 0)
+        {
+            return row;
+        }
+
+        var parent = _visible[parentRow];
+        parent.Loaded!.Remove(_visible[row]);
+        if (parent.Loaded.Count == 0)
+        {
+            parent.Expanded = false;
+        }
+
+        Rebuild();
+        return Math.Clamp(row, 0, Math.Max(0, _visible.Count - 1));
+    }
+
     /// <summary>The row of the node one up from the node at <paramref name="row"/>; −1 for a root or a row off the list.</summary>
     public int ParentOf(int row)
     {
@@ -294,7 +383,7 @@ public sealed class FolderTree
     /// answers its row; the deepest folder found when the path runs out (a drive not listed is
     /// row 0). A folder on the way the source does not list (hidden under the default mode, as
     /// the profile's <c>.neonsidekick</c> is) is added to its parent's list when it exists, so
-    /// the working directory is always in view. With <paramref name="selectFile"/> (2026-11-01, <c>/browse &lt;file&gt;</c>) a path
+    /// the working directory is always in view. With <paramref name="selectFile"/> (2026-11-01, <c>/tree &lt;file&gt;</c>) a path
     /// ending at a file the folder lists answers the file's row, its folder expanded; a file the folder doesn't list (hidden) answers the folder's.
     /// </summary>
     public int ExpandTo(string path, bool selectFile = false)
@@ -441,7 +530,7 @@ public sealed class FolderTree
             {
                 foreach (var path in _source.Files(node.Path))
                 {
-                    loaded.Add(new FolderNode(path, NameOf(path), node.Depth + 1, isFile: true));
+                    loaded.Add(new FolderNode(path, NameOf(path), node.Depth + 1, isFile: true) { Size = _source.Size(path) });
                 }
             }
 

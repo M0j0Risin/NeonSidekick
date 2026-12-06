@@ -631,8 +631,101 @@ public static partial class UsageText
     public static string ContextHeadline(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return facts.KvCache is { Length: > 0 } kv ? kv + Sep + CountHeadline(facts) : CountHeadline(facts);   // 8-bit · ~38,286 of 213,760 · 18% (2026-12-04)
+        // The KV precision led it from 2026-12-04 (8-bit · ~38,286 of 213,760 · 18%); since 2026-12-05 (the user's pick) it is on the model line.
+        return CountHeadline(facts);
     }
+
+    // ── the model line (2026-12-05, the user's picks: the Model section gives way to one line above the meter) ──
+
+    public const string ServerEmbedded = "embedded";
+    public const string ServerSelfHosted = "self-hosted";
+    public const string ServerDocker = "Docker";
+    public const string ServerAnthropic = "Anthropic";
+    public const string ServerOpenAI = "OpenAI";
+    public const string ServerClaudeCode = "Claude Code";
+
+    /// <summary>
+    /// The model line's server word for an <see cref="Advisors.AdvisorServer.Kind"/> (2026-12-05): <see cref="ServerEmbedded"/>,
+    /// <see cref="ServerSelfHosted"/> for any other server by URL, …; null for a scan (no server yet). Pinned.
+    /// </summary>
+    public static string? ServerWord(string kind) => kind switch
+    {
+        Advisors.AdvisorServer.Embedded => ServerEmbedded,
+        Advisors.AdvisorServer.Docker => ServerDocker,
+        Advisors.AdvisorServer.Anthropic => ServerAnthropic,
+        Advisors.AdvisorServer.OpenAI => ServerOpenAI,
+        Advisors.AdvisorServer.ClaudeCode => ServerClaudeCode,
+        Advisors.AdvisorServer.Http => ServerSelfHosted,
+        _ => null,
+    };
+
+    /// <summary>The model line's dim tail (2026-12-05): <c> · embedded · 8-bit</c>, each part only when known; empty with neither.</summary>
+    public static string ModelLineTail(ContextFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return (facts.Server is { Length: > 0 } server ? Sep + server : "") + (facts.KvCache is { Length: > 0 } kv ? Sep + kv : "");
+    }
+
+    /// <summary>
+    /// The model line (2026-12-05, the user's picks): the model in use, its server and an embedded model's KV precision,
+    /// <c>qwen3-coder-30b · embedded · 8-bit</c>; null with no model. Plain, whole: the pane's cuts the id to its width. Pure.
+    /// </summary>
+    public static string? ModelLine(ContextFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts.ModelId is { Length: > 0 } id ? id + ModelLineTail(facts) : null;
+    }
+
+    // ── the cache meter (2026-12-05, the user's pick: Tokens opens with what This run's prompts read from the cache) ──
+
+    public const string LegendCacheRead = "cache read";
+    public const string LegendNewPrompt = "new prompt";
+    public const string LegendCompletion = "completion";
+
+    /// <summary>The cache meter's headline after <c>This run</c>: <c>73% cached</c>, the prompt's share read from the cache. Pinned.</summary>
+    public static string CachedShare(int percent) => PercentText(percent) + " cached";
+
+    /// <summary>
+    /// The cache meter's pieces over <paramref name="run"/> (2026-12-05): the prompt read from the cache (never past the prompt: <c>Input</c>
+    /// already holds the cache reads on every client), the rest of the prompt, the completion less its thinking, and the thinking; empty
+    /// without a cache read. Their sum is the meter's window, so nothing reads free. Pure.
+    /// </summary>
+    public static IReadOnlyList<(ContextPiece Piece, long Tokens)> CachePieces(TokenUsage run)
+    {
+        long read = Math.Min(Math.Max(0, run.CacheRead ?? 0), Math.Max(0, run.Input));
+        if (read <= 0)
+        {
+            return [];
+        }
+
+        long thinking = Math.Max(0, run.Reasoning ?? 0);
+        return
+        [
+            (ContextPiece.CacheRead, read),
+            (ContextPiece.NewPrompt, Math.Max(0, run.Input) - read),
+            (ContextPiece.Completion, Math.Max(0, run.Output - thinking)),
+            (ContextPiece.Thinking, thinking),
+        ];
+    }
+
+    /// <summary>The cache meter's headline: <c>This run · 73% cached</c>, the share rounded as the Context headline's. Pure.</summary>
+    public static string CacheHeadline(TokenUsage run)
+    {
+        long read = Math.Min(Math.Max(0, run.CacheRead ?? 0), Math.Max(0, run.Input));
+        int percent = run.Input > 0 ? (int)Math.Round(read * 100.0 / run.Input) : 0;
+        return ThisRunColumn + Sep + CachedShare(percent);
+    }
+
+    /// <summary>The cache meter's legend: each piece's word and figure, a zero completion or thinking left out.</summary>
+    public static IReadOnlyList<(ContextPiece Piece, string Word, string Value)> CacheLegend(IReadOnlyList<(ContextPiece Piece, long Tokens)> pieces) =>
+        [.. pieces.Where(p => p.Tokens > 0 || p.Piece is ContextPiece.CacheRead or ContextPiece.NewPrompt)
+            .Select(p => (p.Piece, p.Piece switch
+            {
+                ContextPiece.CacheRead => LegendCacheRead,
+                ContextPiece.NewPrompt => LegendNewPrompt,
+                ContextPiece.Completion => LegendCompletion,
+                _ => LegendThinking,
+            }, CompactNumber(p.Tokens)))];
 
     private static string CountHeadline(ContextFacts facts)
     {
@@ -1506,15 +1599,21 @@ public static partial class UsageText
     /// </summary>
     public static char PieceGlyph(ContextPiece piece, bool noColor) => !noColor ? '█' : piece switch
     {
-        ContextPiece.Prompt => '█',
-        ContextPiece.Tools => '▓',
-        ContextPiece.History => '▒',
+        ContextPiece.Prompt or ContextPiece.CacheRead => '█',
+        ContextPiece.Tools or ContextPiece.NewPrompt => '▓',
+        ContextPiece.History or ContextPiece.Completion => '▒',
         _ => '▚',
     };
 
-    /// <summary>A piece's color: the prompt Primary, tools Secondary, history Tertiary, pictures Warm, thinking Highlight, free Dimmer, over Warn.</summary>
+    /// <summary>
+    /// A piece's color: the prompt Primary, tools Secondary, history Tertiary, pictures Warm, thinking Highlight, free Dimmer, over Warn; the
+    /// cache meter's (2026-12-05) cache read Good, new prompt Tint, completion Dim (Deep fails the 2.5 contrast on most built-in themes).
+    /// </summary>
     public static Color PieceColor(ContextPiece piece) => piece switch
     {
+        ContextPiece.CacheRead => Theme.Good,
+        ContextPiece.NewPrompt => Theme.Tint,
+        ContextPiece.Completion => Theme.Dim,
         ContextPiece.Prompt => Theme.Primary,
         ContextPiece.Tools => Theme.Secondary,
         ContextPiece.History => Theme.Tertiary,
@@ -1534,22 +1633,26 @@ public static partial class UsageText
     public static IReadOnlyList<string> ContextLines(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
+        // The model line first (2026-12-05, the pane's order; the Model section's copy after the breakdown until then), whole: no width here.
+        string[] model = ModelLine(facts) is { } modelLine ? [modelLine] : [];
         if (facts.ClaudeCode)
         {
-            return [ClaudeCodeContext];
+            return [.. model, ClaudeCodeContext];
         }
 
         // The count itself when nothing changed since (2026-11-28), else the scaled estimate and the next-request note.
         long figure = facts.CountMatches ? facts.LastCounted : facts.ShownEstimate;
         string mark = facts.CountMatches ? "" : EstimateMark.ToString();
         string next = !facts.CountMatches && facts.Calibrated ? "; " + NextRequest(facts.LastCounted) : "";
-        var lines = new List<string>(12)
-        {
+        var lines = new List<string>(13);
+        lines.AddRange(model);
+        lines.AddRange(
+        [
             facts.Window is { } w
                 ? $"Context: {mark}{N0(figure)} of {N0(w.Tokens)} tokens ({PercentText(Percent(figure, w) ?? 0)}, {w.Source}){next}"
                 : $"Context: {mark}{N0(figure)} tokens; window {WindowUnknown}{next}",
             PlainLegend(facts),
-        };
+        ]);
         if (ContextReference(facts) is { } reference)
         {
             lines.Add("(" + reference + ")");
@@ -1656,35 +1759,32 @@ public static partial class UsageText
         return ContextParts(inUse, window, "", tally.LastKnownSpeed is { } speed ? Speed(speed, 0) : null);
     }
 
-    /// <summary>What marks a figure of the busy row's <see cref="BusyHintPart"/> as estimated. Pinned.</summary>
+    /// <summary>What marks an estimated figure in <c>/usage</c> (the busy row's too until 2026-12-05, the user's ask: its figures update live, unmarked). Pinned.</summary>
     public const string EstimateMark = "~";
 
     /// <summary>
     /// The busy row's part (2026-09-25, <c>LLM mid-turn usage</c>): the <see cref="HintPart"/> shape while a turn runs.
     /// <see cref="MidTurnUsage.LastKnown"/> is the server's figures as of the last completed request, the speed
     /// <see cref="TokenTally.LastKnownSpeed"/> (the turn before's until this one reports). <see cref="MidTurnUsage.Estimate"/>
-    /// is the same until the request streaming now (<paramref name="live"/>) has a chunk, then every figure estimated and
-    /// marked <see cref="EstimateMark"/>: the last request's total plus the chunks streamed, and the chunks' rate
-    /// (<c>~5.1k / 151.4k · ~3% · ~41 tok/s</c>). The base leaves out what the request added before it streamed (the new
+    /// is the same until the request streaming now (<paramref name="live"/>) has a chunk, then every figure estimated: the last request's
+    /// total plus the chunks streamed, and the chunks' rate (<c>5.1k / 151.4k · 3% · 41 tok/s</c>; marked <see cref="EstimateMark"/> until
+    /// 2026-12-05, the user's ask: the figures still move, unmarked). The base leaves out what the request added before it streamed (the new
     /// message, the tool results) — the server's report puts it right when the request ends. Null while nothing is known,
     /// and the last-known figures null while <see cref="TokenTally.HintHidden"/> (2026-10-03: another model's, through a
     /// load's spinner); the live estimate still shows then, being the new model's own count. Before the live rate is given
-    /// (<see cref="StreamMeter.MinRateSpan"/>, 2026-10-26) the speed is the last known one, unmarked, and none while hidden.
+    /// (<see cref="StreamMeter.MinRateSpan"/>, 2026-10-26) the speed is the last known one, and none while hidden.
     /// </summary>
     public static string? BusyHintPart(TokenTally tally, ContextLength? window, MidTurnUsage mode, StreamMeter.Reading live) =>
         BusyHintParts(tally, window, mode, live)?.Joined;
 
-    /// <summary><see cref="BusyHintPart"/> in its three figures (2026-10-15), each estimated one with its <see cref="EstimateMark"/>.</summary>
+    /// <summary><see cref="BusyHintPart"/> in its three figures (2026-10-15), unmarked since 2026-12-05; the speed <see cref="TokensPerSecond"/>'s.</summary>
     public static UsageParts? BusyHintParts(TokenTally tally, ContextLength? window, MidTurnUsage mode, StreamMeter.Reading live)
     {
         ArgumentNullException.ThrowIfNull(tally);
         var (inUse, estimated) = InUse(tally, mode, live);
         if (estimated)
         {
-            string? streaming = live.ChunksPerSecond is { } rate ? EstimateMark + Speed(rate, 0)
-                : !tally.HintHidden && tally.LastKnownSpeed is { } last ? Speed(last, 0)
-                : null;
-            return ContextParts(inUse, window, EstimateMark, streaming);
+            return ContextParts(inUse, window, "", TokensPerSecond(tally, mode, live) is { } rate ? Speed(rate, 0) : null);
         }
 
         if (inUse == 0 || tally.HintHidden)
@@ -1693,6 +1793,23 @@ public static partial class UsageText
         }
 
         return ContextParts(inUse, window, "", tally.LastKnownSpeed is { } speed ? Speed(speed, 0) : null);
+    }
+
+    /// <summary>
+    /// The performance bar's TOKS figure (2026-12-05, the user's ask): the busy row's speed, from one place so the two never disagree. While a
+    /// request streams under <see cref="MidTurnUsage.Estimate"/> with a rate given, that rate (even while <see cref="TokenTally.HintHidden"/>: it
+    /// is the new model's own); else null while hidden (another model's speed); else <see cref="TokenTally.LastKnownSpeed"/>. Idle after
+    /// <c>/clear</c> the Status bar shows no usage, but this keeps the model's last speed: it is still that model's. Pure.
+    /// </summary>
+    public static double? TokensPerSecond(TokenTally tally, MidTurnUsage mode, StreamMeter.Reading live)
+    {
+        ArgumentNullException.ThrowIfNull(tally);
+        if (mode == MidTurnUsage.Estimate && live is { Streaming: true, Chunks: > 0, ChunksPerSecond: { } rate })
+        {
+            return rate;
+        }
+
+        return tally.HintHidden ? null : tally.LastKnownSpeed;
     }
 
     /// <summary>
@@ -1862,6 +1979,12 @@ public sealed record UsageParts(string Tokens, string? Percent, string? Speed)
 {
     /// <summary>The figures as the hint row reads them: <c>4.6k / 151.4k · 3% · 42 tok/s</c>.</summary>
     public string Joined => Tokens + (Percent is null ? "" : UsageText.Sep + Percent) + (Speed is null ? "" : UsageText.Sep + Speed);
+
+    /// <summary>
+    /// The figures less what the performance bar shows (2026-12-05, the user's ask): the share while its CTX meter is drawn, the speed while TOKS
+    /// is. The token count always stays (no meter shows it), so the Status bar's item never empties. Pure.
+    /// </summary>
+    public UsageParts Without(bool percent, bool speed) => this with { Percent = percent ? null : Percent, Speed = speed ? null : Speed };
 }
 
 /// <summary>One section of the <c>/usage</c> pane (2026-10-16): its heading, its note on the rule, its label and value rows.</summary>
@@ -2027,6 +2150,11 @@ public enum ContextPiece
     Thinking,
     Free,
     Over,
+
+    // The Tokens section's cache meter (2026-12-05): never a Context row, so never a stop.
+    CacheRead,
+    NewPrompt,
+    Completion,
 }
 
 /// <summary>
@@ -2100,7 +2228,9 @@ public sealed record ContextFacts(
     ConversationCompactor.TokenEstimate? History,
     int Turns,
     bool PreserveThinking,
-    bool ClaudeCode = false)
+    bool ClaudeCode = false,
+    string? ModelId = null,
+    string? Server = null)
 {
     /// <summary>Whether the server takes back only the turn in flight's thinking whatever <see cref="PreserveThinking"/> says (2026-11-02, the review).</summary>
     public bool InFlightOnly { get; init; }
@@ -2119,7 +2249,8 @@ public sealed record ContextFacts(
 
     /// <summary>
     /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c> (2026-12-04, the user's ask: what the window
-    /// costs, whether set or <c>fit</c>'s pick), before the headline's count; null when the conversation isn't on the embedded server.
+    /// costs, whether set or <c>fit</c>'s pick), before the headline's count until 2026-12-05, at the model line's end since (<see cref="UsageText.ModelLine"/>);
+    /// null when the conversation isn't on the embedded server.
     /// </summary>
     public string? KvCache { get; init; }
 

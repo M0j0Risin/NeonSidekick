@@ -5,8 +5,11 @@ using NeonSidekick.Pdf;
 
 namespace NeonSidekick.Office;
 
-/// <summary>What <c>read_office</c> asks of a file: a workbook's sheet, range and formulas; a presentation's slides and notes; where a long text goes on from.</summary>
-public sealed record OfficeRequest(string? Sheet = null, string? Range = null, PdfPageRange? Slides = null, string SlidesSpec = "", bool Notes = false, bool Formulas = false, int FromChar = 0);
+/// <summary>
+/// What <c>read_office</c> asks of a file: a workbook's sheet, range and formulas; a presentation's slides and notes; where a long text goes
+/// on from; and (2026-12-05, Item #23) what it otherwise leaves out (<paramref name="Extras"/>) and Word's tracked changes as changes.
+/// </summary>
+public sealed record OfficeRequest(string? Sheet = null, string? Range = null, PdfPageRange? Slides = null, string SlidesSpec = "", bool Notes = false, bool Formulas = false, int FromChar = 0, bool Extras = false, bool Changes = false);
 
 /// <summary>
 /// The door to the three readers (2026-10-28, the Office plan), shared by <c>read_office</c> and <c>/read</c>: the refusals a name alone
@@ -224,12 +227,65 @@ public static class OfficeReader
     /// <summary>The read of an open stream: the package judged, then the reader for its kind.</summary>
     public static string Read(Stream stream, string display, OfficeKind kind, OfficeRequest request, OfficeLimits limits, CancellationToken cancellationToken, bool marked = false)
     {
-        ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(request);
+        var (answer, refused) = WithPackage(stream, display, kind, limits, (package, main) =>
+        {
+            var fence = UntrustedText.FenceIf(marked);
+            return kind switch
+            {
+                OfficeKind.Word => Word(package, main, display, request, cancellationToken, fence),
+                OfficeKind.Excel => FenceUnderHeader(new ExcelReader(package, main, cancellationToken).Read(display, request.Sheet, request.Range, request.Formulas, WorkingDirectory.MaxReadChars, request.Extras), marked),
+                _ => Slides(package, main, display, request, cancellationToken, fence),
+            };
+        });
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        answer = UntrustedText.Scrub(answer!);
+        return marked && !answer.StartsWith("Error", StringComparison.Ordinal) ? UntrustedText.WithNote(answer) : answer;
+    }
+
+    /// <summary>
+    /// A Word document's body for <c>compare_documents</c> (2026-12-05, Item #21): the Markdown <see cref="WordReader"/> writes under
+    /// <see cref="WordReader.BodyOnly"/>, up to <paramref name="limit"/> characters (<c>Cut</c> when there was more), scrubbed, with its display path; or the sentence
+    /// <c>read_office</c> would give (the same opening, size, password, kind and damage refusals, through one <see cref="WithPackage"/>).
+    /// </summary>
+    public static (string? Markdown, bool Cut, string Display, string? Refusal) WordBody(WorkingDirectory files, string path, int limit, CancellationToken cancellationToken, OfficeLimits? limits = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        limits ??= OfficeLimits.Default;
+        if (Open(files, path, limits, out string display, out var refused) is not { } stream)
+        {
+            return (null, false, display, refused);
+        }
+
+        using (stream)
+        {
+            bool cut = false;
+            var (text, error) = WithPackage(stream, display, OfficeKind.Word, limits, (package, main) =>
+            {
+                var read = new WordReader(package, main, limit + 1, aloud: false, cancellationToken) { BodyOnly = true }.Read();
+                cut = read.More || read.Text.Length > limit;
+                return TextCut.Safe(read.Text, limit);
+            });
+            return error is not null ? (null, false, display, error) : (UntrustedText.Scrub(text!), cut, display, null);
+        }
+    }
+
+    /// <summary>
+    /// An open stream's package judged (its size, a password, not a zip, no main part, another kind than <paramref name="kind"/>), then
+    /// <paramref name="read"/> over it; every read failure mapped to its sentence (2026-12-05: <see cref="Read(Stream, string, OfficeKind, OfficeRequest, OfficeLimits, CancellationToken, bool)"/>
+    /// and <see cref="WordBody"/> share it, so neither copy drifts). The text, or the refusal.
+    /// </summary>
+    private static (string? Text, string? Refusal) WithPackage(Stream stream, string display, OfficeKind kind, OfficeLimits limits, Func<OfficePackage, string, string> read)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(limits);
         if (stream.Length > limits.MaxFileBytes)
         {
-            return OfficeText.TooBig(display, limits.MaxFileBytes);
+            return (null, OfficeText.TooBig(display, limits.MaxFileBytes));
         }
 
         try
@@ -237,27 +293,14 @@ public static class OfficeReader
             using var package = Package(stream, display, limits, out string? main, out var actual, out string? error);
             if (error is not null)
             {
-                return error;
+                return (null, error);
             }
 
-            if (actual != kind)
-            {
-                return OfficeText.OtherKind(display, actual);
-            }
-
-            var fence = UntrustedText.FenceIf(marked);
-            string answer = kind switch
-            {
-                OfficeKind.Word => Word(package!, main!, display, request, cancellationToken, fence),
-                OfficeKind.Excel => FenceUnderHeader(new ExcelReader(package!, main!, cancellationToken).Read(display, request.Sheet, request.Range, request.Formulas, WorkingDirectory.MaxReadChars), marked),
-                _ => Slides(package!, main!, display, request, cancellationToken, fence),
-            };
-            answer = UntrustedText.Scrub(answer);
-            return marked && !answer.StartsWith("Error", StringComparison.Ordinal) ? UntrustedText.WithNote(answer) : answer;
+            return actual != kind ? (null, OfficeText.OtherKind(display, actual)) : (read(package!, main!), null);
         }
         catch (Exception ex) when (IsRefusal(ex))
         {
-            return Refusal(ex, display);
+            return (null, Refusal(ex, display));
         }
     }
 
@@ -351,7 +394,7 @@ public static class OfficeReader
 
         // Held at int.MaxValue (2026-10-28, review P1-15: a large from_char overflowed into a negative limit), PdfPageRange.LastOf's way.
         int limit = (int)Math.Min((long)request.FromChar + budget + 1, int.MaxValue);
-        var read = new WordReader(package, main, limit, aloud: false, cancellationToken).Read();
+        var read = new WordReader(package, main, limit, aloud: false, cancellationToken) { Extras = request.Extras, Changes = request.Changes }.Read();
         string text = read.Text;
         if (request.FromChar > 0 && request.FromChar >= text.Length)
         {
@@ -396,7 +439,7 @@ public static class OfficeReader
             bool own = false;
             try
             {
-                text = SlidesReader.Render(reader.Read(number, request.Notes, aloud: false, slideLimit));
+                text = SlidesReader.Render(reader.Read(number, request.Notes, aloud: false, slideLimit, request.Extras));
                 read++;
             }
             catch (OfficeReadException ex)

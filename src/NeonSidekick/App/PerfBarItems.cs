@@ -21,6 +21,8 @@ namespace NeonSidekick.App;
 /// CTX (2026-11-21, the user's ask) sits between NET↑ and PROC: the share of the model's context window in use, counted as the Status bar counts it,
 /// passed in by the screen as PROC's count is, so no reader samples it either; off by default until 2026-11-30, then among <see cref="Defaults"/> (the
 /// user's ask). A saved order without it gets it after NET↑ (<see cref="ItemOrder.Resolve"/> puts a new id beside its neighbour).
+/// TOKS (2026-12-05, the user's ask) sits between CTX and PROC: the Status bar's tok/s figure as a number alone (<see cref="UsageText.TokensPerSecond"/>),
+/// passed in by the screen as CTX's share is; off by default, as PROC. A saved order without it gets it after CTX.
 /// </summary>
 public static class PerfBarItems
 {
@@ -32,10 +34,11 @@ public static class PerfBarItems
     public const string NetDown = "netdown";
     public const string NetUp = "netup";
     public const string Ctx = "ctx";     // 2026-11-21, the user's ask
+    public const string Toks = "toks";   // 2026-12-05, the user's ask
     public const string Proc = "proc";   // 2026-10-05, the user's ask
 
     /// <summary>Every meter in the bar's order. Pinned.</summary>
-    public static readonly string[] Names = [Cpu, Ram, Gpu, Vram, Net, NetDown, NetUp, Ctx, Proc];
+    public static readonly string[] Names = [Cpu, Ram, Gpu, Vram, Net, NetDown, NetUp, Ctx, Toks, Proc];
 
     /// <summary>
     /// The default meters: what a bare <c>/perfbar</c> (or Ctrl+F until 2026-10-18) shows when nothing was ever picked — the bar as it
@@ -56,6 +59,7 @@ public static class PerfBarItems
         NetDown => PerfText.NetDownLabel,
         NetUp => PerfText.NetUpLabel,
         Ctx => PerfText.CtxLabel,
+        Toks => PerfText.ToksLabel,
         Proc => PerfText.ProcLabel,
         _ => id,
     };
@@ -71,13 +75,14 @@ public static class PerfBarItems
         NetDown => PerfText.NetDownNote,
         NetUp => PerfText.NetUpNote,
         Ctx => PerfText.CtxNote,
+        Toks => PerfText.ToksNote,
         Proc => PerfText.ProcNote,
         _ => "",
     };
 
     /// <summary>
     /// The readers <paramref name="on"/>'s meters need (later on 2026-09-30): the sampler runs those alone, and none at all
-    /// with nothing checked. GPU and VRAM are one reader, the network's three another; PROC and CTX none (the screen supplies them).
+    /// with nothing checked. GPU and VRAM are one reader, the network's three another; PROC, CTX and TOKS none (the screen supplies them).
     /// </summary>
     public static PerfReads Reads(IReadOnlySet<string> on)
     {

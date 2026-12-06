@@ -10,6 +10,12 @@ namespace NeonSidekick.App;
 internal sealed partial class ChatScreen
 {
     /// <summary>
+    /// The model line's server word (2026-12-05): the live URL's kind (an idle-unloaded embedded model's sentinel included), never the saved
+    /// LLM URL, which a blank scan leaves blank. The model beside it is the status bar's, <see cref="LlmSession.ShownModelId"/>.
+    /// </summary>
+    private string? UsageServerWord() => UsageText.ServerWord(Advisors.AdvisorServer.Kind(_session.ShownBaseUrl?.ToString()));
+
+    /// <summary>
     /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>, set or picked by <c>fit</c> (2026-12-04, the
     /// user's asks: before the count on <c>/usage › Context</c> and before the window in <c>/bench</c>'s heading); null while this conversation
     /// isn't on the embedded server.
@@ -35,7 +41,7 @@ internal sealed partial class ChatScreen
         bool inFlightOnly = Assistant.InFlightOnlyWire(url);
         if (ClaudeCliEndpoint.IsClaudeCli(url))
         {
-            return new ContextFacts(_session.ContextLength, 0, [], [], null, null, 0, effective.LlmPreserveThinking, ClaudeCode: true);
+            return new ContextFacts(_session.ContextLength, 0, [], [], null, null, 0, effective.LlmPreserveThinking, ClaudeCode: true, ModelId: _session.ShownModelId, Server: UsageServerWord());
         }
 
         var disabled = TurnDisabled(effective);
@@ -79,7 +85,8 @@ internal sealed partial class ChatScreen
 
         var usage = _session.Usage;
         long counted = usage.LastRequest.Total;
-        var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, effective.LlmPreserveThinking)
+        var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, effective.LlmPreserveThinking,
+            ModelId: _session.ShownModelId, Server: UsageServerWord())
         {
             SkillParts = UsageSkillParts(promptFacts),
             HistoryTools = parts?.Tools,

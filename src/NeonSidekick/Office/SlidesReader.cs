@@ -3,15 +3,15 @@ using System.Xml;
 
 namespace NeonSidekick.Office;
 
-/// <summary>One slide read: its title (found by its placeholder), whether it is hidden, its text and, when asked, its speaker notes.</summary>
-public sealed record SlideText(int Number, string Title, bool Hidden, string Body, string Notes);
+/// <summary>One slide read: its title (found by its placeholder), whether it is hidden, its text and, when asked, its speaker notes and (2026-12-05, Item #23) its comments.</summary>
+public sealed record SlideText(int Number, string Title, bool Hidden, string Body, string Notes, string Comments = "");
 
 /// <summary>
 /// A presentation's slides (2026-10-28, the Office plan), in <c>presentation.xml</c>'s order (<c>sldIdLst</c> through the relationships, never
 /// the parts' file names): the title found by its placeholder type (<c>title</c>/<c>ctrTitle</c>), not by position, then the text frames
 /// and tables in the slide's shape order, a group's shapes read in place, markers for pictures, charts, diagrams, equations and embedded
 /// objects. Text a slide shows only from its layout or master (a footer, a slide number) isn't read. Speaker notes on request; slide
-/// comments aren't read in v1. <c>aloud</c> gives the title as a sentence and plain lines, no markers or table marks.
+/// comments unless <c>extras</c> (2026-12-05, Item #23: <see cref="OfficeComments.OfSlide"/>, after the notes, so they page with them). <c>aloud</c> gives the title as a sentence and plain lines, no markers or table marks.
 /// </summary>
 public sealed class SlidesReader
 {
@@ -36,7 +36,7 @@ public sealed class SlidesReader
     /// Slide <paramref name="number"/> (1-based) read, its text kept to about <paramref name="limit"/> characters (2026-10-28, review P5-03:
     /// one huge run is never held whole; the reader reads on past the rest unkept).
     /// </summary>
-    public SlideText Read(int number, bool notes, bool aloud, int limit = int.MaxValue)
+    public SlideText Read(int number, bool notes, bool aloud, int limit = int.MaxValue, bool extras = false)
     {
         _cancellation.ThrowIfCancellationRequested();
         _left = Math.Max(limit, 1);
@@ -74,7 +74,8 @@ public sealed class SlidesReader
         });
 
         string notesText = notes && !aloud && _package.Related(part, "notesSlide") is { } notesPart ? Notes(notesPart) : "";
-        return new SlideText(number, title, hidden, string.Join("\n", body.Where(b => b.Length > 0)), notesText);
+        string comments = extras && !aloud && OfficeComments.OfSlide(_package, _main, part) is { Count: > 0 } marks ? Files.ReviewMarks.Format(marks) : "";
+        return new SlideText(number, title, hidden, string.Join("\n", body.Where(b => b.Length > 0)), notesText, comments);
     }
 
     /// <summary>The slide as <c>read_office</c> shows it: its heading, its text, its notes.</summary>
@@ -90,6 +91,11 @@ public sealed class SlidesReader
         if (slide.Notes.Length > 0)
         {
             sb.Append('\n').Append(OfficeText.NotesHeading).Append('\n').Append(slide.Notes);
+        }
+
+        if (slide.Comments.Length > 0)
+        {
+            sb.Append('\n').Append(OfficeText.CommentsHeading).Append('\n').Append(slide.Comments);
         }
 
         return sb.ToString();

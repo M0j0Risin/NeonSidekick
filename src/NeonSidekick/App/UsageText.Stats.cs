@@ -399,6 +399,15 @@ public static partial class UsageText
     private static List<IRenderable> TokensSection(TokenTally tally)
     {
         var lines = new List<IRenderable> { new SectionRule(SectionRule.Markup(TokensHeading)) };
+        // The cache meter (2026-12-05, the user's pick): This run's prompt read from the cache against the rest, over the table; only with a cache
+        // read (This session's is a dash after a restore, so it's This run's). Its pieces sum to its window, so no cell reads free.
+        var cache = CachePieces(tally.Conversation);
+        if (cache.Count > 0)
+        {
+            lines.Add(new ContextMeter(cache, cache.Sum(p => p.Tokens), CacheHeadline(tally.Conversation), SystemPromptSummary.BodyIndent));
+            lines.Add(new ContextLegend(CacheLegend(cache), SystemPromptSummary.BodyIndent));
+        }
+
         var usages = new[] { tally.LastReply, tally.Conversation, tally.WholeSession };
         bool cacheRead = usages.Any(u => (u.CacheRead ?? 0) > 0);
         bool cacheWrite = usages.Any(u => (u.CacheWrite ?? 0) > 0);
@@ -875,9 +884,8 @@ public static partial class UsageText
     public sealed record StatisticsLayoutResult(IRenderable Content, IReadOnlyList<int> Stops, IReadOnlyList<ContextRow> StopRows, int InitialStop);
 
     /// <summary>The merged Context tab's renderable (<see cref="StatisticsLayout"/>'s).</summary>
-    public static IRenderable StatisticsTab(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
-        ModelsFacts? models = null) =>
-        StatisticsLayout(tally, facts, replies, bests, model, width, models).Content;
+    public static IRenderable StatisticsTab(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width) =>
+        StatisticsLayout(tally, facts, replies, bests, model, width).Content;
 
     /// <summary>
     /// The merged tab (2026-11-27, G7): the top and the breakdown (<see cref="ContextParts"/>) with no rule, then, once anything was counted
@@ -885,11 +893,10 @@ public static partial class UsageText
     /// (alone with no replies either); Side runs last when any ran.
     /// <paramref name="width"/> is the body's cells, its indent included. Since 2026-11-29 (the user's ask and picks) <paramref name="models"/>
     /// adds the Models section (the Bench tab's In use until then) right under the tree, above Trend, on every path; null leaves it out.
-    /// Since 2026-11-30 (the user's ask) that place holds the one-model copy (<see cref="ModelSection"/>, headed Model), left out with no model
-    /// connected; the full table is Bench's again.
+    /// Since 2026-11-30 (the user's ask) that place held the one-model copy (headed Model), left out with no model connected; the full table is
+    /// Bench's again. Since 2026-12-05 (the user's pick) the copy is gone: the model line above the meter names the model (<see cref="ContextFacts.ModelId"/>).
     /// </summary>
-    public static StatisticsLayoutResult StatisticsLayout(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width,
-        ModelsFacts? models = null)
+    public static StatisticsLayoutResult StatisticsLayout(TokenTally tally, ContextFacts facts, IReadOnlyList<ReplyPoint> replies, ModelBests bests, string? model, int width)
     {
         ArgumentNullException.ThrowIfNull(tally);
         ArgumentNullException.ThrowIfNull(facts);
@@ -903,11 +910,6 @@ public static partial class UsageText
                 lines.Add(new Text(" "));
                 lines.AddRange(section);
             }
-        }
-
-        if (models is not null)
-        {
-            Section([.. ModelSection(models, width - SystemPromptSummary.BodyIndent)]);
         }
 
         // A restored conversation brings its replies with nothing counted since launch (2026-11-27, the last-3 review's #27): its trend and
@@ -950,18 +952,29 @@ public static partial class UsageText
     private static (List<IRenderable> Lines, List<int> Stops, List<ContextRow> StopRows) ContextParts(ContextFacts facts, int width)
     {
         string indent = new(' ', SystemPromptSummary.BodyIndent);
-        if (facts.ClaudeCode)
+        // A blank line, then the model line (2026-12-05, the user's picks), neither a stop; neither with no model.
+        var lines = new List<IRenderable>();
+        if (facts.ModelId is { Length: > 0 } id)
         {
-            return ([new FittedMarkup(indent + Theme.DimMarkup(ClaudeCodeContext))], [], []);
+            string tail = ModelLineTail(facts);
+            string cut = CutMiddle(id, Math.Max(8, width - SystemPromptSummary.BodyIndent - TextCells.Width(tail)));
+            lines.Add(new Text(" "));
+            lines.Add(new FittedMarkup(indent + "[" + Theme.Body.ToMarkup() + "]" + Markup.Escape(cut) + "[/]" + (tail.Length > 0 ? Theme.DimMarkup(tail) : "")));
         }
 
-        var lines = new List<IRenderable>
+        if (facts.ClaudeCode)
         {
+            lines.Add(new FittedMarkup(indent + Theme.DimMarkup(ClaudeCodeContext)));
+            return (lines, [], []);
+        }
+
+        lines.AddRange(
+        [
             facts.Window is { } window
                 ? new ContextMeter(BarPieces(facts), window.Tokens, ContextHeadline(facts), SystemPromptSummary.BodyIndent)
                 : new FittedMarkup(indent + "[" + Theme.Body.ToMarkup() + "]" + Markup.Escape(ContextHeadline(facts)) + "[/]"),
             new ContextLegend(LegendParts(facts), SystemPromptSummary.BodyIndent),
-        };
+        ]);
         if (ContextReference(facts) is { } reference)
         {
             lines.Add(new FittedMarkup(indent + Theme.DimMarkup(reference)));

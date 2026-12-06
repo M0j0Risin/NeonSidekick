@@ -305,7 +305,7 @@ public class ClaudeTests
             ["Claude Code executable", "Claude Code server enabled", "Claude Code command permissions", "Claude Code command model", "Claude Code command effort"],
             anthropic.Take(5).Select(SettingsMenu.FieldName));
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields, menu => menu.Contains(SettingsField.ClaudeCodeExecutable));
-        Assert.Equal("(looked up)", SettingsMenu.FieldValue(SettingsField.ClaudeCodeExecutable, data, "C:\\p"));
+        Assert.Equal("(auto)", SettingsMenu.FieldValue(SettingsField.ClaudeCodeExecutable, data, "C:\\p"));
         Assert.Equal("read-only", SettingsMenu.FieldValue(SettingsField.ClaudeCodePermissions, data, "C:\\p"));
         Assert.Equal("(Claude Code's default)", SettingsMenu.FieldValue(SettingsField.ClaudeCodeModel, data, "C:\\p"));
         Assert.Equal("(Claude Code's default)", SettingsMenu.FieldValue(SettingsField.ClaudeCodeEffort, data, "C:\\p"));

@@ -7,7 +7,7 @@ namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
 /// <c>web_save_link(action, url, name?)</c> (later still on 2026-10-13, the user's ask): a link added to the profile's saved links
-/// (<see cref="BrowserLinks"/>), taken off them, or renamed — the list <c>/browser list</c> and the Browser window's ☆ menu show, which
+/// (<see cref="BrowserLinks"/>), taken off them, or renamed — the list <c>/browser links</c> and the Browser window's ☆ menu show, which
 /// refreshes after a change. <c>url</c> is an address (a bare <c>example.com/page</c> made https, as <c>/browser save</c> does, so the two
 /// save one link alike), for remove and rename also its number in <c>web_links</c>' list, and — with a Browser window — <c>current</c>, the
 /// page it shows (its title the name when none is given; never a bot check's page). The <c>youtube_save</c> shape; headless and macOS too,

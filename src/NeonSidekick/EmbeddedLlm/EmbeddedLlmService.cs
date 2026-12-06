@@ -92,6 +92,13 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// </summary>
     IReadOnlyList<EmbeddedServerInfo> StopExtras(ExtraOwner owner);
 
+    /// <summary>
+    /// <paramref name="modelId"/>'s extra server stopped, every owner's hold dropped (2026-12-05, the extras' idle unload): <c>(info, false)</c>
+    /// stopped; <c>(null, false)</c> not running; <c>(null, true)</c> a start holds the extras' gate, so try again later. Never waits on the gate:
+    /// the screen's idle line calls it.
+    /// </summary>
+    (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId);
+
     /// <summary>Whether a start, main or extra, is in progress — the runtime's download included (2026-10-01, for the kill switch).</summary>
     bool Starting { get; }
 
@@ -325,6 +332,41 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     public IReadOnlyList<EmbeddedServerInfo> StopExtras() => StopExtrasWhere(null);
 
     public IReadOnlyList<EmbeddedServerInfo> StopExtras(ExtraOwner owner) => StopExtrasWhere(owner);
+
+    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId)
+    {
+        ArgumentNullException.ThrowIfNull(modelId);
+        if (!_extrasGate.Wait(0))
+        {
+            return (null, true);   // a start holds the gate for a whole load: never wait on it from the idle line
+        }
+
+        try
+        {
+            ILlamaServerHost? host = null;
+            lock (_extrasLock)
+            {
+                if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is { } extra)
+                {
+                    extra.Owners.Clear();
+                    host = extra.Host;
+                }
+            }
+
+            if (host?.Running is not { } running)
+            {
+                return (null, false);
+            }
+
+            host.Stop();
+            DiagnosticLog.Info(Category, $"Stopped the extra llama-server for {running.ModelId}.");
+            return (running, false);
+        }
+        finally
+        {
+            _extrasGate.Release();
+        }
+    }
 
     /// <summary>Every extra with <paramref name="owner"/> null; else <paramref name="owner"/>'s hold dropped and the ones nobody holds now stopped.</summary>
     private List<EmbeddedServerInfo> StopExtrasWhere(ExtraOwner? owner)

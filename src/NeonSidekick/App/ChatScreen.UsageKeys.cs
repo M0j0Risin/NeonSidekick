@@ -140,10 +140,8 @@ internal sealed partial class ChatScreen
     /// <summary>The Context tab's content, its stops kept for the keys (the pane reads <see cref="InfoTab.Stops"/> after this build).</summary>
     private Spectre.Console.Rendering.IRenderable UsageContextTab(Sessions.ModelBests bests, string? model)
     {
-        // The Models section (2026-11-29, the Bench tab's In use until then; the one-model copy since 2026-11-30): the store read once a visit,
-        // not at each Space or Enter rebuild.
-        var models = UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats());
-        var layout = UsageText.StatisticsLayout(_session.Usage, UsageFactsNow(), _session.Usage.Replies, bests, model, UsageLineWidth(), models);
+        // No Models section since 2026-12-05 (the model line names the model), so no store read here: Bench keeps its own.
+        var layout = UsageText.StatisticsLayout(_session.Usage, UsageFactsNow(), _session.Usage.Replies, bests, model, UsageLineWidth());
         _usageLayout = layout;
         _usageStopRows = layout.StopRows;
         return layout.Content;

@@ -562,6 +562,8 @@ NeonSidekick.Viewer.PictureDeletes.ToRecycleBin = () => app.EffectiveSettings.Fi
 NeonSidekick.Viewer.PictureMenu.Settings = () => NeonSidekick.Images.PictureEditSettings.From(app.EffectiveSettings);
 NeonSidekick.Viewer.PictureMenu.Attach = app.AttachPicture;
 NeonSidekick.Viewer.PictureMenu.Print = app.PrintPicture;
+NeonSidekick.Viewer.PictureMenu.ComfyOffered = () => app.PictureComfyOffered;
+NeonSidekick.Viewer.PictureMenu.ComfyInput = app.ComfyInputPicture;
 NeonSidekick.Viewer.PictureMenu.Reported = app.PictureReported;
 NeonSidekick.Viewer.PictureMenu.IsPrivate = app.PictureIsPrivate;
 NeonSidekick.Viewer.PictureMenu.Created = app.PictureCreated;

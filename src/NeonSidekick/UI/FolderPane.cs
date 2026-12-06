@@ -5,6 +5,28 @@ using Spectre.Console.Rendering;
 namespace NeonSidekick.UI;
 
 /// <summary>
+/// How <see cref="FolderPane.BrowseAsync"/> reads the pane (2026-12-05: 🌳 Tree and 💎 Vault, <c>/tree</c> and <c>/browse</c> merged, the
+/// user's ask): its strip label and hint; <see cref="Open"/> for Enter on a file (the line it answers on the path row, an error in the error
+/// colour); <see cref="Delete"/> for Del (null: Del does nothing), its <c>Removed</c> taking the row out of the tree; <see cref="Mention"/>
+/// the <c>@ mention</c> button and Alt+M; <see cref="ShowSizes"/> a file row's size; <see cref="ExpandCap"/> the rows ⊞ expand all stops at.
+/// </summary>
+public sealed record FolderBrowse(string Title, string Hint, Func<string, CancellationToken, Task<(string Line, bool Error)>> Open)
+{
+    public Func<string, CancellationToken, Task<(string Line, bool Error, bool Removed)>>? Delete { get; init; }
+
+    public bool Mention { get; init; }
+
+    public bool ShowSizes { get; init; }
+
+    public int ExpandCap { get; init; } = 500;
+
+    /// <summary>The strip's buttons: ⊟ and ⊞, then <c>@ mention</c> when <see cref="Mention"/>. Pure.</summary>
+    public IReadOnlyList<string> Buttons => Mention
+        ? [FolderText.CollapseAllButton, FolderText.ExpandAllButton, FolderText.MentionButton]
+        : [FolderText.CollapseAllButton, FolderText.ExpandAllButton];
+}
+
+/// <summary>
 /// The folder picker under <c>/cwd browse</c> (2026-09-21, the user's ask): a <see cref="FolderTree"/>
 /// on the bottom pane — the strip with its one button, the highlighted node's path, then the
 /// tree's visible rows in a viewport — read until a folder is chosen or the pane backs out.
@@ -25,6 +47,9 @@ namespace NeonSidekick.UI;
 /// <para>
 /// <c>/browse</c> (2026-10-09, the user's ask) reads the same pane over a tree made <c>withFiles</c> (<see cref="BrowseAsync"/>): its own
 /// title and hint, Enter on a file opening it (the line it answers on the path row, the pane staying), Enter on a folder its toggle.
+/// Since 2026-12-05 that is <c>/tree</c>'s 🌳 Tree and <c>/vault</c>'s 💎 Vault (<see cref="FolderBrowse"/>): ⊞ expand all (<c>+</c>), the
+/// files' sizes, Del deleting a row after the screen's question, and on 🌳 the <c>@ mention</c> button and Alt+M, which close the pane with
+/// the row's path for the input line.
 /// </para>
 /// </summary>
 public sealed class FolderPane
@@ -46,6 +71,8 @@ public sealed class FolderPane
     private bool _statusIsNote;
     private string _title = FolderText.Title;
     private string _hint = FolderText.Hint;
+    private IReadOnlyList<string> _buttons = [FolderText.CollapseAllButton];
+    private FolderBrowse? _browse;
 
     /// <param name="mouse">Takes (true) or hands back (false) the console's mouse; null when the screen has none to take.</param>
     public FolderPane(ScreenPane pane, KeySource keys, Action<bool>? mouse = null)
@@ -62,14 +89,20 @@ public sealed class FolderPane
     /// <summary>The strip: the label and the one button, drawn as a dim tab nobody is on. Pinned.</summary>
     public static string StripMarkup() => StripMarkup(FolderText.Title);
 
-    /// <summary>The strip under <paramref name="title"/> (2026-10-09: <c>/browse</c>'s <see cref="FolderText.BrowseTitle"/>).</summary>
-    public static string StripMarkup(string title) => InfoPane.TabStripMarkup(title, [FolderText.CollapseAllButton], -1);
+    /// <summary>The strip under <paramref name="title"/> with the picker's one button.</summary>
+    public static string StripMarkup(string title) => StripMarkup(title, [FolderText.CollapseAllButton]);
+
+    /// <summary>The strip under <paramref name="title"/> with <paramref name="buttons"/> (2026-12-05: 🌳's three, 💎's two). Pinned.</summary>
+    public static string StripMarkup(string title, IReadOnlyList<string> buttons) => InfoPane.TabStripMarkup(title, buttons, -1);
 
     /// <summary>Whether column <paramref name="x"/> of the strip is the button (<see cref="InfoPane.TabAt"/>'s layout). Pure.</summary>
     public static bool ButtonAt(int x) => ButtonAt(FolderText.Title, x);
 
     /// <summary>Whether column <paramref name="x"/> of the strip under <paramref name="title"/> is the button. Pure.</summary>
-    public static bool ButtonAt(string title, int x) => InfoPane.TabAt(title, [FolderText.CollapseAllButton], x) == 0;
+    public static bool ButtonAt(string title, int x) => ButtonAt(title, [FolderText.CollapseAllButton], x) == 0;
+
+    /// <summary>Which of <paramref name="buttons"/> column <paramref name="x"/> of the strip is on; null for none. Pure.</summary>
+    public static int? ButtonAt(string title, IReadOnlyList<string> buttons, int x) => InfoPane.TabAt(title, buttons, x);
 
     /// <summary>
     /// Shows <paramref name="tree"/> with row <paramref name="cursor"/> highlighted and reads
@@ -77,22 +110,23 @@ public sealed class FolderPane
     /// (null); on every path the pane is closed, or the one it opened over handed back (2026-10-14).
     /// </summary>
     public Task<string?> PickAsync(FolderTree tree, int cursor, CancellationToken cancellationToken) =>
-        RunAsync(tree, cursor, FolderText.Title, FolderText.Hint, open: null, cancellationToken);
+        RunAsync(tree, cursor, FolderText.Title, FolderText.Hint, browse: null, cancellationToken);
 
     /// <summary>
-    /// <c>/browse</c>'s reading of the pane (2026-10-09, the user's ask): <paramref name="tree"/> (made <c>withFiles</c>) with row
-    /// <paramref name="cursor"/> highlighted, Enter on a file handing its full path to <paramref name="open"/> — the line it answers
-    /// shown on the path row, in the error colour when <c>Error</c> — and the pane staying open, so another can be opened; Enter on a
-    /// folder opens or closes it as Space does. Every other key is the picker's. Ends on ESC, the token or the end of input; the pane
-    /// is closed on every path, or the one it opened over handed back (2026-10-14).
+    /// <c>/tree</c>'s and <c>/vault</c>'s reading of the pane (2026-10-09 as <c>/browse</c>, the user's ask; 2026-12-05 🌳 and 💎):
+    /// <paramref name="tree"/> (made <c>withFiles</c>) with row <paramref name="cursor"/> highlighted, Enter on a file handing its full path
+    /// to <see cref="FolderBrowse.Open"/> — the line it answers shown on the path row, in the error colour when <c>Error</c> — and the pane
+    /// staying open, so another can be opened; Enter on a folder opens or closes it as Space does. Every other key is the picker's, plus
+    /// <c>+</c>, Del and Alt+M. Answers the mentioned row's full path (a folder's ending in a separator), null on every other close; the
+    /// pane is closed on every path, or the one it opened over handed back (2026-10-14).
     /// </summary>
-    public Task BrowseAsync(FolderTree tree, int cursor, Func<string, (string Line, bool Error)> open, CancellationToken cancellationToken)
+    public Task<string?> BrowseAsync(FolderTree tree, int cursor, FolderBrowse browse, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(open);
-        return RunAsync(tree, cursor, FolderText.BrowseTitle, FolderText.BrowseHint, open, cancellationToken);
+        ArgumentNullException.ThrowIfNull(browse);
+        return RunAsync(tree, cursor, browse.Title, browse.Hint, browse, cancellationToken);
     }
 
-    private async Task<string?> RunAsync(FolderTree tree, int cursor, string title, string hint, Func<string, (string Line, bool Error)>? open, CancellationToken cancellationToken)
+    private async Task<string?> RunAsync(FolderTree tree, int cursor, string title, string hint, FolderBrowse? browse, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tree);
         if (!Enabled)
@@ -103,6 +137,8 @@ public sealed class FolderPane
         _tree = tree;
         _title = title;
         _hint = hint;
+        _browse = browse;
+        _buttons = browse?.Buttons ?? [FolderText.CollapseAllButton];
         _cursor = Clamp(cursor);
         _first = 0;
         _status = null;
@@ -164,9 +200,16 @@ public sealed class FolderPane
                     if (at == 0)
                     {
                         _clicks.Reset();
-                        if (ButtonAt(_title, click.X))
+                        switch (ButtonAt(_title, _buttons, click.X))
                         {
-                            CollapseAll();
+                            case 0:
+                                CollapseAll();
+                                break;
+                            case 1:
+                                ExpandAll();
+                                break;
+                            case 2 when Mentioned() is { } mention:
+                                return mention;
                         }
                     }
                     else if (at - HeaderRows is int i && i >= 0 && i < _shown)
@@ -188,17 +231,17 @@ public sealed class FolderPane
                         else
                         {
                             // The name: the cursor; a second click on the same row within the interval is Enter (2026-10-14, the user's
-                            // ask: it opened or closed the node alone): the picker's pick, /browse's file opened, /browse's folder opened
+                            // ask: it opened or closed the node alone): the picker's pick, /tree's file opened, /tree's folder opened
                             // or closed. The picker's folders open and close on the glyph's side, Space and the arrows.
                             MoveTo(row);
                             if (_clicks.Second(row))
                             {
-                                if (open is null)
+                                if (browse is null)
                                 {
                                     return node.Path;
                                 }
 
-                                Enter(open);
+                                await EnterAsync(browse, cancellationToken).ConfigureAwait(false);
                             }
                         }
                     }
@@ -240,12 +283,35 @@ public sealed class FolderPane
 
                 if (k.Key == ConsoleKey.Enter)
                 {
-                    if (open is null)
+                    if (browse is null)
                     {
                         return tree.Visible.Count == 0 ? null : tree.Visible[_cursor].Path;
                     }
 
-                    Enter(open);
+                    await EnterAsync(browse, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                // Alt+M (2026-12-05, the user's pick): the row as a mention, ahead of the letter jump, an Alt chord never typing a letter.
+                if (browse is { Mention: true } && k.Key == ConsoleKey.M && (k.Modifiers & ConsoleModifiers.Alt) != 0 && (k.Modifiers & ConsoleModifiers.Control) == 0)
+                {
+                    if (Mentioned() is { } mention)
+                    {
+                        return mention;
+                    }
+
+                    continue;
+                }
+
+                if (browse?.Delete is { } delete && k.Key == ConsoleKey.Delete)
+                {
+                    await DeleteAsync(delete, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (browse is not null && k.KeyChar == FolderText.ExpandAllKey)
+                {
+                    ExpandAll();
                     continue;
                 }
 
@@ -287,6 +353,7 @@ public sealed class FolderPane
         finally
         {
             _tree = null;
+            _browse = null;
             _pane.RestoreOverlay(under);
             _mouse?.Invoke(false);
         }
@@ -306,14 +373,14 @@ public sealed class FolderPane
         Show();
     }
 
-    // /browse's Enter, and a double-click on a name (2026-10-14): a file opened, its line on the path row in the error colour when it
+    // /tree's Enter, and a double-click on a name (2026-10-14): a file opened, its line on the path row in the error colour when it
     // failed; a folder opened or closed as Space does.
-    private void Enter(Func<string, (string Line, bool Error)> open)
+    private async Task EnterAsync(FolderBrowse browse, CancellationToken cancellationToken)
     {
         var tree = _tree!;
         if (tree.Visible.Count > 0 && tree.Visible[_cursor] is { IsFile: true } file)
         {
-            var (line, error) = open(file.Path);
+            var (line, error) = await browse.Open(file.Path, cancellationToken).ConfigureAwait(false);
             _status = line;
             _statusIsNote = !error;
             Show();
@@ -322,6 +389,53 @@ public sealed class FolderPane
         {
             Toggle();
         }
+    }
+
+    // Del (2026-12-05, the user's ask): the screen checks, asks and deletes; a removed row leaves the tree, the cursor on the next row.
+    private async Task DeleteAsync(Func<string, CancellationToken, Task<(string Line, bool Error, bool Removed)>> delete, CancellationToken cancellationToken)
+    {
+        var tree = _tree!;
+        if (tree.Visible.Count == 0)
+        {
+            return;
+        }
+
+        var (line, error, removed) = await delete(tree.Visible[_cursor].Path, cancellationToken).ConfigureAwait(false);
+        if (removed)
+        {
+            _cursor = Clamp(tree.Remove(_cursor));
+        }
+
+        _status = line.Length == 0 ? null : line;
+        _statusIsNote = !error;
+        Show();
+    }
+
+    // ⊞ expand all (2026-12-05): every folder opened up to the cap, the cursor kept on its node; a stop short said on the path row.
+    private void ExpandAll()
+    {
+        var (row, stopped) = _tree!.ExpandAll(_cursor, _browse?.ExpandCap ?? int.MaxValue);
+        _cursor = Clamp(row);
+        if (stopped)
+        {
+            _status = FolderText.ExpandStoppedNote(_browse?.ExpandCap ?? 0);
+            _statusIsNote = true;
+        }
+
+        Show();
+    }
+
+    // The mention (2026-12-05): the row's full path, a folder's ending in a separator; null on an empty tree.
+    private string? Mentioned()
+    {
+        var tree = _tree!;
+        if (tree.Visible.Count == 0)
+        {
+            return null;
+        }
+
+        var node = tree.Visible[_cursor];
+        return node.IsFile || Path.EndsInDirectorySeparator(node.Path) ? node.Path : node.Path + Path.DirectorySeparatorChar;
     }
 
     // Space, or a click on the glyph: the node opens or closes; a refused read leaves the notice.
@@ -406,17 +520,19 @@ public sealed class FolderPane
         (_first, _shown) = MenuPane.Viewport(count, _cursor, capacity, _first);
 
         // One row, however narrow the window (2026-11-07, the code review): the rows' targets count HeaderRows.
-        var lines = new List<IRenderable>(HeaderRows + _shown + 1) { new FittedMarkup(StripMarkup(_title)) };
+        var lines = new List<IRenderable>(HeaderRows + _shown + 1) { new FittedMarkup(StripMarkup(_title, _buttons)) };
         string second = _status is { } status ? _statusIsNote ? TranscriptRenderer.NoticeMarkup(status) : TranscriptRenderer.ErrorMarkup(status)
             : count == 0 ? " "
             : FolderText.PathMarkup(tree.Visible[_cursor].Path);
         _status = null;
         _statusIsNote = false;
         lines.Add(new FittedMarkup(second));
+        bool sizes = _browse?.ShowSizes == true;
+        int rowCells = Math.Max(1, _pane.Profile.Width) - MenuPane.NoPointer.Length - 1;
         for (int i = 0; i < _shown; i++)
         {
             int r = _first + i;
-            lines.Add(new FittedMarkup(MenuPane.RowMarkup(FolderText.RowMarkup(tree.Visible[r]), r == _cursor)));
+            lines.Add(new FittedMarkup(MenuPane.RowMarkup(FolderText.RowMarkup(tree.Visible[r], sizes, rowCells), r == _cursor)));
         }
 
         if (_shown < count)

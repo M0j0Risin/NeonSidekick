@@ -30,7 +30,7 @@ internal sealed record CommandsRow(string Markup, CommandsRowKind Kind, CustomCo
 
 /// <summary>
 /// <c>/commands</c> (2026-10-30, the custom commands plan; the <see cref="SkillsMenu"/> shape): one tab, Commands, with sub-tabs all · profile ·
-/// global (every visit on all), the typed filter on each. Rows: <c>new command…</c> first (the filter never hides it, the count leaves it out,
+/// global (every visit on the first), the typed filter on each; profile alone while <c>Global commands</c> is off (2026-12-05). Rows: <c>new command…</c> first (the filter never hides it, the count leaves it out,
 /// a filter that keeps nothing puts the no-match row under it), a row per command (<c>/name  hint  description</c>, the scope on all), then a
 /// Shadowed and a Skipped block, each heading shown only over a row the filter keeps. The band under the list: the file's path and the body's
 /// first lines, cleaned the diff view's way (a tab four cells, a control character <c>·</c>) and escaped by the pane.
@@ -55,10 +55,15 @@ internal sealed partial class CustomCommandsMenu
     public static readonly IReadOnlyList<string> SubTitles = [SkillsText.AllSubTitle, CustomCommandText.ScopeName(CustomCommandScope.Profile), CustomCommandText.ScopeName(CustomCommandScope.Global)];
 
     /// <summary>
-    /// The sub-tabs shown (2026-11-29): all three, or all and profile while <c>Global commands</c> is off. Global is the last, so
-    /// <see cref="ScopeOf"/> holds for both.
+    /// The scopes the sub-tabs show, in order, null for all (2026-12-05, the user's ask): all, profile and global, or profile alone while
+    /// <c>Global commands</c> is off, where all would list exactly what profile lists. <c>/skills</c> keeps the same rule: all only while two
+    /// or more scopes have a sub-tab.
     /// </summary>
-    public static IReadOnlyList<string> SubTitlesFor(bool globalOn) => globalOn ? SubTitles : [SubTitles[0], SubTitles[1]];
+    public static IReadOnlyList<CustomCommandScope?> ScopesFor(bool globalOn) => globalOn ? [null, CustomCommandScope.Profile, CustomCommandScope.Global] : [CustomCommandScope.Profile];
+
+    /// <summary>The sub-tabs' titles for <see cref="ScopesFor"/> (2026-11-29; profile alone with global off since 2026-12-05).</summary>
+    public static IReadOnlyList<string> SubTitlesFor(bool globalOn) =>
+        [.. ScopesFor(globalOn).Select(s => s is { } scope ? CustomCommandText.ScopeName(scope) : SkillsText.AllSubTitle)];
 
     /// <summary>The Options tab's index (2026-11-29), after Commands.</summary>
     public const int OptionsTab = 1;
@@ -111,13 +116,12 @@ internal sealed partial class CustomCommandsMenu
 
     private INoticeSink Sink => _pane.IsOpen ? _pane : _transcript;
 
-    /// <summary>The scope a sub-tab shows: null for all.</summary>
-    public static CustomCommandScope? ScopeOf(int sub) => sub switch
+    /// <summary>The scope a sub-tab shows, null for all, by <see cref="ScopesFor"/> (by place since 2026-12-05: the strip has one or three tabs).</summary>
+    public static CustomCommandScope? ScopeOf(int sub, bool globalOn)
     {
-        1 => CustomCommandScope.Profile,
-        2 => CustomCommandScope.Global,
-        _ => null,
-    };
+        var scopes = ScopesFor(globalOn);
+        return scopes[Math.Clamp(sub, 0, scopes.Count - 1)];
+    }
 
     /// <summary>
     /// The rows of one sub-tab under <paramref name="filter"/>, from the lists' shared rows (<see cref="CustomCommandText.Rows"/>, 2026-10-31,
@@ -221,10 +225,11 @@ internal sealed partial class CustomCommandsMenu
     {
         ArgumentNullException.ThrowIfNull(scan);
         var titles = SubTitlesFor(scan.Roots.GlobalOn);
-        var built = Enumerable.Range(0, titles.Count).Select(i => Rows(scan, filter, ScopeOf(i))).ToList();
+        bool globalOn = scan.Roots.GlobalOn;
+        var built = Enumerable.Range(0, titles.Count).Select(i => Rows(scan, filter, ScopeOf(i, globalOn))).ToList();
         var subTabs = Enumerable.Range(0, titles.Count).Select(i =>
         {
-            var scope = ScopeOf(i);
+            var scope = ScopeOf(i, globalOn);
             var rows = built[i];
             int total = scan.Commands.Count(c => scope is null || c.Scope == scope);
             return new MenuTab(titles[i], rows.Select(r => r.Markup).ToList())
@@ -300,8 +305,8 @@ internal sealed partial class CustomCommandsMenu
                     scan = _scan();
                     if (SubTitlesFor(scan.Roots.GlobalOn).Count != before)
                     {
-                        // The strip changed (Global commands flipped, the global sub-tab gone or back): the remembered sub-tab is a
-                        // position, so back to all, as /skills does.
+                        // The strip changed (Global commands flipped: three sub-tabs or profile alone): the remembered sub-tab is a
+                        // position, so back to the first, as /skills does.
                         sub = 0;
                     }
 
@@ -326,7 +331,7 @@ internal sealed partial class CustomCommandsMenu
                 switch (row.Kind)
                 {
                     case CommandsRowKind.New:
-                        changed = await NewAsync(page, cursor, ScopeOf(sub), cancellationToken).ConfigureAwait(false);
+                        changed = await NewAsync(page, cursor, ScopeOf(sub, scan.Roots.GlobalOn), cancellationToken).ConfigureAwait(false);
                         break;
                     case CommandsRowKind.Command:
                     {

@@ -84,15 +84,17 @@ public class UsageContextTests
         Assert.Equal((UsageText.FreeLabel, UsageText.EstimateMark + UsageText.CompactNumber(32_768 - facts.Estimate)), (UsageText.ContextRows(facts)[^1].Label, UsageText.ContextRows(facts)[^1].Value));
     }
 
-    /// <summary>On the embedded server the cache's precision leads the headline (2026-12-04, the user's ask); elsewhere the headline is as ever.</summary>
+    /// <summary>
+    /// The KV precision led the headline from 2026-12-04; since 2026-12-05 (the user's pick) it is on the model line, so the headline is the
+    /// count alone either way.
+    /// </summary>
     [Fact]
-    public void TheHeadline_LeadsWithTheEmbeddedCachesPrecision()
+    public void TheHeadline_NoLongerLeadsWithTheKvPrecision()
     {
         var facts = Facts(Window);
         string plain = UsageText.ContextHeadline(facts);
 
-        Assert.Equal("8-bit · " + plain, UsageText.ContextHeadline(facts with { KvCache = "8-bit" }));
-        Assert.Equal("16-bit · " + plain, UsageText.ContextHeadline(facts with { KvCache = NeonSidekick.EmbeddedLlm.EmbeddedKvCache.Word(NeonSidekick.EmbeddedLlm.KvPrecision.Sixteen) }));
+        Assert.Equal(plain, UsageText.ContextHeadline(facts with { KvCache = "8-bit" }));
         Assert.Equal(plain, UsageText.ContextHeadline(facts with { KvCache = null }));
         Assert.DoesNotContain("bit", plain, StringComparison.Ordinal);
     }
@@ -450,51 +452,76 @@ public class UsageContextTests
         Assert.All(lines, l => Assert.True(NeonSidekick.UI.TextCells.Width(l.TrimEnd()) <= 70, l));
     }
 
-    private static List<string> ModelCopy(UsageText.ModelsFacts models)
+    private static List<string> TabLines(ContextFacts facts, int width = 120)
     {
-        var layout = UsageText.StatisticsLayout(new TokenTally(), Facts(Window), [], Sessions.ModelBests.None, null, 120, models);
+        var layout = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, width);
         using var console = new TestConsole();
-        console.Profile.Width = 120;
+        console.Profile.Width = width;
         console.Write(layout.Content);
-        var lines = console.Output.Split('\n').Select(l => l.TrimEnd()).ToList();
-        int at = lines.FindIndex(l => l.StartsWith(SectionRule.Lead + " " + UsageText.ModelHeading + " ", StringComparison.Ordinal));
-        return at < 0 ? [] : [.. lines.Skip(at).TakeWhile(l => l.Length > 0)];
+        return [.. console.Output.Split('\n').Select(l => l.TrimEnd())];
     }
-
-    private static readonly IReadOnlyList<Sessions.ModelStat> TwoModels =
-    [
-        new("qwen", 300, 9, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
-        new("gemma", 30, 2, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
-        new("/cmd", 3, 1, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0),
-    ];
 
     /// <summary>
-    /// Context's one-model copy (2026-11-30, the user's ask and picks): headed Model, the model in use's row alone (by any case), never
-    /// marked; with no saved turns for it the no-turns line; with no model connected no section.
+    /// The model line (2026-12-05, the user's picks: the Model section gives way to it): a blank line, then the model, its server and an embedded
+    /// model's KV precision, above the meter; neither line with no model, and the stops two lines lower with one.
     /// </summary>
     [Fact]
-    public void TheModelCopy_ShowsTheModelInUseAlone_OrSaysItHasNoTurns()
+    public void TheModelLine_LeadsTheTab_WithItsServerAndKv_OnlyWithAModel()
     {
-        var copy = ModelCopy(new(TwoModels, Logging: true, IsPrivate: false, Current: "GEMMA"));
-        Assert.Equal(3, copy.Count);   // the rule, the heading row, the one model
-        Assert.Contains(UsageText.ModelsHeadings[0], copy[1], StringComparison.Ordinal);
-        Assert.StartsWith(new string(' ', SystemPromptSummary.BodyIndent) + "gemma ", copy[2], StringComparison.Ordinal);
-        Assert.DoesNotContain(copy, l => l.Contains("qwen", StringComparison.Ordinal));
+        string indent = new(' ', SystemPromptSummary.BodyIndent);
+        var plain = Facts(Window);
+        var facts = plain with { ModelId = "qwen3-coder-30b", Server = UsageText.ServerEmbedded, KvCache = "8-bit" };
 
-        Assert.Contains(ModelCopy(new(TwoModels, true, false, "llama")), l => l.Contains(UsageText.ModelNoTurns("llama"), StringComparison.Ordinal));
-        Assert.Contains(ModelCopy(new(TwoModels, false, false, "llama")), l => l.Contains(UsageText.ModelsLoggingOff, StringComparison.Ordinal));
-        Assert.Contains(ModelCopy(new(TwoModels, true, false, "/cmd")), l => l.Contains(UsageText.ModelNoTurns("/cmd"), StringComparison.Ordinal));
-        Assert.Empty(ModelCopy(new(TwoModels, true, false, null)));
-        Assert.Equal("No saved turns for qwen3 yet.", UsageText.ModelNoTurns("qwen3"));
+        var lines = TabLines(facts);
+        Assert.Equal("", lines[0]);
+        Assert.Equal(indent + "qwen3-coder-30b · embedded · 8-bit", lines[1]);
+        Assert.Equal(TabLines(plain), lines.Skip(2));   // the rest as without a model: the meter right under it
+        var with = UsageText.StatisticsLayout(new TokenTally(), facts, [], Sessions.ModelBests.None, null, 120);
+        var without = UsageText.StatisticsLayout(new TokenTally(), plain, [], Sessions.ModelBests.None, null, 120);
+        Assert.Equal(without.Stops.Select(s => s + 2), with.Stops);
+        Assert.Equal(without.InitialStop, with.InitialStop);
+
+        // An idle-unloaded embedded model: no KV (nothing runs); a scan's no server word; no model, no line.
+        Assert.Equal("qwen3 · embedded", UsageText.ModelLine(facts with { ModelId = "qwen3", KvCache = null }));
+        Assert.Equal("qwen3", UsageText.ModelLine(facts with { ModelId = "qwen3", Server = null, KvCache = null }));
+        Assert.Null(UsageText.ModelLine(plain));
+        Assert.NotEqual("", TabLines(plain)[0]);   // no blank either: the meter leads as ever
+
+        // The plain /usage lines: the model line first, whole; on Claude Code, then its one note.
+        Assert.Equal("qwen3-coder-30b · embedded · 8-bit", UsageText.ContextLines(facts)[0]);
+        Assert.StartsWith("Context: ", UsageText.ContextLines(facts)[1], StringComparison.Ordinal);
+        Assert.StartsWith("Context: ", UsageText.ContextLines(plain)[0], StringComparison.Ordinal);
+        var claude = new ContextFacts(Window, 0, [], [], null, null, 0, false, ClaudeCode: true, ModelId: "sonnet", Server: UsageText.ServerClaudeCode);
+        Assert.Equal(["sonnet · Claude Code", UsageText.ClaudeCodeContext], UsageText.ContextLines(claude));
+        Assert.Equal(["", indent + "sonnet · Claude Code", indent + UsageText.ClaudeCodeContext], TabLines(claude).Take(3));
     }
 
-    /// <summary>The copy's row carries no accent (2026-11-30, the user's call: with one model there's nothing to pick out).</summary>
+    /// <summary>A long id is cut in the middle so its size and quant suffix stay, and the whole dim tail with it (review #7, pass 17).</summary>
     [Fact]
-    public void TheModelCopy_IsNotMarked()
+    public void TheModelLine_CutsALongIdInTheMiddle_KeepingTheTail()
     {
-        var layout = UsageText.StatisticsLayout(new TokenTally(), Facts(Window), [], Sessions.ModelBests.None, null, 120, new(TwoModels, true, false, "gemma"));
-        var row = RenderedLines(layout.Content, 120).Single(l => string.Concat(l.Select(s => s.Text)).TrimStart().StartsWith("gemma ", StringComparison.Ordinal));
-        Assert.DoesNotContain(row, s => s.Style.Foreground == Theme.Accent.Foreground && s.Text.Trim().Length > 0);
+        string id = new string('m', 48) + "-30b-Q4_K_M";
+        var facts = Facts(Window) with { ModelId = id, Server = UsageText.ServerEmbedded, KvCache = "8-bit" };
+        string line = TabLines(facts, 40)[1];
+        Assert.True(TextCells.Width(line) <= 40, line);
+        Assert.Contains('…', line);
+        Assert.EndsWith("Q4_K_M · embedded · 8-bit", line, StringComparison.Ordinal);
+        Assert.Equal(id + " · embedded · 8-bit", UsageText.ContextLines(facts)[0]);   // the plain lines have no width: whole
+    }
+
+    /// <summary>The server words (2026-12-05): one per kind of server; a scan has none. Pinned.</summary>
+    [Fact]
+    public void TheModelLine_ServerWords_ArePinned()
+    {
+        Assert.Equal("embedded", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Embedded));
+        Assert.Equal("self-hosted", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Http));
+        Assert.Equal("Docker", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Docker));
+        Assert.Equal("Anthropic", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Anthropic));
+        Assert.Equal("OpenAI", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.OpenAI));
+        Assert.Equal("Claude Code", UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.ClaudeCode));
+        Assert.Null(UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Scan));
+        Assert.Equal(UsageText.ServerEmbedded, UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Kind(NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.BaseUrl.ToString())));
+        Assert.Equal(UsageText.ServerSelfHosted, UsageText.ServerWord(NeonSidekick.Advisors.AdvisorServer.Kind("http://127.0.0.1:8080/v1")));
     }
 
     /// <summary>

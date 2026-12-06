@@ -26,6 +26,15 @@ public static class PictureMenu
     /// <summary>The picture (a full path) printed on the chat's thread. Called on a window's thread; must not block.</summary>
     public static Action<string>? Print { get; set; }
 
+    /// <summary>
+    /// Whether Use as ComfyUI input… is offered now (2026-12-05): a <c>ComfyUI URL</c> and a workflow that takes a picture, read at each
+    /// right-click; null, false or a throw leaves the row out, as <c>/favorites</c> does.
+    /// </summary>
+    public static Func<bool>? ComfyOffered { get; set; }
+
+    /// <summary>The picture (a full path) used as a ComfyUI workflow's input on the chat's idle line (2026-12-05). Called on a window's thread; must not block.</summary>
+    public static Action<string>? ComfyInput { get; set; }
+
     /// <summary>A line for the chat: what a row did (false) or why it failed (true). Any thread; must not block.</summary>
     public static Action<string, bool>? Reported { get; set; }
 
@@ -79,9 +88,9 @@ public static class PictureMenu
     /// Resize, Convert to (the picture's own format greyed) and Shrink the file as submenus; Strip metadata (lossless; greyed but for
     /// a JPEG, PNG, WebP or GIF, 2026-10-05); the file's actions; Delete apart; and the
     /// edit mode as a last row that cannot be chosen. Add to the splash images (2026-11-23) is greyed with no <paramref name="splashFolder"/>
-    /// or for a picture already in it. Pure.
+    /// or for a picture already in it. Use as ComfyUI input… (2026-12-05) follows Attach only with <paramref name="comfyOffered"/>. Pure.
     /// </summary>
-    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null, FavoriteMark? favorite = null, bool thumbsAvailable = true)
+    public static IReadOnlyList<ContextMenuItem> Build(bool thumbs, string path, string mode, string? splashFolder = null, FavoriteMark? favorite = null, bool thumbsAvailable = true, bool comfyOffered = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(mode);
@@ -138,6 +147,11 @@ public static class PictureMenu
         rows.Add(Row(PictureMenuText.CopyPath, PictureCommand.CopyPath));
         rows.Add(Row(OperatingSystem.IsMacOS() ? PictureMenuText.ShowInFinder : PictureMenuText.ShowInExplorer, PictureCommand.ShowInExplorer));
         rows.Add(Row(PictureMenuText.Attach, PictureCommand.Attach));
+        if (comfyOffered)
+        {
+            rows.Add(Row(PictureMenuText.ComfyInput, PictureCommand.ComfyInput));
+        }
+
         rows.Add(Row(PictureMenuText.Print, PictureCommand.Print));   // a Mac's too since 2026-10-08 (CUPS; left out from 2026-10-07 until then)
         rows.Add(new ContextMenuItem(PictureMenuText.AddToSplash, (int)PictureCommand.AddToSplash, Enabled: splashFolder is not null && !InFolder(path, splashFolder)));
         if (favorite is not null)
@@ -203,7 +217,7 @@ public static class PictureMenu
     {
         var mark = MarkNow(path);
         categories = mark?.Categories.Select(c => c.Name).ToList() ?? [];
-        return Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow(), mark, ThumbsWindow.IsAvailable);
+        return Build(thumbs, path, ImageWords.EditModeNames[(int)SettingsNow().Mode], SplashFolderNow(), mark, ThumbsWindow.IsAvailable, ComfyOfferedNow());
     }
 
     /// <summary>
@@ -432,6 +446,20 @@ public static class PictureMenu
     }
 
     /// <summary>The hook's splash folder, null when none is wired or it throws.</summary>
+    // ComfyOffered at a right-click: a throw reads as not offered (logged), the row left out.
+    internal static bool ComfyOfferedNow()
+    {
+        try
+        {
+            return ComfyOffered?.Invoke() == true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn("Viewer", $"The ComfyUI workflows could not be read: {ex.Message}");
+            return false;
+        }
+    }
+
     private static string? SplashFolderNow()
     {
         try
@@ -560,6 +588,9 @@ public static class PictureMenu
                 return true;
             case PictureCommand.Print:
                 Hand(Print, path, "print");
+                return true;
+            case PictureCommand.ComfyInput:
+                Hand(ComfyInput, path, "use as ComfyUI input");
                 return true;
             case PictureCommand.AddToSplash:
                 AddToSplash(path);

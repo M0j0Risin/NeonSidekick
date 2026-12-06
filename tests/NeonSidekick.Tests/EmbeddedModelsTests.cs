@@ -546,6 +546,43 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Empty(service.Extras);
     }
 
+    /// <summary>
+    /// One extra stopped by its model (2026-12-05, the extras' idle unload): every owner's hold dropped; not running → nothing; a start holding the
+    /// extras' gate → busy at once, never a wait (the screen's idle line calls it).
+    /// </summary>
+    [Fact]
+    public async Task StopExtra_StopsThatModelsExtra_WhoeverHoldsIt_AndNeverWaitsOnAStart()
+    {
+        InstallByHand();
+        var gate = new TaskCompletionSource();
+        var hosts = new List<FakeLlamaServerHost>();
+        await using var service = new EmbeddedLlmService(_files, new FakeLlamaServerHost(), Cuda, () => 8L << 30, () =>
+        {
+            var host = new FakeLlamaServerHost { Port = 59990 - hosts.Count };
+            hosts.Add(host);
+            return host;
+        });
+
+        Assert.Equal((null, false), service.StopExtra("tiny-model"));   // never started
+        await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
+        await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.BotChat, null, CancellationToken.None);
+        var (stopped, busy) = service.StopExtra("TINY-MODEL");
+        Assert.Equal("tiny-model", stopped!.ModelId);
+        Assert.False(busy);
+        Assert.Empty(service.Extras);
+        Assert.Equal(1, hosts[0].Stops);
+        Assert.Equal((null, false), service.StopExtra("tiny-model"));   // already stopped
+
+        // A start held open on its host: the stop answers busy at once, and works once the start is done.
+        hosts[0].StartGate = _ => gate.Task;
+        var starting = service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
+        Assert.Equal((null, true), service.StopExtra("tiny-model"));
+        gate.SetResult();
+        await starting;
+        Assert.Empty(service.ExtrasOf(ExtraOwner.BotChat));   // the start before held it for the advisor alone
+        Assert.NotNull(service.StopExtra("tiny-model").Stopped);
+    }
+
     [Fact]
     public async Task StartExtra_OfAModelNotInstalled_Throws_AndMakesNoHost()
     {

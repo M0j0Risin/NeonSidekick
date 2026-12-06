@@ -413,4 +413,84 @@ public class FolderTreeTests
         var folderOnly = new FolderTree(folders, withFiles: true);
         Assert.Equal(P(C, "src"), folderOnly.Visible[folderOnly.ExpandTo(P(C, "src", "Foo.cs"))].Path);
     }
+
+    /// <summary>⊞ expand all (2026-12-05, <c>/tree</c>): every folder opened under a cap it doesn't reach, the cursor's node kept, nothing stopped.</summary>
+    [Fact]
+    public void ExpandAll_OpensEveryFolder_KeepsTheCursorsNode()
+    {
+        var folders = new FakeFolders().Root(C).Add(C, "docs", "src").Add(P(C, "src"), "App").AddFiles(P(C, "src", "App"), "a.cs").AddFiles(C, "r.md");
+        var tree = new FolderTree(folders, withFiles: true);
+        tree.Expand(0);
+        int src = tree.Visible.ToList().FindIndex(n => n.Name == "src");
+
+        var (row, stopped) = tree.ExpandAll(src, 500);
+
+        Assert.False(stopped);
+        Assert.Equal([C, "docs", "src", "App", "a.cs", "r.md"], Names(tree));
+        Assert.Equal("src", tree.Visible[row].Name);
+    }
+
+    /// <summary>⊞ at the cap: the walk stops between folders, says so, and leaves the rest closed.</summary>
+    [Fact]
+    public void ExpandAll_StopsAtTheCap_AndSaysSo()
+    {
+        var folders = new FakeFolders().Root(C).Add(C, "a", "b", "c").Add(P(C, "a"), "a1", "a2").Add(P(C, "b"), "b1").Add(P(C, "c"), "c1");
+        var tree = new FolderTree(folders, withFiles: true);
+
+        var (row, stopped) = tree.ExpandAll(0, 5);
+
+        Assert.True(stopped);
+        Assert.Equal(0, row);
+        Assert.Equal([C, "a", "a1", "a2", "b", "c"], Names(tree));   // the root and a read whole (a folder's worth past 5), then b and c stay closed
+        Assert.False(tree.Visible[4].Expanded);
+    }
+
+    /// <summary>
+    /// A row taken out (2026-12-05, Del in the tree pane): a file stays gone after its folder closes and opens (nothing read again), an opened
+    /// folder's rows go with it, a folder left empty draws as a leaf, and a root is left alone.
+    /// </summary>
+    [Fact]
+    public void Remove_TakesTheRowOut_ItsSubtreeWithIt_AndAnEmptiedFolderIsALeaf()
+    {
+        var folders = new FakeFolders().Root(C).Add(C, "docs", "src").Add(P(C, "src"), "App").AddFiles(P(C, "docs"), "only.md").AddFiles(C, "a.txt", "b.txt");
+        var tree = new FolderTree(folders, withFiles: true);
+        tree.ExpandAll(0, 500);
+        Assert.Equal([C, "docs", "only.md", "src", "App", "a.txt", "b.txt"], Names(tree));
+        int reads = folders.Reads;
+
+        int after = tree.Remove(5);                     // a.txt: the cursor onto b.txt, now row 5
+        Assert.Equal(5, after);
+        Assert.Equal("b.txt", tree.Visible[after].Name);
+        tree.Collapse(0);
+        tree.Expand(0);
+        Assert.DoesNotContain("a.txt", Names(tree));
+        Assert.Equal(reads, folders.Reads);
+
+        tree.ExpandAll(0, 500);
+        int src = tree.Visible.ToList().FindIndex(n => n.Name == "src");
+        tree.Remove(src);                                // src and its App go together
+        Assert.DoesNotContain("App", Names(tree));
+
+        int only = tree.Visible.ToList().FindIndex(n => n.Name == "only.md");
+        tree.Remove(only);                               // docs' last child: docs a leaf, closed
+        var docs = tree.Visible.Single(n => n.Name == "docs");
+        Assert.True(docs.IsLeaf);
+        Assert.False(docs.Expanded);
+
+        Assert.Equal(0, tree.Remove(0));                 // the root stays
+        Assert.Equal(C, tree.Visible[0].Name);
+    }
+
+    /// <summary>A file's size rides on its node from the source's listing (2026-12-05); a folder has none.</summary>
+    [Fact]
+    public void Sizes_ComeFromTheSource_OnFilesOnly()
+    {
+        var folders = new FakeFolders().Root(C).Add(C, "docs").AddFiles(C, "a.txt", "b.txt").Size(P(C, "a.txt"), 4200);
+        var tree = new FolderTree(folders, withFiles: true);
+        tree.Expand(0);
+
+        Assert.Null(tree.Visible.Single(n => n.Name == "docs").Size);
+        Assert.Equal(4200, tree.Visible.Single(n => n.Name == "a.txt").Size);
+        Assert.Null(tree.Visible.Single(n => n.Name == "b.txt").Size);
+    }
 }

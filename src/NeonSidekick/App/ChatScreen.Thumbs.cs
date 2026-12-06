@@ -34,8 +34,11 @@ internal sealed partial class ChatScreen
     private readonly ConcurrentQueue<IReadOnlyList<InputEvent>> _windowAttaches = new();
     private readonly ConcurrentQueue<string> _windowPrints = new();
 
-    /// <summary>Whether a window's attach or print, or a favorites act left for the idle line, waits: the read is woken for it.</summary>
-    private bool WindowWorkReady => !_windowAttaches.IsEmpty || !_windowPrints.IsEmpty || !_favoritesDeferred.IsEmpty;
+    // The pictures the windows' menus asked to use as a ComfyUI input (2026-12-05), full paths, for the idle line.
+    private readonly ConcurrentQueue<string> _windowComfyInputs = new();
+
+    /// <summary>Whether a window's attach, print or ComfyUI input, or a favorites act left for the idle line, waits: the read is woken for it.</summary>
+    private bool WindowWorkReady => !_windowAttaches.IsEmpty || !_windowPrints.IsEmpty || !_windowComfyInputs.IsEmpty || !_favoritesDeferred.IsEmpty;
 
     /// <summary>
     /// <c>/view &lt;folder or picture&gt; --thumbs</c> (<see cref="ViewThumbsFlag"/>; <c>/thumbs &lt;folder&gt;</c> until later on 2026-10-04):
@@ -253,6 +256,17 @@ internal sealed partial class ChatScreen
         SignalAlert();
     }
 
+    /// <summary>
+    /// The picture menu's Use as ComfyUI input… (<see cref="PictureMenu.ComfyInput"/>, 2026-12-05): queued for the idle line, which picks the
+    /// workflow and puts <c>/imagine</c> on the line as <c>/favorites</c>' row does. Any thread.
+    /// </summary>
+    public void ComfyInputPicture(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        _windowComfyInputs.Enqueue(path);
+        SignalAlert();
+    }
+
     /// <summary>What a picture menu row did (<see cref="PictureMenu.Reported"/>): a notice, or an error line. Any thread.</summary>
     public void PictureReported(string line, bool error)
     {
@@ -285,6 +299,11 @@ internal sealed partial class ChatScreen
         {
             // Each path as a paste (the drop rule makes it the token), then a space, so what the user types next is a word apart.
             _attachReplay = attach;
+        }
+        else if (_attachReplay is null && _draftReplay is null && _windowComfyInputs.TryDequeue(out string? comfy))
+        {
+            // A ComfyUI input (2026-12-05) fills the line, so never in the middle of an attach's paste: one a pass, after it.
+            await ComfyInputAsync(comfy, Path.GetFileName(comfy), _flow, cancellationToken).ConfigureAwait(false);
         }
     }
 

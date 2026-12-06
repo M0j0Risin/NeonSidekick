@@ -105,6 +105,21 @@ public static class ClaudeText
     public static bool IsClaudeLine(string userText) =>
         userText.StartsWith("/claude ", StringComparison.OrdinalIgnoreCase) && !string.Equals(userText.Trim(), "/claude " + NewWord, StringComparison.OrdinalIgnoreCase);
 
+    // ── the executable's band (2026-12-05, the user's ask) ──────────────────
+
+    /// <summary><c>Claude Code executable</c>'s band: the claude the lookup finds (or the set path, a file). Pinned.</summary>
+    public static string ExecutableFound(string path) => "Found: " + path;
+
+    /// <summary>
+    /// The band with none found: nothing on the PATH or in the install folders (<paramref name="set"/> false), or a set path that is no file,
+    /// which the pane never saves, so a file gone since or a hand-edited profile. Pinned.
+    /// </summary>
+    public static string ExecutableNotFound(bool set) =>
+        set ? "Not found: no file at that path." : "Not found: install Claude Code, or set its path here.";
+
+    /// <summary>The band when <c>NEONSIDEKICK_CLAUDE_CODE_EXE</c> names no file: the value that runs is the variable's. Pinned.</summary>
+    public const string ExecutableNotFoundOverride = "Not found: no file at the path NEONSIDEKICK_CLAUDE_CODE_EXE gives.";
+
     // ── the log ─────────────────────────────────────────────────────────────
 
     public static string StartedLog(int pid, ClaudeRequest request) =>

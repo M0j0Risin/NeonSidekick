@@ -6,7 +6,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// Clickable links and paths (2026-11-01, feature idea #10, plan memoized-dancing-horizon): a web address or a path in the transcript
 /// carries a link (<see cref="LinkText"/>); the link chord (Ctrl+click on Windows, Option or Shift+click on a Mac) opens a web address in
-/// the default browser, or a path in <c>/browse</c> with the file at the cursor, and hovering shows where it goes on the hints bar.
+/// the default browser, or a path in <c>/tree</c> with the file at the cursor, and hovering shows where it goes on the hints bar.
 /// </summary>
 internal sealed partial class ChatScreen
 {
@@ -87,8 +87,8 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The line a path's chord-click runs: <c>/browse</c> on its full path (a path with a space needs no quoting: the argument is the whole text).</summary>
-    internal static string BrowsePathLine(string full) => "/browse " + full;
+    /// <summary>The line a path's chord-click runs: <c>/tree</c> on its full path (<c>/browse</c> until 2026-12-05) (a path with a space needs no quoting: the argument is the whole text).</summary>
+    internal static string TreePathLine(string full) => "/tree " + full;
 
     /// <summary>The screen's pane (tests: where a link's cell is found, a pointer moved).</summary>
     internal ScreenPane PaneForTests => _pane;

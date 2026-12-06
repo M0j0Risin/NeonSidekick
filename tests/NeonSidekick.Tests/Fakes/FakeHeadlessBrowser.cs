@@ -104,6 +104,17 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
 
     public bool PdfPureXfa { get; set; }
 
+    /// <summary>
+    /// The annotations a read answers when asked (2026-12-05, Item #22), those from the asked first page on; <see cref="PdfAnnotationsThrough"/>
+    /// null reads them all, else the run stopped after that page (with <see cref="PdfStopDetail"/>).
+    /// </summary>
+    public List<PdfAnnotation> PdfAnnotations { get; } = new();
+
+    public int? PdfAnnotationsThrough { get; set; }
+
+    /// <summary>The text items with their places by page (2026-12-05, Item #24), answered for the asked item pages read; a page left out has none.</summary>
+    public Dictionary<int, List<PdfTextItem>> PdfItems { get; } = new();
+
     public int? PdfStopAfter { get; set; }
 
     public string PdfStopDetail { get; set; } = "stopped after 2 min";
@@ -145,9 +156,21 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
             detail = $"read the first {pages.Count} of {count} pages";
         }
 
+        int through = options.Annotations ? Math.Min(count, PdfAnnotationsThrough ?? count) : 0;
+        if (options.Annotations && through < count)
+        {
+            detail = PdfStopDetail;
+        }
+
+        var items = options.ItemPages is { } itemPages
+            ? pages.Where(p => itemPages.Contains(p.Number) && PdfItems.ContainsKey(p.Number)).ToDictionary(p => p.Number, p => (IReadOnlyList<PdfTextItem>)PdfItems[p.Number])
+            : null;
         bool ok = pages.Count > 0 || (wanted.Count == 0 && count > 0);
         return Task.FromResult(new PdfRead(ok, ok ? detail : Failure, count, pages)
         {
+            Annotations = options.Annotations ? PdfAnnotations.Where(a => a.Page >= options.AnnotationsFrom && a.Page <= through).ToList() : null,
+            AnnotationsThrough = through,
+            Items = items,
             Outline = options.Outline ? PdfOutline.ToList() : null,
             Labels = options.Labels ? PdfLabels.ToList() : null,
             Fields = options.Fields ? PdfFields.ToList() : null,

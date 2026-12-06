@@ -73,8 +73,34 @@ internal sealed partial class SettingsMenu
     /// <summary>The footer for <paramref name="field"/> as this profile has it: <see cref="FieldFooter(SettingsField)"/>, its last line noting a value that is not the default.</summary>
     internal MenuFooter FieldFooter(SettingsField field, AppSettingsData saved)
     {
-        var footer = (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field);
+        var footer = WithClaudeFound(field, (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field));
         return IsChanged(field, saved, _settings.ProfileDirectory) ? footer with { Last = footer.Last + ChangedNote } : footer;
+    }
+
+    /// <summary>
+    /// <paramref name="footer"/> with <c>Claude Code executable</c>'s found path after its brief (2026-12-05, the user's ask), for that row alone and
+    /// only with <see cref="LocateClaude"/>. It locates the value that runs: the override's while one holds, else the saved one. The lookup stats the
+    /// PATH's folders, so it runs at the band's first draw and is kept for the visit, keyed by that value: an edit looks again.
+    /// </summary>
+    private MenuFooter WithClaudeFound(SettingsField field, MenuFooter footer)
+    {
+        if (field != SettingsField.ClaudeCodeExecutable || LocateClaude is not { } locate)
+        {
+            return footer;
+        }
+
+        bool overridden = OverriddenNow(field) is not null;
+        string? value = overridden ? Effective?.Invoke().ClaudeCodeExecutable : _settings.Current.ClaudeCodeExecutable;
+        if (_claudeFound is not { } kept || !string.Equals(kept.Value, value, StringComparison.Ordinal))
+        {
+            kept = (value, locate(value));
+            _claudeFound = kept;
+        }
+
+        string line = kept.Found is { } path ? Claude.ClaudeText.ExecutableFound(path)
+            : overridden ? Claude.ClaudeText.ExecutableNotFoundOverride
+            : Claude.ClaudeText.ExecutableNotFound(set: !string.IsNullOrWhiteSpace(value));
+        return footer with { Text = footer.Text + " " + line };
     }
 
     /// <summary>The flags a saved <paramref name="field"/> asks the screen for, as <see cref="ShowAsync"/> gathers them.</summary>
@@ -325,7 +351,7 @@ internal sealed partial class SettingsMenu
                     Buttons = changed.Count > 0 ? [new MenuButton(ResetButton, ResetKey)] : null,
                     Placeholder = changed.Count == 0,
                     Headings = headings.Count > 0 ? headings : null,
-                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? FieldFooter(changed[at].Field) : null,
+                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? WithClaudeFound(changed[at].Field, FieldFooter(changed[at].Field)) : null,
                 };
                 int start = changed.Count == 0 ? 0 : items.IndexOf(Math.Clamp(cursor, 0, changed.Count - 1));
                 if (await _pane.PickAsync(page, start, cancellationToken).ConfigureAwait(false) is not { } pick)

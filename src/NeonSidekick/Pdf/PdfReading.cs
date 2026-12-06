@@ -19,9 +19,11 @@ public sealed record PdfDocKey(string Full, long Length, DateTime Written, strin
 /// <summary>
 /// What a read asks for: <see cref="Pages"/> (physical numbers; null = the first <see cref="MaxPages"/>), every page with
 /// <see cref="AllPages"/> (<c>find</c>'s), the pages to draw (<see cref="PicturePages"/>, never cached), the outline and labels, and
-/// (2026-10-14, gap 98) the form's fields.
+/// (2026-10-14, gap 98) the form's fields; since 2026-12-05 the annotations (Item #22: every page from <see cref="AnnotationsFrom"/>, cached when
+/// read whole from page 1) and the pages whose text items are wanted with their places (<see cref="ItemPages"/>, Item #24: never cached).
 /// </summary>
-public sealed record PdfAsk(IReadOnlyList<int>? Pages, IReadOnlyList<int> PicturePages, bool Outline, bool Labels, bool AllPages = false, int MaxPages = 40, bool Fields = false);
+public sealed record PdfAsk(IReadOnlyList<int>? Pages, IReadOnlyList<int> PicturePages, bool Outline, bool Labels, bool AllPages = false, int MaxPages = 40, bool Fields = false,
+    bool Annotations = false, int AnnotationsFrom = 1, IReadOnlyList<int>? ItemPages = null);
 
 /// <summary>
 /// A read's answer: the document's page count, the text of every page held for it now (the cache's, a copy), the pictures drawn this time,
@@ -42,6 +44,14 @@ public sealed record PdfPages(
     public IReadOnlyList<PdfFormField>? Fields { get; init; }
 
     public bool PureXfa { get; init; }
+
+    /// <summary>The annotations when asked (2026-12-05, Item #22) and the last page they were read through (the page count when whole).</summary>
+    public IReadOnlyList<PdfAnnotation>? Annotations { get; init; }
+
+    public int AnnotationsThrough { get; init; }
+
+    /// <summary>The asked pages' text items with their places (2026-12-05, Item #24); a page whose read failed has none.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<PdfTextItem>>? Items { get; init; }
 
     /// <summary>The printed label of <paramref name="page"/>, when the PDF has labels.</summary>
     public string? LabelOf(int page) => Labels is { Count: > 0 } labels && page >= 1 && page <= labels.Count ? labels[page - 1] : null;
@@ -99,6 +109,7 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
         public IReadOnlyList<string>? Labels { get; set; }
         public IReadOnlyList<PdfFormField>? Fields { get; set; }
         public bool PureXfa { get; set; }
+        public IReadOnlyList<PdfAnnotation>? Annotations { get; set; }
         public long Chars { get; set; }
         public long Used { get; set; }
     }
@@ -162,7 +173,7 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
         {
             var held = Take(key);
             var plan = Plan(held, ask);
-            if (held is not null && plan.Pages.Count == 0 && !plan.Outline && !plan.Labels && !plan.Fields && ask.PicturePages.Count == 0 && !plan.Unknown)
+            if (held is not null && plan.Pages.Count == 0 && !plan.Outline && !plan.Labels && !plan.Fields && !plan.Annotations && ask.PicturePages.Count == 0 && ask.ItemPages is not { Count: > 0 } && !plan.Unknown)
             {
                 return Answer(held, [], "");
             }
@@ -187,11 +198,14 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
             var options = new PdfReadOptions(
                 MaxPages: plan.Unknown && ask.AllPages ? MaxPagesPerRead : ask.MaxPages,
                 Pictures: false,
-                Pages: plan.Unknown && ask.Pages is null ? null : [.. plan.Pages.Union(ask.PicturePages).Order()],
+                Pages: plan.Unknown && ask.Pages is null ? null : [.. plan.Pages.Union(ask.PicturePages).Union(ask.ItemPages ?? []).Order()],
                 PicturePages: ask.PicturePages,
                 Outline: plan.Outline,
                 Labels: plan.Labels,
-                Fields: plan.Fields);
+                Fields: plan.Fields,
+                Annotations: plan.Annotations,
+                AnnotationsFrom: ask.AnnotationsFrom,
+                ItemPages: ask.ItemPages);
             var read = await browser.ReadPdfAsync(exe, data, options, cancellationToken).ConfigureAwait(false);
             if (read.Locked)
             {
@@ -203,9 +217,17 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
                 return Fail(PdfText.ReadFailed(display, read.Detail));
             }
 
-            var document = Keep(key, display, read, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)));
+            var document = Keep(key, display, read, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)), ask.AnnotationsFrom);
             var pictures = read.Pages.Where(p => p.Png is not null).ToList();
-            return Answer(document, pictures, read.Detail);   // a document over MaxChars alone is not held (Keep)
+            var answer = Answer(document, pictures, read.Detail);   // a document over MaxChars alone is not held (Keep)
+
+            // This read's annotations whole or cut (a cut list isn't held), and its text items (never held).
+            if (read.Annotations is not null)
+            {
+                answer = answer with { Annotations = read.Annotations, AnnotationsThrough = read.AnnotationsThrough };
+            }
+
+            return read.Items is null ? answer : answer with { Items = read.Items };
         }
         finally
         {
@@ -227,20 +249,21 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
     }
 
     /// <summary>What a read needs: the pages whose text is not held, whether the count is not known yet, and the outline, labels and fields if missing.</summary>
-    private static (IReadOnlyList<int> Pages, bool Unknown, bool Outline, bool Labels, bool Fields) Plan(Document? held, PdfAsk ask)
+    private static (IReadOnlyList<int> Pages, bool Unknown, bool Outline, bool Labels, bool Fields, bool Annotations) Plan(Document? held, PdfAsk ask)
     {
         bool outline = ask.Outline && held?.Outline is null;
         bool labels = ask.Labels && held?.Labels is null;
         bool fields = ask.Fields && held?.Fields is null;
+        bool annotations = ask.Annotations && held?.Annotations is null;
         if (held is null || held.PageCount < 0)
         {
-            return (ask.Pages ?? [], true, outline, labels, fields);
+            return (ask.Pages ?? [], true, outline, labels, fields, annotations);
         }
 
         IEnumerable<int> wanted = ask.AllPages
             ? Enumerable.Range(1, Math.Min(held.PageCount, MaxPagesPerRead))
             : ask.Pages is { } pages ? pages.Where(p => p <= held.PageCount) : Enumerable.Range(1, Math.Min(held.PageCount, ask.MaxPages));
-        return ([.. wanted.Where(p => !held.Texts.ContainsKey(p))], false, outline, labels, fields);
+        return ([.. wanted.Where(p => !held.Texts.ContainsKey(p))], false, outline, labels, fields, annotations);
     }
 
     private Document? Take(PdfDocKey key)
@@ -263,7 +286,7 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
         }
     }
 
-    private Document Keep(PdfDocKey key, string display, PdfRead read, string hash)
+    private Document Keep(PdfDocKey key, string display, PdfRead read, string hash, int annotationsFrom = 1)
     {
         lock (_lock)
         {
@@ -308,6 +331,13 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
                 document.Chars += read.Fields.Sum(f => (long)f.Name.Length + f.Value.Length + f.Options.Sum(o => o.Length));
             }
 
+            // The annotations only when read whole from page 1 (2026-12-05, Item #22): a list the run cut short is answered, not held.
+            if (document.Annotations is null && read.Annotations is not null && annotationsFrom <= 1 && read.AnnotationsThrough >= read.PageCount)
+            {
+                document.Annotations = read.Annotations;
+                document.Chars += read.Annotations.Sum(a => (long)a.Author.Length + a.Comment.Length + a.Covered.Length + a.Id.Length + a.ReplyTo.Length);
+            }
+
             document.Used = ++_tick;
             if (document.Chars > MaxChars)
             {
@@ -342,7 +372,10 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
     {
         lock (_lock)
         {
-            return new PdfPages(null, document.PageCount, new Dictionary<int, string>(document.Texts), pictures, document.Outline, document.Labels, detail) { Fields = document.Fields, PureXfa = document.PureXfa };
+            return new PdfPages(null, document.PageCount, new Dictionary<int, string>(document.Texts), pictures, document.Outline, document.Labels, detail)
+            {
+                Fields = document.Fields, PureXfa = document.PureXfa, Annotations = document.Annotations, AnnotationsThrough = document.Annotations is null ? 0 : document.PageCount,
+            };
         }
     }
 

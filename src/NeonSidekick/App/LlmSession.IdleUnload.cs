@@ -12,7 +12,8 @@ namespace NeonSidekick.App;
 /// reflection or title and the screen not busy, sets a due flag and wakes the screen (<see cref="UseIdleUnload"/>'s <c>due</c>), whose
 /// drain asks <see cref="UnloadIfIdle"/>: the checks again, the setting and the idle time, then the stop. Never a stop from the timer's
 /// thread: <c>Stop</c> waits behind a load. A busy fire re-arms the full minutes from then. A model parked behind another server
-/// (<c>LLM one local model</c> off) is unloaded by the same rule, only stopped; extra servers stay. The main server's own crash
+/// (<c>LLM one local model</c> off) is unloaded by the same rule, only stopped; extra servers stayed until 2026-12-05, when each got a clock of
+/// its own by the same rule (<c>LlmSession.ExtraIdle.cs</c>, feature idea #27). The main server's own crash
 /// (<see cref="IEmbeddedLlm.MainExited"/>) sets the flag's other value through the same hand-over, so the next message restarts it.
 /// Headless never calls <see cref="UseIdleUnload"/>.
 /// </summary>
@@ -72,7 +73,7 @@ internal sealed partial class LlmSession
     public bool ShownUnloaded => Assistant is null && IdleUnloaded is not null;
 
     /// <summary>Whether a due is waiting for the screen's drain: the idle read checks it right after arming its signal.</summary>
-    public bool UnloadPending => Volatile.Read(ref _unloadDue) != (int)UnloadDue.None;
+    public bool UnloadPending => Volatile.Read(ref _unloadDue) != (int)UnloadDue.None || ExtraDuePending;   // an extra's too (2026-12-05)
 
     /// <summary>
     /// The screen turns the idle unload on (once, at its start): <paramref name="minutes"/> read at every arming, <paramref name="busy"/> the
@@ -146,6 +147,7 @@ internal sealed partial class LlmSession
         var span = minutes();
         lock (_idleLock)
         {
+            RearmExtrasLocked(span);   // each extra from its own last use (2026-12-05), whatever the main model is
             if (span <= TimeSpan.Zero || !HasIdleTarget)
             {
                 DisposeIdleTimerLocked();

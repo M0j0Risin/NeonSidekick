@@ -109,13 +109,12 @@ public sealed class ModelStatsTests : IDisposable
         Assert.Equal("short", UsageText.CutMiddle("short", 9));
     }
 
-    /// <summary>While private the note says so, under the 🕶️ (2026-11-30, the user's ask), on the table and the Context tab's copy alike.</summary>
+    /// <summary>While private the note says so, under the 🕶️ (2026-11-30, the user's ask), on the table (the Context tab's copy went 2026-12-05).</summary>
     [Fact]
     public void WhilePrivate_TheNoteCarriesTheGlyph()
     {
         Assert.Equal([UsageText.ModelsEmpty, PrivateText.UsageNote], UsageText.ModelsRows([], logging: true, 120, isPrivate: true).Select(r => r.Text));
         Assert.StartsWith(PrivateText.Glyph, PrivateText.UsageNote, StringComparison.Ordinal);
-        Assert.Contains(UsageText.ModelLines(new UsageText.ModelsFacts([], Logging: true, IsPrivate: true, Current: "m"), 120), l => l.TrimStart() == PrivateText.UsageNote);
     }
 
     /// <summary>

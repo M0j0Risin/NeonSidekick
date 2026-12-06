@@ -282,7 +282,7 @@ public sealed class ProcessUnixTests : IDisposable
         Assert.True(_registry.TryTakeAlert(out var alert));
         Assert.True(alert.ByUser);
         Assert.Equal(session.Id + " was stopped by you after 0.0 s: " + Sleeper, ShellText.AlertLine(alert));
-        Assert.Equal(session.Id + "  stopped by you 0.0 s     zsh        " + Sleeper, ProcessWindowText.Row(session));
+        Assert.Equal(session.Id + "  stopped by you 0 s       zsh        " + Sleeper, ProcessWindowText.Row(session));
         Assert.False(_registry.StopByUser(session));
 
         using var other = new ProcessRegistry(new ShellRunner(_time), new Random(3), () => { });
@@ -342,7 +342,7 @@ public sealed class ProcessUnixTests : IDisposable
         {
             opened.Add(session);
             return true;
-        });
+        }, _time);
         pane.Show();
         input.Push(Keys.Char('k'));      // the cursor on the ended one
         input.Push(Keys.Down);

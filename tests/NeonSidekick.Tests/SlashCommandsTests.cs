@@ -60,7 +60,8 @@ public class SlashCommandsTests
     [InlineData("/TREE", SlashCommand.Tree)]
     [InlineData("/explore", SlashCommand.Explore)]
     [InlineData("/open", SlashCommand.Open)]
-    [InlineData("/browse", SlashCommand.Browse)]
+    [InlineData("/browse", SlashCommand.Unknown)]   // merged into /tree (2026-12-05), no alias
+    [InlineData("/delete", SlashCommand.Delete)]
     [InlineData("/EXPLORE", SlashCommand.Explore)]
     [InlineData("/terminal", SlashCommand.Terminal)]   // 2026-10-03
     [InlineData("/TERMINAL", SlashCommand.Terminal)]
@@ -299,8 +300,8 @@ public class SlashCommandsTests
     [Theory]
     [InlineData("/open README.md", SlashCommand.Open, "README.md")]
     [InlineData("/OPEN  sub folder/a b.txt ", SlashCommand.Open, "sub folder/a b.txt")]
-    [InlineData("/browse", SlashCommand.Browse, "")]
-    [InlineData("/Browse  docs ", SlashCommand.Browse, "docs")]
+    [InlineData("/delete", SlashCommand.Delete, "")]
+    [InlineData("/Delete  old docs/a b.txt ", SlashCommand.Delete, "old docs/a b.txt")]
     public void Parse_OpenAndBrowseTakeTheRestOfTheLine(string line, SlashCommand expected, string expectedArgs)
     {
         Assert.Equal((expected, expectedArgs), SlashCommands.Parse(line));
@@ -395,7 +396,7 @@ public class SlashCommandsTests
             SlashCommand.Help,   // /help <words> 2026-10-14: the model looks them up with neon_help
             SlashCommand.Sys,   // /sys persona|operata|vocalia 2026-10-09: /persona, /operata and /vocalia (here since 2026-09-16) folded in
             SlashCommand.Memory, SlashCommand.Profile, SlashCommand.Prompts, SlashCommand.Timer,   // /srvcopy, /cmdcopy and /keycopy here until 2026-10-09 (folded into /profile push|pull); /memory 2026-09-22 (forget, then copy <profile> [overwrite], the folded /memcopy)
-            SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Explore, SlashCommand.Open, SlashCommand.Browse, SlashCommand.Browser, SlashCommand.Terminal, SlashCommand.Shortcut, SlashCommand.Copy, SlashCommand.Session, SlashCommand.Rename, SlashCommand.GitUser,   // /browser [url] 2026-10-13; /shortcut [profile] [--log] 2026-10-07; /vault [path] 2026-09-23; /terminal [folder] 2026-10-03; /rename [name] 2026-10-05
+            SlashCommand.Cwd, SlashCommand.Tree, SlashCommand.Vault, SlashCommand.Explore, SlashCommand.Open, SlashCommand.Delete, SlashCommand.Browser, SlashCommand.Terminal, SlashCommand.Shortcut, SlashCommand.Copy, SlashCommand.Session, SlashCommand.Rename, SlashCommand.GitUser,   // /browser [url] 2026-10-13; /shortcut [profile] [--log] 2026-10-07; /vault [path] 2026-09-23; /terminal [folder] 2026-10-03; /rename [name] 2026-10-05
             SlashCommand.Loop, SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.BotChat, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Cmd, SlashCommand.Queue, SlashCommand.Skills, SlashCommand.Bench, SlashCommand.HomeAssistant, SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Midi, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.YouTube, SlashCommand.Video, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx, SlashCommand.Perf, SlashCommand.HomeBar, SlashCommand.Toolbar, SlashCommand.Header, SlashCommand.Ask, SlashCommand.Rewind, SlashCommand.Undo, SlashCommand.Log, SlashCommand.Process, SlashCommand.Update, SlashCommand.Tools, SlashCommand.Settings, SlashCommand.Find, SlashCommand.WebUi,
             SlashCommand.Splash, SlashCommand.Pasted,   // 2026-10-18: view|thumbs|purge (/splash took nothing until then)
             SlashCommand.Render,   // 2026-11-27: view|thumbs|purge
@@ -663,8 +664,8 @@ public class SlashCommandsTests
         Assert.Equal(96, SlashCommands.HelpEntries.Count);   // /shell 2026-12-01 (the shell sandboxing plan)   // /ask 2026-11-29 (the line-undo plan, §6)   // /favorites 2026-11-29 (the picture favorites plan)   // /render 2026-11-27 (the render folder)   // /private 2026-11-25 (the private-conversations plan)   // /project-init 2026-11-23 (the project-init plan)   // /remember left 2026-11-20 (folded into /memory)   // /video 2026-11-12 (the video-files plan)   // /midi 2026-11-12 (the MIDI plan)   // /commands 2026-10-30 (the custom commands plan)   // /docx 2026-10-29 (the Office writing plan)   // /undo 2026-10-28 (the checkpoints plan)   // /monitor 2026-10-23 (the monitors plan)   // /pasted later still on 2026-10-18   // /mark later still on 2026-10-18   // /code-audit 2026-10-18   // /ad, /net, /services and /tasks later still on 2026-10-15 (the admin-tools plan)   // /eventlog 2026-10-15   // /webui 2026-10-14   // /prompts 2026-10-13   // /browser 2026-10-13   // /homebar 2026-10-12   // /shopping 2026-10-11   // /avatar later on 2026-10-10   // /advisor 2026-10-10   // /wake and /interrupt gone 2026-10-09 (into /stt)   // /open and /browse 2026-10-09   // /persona, /operata and /vocalia gone 2026-10-09 (into /sys)     // /cmdlist and /police gone 2026-10-09 (into /tools shell)   // /cmd 2026-10-09   // /cmdcopy, /keycopy and /srvcopy gone 2026-10-09 (into /profile push|pull)   // /shortcut later still on 2026-10-07   // /find later on 2026-10-07   // /srvcopy 2026-10-07   // /youtube later still on 2026-10-05   // /rename later on 2026-10-05   // /process 2026-10-05   // /thumbs later still on 2026-10-04, folded into /view --thumbs after it   // /keycheck later on 2026-10-04   // /screen 2026-10-04   // /terminal later on 2026-10-03   // /pdf 2026-10-03   // /log in every run later on 2026-10-02   // /camera and /docker 2026-10-02   // /header later still on 2026-10-01   // /emptytrash went 2026-10-01   // /toolbar later on 2026-09-30   // /rewind 2026-09-30   // /keycopy, then /sampling, then /bench, then /ha, then /print, since 2026-09-28; /perfbar later on 2026-09-29
         Assert.Equal(
         [
-            "/about", "/ad", "/advisor", "/ask", "/avatar", "/bench", "/botchat", "/browse", "/browser", "/camera", "/claude", "/clear", "/cmd", "/code-audit", "/collapse", "/comfy", "/commands", "/compact", "/copy", "/cwd",
-            "/docker", "/docx", "/draft", "/echo", "/eventlog", "/exit", "/expand", "/explore", "/favorites", "/find", "/gituser", "/ha", "/header", "/help", "/homebar", "/imagine", "/keycheck", "/learn", "/log",
+            "/about", "/ad", "/advisor", "/ask", "/avatar", "/bench", "/botchat", "/browser", "/camera", "/claude", "/clear", "/cmd", "/code-audit", "/collapse", "/comfy", "/commands", "/compact", "/copy", "/cwd",
+            "/delete", "/docker", "/docx", "/draft", "/echo", "/eventlog", "/exit", "/expand", "/explore", "/favorites", "/find", "/gituser", "/ha", "/header", "/help", "/homebar", "/imagine", "/keycheck", "/learn", "/log",
             "/loop", "/mark", "/mcp", "/memory", "/midi", "/model", "/monitor", "/msgclear", "/net", "/new", "/open", "/pasted", "/pdf", "/perfbar", "/plan", "/print", "/private", "/process", "/profile", "/project-init", "/prompts", "/queue", "/read", "/reasoning",
             "/rename", "/render", "/rewind", "/sampling", "/screen", "/server", "/services", "/sessions", "/settings", "/shell", "/shopping", "/shortcut", "/skills", "/splash", "/stt", "/sys", "/tasks", "/terminal", "/theme", "/timer", "/toolbar", "/tools",
             "/tree", "/tts", "/undo", "/update", "/usage", "/vault", "/video", "/view", "/webui", "/window", "/youtube",

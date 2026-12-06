@@ -55,27 +55,27 @@ internal static class MacLineWindows
     }
 
     /// <summary>The process window on <paramref name="session"/>: brought forward, swapped onto it, or opened.</summary>
-    public static void ShowProcess(ProcessSession session, Action<ProcessSession> stop)
+    public static void ShowProcess(ProcessSession session, ProcessWindowActs acts)
     {
         RegisterEnd();
-        if (s_process is { Alive: true } && AppKitHost.Post(() => ShowProcessOnMain(session, stop)))
+        if (s_process is { Alive: true } && AppKitHost.Post(() => ShowProcessOnMain(session, acts)))
         {
             return;
         }
 
-        if (!AppKitHost.Invoke(() => ShowProcessOnMain(session, stop), out _))
+        if (!AppKitHost.Invoke(() => ShowProcessOnMain(session, acts), out _))
         {
             throw new InvalidOperationException("the window did not start");
         }
     }
 
-    private static bool ShowProcessOnMain(ProcessSession session, Action<ProcessSession> stop)
+    private static bool ShowProcessOnMain(ProcessSession session, ProcessWindowActs acts)
     {
         if (s_process is { Alive: true } open)
         {
             if (!ReferenceEquals(s_session, session))
             {
-                open.Swap(new ProcessFeed(session, stop, TimeProvider.System));
+                open.Swap(new ProcessFeed(session, acts.Stop, TimeProvider.System, acts.Background));
                 s_session = session;
             }
 
@@ -83,7 +83,7 @@ internal static class MacLineWindows
             return true;
         }
 
-        var window = new MacLineWindow(new ProcessFeed(session, stop, TimeProvider.System), "Process window", ProcessWindow.Position, ProcessWindow.Placed);
+        var window = new MacLineWindow(new ProcessFeed(session, acts.Stop, TimeProvider.System, acts.Background), "Process window", ProcessWindow.Position, ProcessWindow.Placed);
         window.Start();
         s_process = window;
         s_session = session;

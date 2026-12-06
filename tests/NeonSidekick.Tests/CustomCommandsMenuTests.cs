@@ -63,8 +63,10 @@ public class CustomCommandsMenuTests
     {
         var scan = new CustomCommandScan([Command("review", CustomCommandScope.Profile), Command("triage", CustomCommandScope.Global)], [], []);
         Assert.Equal(["triage"], CustomCommandsMenu.Rows(scan with { Roots = Roots }, "", CustomCommandScope.Global).Where(r => r.Command is not null).Select(r => r.Command!.Name));
-        Assert.Equal(CustomCommandScope.Global, CustomCommandsMenu.ScopeOf(2));
-        Assert.Null(CustomCommandsMenu.ScopeOf(0));
+        Assert.Equal(CustomCommandScope.Global, CustomCommandsMenu.ScopeOf(2, globalOn: true));
+        Assert.Equal(CustomCommandScope.Profile, CustomCommandsMenu.ScopeOf(1, globalOn: true));
+        Assert.Null(CustomCommandsMenu.ScopeOf(0, globalOn: true));
+        Assert.Equal(CustomCommandScope.Profile, CustomCommandsMenu.ScopeOf(0, globalOn: false));   // profile alone while global is off (2026-12-05)
     }
 
     [Fact]

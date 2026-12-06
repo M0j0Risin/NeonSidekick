@@ -83,7 +83,7 @@ internal sealed unsafe partial class BrowserWindowThread
     {
         if (_links is not null && _barState.Saved && _links.FillName(_host?.Source, _host?.Title ?? _pageTitle))
         {
-            DiagnosticLog.Debug("Browser", "A saved link took its page's title as its name.");
+            DiagnosticLog.Debug("Browser", "A link took its page's title as its name.");
         }
     }
 
@@ -98,7 +98,7 @@ internal sealed unsafe partial class BrowserWindowThread
         var outcome = _links.Find(url) is not null ? _links.Remove(url) : _links.Add(url, BrowserLinks.UsableTitle(title, url), out _);
         if (BrowserLinkText.Refusal(outcome) is { } refused)
         {
-            DiagnosticLog.Warn("Browser", "The Browser window could not change the saved links: " + refused["Error: ".Length..]);
+            DiagnosticLog.Warn("Browser", "The Browser window could not change the links: " + refused["Error: ".Length..]);
         }
 
         RefreshSaved();

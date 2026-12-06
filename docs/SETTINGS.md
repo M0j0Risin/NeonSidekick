@@ -9,9 +9,9 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat)
-  - [Servers](#servers): [Common](#common), [Self-hosted](#self-hosted), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
-  - [Advisors](#advisors) · [Plans](#plans) · [Voice](#voice): [TTS](#tts), [STT](#stt) · [Layout](#layout)
+  - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat), [TTS](#tts), [STT](#stt), [Layout](#layout)
+  - [Servers](#servers): [LLM](#llm), [Self-hosted](#self-hosted), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
+  - [Advisors](#advisors) · [Plans](#plans)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
@@ -20,7 +20,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 ## Panes
 
-* `/settings`: the app (Client), the LLM and its servers (Servers), advisors, the gap review, code audit and Ralph loop (Plans), voice, and the header, the menus and the bars (Layout).
+* `/settings`: the app, voice, and the header, the menus and the bars (Client), the LLM and its servers (Servers), advisors, and the gap review, code audit and Ralph loop (Plans).
 * `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers. `/commands`: your custom commands.
 * `/usage`: LLM usage statistics (tok/s, time to first token…), what fills the context, and a read-only view of what the model is sent; no settings.
 
@@ -42,14 +42,14 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
-| Queue mode | `automatic`: a message sent during a reply waits in `/queue` and goes when it ends. `manual`: each waits for `➤ send` (`s`) or `/queue send`. `off`: no list. | `automatic` |
-| Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it. | `empty` |
 | Keep message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/msgclear` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
-| Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker, while a reply runs too. Ctrl+J opens it too, shown or not (not on a Mac). | off |
 | Clear button | A dim ✕ before the ☺ while there's a draft; a click clears it, as Esc does (↑ brings it back). While a reply runs it clears the draft and the reply runs on. | on |
+| Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker, while a reply runs too. Ctrl+J opens it too, shown or not (not on a Mac). | off |
 | MIDI input | Runs the commands your MIDI buttons are bound to ([the MIDI pane](INTERFACE.md#the-midi-pane)), even with the terminal in the background. Only bound devices are opened. | off |
+| Queue mode | `automatic`: a message sent during a reply waits in `/queue` and goes when it ends. `manual`: each waits for `➤ send` (`s`) or `/queue send`. `off`: no list. | `automatic` |
+| Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it. | `empty` |
 | User line style | Your sent line, here and on the Web UI's Chat tab: `quiet` (plain), `slab` (on a faint fill) or `bold` (in the user color). | `bold` |
 | Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
 | Transcript markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
@@ -103,12 +103,13 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 |---|---|---|
 | Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
 | Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
-| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill` or you quit. | on |
+| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
 | Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI URL*. None ticked: no pictures. | none |
 | Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
 | Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
 | Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
 | Botchat reading pause (s) | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 |
+| Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
 | Botchat limited tools | The bots' tools, from the Camera, Clock, Image, Questions, Screen, Timers, Web and YouTube groups (a checklist). None ticked: no tools. | none |
 | Botchat limited skills | The skills the bots may load (a checklist); needs *Agent skills*. None ticked: no skill tool. | none |
 | Botchat memory enabled | Gives every bot `save_memory` and `recall_memory`, overriding every profile's *Memory mode* inside `/botchat`. | off |
@@ -125,11 +126,60 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 * **Reworks:** with a picture and an image → image workflow, the prompt writer picks a new picture or a rework.
 * **Async on:** 🖼️ (🎨 for a rework) shows on the lower rule while a picture renders. **Async off:** Esc cuts a waiting reply short; Esc under the picture's spinner skips the picture.
 
+#### TTS
+
+Speech output sets up in the background (🔈 on the lower rule); replies are text only until it's ready.
+
+| Setting | What it does | Default |
+|---|---|---|
+| TTS output | Reads replies aloud (`/tts`); never code blocks or tables. | off |
+| TTS source | `in-process` runs Kokoro inside the app (downloaded on first use); `http` uses a Kokoro-FastAPI server. | `in-process` |
+| TTS HTTP URL | The Kokoro-FastAPI base URL (`http://localhost:8880/v1`), for `http`. | empty |
+| TTS voice preview | The voice pickers speak the highlighted voice. | on |
+| TTS voice preset | Sets voice, second voice, mix and speed at once. Built in: `amanda`, `neon`, `richard`, `hunter`, `larry`, `jack`, `willow` ([Voice presets](COMMANDS.md#voice-presets)). | `neon` |
+| TTS voice | The Kokoro voice. | `af_heart` |
+| TTS voice 2 | A second voice blended in; `(none)` for the first alone. | `am_eric` |
+| TTS voice mix (%) | The first voice's share of the blend (0–100). | 80 |
+| TTS speed | How fast the voice speaks (0.5–2.0). | 1.2 |
+
+#### STT
+
+Voice input sets up in the background (🎙️ on the lower rule).
+
+| Setting | What it does | Default |
+|---|---|---|
+| STT input | Turns the microphone on: the push-to-talk key records a message (`/stt`). On a Mac, macOS asks once whether your terminal may use it. | off |
+| STT destination | `chat` sends what you say to the model; `draft` puts it on the input line to edit. | `chat` |
+| STT push-to-talk key | `F1`–`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`. | `F4` |
+| STT Whisper model | `ggml-tiny.en.bin`, `ggml-base.en.bin` or `ggml-small.en.bin` (downloaded on first use). | `ggml-base.en.bin` |
+| STT wake | Saying the wake phrase at the idle line starts listening (`/stt wake`). | off |
+| STT wake phrase | One to three words; also the interrupt phrase. | `hey neon` |
+| STT Vosk model | The wake-word model: `vosk-model-small-en-us-0.15`, `vosk-model-en-us-0.22-lgraph` or `vosk-model-small-en-in-0.4`. | `vosk-model-small-en-us-0.15` |
+| STT interrupt | Saying the wake phrase while a reply is spoken cuts it short and listens (`/stt interrupt`). | off |
+| STT interrupt echo guard (%) | Ignores the assistant's own voice saying something close to the wake phrase (50–100; 100 is the exact phrase only). | 100 |
+| STT interrupt hold (ms) | How long the phrase must hold before it counts (0–2000). | 200 |
+
+#### Layout
+
+The banner at the top, under **Header**, the menus' height, under **Menus**, the bars under the input line, under **Bars**, and their order, under **Order**.
+
+| Setting | What it does | Default |
+|---|---|---|
+| Show header | The banner at startup and after `/clear`, `/splash`, `/theme` and a profile switch. `/header` flips it. | on |
+| Working directory in header | Shows the working directory at the right of the banner's title line. | off |
+| Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
+| Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
+| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; KV cache, Model and Working directory pinned right |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 51), with five dividers |
+| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
+| Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
+| Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
+
 ### Servers
 
 The LLM connection and every kind of server it can use.
 
-#### Common
+#### LLM
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -142,7 +192,7 @@ The LLM connection and every kind of server it can use.
 | LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
 | LLM turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
 | LLM context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
-| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live, marked `~`) or `last-known` (the last finished request's). | `estimate` |
+| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
 | LLM max turns | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
 | LLM auto compact (%) | How full the context may get before the next message compacts it (1–100; 0 is off). It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
 | LLM compact mode | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
@@ -236,7 +286,7 @@ The catalog, one row per model; the pane lists each build with its size.
 | Embedded models | The catalog. Enter on an installed model offers *Use now* and *Remove* (asks, then deletes its folder); on any other, *Install*. | — |
 | Embedded download mode | `parallel` fetches each file over 8 connections (about twice as fast); `single` uses one. | `parallel` |
 | Embedded warm-up | After each load, reads the next message's system prompt and tools ahead (🫖 on the lower rule; a double-click cancels it), so the first reply starts sooner. A message sent meanwhile waits for it; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | on |
-| Embedded idle unload (min) | Unloads the embedded model after this many idle minutes (0–1440; 0 is off); the next message reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
+| Embedded idle unload (min) | Unloads the embedded model, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off); the next use reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
 | Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget (%)*, else 512–262,144. | 0 (fit) |
 | Embedded KV cache | How precisely the context is held: `fit 32k` to `fit 256k` pick the most precise cache that holds that much on this GPU (with *Embedded context length* set, that length); `16-bit` (llama.cpp's default), `8-bit` (half the memory, as fast) or `4-bit` (a quarter; can cost quality on long contexts). The row shows what `fit` picked and why. A change restarts the server. | `fit 128k` |
 | Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
@@ -250,7 +300,7 @@ The catalog, one row per model; the pane lists each build with its size.
 * **NVFP4 builds** need the CUDA backend on an NVIDIA Blackwell GPU (RTX 50 series or newer); a Mac's catalog leaves them out.
 * **Downloads** are checked against Hugging Face's SHA-256; a stopped one resumes when you pick the model again.
 * **llama.cpp** downloads on first start (577 MB for CUDA, 33 MB Vulkan, 19 MB CPU, 12 MB Metal). If CUDA won't start under `auto`, the app tries Vulkan.
-* **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([LLM one local model](#common)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
+* **The server** listens on `127.0.0.1` only, with a fresh key, and stops when you pick another server ([LLM one local model](#llm)) or quit. One runs at a time, besides a `multi-server` botchat's or advisor's extras.
 * **Files** (under the home folder): weights in `models\llm\<id>\`, shared projectors and drafters in `models\llm\_shared\`, llama.cpp in `llama\`. `/about` shows them.
 * **Sampling** follows each model card; `/sampling` overrides it.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context. The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
@@ -277,7 +327,7 @@ Claude Code (for `/claude` and as a `/server` choice), then the Anthropic API.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Claude Code executable | The Claude Code CLI, for `/claude` and the Claude Code server. Blank looks on the PATH, then in `%USERPROFILE%\.local\bin` (`~/.local/bin` on a Mac). | empty (looked up) |
+| Claude Code executable | The Claude Code CLI, for `/claude` and the Claude Code server. Blank looks on the PATH, then in `%USERPROFILE%\.local\bin` (`~/.local/bin` on a Mac); the band shows the one it finds. | empty (auto) |
 | Claude Code server enabled | Offers Claude Code on `/server` while it is found. | off |
 | Claude Code command permissions | What `/claude` may do: `read-only` (read, search, web) or `read-write` (file edits too, no commands), in the working directory, outside the app's sandbox and approvals. | `read-only` |
 | Claude Code command model | `/claude`'s `--model`: Claude Code's default, `fable`, `opus`, `sonnet`, `haiku`, or *Other…*. | empty (Claude Code's default) |
@@ -359,59 +409,6 @@ Gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass
 | Ralph loop check timeout | Seconds a check command may run before it's stopped and the step unticked (30–3600). | 600 |
 | Ralph loop token budget | Tokens a loop may spend, passes and reviews together (0 is no budget). | 0 (none) |
 | Ralph loop stop tone | Rung when a loop stops on its own (done, blocked, stalled…) or a step waits for your check, never on Esc: silent, chime, bell, beep or alarm. | silent |
-
-### Voice
-
-Speech out (TTS) and voice in (STT).
-
-#### TTS
-
-Speech output sets up in the background (🔈 on the lower rule); replies are text only until it's ready.
-
-| Setting | What it does | Default |
-|---|---|---|
-| TTS output | Reads replies aloud (`/tts`); never code blocks or tables. | off |
-| TTS source | `in-process` runs Kokoro inside the app (downloaded on first use); `http` uses a Kokoro-FastAPI server. | `in-process` |
-| TTS HTTP URL | The Kokoro-FastAPI base URL (`http://localhost:8880/v1`), for `http`. | empty |
-| TTS voice preview | The voice pickers speak the highlighted voice. | on |
-| TTS voice preset | Sets voice, second voice, mix and speed at once. Built in: `amanda`, `neon`, `richard`, `hunter`, `larry`, `jack`, `willow` ([Voice presets](COMMANDS.md#voice-presets)). | `neon` |
-| TTS voice | The Kokoro voice. | `af_heart` |
-| TTS voice 2 | A second voice blended in; `(none)` for the first alone. | `am_eric` |
-| TTS voice mix (%) | The first voice's share of the blend (0–100). | 80 |
-| TTS speed | How fast the voice speaks (0.5–2.0). | 1.2 |
-
-#### STT
-
-Voice input sets up in the background (🎙️ on the lower rule).
-
-| Setting | What it does | Default |
-|---|---|---|
-| STT input | Turns the microphone on: the push-to-talk key records a message (`/stt`). On a Mac, macOS asks once whether your terminal may use it. | off |
-| STT destination | `chat` sends what you say to the model; `draft` puts it on the input line to edit. | `chat` |
-| STT push-to-talk key | `F1`–`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`. | `F4` |
-| STT Whisper model | `ggml-tiny.en.bin`, `ggml-base.en.bin` or `ggml-small.en.bin` (downloaded on first use). | `ggml-base.en.bin` |
-| STT wake | Saying the wake phrase at the idle line starts listening (`/stt wake`). | off |
-| STT wake phrase | One to three words; also the interrupt phrase. | `hey neon` |
-| STT Vosk model | The wake-word model: `vosk-model-small-en-us-0.15`, `vosk-model-en-us-0.22-lgraph` or `vosk-model-small-en-in-0.4`. | `vosk-model-small-en-us-0.15` |
-| STT interrupt | Saying the wake phrase while a reply is spoken cuts it short and listens (`/stt interrupt`). | off |
-| STT interrupt echo guard (%) | Ignores the assistant's own voice saying something close to the wake phrase (50–100; 100 is the exact phrase only). | 100 |
-| STT interrupt hold (ms) | How long the phrase must hold before it counts (0–2000). | 200 |
-
-### Layout
-
-The banner at the top, under **Header**, the menus' height, under **Menus**, the bars under the input line, under **Bars**, and their order, under **Order**.
-
-| Setting | What it does | Default |
-|---|---|---|
-| Show header | The banner at startup and after `/clear`, `/splash`, `/theme` and a profile switch. `/header` flips it. | on |
-| Working directory in header | Shows the working directory at the right of the banner's title line. | off |
-| Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
-| Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
-| Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; KV cache, Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Themes, Web UI, Tools, Skills, Commands, Sessions, Usage, Memory, Prompts, Queue, Shell policy, Shell police, Shell isolation, Files, Web, Advisors, path (19 of 51), with five dividers |
-| Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (`l`) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (`h`) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, `led` |
-| Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
-| Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
 
 ## Skills settings (`/skills`)
 
@@ -529,7 +526,7 @@ The tools most profiles use, and the pane's own options.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's saved links ([Web](TOOLS.md#web)). | off |
+| Web tools | Offers `web_search`, `web_fetch`, `open_url`, `web_links`, `web_save_link` and `download_file`; the link tools read and change the profile's links ([Web](TOOLS.md#web)). | off |
 | Web browser mode | `auto`: HTTP, falling back to a headless browser for a blocked or empty page. `http`: never falls back. `browser`: the browser for every page but a PDF (over HTTP). | `auto` |
 | Web browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
 | Web browser botcheck window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
@@ -681,10 +678,10 @@ The file tools and the places beyond the working directory they reach.
 | File checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
 | File checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |
 | File checkpoints per file (MB) | The largest file a checkpoint keeps (1–2048); a bigger one is still changed but can't be put back. | 64 |
-| File /tree max entries | Entries `/tree` prints before it stops (1–10000). | 500 |
-| File /tree show sizes | `/tree` shows file sizes. | on |
+| File /tree max entries | The most entries ⊞ expand all opens in `/tree` and `/vault`, and the text tree prints where there is no pane (1–10000). | 500 |
+| File /tree show sizes | `/tree` and `/vault` show each file's size. | on |
 | File @-mention folder mode | Picking a folder from the `@` list: `remain` opens it in the list; `apply` writes `@folder/` and closes it. | `remain` |
-| File browser/tree mode | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers, `/tree` and `/browse`; `show-hidden` lists them. | `show-hidden` |
+| File browser/tree mode | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers and `/tree`; `show-hidden` lists them. | `show-hidden` |
 | File view image max images | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
 | File search max results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
 | Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. Works with *File tools* off. | empty (the system's editor for `.txt` files) |

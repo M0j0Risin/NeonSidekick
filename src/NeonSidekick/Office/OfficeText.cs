@@ -72,9 +72,9 @@ public static class OfficeText
     public static string WrongArgument(string argument, OfficeKind kind) =>
         $"Error: {argument} doesn't apply to {KindName(kind)}; " + kind switch
         {
-            OfficeKind.Word => "a Word document takes from_char",
-            OfficeKind.Excel => "a workbook takes sheet, range and formulas",
-            _ => "a presentation takes slides, notes and from_char",
+            OfficeKind.Word => "a Word document takes from_char, extras and changes",
+            OfficeKind.Excel => "a workbook takes sheet, range, formulas and extras",
+            _ => "a presentation takes slides, notes, from_char and extras",
         };
 
     /// <summary><c>from_char</c> on more than one slide. Pinned.</summary>
@@ -144,10 +144,14 @@ public static class OfficeText
     public const string SheetsHeading = "Sheets:";
 
     /// <summary>One sheet in the overview: its used range, "empty", what kind of sheet isn't read, or that it looks damaged (review P2-08).</summary>
-    public static string SheetLine(int number, string name, string? used, string state, SheetKind kind, bool damaged = false) =>
+    public static string SheetLine(int number, string name, string? used, string state, SheetKind kind, bool damaged = false, int comments = 0) =>
         number.ToString(CultureInfo.InvariantCulture) + ". " + name + ": "
         + (kind != SheetKind.Worksheet ? SheetKindName(kind) + " (not read)" : damaged ? "looks damaged (not read)" : used ?? "empty")
+        + (comments > 0 ? ", " + Count(comments, "comment") : "")
         + (state == "veryHidden" ? " (very hidden)" : state == "hidden" ? " (hidden)" : "");
+
+    /// <summary>The comments past an answer's room under a sheet's table (2026-12-05, Item #23), counted. Pinned.</summary>
+    public static string MoreComments(int count) => "…and " + Count(count, "more comment") + " in these cells; ask a smaller range";
 
     /// <summary>The overview's defined names, which <c>range</c> takes by their references.</summary>
     public const string NamesHeading = "Defined names (give range the reference, not the name):";
@@ -245,6 +249,48 @@ public static class OfficeText
     public const string FootnotesHeading = "Footnotes:";
     public const string EndnotesHeading = "Endnotes:";
     public const string CommentsHeading = "Comments:";
+
+    /// <summary>The section of a document's headers and footers under <c>extras</c> (2026-12-05, Item #23). Pinned.</summary>
+    public const string HeadersFootersHeading = "Headers and footers:";
+
+    /// <summary>The section of a document's tracked changes under <c>changes</c> (2026-12-05, Item #23). Pinned.</summary>
+    public const string TrackedChangesHeading = "Tracked changes:";
+
+    /// <summary>A document read with <c>changes</c> that has none. Pinned.</summary>
+    public const string NoTrackedChanges = "(no tracked changes)";
+
+    /// <summary>CriticMarkup's marks around a tracked insertion and deletion, a convention models know. Pinned.</summary>
+    public const string InsertOpen = "{++";
+
+    public const string InsertClose = "++}";
+
+    public const string DeleteOpen = "{--";
+
+    public const string DeleteClose = "--}";
+
+    /// <summary>A comment's kind in a review mark's line. Pinned.</summary>
+    public const string CommentKind = "comment";
+
+    /// <summary>Where a comment or a change before the first heading sits. Pinned.</summary>
+    public const string AtStart = "at the start";
+
+    /// <summary>Where a comment or a change sits: under its heading, a long one cut. Pinned.</summary>
+    public static string Under(string heading) => "under \"" + (heading.Length <= 60 ? heading : TextCut.Safe(heading, 60) + "…") + "\"";
+
+    /// <summary>A header's or footer's label from its reference's type (<c>default</c>, <c>first</c>, <c>even</c>). Pinned.</summary>
+    public static string HeaderFooterLabel(bool header, string? type) =>
+        (type switch { "first" => "first-page ", "even" => "even-page ", _ => "" }) + (header ? "header" : "footer");
+
+    /// <summary>One author's tracked changes counted. Pinned.</summary>
+    public static string ChangeCounts(string author, int insertions, int deletions) =>
+        (author.Length > 0 ? author : "(no author)") + ": " + Count(insertions, "insertion") + ", " + Count(deletions, "deletion");
+
+    /// <summary>One tracked change listed. Pinned.</summary>
+    public static string ChangeLine(string where, string author, bool inserted, string text) =>
+        "- " + where + (author.Length > 0 ? " · " + author : "") + ": " + (inserted ? "inserted" : "deleted") + " \"" + text + "\"";
+
+    /// <summary>The changes past <see cref="WordReader.MaxChangesListed"/>, counted. Pinned.</summary>
+    public static string MoreChanges(int count) => "(and " + Count(count, "more change") + ")";
 
     /// <summary><c>/read</c> of a workbook. Pinned.</summary>
     public static string NotReadAloud(string path) => $"{path} is a spreadsheet; /read reads documents and slides aloud, not sheets";

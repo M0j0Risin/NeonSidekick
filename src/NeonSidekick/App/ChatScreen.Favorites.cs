@@ -261,7 +261,7 @@ internal sealed partial class ChatScreen
                 await CopyFavoritesAsync(null, [item], null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.ComfyInput when pick.Item is { } item:
-                await ComfyInputAsync(item, sink, cancellationToken).ConfigureAwait(false);
+                await ComfyInputAsync(item.FullPath, item.Name, sink, cancellationToken).ConfigureAwait(false);
                 return;
         }
     }

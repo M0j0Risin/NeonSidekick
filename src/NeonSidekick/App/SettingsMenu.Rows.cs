@@ -30,18 +30,18 @@ internal sealed partial class SettingsMenu
         {
             // Chat's ten (2026-12-04, the user's picks): Who and where, Input line, Transcript and Screen split, Outside apps gone to /tools.
             // Eight since 2026-12-05 (the user's calls): Thumbnails folded into Replies (Transcript thumbnails), Layout gone to the Layout tab.
+            // Six later that day (the user's calls): a message's way, Input, Queue, Transcript, every heading a noun; Workspace was Profile;
+            // the avatars end Theme; Prompts and Replies one Transcript.
             [SettingsTab.Chat] =
             [
-                (SettingsField.Profile, "Profile"),
+                (SettingsField.Profile, "Workspace"),
                 (SettingsField.Theme, "Theme"),
-                (SettingsField.ModelAvatar, "Avatars"),
-                (SettingsField.QueueMode, "Queue"),
                 (SettingsField.KeepMessageHistory, "Input"),
-                (SettingsField.UserLineStyle, "Prompts"),
-                (SettingsField.TranscriptMarkdown, "Replies"),
+                (SettingsField.QueueMode, "Queue"),
+                (SettingsField.UserLineStyle, "Transcript"),
                 (SettingsField.CheckForUpdatesAtStart, "Updates"),
             ],
-            [SettingsTab.Common] =
+            [SettingsTab.Llm] =
             [
                 (SettingsField.LlmUrl, "Connection"),   // the reasoning under the model since 2026-12-04; "How it answers" went
                 (SettingsField.LlmOfferTools, "Tools and limits"),
@@ -328,7 +328,8 @@ internal sealed partial class SettingsMenu
     /// The <c>/settings</c> tabs whose rows keep their whole names though every one carries the tab's title (2026-10-10, the user's
     /// call: the OpenAI tab read "API", "API key", "API max tokens"…, a bare "API" saying nothing of whose). Pure.
     /// </summary>
-    public static bool KeepsWholeNames(string tabTitle) => string.Equals(tabTitle, OpenAITabTitle, StringComparison.Ordinal);
+    public static bool KeepsWholeNames(string tabTitle) =>
+        string.Equals(tabTitle, OpenAITabTitle, StringComparison.Ordinal) || string.Equals(tabTitle, LlmTabTitle, StringComparison.Ordinal);   // LLM's rows all start "LLM " (2026-12-05, the user's call: keep the prefix)
 
     /// <summary>
     /// What the pane says under the list about <paramref name="field"/> (2026-10-04, the UI review: no row said what it does, while

@@ -58,6 +58,32 @@ public partial class ChatScreenTests
         Assert.Equal("embedded", _settings.Current.LlmUrl);
     }
 
+    /// <summary>
+    /// A botchat's extras kept past the chat (<c>Botchat stop extra servers</c> off) unload by the same setting (2026-12-05, feature idea #27),
+    /// one line each, never while the chat runs.
+    /// </summary>
+    [Fact]
+    public async Task IdleUnload_ABotchatsKeptExtras_UnloadToo_OneLineEach()
+    {
+        var embedded = EmbeddedBotsFixture("multi-server");
+        _settings.Update(d => { d.BotChatMultiEmbeddedKill = false; d.EmbeddedIdleUnloadMinutes = 20; });
+        int kept = -1;
+        StepsWhenIdle(
+            Line("/botchat"),
+            _ => { kept = embedded.Extras.Count; _time.Advance(IdleTwenty); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, kept);
+        Assert.Empty(embedded.Extras);
+        Assert.Equal(2, embedded.StopExtraCalls.Count);
+        foreach (string id in embedded.StopExtraCalls)
+        {
+            Assert.Single(output.Split(EmbeddedLlmText.IdleUnloadedExtraNotice(EmbeddedModelCatalog.Find(id)?.Display ?? id, IdleTwenty)).Skip(1));
+        }
+    }
+
     [Fact]
     public async Task IdleUnload_Off_KeepsTheModel()
     {

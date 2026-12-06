@@ -857,15 +857,20 @@ internal sealed partial class ChatScreen
 
     // ── ComfyUI input ──
 
-    /// <summary>Whether a row offers Use as ComfyUI input (gap review #14 N1): a ComfyUI address set and a workflow that takes a picture.</summary>
-    private bool ComfyInputOffered() =>
+    /// <summary>
+    /// Whether a row offers Use as ComfyUI input (gap review #14 N1): a ComfyUI address set and a workflow that takes a picture. Since
+    /// 2026-12-05 the picture menus ask too, on a window's thread at each right-click: the catalog scans under its own lock.
+    /// </summary>
+    internal bool ComfyInputOffered() =>
         !string.IsNullOrWhiteSpace(_effective().ComfyUrl) && ComfyCatalog(_settings).Workflows.Any(w => w.TakesImage);
 
     /// <summary>
     /// Use as ComfyUI input (N1): a workflow that takes a picture picked (the one there is, else a page of them), then
     /// <c>/imagine &lt;workflow&gt; --image "&lt;path&gt;" </c> on the line for the prompt; a workflow taking two or three says the rest are the user's.
+    /// <c>/favorites</c>' row and the picture menus' (2026-12-05) share it: <paramref name="fullPath"/> the picture, <paramref name="name"/> its
+    /// name on the pick page.
     /// </summary>
-    private async Task ComfyInputAsync(FavoriteItem item, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task ComfyInputAsync(string fullPath, string name, INoticeSink sink, CancellationToken cancellationToken)
     {
         var workflows = ComfyCatalog(_settings).Workflows.Where(w => w.TakesImage).ToList();
         if (workflows.Count == 0 || string.IsNullOrWhiteSpace(_effective().ComfyUrl))
@@ -877,7 +882,7 @@ internal sealed partial class ChatScreen
         var workflow = workflows[0];
         if (workflows.Count > 1 && _pane.Enabled)
         {
-            var page = new MenuPage(FavoritesText.ComfyPickTitle(item.Name), workflows.Select(w => Spectre.Console.Markup.Escape(w.Name)).ToList(), FavoritesText.ActionKeys);
+            var page = new MenuPage(FavoritesText.ComfyPickTitle(name), workflows.Select(w => Spectre.Console.Markup.Escape(w.Name)).ToList(), FavoritesText.ActionKeys);
             var picked = await _menuPane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
             _menuPane.Close();
             if (picked is not { Row: >= 0 } chosen || chosen.Row >= workflows.Count)
@@ -888,7 +893,7 @@ internal sealed partial class ChatScreen
             workflow = workflows[chosen.Row];
         }
 
-        FillDraft($"/imagine {workflow.Name} --image \"{item.FullPath}\" ", keepOld: true);
+        FillDraft($"/imagine {workflow.Name} --image \"{fullPath}\" ", keepOld: true);
         if (workflow.ImageCount > 1)
         {
             sink.Notice(FavoritesText.ComfyMoreImages(workflow.Name, workflow.ImageCount));

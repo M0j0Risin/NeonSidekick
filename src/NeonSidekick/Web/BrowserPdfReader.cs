@@ -19,6 +19,20 @@ public sealed record PdfOutlineItem(string Title, int Level, int? Page);
 public sealed record PdfFormField(string Name, string Kind, string Value, IReadOnlyList<string> Options, int? Page, bool ReadOnly);
 
 /// <summary>
+/// One annotation as pdf.js gives it (2026-12-05, Item #22): its page, its subtype (<c>Text</c>, <c>Highlight</c>…), its author (the
+/// <c>T</c> entry), its comment (<c>Contents</c>), the text a markup covers (matched by its quads on the page), its id, the id it replies
+/// to and how (<c>R</c> a reply, <c>Group</c> grouped with its parent). Cut to <see cref="BrowserPdfReader.MaxAnnotationChars"/> and
+/// <see cref="BrowserPdfReader.MaxCoveredChars"/> plus one, so a cut shows.
+/// </summary>
+public sealed record PdfAnnotation(int Page, string Kind, string Author, string Comment, string Covered, string Id = "", string ReplyTo = "", string ReplyType = "");
+
+/// <summary>
+/// One text item of a page with its place (2026-12-05, Item #24): its string, its left edge and baseline (<c>x</c>, <c>y</c> in PDF user
+/// space, y up), its width and height, whether it is rotated (never part of a table), and whether a line ends after it.
+/// </summary>
+public sealed record PdfTextItem(string Text, double X, double Y, double W, double H, bool Rotated = false, bool LineEnd = false);
+
+/// <summary>
 /// What <see cref="IHeadlessBrowser.ReadPdfAsync"/> read (2026-10-11): the pages it got to (at most <see cref="PdfReadOptions.MaxPages"/>,
 /// or those of <see cref="PdfReadOptions.Pages"/>), how many the file has, and why it stopped short (<see cref="Detail"/>, empty when it
 /// read them all). Not <see cref="Ok"/> when it read none of the pages asked for (a read that asked for none is Ok once the file opened).
@@ -42,6 +56,17 @@ public sealed record PdfRead(bool Ok, string Detail, int PageCount, IReadOnlyLis
 
     /// <summary>Whether the form is XFA alone (pdf.js's <c>isPureXfa</c>), read with the fields.</summary>
     public bool PureXfa { get; init; }
+
+    /// <summary>
+    /// The annotations when <see cref="PdfReadOptions.Annotations"/> asked (2026-12-05, Item #22), from <see cref="PdfReadOptions.AnnotationsFrom"/>
+    /// through <see cref="AnnotationsThrough"/> (the last page whose batch came back: short of the count when the run stopped); null when not asked.
+    /// </summary>
+    public IReadOnlyList<PdfAnnotation>? Annotations { get; init; }
+
+    public int AnnotationsThrough { get; init; }
+
+    /// <summary>The text items with their places, by page, for <see cref="PdfReadOptions.ItemPages"/> (2026-12-05, Item #24); a page whose read failed has none.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<PdfTextItem>>? Items { get; init; }
 }
 
 /// <summary>
@@ -58,7 +83,10 @@ public sealed record PdfReadOptions(
     IReadOnlyList<int>? PicturePages = null,
     bool Outline = false,
     bool Labels = false,
-    bool Fields = false)
+    bool Fields = false,
+    bool Annotations = false,
+    int AnnotationsFrom = 1,
+    IReadOnlyList<int>? ItemPages = null)
 {
     public static readonly PdfReadOptions Default = new();
 
@@ -351,4 +379,108 @@ public static partial class BrowserPdfReader
 
     [GeneratedRegex(@"[ \t ]+")]
     private static partial Regex Spaces();
+
+    /// <summary>The most annotations one read lists (2026-12-05, Item #22). Pinned.</summary>
+    public const int MaxAnnotations = 2_000;
+
+    /// <summary>The most characters of a comment, and of the text a markup covers.</summary>
+    public const int MaxAnnotationChars = 4_000;
+
+    public const int MaxCoveredChars = 1_000;
+
+    /// <summary>The pages one evaluation reads the annotations of: a batch that comes back is kept when the run stops later.</summary>
+    public const int AnnotationsBatch = 100;
+
+    /// <summary>The most text items a page's positions send back (2026-12-05, Item #24).</summary>
+    public const int MaxItems = 20_000;
+
+    /// <summary>
+    /// The expression that reads the annotations of pages <paramref name="first"/> to <paramref name="last"/> (2026-12-05, Item #22), at most
+    /// <paramref name="room"/> of them: per page <c>getAnnotations()</c>, keeping notes, text boxes, the text markups, carets, stamps and ink,
+    /// and a shape only with a comment (links, widgets and popups left out). A markup's covered text is the page's text items whose box
+    /// centre falls in one of its quads (pdf.js 4.10 gives <c>quadPoints</c> as a flat typed array, eight numbers a quad, matched here since a
+    /// typed array doesn't serialize as an array), else in its rect; the page's text is read only for a page holding a markup. It answers
+    /// <c>{ m: [{ p, k, a, c, v, i, r, t }] }</c>.
+    /// </summary>
+    public static string AnnotationsExpression(int first, int last, int room) =>
+        "(async () => { const doc = globalThis.__neonPdf; const out = []; const room = " + room.ToString(CultureInfo.InvariantCulture) + "; " +
+        "const keep = new Set(['Text', 'FreeText', 'Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'Caret', 'Stamp', 'Ink']); " +
+        "const shapes = new Set(['Line', 'Square', 'Circle', 'Polygon', 'PolyLine']); const markup = new Set(['Highlight', 'Underline', 'StrikeOut', 'Squiggly']); " +
+        "const last = Math.min(" + last.ToString(CultureInfo.InvariantCulture) + ", doc.numPages); " +
+        "for (let n = " + first.ToString(CultureInfo.InvariantCulture) + "; n <= last && out.length < room; n++) { const page = await doc.getPage(n); const anns = (await page.getAnnotations()) || []; let items = null; " +
+        "for (const a of anns) { if (out.length >= room) { break; } const k = String(a.subtype || ''); " +
+        "const c = String((a.contentsObj && a.contentsObj.str) || a.contents || ''); " +
+        "if (!keep.has(k) && !(shapes.has(k) && c.trim().length > 0)) { continue; } let v = ''; " +
+        "if (markup.has(k)) { if (items === null) { items = (await page.getTextContent()).items; } const boxes = []; const q = a.quadPoints; " +
+        "if (q && q.length >= 8) { for (let j = 0; j + 7 < q.length; j += 8) { const xs = [q[j], q[j + 2], q[j + 4], q[j + 6]]; const ys = [q[j + 1], q[j + 3], q[j + 5], q[j + 7]]; " +
+        "boxes.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]); } } " +
+        "else if (a.rect) { const r = Array.from(a.rect); boxes.push([Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]); } " +
+        "v = items.filter(i => { if (typeof i.str !== 'string' || !i.transform) { return false; } const cx = i.transform[4] + (i.width || 0) / 2; " +
+        "const cy = i.transform[5] + (i.height || 0) / 2; return boxes.some(b => cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]); })" +
+        ".map(i => i.str + (i.hasEOL ? ' ' : '')).join(''); } " +
+        "out.push({ p: n, k, a: String((a.titleObj && a.titleObj.str) || a.title || ''), c: c.slice(0, " + (MaxAnnotationChars + 1).ToString(CultureInfo.InvariantCulture) + "), " +
+        "v: v.slice(0, " + (MaxCoveredChars + 1).ToString(CultureInfo.InvariantCulture) + "), i: String(a.id || ''), r: String(a.inReplyTo || ''), t: String(a.replyType || '') }); } " +
+        "page.cleanup(); } return { m: out }; })()";
+
+    /// <summary>An answer of <see cref="AnnotationsExpression"/> read, spaces tidied; an entry of the wrong shape skipped, any other answer empty.</summary>
+    public static IReadOnlyList<PdfAnnotation> ReadAnnotations(JsonElement value)
+    {
+        var marks = new List<PdfAnnotation>();
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("m", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return marks;
+        }
+
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("p", out var p) || !p.TryGetInt32(out int page) || page < 1
+                || !item.TryGetProperty("k", out var k) || k.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            // Every run of white space one space, line breaks included: a mark is one list line.
+            string Text(string key) => item.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String
+                ? string.Join(' ', (e.GetString() ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                : "";
+            marks.Add(new PdfAnnotation(page, k.GetString() ?? "", Text("a"), Text("c"), Text("v"), Text("i"), Text("r"), Text("t")));
+        }
+
+        return marks;
+    }
+
+    /// <summary>
+    /// The expression that reads page <paramref name="number"/>'s text items with their places (2026-12-05, Item #24), at most
+    /// <see cref="MaxItems"/>: each <c>[str, x, y, w, h, rotated, eol]</c> from its <c>transform</c> and size. It answers <c>{ i: [...] }</c>.
+    /// </summary>
+    public static string ItemsExpression(int number) =>
+        "(async () => { const page = await globalThis.__neonPdf.getPage(" + number.ToString(CultureInfo.InvariantCulture) + "); " +
+        "const tc = await page.getTextContent(); const out = []; " +
+        "for (const i of tc.items) { if (out.length >= " + MaxItems.ToString(CultureInfo.InvariantCulture) + ") { break; } if (typeof i.str !== 'string' || !i.transform) { continue; } " +
+        "const t = i.transform; out.push([i.str, t[4], t[5], i.width || 0, i.height || Math.abs(t[3]) || 0, (t[1] !== 0 || t[2] !== 0) ? 1 : 0, i.hasEOL ? 1 : 0]); } " +
+        "page.cleanup(); return { i: out }; })()";
+
+    /// <summary>An answer of <see cref="ItemsExpression"/> read; an item of the wrong shape skipped; null for an answer of another shape.</summary>
+    public static IReadOnlyList<PdfTextItem>? ReadItems(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("i", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var items = new List<PdfTextItem>();
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() < 5 || item[0].ValueKind != JsonValueKind.String
+                || !item[1].TryGetDouble(out double x) || !item[2].TryGetDouble(out double y) || !item[3].TryGetDouble(out double w) || !item[4].TryGetDouble(out double h))
+            {
+                continue;
+            }
+
+            bool Flag(int index) => item.GetArrayLength() > index && item[index].TryGetInt32(out int f) && f != 0;
+            items.Add(new PdfTextItem(item[0].GetString() ?? "", x, y, w, h, Flag(5), Flag(6)));
+        }
+
+        return items;
+    }
 }

@@ -356,6 +356,42 @@ public sealed class RunCommandToolTests : IDisposable
     }
 
     [WindowsFact]
+    public async Task AMoveToTheBackground_ReturnsAtOnce_AndTheRunLivesOn()
+    {
+        // 2026-12-05, the user's ask: /process's b (or the window's B twice) ends the model's wait; the registry owns the run from then on.
+        var run = _tool.InvokeAsync(Args(("command", "ping -n 30 127.0.0.1 >nul")));
+        for (int i = 0; i < 200 && _registry.Foreground().Count == 0; i++)
+        {
+            await Task.Delay(25);
+        }
+
+        var session = Assert.Single(_registry.Foreground());
+        Assert.Equal(BackgroundOutcome.Moved, _registry.Background(session));
+
+        string result = (string)(await run.AsTask().WaitAsync(TimeSpan.FromSeconds(60)))!;
+        Assert.StartsWith("moved to the background by the user after ", result);
+        Assert.Contains("as " + session.Id + " (cmd, pid ", result);
+        Assert.False(session.HasExited);   // the tool returned without a kill or a dispose
+        Assert.Contains(session, _registry.ListForModel());
+        Assert.True(_registry.StopByUser(session));
+        await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
+    }
+
+    [WindowsFact]
+    public async Task AForegroundRunStoppedFromTheList_SaysTheUserStoppedIt()
+    {
+        var run = _tool.InvokeAsync(Args(("command", "ping -n 30 127.0.0.1 >nul")));
+        for (int i = 0; i < 200 && _registry.Foreground().Count == 0; i++)
+        {
+            await Task.Delay(25);
+        }
+
+        Assert.True(_registry.StopForeground(Assert.Single(_registry.Foreground())));
+        string result = (string)(await run.AsTask().WaitAsync(TimeSpan.FromSeconds(60)))!;
+        Assert.StartsWith("stopped by the user after ", result);
+    }
+
+    [WindowsFact]
     public async Task Cancellation_KillsTheChild_AndThrows()
     {
         using var cts = new CancellationTokenSource();

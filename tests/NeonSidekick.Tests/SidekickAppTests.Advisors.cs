@@ -1,5 +1,6 @@
 using NeonSidekick.Advisors;
 using NeonSidekick.App;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
@@ -103,6 +104,21 @@ public partial class SidekickAppTests
         Assert.Contains("[notice] " + AdvisorText.CreatedNotice(entry, advisorsOn: _settings.Current.Advisors), output);
         Assert.Contains("[error] " + AdvisorText.TakenError("security", "security", listed: true), output);
         Assert.Equal([entry], _settings.Current.AdvisorList);
+    }
+
+    /// <summary>Headless <c>/delete</c> (2026-12-05): it can't ask, so an error and nothing deleted, never a message to the model.</summary>
+    [Fact]
+    public async Task Headless_Delete_NeedsTheScreen_NothingDeleted()
+    {
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        File.WriteAllText(Path.Combine(files, "a.txt"), "1");
+
+        string output = await Headless("/delete a.txt\n", exitCode: 4);
+
+        Assert.Contains("[error] " + ChatScreen.DeleteNeedsScreen, output);
+        Assert.True(File.Exists(Path.Combine(files, "a.txt")));
+        Assert.Empty(_chat.Requests);
     }
 
     /// <summary>Headless <c>/advisor list</c> (2026-11-23): the pane is the PC screen's, so an error naming the bare form (exit 4), nothing saved.</summary>

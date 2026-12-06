@@ -45,7 +45,7 @@ public static class PromptsCommand
     public const string RemoveWord = "remove";
     public const string ListWord = "list";
 
-    /// <summary>The switch after <c>list</c> that empties the list, <c>/browser list --clear</c>'s.</summary>
+    /// <summary>The switch after <c>list</c> that empties the list, <c>/browser links --clear</c>'s.</summary>
     public const string ClearSwitch = "--clear";
 
     /// <summary>The words in the order the completion offers them, with their notes.</summary>

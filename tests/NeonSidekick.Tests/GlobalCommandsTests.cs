@@ -138,7 +138,10 @@ public sealed class GlobalCommandsTests : IDisposable
         Assert.Equal("New: /commands new <name>", off[^1]);
     }
 
-    /// <summary>The pane's sub-tabs come from the scan's roots: no global sub-tab while off, and <see cref="CustomCommandsMenu.ScopeOf"/> holds.</summary>
+    /// <summary>
+    /// The pane's sub-tabs come from the scan's roots: no global sub-tab while off, and since 2026-12-05 (the user's ask) no all either,
+    /// profile alone, its rows untagged.
+    /// </summary>
     [Fact]
     public void Off_ThePaneHasNoGlobalSubTab()
     {
@@ -148,8 +151,10 @@ public sealed class GlobalCommandsTests : IDisposable
         Assert.Equal(3, CustomCommandsMenu.Page(on, "", 0).Page.Tabs![0].SubTabs!.Count);
         var subs = CustomCommandsMenu.Page(off, "", 2).Page.Tabs![0];
         Assert.Equal(CustomCommandsMenu.SubTitlesFor(globalOn: false), subs.SubTabs!.Select(t => t.Title));
-        Assert.Equal(1, subs.Sub);   // clamped to the strip
-        Assert.Equal(CustomCommandScope.Profile, CustomCommandsMenu.ScopeOf(1));
+        Assert.Equal(["profile"], CustomCommandsMenu.SubTitlesFor(globalOn: false));
+        Assert.Equal(["all", "profile", "global"], CustomCommandsMenu.SubTitlesFor(globalOn: true));
+        Assert.Equal(0, subs.Sub);   // clamped to the strip
+        Assert.Equal(CustomCommandScope.Profile, CustomCommandsMenu.ScopeOf(0, globalOn: false));
         Assert.Equal(CustomCommandText.ScopeName(CustomCommandScope.Global), CustomCommandsMenu.SubTitlesFor(globalOn: true)[^1]);
     }
 }

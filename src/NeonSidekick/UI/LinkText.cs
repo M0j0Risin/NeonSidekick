@@ -140,7 +140,7 @@ public static partial class LinkText
     /// <summary>
     /// The hover hint for a link's <paramref name="target"/> (2026-11-01): <c>Ctrl+click opens https://…</c> for a web link, cut to
     /// <paramref name="width"/> cells; for a path, <paramref name="shownPath"/> (the path relative to the working folder) shown in
-    /// <c>/browse</c>, or the full path "outside the working folder" when <paramref name="outside"/>. Null for anything else. A web link
+    /// <c>/tree</c>, or the full path "outside the working folder" when <paramref name="outside"/>. Null for anything else. A web link
     /// shows <see cref="SafeWebLink.Hint"/>, the host first in its ASCII form and a userinfo as <c>…@</c>, and a path is scrubbed
     /// (<see cref="SafeText.ShownPath"/>) (2026-11-02, review P12-3/P2-3: a long userinfo cut the real host off the end, an IDN host showed
     /// unconverted, and a bidi character in a path drew it reversed).
@@ -149,7 +149,7 @@ public static partial class LinkText
     {
         ArgumentNullException.ThrowIfNull(target);
         string? hint = IsWeb(target) ? SafeText.WebLink(target) is { } link ? $"{Chord} opens {link.Hint}" : null
-            : PathOf(target) is { } full ? outside ? $"{SafeText.ShownPath(full)} is outside the working folder" : $"{Chord} shows {SafeText.ShownPath(shownPath ?? full)} in /browse"
+            : PathOf(target) is { } full ? outside ? $"{SafeText.ShownPath(full)} is outside the working folder" : $"{Chord} shows {SafeText.ShownPath(shownPath ?? full)} in /tree"
             : null;
         return hint is null ? null : Cut(hint, Math.Max(1, width));
     }

@@ -52,7 +52,7 @@ namespace NeonSidekick.Shell;
 internal sealed unsafe class GroupChild : ShellChild
 {
     private readonly int _pid;
-    private readonly bool _tiedToApp;
+    private bool _tiedToApp;   // set by TieToApp (2026-12-05), under the lock
     private readonly ShellGroups? _groups;
     private readonly AnonymousPipeServerStream _stdin;
     private readonly AnonymousPipeServerStream _stdout;
@@ -442,6 +442,27 @@ internal sealed unsafe class GroupChild : ShellChild
             }
 
             _reaped = true;
+        }
+    }
+
+    /// <summary>
+    /// The group made a background one's (2026-12-05): recorded for the crash watcher as a background start's is, and its leftovers
+    /// killed at the dispose.
+    /// </summary>
+    public override void TieToApp()
+    {
+        lock (_lock)
+        {
+            if (_tiedToApp || _disposed)
+            {
+                return;
+            }
+
+            _tiedToApp = true;
+            if (!_reaped && !_reapedElsewhere)
+            {
+                _groups?.Track(_pid, watched: true);
+            }
         }
     }
 

@@ -176,7 +176,7 @@ public sealed partial class SidekickApp
     private readonly Action<string>? _openViewerBehind;
 
     /// <summary><c>/process &lt;id&gt;</c>'s window (2026-10-05, <c>Viewer.ProcessWindow.Show</c>), or null where there is none.</summary>
-    private readonly Action<Shell.ProcessSession, Action<Shell.ProcessSession>>? _openProcessWindow;
+    private readonly Action<Shell.ProcessSession, Viewer.ProcessWindowActs>? _openProcessWindow;
 
     /// <summary><c>/docker logs &lt;container&gt;</c>'s window (2026-10-23, <c>Viewer.DockerLogWindow.Show</c>) and its close, or null where there is none.</summary>
     private readonly Action<Docker.DockerLogSource>? _openDockerLogWindow;
@@ -304,7 +304,7 @@ public sealed partial class SidekickApp
         Action<string>? followThumbs = null,
         Action<string>? showInViewer = null,
         Func<bool>? closeThumbs = null,
-        Action<Shell.ProcessSession, Action<Shell.ProcessSession>>? openProcessWindow = null,
+        Action<Shell.ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
         Func<bool>? closeDockerLogWindow = null,
         Viewer.IVideoPlayer? videoPlayer = null,
@@ -462,6 +462,9 @@ public sealed partial class SidekickApp
 
     /// <summary>Whether the Claude CLI is offered for <paramref name="effective"/>: the switch on and the CLI found (<see cref="Claude.ClaudeCliEndpoint.Offered"/>).</summary>
     public bool ClaudeCliOffered(AppSettingsData effective) => Claude.ClaudeCliEndpoint.Offered(effective, _environment.System);
+
+    /// <summary>The Claude Code CLI <paramref name="configured"/> leads to (2026-12-05, the settings band's Found line): the lookup <c>/claude</c> runs, over the same environment.</summary>
+    public string? LocateClaude(string? configured) => Claude.ClaudeExecutable.Locate(configured, _environment.System, File.Exists);
 
     /// <summary>Long-term memory lives in the loaded profile's directory (under the home, so <c>NEONSIDEKICK_HOME</c> moves it too). Headless builds one; the screen binds its own.</summary>
     private MemoryStore BuildMemoryStore() => new(_settings.ProfileDirectory);
@@ -1830,6 +1833,13 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Splash, { Length: > 0 }))
                 {
                     await HeadlessLineAsync("[error] " + UI.SplashCommand.NeedsScreen).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (LineParse(text) is (SlashCommand.Delete, _))
+                {
+                    // /delete (2026-12-05): nobody here to answer its question, and a destructive line never goes to the model as text.
+                    await HeadlessLineAsync("[error] " + ChatScreen.DeleteNeedsScreen).ConfigureAwait(false);
                     continue;
                 }
 
@@ -4471,7 +4481,7 @@ public sealed partial class SidekickApp
         // on the row and hands it back to the terminal otherwise, so the terminal's own selection
         // and right-click copy work whenever there is nothing to click into.
         var mouse = _input as IMouseInput;
-        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer);
+        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer, locateClaude: LocateClaude);
         if (mouse is not null)
         {
             mouse.ModeChanged = screen.FlushConsole;
@@ -4540,6 +4550,12 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
 
     /// <summary>The picture menu's Print (2026-10-04, <see cref="Viewer.PictureMenu.Print"/>): queued for the running screen's idle line. Any thread.</summary>
     public void PrintPicture(string path) => _screen?.PrintPicture(path);
+
+    /// <summary>The picture menus' Use as ComfyUI input… (2026-12-05): queued for the chat's idle line. A window's thread.</summary>
+    public void ComfyInputPicture(string path) => _screen?.ComfyInputPicture(path);
+
+    /// <summary>Whether the picture menus offer Use as ComfyUI input… now (2026-12-05): a ComfyUI URL and a workflow that takes a picture.</summary>
+    public bool PictureComfyOffered => _screen?.ComfyInputOffered() ?? false;
 
     /// <summary>The loaded profile's splash folder (2026-11-23, <see cref="Viewer.PictureMenu.SplashFolder"/>): read at each press, so a profile switch is followed.</summary>
     public string PictureSplashFolder => _settings.ProfileSplashDirectory;

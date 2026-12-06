@@ -1,4 +1,5 @@
 using NeonSidekick.Files;
+using NeonSidekick.UI;
 using NeonSidekick.Viewer;
 
 namespace NeonSidekick.App;
@@ -15,19 +16,21 @@ internal sealed partial class ChatScreen
     /// window) the file goes to its own program, as <c>/open</c> sends one (Preview on a Mac). A sandbox
     /// path, as every <c>/view</c>. Everything through the flow sink, so it is safe under a reply. Any thread.
     /// </summary>
-    private void OpenPdf(string path)
+    private void OpenPdf(string path, INoticeSink? sink = null)
     {
+        // 🌳's Enter (2026-12-05) hands its own sink, the path row's; every other caller the flow.
+        sink ??= _flow;
         var outcome = _files.Resolve(path.Trim().Trim('"'), forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            _flow.Error(FileText.Error(outcome, path, "view"));
+            sink.Error(FileText.Error(outcome, path, "view"));
             return;
         }
 
         string shown = _files.Relative(full);
         if (!File.Exists(full))
         {
-            _flow.Error(FileText.Error(FileOutcome.Missing, shown, "view"));
+            sink.Error(FileText.Error(FileOutcome.Missing, shown, "view"));
             return;
         }
 
@@ -37,7 +40,7 @@ internal sealed partial class ChatScreen
             try
             {
                 OpenInBrowser(PdfView.Stage(full), sink: null);
-                _flow.Notice(ViewerText.PdfOpened(shown));
+                sink.Notice(ViewerText.PdfOpened(shown));
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -47,6 +50,6 @@ internal sealed partial class ChatScreen
         }
 
         _openFile(full);
-        _flow.Notice(ViewerText.PdfInDefaultApp(shown, reason));
+        sink.Notice(ViewerText.PdfInDefaultApp(shown, reason));
     }
 }

@@ -3,7 +3,10 @@ using Spectre.Console;
 
 namespace NeonSidekick.UI;
 
-/// <summary>The <c>/cwd browse</c> pane's words (<see cref="FolderPane"/>, 2026-09-21), pinned by <c>FolderPaneTests</c>.</summary>
+/// <summary>
+/// The <c>/cwd browse</c> pane's words (<see cref="FolderPane"/>, 2026-09-21), and since 2026-12-05 the 🌳 Tree and 💎 Vault panes' (<c>/tree</c>
+/// and <c>/vault</c>; <c>/browse</c> merged into <c>/tree</c>, the user's ask), pinned by <c>FolderPaneTests</c>.
+/// </summary>
 public static class FolderText
 {
     /// <summary>The folder (2026-09-29, the user's ask): ahead of <see cref="Title"/> and the toolbar checklist's working-directory row (<see cref="App.ToolbarItems.Glyph"/>). Two cells. Not <c>Glyph</c>: that is a node's.</summary>
@@ -30,17 +33,42 @@ public static class FolderText
     /// <summary>A node known to have nothing under it, or one the source could not read.</summary>
     public const string LeafGlyph = "·";
 
-    /// <summary>A file, in <c>/browse</c>'s tree (2026-10-09): the open bullet, one cell, apart from an empty folder's dot.</summary>
+    /// <summary>A file, in <c>/tree</c>'s tree (2026-10-09, <c>/browse</c>'s until 2026-12-05): the open bullet, one cell, apart from an empty folder's dot.</summary>
     public const string FileGlyph = "◦";
 
-    /// <summary><c>/browse</c>'s strip label (2026-10-09): the folder and the word, as <see cref="Title"/>.</summary>
-    public const string BrowseTitle = FolderGlyph + " Browse";
+    /// <summary>
+    /// <c>/tree</c>'s glyph (2026-12-05, the user's pick: 📁 is the File tools item, <c>/cwd browse</c>'s and Sessions' already; 🌳 is unused
+    /// and needs no VS16).
+    /// </summary>
+    public const string TreeGlyph = "🌳";
 
-    /// <summary><c>/browse</c>'s hint row (2026-10-09): Enter opens a file and the pane stays; on a folder it opens or closes it.</summary>
-    public const string BrowseHint = "Enter = open file · Space = expand/collapse · - = collapse all · Esc = back";
+    /// <summary><c>/tree</c>'s strip label (2026-12-05; <c>/browse</c>'s "📂 Browse" until then). Pinned.</summary>
+    public const string TreeTitle = TreeGlyph + " Tree";
 
-    /// <summary><c>/browse</c> with no pane to open (a redirected console). Pinned.</summary>
-    public const string BrowseNeedsPaneNotice = "/browse needs the interactive screen.";
+    /// <summary><c>/vault</c>'s strip label (2026-12-05): the Obsidian tools' glyph, one source.</summary>
+    public const string VaultTitle = App.ChatScreen.ObsidianToolGlyph + " Vault";
+
+    /// <summary>The second strip button (2026-12-05, 🌳 and 💎): every folder opened, up to <c>File /tree max entries</c>.</summary>
+    public const string ExpandAllButton = "⊞ expand all";
+
+    /// <summary>The key that is <see cref="ExpandAllButton"/>.</summary>
+    public const char ExpandAllKey = '+';
+
+    /// <summary>🌳's third button (2026-12-05, the user's pick): the row as an <c>@</c> mention on the input line. Alt+M is its key.</summary>
+    public const string MentionButton = "@ mention";
+
+    /// <summary>🌳 Tree's hint (2026-12-05, the user's pick, 71 cells). Pinned.</summary>
+    public const string TreeHint = "Enter = open · Space = expand · +/- = all · Alt+M = mention · Esc = back";
+
+    /// <summary>💎 Vault's hint: <see cref="TreeHint"/> without the mention. Pinned.</summary>
+    public const string VaultHint = "Enter = open · Space = expand · +/- = all · Esc = back";
+
+    /// <summary>The path row's note when ⊞ stopped at the cap (a folder is read whole, hence "about"). Pinned.</summary>
+    public static string ExpandStoppedNote(int cap) =>
+        "(stopped at about " + cap.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " entries: File /tree max entries)";
+
+    /// <summary>Between a file row's name and its size, at least.</summary>
+    public const int SizeGap = 2;
 
     /// <summary>Ahead of the <see cref="ProfileLabel"/> shortcut's label: the house.</summary>
     public const string ShortcutGlyph = "⌂";
@@ -95,6 +123,36 @@ public static class FolderText
         string text = new string(' ', node.Depth * IndentCells) + Glyph(node) + " " + (node.ShortcutGlyph is { } mark ? mark + " " : "") + node.Name;
         // DimMarkup escapes for itself.
         return node.Denied ? Theme.DimMarkup(text) : Markup.Escape(text);
+    }
+
+    /// <summary>
+    /// <see cref="RowMarkup(FolderNode)"/> with a file's size (2026-12-05, <c>File /tree show sizes</c>): dim and right-aligned in
+    /// <paramref name="cells"/> (the row past the pointer), the name cut first when the row is narrow. A folder, or a file with no size kept,
+    /// is the plain row.
+    /// </summary>
+    public static string RowMarkup(FolderNode node, bool showSizes, int cells)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (!showSizes || !node.IsFile || node.Size is not { } bytes)
+        {
+            return RowMarkup(node);
+        }
+
+        string size = FileText.Size(bytes);
+        string head = new string(' ', node.Depth * IndentCells) + Glyph(node) + " " + node.Name;
+        int room = cells - TextCells.Width(size) - SizeGap;
+        if (room < 4)
+        {
+            return RowMarkup(node);   // no room for both: the name alone, as the fitted row cuts it
+        }
+
+        if (TextCells.Width(head) > room)
+        {
+            head = TextCells.Cut(head, room - 1) + "…";
+        }
+
+        int pad = Math.Max(SizeGap, cells - TextCells.Width(head) - TextCells.Width(size));
+        return Markup.Escape(head + new string(' ', pad)) + Theme.DimMarkup(size);
     }
 
     /// <summary>The first column past the glyph and its space on a row at <paramref name="depth"/>: a click before it toggles the node, one on it or after moves the cursor.</summary>

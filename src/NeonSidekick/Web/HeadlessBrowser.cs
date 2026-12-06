@@ -649,13 +649,18 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             }
 
             string detail = read.Failure ?? (run.TimedOut ? $"stopped after {Llm.LlmTimeouts.Format(PdfReadTimeout)}" : ShortDetail(options, read));
-            bool ok = read.Pages.Count > 0 || (read.Opened && read.Wanted == 0 && read.Failure is null && !run.TimedOut);
+            // A read of the annotations alone that stopped keeps the batches that came back (2026-12-05, Item #22).
+            bool ok = read.Pages.Count > 0 || (read.Opened && read.Wanted == 0 && read.Failure is null && !run.TimedOut) || (read.Opened && read.Wanted == 0 && read.AnnotationsThrough > 0);
             if (!ok && read.Failure is null && !run.TimedOut)
             {
                 detail = await run.FailureAsync("it read no page", cancellationToken).ConfigureAwait(false);
             }
 
-            return new PdfRead(ok, detail, read.PageCount, read.Pages) { InJob = run.InJob, Outline = read.Outline, Labels = read.Labels, Fields = read.Fields, PureXfa = read.PureXfa };
+            return new PdfRead(ok, detail, read.PageCount, read.Pages)
+            {
+                InJob = run.InJob, Outline = read.Outline, Labels = read.Labels, Fields = read.Fields, PureXfa = read.PureXfa,
+                Annotations = read.Annotations, AnnotationsThrough = read.AnnotationsThrough, Items = read.Items,
+            };
         }
         finally
         {
@@ -1102,6 +1107,9 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         public IReadOnlyList<string>? Labels;
         public IReadOnlyList<PdfFormField>? Fields;
         public bool PureXfa;
+        public List<PdfAnnotation>? Annotations;
+        public int AnnotationsThrough;
+        public Dictionary<int, IReadOnlyList<PdfTextItem>>? Items;
         public string? Failure;
     }
 
@@ -1168,6 +1176,30 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
                         (read.Fields, read.PureXfa) = fields is { } f ? BrowserPdfReader.ReadFields(f) : ([], false);
                     }
 
+                    if (options.Annotations)
+                    {
+                        // The annotations (2026-12-05, Item #22), a batch of pages at a time: what came back is kept if the run stops.
+                        read.Annotations = [];
+                        read.AnnotationsThrough = options.AnnotationsFrom - 1;
+                        for (int first = Math.Max(1, options.AnnotationsFrom); first <= pages && read.Annotations.Count < BrowserPdfReader.MaxAnnotations; first += BrowserPdfReader.AnnotationsBatch)
+                        {
+                            int last = Math.Min(pages, first + BrowserPdfReader.AnnotationsBatch - 1);
+                            var (marks, _) = await EvaluateAwaitAsync(client, session, BrowserPdfReader.AnnotationsExpression(first, last, BrowserPdfReader.MaxAnnotations - read.Annotations.Count), cancellationToken).ConfigureAwait(false);
+                            if (marks is not { } m)
+                            {
+                                break;
+                            }
+
+                            read.Annotations.AddRange(BrowserPdfReader.ReadAnnotations(m));
+                            read.AnnotationsThrough = last;
+                        }
+
+                        if (read.Annotations.Count >= BrowserPdfReader.MaxAnnotations)
+                        {
+                            read.AnnotationsThrough = pages;   // the cap reached: as far as this read lists
+                        }
+                    }
+
                     var wanted = options.PagesOf(pages);
                     read.Wanted = wanted.Count;
                     foreach (int number in wanted)
@@ -1180,6 +1212,15 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
                         }
 
                         read.Pages.Add(page);
+                        if (options.ItemPages?.Contains(number) == true)
+                        {
+                            // The page's text items with their places (2026-12-05, Item #24): a failure costs only this page's tables.
+                            var (items, _) = await EvaluateAwaitAsync(client, session, BrowserPdfReader.ItemsExpression(number), cancellationToken).ConfigureAwait(false);
+                            if (items is { } i && BrowserPdfReader.ReadItems(i) is { } list)
+                            {
+                                (read.Items ??= [])[number] = list;
+                            }
+                        }
                     }
                 }
             }

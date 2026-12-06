@@ -575,9 +575,11 @@ public static class SkillsText
 
     /// <summary>
     /// The Offered tab's sub-tabs (2026-10-10, the user's ask: a filter for the profile's skills or the global ones), null standing for
-    /// <see cref="AllSubTitle"/>: all and profile always, global while the profile reads it (2026-10-13, <c>Global skills</c>), external
+    /// <see cref="AllSubTitle"/>: profile always, global while the profile reads it (2026-10-13, <c>Global skills</c>), external
     /// after them while a listed or shadowed skill is one; none while the skills are off or none is installed, the tab then a plain one
-    /// with no second strip.
+    /// with no second strip. All leads only while two or more scopes have a sub-tab (2026-12-05, the user's ask, <c>/commands</c>' rule):
+    /// a lone scope's all would list the same. A skipped folder under no root (<see cref="ProblemScope"/> null) shows on all alone, so it
+    /// keeps all as well.
     /// </summary>
     public static IReadOnlyList<SkillScope?> ScopeTabs(SkillsFacts facts)
     {
@@ -604,6 +606,11 @@ public static class SkillsText
         if (facts.ProjectFolders.Count > 0 || facts.ProjectPending.Count > 0 || facts.Skills.Concat(facts.Shadowed).Any(s => s.Scope == SkillScope.Project))
         {
             tabs.Add(SkillScope.Project);
+        }
+
+        if (tabs.Count == 2 && tabs[1] is { } lone && facts.Problems.All(p => ProblemScope(facts.Roots, p, facts.ProjectFolders) == lone))
+        {
+            return [lone];
         }
 
         return tabs;

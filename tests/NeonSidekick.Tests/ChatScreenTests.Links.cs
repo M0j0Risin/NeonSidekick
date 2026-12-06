@@ -181,14 +181,14 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task ATypedBrowse_OfAFile_OpensItsFolder_TheFileAtTheCursor()
+    public async Task ATypedTree_OfAFile_OpensItsFolder_TheFileAtTheCursor()
     {
         _settings.Update(d => d.TtsOutput = false);
         PaneOf40Rows();
         string folder = LinkFolder();
         _console.Profile.Width = WideEnoughFor(Path.Combine(folder, "My Docs", "a b.txt"));
         StepsWhenIdle(
-            Line("/browse " + Path.Combine(folder, "My Docs", "a b.txt")),
+            TypedPastTheList("/tree " + Path.Combine(folder, "My Docs", "a b.txt")),   // /browse's until 2026-12-05 (one /tree since); past the path list /tree offers now
             input => input.Push(Keys.Enter, Keys.Escape),   // Enter opens the file at the cursor
             Line("/exit"));
 

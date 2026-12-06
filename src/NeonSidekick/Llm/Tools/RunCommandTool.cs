@@ -339,27 +339,47 @@ public sealed class RunCommandTool : AIFunction
         ProcessSession session;
         try
         {
-            session = _runner.Start(launch, ShellRunner.NewId(_random, IdPrefix));
+            session = _runner.Start(launch, ShellRunner.NewId(_random, IdPrefix), owner: ForegroundOwner.RunCommand);
         }
         catch (ShellStartException ex)
         {
             return ex.Message;
         }
 
-        await using (session.ConfigureAwait(false))
+        // Disposed by hand, not by an await using (2026-12-05, the user's ask: /process can move the run to the background, and the registry owns
+        // it from then on). Every end goes through the session's one claim: a move that won it means no kill and no dispose here.
+        bool detached = false;
+        try
         {
             session.CloseInput();
             bool exited;
             try
             {
-                exited = await session.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+                exited = await session.WaitAsync(timeout, cancellationToken, session.Detached).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // ESC ended the turn: the child goes with it.
+                // ESC ended the turn: the child goes with it, unless it was moved to the background as the turn stopped.
+                if (!session.TryClaimEnd())
+                {
+                    detached = true;
+                    throw;
+                }
+
                 session.Kill();
                 DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
                 throw;
+            }
+
+            int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
+            if (!session.TryClaimEnd())
+            {
+                // Moved to the background (Detached completed the wait, or won the claim as it ended): the output so far, the process tool's hint.
+                detached = true;
+                var sofar = session.Output.Snapshot(out _);
+                session.PollCursor = session.Output.TotalLines;
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("moved to the background after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
+                return ShellText.Background(ShellText.MovedToBackground(session.Id, request.Kind, session.Elapsed, session.Pid, command), sofar, maxChars);
             }
 
             if (!exited)
@@ -371,7 +391,6 @@ public sealed class RunCommandTool : AIFunction
             string header = exited
                 ? ShellText.EndHeader(session, request.Kind, command)
                 : ShellText.WithLimit(ShellText.Tagged(ShellText.TimedOutHeader(request.Kind, timeout, command), session.Isolated), session.LimitHit);
-            int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
             var lines = session.Output.Snapshot(out long dropped);
             string body = ShellText.Body(lines, dropped);
             string? spill = body.Length > maxChars ? ShellPoliceChecks.Spill(_files.Root, session.Id, body, Spilled) : null;
@@ -381,6 +400,13 @@ public sealed class RunCommandTool : AIFunction
             string result = ShellText.Result(header, lines, maxChars, spill, dropped);
             string? hint = IsolationMiss.For(session, lines, _interpreters, ShellHost.Here);
             return ShellText.Finished(session, hint is null ? result : result + "\n\n" + hint, hint);
+        }
+        finally
+        {
+            if (!detached)
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 

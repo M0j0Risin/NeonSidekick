@@ -59,27 +59,34 @@ internal sealed class DiagnosticFeed(DiagnosticBuffer buffer) : ILineFeed
 /// is its <see cref="OutputBuffer"/> number, stable across drops; stdout reads as <see cref="DiagnosticLevel.Info"/> and stderr as
 /// <see cref="DiagnosticLevel.Warning"/>, so stderr takes the warning colour. <see cref="Appended"/> is raised for every line
 /// (<see cref="OutputBuffer.Appended"/>, on the pump's thread), at the exit, and when an armed kill key lapses, so the title
-/// follows. Ctrl+K twice (<see cref="ProcessKillArm"/>) calls <c>stop</c> on the window's thread.
+/// follows. Ctrl+K twice (<see cref="ProcessKillArm"/>) calls <c>stop</c> on the window's thread; B twice (2026-12-05, the user's ask) calls
+/// <c>background</c> while the run is a foreground <c>run_command</c> or <c>/cmd</c> one, and a press of either key drops the other's arm.
 /// </summary>
 internal sealed class ProcessFeed : ILineFeed
 {
     /// <summary>Ctrl+K's virtual-key code.</summary>
     public const int VkK = 0x4B;
 
+    /// <summary>B's virtual-key code (2026-12-05), taken without Control: Ctrl+B is the chat's <c>/browser</c>.</summary>
+    public const int VkB = 0x42;
+
     private readonly ProcessSession _session;
     private readonly Action<ProcessSession> _stop;
+    private readonly Action<ProcessSession>? _background;
     private readonly TimeProvider _time;
     private readonly ProcessKillArm _arm = new();
+    private readonly ProcessKillArm _backArm = new();
     private readonly List<OutputLine> _scratch = [];
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _closed = new();
     private ITimer? _lapse;
     private volatile bool _disposed;
 
-    public ProcessFeed(ProcessSession session, Action<ProcessSession> stop, TimeProvider time)
+    public ProcessFeed(ProcessSession session, Action<ProcessSession> stop, TimeProvider time, Action<ProcessSession>? background = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _stop = stop ?? throw new ArgumentNullException(nameof(stop));
+        _background = background;
         _time = time ?? throw new ArgumentNullException(nameof(time));
         _session.Output.Appended += Raise;
         // Cancelled as the window closes (2026-10-05, the code review): a pending continuation held the feed for the life of the
@@ -118,16 +125,30 @@ internal sealed class ProcessFeed : ILineFeed
         return first;
     }
 
-    public string Title(bool following) => ProcessWindowText.Title(_session, following, _arm.IsArmed(_time.GetUtcNow()));
+    public string Title(bool following)
+    {
+        var now = _time.GetUtcNow();
+        return ProcessWindowText.Title(_session, following, _arm.IsArmed(now), _backArm.IsArmed(now));
+    }
+
+    /// <summary>Whether B may move the run (2026-12-05): a foreground <c>run_command</c> or <c>/cmd</c> run still running, not moved yet.</summary>
+    private bool Movable => _background is not null && !_session.HasExited && !_session.Moved && _session.Owner is ForegroundOwner.RunCommand or ForegroundOwner.Cmd;
 
     public string Empty => ProcessWindowText.Empty;
 
     public bool Key(int virtualKey, bool control, bool repeat)
     {
+        if (virtualKey == VkB && !control)
+        {
+            return BackgroundKey(repeat);
+        }
+
         if (virtualKey != VkK || !control)
         {
             return false;
         }
+
+        _backArm.Disarm();
 
         if (_session.HasExited)
         {
@@ -156,6 +177,38 @@ internal sealed class ProcessFeed : ILineFeed
                 break;
         }
 
+        return true;
+    }
+
+    /// <summary>B pressed (2026-12-05): taken only while <see cref="Movable"/>; the first arms it (the title asks), a second within the window moves it.</summary>
+    private bool BackgroundKey(bool repeat)
+    {
+        if (!Movable)
+        {
+            _backArm.Disarm();
+            return false;
+        }
+
+        if (repeat)
+        {
+            return true;   // a held B is one press
+        }
+
+        _arm.Disarm();
+        switch (_backArm.Press(_time.GetUtcNow(), exited: false))
+        {
+            case KillPress.Armed:
+                _lapse?.Dispose();
+                _lapse = _time.CreateTimer(_ => Raise(), null, ProcessKillArm.Window + TimeSpan.FromMilliseconds(50), Timeout.InfiniteTimeSpan);
+                break;
+            case KillPress.Fire:
+                _lapse?.Dispose();
+                _lapse = null;
+                _background!(_session);
+                break;
+        }
+
+        Raise();
         return true;
     }
 

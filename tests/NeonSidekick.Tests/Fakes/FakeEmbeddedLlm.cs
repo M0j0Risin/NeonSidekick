@@ -279,6 +279,31 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
         }
     }
 
+    /// <summary>Answer <c>(null, true)</c> to <see cref="StopExtra"/>: a start holds the extras' gate (2026-12-05).</summary>
+    public bool StopExtraBusy { get; set; }
+
+    /// <summary>The ids <see cref="StopExtra"/> was asked for, in order.</summary>
+    public List<string> StopExtraCalls { get; } = new();
+
+    public (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId)
+    {
+        StopExtraCalls.Add(modelId);
+        if (StopExtraBusy)
+        {
+            return (null, true);
+        }
+
+        if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is not { } running)
+        {
+            return (null, false);
+        }
+
+        _extras.Remove(running);
+        _owners.Remove(running.ModelId);
+        ExtraStops++;
+        return (running, false);
+    }
+
     public IReadOnlyList<string> Kill()
     {
         Interlocked.Increment(ref _kills);

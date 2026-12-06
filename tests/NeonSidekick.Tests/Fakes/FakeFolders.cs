@@ -91,4 +91,15 @@ public sealed class FakeFolders : IFolderSource
     }
 
     public IReadOnlyList<string> Files(string path) => (_files.GetValueOrDefault(path) ?? []).Select(name => Path.Combine(path, name)).ToList();
+
+    private readonly Dictionary<string, long> _sizes = new(PathComparer);
+
+    /// <summary>A file's length (2026-12-05, <c>/tree</c>'s sizes), as the real source keeps it from the listing.</summary>
+    public FakeFolders Size(string path, long bytes)
+    {
+        _sizes[path] = bytes;
+        return this;
+    }
+
+    public long? Size(string path) => _sizes.TryGetValue(path, out long bytes) ? bytes : null;
 }

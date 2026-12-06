@@ -16,6 +16,8 @@ namespace NeonSidekick.Llm.Tools;
 /// next <c>slides</c>), within <see cref="WorkingDirectory.MaxReadChars"/>; <c>share</c> (or a full <c>\\server\share</c> path) reads one on an
 /// offered UNC share where it is, under the share's sign-in. An argument that doesn't fit the file's kind is refused with what that kind
 /// takes. Like <c>read_pdf</c>, it marks the file neither seen nor viewed: no file tool edits an Office file's content. Macros are never run.
+/// <c>extras</c> and <c>changes</c> (2026-12-05, Item #23, feature idea #37) read what reviewers left: headers and footers, notes and comments,
+/// and Word's tracked changes as changes.
 /// </summary>
 public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
 {
@@ -26,6 +28,8 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
     public const string NotesArgument = "notes";
     public const string FormulasArgument = "formulas";
     public const string FromCharArgument = "from_char";
+    public const string ExtrasArgument = "extras";
+    public const string ChangesArgument = "changes";
     public const string ShareArgument = UncTool.ShareArgument;
 
     /// <summary><c>share</c> while the schema hides it (no read-write shares offered): read for <see cref="UncText.NoSharesOffered"/> (2026-11-15, #42).</summary>
@@ -44,7 +48,9 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
             "slides": { "type": "string", "description": "PowerPoint: which slides: \"3\", \"2-5\", \"5-\" or \"1,3,7-9\"." },
             "notes": { "type": "boolean", "description": "PowerPoint: true adds the speaker notes." },
             "formulas": { "type": "boolean", "description": "Excel: true shows each cell's formula beside its value." },
-            "from_char": { "type": "integer", "description": "Word, or one slide: the character to start at, as the header's next names it." }{{(shares ? ShareProperty : "")}}
+            "from_char": { "type": "integer", "description": "Word, or one slide: the character to start at, as the header's next names it." },
+            "extras": { "type": "boolean", "description": "true adds what is otherwise left out: Word's headers, footers and placed comments, a sheet's notes and comments, a slide's comments." },
+            "changes": { "type": "boolean", "description": "Word: true reads tracked changes as changes ({++inserted++}, {--deleted--}) and lists them by author." }{{(shares ? ShareProperty : "")}}
           },
           "required": ["path"]
         }
@@ -61,7 +67,8 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
         "Reads a Word (.docx), Excel (.xlsx) or PowerPoint (.pptx) file under the working directory (the user's cwd / current directory) as text. " +
         "Word: the document as Markdown. Excel: without sheet, its sheets with their used ranges and the first rows; sheet and range read cells as a table. " +
         "PowerPoint: the slides with their titles; notes: true adds the speaker notes. " +
-        "A long answer comes back in part, its header naming what to ask for next. read_file cannot read an Office file.";
+        "A long answer comes back in part, its header naming what to ask for next. " +
+        "extras: true adds headers, footers, notes and comments; changes: true reads Word's tracked changes with their authors. read_file cannot read an Office file.";
 
     private const string ShareDescription = " With share, or a full \\\\server\\share path, it reads one on that UNC share where it is.";
 
@@ -109,6 +116,16 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
             return FileText.BadBoolean(FormulasArgument, raw);
         }
 
+        if (ReadFlag(arguments, ExtrasArgument, out raw) is not { } extras)
+        {
+            return FileText.BadBoolean(ExtrasArgument, raw);
+        }
+
+        if (ReadFlag(arguments, ChangesArgument, out raw) is not { } changes)
+        {
+            return FileText.BadBoolean(ChangesArgument, raw);
+        }
+
         if (!ToolArguments.TryReadInt32(arguments, FromCharArgument, out var fromChar, out string rawFrom) || fromChar < 0)
         {
             return ClockText.BadInteger(FromCharArgument, rawFrom);
@@ -118,7 +135,7 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
         string range = ToolArguments.ReadString(arguments, RangeArgument).Trim();
         string spec = ToolArguments.ReadString(arguments, SlidesArgument).Trim().Trim('"');
         var kind = OfficeFile.Kind(path)!.Value;
-        if (Misfit(kind, sheet, range, spec, notes, formulas, fromChar ?? 0) is { } misfit)
+        if (Misfit(kind, sheet, range, spec, notes, formulas, fromChar ?? 0, extras, changes) is { } misfit)
         {
             return OfficeText.WrongArgument(misfit, kind);
         }
@@ -134,7 +151,7 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
             return OfficeText.FromCharNeedsOneSlide;
         }
 
-        var request = new OfficeRequest(sheet.Length > 0 ? sheet : null, range.Length > 0 ? range : null, slides, spec, notes, formulas, fromChar ?? 0);
+        var request = new OfficeRequest(sheet.Length > 0 ? sheet : null, range.Length > 0 ? range : null, slides, spec, notes, formulas, fromChar ?? 0, extras, changes);
         string? share = ToolArguments.ReadString(arguments, ShareArgument).Trim() is { Length: > 0 } named ? named : null;
         if (share is null && !OnAShare(path))
         {
@@ -147,7 +164,7 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
     }
 
     /// <summary>The first argument given that <paramref name="kind"/> doesn't take; null when they all fit.</summary>
-    private static string? Misfit(OfficeKind kind, string sheet, string range, string slides, bool notes, bool formulas, int fromChar)
+    private static string? Misfit(OfficeKind kind, string sheet, string range, string slides, bool notes, bool formulas, int fromChar, bool extras = false, bool changes = false)
     {
         var given = new List<string>();
         if (sheet.Length > 0)
@@ -180,11 +197,21 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
             given.Add(FromCharArgument);
         }
 
+        if (extras)
+        {
+            given.Add(ExtrasArgument);
+        }
+
+        if (changes)
+        {
+            given.Add(ChangesArgument);
+        }
+
         string[] takes = kind switch
         {
-            OfficeKind.Word => [FromCharArgument],
-            OfficeKind.Excel => [SheetArgument, RangeArgument, FormulasArgument],
-            _ => [SlidesArgument, NotesArgument, FromCharArgument],
+            OfficeKind.Word => [FromCharArgument, ExtrasArgument, ChangesArgument],
+            OfficeKind.Excel => [SheetArgument, RangeArgument, FormulasArgument, ExtrasArgument],
+            _ => [SlidesArgument, NotesArgument, FromCharArgument, ExtrasArgument],
         };
         return given.FirstOrDefault(g => !takes.Contains(g));
     }

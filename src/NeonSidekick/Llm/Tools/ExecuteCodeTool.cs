@@ -340,7 +340,7 @@ public sealed class ExecuteCodeTool : AIFunction
             ProcessSession session;
             try
             {
-                session = _runner.Start(CodeLaunch.For(language, executable, runFolder, files.ScriptName, workingDirectory, firstLine) with { Containment = containment }, id);
+                session = _runner.Start(CodeLaunch.For(language, executable, runFolder, files.ScriptName, workingDirectory, firstLine) with { Containment = containment }, id, owner: ForegroundOwner.ExecuteCode);
             }
             catch (ShellStartException ex)
             {
@@ -357,6 +357,7 @@ public sealed class ExecuteCodeTool : AIFunction
                 }
                 catch (OperationCanceledException)
                 {
+                    session.TryClaimEnd();   // never moved: execute_code's runs stay (ProcessRegistry.Background refuses them)
                     session.Kill();
                     DiagnosticLog.Info(ShellKinds.Category, ShellText.ScriptLogLine(name, firstLine, ShellText.Tagged("canceled after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
                     throw;

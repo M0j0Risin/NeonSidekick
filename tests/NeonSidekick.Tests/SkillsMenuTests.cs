@@ -1911,7 +1911,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.DoesNotContain("Reads PDFs.", Output);
-        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["all", "profile"], 0, 100)[0]) + "\n", Output);
+        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["profile"], 0, 100)[0]) + "\n", Output);
         Assert.DoesNotContain(Scopes, Output);
         Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Rule(100) + "\n  move     send it to another profile's skills\n", Output);
         Assert.True(SkillLock.IsLocked(Path.Combine(_roots.Profile, "haiku")));
@@ -1938,7 +1938,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.False(_settings.Current.GlobalSkills);
         Assert.Contains("\n  · Global skills: off\n", Output);
         string after = Output[Output.LastIndexOf("Global skills: off", StringComparison.Ordinal)..];
-        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["all", "profile"], 0, 100)[0]) + "\n", after);
+        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["profile"], 0, 100)[0]) + "\n", after);
         Assert.DoesNotContain("Reads PDFs.", after);
         pane.Dispose();
     }

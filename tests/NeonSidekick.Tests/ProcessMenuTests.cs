@@ -51,7 +51,7 @@ public sealed class ProcessMenuTests : IDisposable
             _opened.Add(session);
             sink.Notice(ProcessWindowText.OpenedNotice(session.Id));
             return true;
-        });
+        }, _time);
         pane.Show();
         return (menu, pane, input);
     }
@@ -60,9 +60,11 @@ public sealed class ProcessMenuTests : IDisposable
     public void Strings_ArePinned()
     {
         Assert.Equal("⚡ Process", ProcessMenu.Title);
-        Assert.Equal("Enter = open window · k = kill · f = filter · Esc = close", ProcessMenu.Keys);   // f since later on 2026-10-13
+        Assert.Equal("Enter = open window · k = kill · b = background · f = filter · Esc = close", ProcessMenu.Keys);   // f since later on 2026-10-13, b since 2026-12-05
         Assert.Equal("✖  kill", ProcessMenu.KillButton);
         Assert.Equal('k', ProcessMenu.KillKey);
+        Assert.Equal("⇣ background", ProcessMenu.BackgroundButton);
+        Assert.Equal('b', ProcessMenu.BackgroundKey);
         Assert.Equal("show: all", ProcessMenu.AllButton);
         Assert.Equal("● running", ProcessMenu.RunningButton);
         Assert.Equal("○ ended", ProcessMenu.EndedButton);
@@ -91,13 +93,17 @@ public sealed class ProcessMenuTests : IDisposable
     public void TheFilterButton_StepsAllRunningEnded_AfterKill()
     {
         // 2026-10-11, the user's ask, as a radio pair; one cycling button since later on 2026-10-13 (the user's call), lit while it filters.
-        Assert.Equal([ProcessMenu.KillButton, "show: all"], ProcessMenu.ButtonsFor(null).Select(b => b.Title));
-        Assert.Equal([ProcessMenu.KillButton, "● running"], ProcessMenu.ButtonsFor(true).Select(b => b.Title));
-        Assert.Equal([ProcessMenu.KillButton, "○ ended"], ProcessMenu.ButtonsFor(false).Select(b => b.Title));
+        // The background button between them since 2026-12-05.
+        Assert.Equal([ProcessMenu.KillButton, ProcessMenu.BackgroundButton, "show: all"], ProcessMenu.ButtonsFor(null).Select(b => b.Title));
+        Assert.Equal([ProcessMenu.KillButton, ProcessMenu.BackgroundButton, "● running"], ProcessMenu.ButtonsFor(true).Select(b => b.Title));
+        Assert.Equal([ProcessMenu.KillButton, ProcessMenu.BackgroundButton, "○ ended"], ProcessMenu.ButtonsFor(false).Select(b => b.Title));
         Assert.DoesNotContain(ProcessMenu.ButtonsFor(null), b => b.On);
-        Assert.Equal([false, true], ProcessMenu.ButtonsFor(true).Select(b => b.On));
-        Assert.Equal([false, true], ProcessMenu.ButtonsFor(false).Select(b => b.On));
-        Assert.Equal(['k', 'f'], ProcessMenu.ButtonsFor(null).Select(b => b.Key!.Value));
+        Assert.Equal([false, false, true], ProcessMenu.ButtonsFor(true).Select(b => b.On));
+        Assert.Equal([false, false, true], ProcessMenu.ButtonsFor(false).Select(b => b.On));
+        Assert.Equal(['k', 'b', 'f'], ProcessMenu.ButtonsFor(null).Select(b => b.Key!.Value));
+        Assert.Equal(0, ProcessMenu.KillIndex);
+        Assert.Equal(1, ProcessMenu.BackgroundIndex);
+        Assert.Equal(2, ProcessMenu.FilterIndex);
 
         Assert.True(ProcessMenu.Next(null));
         Assert.False(ProcessMenu.Next(true));
@@ -127,7 +133,7 @@ public sealed class ProcessMenuTests : IDisposable
         await done.Watched.WaitAsync(TimeSpan.FromSeconds(60));   // the registry's watcher, done
         var running = Start("ping -n 30 127.0.0.1 >nul");
         var (menu, pane, input) = PaneMenu();
-        input.Push(Keys.Char('f'));
+        // It opens on running while one runs (2026-12-05), so the steps are running → ended → all.
         input.Push(Keys.Enter);          // the one running row
         input.Push(Keys.Char('f'));
         input.Push(Keys.Enter);          // the one ended row

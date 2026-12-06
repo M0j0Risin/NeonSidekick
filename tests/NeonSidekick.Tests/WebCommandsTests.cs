@@ -168,7 +168,7 @@ public sealed class WebCommandsTests
     [InlineData("/prompts", WebCommandKind.Page)]   // later on 2026-10-15: the page's own saved prompts sheet
     [InlineData("/prompts list --clear", WebCommandKind.Refused)]
     [InlineData("/browser", WebCommandKind.Refused)]
-    [InlineData("/browser list", WebCommandKind.Refused)]
+    [InlineData("/browser links", WebCommandKind.Refused)]
     [InlineData("/browser clear all", WebCommandKind.Refused)]
     [InlineData("/browser 2", WebCommandKind.Refused)]
     [InlineData("/browser https://example.com", WebCommandKind.Refused)]

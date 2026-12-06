@@ -61,7 +61,7 @@ public sealed class ProcessTool : AIFunction
           "type": "object",
           "properties": {
             "action": { "type": "string", "enum": ["list", "poll", "log", "wait", "kill", "write", "submit", "close"], "description": "list: every background process. poll: its state and the output since the last poll. log: a range of its lines. wait: block until it exits. kill: stop it. write / submit: text to its stdin (submit adds a newline). close: forget a finished one." },
-            "session_id": { "type": "string", "description": "The id from run_command (proc_ and hex); a unique prefix is enough. Every action but list needs it." },
+            "session_id": { "type": "string", "description": "The id run_command gave (proc_ or run_ and hex); a unique prefix is enough. Every action but list needs it." },
             "data": { "type": "string", "description": "For write and submit: the text to send." },
             "timeout": { "type": "integer", "description": "For wait: seconds to block, {{MinWaitSeconds}} to {{MaxWaitSeconds}} (default {{DefaultWaitSeconds}}); what arrived so far comes back on a timeout." },
             "until": { "type": "string", "description": "For wait: also stop as soon as a line not yet polled contains this text, case ignored (a server's 'Listening on', a prompt)." },

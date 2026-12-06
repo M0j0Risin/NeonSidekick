@@ -16,15 +16,13 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheStrip_AndItsGroups_ArePinned()
     {
-        Assert.Equal(["Client", "Servers", "Advisors", "Plans", "Voice", "Layout"], SettingsMenu.StripTitles);   // Toolbars a root tab, last, since 2026-11-29 (the user's ask and pick); Client since later on 2026-10-10 (the user's pick); Advisors before Voice later still (the user's order); Automation between them since 2026-10-21 (the user's ask)
+        Assert.Equal(["Client", "Servers", "Advisors", "Plans"], SettingsMenu.StripTitles);   // TTS, STT and Layout under Client since 2026-12-05 (the user's ask; Voice and Layout root tabs until then); Toolbars a root tab, last, since 2026-11-29 (the user's ask and pick); Client since later on 2026-10-10 (the user's pick); Advisors before Voice later still (the user's order); Automation between them since 2026-10-21 (the user's ask)
         Assert.Equal(
             [
-                [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat],   // Web UI since 2026-10-14, before Botchat since 2026-11-29; Toolbars here 2026-11-21..29
-                [SettingsTab.Common, SettingsTab.SelfHosted, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Embedded before Http, renamed Self-hosted (2026-12-04, the user's asks)
+                [SettingsTab.Chat, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.BotChat, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // TTS, STT, Layout since 2026-12-05; Web UI since 2026-10-14, before Botchat since 2026-11-29; Toolbars here 2026-11-21..29
+                [SettingsTab.Llm, SettingsTab.SelfHosted, SettingsTab.Embedded, SettingsTab.Docker, SettingsTab.Anthropic, SettingsTab.OpenAI],   // Embedded before Http, renamed Self-hosted (2026-12-04, the user's asks)
                 [SettingsTab.Advisors],
                 [SettingsTab.Plans],   // 2026-10-21: plan mode's gap review, the Ralph loop and code audits, off Common
-                [SettingsTab.Tts, SettingsTab.Stt],
-                [SettingsTab.Layout],   // a root tab, last (2026-11-29)
             ],
             SettingsMenu.StripTabs);
         Assert.Equal(Enum.GetValues<SettingsTab>(), SettingsMenu.StripTabs.SelectMany(t => t));   // every tab once, in the arrows' order
@@ -33,16 +31,16 @@ public partial class SettingsMenuTests
         Assert.Equal((1, 2), SettingsMenu.PlaceOf(SettingsTab.Embedded));
         Assert.Equal([SettingsTab.SelfHosted, SettingsTab.Anthropic], SettingsMenu.DividerBefore.Order());   // Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI
         Assert.Equal((1, 5), SettingsMenu.PlaceOf(SettingsTab.OpenAI));
-        Assert.Equal((4, 1), SettingsMenu.PlaceOf(SettingsTab.Stt));   // Voice fifth since 2026-10-21 (Plans before it, Automation until 2026-12-05)
+        Assert.Equal((0, 4), SettingsMenu.PlaceOf(SettingsTab.Tts));   // under Client since 2026-12-05 (Voice, fifth, until then)
+        Assert.Equal((0, 5), SettingsMenu.PlaceOf(SettingsTab.Stt));
         Assert.Equal((3, 0), SettingsMenu.PlaceOf(SettingsTab.Plans));
         Assert.False(SettingsMenu.IsGroup(3));   // a plain tab, as Advisors
         Assert.Equal(SettingsMenu.Title, SettingsMenu.GroupCrumb(SettingsTab.Plans));
         Assert.Equal((0, 1), SettingsMenu.PlaceOf(SettingsTab.Sessions));   // Chat, Sessions, Web UI, Botchat: the user's order (Web UI before Botchat since 2026-11-29)
         Assert.Equal((0, 2), SettingsMenu.PlaceOf(SettingsTab.WebUi));
         Assert.Equal((0, 3), SettingsMenu.PlaceOf(SettingsTab.BotChat));
-        Assert.Equal((5, 0), SettingsMenu.PlaceOf(SettingsTab.Layout));   // a root tab, last (2026-11-29, the user's ask and pick); Client's last from 2026-11-21
-        Assert.False(SettingsMenu.IsGroup(5));
-        Assert.Equal(SettingsMenu.Title, SettingsMenu.GroupCrumb(SettingsTab.Layout));
+        Assert.Equal((0, 6), SettingsMenu.PlaceOf(SettingsTab.Layout));   // Client's last again since 2026-12-05; a root tab, last, 2026-11-29..12-05; Client's last from 2026-11-21
+        Assert.Equal(SettingsMenu.Title + " › Client", SettingsMenu.GroupCrumb(SettingsTab.Layout));
         Assert.Equal(SettingsMenu.LayoutTabTitle, SettingsMenu.TabTitles[(int)SettingsTab.Layout]);
         Assert.Equal("Layout", SettingsMenu.LayoutTabTitle);   // "Toolbars" until 2026-12-05
         Assert.Equal((2, 0), SettingsMenu.PlaceOf(SettingsTab.Advisors));
@@ -52,11 +50,10 @@ public partial class SettingsMenuTests
         Assert.True(SettingsMenu.IsGroup(1));
         Assert.False(SettingsMenu.IsGroup(2));
         Assert.False(SettingsMenu.IsGroup(3));   // Plans (Automation until 2026-12-05), a plain tab (2026-10-21)
-        Assert.True(SettingsMenu.IsGroup(4));   // Voice
 
         Assert.Equal(SettingsMenu.Title + " › Servers", SettingsMenu.GroupCrumb(SettingsTab.Anthropic));
         Assert.Equal(SettingsMenu.Title + " › Servers", SettingsMenu.GroupCrumb(SettingsTab.SelfHosted));
-        Assert.Equal(SettingsMenu.Title + " › Voice", SettingsMenu.GroupCrumb(SettingsTab.Tts));
+        Assert.Equal(SettingsMenu.Title + " › Client", SettingsMenu.GroupCrumb(SettingsTab.Tts));
         Assert.Equal(SettingsMenu.Title + " › Client", SettingsMenu.GroupCrumb(SettingsTab.BotChat));
         Assert.Equal(SettingsMenu.Title + " › Client", SettingsMenu.GroupCrumb(SettingsTab.Chat));
         Assert.Equal(SettingsMenu.Title, SettingsMenu.GroupCrumb(SettingsTab.Advisors));
@@ -66,19 +63,17 @@ public partial class SettingsMenuTests
     public async Task OnThePane_TheServersTab_ShowsTheSecondStrip_TheArrowsWalkIt_TabStepsPast()
     {
         var (menu, pane) = PaneMenu();
-        Push(Keys.Tab);                       // Servers, on Common
+        Push(Keys.Tab);                       // Servers, on LLM (Common until 2026-12-05)
         Push(Keys.Tab);                       // Advisors (before Voice since later on 2026-10-10, the user's order)
-        Push(Keys.Tab);                       // Plans (Automation until 2026-12-05; 2026-10-21, the user's ask: between Advisors and Voice)
-        Push(Keys.Tab);                       // Voice, on TTS
+        Push(Keys.Tab);                       // Plans (Automation until 2026-12-05; 2026-10-21, the user's ask: between Advisors and Voice), the last since 2026-12-05
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("\n" + Head(SettingsTab.Common) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL ", Output);   // whole names: no row starts "Common " (2026-10-10)
-        Assert.EndsWith(" │ ↳ Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Head(SettingsTab.Common));   // the dividers since 2026-12-04 (the user's ask)
-        Assert.Contains(" │ ↳ Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Output);   // as the pane draws it
-        Assert.Contains("\n" + Head(SettingsTab.Tts) + "\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output ", Output);   // headed since later on 2026-10-10
-        Assert.EndsWith(" │ ↳ TTS · STT ", Head(SettingsTab.Tts));
+        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ LLM URL ", Output);   // whole names under LLM too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
+        Assert.EndsWith(" │ ↳ LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Head(SettingsTab.Llm));   // the dividers since 2026-12-04 (the user's ask)
+        Assert.Contains(" │ ↳ LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI ", Output);   // as the pane draws it
+        Assert.EndsWith(" │ ↳ Chat · Sessions · Web UI · Botchat · TTS · STT · Layout ", Head(SettingsTab.Tts));   // under Client since 2026-12-05 (Voice's own strip until then)
         Assert.DoesNotContain("\n▸ Servers enabled", Output);   // Tab went past Embedded
         pane.Dispose();
     }

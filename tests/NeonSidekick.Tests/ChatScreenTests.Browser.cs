@@ -54,11 +54,11 @@ public sealed partial class ChatScreenTests
 
         Assert.Contains("Saved \"Example\" (https://example.com/).", output);
         Assert.Contains("Saved \"The Page\" (https://page.example/).", output);
-        Assert.Contains("https://example.com/ is saved already, as \"Example\"; ✎ name on /browser list renames it.", output);
+        Assert.Contains("https://example.com/ is saved already, as \"Example\"; ✎ name on /browser links renames it.", output);
         Assert.Equal([new Uri("https://page.example/")], _browserWindow.Browses);
         Assert.Contains(BotCheckText.Opened("https://page.example/"), output);
-        Assert.Contains("There is no saved link 9: the list runs 1 to 2.", output);
-        Assert.Contains("Removed \"Example\" from the saved links.", output);
+        Assert.Contains("There is no link 9: the list runs 1 to 2.", output);
+        Assert.Contains("Removed \"Example\" from your links.", output);
         Assert.Equal(["https://page.example/"], SavedLinks().List().Select(l => l.Url));
         Assert.Equal(4, _browserWindow.LinksChangedCount);   // three saves and the unsave
     }
@@ -120,7 +120,7 @@ public sealed partial class ChatScreenTests
     public async Task BrowserLinks_WithNoWindow_TheListWorks_OpeningGoesToTheDefaultBrowser()
     {
         PushLine("/browser save example.com Ex");
-        PushLine("/browser list");
+        PushLine("/browser links");
         _console.Input.PushKey(Keys.Enter);   // the pane: open
         _console.Input.PushKey(Keys.Escape);
         PushLine("/browser 1");
@@ -148,7 +148,7 @@ public sealed partial class ChatScreenTests
         _console.Profile.Width = 160;
         _geometry = new ScreenGeometry(() => null);
         SavedLinks().Add("https://a.example/", "A", out _);
-        PushLine("/browser list");
+        PushLine("/browser links");
         _console.Input.PushKey(Keys.Enter);   // open A
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
@@ -175,7 +175,7 @@ public sealed partial class ChatScreenTests
         var links = SavedLinks();
         links.Add("https://a.example/", "A", out _);
         links.Add("https://b.example/", "B", out _);
-        PushLine("/browser list");
+        PushLine("/browser links");
         _console.Input.PushKey(Keys.Enter);                                                           // open A
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(new ConsoleKeyInfo('\0', ConsoleKey.UpArrow, true, false, false));     // B to the top
@@ -226,7 +226,7 @@ public sealed partial class ChatScreenTests
         Assert.Equal(5, _browserWindow.LinksChangedCount);   // the move, the rename, the add, the address, the remove
     }
 
-    /// <summary><c>/browser list --clear</c>: a yes/no first; No keeps the list, Yes empties it, and an empty list asks nothing.</summary>
+    /// <summary><c>/browser links --clear</c>: a yes/no first; No keeps the list, Yes empties it, and an empty list asks nothing.</summary>
     [Fact]
     public async Task BrowserLinks_ListClear_AsksFirst_ThenEmptiesTheList()
     {
@@ -236,12 +236,12 @@ public sealed partial class ChatScreenTests
         var links = SavedLinks();
         links.Add("https://a.example/", "A", out _);
         links.Add("https://b.example/", "B", out _);
-        PushLine("/browser list --clear");
+        PushLine("/browser links --clear");
         _console.Input.PushKey(Keys.Enter);                // No
-        PushLine("/browser list --clear");
+        PushLine("/browser links --clear");
         _console.Input.PushKey(Keys.Down);                 // Yes
         _console.Input.PushKey(Keys.Enter);
-        PushLine("/browser list --clear");
+        PushLine("/browser links --clear");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -253,7 +253,7 @@ public sealed partial class ChatScreenTests
         Assert.Empty(SavedLinks().List());
     }
 
-    /// <summary>The toolbar's ⭐ (later on 2026-10-13, the user's ask): a double-click opens the saved links, as <c>/browser list</c>.</summary>
+    /// <summary>The toolbar's ⭐ (later on 2026-10-13, the user's ask): a double-click opens the saved links, as <c>/browser links</c>.</summary>
     [Fact]
     public async Task BrowserLinks_TheToolbarsItem_OpensTheSavedLinks()
     {
@@ -318,7 +318,7 @@ public sealed partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(BotCheckText.ClearedAll, output);
-        Assert.EndsWith("Your saved links stay.", BotCheckText.ClearedAll);
+        Assert.EndsWith("Your links stay.", BotCheckText.ClearedAll);
         Assert.Single(SavedLinks().List());
     }
 
@@ -333,7 +333,7 @@ public sealed partial class ChatScreenTests
         var links = SavedLinks();
         links.Add("https://a.example/", "A", out _);
         links.Add("https://b.example/", "B", out _);
-        PushLine("/browser list");
+        PushLine("/browser links");
         _console.Input.PushKey(new ConsoleKeyInfo('B', ConsoleKey.B, true, false, false));   // the filter: B alone
         _console.Input.PushKey(Keys.Delete);                                                  // asked
         _console.Input.PushKey(Keys.Down);                                                    // Yes

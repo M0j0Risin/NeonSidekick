@@ -801,7 +801,7 @@ public sealed class AppSettingsData
     /// before): 0 is <c>auto</c> — no cap while <see cref="LlmAutoCompactPercent"/> can act (above 0, a known
     /// window), else <see cref="Llm.ConversationHistory.DefaultMaxTurns"/> — and 1 to
     /// <see cref="App.SettingsMenu.LlmMaxTurnsLimit"/> a fixed cap. Resolved before every message
-    /// (<see cref="App.ChatScreen.TurnCapFor"/>); the Common tab, under <see cref="LlmAutoCompactPercent"/>. No variable.
+    /// (<see cref="App.ChatScreen.TurnCapFor"/>); the LLM tab, under <see cref="LlmAutoCompactPercent"/>. No variable.
     /// </summary>
     public int LlmMaxTurns { get; set; }
 
@@ -812,14 +812,14 @@ public sealed class AppSettingsData
     /// The most pictures a request carries (2026-10-03, the user's report of a ComfyUI session whose ~50 pictures made a
     /// ~120 MB request the embedded llama-server dropped): over it, the oldest come out of the conversation until half
     /// are left, each a line naming its file (<see cref="Llm.PictureBudget"/>); the newest message's never. 0 = no cap.
-    /// <see cref="MinLlmPictureKeep"/> to <see cref="MaxLlmPictureKeep"/>. The Common tab, after the compact rows; read at each request. No variable.
+    /// <see cref="MinLlmPictureKeep"/> to <see cref="MaxLlmPictureKeep"/>. The LLM tab, after the compact rows; read at each request. No variable.
     /// </summary>
     public int LlmPictureKeep { get; set; } = Llm.PictureBudget.DefaultPictures;
 
     /// <summary>
     /// The most megabytes of pictures (as sent, base64) a request carries (2026-10-03, with <see cref="LlmPictureKeep"/>): over
     /// it, the oldest come out until half the figure is left. 0 = no cap. <see cref="MinLlmPictureMegabytes"/> to
-    /// <see cref="MaxLlmPictureMegabytes"/>. The Common tab, under <c>LLM picture keep</c>. No variable.
+    /// <see cref="MaxLlmPictureMegabytes"/>. The LLM tab, under <c>LLM picture keep</c>. No variable.
     /// </summary>
     public int LlmPictureMegabytes { get; set; } = Llm.PictureBudget.DefaultMegabytes;
 
@@ -835,7 +835,7 @@ public sealed class AppSettingsData
     /// After a compact the transcript shows what it did (2026-09-21, the user's call): in summary mode
     /// the summary's lines dim under the compact notice, in prune mode one line per pruned result
     /// (the tool's name and the size), and last (later that day) how many messages were protected at
-    /// the start (the opening call pairs) and at the end (the recent turns kept). Off = the one notice line, as before. The Common tab's row right
+    /// the start (the opening call pairs) and at the end (the recent turns kept). Off = the one notice line, as before. The LLM tab's row right
     /// under <c>LLM compact keep recent</c>; read at each compact, no reconnect. No variable.
     /// </summary>
     public bool LlmCompactShowSummary { get; set; }
@@ -860,7 +860,7 @@ public sealed class AppSettingsData
     /// the spinner): one of <see cref="App.MidTurnUsageMode.Names"/> — <c>estimate</c> (the context and tok/s
     /// tick with the stream, marked <c>~</c>, the streamed chunks counted as tokens until the server's report lands; the default again
     /// since 2026-11-30, the user's call) or <c>last-known</c> (the default from later on 2026-09-25 until then: the server's figures as
-    /// of the last completed request). Read on every draw. The Common tab of
+    /// of the last completed request). Read on every draw. The LLM tab of
     /// <c>/settings</c>, under <see cref="LlmContextLength"/>. No variable.
     /// </summary>
     public string LlmMidTurnUsage { get; set; } = App.MidTurnUsageMode.Default;
@@ -1468,6 +1468,21 @@ public sealed class AppSettingsData
     public const int MaxBotChatNonTtsDelaySeconds = 30;
 
     public const int DefaultBotChatNonTtsDelaySeconds = 5;
+
+    /// <summary>
+    /// The bot replies a <c>/botchat</c> ends after when no <c>--turns</c> is given (2026-12-05, feature idea #38's limits, the user's pick: 0, no
+    /// limit, by default, so a chat runs as it always did). Counted from each run, so a resumed chat goes on for as many again; a speaking bot
+    /// finishes first. <see cref="MinBotChatMaxTurns"/> (0, none) to <see cref="MaxBotChatMaxTurns"/>; a hand-edited value outside is clamped at
+    /// use. Read at the chat's start (a change mid-chat applies to the next). The Botchat tab of <c>/settings</c>. No variable.
+    /// </summary>
+    public int BotChatMaxTurns { get; set; } = DefaultBotChatMaxTurns;
+
+    /// <summary>The accepted <see cref="BotChatMaxTurns"/> range; 0 is no limit.</summary>
+    public const int MinBotChatMaxTurns = 0;
+
+    public const int MaxBotChatMaxTurns = 1000;   // BotChat.MaxTurns, --turns' own most
+
+    public const int DefaultBotChatMaxTurns = 0;
 
     /// <summary>
     /// The tools the <c>/botchat</c> bots get (2026-10-04, the user's ask): tool names, each offered only while the main chat
@@ -3737,7 +3752,7 @@ public sealed class AppSettingsData
     /// The minutes the embedded model may sit idle before it is unloaded (2026-11-16, plan lucid-roaming-lantern #44, the user's ask):
     /// no request in flight, no load, reflection, title, turn, botchat, Ralph loop, code audit or gap review running. The next message or
     /// command loads it again under 🦙 (Esc cancels). A model parked behind another server (<c>LLM one local model</c> off) is stopped by the
-    /// same rule; a botchat's or an advisor's extra servers stay. 0, the default, is off. <see cref="MinEmbeddedIdleUnloadMinutes"/> to
+    /// same rule; a botchat's or an advisor's extra servers too, each on its own clock (2026-12-05; they stayed until then). 0, the default, is off. <see cref="MinEmbeddedIdleUnloadMinutes"/> to
     /// <see cref="MaxEmbeddedIdleUnloadMinutes"/>; a value outside is warned and read as off (<see cref="EmbeddedLlm.EmbeddedIdleUnload.Resolve"/>).
     /// Not read by headless runs. No variable.
     /// </summary>

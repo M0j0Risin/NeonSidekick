@@ -92,10 +92,10 @@ public partial class ChatScreenTests
     public async Task Process_ListsAStartedOne_OpensItsWindow_AndItsStopIsTheChatsLine()
     {
         ProcessSession? shown = null;
-        _openProcessWindow = (session, stop) =>
+        _openProcessWindow = (session, acts) =>
         {
             shown = session;
-            stop(session);   // Ctrl+K twice in the window, at once
+            acts.Stop(session);   // Ctrl+K twice in the window, at once
         };
         ProcessFixture(step => step switch
         {
@@ -125,10 +125,10 @@ public partial class ChatScreenTests
     public async Task Process_ListsAStartedOne_OpensItsWindow_AndItsStopIsTheChatsLine_Unix()
     {
         ProcessSession? shown = null;
-        _openProcessWindow = (session, stop) =>
+        _openProcessWindow = (session, acts) =>
         {
             shown = session;
-            stop(session);   // Ctrl+K twice in the window, at once
+            acts.Stop(session);   // Ctrl+K twice in the window, at once
         };
         ProcessFixtureUnix(step => step switch
         {

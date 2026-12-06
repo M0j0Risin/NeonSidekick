@@ -117,6 +117,17 @@ public static class EmbeddedLlmText
                 : $"🦙 Unloaded {model.Display} after {minutes}";
     }
 
+    /// <summary>
+    /// An extra server's idle unload (2026-12-05, feature idea #27): <c>🦙 Unloaded Qwen3 8B, an extra server, after 20 min idle; the next call
+    /// that needs it loads it again</c>, a bot's or an advisor's. <paramref name="display"/> is the catalog's name, else the id. Pinned.
+    /// </summary>
+    public static string IdleUnloadedExtraNotice(string display, TimeSpan idle) =>
+        string.Create(CultureInfo.InvariantCulture, $"🦙 Unloaded {display}, an extra server, after {idle.TotalMinutes:0} min idle; the next call that needs it loads it again");
+
+    /// <summary>An extra server's idle unload in the log (2026-12-05). Pinned.</summary>
+    public static string IdleUnloadedExtraLogLine(string modelId, TimeSpan idle) =>
+        string.Create(CultureInfo.InvariantCulture, $"Unloaded the extra {modelId} after {idle.TotalMinutes:0} min idle.");
+
     /// <summary>The idle unload's log line for the main model (2026-11-16, review #16: formatted invariant).</summary>
     public static string IdleUnloadedLogLine(string modelId, TimeSpan idle) =>
         string.Create(CultureInfo.InvariantCulture, $"Unloaded {modelId} after {idle.TotalMinutes:0} min idle.");

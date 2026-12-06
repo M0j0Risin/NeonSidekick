@@ -230,6 +230,14 @@ public static partial class ShellText
     public static string PollHint(string id, bool notify) =>
         $"poll it with process(action: \"poll\", session_id: \"{id}\")" + (notify ? "; you will be told when it exits." : ".");
 
+    /// <summary>
+    /// A foreground <c>run_command</c> the user moved to the background (2026-12-05, the user's ask: <c>/process</c>'s <c>b</c>, the window's B twice):
+    /// the model's result, returned at once with the output so far, the alert and its poll to come. Pinned.
+    /// </summary>
+    public static string MovedToBackground(string id, string kind, TimeSpan elapsed, int pid, string label) =>
+        $"moved to the background by the user after {Elapsed(elapsed)} as {id} ({kind}, pid {N(pid)}): {label}\n"
+        + $"It keeps running; you will be told when it ends. Use process (poll, log or kill) with session_id \"{id}\".";
+
     /// <summary><c>2 processes (1 running)</c>, <c>0 processes</c>. Pinned.</summary>
     public static string ListHeader(int count, int running) =>
         count == 0 ? "0 processes" : $"{N(count)} {(count == 1 ? "process" : "processes")} ({N(running)} running)";
@@ -263,11 +271,15 @@ public static partial class ShellText
     /// (2026-10-05, the code review: two copies of it had drifted): the id, <paramref name="state"/> padded to
     /// <paramref name="stateCells"/>, the elapsed, the kind and <paramref name="label"/>.
     /// </summary>
-    public static string SessionRow(ProcessSession session, string state, int stateCells, string label)
+    /// <remarks>
+    /// <paramref name="elapsed"/> (2026-12-05): the time as given, <c>/process</c>'s whole seconds (<see cref="ElapsedWhole"/>); null is
+    /// <see cref="Elapsed"/>'s, as the model's list reads. <paramref name="idCells"/> pads the id to the widest on the page (0: unpadded).
+    /// </remarks>
+    public static string SessionRow(ProcessSession session, string state, int stateCells, string label, string? elapsed = null, int idCells = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(state);
-        return $"{session.Id}  {state.PadRight(stateCells)} {Elapsed(session.Elapsed),-9} {session.Kind,-10} {label}";
+        return $"{session.Id.PadRight(idCells)}  {state.PadRight(stateCells)} {elapsed ?? Elapsed(session.Elapsed),-9} {session.Kind,-10} {label}";
     }
 
     /// <summary>
@@ -1152,6 +1164,20 @@ public static partial class ShellText
         }
 
         return $"{N((int)value.TotalHours)} h {N(value.Minutes)} m";
+    }
+
+    /// <summary>
+    /// <see cref="Elapsed"/> in whole seconds (2026-12-05, the user's ask: <c>/process</c>'s times run live and tick evenly): <c>12 s</c> under a minute,
+    /// truncated as a clock counts (59.9 s is <c>59 s</c>, never a <c>60 s</c> ahead of the <c>1 m 0 s</c> after it), else <see cref="Elapsed"/>'s own. Pinned.
+    /// </summary>
+    public static string ElapsedWhole(TimeSpan value)
+    {
+        if (value < TimeSpan.Zero)
+        {
+            value = TimeSpan.Zero;
+        }
+
+        return value.TotalMinutes < 1 ? N((int)value.TotalSeconds) + " s" : Elapsed(value);
     }
 
     /// <summary>A count with thousands separators: <c>412,345</c>. Invariant.</summary>

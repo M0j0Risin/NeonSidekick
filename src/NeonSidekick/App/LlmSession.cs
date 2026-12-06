@@ -425,7 +425,7 @@ internal sealed partial class LlmSession : IDisposable
         freed |= StopEmbeddedUnlessKept(effective);
         if (!effective.EmbeddedLlmServer)
         {
-            _embedded?.StopExtras();   // the switch off (later on 2026-09-29): a multi-server botchat's extras go too, and an advisor's
+            ForgetExtras(_embedded?.StopExtras() ?? []);   // the switch off (later on 2026-09-29): a multi-server botchat's extras go too, and an advisor's
         }
 
         if (docker)
@@ -1008,7 +1008,12 @@ internal sealed partial class LlmSession : IDisposable
     /// embedded model here, or another server in use with none left loaded), and the screen then does nothing. With
     /// <c>LLM one local model</c> off (2026-11-10) the main model left loaded behind another server is among them.
     /// </summary>
-    public IReadOnlyList<string> KillEmbedded() => _embedded?.Kill() ?? [];
+    public IReadOnlyList<string> KillEmbedded()
+    {
+        var ids = _embedded?.Kill() ?? [];
+        ForgetAllExtras();   // Kill names the starts, not the extras it stopped: every extra's clock goes (2026-12-05)
+        return ids;
+    }
 
     /// <summary>
     /// After <see cref="KillEmbedded"/>, on the screen's task: with the endpoint the embedded model's, the session lets it go
@@ -1473,9 +1478,16 @@ internal sealed partial class LlmSession : IDisposable
             // A link to the main host's own server (running, parked, or started by this link; never an extra, which has its own port) counts
             // its requests on the connection's one count, so the idle unload waits for them (2026-11-16, #44).
             var client = _factory(endpoint, timeouts, new ChatClientFor(borrowed ? null : profile, Linked: true));
-            if (EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && endpoint.LiveUrl is { } live && _embedded?.Running is { } main && main.BaseUrl == live)
+            if (EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && endpoint.LiveUrl is { } live)
             {
-                client = new UseTracker(client, _use);
+                if (_embedded?.Running is { } main && main.BaseUrl == live)
+                {
+                    client = new UseTracker(client, _use);
+                }
+                else if (_embedded?.Extras.FirstOrDefault(e => e.BaseUrl == live) is { } extra)
+                {
+                    client = new UseTracker(client, TrackExtra(extra));   // an extra's own count and clock (2026-12-05, feature idea #27)
+                }
             }
 
             return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId)) { SharedEmbedded = shared }, null);
@@ -1915,6 +1927,8 @@ internal sealed partial class LlmSession : IDisposable
         {
             embedded.MainExited -= OnMainExited;
         }
+
+        ForgetAllExtras();   // the extras' timers (2026-12-05); the exit stops the servers themselves
 
         // An idle unload's stop behind the line (2026-12-02) finishes before the exit goes on; the kill-on-close job would end the server anyway.
         try

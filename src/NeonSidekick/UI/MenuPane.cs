@@ -694,6 +694,13 @@ public sealed class MenuPane : INoticeSink
     private readonly Func<string?>? _clipboard;
     private readonly DoubleClick _clicks;
     private readonly List<(NoticeKind Kind, string Text)> _status = new();
+
+    /// <summary>
+    /// The page the last pick returned a <see cref="MenuPick.Refresh"/> for (2026-12-05, <c>/process</c>'s live list): its title, tab and sub-tab.
+    /// The next pick of the same page is a re-show, not an open: it keeps the double-click under way (a rebuild each second would often land
+    /// between a double-click's two clicks), and neither raises <see cref="Opening"/> nor re-sends the mouse mode.
+    /// </summary>
+    private (string Title, int Tab, int Sub)? _refreshed;
     private MenuPage? _page;
     private int _cursor;
     private int _first;
@@ -1066,15 +1073,26 @@ public sealed class MenuPane : INoticeSink
             _stash = null;
         }
 
+        // The same page again after a refresh (2026-12-05): no open announced, the double-click kept.
+        bool again = _open && _refreshed is { } last && string.Equals(last.Title, page.Title, StringComparison.Ordinal) && last.Tab == page.Tab && last.Sub == page.Sub;
+        _refreshed = null;
         _page = page;
         _open = true;
-        Opening?.Invoke(page.Title);
+        if (!again)
+        {
+            Opening?.Invoke(page.Title);
+        }
+
         int count = page.Rows.Count;
         // On a heading or a gap (2026-10-03): the next stop down, else up.
         _cursor = count == 0 ? 0 : page.StopFrom(cursor, +1);
         _inputRows = 0;
-        _clicks.Reset();
-        _mouse?.Invoke(true);
+        if (!again)
+        {
+            _clicks.Reset();
+            _mouse?.Invoke(true);
+        }
+
         Show();
         using var live = stale.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stale) : null;
         try
@@ -1088,6 +1106,7 @@ public sealed class MenuPane : INoticeSink
                 if (input is null && stale.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
                 {
                     // The page went stale (2026-10-12): the host shows it again, built afresh, where it stood.
+                    _refreshed = (page.Title, page.Tab, page.Sub);
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Refresh: true);
                 }
 
@@ -1097,6 +1116,7 @@ public sealed class MenuPane : INoticeSink
                     {
                         // A nudging page's rows are sized to the list (2026-11-17, the admin-themes-render review's #114: the picker's bars):
                         // the host builds them again at the new width.
+                        _refreshed = (page.Title, page.Tab, page.Sub);
                         return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Refresh: true);
                     }
 
@@ -1776,6 +1796,7 @@ public sealed class MenuPane : INoticeSink
 
         _open = false;
         _page = null;
+        _refreshed = null;
         _stash = null;
         _status.Clear();
         _first = 0;

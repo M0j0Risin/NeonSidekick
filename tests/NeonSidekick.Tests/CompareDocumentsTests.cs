@@ -1,0 +1,197 @@
+using System.Text;
+using Microsoft.Extensions.AI;
+using NeonSidekick.App;
+using NeonSidekick.Audits;
+using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
+using NeonSidekick.Office;
+using NeonSidekick.Pdf;
+using NeonSidekick.Plans;
+using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// <c>compare_documents</c> (2026-12-05, Item #21): PDF, Word and text sides through the readers' own refusals, a PDF's pages from the fake
+/// browser as <c>PdfFixesTests</c> gives them, the changes paged with <c>from_char</c>, and a downloaded side fenced.
+/// </summary>
+public sealed class CompareDocumentsTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", "compare-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root;
+    private readonly WorkingDirectory _files;
+    private readonly AppSettingsData _settings = new();
+    private readonly FakeHeadlessBrowser _browser = new();
+    private readonly CompareDocumentsTool _tool;
+
+    private static readonly byte[] PdfHead = Encoding.ASCII.GetBytes("%PDF-1.7\n% made for a test\n%%EOF\n");
+
+    public CompareDocumentsTests()
+    {
+        _root = Path.Combine(_dir, "files");
+        Directory.CreateDirectory(_root);
+        _files = new WorkingDirectory(() => _root, new ManualTimeProvider());
+        _tool = new CompareDocumentsTool(_files, new PdfReading(_browser, () => _browser.Executable), () => _settings);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { /* best effort */ }
+    }
+
+    private void Write(string name, string text) => File.WriteAllText(Path.Combine(_root, name), text);
+
+    private void Pdf(string name, params string[] pages)
+    {
+        File.WriteAllBytes(Path.Combine(_root, name), PdfHead);
+        _browser.PdfReadPages.Clear();
+        for (int i = 0; i < pages.Length; i++)
+        {
+            _browser.PdfReadPages.Add(new PdfPageRead(i + 1, pages[i], null, 0, 0));
+        }
+    }
+
+    private async Task<string> Compare(string old, string @new, int? fromChar = null, CompareDocumentsTool? tool = null)
+    {
+        var arguments = new AIFunctionArguments { [CompareDocumentsTool.OldArgument] = old, [CompareDocumentsTool.NewArgument] = @new };
+        if (fromChar is { } from)
+        {
+            arguments[CompareDocumentsTool.FromCharArgument] = from;
+        }
+
+        return (string)(await (tool ?? _tool).InvokeAsync(arguments))!;
+    }
+
+    [Fact]
+    public async Task APdf_AgainstAWordFile_ListsTheChangedSentence_WithItsPageAndHeading()
+    {
+        Pdf("v1.pdf", "Payment terms\nThe buyer pays on receipt of the invoice. Payment is due within 30 days.", "Disputes go to the courts of Ohio.");
+        File.WriteAllBytes(Path.Combine(_root, "v2.docx"), TestOffice.Docx(
+            TestOffice.P("Payment terms", "Heading1") + TestOffice.P("The buyer pays on receipt of the invoice. Payment is due within 45 days.") +
+            TestOffice.P("Disputes go to the courts of Ohio.") + "<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>Hidden words.</w:t></w:r></w:p>"));
+
+        string answer = await Compare("v1.pdf", "v2.docx");
+
+        Assert.StartsWith("v1.pdf (2 pages) → v2.docx (", answer);
+        Assert.Contains("): 1 change (1 sentence removed, 1 added)", answer);
+        Assert.Contains("\n## 1 · p. 1 → \"Payment terms\"\n", answer);
+        Assert.Contains("- Payment is due within 30 days.\n+ Payment is due within 45 days.", answer);
+        Assert.DoesNotContain("Hidden", answer);   // hidden text isn't in a PDF made of the file either
+    }
+
+    [Fact]
+    public async Task TheSameWords_AreSame_AndTextFilesCompare()
+    {
+        Write("a.txt", "One line here.\nAnother line.\n");
+        Write("b.txt", "One line\nhere. Another line.\n");
+        Assert.Equal(CompareText.Same("a.txt", "b.txt"), await Compare("a.txt", "b.txt"));
+
+        Write("c.txt", "One line there.\n\nAnother line.\n");
+        string answer = await Compare("a.txt", "c.txt");
+        Assert.Contains("## 1 · line 1", answer);
+    }
+
+    [Fact]
+    public async Task TheRefusals_AreTheReadersOwn()
+    {
+        Write("a.txt", "x");
+        File.WriteAllBytes(Path.Combine(_root, "book.xlsx"), TestOffice.Xlsx([new TestOffice.SheetSpec("S", "")]));
+
+        Assert.Equal(CompareText.NotComparable("book.xlsx"), await Compare("book.xlsx", "a.txt"));
+        Assert.Equal(OfficeText.Legacy("old.doc"), await Compare("old.doc", "a.txt"));
+        Assert.Equal(OfficeText.OpenDocument("a.odt"), await Compare("a.txt", "a.odt"));
+        Assert.Equal(OfficeReader.RefuseByName("~$report.docx"), await Compare("~$report.docx", "a.txt"));
+        Assert.Equal(FileText.Error(FileOutcome.Missing, "gone.txt", "read"), await Compare("gone.txt", "a.txt"));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(CompareText.OnShare(@"\\server\share\x.pdf", offered: false), await Compare(@"\\server\share\x.pdf", "a.txt"));
+        }
+
+
+        File.WriteAllBytes(Path.Combine(_root, "sheet.docx"), TestOffice.Xlsx([new TestOffice.SheetSpec("S", "")]));
+        Assert.Equal(OfficeText.OtherKind("sheet.docx", OfficeKind.Excel), await Compare("sheet.docx", "a.txt"));
+
+        var noBrowser = new CompareDocumentsTool(_files, null, () => _settings);
+        Pdf("v1.pdf", "x");
+        Assert.Equal(PdfText.NoBrowserToRead, await Compare("v1.pdf", "a.txt", tool: noBrowser));
+    }
+
+    [Fact]
+    public async Task APdfReadShort_ComparesItsPagesFromOne_AndSaysSo()
+    {
+        string[] pages = [.. Enumerable.Range(1, 10).Select(i => "Sentence number " + i + " stands here.")];
+        Pdf("v1.pdf", pages);
+        _browser.PdfStopAfter = 6;
+        Write("v2.txt", string.Join(" ", pages));
+
+        string answer = await Compare("v1.pdf", "v2.txt");
+
+        Assert.Contains(CompareText.ComparedPages(6, 10, "v1.pdf", "v2.txt"), answer);
+        Assert.Contains("+ Sentence number 7 stands here.", answer);
+        Assert.DoesNotContain("- Sentence", answer);
+    }
+
+    [Fact]
+    public async Task ALongComparison_PagesAtAChangesStart_AndPastTheEndIsSaid()
+    {
+        var a = new StringBuilder();
+        var b = new StringBuilder();
+        for (int i = 0; i < 800; i++)
+        {
+            // A change every fourth paragraph: far enough apart to be hunks of their own.
+            a.Append("Paragraph ").Append(i).Append(" says the old thing at some length to fill the page.\n\nKeep ").Append(i).Append(" as it is.\n\n");
+            b.Append("Paragraph ").Append(i).Append(i % 4 == 0 ? " says the new thing" : " says the old thing").Append(" at some length to fill the page.\n\nKeep ").Append(i).Append(" as it is.\n\n");
+        }
+
+        Write("a.txt", a.ToString());
+        Write("b.txt", b.ToString());
+
+        string first = await Compare("a.txt", "b.txt");
+        Assert.True(first.Length <= WorkingDirectory.MaxReadChars, first.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var part = System.Text.RegularExpressions.Regex.Match(first, @"from_char (\d+) reads on");
+        Assert.True(part.Success);
+        int next = int.Parse(part.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+        string second = await Compare("a.txt", "b.txt", next);
+        Assert.Contains("\n## ", second);
+        Assert.DoesNotContain(first.Split('\n').Last(l => l.StartsWith("## ", StringComparison.Ordinal)), second);
+
+        Assert.StartsWith("Error: the comparison has ", await Compare("a.txt", "b.txt", 10_000_000));
+    }
+
+    [WindowsFact]
+    public async Task ADownloadedSide_HasItsChangesFenced()
+    {
+        Write("a.txt", "One. Two.");
+        Write("b.txt", "One. Three.");
+        File.WriteAllText(Path.Combine(_root, "b.txt") + MarkOfTheWeb.ZoneStream, "[ZoneTransfer]\r\nZoneId=3\r\n");
+
+        string answer = await Compare("a.txt", "b.txt");
+
+        Assert.Contains(UntrustedText.QuoteOpen, answer);
+        Assert.EndsWith(UntrustedText.QuoteNote, answer);
+        Assert.DoesNotContain(UntrustedText.QuoteOpen, answer.Split('\n')[0]);
+    }
+
+    [Fact]
+    public void TheTool_IsAQuietPlanModeRead_InTheAudits_AndItsWordsArePinned()
+    {
+        Assert.Contains(CompareDocumentsTool.ToolName, PlanTools.ReadOnly);
+        Assert.Contains(CompareDocumentsTool.ToolName, ChatScreen.QuietTools);
+        Assert.Contains(CompareDocumentsTool.ToolName, AuditTools.Always);
+        Assert.Equal("compare_documents", CompareDocumentsTool.ToolName);
+        Assert.Equal(
+            "Compares two versions of a document under the working directory (PDF, Word or text, either kind against either) sentence by sentence and lists what was removed, added " +
+            "or changed, with each change's page or heading. Formatting isn't compared. A long answer comes back in part, its header naming the from_char to ask for next.",
+            _tool.Description);
+        Assert.Equal(["old", "new", "from_char"], _tool.JsonSchema.GetProperty("properties").EnumerateObject().Select(p => p.Name));
+        Assert.Equal("integer", _tool.JsonSchema.GetProperty("properties").GetProperty("from_char").GetProperty("type").GetString());
+        Assert.Equal("Error: compare_documents reads files in the working directory; copy 'x' here with unc_fetch first", CompareText.OnShare("x", offered: true));
+        Assert.Equal("Error: the comparison has 12,345 characters; from_char 20000 is past its end", CompareText.PastTheEnd(12_345, 20_000));
+        Assert.Equal("(compared 6 of 10 pages of v1.pdf; what follows in v2.docx may be on its unread pages)", CompareText.ComparedPages(6, 10, "v1.pdf", "v2.docx"));
+        Assert.Equal("v1.pdf and v2.docx: no differences in their text (formatting isn't compared)", CompareText.Same("v1.pdf", "v2.docx"));
+        Assert.Equal("## 2 · p. 7", CompareText.HunkHeading(2, "p. 7", "p. 7"));
+    }
+}
