@@ -34,7 +34,7 @@ public static class HelpCommands
 
     /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string SkillsForm(bool mac) =>
-        "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. **+ New skill…** makes one. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (profile or global while *Global commands* is on; " + ConvertDeletes("the skill", mac) + "; one installed with `/skills add` is only cloned), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model, a reflection or an update until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes.";
+        "Open the Skills pane: the skills on Offered, then the Reflection and Options settings. **+ New skill…** makes one. Enter on a skill opens its page: move it (between the profile and global skills while *Global skills* is on, or to another profile), copy it to another profile, convert or clone it as a `/command` (profile or global while *Global commands* is on; " + ConvertDeletes("the skill", mac) + "), rename, edit, revert to a kept version, lock, disable or delete it, each change after a yes. A locked skill cannot be changed by the model or a reflection until it is unlocked; a disabled one (⛔, its row dim) stays in its folder but is never offered to the model. The project tab lists a repo's own skills: Enter on a folder's trust row reviews and trusts them, and a trusted one can be edited, copied to your skills, cloned as a command or disabled. On Offered, typing narrows the list; Backspace erases, Esc clears it, a second Esc closes.";
 
     /// <summary>The forms as written here, every system's but where <see cref="HelpMac.Forms"/> has a Mac text.</summary>
     internal static readonly IReadOnlyList<CommandHelp> AsWritten =
@@ -113,7 +113,7 @@ public static class HelpCommands
         ]),
         new("/claude",
         [
-            new("/claude <message>", "Send the message to Claude Code (the `claude` CLI) and stream its reply into the transcript. Its settings are on `/settings` › Servers › Anthropic."),
+            new("/claude <message>", "Send the message to Claude Code (the `claude` CLI) and stream its reply into the transcript. Its settings are on `/settings` › Frontier › Anthropic."),
             new("/claude new", "Start a new Claude Code conversation; the next `/claude` begins it. `/clear`, `/new` and a profile switch start one too."),
         ]),
         new("/clear",
@@ -520,8 +520,8 @@ public static class HelpCommands
         ]),
         new("/server",
         [
-            new("/server [<url>|embedded|claude-code|docker|docker:<container>]", "Pick an LLM server found on the usual ports, or set one by URL (with its `http://` or `https://`). The server in use is in the accent color. The list also offers the Anthropic and OpenAI APIs (each when enabled with a key), Claude Code (under *Claude Code server enabled*, when it is found), the installed embedded models (under *Embedded servers enabled*) and the chosen Docker containers (under *Docker servers enabled*). The model and reasoning pickers follow, and one reconnect applies all three. With nothing to list and nothing connected, the Connect a model page opens. `embedded` lists only the installed embedded models (install one on `/settings` › Servers › Embedded); `claude-code` picks Claude Code; `docker` lists only the chosen containers, and `docker:<container>` switches to one, whose model is the one it serves, so no model picker follows. Ctrl+S runs it too."),
-            new("/server kv", "Open `/settings` › Servers › Embedded on the *Embedded KV cache* row. A double-click on the KV cache item on either bar runs it."),
+            new("/server [<url>|embedded|claude-code|docker|docker:<container>]", "Pick an LLM server found on the usual ports, or set one by URL (with its `http://` or `https://`). The server in use is in the accent color. The list also offers the Anthropic and OpenAI APIs (each when enabled with a key), Claude Code (under *Claude Code server enabled*, when it is found), the installed embedded models (under *Embedded servers enabled*) and the chosen Docker containers (under *Docker servers enabled*), listed under Embedded, Self-hosted, Docker and Frontier. The model and reasoning pickers follow, and one reconnect applies all three. With nothing to list and nothing connected, the Connect a model page opens. `embedded` lists only the installed embedded models (install one on `/settings` › Local › Embedded); `claude-code` picks Claude Code; `docker` lists only the chosen containers, and `docker:<container>` switches to one, whose model is the one it serves, so no model picker follows. Ctrl+S runs it too."),
+            new("/server kv", "Open `/settings` › Local › Embedded on the *Embedded KV cache* row. A double-click on the KV cache item on either bar runs it."),
         ]),
         new("/services",
         [
@@ -581,7 +581,6 @@ public static class HelpCommands
         [
             new("/skills", SkillsForm(mac: false)),
             new("/skills new <name> [--global]", "Make a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. The profile's skills unless `--global` (only while *Global skills* is on). Esc at the description writes nothing. Refused while *Agent skills* is off."),
-            new("/skills add <source> [--global|--profile]", "Install an Agent Skill from the web after a preview: search words, `owner/repo[/skill]`, a GitHub URL (the repository, a `/tree/…` folder or a `SKILL.md`) or a `.zip` URL. A pane asks where it goes (the cursor on Cancel); `--global` and the global choice only while *Global skills* is on. Refused while a reply runs."),
             new("/skills purge list|commit <age>", "List the skills unused for that long (`list`; `30` days, `12h`, `90m`), deleting nothing, or delete them, folder and record, after a yes that lists them (`commit`)."),
         ]),
         new("/splash",

@@ -107,13 +107,16 @@ public static class ClaudeCliText
     public const string NoOwnExecutable = "the app's own executable path is unknown, so the Claude Code server has no way to reach its tools";
 
     /// <summary><c>/server claude-code</c> while the Claude Code server is off or the CLI is missing. Pinned.</summary>
-    public const string NotOfferedError = "The Claude Code server is not offered: turn on Claude Code server on /settings › Servers › Anthropic, and install Claude Code (or set Claude Code executable on the same tab).";
+    public const string NotOfferedError = "The Claude Code server is not offered: turn on Claude Code server on /settings › Frontier › Anthropic, and install Claude Code (or set Claude Code executable on the same tab).";
 
     /// <summary>A saved Claude CLI URL the switch or a missing CLI turns off: logged at connect, a blank URL's discovery follows. Pinned.</summary>
     public const string NotOfferedWarning = "The LLM URL names the Claude Code server, which is not offered (Claude Code server off, or Claude Code not found); looking for a server instead.";
 
-    /// <summary>The <c>/server</c> row's detail: the model words it takes. Pinned.</summary>
-    public const string RowDetail = "Claude Code, the app's tools over MCP";
+    /// <summary>
+    /// What the Claude Code server is, on the band under <c>/server</c>'s list (2026-12-06, the user's ask: the row itself counts its models as the
+    /// Anthropic and OpenAI rows do, <see cref="Llm.LlmEndpointProbe.ChatModels"/>; the row's detail until then). A typed filter reads it too. Pinned.
+    /// </summary>
+    public const string BandDetail = "Claude Code, the app's tools over MCP";
 
     // ── the relay's (stderr, which the CLI logs) ─────────────────────────────
 

@@ -691,7 +691,7 @@ public partial class ChatScreenTests
             input.PushClick(20, 103);
             input.OnWait = () =>
             {
-                opened = Output[mark..].Contains(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ", StringComparison.Ordinal);
+                opened = Output[mark..].Contains(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ", StringComparison.Ordinal);
                 input.OnWait = null;
                 input.Push(Keys.Escape);
                 PushLine(input, "/exit");

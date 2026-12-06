@@ -771,10 +771,10 @@ public sealed class SkillCatalog
 
     /// <summary>
     /// Whether a file right in a skill's folder is the app's, never the skill's own (shared since 2026-11-29): the SKILL.md, the sidecar
-    /// <c>/skills add</c> writes (2026-09-26), the lock (2026-10-07) and the disable (2026-10-09).
+    /// the retired <c>/skills add</c> wrote (2026-09-26 to 2026-12-06, <see cref="SkillMarker"/>), the lock (2026-10-07) and the disable (2026-10-09).
     /// </summary>
     public static bool IsAppFile(string fileName) =>
-        string.Equals(fileName, FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(fileName, SkillProvenance.FileName, StringComparison.OrdinalIgnoreCase)
+        string.Equals(fileName, FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(fileName, SkillMarker.FileName, StringComparison.OrdinalIgnoreCase)
         || string.Equals(fileName, SkillLock.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(fileName, SkillDisable.FileName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>

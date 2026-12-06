@@ -16,7 +16,7 @@ public sealed record SkillRoots(string Profile, string Global, string External, 
     /// <summary>
     /// The names the trusted project skills hold right now (2026-11-23, feature idea #16): set only for the model's and a reflection's
     /// <c>skill_editor</c>, so a create or a rename into one is refused (a copy would hide the repo's). The user's own acts (the pane's copy,
-    /// <c>/skills add</c>) leave it empty and may shadow on purpose.
+    /// <c>/skills new</c>) leave it empty and may shadow on purpose.
     /// </summary>
     public IReadOnlyCollection<string> ProjectNames { get; init; } = [];
 

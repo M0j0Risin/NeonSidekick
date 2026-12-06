@@ -287,7 +287,7 @@ public partial class SettingsMenuTests
         Push(Keys.Enter);                       // reasoning: low, as it was
         Push(Keys.Down, Keys.Enter);            // ux
         Down(SettingsMenu.ChangeAdvisorServerChoice);
-        Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Enter);   // the embedded row
+        Push(Keys.Enter, Keys.Up, Keys.Enter);  // the embedded row, under Embedded above box1 since 2026-12-06 (the sections)
         Push(Keys.Enter);                       // reasoning
         Push(Keys.Escape, Keys.Escape);
 

@@ -287,7 +287,7 @@ public enum SlashCommand
     /// <summary><c>/about</c>: the app's version, runtime, folders, servers, third-party components, the embedded models' Hugging Face repositories (the Models tab, 2026-10-09) and licence, in the info pane.</summary>
     About,
 
-    /// <summary><c>/skills</c>: the Skills pane listing the skills the model can load, the project notes file and the skill folders (<c>/skills</c> again since 2026-09-19, the plural beside <c>/tools</c>, the user's call — <c>/skill</c> is an unknown command now; a bare <c>/skill</c> from later on 2026-09-18, <c>/skill list</c> earlier that day, <c>/skills</c> from 2026-09-16 until then). No argument: <c>/skill &lt;name&gt; [message]</c> loaded a skill into the next reply from 2026-09-16 until later on 2026-09-18, when the <c>#</c>-mention made it redundant (the user's call); an argument was <see cref="Overloaded"/> until 2026-09-21, when <c>/skills edit &lt;name&gt;</c> came (the user's ask: the skill's <c>SKILL.md</c> in your editor). Since 2026-09-26 it takes <c>add &lt;source&gt;</c> (the user's ask: search skills.sh and install from GitHub, <see cref="Skills.SkillInstallFlow"/>); any other argument is its usage error. <c>////</c> was its alias for part of that day (gone later on 2026-09-21, the user's ask, with <c>///</c> for <c>/tools</c>).</summary>
+    /// <summary><c>/skills</c>: the Skills pane listing the skills the model can load, the project notes file and the skill folders (<c>/skills</c> again since 2026-09-19, the plural beside <c>/tools</c>, the user's call — <c>/skill</c> is an unknown command now; a bare <c>/skill</c> from later on 2026-09-18, <c>/skill list</c> earlier that day, <c>/skills</c> from 2026-09-16 until then). No argument: <c>/skill &lt;name&gt; [message]</c> loaded a skill into the next reply from 2026-09-16 until later on 2026-09-18, when the <c>#</c>-mention made it redundant (the user's call); an argument was <see cref="Overloaded"/> until 2026-09-21, when <c>/skills edit &lt;name&gt;</c> came (the user's ask: the skill's <c>SKILL.md</c> in your editor). From 2026-09-26 until 2026-12-06 (retired, the user's call) it took <c>add &lt;source&gt;</c> (search skills.sh and install from GitHub); any other argument is its usage error. <c>////</c> was its alias for part of that day (gone later on 2026-09-21, the user's ask, with <c>///</c> for <c>/tools</c>).</summary>
     Skills,
 
     /// <summary><c>/learn [note]</c>: a skill-learning reflection over the last turn whatever its shape, the note steering it (2026-09-17, the explicit signal of <c>Reflection auto-run</c>, <c>Skills auto learn</c> then); <c>/learn sessions [N | text]</c> a pass over the stored sessions (2026-09-19).</summary>
@@ -617,7 +617,7 @@ public static class SlashCommands
             new("/settings", "edit, search, export and import settings", "//"),
             new(Shell.ShellText.Word, Shell.ShellText.HelpSummary),
             new("/shortcut", "put a launch shortcut on the desktop"),
-            new("/skills", "manage and install skills"),
+            new("/skills", "manage skills"),   // "manage and install skills" until 2026-12-06 (/skills add retired)
             new("/read", "read text, PDF, Word or slides aloud"),
             new("/splash", "start over with the splash screen"),
             new("/stt", "toggle voice input and the wake word"),

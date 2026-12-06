@@ -232,13 +232,13 @@ public static class SettingsArchive
         JunkNames.Contains(name, StringComparer.OrdinalIgnoreCase) || HasExtension(name, ".tmp") || name.StartsWith("._", StringComparison.Ordinal);
 
     /// <summary>
-    /// A relative path that lands on either system: <see cref="SkillArchive.IsSafePath"/> (no <c>..</c>, root, drive or device name) plus the
+    /// A relative path that lands on either system: <see cref="ArchivePaths.IsSafePath"/> (no <c>..</c>, root, drive or device name) plus the
     /// characters Windows refuses, fixed, since on a Mac <c>Path.GetInvalidFileNameChars</c> is only <c>/</c> and NUL. Pure.
     /// </summary>
     public static bool IsPortablePath(string relative)
     {
         ArgumentNullException.ThrowIfNull(relative);
-        return SkillArchive.IsSafePath(relative)
+        return ArchivePaths.IsSafePath(relative)
             && relative.Split('/').All(segment => segment.IndexOfAny(WindowsInvalid) < 0 && !segment.Any(char.IsControl));
     }
 
@@ -967,7 +967,7 @@ public static class SettingsArchive
         using var buffer = new MemoryStream();
         using (var input = entry.Open())
         {
-            if (!SkillArchive.CopyCapped(input, buffer, MaxManifestBytes))
+            if (!ArchivePaths.CopyCapped(input, buffer, MaxManifestBytes))
             {
                 throw new InvalidDataException(SettingsTransferText.ManifestTooBig);   // damaged, not missing (the review's #68)
             }
@@ -1567,7 +1567,7 @@ public static class SettingsArchive
         using (var input = entry.Open())
         using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            ok = SkillArchive.CopyCapped(input, output, entry.Length);
+            ok = ArchivePaths.CopyCapped(input, output, entry.Length);
         }
 
         if (!ok)
@@ -1582,7 +1582,7 @@ public static class SettingsArchive
     {
         using var input = entry.Open();
         using var buffer = new MemoryStream();
-        return SkillArchive.CopyCapped(input, buffer, entry.Length) ? buffer.ToArray() : throw new InvalidDataException(SettingsTransferText.EntryTooLong);
+        return ArchivePaths.CopyCapped(input, buffer, entry.Length) ? buffer.ToArray() : throw new InvalidDataException(SettingsTransferText.EntryTooLong);
     }
 
     /// <summary>

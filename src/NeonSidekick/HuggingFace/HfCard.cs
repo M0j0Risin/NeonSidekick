@@ -43,8 +43,9 @@ public static partial class HfCard
     [GeneratedRegex(@"^\s*\[[^\]]*\]\([^)]*\)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex LinkOnly();
 
-    [GeneratedRegex(@"
-{3,}", RegexOptions.CultureInvariant)]
+    // "\n{3,}" escaped (2026-12-06): the verbatim string with a literal line break it was read "\r\n{3,}" in a CRLF
+    // checkout and never matched, so the blank runs stayed.
+    [GeneratedRegex("\n{3,}", RegexOptions.CultureInvariant)]
     private static partial Regex Blanks();
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline | RegexOptions.CultureInvariant)]

@@ -143,7 +143,7 @@ public sealed class ReflectionConfirmModeTests : IDisposable
         await Invoke(Tool(), ("action", "create"), ("name", "haiku"), ("description", "Writes haiku."), ("instructions", "Count syllables."));
         _asked.Clear();
         _answer = false;
-        var guarded = Tool(new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.AllowAndMark));
+        var guarded = Tool(new ReflectionWriteGuard(() => _roots, false));
 
         Assert.StartsWith("Error:", await Invoke(guarded, ("action", "write_file"), ("name", "haiku"), ("path", "notes.md"), ("content", "hi")));
         Assert.Empty(_asked);

@@ -153,7 +153,7 @@ public class SkillDisableTests : IDisposable
         Assert.Contains("<name>verse</name>", system);
         Assert.Equal("<disabled>the user turned this skill off: it is not offered and cannot be loaded or changed; do not create another skill that covers its topic</disabled>", SkillsPrompt.DisabledTag);
 
-        var guard = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.AllowAndMark);
+        var guard = new ReflectionWriteGuard(() => _roots, false);
         Assert.Equal(SkillText.Disabled("haiku"), guard.Refusal("haiku", rewrite: false));
         Assert.Null(guard.Refusal("verse", rewrite: false));
         Assert.Equal(SkillText.Disabled("haiku"), SkillText.Edited(new SkillEditResult(SkillEditOutcome.Disabled, "haiku", SkillScope.Profile)));

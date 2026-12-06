@@ -40,13 +40,13 @@ public static class ClaudeText
     public static string NotFound => OperatingSystem.IsMacOS() ? MacNotFound : WindowsNotFound;
 
     /// <summary><see cref="NotFound"/> on Windows (and off macOS). Pinned.</summary>
-    public const string WindowsNotFound = "Claude Code was not found on the PATH or in %USERPROFILE%\\.local\\bin. Install it, or set Claude Code executable on /settings › Servers › Anthropic.";
+    public const string WindowsNotFound = "Claude Code was not found on the PATH or in %USERPROFILE%\\.local\\bin. Install it, or set Claude Code executable on /settings › Frontier › Anthropic.";
 
     /// <summary><see cref="NotFound"/> on macOS (2026-10-06): <c>ClaudeProcess</c> looks in <c>~/.local/bin</c> there. Pinned.</summary>
-    public const string MacNotFound = "Claude Code was not found on the PATH or in ~/.local/bin. Install it, or set Claude Code executable on /settings › Servers › Anthropic.";
+    public const string MacNotFound = "Claude Code was not found on the PATH or in ~/.local/bin. Install it, or set Claude Code executable on /settings › Frontier › Anthropic.";
 
     /// <summary>The <c>Claude Code executable</c> setting names no file. Pinned.</summary>
-    public static string ConfiguredNotFound(string path) => $"Claude Code executable '{path}' does not exist. Fix it on /settings › Servers › Anthropic, or clear it to look on the PATH.";
+    public static string ConfiguredNotFound(string path) => $"Claude Code executable '{path}' does not exist. Fix it on /settings › Frontier › Anthropic, or clear it to look on the PATH.";
 
     /// <summary>The OS refused the start. Pinned.</summary>
     public static string CouldNotStart(string executable, string why) => $"Could not start Claude Code ({Path.GetFileName(executable)}): {why}";

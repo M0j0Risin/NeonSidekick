@@ -814,7 +814,7 @@ public static partial class SystemPromptSummary
     // ── The Skills tab ──────────────────────────────────────────────────────
 
     /// <summary>The Skills tab's body when the catalog is on and empty (2026-11-07). Pinned.</summary>
-    public const string NoSkillsLine = "No skill installed: /skills adds one.";
+    public const string NoSkillsLine = "No skill installed: /skills or /learn makes one.";   // "/skills adds one" until 2026-12-06 (/skills add retired)
 
     /// <summary>A locked skill's note on its rule (2026-11-07): the glyph of <c>/skills</c> and one word, never <see cref="SkillRecordText.LockedFooter"/>'s instructions. Pinned.</summary>
     public const string SkillLockedNote = SkillRecordText.LockGlyph + " locked";

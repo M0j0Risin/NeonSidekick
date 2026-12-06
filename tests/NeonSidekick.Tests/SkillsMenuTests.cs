@@ -241,7 +241,7 @@ public partial class SkillsMenuTests : IDisposable
     private static readonly string OptionsRows = Head("Sources") + "\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n  Project file                      on\n  \n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
 
     /// <summary>The Reflection tab's rows at their defaults (the confirm mode since 2026-10-12) (later on 2026-09-19), padded to its own column (33: the downloaded skills label since 2026-10-12). Pinned.</summary>
-    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection auto-run               on  after enough tool calls; asks first\n  Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n  \n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n  \n" + Head("Effort") + "\n  Reflection reasoning              profile\n  Reflection max requests           4 requests\n  \n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n  Reflection edit installed skills  allow-and-mark\n";   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
+    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Reflection auto-run               on  after enough tool calls; asks first\n  Reflection tool-call threshold    4 tool calls\n  Reflection cooldown (min)         5 minutes\n  Reflection cooldown mode          last-written-skill\n  Reflection yield to turns         on\n  \n" + Head("What it reads") + "\n  Reflection window                 3 turns\n  Reflection include sessions       on\n  \n" + Head("Effort") + "\n  Reflection reasoning              profile\n  Reflection max requests           4 requests\n  \n" + Head("What it may change") + "\n  Reflection writes                 create-update\n  Reflection confirm mode           all\n  Reflection edit supporting files  off\n";   // Reflection edit installed skills gone on 2026-12-06 with /skills add   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
 
     /// <summary>A row as the menu prints it at width 100: whole when it fits, else cut to 99 cells and an ellipsis (FittedMarkup; the temp roots are long).</summary>
     private static string Fitted(string row) => row.Length <= 100 ? row : row[..99] + "…";
@@ -694,7 +694,7 @@ public partial class SkillsMenuTests : IDisposable
     {
         string repo = UseRepo();
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
-        File.WriteAllText(Path.Combine(_roots.Profile, "haiku", SkillProvenance.FileName), "{}");
+        File.WriteAllText(Path.Combine(_roots.Profile, "haiku", SkillMarker.FileName), "{}");
         var (menu, _) = PaneMenu();
         Push(Keys.Enter);
         PushMoveToProject();
@@ -706,7 +706,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.Contains(MovedRow(repo), Output);
         Assert.Contains(SkillsText.MoveToProjectPrompt("haiku", SkillsText.ThisFolderLabel)[..60], Output);
         Assert.True(File.Exists(Path.Combine(moved, SkillCatalog.FileName)));
-        Assert.False(File.Exists(Path.Combine(moved, SkillProvenance.FileName)));
+        Assert.False(File.Exists(Path.Combine(moved, SkillMarker.FileName)));
         Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
         Assert.NotNull(_projectTrust!.Trusted(repo));
         Assert.Contains(SkillsText.MovedToProjectNotice("haiku", SkillsText.ThisFolderLabel, ProjectMoveState.Offered), Output);
@@ -1822,7 +1822,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // In the strip's order: Offered, Reflection, Options last (2026-09-22; Options second from 2026-09-19, Reflection later that day), every row as `label: value`; the Project file row among the Options since 2026-10-01 (a Project section of its own until then), no Roots section.
-        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection auto-run: on\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
+        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Reflection auto-run: on\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): 5 minutes\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: on\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: on\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: all\n  ·   Reflection edit supporting files: off\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
         Assert.DoesNotContain("Roots", Output);
     }
 
@@ -2532,14 +2532,16 @@ public partial class SkillsMenuTests : IDisposable
         pane.Dispose();
     }
 
-    /// <summary>An installed skill (its provenance marker) is clone-only: convert would cut it off from its source's updates.</summary>
+    /// <summary>
+    /// A skill the retired <c>/skills add</c> installed (its leftover marker) converts like any other since 2026-12-06 (the user's pick: an old
+    /// install is a plain skill); clone-only until then, when convert would have cut it off from its source's updates.
+    /// </summary>
     [Fact]
-    public async Task AnInstalledSkill_ShowsOnlyClone()
+    public async Task AnOldInstall_ConvertsLikeAnyOther()
     {
         UseCommands();
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
-        File.WriteAllText(Path.Combine(_roots.Profile, "haiku", SkillProvenance.FileName), "{}");
-        Assert.NotNull(SkillProvenance.Read(Path.Combine(_roots.Profile, "haiku")));
+        File.WriteAllText(Path.Combine(_roots.Profile, "haiku", SkillMarker.FileName), "{}");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Escape, Keys.Escape);
 
@@ -2547,7 +2549,7 @@ public partial class SkillsMenuTests : IDisposable
 
         string page = Output[Output.LastIndexOf(Titled(SkillsMenu.ScopeTitle("haiku")), StringComparison.Ordinal)..];
         Assert.Contains("\n  clone    ", page);
-        Assert.DoesNotContain("\n  convert  ", page);
+        Assert.Contains("\n  convert  ", page);
         pane.Dispose();
     }
 

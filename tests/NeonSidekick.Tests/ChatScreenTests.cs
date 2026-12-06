@@ -2071,7 +2071,7 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => { d.LlmUrl = "http://127.0.0.1:1234"; d.LlmModel = "llama"; d.LlmScanMode = "off"; });
         _geometry = new ScreenGeometry(() => null);  // the pane, so the list is tabbed
         PushLine("/settings");
-        _console.Input.PushKey(Keys.Tab);   // the LLM tab (Common 2026-10-10 to 2026-12-05), Servers' first, past the Client group (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then): LLM URL, its first row (under the scan mode until 2026-10-10)
+        _console.Input.PushKey(Keys.Right);   // the LLM tab, Client's second since 2026-12-06 (Tab until then: Servers' first, past the Client group); (Common 2026-10-10 to 2026-12-05) (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then): LLM URL, its first row (under the scan mode until 2026-10-10)
         _console.Input.PushKey(Keys.Enter);          // the slot, prefilled with the URL
         _console.Input.PushKey(Keys.Ctrl(ConsoleKey.A));
         _console.Input.PushKey(Keys.Backspace);      // emptied
@@ -5039,7 +5039,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", output);
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.ComfyTools) + " ", output);   // a menu on Media since 2026-10-09 (its own tab from 2026-09-24), a sub-tab the arrows walk since 2026-10-10 (ToolsMenuTests)
-        Assert.DoesNotContain("Claude Code executable", output);   // /claude's rows here from 2026-09-27 (off /settings), the advisor's under them; both gone from /tools on 2026-10-10 (the four to /settings › Servers › Anthropic)
+        Assert.DoesNotContain("Claude Code executable", output);   // /claude's rows here from 2026-09-27 (off /settings), the advisor's under them; both gone from /tools on 2026-10-10 (the four to /settings › Servers › Anthropic, Frontier since 2026-12-06)
         Assert.Contains("\n" + HeadingRow("── Camera · 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        (on) ", output);   // the one reason that holds, and the tool waiting on its group (2026-10-04)
         Assert.Contains("\n  · camera_capture: off\n" + HeadingRow("── Camera · 0 of 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        off  ", output);
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
@@ -5099,7 +5099,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", output);
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.ComfyTools) + " ", output);   // a menu on Media since 2026-10-09 (its own tab from 2026-09-24), a sub-tab the arrows walk since 2026-10-10 (ToolsMenuTests)
-        Assert.DoesNotContain("Claude Code executable", output);   // /claude's rows here from 2026-09-27 (off /settings), the advisor's under them; both gone from /tools on 2026-10-10 (the four to /settings › Servers › Anthropic)
+        Assert.DoesNotContain("Claude Code executable", output);   // /claude's rows here from 2026-09-27 (off /settings), the advisor's under them; both gone from /tools on 2026-10-10 (the four to /settings › Servers › Anthropic, Frontier since 2026-12-06)
         Assert.Contains("\n" + HeadingRow("── Camera · 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        (on) ", output);   // the one reason that holds, and the tool waiting on its group (2026-10-04)
         Assert.Contains("\n  · camera_capture: off\n" + HeadingRow("── Camera · 0 of 1 ── off: " + ToolsText.SwitchOffReason(SettingsField.CameraTools)) + "\n▸ camera_capture        off  ", output);
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
@@ -6861,7 +6861,7 @@ public partial class ChatScreenTests : IDisposable
                 case 0: PushLine(input, "hi"); break;
                 case 1: PushLine(input, "/settings"); break;
                 case 2:
-                    input.Push(Keys.Tab);   // the Common tab, Servers' first, past the Client group (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then)
+                    input.Push(Keys.Right);   // the LLM tab, Client's second since 2026-12-06 (Tab until then: the Common tab, Servers' first, past the Client group) (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then)
                     input.Push(Enumerable.Repeat(Keys.Down, 4).ToArray());   // LLM offer tools, the Common tab's fifth row (LLM show thinking off it since 2026-12-04; LLM one local model above it since 2026-11-10; the fifth from 2026-10-10; the eleventh LLM row before; first of the tools-and-limits run since 2026-10-01, the user's call; the fifteenth before: LLM max turns above it since 2026-09-27, the mid-turn usage picker under the context length since 2026-09-25, the scan mode first, the show-summary toggle above it since 2026-09-21, the tool compact type just under it since 2026-09-15)
                     input.Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the on/off page, off picked, closed
                     break;
@@ -6872,8 +6872,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ";   // TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["LLM", "Self-hosted", "Embedded", "Docker", "Anthropic", "OpenAI"], 0, 240, dividers: new HashSet<int> { 1, 4 })[0]) + "\n  · 🖥️ LLM offer tools: off\n", output);   // under the Servers group's second strip (2026-10-10)
+        const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "LLM", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 1, 240)[0]) + "\n  · 🖥️ LLM offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("  · " + ChatScreen.ToolsChangedNotice(false) + "\n", output);
         Assert.Equal("(LLM offer tools off; conversation cleared)", ChatScreen.ToolsChangedNotice(false));
         Assert.Equal("(LLM offer tools on; conversation cleared)", ChatScreen.ToolsChangedNotice(true));
@@ -11122,7 +11122,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd), 239), output);   // 🚫 under off since 2026-12-01
         string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd), 239);
         Assert.Contains(yolo, output);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int landed = output.LastIndexOf(PolicyRowLanded("yolo"), StringComparison.Ordinal);
         Assert.True(settings > 0 && landed > output.IndexOf(yolo, StringComparison.Ordinal), output);
         Assert.DoesNotContain(Titled(AllowedCommandsTitle), output);   // the landing opens no list
@@ -11152,7 +11152,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false), Pathed(cwd), 239), output);   // 🚫 under off since 2026-12-01
         string yolo = "\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Yolo, false), Pathed(cwd), 239);
         Assert.Contains(yolo, output);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int landed = output.LastIndexOf(PolicyRowLanded("yolo"), StringComparison.Ordinal);
         Assert.True(settings > 0 && landed > output.IndexOf(yolo, StringComparison.Ordinal), output);
         Assert.DoesNotContain(Titled(AllowedCommandsTitle), output);   // the landing opens no list
@@ -11206,7 +11206,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("off", _settings.Current.MemoryMode);
         Assert.False(_settings.Current.ShellPolice);
         string memory = "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string policeOn = PoliceRowLanded("patrol"), policeOff = PoliceRowLanded("off");
         Assert.Equal(1, output.Split(memory).Length - 1);
         Assert.DoesNotContain(Titled(AllowedCommandsTitle), output);   // the lock's pair lands on the row, no list (2026-12-01)
@@ -11857,7 +11857,7 @@ public partial class ChatScreenTests : IDisposable
         _console.Input.PushKey(Keys.Enter);         // its on/off page (2026-09-17)
         _console.Input.PushKey(Keys.Down);
         _console.Input.PushKey(Keys.Enter);         // read-only (Memory mode's second, 2026-10-04)
-        _console.Input.PushKey(Keys.Tab);   // the LLM tab (Common 2026-10-10 to 2026-12-05), Servers' first, past the Client group (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then)
+        _console.Input.PushKey(Keys.Right);   // the LLM tab, Client's second since 2026-12-06 (Tab until then: Servers' first, past the Client group); (Common 2026-10-10 to 2026-12-05) (Right until later on 2026-10-10) (the LLM tab until 2026-10-10; second since 2026-10-04, the user's order; sixth from 2026-10-03, Claude and OpenAI before it; fourth from 2026-10-02, Docker before it; third from 2026-09-19; fourth from 2026-09-18 until then)
         _console.Input.PushKey(Keys.Down);          // LLM model (the URL above it; the scan mode too until 2026-10-10)
         _console.Input.PushKey(Keys.Enter);         // the slot under the list
         _console.Input.PushText("qwen3");
@@ -11869,11 +11869,11 @@ public partial class ChatScreenTests : IDisposable
 
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane under the rule, its tab strip and its own hint; the toggle and the save on its status line.
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ";   // TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
+        const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "LLM", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
         AssertPaneEnds(output, rule + "\n" + SettingsMenu.SettingsTabKeys);   // on the Hints bar (2026-10-14)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
-        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["LLM", "Self-hosted", "Embedded", "Docker", "Anthropic", "OpenAI"], 0, 240, dividers: new HashSet<int> { 1, 4 })[0]);   // LLM since 2026-12-05   // the Servers group's second strip (2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "LLM", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
+        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "LLM", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("\n" + Titled(strip) + "\n" + servers + "\n  · 🖥️ LLM model: qwen3\n", output);
         // The typed edit ran in the pane: the edit keys in the hint row, no › line in the transcript.
         Assert.Contains(rule + "\n" + SettingsMenu.EditKeys + "\n", output);   // on the Hints bar (2026-10-14)
@@ -12281,8 +12281,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        const string strip = SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ";   // TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
+        const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "LLM", "Sessions", "Web UI", "Botchat", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // the Client group's second strip (later on 2026-10-10)
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);
         Assert.Equal("hi!", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
@@ -12319,7 +12319,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.StartsWith("25 tokens", UsageText.HintPart(_session.Usage, _session.ContextLength));
         int usage = output.IndexOf("\n" + Titled(UsagePaneTitle) + "\n", StringComparison.Ordinal);
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         Assert.True(usage > 0 && settings > usage, output);
         Assert.DoesNotContain("› /usage", output);
         Assert.Contains("› ok!", output);
@@ -12385,7 +12385,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true), Pathed(cwd), 239), output);
         Assert.DoesNotContain("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStrip, Pathed(cwd), 239), output);   // never the fixed glyphs alone: memory, the policy and the police are on
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
@@ -12394,11 +12394,11 @@ public partial class ChatScreenTests : IDisposable
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
         int police = output.IndexOf(PoliceRowLanded("patrol"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
-        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
-        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n").Length - 1);   // the gear and the blanks
+        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
         Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
@@ -12457,7 +12457,7 @@ public partial class ChatScreenTests : IDisposable
         string cwd = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, true), Pathed(cwd), 239), output);
         Assert.DoesNotContain("\n" + ScreenPane.ToolbarRow(ChatScreen.ToolbarStrip, Pathed(cwd), 239), output);   // never the fixed glyphs alone: memory, the policy and the police are on
-        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int settings = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int tools = output.IndexOf(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ", StringComparison.Ordinal);
         int mcp = output.IndexOf(McpText.Label + " │ Servers · Tools · Options ", StringComparison.Ordinal);
         int skills = output.IndexOf(SkillsText.Label + " │ Offered · Reflection · Options ", StringComparison.Ordinal);
@@ -12466,11 +12466,11 @@ public partial class ChatScreenTests : IDisposable
         int memory = output.IndexOf("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n", StringComparison.Ordinal);
         int allowed = output.IndexOf(PolicyRowLanded("ask"), StringComparison.Ordinal);   // the lock's landing (the allowed list until 2026-12-01)
         int police = output.IndexOf(PoliceRowLanded("patrol"), StringComparison.Ordinal);    // the officer's landing (its page until 2026-12-01)
-        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int blanks = output.LastIndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         int folder = output.IndexOf("\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n" + cwd + "\n", StringComparison.Ordinal);
         Assert.True(settings > 0 && tools > settings && mcp > tools && skills > mcp && sessions > skills && usage > sessions && memory > usage && allowed > memory && police > allowed && blanks > police && folder > blanks, output);
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
-        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n").Length - 1);   // the gear and the blanks
+        Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
         Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
@@ -12557,7 +12557,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
         string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
@@ -12642,7 +12642,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string help = "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n";
         string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
@@ -12713,7 +12713,7 @@ public partial class ChatScreenTests : IDisposable
 
         string model = "\n" + Titled(SettingsMenu.ServerTitle) + "\n";
         string reasoning = "\n" + Titled(SettingsMenu.ReasoningTitle) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string folder = "\n" + Titled(FolderText.Title + " │ " + FolderText.CollapseAllButton + " ") + "\n";
         Assert.Equal(2, output.Split(model).Length - 1);
         Assert.Equal(1, output.Split(reasoning).Length - 1);
@@ -14822,7 +14822,7 @@ public partial class ChatScreenTests : IDisposable
     [InlineData(SlashCommand.Sys, true, MidTurnClass.Pane)]   // later on 2026-09-27 as /sys persona and its siblings: the prompt was built at the turn's start; under /sys since 2026-10-09
     [InlineData(SlashCommand.Learn, false, MidTurnClass.Deferred)]   // runs after the reply, over it
     [InlineData(SlashCommand.Skills, false, MidTurnClass.Pane)]
-    [InlineData(SlashCommand.Skills, true, MidTurnClass.Deferred)]   // /skills add, 2026-09-26
+    [InlineData(SlashCommand.Skills, true, MidTurnClass.Deferred)]   // /skills new and purge (/skills add from 2026-09-26 until 2026-12-06)
     [InlineData(SlashCommand.Loop, false, MidTurnClass.Deferred)]    // 2026-09-21
     [InlineData(SlashCommand.Loop, true, MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Expand, false, MidTurnClass.Quick)]     // later on 2026-09-22
@@ -15037,7 +15037,7 @@ public partial class ChatScreenTests : IDisposable
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
         int at = output.IndexOf(tools, StringComparison.Ordinal);
         Assert.True(at > 0, output);
@@ -15097,7 +15097,7 @@ public partial class ChatScreenTests : IDisposable
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         string usage = "\n" + Titled(UsagePaneTitle) + "\n";
         string sessions = "\n" + Titled(UsageSessionsPaneTitle) + "\n";
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string allowed = PolicyRowLanded("ask");   // the lock's landing (the allowed-commands list until 2026-12-01)
         int at = output.IndexOf(tools, StringComparison.Ordinal);
         Assert.True(at > 0, output);
@@ -21325,7 +21325,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.StartupServerTitle, output);
-        Assert.Equal("", _settings.Current.LlmUrl);   // closed as on ESC: the first listed, unsaved
+        Assert.Equal("", _settings.Current.LlmUrl);   // closed as on ESC: the first server found (the first listed until 2026-12-06), unsaved
         int fresh = output.IndexOf(ChatScreen.NewConversationNotice, StringComparison.Ordinal);
         Assert.True(fresh > 0, output);
         Assert.True(output.IndexOf("› hi", StringComparison.Ordinal) > fresh, output);
@@ -23422,7 +23422,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  ·   Reflection edit installed skills: allow-and-mark\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Reflection auto-run: off\n  ·   Reflection tool-call threshold: 4 tool calls\n  ·   Reflection cooldown (min): off\n  ·   Reflection cooldown mode: last-written-skill\n  ·   Reflection yield to turns: off\n  ·   Reflection window: 3 turns\n  ·   Reflection include sessions: off\n  ·   Reflection reasoning: profile\n  ·   Reflection max requests: 4 requests\n  ·   Reflection writes: create-update\n  ·   Reflection confirm mode: none\n  ·   Reflection edit supporting files: off\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -23455,7 +23455,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
         Assert.DoesNotContain("/learn runs one any time", output);   // the Reflection tab's caption went 2026-12-02 (the user's call)   // Reflection auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
-        Assert.Contains("\n▸ Reflection auto-run               off  only on /learn\n  Reflection tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the installed and supporting-files rows' names; 35 from 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.Contains("\n▸ Reflection auto-run               off  only on /learn\n  Reflection tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the supporting-files row's name (the installed row's too until 2026-12-06); 35 from 2026-10-12) (the fixture turns the auto-learn off)
         Assert.Contains("\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n", output);   // Agent skills on Core › Skills since 2026-11-30
         Assert.Contains("\n  Project file                      on\n", output);   // under its Project notes heading   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -23497,12 +23497,13 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public async Task Skills_WithAnArgumentOtherThanAdd_IsTheUsageError_NothingSeeded_NothingOpened()
+    public async Task Skills_WithAnArgumentOtherThanNewOrPurge_IsTheUsageError_NothingSeeded_NothingOpened()
     {
         // /skill <name> [message] loaded the skill into the next reply from 2026-09-16 until later on
         // 2026-09-18 (the user's call: the #-mention covers it); /skills edit <name> opened a SKILL.md from
         // 2026-09-21 until 2026-09-23 (the scope page's edit row since); an argument was the no-argument
-        // line from then until 2026-09-26, when /skills add came — any other word is its usage error.
+        // line from then until 2026-09-26, when /skills add came — any other word was its usage error. Since add was retired
+        // on 2026-12-06 (the user's call) it gets the usage error too, new and purge the only words left.
         _settings.Update(d => d.TtsOutput = false);
         PutSkill(ProfileSkills, "haiku");
         PushLine("/skills haiku");
@@ -23513,7 +23514,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Equal(4, CountOf(output, "  ✗ " + SkillInstallText.UsageError));
+        Assert.Equal(4, CountOf(output, "  ✗ " + SkillRecordText.SkillsUsageError));
         Assert.DoesNotContain("Offered", output);   // no pane either
         Assert.DoesNotContain("loaded skill", output);
         Assert.Empty(_chat.Requests);
@@ -23521,9 +23522,9 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Fact]
-    public void SkillsArgumentItems_OfferAdd_AndNothingAfterIt()
+    public void SkillsArgumentItems_OfferNoAdd_SinceItWasRetired()
     {
-        Assert.Equal([new CompletionItem(SkillInstallText.AddWord, SkillInstallText.AddNote)], ChatScreen.ArgumentItems("/skills", "a", Sources()));
+        Assert.Empty(ChatScreen.ArgumentItems("/skills", "a", Sources()));   // add (2026-09-26 to 2026-12-06)
         Assert.Empty(ChatScreen.ArgumentItems("/skills", "add pd", Sources()));
     }
 
@@ -23532,7 +23533,7 @@ public partial class ChatScreenTests : IDisposable
     {
         // /skill <name>'s until later on 2026-09-18; /learn's still.
         Assert.Equal("Agent skills is off (/tools › Core › Skills).", ChatScreen.SkillsOffError);   // its place since 2026-11-30
-        Assert.Equal("LLM offer tools is off (/settings › Servers › LLM): a skill rides a tool result, so none can be loaded.", ChatScreen.SkillsNeedToolsError);
+        Assert.Equal("LLM offer tools is off (/settings › Client › LLM): a skill rides a tool result, so none can be loaded.", ChatScreen.SkillsNeedToolsError);
     }
 
     [Fact]
@@ -23541,10 +23542,11 @@ public partial class ChatScreenTests : IDisposable
         // A pane (later on 2026-09-18; with a name it was refused until the name form went later that
         // day; /skill x was Overloaded, quick, until 2026-09-21, and again from 2026-09-23 until /skills add
         // came on 2026-09-26): /skills edit <name> launched an editor in between, refused mid-turn like
-        // /profile edit, and /skills add is refused the same way — it writes the roots load_skill reads.
+        // /profile edit, and /skills add was refused the same way — it writes the roots load_skill reads. Since add was retired
+        // (2026-12-06, the user's call), new and purge are the words refused so, for the same reason.
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Skills, hasArgs: false));
-        var (command, args) = SlashCommands.Parse("/skills add pdf");
-        Assert.Equal((SlashCommand.Skills, "add pdf"), (command, args));
+        var (command, args) = SlashCommands.Parse("/skills new x");
+        Assert.Equal((SlashCommand.Skills, "new x"), (command, args));
         Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(command, args.Length > 0));
     }
 
@@ -26857,8 +26859,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(ChatScreen.ArgumentItems("/sys", "persona co", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/sys", "persona copy ", sources));
         // /skill took nothing from later on 2026-09-18 (the catalog listed under it from 2026-09-16 until then); edit, then the catalog after it, from 2026-09-21
-        // until 2026-09-23 (the scope page's edit row since): nothing again until add came on 2026-09-26, the one word.
-        Assert.Equal([new CompletionItem(SkillInstallText.AddWord, SkillInstallText.AddNote), new CompletionItem(SkillsText.NewWord, SkillsText.NewWordNote), new CompletionItem(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], ChatScreen.ArgumentItems("/skills", "", sources));   // purge 2026-09-30; revert 2026-10-02 until 2026-10-04 (the Skills pane's now); new 2026-11-30
+        // until 2026-09-23 (the scope page's edit row since): nothing again until add came on 2026-09-26, the one word; add went on 2026-12-06.
+        Assert.Equal([new CompletionItem(SkillsText.NewWord, SkillsText.NewWordNote), new CompletionItem(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], ChatScreen.ArgumentItems("/skills", "", sources));   // purge 2026-09-30; revert 2026-10-02 until 2026-10-04 (the Skills pane's now); new 2026-11-30
         Assert.Equal([new CompletionItem("new code-review --global", SkillsText.GlobalSwitchNote)], ChatScreen.ArgumentItems("/skills", "new code-review ", sources));   // --global after the name (2026-11-30)
         Assert.Empty(ChatScreen.ArgumentItems("/skills", "new code-review ", sources with { GlobalSkillsOff = true }));
         Assert.Empty(ChatScreen.ArgumentItems("/skills", "new ", sources));   // the name is free text
@@ -27457,7 +27459,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         string tools = "\n" + Titled(ToolsText.Label + " │ Offered · Core · Files · Apps · Admin · Databases · Devices · Home ") + "\n";
         Assert.Equal(2, output.Split(settings).Length - 1);   // the blanks' and the gear's
         Assert.True(output.IndexOf(settings, StringComparison.Ordinal) < output.IndexOf(tools, StringComparison.Ordinal), output);
@@ -27492,7 +27494,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n";
+        string settings = "\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n";
         Assert.Equal(2, output.Split(settings).Length - 1);   // opened, closed, opened again: a miss under the pane would leave it open, one title
         Assert.DoesNotContain("› /settings", output);
         Assert.Empty(_chat.Requests);
@@ -27520,7 +27522,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         output = string.Join("\n", output.Split('\n').Select(l => l.TrimEnd()));
-        int pane = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Servers · Advisors · Plans ") + "\n", StringComparison.Ordinal);
+        int pane = output.IndexOf("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n", StringComparison.Ordinal);
         Assert.True(pane > 0, output);
         Assert.True(pane < output.LastIndexOf("three.", StringComparison.Ordinal));
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);

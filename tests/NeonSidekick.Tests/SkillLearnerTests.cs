@@ -619,7 +619,7 @@ public class SkillLearnerTests : IDisposable
         // The default, byte for byte as before the split.
         Assert.Equal(SkillLearner.Instruction + "\n\n" + SkillsPrompt.Catalog(skills), SkillLearner.Build(turn, skills, "keep it")[0].Text);
         Assert.Contains("Prefer improving a skill that already covers the topic over adding another: read it with load_skill first, then call skill_editor with action update and the whole improved body, keeping what still holds. Create a new skill (action create, scope profile) only when no listed skill covers the topic. Call skill_editor at most once,", SkillLearner.InstructionBody, StringComparison.Ordinal);
-        Assert.Equal("A skill's usage line says what is known of it: a skill loaded often and still followed by errors needs its steps fixed, and one a reflection wrote a moment ago needs a real reason to be rewritten. A skill edited by hand carries the user's own wording: keep it, and change it only for a reason these turns show. A skill installed from a source is someone else's: prefer a companion skill for what is yours to add.", SkillLearner.UsageInstruction);
+        Assert.Equal("A skill's usage line says what is known of it: a skill loaded often and still followed by errors needs its steps fixed, and one a reflection wrote a moment ago needs a real reason to be rewritten. A skill edited by hand carries the user's own wording: keep it, and change it only for a reason these turns show.", SkillLearner.UsageInstruction);   // the installed-skill sentence went on 2026-12-06
         Assert.Equal("Reflect on the turns above. Update or create a skill if they taught a reusable procedure; otherwise answer nothing.", SkillLearner.Request(null));
     }
 

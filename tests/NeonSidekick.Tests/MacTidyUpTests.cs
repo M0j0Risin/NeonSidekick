@@ -187,7 +187,6 @@ public sealed class MacTidyUpTests : IDisposable
         Assert.Equal("~/.agents/skills is read too", SettingsMenu.ToggleDescribe(SettingsField.ExternalSkills, true));
         Assert.Equal(Claude.ClaudeText.MacNotFound, Claude.ClaudeText.NotFound);
         Assert.DoesNotContain("USERPROFILE", Claude.ClaudeText.NotFound);
-        Assert.Equal("a\\b is not a path every system's folders can hold safely", SkillInstallText.UnsafePathRefusal("a\\b"));
         Assert.Equal("(system default)", SettingsMenu.WindowsDefaultPrinterLabel);   // a Mac prints since 2026-10-08
         Assert.Equal("system default", Printing.PrintText.DefaultMark);
         Assert.Equal("Error: no printer is set up on this Mac; add one in System Settings › Printers & Scanners", Printing.PrintText.NoPrinterHere);

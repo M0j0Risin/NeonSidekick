@@ -9,7 +9,7 @@ namespace NeonSidekick.App;
 /// A skill made a command (2026-11-28, Item #14 of the /usage cleanup, the user's idea): the page's <c>convert</c> (the command written, then the
 /// skill to the bin, asked) and <c>clone</c> (the command written, the skill kept). Same name (kebab-cased, so a loaded skill's lenient name is a
 /// valid segment) and same scope, a refused name asked again in the row, prefilled. Convert follows delete's rules: a locked skill gets the lock
-/// refusal, an installed one only clone, and supporting files refuse it (clone leaves them, saying so). The command's file carries the skill's
+/// refusal (an installed one only clone until 2026-12-06, when <c>/skills add</c> was retired), and supporting files refuse it (clone leaves them, saying so). The command's file carries the skill's
 /// description whole and its body escaped (<see cref="CustomCommandEditor.Save"/>), and the commands are read again at once.
 /// </summary>
 internal sealed partial class SkillsMenu
@@ -25,12 +25,8 @@ internal sealed partial class SkillsMenu
             return (-1, -1);
         }
 
-        int convert = -1;
-        if (SkillProvenance.Read(skill.Directory) is null)
-        {
-            convert = rows.Count;
-            rows.Add(ConvertText.SkillConvertRow(_bin?.Invoke() is not null));
-        }
+        int convert = rows.Count;
+        rows.Add(ConvertText.SkillConvertRow(_bin?.Invoke() is not null));
 
         int clone = rows.Count;
         rows.Add(ConvertText.SkillCloneRow);
@@ -265,7 +261,7 @@ internal sealed partial class SkillsMenu
             case SkillCatalog.ReadOutcome.TooBig:
                 try
                 {
-                    return SkillInstallText.SkillMdTooBigRefusal(new FileInfo(skill.FilePath).Length, ProjectSkillTrust.MaxSkillFileBytes);
+                    return SkillText.SkillMdTooBigRefusal(new FileInfo(skill.FilePath).Length, ProjectSkillTrust.MaxSkillFileBytes);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

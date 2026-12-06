@@ -10,13 +10,13 @@ namespace NeonSidekick.App;
 public enum ConnectChoice
 {
     /// <summary>
-    /// Scan for local servers (the wording the user's, 2026-10-05): <c>Settings › Servers › Self-hosted › LLM server scan mode (Http until 2026-12-04)</c> first when it is off
+    /// Scan for local servers (the wording the user's, 2026-10-05): <c>Settings › Local › Self-hosted › LLM server scan mode (Http until 2026-12-04)</c> first when it is off
     /// (2026-10-21, the user's pick: the scan mode is off by default, so a look under it found nothing; only when off since 2026-10-22, a review),
     /// then a look under what it says, past any URL saved (2026-10-22, a review: the saved, dead URL was tried again instead).
     /// </summary>
     Scan,
 
-    /// <summary>Type the server's URL (<c>Settings › Servers › LLM › LLM URL</c>).</summary>
+    /// <summary>Type the server's URL (<c>Settings › Client › LLM › LLM URL</c>).</summary>
     Url,
 
     /// <summary>

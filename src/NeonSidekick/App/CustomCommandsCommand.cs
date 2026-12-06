@@ -29,7 +29,7 @@ public sealed record CustomCommandRun(CustomCommand? Command, string Word, strin
 
 /// <summary>
 /// <c>/commands</c>' words (2026-10-30, the custom commands plan; the <see cref="PromptsCommand"/> shape), pure: bare, the pane;
-/// <c>new &lt;name&gt; [--global]</c>; <c>save &lt;name&gt; [--global]</c>. The scope switch is <c>--global</c>, as <c>/skills add</c>'s, so a command
+/// <c>new &lt;name&gt; [--global]</c>; <c>save &lt;name&gt; [--global]</c>. The scope switch is <c>--global</c>, as <c>/skills new</c>'s, so a command
 /// may be called <c>global</c>. A name must already be a valid one: a bad one is refused with the name it could be, never fixed silently.
 /// </summary>
 public static class CustomCommandsCommand

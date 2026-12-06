@@ -142,12 +142,12 @@ public static class SkillLearner
     /// <summary>
     /// Appended to the instruction whenever the catalog carries a usage line (2026-10-02, the skill records: the sentence was
     /// <see cref="SessionsInstruction"/>'s last until then, read only with the sessions): what the line says and what to make of it —
-    /// errors after a load, a reflection's fresh write, the user's own wording, an installed skill. Pinned.
+    /// errors after a load, a reflection's fresh write, the user's own wording. Its installed-skill sentence ("someone else's: prefer a companion
+    /// skill") went with <c>/skills add</c> on 2026-12-06 (the user's call), so both modes read the same lead now. Pinned.
     /// </summary>
-    public const string UsageInstruction = UsageLead + " " +
-        "A skill installed from a source is someone else's: prefer a companion skill for what is yours to add.";
+    public const string UsageInstruction = UsageLead;
 
-    /// <summary><see cref="UsageInstruction"/> under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): without the companion skill, which is a create. Pinned.</summary>
+    /// <summary><see cref="UsageInstruction"/> under <c>Reflection writes</c> <c>update-only</c> (2026-10-16; the same since 2026-12-06). Pinned.</summary>
     public const string UpdateOnlyUsageInstruction = UsageLead;
 
     /// <summary>The usage sentences both modes share (2026-10-16, split out of <see cref="UsageInstruction"/>).</summary>
@@ -461,8 +461,7 @@ public static class SkillLearner
         catalog.Scan(new SkillScan(external, project));
         var projectNames = catalog.All.Where(s => s.Scope == SkillScope.Project).Select(s => s.Name).ToList();
         Func<SkillRoots> editorRoots = () => live() with { ProjectNames = projectNames };
-        var installed = guard?.Installed ?? ReflectionInstalledPolicy.AllowAndMark;
-        if (!create && !catalog.Skills.Any(skill => ReflectionWriteGuard.Updatable(skill, installed)))
+        if (!create && !catalog.Skills.Any(ReflectionWriteGuard.Updatable))
         {
             DiagnosticLog.Info(SkillCatalog.Category, NothingToUpdateLogLine);
             return new SkillLearnResult(SkillLearnOutcome.Nothing, null, "", TokenUsage.Zero, 0);

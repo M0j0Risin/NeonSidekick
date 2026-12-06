@@ -33,9 +33,9 @@ public class ReflectionWriteGuardTests : IDisposable
         return dir;
     }
 
-    private (SkillEditorTool Editor, LoadSkillTool Loader) Tools(ReflectionInstalledPolicy policy = ReflectionInstalledPolicy.ReadOnly)
+    private (SkillEditorTool Editor, LoadSkillTool Loader) Tools()
     {
-        var guard = new ReflectionWriteGuard(() => _roots, false, policy);
+        var guard = new ReflectionWriteGuard(() => _roots, false);
         return (new SkillEditorTool(() => _roots, () => false, new SkillFileAccess(new ManualTimeProvider()), guard: guard), new LoadSkillTool(_catalog, used: guard.Loaded));
     }
 
@@ -77,7 +77,7 @@ public class ReflectionWriteGuardTests : IDisposable
     [Fact]
     public async Task AChangeMadeWhileTheAskWaits_IsRefusedAfterKeep()
     {
-        var guard = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.ReadOnly);
+        var guard = new ReflectionWriteGuard(() => _roots, false);
         var editor = new SkillEditorTool(() => _roots, () => false, new SkillFileAccess(new ManualTimeProvider()), guard: guard,
             confirm: (_, _) =>
             {
@@ -97,24 +97,21 @@ public class ReflectionWriteGuardTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_roots.Profile, "haiku", "data.txt")));
     }
 
+    /// <summary>
+    /// A skill the retired <c>/skills add</c> installed (2026-12-06, the user's pick) is a plain skill: its leftover sidecar is ignored and a
+    /// reflection may change it like any other (<c>Reflection edit installed skills</c> went with the command).
+    /// </summary>
     [Fact]
-    public void AnInstalledSkill_IsReadOnly_OrWritable_ByTheSetting()
+    public void AnOldInstall_IsAPlainSkill_TheReflectionMayChangeIt()
     {
         string dir = Put("pdf");
-        File.WriteAllText(Path.Combine(dir, SkillProvenance.FileName), new SkillProvenance { Repo = "owner/repo" }.ToJson());
+        File.WriteAllText(Path.Combine(dir, SkillMarker.FileName), "{\"source\": \"github\", \"repo\": \"owner/repo\"}");
         _catalog.Scan(external: false);
 
-        var (readOnly, loader) = Tools(ReflectionInstalledPolicy.ReadOnly);
+        var (editor, loader) = Tools();
         loader.Describe("pdf", null);
-        Assert.Equal(SkillText.InstalledReadOnly("pdf", "owner/repo"), readOnly.Describe("update", "", "pdf", "A new description.", null));
-        Assert.Equal(SkillText.InstalledReadOnly("pdf", "owner/repo"), readOnly.DescribeEdit("pdf", "x.txt", "a", "b", false));
-
-        var (allowed, loader2) = Tools(ReflectionInstalledPolicy.AllowAndMark);
-        loader2.Describe("pdf", null);
-        Assert.StartsWith("updated skill 'pdf'", allowed.Describe("update", "", "pdf", null, "Changed."), StringComparison.Ordinal);
-
-        // The main chat's editor has no guard: the model in a turn may always change it.
-        Assert.StartsWith("updated skill 'pdf'", new SkillEditorTool(() => _roots, () => false).Describe("update", "", "pdf", null, "By the model."), StringComparison.Ordinal);
+        Assert.StartsWith("updated skill 'pdf'", editor.Describe("update", "", "pdf", null, "Changed."), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(dir, SkillMarker.FileName)));   // left as it was
     }
 
     [Fact]
@@ -122,7 +119,7 @@ public class ReflectionWriteGuardTests : IDisposable
     {
         var chat = new FakeChatClient();
         var assistant = new Llm.Assistant(chat, new Llm.ConversationHistory("sys"), new Llm.LlmTimeouts(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)));
-        var guard = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.ReadOnly);
+        var guard = new ReflectionWriteGuard(() => _roots, false);
         var update = new Dictionary<string, object?> { [SkillEditorTool.ActionArgument] = "update", [SkillEditorTool.NameArgument] = "haiku", [SkillEditorTool.InstructionsArgument] = "Learned." };
         chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, update));
         chat.Enqueue(FakeChatClient.Call("r2", LoadSkillTool.ToolName, new Dictionary<string, object?> { ["name"] = "haiku" }));
@@ -139,41 +136,34 @@ public class ReflectionWriteGuardTests : IDisposable
 
     // ── Reflection writes update-only (2026-10-16) ────────────────────────────
 
-    /// <summary>Under update-only the locked and installed refusals point to no companion skill; their words are pinned.</summary>
+    /// <summary>Under update-only the locked refusal points to no companion skill (the installed one went on 2026-12-06); its words are pinned.</summary>
     [Fact]
-    public void UpdateOnly_TheLockedAndInstalledRefusals_PointToNoCompanion()
+    public void UpdateOnly_TheLockedRefusal_PointsToNoCompanion()
     {
-        string pdf = Put("pdf");
-        File.WriteAllText(Path.Combine(pdf, SkillProvenance.FileName), new SkillProvenance { Repo = "owner/repo" }.ToJson());
         SkillLock.Set(Put("tanka"), true, DateTimeOffset.UnixEpoch);
-        var guard = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.ReadOnly, create: false);
+        var guard = new ReflectionWriteGuard(() => _roots, false, create: false);
 
         Assert.Equal(SkillText.LockedUpdateOnly("tanka"), guard.Refusal("tanka", rewrite: true));
-        Assert.Equal(SkillText.InstalledReadOnlyUpdateOnly("pdf", "owner/repo"), guard.Refusal("pdf", rewrite: false));
-        Assert.Equal("Error: skill 'pdf' was installed from owner/repo, and a reflection leaves an installed skill as it is; answer nothing if no other listed skill covers the topic", SkillText.InstalledReadOnlyUpdateOnly("pdf", "owner/repo"));
-        Assert.Equal("Error: skill 'pdf' was installed from a skill source, and a reflection leaves an installed skill as it is; answer nothing if no other listed skill covers the topic", SkillText.InstalledReadOnlyUpdateOnly("pdf", ""));
         Assert.DoesNotContain("companion", SkillText.LockedUpdateOnly("tanka"), StringComparison.Ordinal);
 
         // The default guard keeps its words.
-        var both = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.ReadOnly);
+        var both = new ReflectionWriteGuard(() => _roots, false);
         Assert.Equal(SkillText.Locked("tanka"), both.Refusal("tanka", rewrite: true));
-        Assert.Equal(SkillText.InstalledReadOnly("pdf", "owner/repo"), both.Refusal("pdf", rewrite: false));
     }
 
-    /// <summary>What counts as a skill a reflection could update: not external, not locked, not installed under read-only.</summary>
+    /// <summary>What counts as a skill a reflection could update: not external, not locked (an old install too since 2026-12-06).</summary>
     [Fact]
-    public void Updatable_LeavesOutExternal_Locked_AndInstalledUnderReadOnly()
+    public void Updatable_LeavesOutExternal_AndLocked()
     {
         string pdf = Put("pdf");
-        File.WriteAllText(Path.Combine(pdf, SkillProvenance.FileName), new SkillProvenance { Repo = "owner/repo" }.ToJson());
+        File.WriteAllText(Path.Combine(pdf, SkillMarker.FileName), "{}");
         SkillLock.Set(Put("tanka"), true, DateTimeOffset.UnixEpoch);
         _catalog.Scan(external: false);
         Skill Of(string name) => _catalog.Skills.Single(s => s.Name == name);
 
-        Assert.True(ReflectionWriteGuard.Updatable(Of("haiku"), ReflectionInstalledPolicy.ReadOnly));
-        Assert.False(ReflectionWriteGuard.Updatable(Of("tanka"), ReflectionInstalledPolicy.AllowAndMark));
-        Assert.False(ReflectionWriteGuard.Updatable(Of("pdf"), ReflectionInstalledPolicy.ReadOnly));
-        Assert.True(ReflectionWriteGuard.Updatable(Of("pdf"), ReflectionInstalledPolicy.AllowAndMark));
-        Assert.False(ReflectionWriteGuard.Updatable(new Skill("ext", "d", SkillScope.External, Path.Combine(_roots.External, "ext")), ReflectionInstalledPolicy.AllowAndMark));
+        Assert.True(ReflectionWriteGuard.Updatable(Of("haiku")));
+        Assert.False(ReflectionWriteGuard.Updatable(Of("tanka")));
+        Assert.True(ReflectionWriteGuard.Updatable(Of("pdf")));
+        Assert.False(ReflectionWriteGuard.Updatable(new Skill("ext", "d", SkillScope.External, Path.Combine(_roots.External, "ext"))));
     }
 }

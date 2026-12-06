@@ -34,7 +34,7 @@ public static class ToolsText
     /// <summary>
     /// <c>/tools &lt;group&gt;</c>'s words (2026-10-03, the user's ask: the toolbar's tool switches): each lands on its group's switch in the
     /// pane since 2026-12-01 (the user's ask; its own page until then) — <c>shell</c> on <c>Shell policy</c>, <c>advisors</c> on the
-    /// <c>/settings</c> › Advisors row, which <c>/tools</c> has none of. In the toolbar's order; each is also
+    /// <c>/settings</c> › Agents › Advisors row, which <c>/tools</c> has none of. In the toolbar's order; each is also
     /// its toolbar item's id but <see cref="ShoppingSwitchWord"/>, <see cref="TimersSwitchWord"/>, <see cref="ClockSwitchWord"/>, <see cref="HelpSwitchWord"/>,
     /// <see cref="MonitorsSwitchWord"/>, <see cref="SessionsSwitchWord"/> and <see cref="SkillsSwitchWord"/>, last (<c>sessions</c> is 💾's id too and <c>skills</c> 🎓's,
     /// but they open <c>/sessions</c> and <c>/skills</c> and are no switches: <see cref="ToolbarSwitchField"/>). <c>ask</c> first since 2026-10-09 (the user's ask: 🙋,
@@ -106,7 +106,7 @@ public static class ToolsText
         ToolbarItems.Files => SettingsField.FileTools,
         ToolbarItems.Image => SettingsField.ImageTools,   // 2026-10-10, the picture tools' own switch
         ToolbarItems.Web => SettingsField.WebTools,
-        ToolbarItems.Advisors => SettingsField.Advisors,   // 2026-10-10, the profile advisors' switch (/settings › Advisors)
+        ToolbarItems.Advisors => SettingsField.Advisors,   // 2026-10-10, the profile advisors' switch (/settings › Agents › Advisors)
         ToolbarItems.Docker => SettingsField.DockerTools,
         ToolbarItems.EventLog => SettingsField.EventLogTools,   // 2026-10-15, the event logs' switch
         ToolbarItems.Network => SettingsField.NetworkTools,   // 2026-10-15, the admin-tools plan
@@ -564,7 +564,7 @@ public static class ToolsText
     public static (int Tab, int Sub, int Row)? TabAndSubOf(SettingsField field) => TabAndSubOf(field, OperatingSystem.IsWindows(), Shell.ShellBackends.Here);
 
     /// <summary>The first row of the Offered tab while the setting <c>LLM offer tools</c> is off; every row under it dim. Pinned.</summary>
-    public const string OffLine = "LLM offer tools is off (/settings › Servers › LLM): nothing is offered; switches here are saved and apply once it is on again.";
+    public const string OffLine = "LLM offer tools is off (/settings › Client › LLM): nothing is offered; switches here are saved and apply once it is on again.";
 
     /// <summary>After the Questions heading while the bottom pane is off (<c>ask_user</c> has nowhere to draw). Pinned.</summary>
     public const string NoPaneSuffix = "(off: no pane)";

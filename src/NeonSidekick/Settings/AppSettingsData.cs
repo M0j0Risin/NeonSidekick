@@ -882,7 +882,7 @@ public sealed class AppSettingsData
     /// the plan's approval pane, and <c>/plan gaps</c>, review the plan pass after pass until one finds no gaps). With gaps still
     /// reported after the last pass, the loop stops and the plan goes back to the pane. <see cref="MinPlanGapPasses"/> to
     /// <see cref="MaxPlanGapPasses"/>; 0 is no limit on the screen (ESC stops it) and <see cref="MaxPlanGapPasses"/> headless, which
-    /// has no ESC. Read when a loop starts. The first row of <c>/settings</c> › Plans (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on Servers › Common,
+    /// has no ESC. Read when a loop starts. The first row of <c>/settings</c> › Agents › Plans (Automation until 2026-12-05), heading its Gap review section (Plan mode until 2026-11-23; on Servers › Common,
     /// under <see cref="LlmMaxToolIterations"/>, until 2026-10-21, the user's ask). No variable.
     /// The most went 20 → 50 on 2026-10-18 (the user's ask: long reviews lean on 43e4cfae's compaction) and 50 → 100 on 2026-10-21 (the user's
     /// ask; the row read <c>Plan gap max passes</c> since, "LLM plan gap max passes" until later that day, and <c>Gap review max passes</c> since 2026-12-05); <see cref="MaxCodeAuditPasses"/> follows. The default went 5 → 50 on 2026-10-21
@@ -902,7 +902,7 @@ public sealed class AppSettingsData
     /// none and pointed at an area no earlier pass covered. Every pass counts toward <see cref="PlanGapPasses"/>; a clean pass at
     /// that limit stops the loop unconfirmed, and a limit below this count lowers it to the limit for that review. <c>/plan gaps
     /// confirm</c> raises it to at least 2. <see cref="MinPlanGapCleanPasses"/> to <see cref="MaxPlanGapCleanPasses"/>. Read when a
-    /// loop starts. The Gap review section of <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23; Servers › Common until 2026-10-21), under <see cref="PlanGapPasses"/>. No variable.
+    /// loop starts. The Gap review section of <c>/settings</c> › Agents › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23; Servers › Common until 2026-10-21), under <see cref="PlanGapPasses"/>. No variable.
     /// </summary>
     public int PlanGapCleanPasses { get; set; } = DefaultPlanGapCleanPasses;
 
@@ -916,7 +916,7 @@ public sealed class AppSettingsData
     /// focus goes in turn, and most reviews confirm once, so they only ever got the first. On, a plan's revision is weighed by area
     /// (<see cref="Plans.PlanFocusAreas"/>) and an audit's pass by the dimensions of the findings it made, reopened or revised; the pick takes the most-changed
     /// area not yet looked at (<see cref="Plans.ConfirmFocusPick"/>). Read when a review or an audit starts (a resumed gap review keeps its start's value,
-    /// an audit resume reads it again). On <c>/settings</c> › Plans after the Code audit rows (2026-12-05, the user's order; last on Automation until then), under its own Gap reviews and audits heading since 2026-11-23 (the user's
+    /// an audit resume reads it again). On <c>/settings</c> › Agents › Plans after the Code audit rows (2026-12-05, the user's order; last on Automation until then), under its own Gap reviews and audits heading since 2026-11-23 (the user's
     /// ask; in Plan mode under <see cref="PlanGapCleanPasses"/> until then). No variable.
     /// </summary>
     public bool ConfirmFocusByChange { get; set; }
@@ -927,7 +927,7 @@ public sealed class AppSettingsData
     /// as any plan-mode turn is; off, it is offered none of the three (whatever <see cref="AskUser"/> and the camera and screen
     /// settings say, during a pass only), and a decision only the user can make goes into the plan's <c>## Risks</c> as an open
     /// question, which is not a gap. Read every turn, so turning it off mid-review applies from the next pass. The Gap review
-    /// section of <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapCleanPasses"/>. No variable.
+    /// section of <c>/settings</c> › Agents › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapCleanPasses"/>. No variable.
     /// </summary>
     public bool PlanGapAskUser { get; set; } = true;
 
@@ -936,7 +936,7 @@ public sealed class AppSettingsData
     /// <see cref="Timers.TimerTones.Names"/>, <c>silent</c> by default (opt in). A converged review rings as its approval pane opens; every other
     /// stop the user didn't cause (at the limit, stalled, no revision, a failed pass; <see cref="Plans.PlanGapLoop.Rings"/>) rings at the stop,
     /// never Esc, the page's Stop or a message, and only where audio exists. An unknown value reads as <c>silent</c>. The Gap review section of
-    /// <c>/settings</c> › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapAskUser"/>. No variable.
+    /// <c>/settings</c> › Agents › Plans (Automation until 2026-12-05; Plan mode until 2026-11-23), under <see cref="PlanGapAskUser"/>. No variable.
     /// </summary>
     public string PlanGapStopTone { get; set; } = Timers.TimerTones.Silent;
 
@@ -945,7 +945,7 @@ public sealed class AppSettingsData
     /// one step per fresh conversation, the app deciding whether a step stands): <c>off</c>, <c>model</c> (a one-shot request to the chat's
     /// model), <c>advisor</c> (the first advisor offered) or <c>any</c> (the default: an advisor when one is offered, else the model);
     /// <see cref="Plans.RalphReviewerMode"/>. A failed review unticks the step; an unclear one leaves it standing, unchecked. Snapshotted when a
-    /// loop starts. The Ralph loop section of <c>/settings</c> › Plans, last since 2026-12-05 (the user's order; after Plan mode on Automation until then). No variable.
+    /// loop starts. The Ralph loop section of <c>/settings</c> › Agents › Plans, last since 2026-12-05 (the user's order; after Plan mode on Automation until then). No variable.
     /// </summary>
     public string RalphLoopReviewer { get; set; } = Plans.RalphReviewerMode.Default;
 
@@ -1579,7 +1579,7 @@ public sealed class AppSettingsData
     /// Whether this profile reads the global skills, <c>&lt;home&gt;\skills</c> (2026-10-13, the user's ask, name and default): on (the
     /// default) as always; off, the profile sees only its own skills (and the external ones under <see cref="ExternalSkills"/>) — the
     /// global ones are not listed, offered, loaded, #-mentioned or shadowing, and nothing this profile does writes them: <c>skill_editor</c>
-    /// and the reflection keep to the profile scope, <c>/skills add</c> has no global choice, the pane no move to global, and
+    /// and the reflection keep to the profile scope, <c>/skills new</c> has no <c>--global</c>, the pane no move to global, and
     /// <c>/skills purge</c> leaves them alone. The global rows of the shared <c>skills.db</c> are never added, changed or removed from
     /// such a profile; the next reconcile in a profile with the switch on catches them up. Read live (<see cref="Skills.SkillRoots.For"/>),
     /// no reconnect; a reflection decided before a flip follows the flip while its profile stays loaded. A global skill loaded before
@@ -1715,19 +1715,6 @@ public sealed class AppSettingsData
     /// confirm and cooldown modes; <c>Reflection mode</c>, the user's name, from 2026-10-16). No variable.
     /// </summary>
     public string ReflectionMode { get; set; } = Skills.ReflectionMode.Default;
-
-    /// <summary>
-    /// What a reflection may do to a skill installed with <c>/skills add</c> (<c>Skills.ReflectionInstalledSkills</c>, 2026-10-02, the
-    /// user's call in the reflection audit): <c>read-only</c> refuses its <c>skill_editor</c> any change to one and asks for a companion skill
-    /// instead, so a later update from the same origin stays clean; <c>allow-and-mark</c> (the default since 2026-10-03, the user's call;
-    /// <c>read-only</c> before, and a saved profile keeps its word) lets it write, the skill records keep the change, and the install's
-    /// update page warns that updating replaces it. The main chat and the Skills pane's revert are
-    /// unaffected. Read when a reflection is decided, no reconnect; the Reflection tab of <c>/skills</c>, last row, labeled
-    /// <c>Reflection edit installed skills</c> since 2026-11-28 (the app's word for a <c>/skills add</c> skill; <c>Reflection edit downloaded
-    /// skills</c> until then, <c>Reflection downloaded skills</c> until 2026-10-12, <c>Reflection installed skills</c> until later on 2026-10-02, briefly <c>Reflection AgentSkills.io skills</c>
-    /// that day, the user's calls; agentskills.io is the format every skill here follows, not where these come from). No variable.
-    /// </summary>
-    public string ReflectionInstalledSkills { get; set; } = Skills.ReflectionInstalledSkills.Default;
 
     /// <summary>
     /// How many model requests one reflection may make before it is given up as exhausted

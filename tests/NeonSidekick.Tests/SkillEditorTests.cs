@@ -792,7 +792,7 @@ public class SkillEditorTests : IDisposable
         Put(SkillScope.Profile, "haiku");
         string haiku = Path.Combine(_roots.Profile, "haiku");
         File.WriteAllText(Path.Combine(haiku, SkillLock.FileName.ToUpperInvariant()), new string('x', 1000));
-        File.WriteAllText(Path.Combine(haiku, SkillProvenance.FileName), new string('y', 500));
+        File.WriteAllText(Path.Combine(haiku, SkillMarker.FileName), new string('y', 500));
         Directory.CreateDirectory(Path.Combine(haiku, "scripts"));
         File.WriteAllText(Path.Combine(haiku, "scripts", SkillDisable.FileName), "kept: not at the top");
 

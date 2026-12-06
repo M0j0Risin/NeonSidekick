@@ -132,6 +132,9 @@ public sealed class LlmEndpointProbe
         return $"Scanned {network.Hosts.Count.ToString(CultureInfo.InvariantCulture)} hosts on {where} (ports {CandidatePortList}): {answered.ToString(CultureInfo.InvariantCulture)} answered.";
     }
 
+    /// <summary>A listing server's row detail, <c>1 chat model</c> or <c>14 chat models</c> (2026-12-06: one phrase, the Claude Code server's row too). Pinned.</summary>
+    public static string ChatModels(int count) => count == 1 ? "1 chat model" : count.ToString(CultureInfo.InvariantCulture) + " chat models";
+
     /// <summary>
     /// One <c>GET {v1}/models</c>. 200 → exists with the chat models it listed; 401/403 → exists
     /// (an API that wants a key is still an API); anything else, a timeout or a refused connection
@@ -180,7 +183,7 @@ public sealed class LlmEndpointProbe
             {
                 string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
                 var (ids, ownedBy) = openAI ? (OpenAIApi.ChatModels(body), null) : ParseModels(body);
-                return new ProbeResult(true, ids, ids.Count == 1 ? "1 chat model" : $"{ids.Count.ToString(CultureInfo.InvariantCulture)} chat models", ownedBy, body);
+                return new ProbeResult(true, ids, ChatModels(ids.Count), ownedBy, body);
             }
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

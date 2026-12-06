@@ -192,7 +192,7 @@ public static class AdvisorText
     public const string NoQuestionError = "Error: question is required — what you want the advisor's view on.";
 
     /// <summary>No advisor is listed. Pinned.</summary>
-    public const string NoAdvisorsError = "Error: no advisors are set up (Advisor list in /settings › Advisors). Carry on without one.";
+    public const string NoAdvisorsError = "Error: no advisors are set up (Advisor list in /settings › Agents › Advisors). Carry on without one.";
 
     /// <summary>The model's call named an advisor switched off (2026-11-27): said so, so it neither retries it nor picks a near name. Pinned.</summary>
     public static string OffError(string profile) => $"Error: {profile} is switched off in the Advisor list; ask another advisor.";
@@ -496,7 +496,7 @@ public static class AdvisorText
         string text = "(made profile " + entry.Profile + " and added it as an advisor" + (entry.Role.Length == 0 ? "" : ", " + entry.Role)
             + ". It answers on the server and model saved in this profile; its actions in the Advisor list (/advisor list) change them, its role and its description.";
         return advisorsOn ? text + ")"
-            : text + " Advisors enabled is off, so the model won't ask it until you turn it on in /settings › Advisors; /advisor " + entry.Profile + " <question> asks it now.)";
+            : text + " Advisors enabled is off, so the model won't ask it until you turn it on in /settings › Agents › Advisors; /advisor " + entry.Profile + " <question> asks it now.)";
     }
 }
 

@@ -426,7 +426,7 @@ Under *Docker tools*, over *Docker engine pipe* (a socket on a Mac, [below](#doc
 
 Containers that serve an OpenAI-compatible API (vLLM, SGLang…) can be `/server` choices, one running at a time unless *Docker containers one at a time* is off. **Windows only.**
 
-Turn on *Docker servers enabled* and tick them in *Docker server containers* (`/settings` › Servers › Docker); the Docker tools needn't be on.
+Turn on *Docker servers enabled* and tick them in *Docker server containers* (`/settings` › Local › Docker); the Docker tools needn't be on.
 
 * The list holds containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. Examples: [vLLM](DOCKER_VLLM_WIN.md), [SGLang](DOCKER_SGLANG_WIN.md).
 * **Picking one:** `/server` lists a row per chosen container; `docker:<container>` picks one (also in `--url` and `NEONSIDEKICK_LLM_URL`).

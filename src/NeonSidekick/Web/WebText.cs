@@ -38,7 +38,7 @@ public enum FetchOutcome
     /// <summary>Anything else: DNS, a refused connection, TLS.</summary>
     Failed,
 
-    /// <summary>A file over <see cref="WebFetcher.MaxFileDownloadBytes"/> (<see cref="WebFetcher.DownloadAsync"/>, 2026-09-18): refused, never cut.</summary>
+    /// <summary>A file over the cap its caller set (<c>download_file</c>'s <c>Web download max (MB)</c>, a PDF's): refused, never cut.</summary>
     TooBig,
 }
 

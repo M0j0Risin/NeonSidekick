@@ -60,7 +60,7 @@ Once per machine; skip what you've done. Steps 1–4 are in Windows, the rest in
 ## Using them in NeonSidekick
 
 1. Run an example's command once to create its container (the first run downloads the model). From then on the app starts and stops it.
-2. On `/settings` › Servers › Docker, turn on *Docker servers enabled* and tick the container in *Docker server containers* (`vllm` is one of the *Docker server match words* by default).
+2. On `/settings` › Local › Docker, turn on *Docker servers enabled* and tick the container in *Docker server containers* (`vllm` is one of the *Docker server match words* by default).
 3. Pick the container in `/server`, or start the app with `--url docker:<container>`.
 
 The app runs one at a time by default, so the shared port is never a problem ([Docker servers](TOOLS.md#docker-servers)). With *Docker containers one at a time* off, give each container its own host port and a smaller memory share so both fit.

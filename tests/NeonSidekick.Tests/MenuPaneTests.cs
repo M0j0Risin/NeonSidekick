@@ -1030,6 +1030,75 @@ public class MenuPaneTests : IDisposable
     }
 
     /// <summary>
+    /// A notes row (2026-12-06, <see cref="MenuPage.Notes"/>, <c>/server</c>'s legend): drawn as plain text with no pointer and no rule, never a stop:
+    /// ↓ passes it and a click on it is a miss. A blank row is no stop on such a page either; a section's top shows its notes too (<see cref="MenuPage.LeadRow"/>).
+    /// </summary>
+    [Fact]
+    public async Task ANotesRow_IsPlainText_TheArrowsAndAClickPassIt()
+    {
+        var page = Page("one", "a note", "two") with { Notes = new HashSet<int> { 1 } };
+        Assert.True(page.IsStop(0));
+        Assert.False(page.IsStop(1));
+        Assert.True(page.IsStop(2));
+        Assert.Equal(1, page.LeadRow(2));
+        Assert.False((Page("one", "", "two") with { Notes = new HashSet<int>() }).IsStop(1));
+        Assert.True(Page("one", "", "two").IsStop(1));   // a page with neither: every row a stop, as ever
+
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        input.PushClick(4, 103);                         // the note: a miss
+        input.Push(Keys.Down);                           // past the note, onto two
+        input.Push(Keys.Enter);
+
+        Assert.Equal(new MenuPick(0, 2), await menu.PickAsync(page, 0, CancellationToken.None));
+        Assert.Contains("\n▸ one\n  a note\n  two\n", Output);
+        Assert.Contains("\n  one\n  a note\n▸ two\n", Output);
+        menu.Close();
+    }
+
+    /// <summary>
+    /// The buttons on a list row (2026-12-06, <see cref="MenuPage.ButtonsAt"/>, <c>/server</c>'s filters under its Embedded heading): the title keeps the
+    /// title alone, the row draws them from the pointer's column (" clear " columns 2–8, the dot 9, " edit " 10–15 on the screen), one click
+    /// presses one, a click between them or on the title is nothing, the key still presses it, and the cursor passes the row.
+    /// </summary>
+    [Fact]
+    public async Task ButtonsOnARow_DrawThere_AClickPressesOne_TheTitleHasNone()
+    {
+        var page = Page("one", "", "two") with { Buttons = [new MenuButton("clear", 'c'), new MenuButton("edit", null, On: true)], Notes = new HashSet<int> { 1 }, ButtonsAt = 1 };
+        Assert.Equal(MenuPane.TitleMarkup("Settings"), MenuPane.TopMarkup(page));
+        Assert.Equal([MenuPane.TitleMarkup("Settings")], MenuPane.TopRows(page, 40));
+        Assert.Contains($"[{Theme.TabLit.ToMarkup()}]edit[/]", InfoPane.ButtonRowMarkup(["clear", "edit"], new HashSet<int> { 1 }));
+        Assert.Equal(" clear · edit ", Markup.Remove(InfoPane.ButtonRowMarkup(["clear", "edit"], new HashSet<int>())));
+        Assert.Equal(0, InfoPane.ButtonRowAt(["clear", "edit"], 0));
+        Assert.Equal(0, InfoPane.ButtonRowAt(["clear", "edit"], 6));
+        Assert.Null(InfoPane.ButtonRowAt(["clear", "edit"], 7));   // the dot
+        Assert.Equal(1, InfoPane.ButtonRowAt(["clear", "edit"], 8));
+        Assert.Equal(1, InfoPane.ButtonRowAt(["clear", "edit"], 13));
+        Assert.Null(InfoPane.ButtonRowAt(["clear", "edit"], 14));
+
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        input.PushClick(12, 100);                        // the title: no buttons there now
+        input.PushClick(9, 103);                         // the dot between: a miss
+        input.PushClick(12, 103);                        // edit
+        Assert.Equal(new MenuPick(0, 0, Button: 1), await menu.PickAsync(page, 0, CancellationToken.None));
+        Assert.Contains("\n" + Titled("Settings") + "\n", Output);
+        Assert.Contains("\n▸ one\n   clear · edit", Output);
+
+        input.PushClick(5, 103);                         // clear
+        Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page, 0, CancellationToken.None));
+        input.Push(Keys.Char('c'));                      // its key, wherever the cursor is
+        Assert.Equal(new MenuPick(0, 2, Button: 0), await menu.PickAsync(page, 2, CancellationToken.None));
+        input.Push(Keys.Down, Keys.Enter);               // past the buttons' row
+        Assert.Equal(new MenuPick(0, 2), await menu.PickAsync(page, 0, CancellationToken.None));
+        menu.Close();
+    }
+
+    /// <summary>
     /// A button tied to one tab (2026-11-20, plan idempotent-mixing-ripple: <c>/mcp</c> › Servers' <c>a</c>): its key presses it on that tab
     /// of a page without <see cref="MenuPage.TabButtons"/>, and on another tab, one with a filter, the letter goes into the filter. The
     /// strip is the tabs' alone, its badge kept.

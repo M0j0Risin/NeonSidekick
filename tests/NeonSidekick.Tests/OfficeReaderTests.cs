@@ -860,7 +860,6 @@ public sealed class OfficeReaderTests
         Assert.True(ZipHead.Looks("PK\x03\x04"u8));
         Assert.False(ZipHead.Looks("PK\x05\x06"u8));
         Assert.True(ZipHead.Looks("PK\x05\x06"u8, allowEmpty: true));
-        Assert.True(NeonSidekick.Skills.SkillArchive.LooksLikeZip("PK\x05\x06"u8));
         Assert.Equal("C–E, H", PdfText.Runs([3, 4, 5, 8], CellReference.Column));
         Assert.Equal(RangeProblem.None, CellReference.TryParseRange("'a!b'!$B$2:$C$3", out string? sheet, out _, out string body));
         Assert.Equal("a!b", sheet);

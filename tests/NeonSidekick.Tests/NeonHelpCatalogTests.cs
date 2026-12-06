@@ -527,7 +527,7 @@ public class NeonHelpCatalogTests
         string both = Win("--url and --model");
         Assert.Contains("Flag `--url <url>`:", both, StringComparison.Ordinal);
         Assert.Contains("Flag `--model <id>`:", both, StringComparison.Ordinal);
-        Assert.Contains("Overrides: LLM URL at /settings › Servers › LLM › LLM URL", both, StringComparison.Ordinal);
+        Assert.Contains("Overrides: LLM URL at /settings › Client › LLM › LLM URL", both, StringComparison.Ordinal);
     }
 
     [Fact]

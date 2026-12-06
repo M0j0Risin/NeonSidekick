@@ -122,8 +122,8 @@ public class SlashCommandsTests
         // 2026-09-21, when /skills edit <name> came, and is again since 2026-09-23, when the scope page's edit row took its place.
         Assert.Equal((SlashCommand.Skills, ""), SlashCommands.Parse("/skills"));
         Assert.Equal((SlashCommand.Skills, ""), SlashCommands.Parse("  /SKILLS  "));
-        // Since 2026-09-26 the argument is the handler's again: /skills add <source> installs, any other word is its usage error.
-        Assert.Equal((SlashCommand.Skills, "add anthropics/skills/pdf --yes"), SlashCommands.Parse("/skills add anthropics/skills/pdf --yes"));
+        // Since 2026-09-26 the argument is the handler's again: /skills add <source> installed until 2026-12-06; new and purge now, any other word the usage error.
+        Assert.Equal((SlashCommand.Skills, "new code-review --global"), SlashCommands.Parse("/skills new code-review --global"));
         Assert.Equal((SlashCommand.Skills, "haiku write one about rain"), SlashCommands.Parse("/SKILLS  haiku write one about rain "));
         Assert.Equal((SlashCommand.Skills, "list"), SlashCommands.Parse("/skills list"));   // /skill list was the pane for part of 2026-09-18
         Assert.Equal((SlashCommand.Loop, "3 hi there"), SlashCommands.Parse("/loop 3 hi there"));   // 2026-09-21: the count and the message are the handler's

@@ -30,7 +30,7 @@ public static class SkillEventKinds
     /// <summary>A supporting file written or edited beside the SKILL.md.</summary>
     public const string File = "file";
 
-    /// <summary><c>/skills add</c> put it there, or replaced it from the same origin.</summary>
+    /// <summary><c>/skills add</c> put it there, or replaced it from the same origin (2026-09-26 to 2026-12-06): kept for the old rows.</summary>
     public const string Installed = "installed";
 
     /// <summary>The reconcile found its SKILL.md written since the app last did: an edit the app did not make.</summary>
@@ -70,7 +70,7 @@ public static class SkillActors
     /// <summary>The user: an edit outside the app, a revert, a load the turn asked for.</summary>
     public const string User = "user";
 
-    /// <summary><c>/skills add</c>.</summary>
+    /// <summary><c>/skills add</c> (retired 2026-12-06): kept for the old rows, which read "an install's".</summary>
     public const string Install = "install";
 
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class SkillRecordStore : IDisposable
             }) > 0;
 
     /// <summary>
-    /// The app made the skill (<c>skill_editor</c>'s create, a reflection's, <c>/skills add</c>'s install): created and modified at
+    /// The app made the skill (<c>skill_editor</c>'s create, a reflection's): created and modified at
     /// <paramref name="at"/>, never used. A row left by an earlier folder of the same name starts over, its events and revisions
     /// with it (2026-10-02): they were another skill's.
     /// </summary>

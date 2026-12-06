@@ -11,12 +11,12 @@ public readonly record struct SkillReconcile(int Added, int Removed, int Modifie
 /// <summary>
 /// What the skill records know of one skill (2026-10-02, <see cref="SkillRecords.FactsOf"/>), for the reflection's catalog and the Skills
 /// pane's caption: the turns' uses, how many times a reflection wrote it and its newest such write, when the user last changed it by hand
-/// (only while that is its latest change), the repository it was installed from and the reflections' writes since that install.
+/// (only while that is its latest change). The install's origin and the writes since it went with <c>/skills add</c> (2026-12-06).
 /// </summary>
-public sealed record SkillFacts(SkillUseFacts? Uses, int ReflectionWrites, SkillEvent? LastReflectionWrite, DateTimeOffset? HandEditedAt, string? InstalledFrom, int ReflectionWritesSinceInstall)
+public sealed record SkillFacts(SkillUseFacts? Uses, int ReflectionWrites, SkillEvent? LastReflectionWrite, DateTimeOffset? HandEditedAt)
 {
-    /// <summary>Nothing worth a line: never loaded, never written by a reflection, not edited by hand, not installed.</summary>
-    public bool IsEmpty => Uses is null && ReflectionWrites == 0 && HandEditedAt is null && InstalledFrom is null;
+    /// <summary>Nothing worth a line: never loaded, never written by a reflection, not edited by hand.</summary>
+    public bool IsEmpty => Uses is null && ReflectionWrites == 0 && HandEditedAt is null;
 }
 
 /// <summary>What a <see cref="SkillRecords.Restore"/> came to.</summary>
@@ -54,12 +54,12 @@ public sealed record SkillRevert(SkillRevertOutcome Outcome, SkillRevision? Revi
 /// <see cref="SkillRecordStore"/>. The writers tell it what they did:
 /// <list type="bullet">
 /// <item><c>skill_editor</c> and the reflection, through <see cref="Edited"/>;</item>
-/// <item><c>/skills add</c>, through <see cref="Installed"/>;</item>
 /// <item>the Skills pane's move, rename and delete, through <see cref="Moved"/>, <see cref="Renamed"/> and <see cref="Deleted"/>;</item>
 /// <item><c>load_skill</c>, through <see cref="Used"/> (the <c>/botchat</c> preload too until it went, 2026-10-04).</item>
 /// </list>
 /// Anything the app did not do itself (a hand edit, an edit in the editor the pane opened, a folder dropped in or taken out)
-/// is caught by <see cref="Reconcile"/> at startup, at every profile load, after an install and before a purge.
+/// is caught by <see cref="Reconcile"/> at startup, at every profile load and before a purge. (<c>/skills add</c> told it of an install
+/// until 2026-12-06; an old install's rows still read as one.)
 /// <para>The profile a row belongs to is the name of the folder the profile's skills root sits in
 /// (<c>&lt;home&gt;\profiles\&lt;name&gt;\skills</c>), read from the roots in force (<see cref="ProfileOf"/>). A reflection decided
 /// before a profile switch therefore records under the profile it wrote into. External skills are never recorded (the
@@ -263,45 +263,6 @@ public sealed class SkillRecords
         return now;
     }
 
-    /// <summary><c>/skills add</c> put a skill in <paramref name="directory"/>: created, or modified when it replaced one.</summary>
-    public void Installed(SkillScope scope, string directory, bool updated) => Installed(new SkillInstallResult(true, updated, scope, directory));
-
-    /// <summary>
-    /// <c>/skills add</c> put a skill in place: created, or modified when it replaced one; an <c>installed</c> event carrying the origin
-    /// (2026-10-02), and on an update the replaced SKILL.md as a revision.
-    /// </summary>
-    public void Installed(SkillInstallResult result)
-    {
-        ArgumentNullException.ThrowIfNull(result);
-        if (SkillScopes.IsReadOnly(result.Scope) || Hidden(result.Scope, result.Directory))
-        {
-            return;
-        }
-
-        var roots = _roots();
-        string folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(result.Directory));
-        string profile = ProfileOf(roots);
-        var now = _time.GetUtcNow();
-        var at = WrittenAt(roots, result.Scope, folder, now);
-        if (result.Updated)
-        {
-            _store.Modified(result.Scope, profile, folder, folder, at);
-            DiagnosticLog.Debug(SkillCatalog.Category, SkillRecordText.ModifiedLogLine(result.Scope, folder));
-            if (result.Previous is not null && _store.AddRevision(result.Scope, profile, folder, SkillCatalog.FileName, result.Previous, SkillActors.Install, now))
-            {
-                _store.DropHandCopies(result.Scope, profile, folder, SkillCatalog.FileName);
-            }
-        }
-        else
-        {
-            _store.Created(result.Scope, profile, folder, folder, at);
-            DiagnosticLog.Debug(SkillCatalog.Category, SkillRecordText.CreatedLogLine(result.Scope, folder));
-        }
-
-        string origin = SkillProvenance.Read(result.Directory)?.Repo ?? "";
-        _store.AddEvent(result.Scope, profile, folder, SkillEventKinds.Installed, SkillActors.Install, profile, now, detail: origin);
-    }
-
     /// <summary>The skill's instructions were loaded (<c>load_skill</c>): last used now.</summary>
     public void Used(Skill skill)
     {
@@ -345,7 +306,7 @@ public sealed class SkillRecords
 
     /// <summary>
     /// What the records know of <paramref name="skill"/> (2026-10-02): its uses, the reflections' writes, a hand edit as its latest
-    /// change, where it was installed from and whether a reflection changed it since. Null for an external skill or one with no row.
+    /// change (an old install's row still counts as a change). Null for an external skill or one with no row.
     /// </summary>
     public SkillFacts? FactsOf(Skill skill)
     {
@@ -358,16 +319,11 @@ public sealed class SkillRecords
         var events = _store.Events(row.Id);
         var reflectionWrites = events.Where(e => e.Actor == SkillActors.Reflection && SkillEventKinds.Written.Contains(e.Kind)).ToList();
         var lastChange = events.LastOrDefault(e => SkillEventKinds.Written.Contains(e.Kind) || e.Kind is SkillEventKinds.HandEdit or SkillEventKinds.Installed or SkillEventKinds.Reverted);
-        var installed = events.LastOrDefault(e => e.Kind == SkillEventKinds.Installed);
-        string? origin = SkillProvenance.Read(skill.Directory)?.Repo;
-        int sinceInstall = origin is null ? 0 : reflectionWrites.Count(e => installed is null || e.At >= installed.At);
         return new SkillFacts(
             _store.UseFacts(row.Id),
             reflectionWrites.Count,
             reflectionWrites.LastOrDefault(),
-            lastChange is { Kind: SkillEventKinds.HandEdit } ? lastChange.At : null,
-            string.IsNullOrEmpty(origin) ? null : origin,
-            sinceInstall);
+            lastChange is { Kind: SkillEventKinds.HandEdit } ? lastChange.At : null);
     }
 
     /// <summary>The usage line of <paramref name="skill"/> (<see cref="SkillText.UsageLine(SkillFacts, TimeZoneInfo)"/>), null when the records know nothing of it.</summary>
@@ -385,9 +341,6 @@ public sealed class SkillRecords
         var roots = _roots();
         return _store.LastWrite(ProfileOf(roots), SkillActors.Reflection, roots.GlobalOn);
     }
-
-    /// <summary>How many times a reflection changed the installed skill <paramref name="skill"/> since its install (the update page's warning).</summary>
-    public int ReflectionChangesSinceInstall(Skill skill) => FactsOf(skill)?.ReflectionWritesSinceInstall ?? 0;
 
     /// <summary>
     /// Each skill's version as the Offered tab shows it (2026-10-07, the user's ask: <c>v4</c>): 1 for the text in place and one more
@@ -761,7 +714,7 @@ public sealed class SkillRecords
     /// <item>A row whose folder is gone goes.</item>
     /// <item>The rows of a profile whose folder no longer exists go too.</item>
     /// </list>
-    /// Folders are matched by name without case. A dot-folder (the installer's parked copy) is no skill. <paramref name="known"/>
+    /// Folders are matched by name without case. A dot-folder (an old install's parked copy, from the retired <c>/skills add</c>) is no skill. <paramref name="known"/>
     /// is the catalog's skills, for their frontmatter names. A folder it does not know keeps its folder name.
     /// </summary>
     public SkillReconcile Reconcile(IEnumerable<Skill> known)

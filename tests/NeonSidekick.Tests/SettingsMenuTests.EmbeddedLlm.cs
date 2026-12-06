@@ -25,15 +25,15 @@ public partial class SettingsMenuTests
     private static int NormalRow(string id) => EmbeddedModelCatalog.Models.Where(m => !m.Uncensored).ToList().FindIndex(m => m.Id == id);
 
     [Fact]
-    public void TheTab_IsAfterSelfHosted_WithItsRows_AllButTheDownloadModeAndIdleUnloadReconnecting()
+    public void TheTab_IsLocalsFirst_WithItsRows_AllButTheDownloadModeAndIdleUnloadReconnecting()
     {
         int tab = (int)SettingsTab.Embedded;
         Assert.Equal("Embedded", SettingsMenu.TabTitles[tab]);
-        Assert.Equal("Self-hosted", SettingsMenu.TabTitles[tab - 1]);   // after Self-hosted (Http until 2026-12-04; back after it later that day, the user's change of mind, right after Common for part of the day); third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
-        Assert.Equal("LLM", SettingsMenu.TabTitles[tab - 2]);   // Common 2026-10-10 to 2026-12-05
-        Assert.Equal("Layout", SettingsMenu.TabTitles[tab - 3]);   // the Client group's last since 2026-12-05 (TTS, STT and Layout moved under it); Botchat from 2026-11-29   // the Client group's last since 2026-11-29 (Web UI before it, Toolbars a root tab last); Toolbars from 2026-11-21
-        Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 1]);   // the Docker servers' tab (2026-10-02, the user's ask: next to Embedded)
-        Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 2]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
+        Assert.Equal((1, 0), SettingsMenu.PlaceOf(SettingsTab.Embedded));   // Local's first since 2026-12-06 (the user's ask)
+        Assert.Equal("Layout", SettingsMenu.TabTitles[tab - 1]);   // the Client group's last before it since 2026-12-06
+        Assert.Equal("Self-hosted", SettingsMenu.TabTitles[tab + 1]);   // before Self-hosted since 2026-12-06; after Self-hosted until then (Http until 2026-12-04; back after it later that day, the user's change of mind, right after Common for part of the day); third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
+        Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 2]);   // the Docker servers' tab (2026-10-02, the user's ask: next to Embedded; Self-hosted between since 2026-12-06)
+        Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 3]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
         // The switch first and MTP last (2026-09-29, the user's asks); the VRAM budget under the GPU layers (later that day), the HF
         // download type under the catalog (2026-09-30; under the filter type until it went, 2026-10-02), VRAM only under the budget (2026-10-01),
         // the idle unload under the download mode (2026-11-16, plan lucid-roaming-lantern #44); the warm-up under the idle unload, the KV cache

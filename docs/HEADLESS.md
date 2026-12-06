@@ -127,7 +127,6 @@ They need no server unless the row says so.
 | `/code-audit …` | [Code audit](COMMANDS.md#code-audit), every pass run without waiting (below). Needs a server, *LLM offer tools* and `read_file`. |
 | `/claude <message>` | Asks [Claude Code](COMMANDS.md#claude-code-from-the-chat): `Claude: ` and the reply, then the cost. Nothing is asked; what *Claude Code command permissions* doesn't allow is denied. |
 | `/advisor [<name> <question>]`, `/advisor templates`, `/advisor new <template> [<name>]` | Lists the advisors, or prints one advisor's answer and adds it to the conversation; lists the advisor templates; makes an advisor from one (a one-word name). `/advisor list` is an `[error]`: it opens a pane. |
-| `/skills add <source> [--global\|--profile] [--yes]` | [Installs a skill](SETTINGS.md#installing-skills); without `--yes` it only previews, listing several matches as ids to type back. |
 | `/ha …`, `/docker …` | Drive Home Assistant and Docker directly; *Home Assistant action policy* and *Docker writes* don't apply. `/ha camera [<name>]` saves the still in `home-cameras` and prints its path. |
 | `/eventlog …` | Prints a log's events, newest first, in full text, with the [event-log tools](TOOLS.md#event-logs)' filter words; offered computers only. A Mac's logs: [`/eventlog`](COMMANDS.md#admin). |
 | `/net …` | Prints a [network](TOOLS.md#network) check; ignores *Network tools reach*, the host lists and the per-turn budget, with a line when the model's own call would be refused. |
@@ -159,7 +158,7 @@ They need no server unless the row says so.
 
 - Case doesn't matter. `/exit`, `/new`, `/clear` and `/splash` must be alone on the line: `/new please` goes to the model as text.
 - With no server, messages and the commands that need one get `Neon: [error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.`
-- Automatic compaction (*LLM auto compact (%)*) and the mid-reply guard (*LLM tool compact mode*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([Servers](SETTINGS.md#servers)).
+- Automatic compaction (*LLM auto compact (%)*) and the mid-reply guard (*LLM tool compact mode*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
 
 ### Plans, gap reviews, audits and Ralph loops
 

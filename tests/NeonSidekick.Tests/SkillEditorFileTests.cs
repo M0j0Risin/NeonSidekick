@@ -202,7 +202,7 @@ public class SkillEditorFileTests : IDisposable
             ? $"Error: '{path}' is the skill itself; change skill 'emojese' with action update (description, instructions), or edit_file for part of its instructions"
             : $"Error: '{path}' in skill 'emojese' is the app's, not the skill's; pick another path", answer);
         Assert.Equal(before, File.ReadAllText(Path.Combine(folder, SkillCatalog.FileName)));
-        Assert.False(File.Exists(Path.Combine(folder, SkillProvenance.FileName)));
+        Assert.False(File.Exists(Path.Combine(folder, SkillMarker.FileName)));
     }
 
     [Fact]

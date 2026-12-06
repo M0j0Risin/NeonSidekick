@@ -106,7 +106,7 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
-    public async Task Server_OnThePane_TheEmbeddedRowsAreMarked_TheLegendGivingWayToATypedFilter()
+    public async Task Server_OnThePane_TheEmbeddedRowsAreMarked_TheTypedFilterCountsInTheCaption()
     {
         _console.Profile.Width = 240;
         var (menu, pane) = PaneMenu();
@@ -115,7 +115,7 @@ public partial class SettingsMenuTests
         var servers = new[] { Server(1234, "LM Studio", "lm"), Embedded("gemma-4-31b"), Embedded("gemma-4-e2b") };
 
         Push(Keys.Char('s'));                   // size: fits: the 31B goes, LM Studio stays
-        Push(Keys.Down, Keys.Enter);            // the second row left: E2B
+        Push(Keys.Up, Keys.Enter);              // opened on LM Studio (Self-hosted, 2026-12-06): up to E2B, Embedded's one row left
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.DoesNotContain("An estimate for this GPU", Output);   // /server's note went too (2026-12-02)
         Assert.Contains(EmbeddedLlmText.FitMarksLegend, Output);
@@ -123,10 +123,14 @@ public partial class SettingsMenuTests
         Assert.Contains(" size: any · ⇉ drafter · ", Output);   // /server's list still opens on any
         Assert.Contains(" size: fits · ⇉ drafter · ", Output);
 
-        _console.Input.PushText("e2b");         // typed: the filter's caption in the legend's place
+        _console.Input.PushText("e2b");         // typed: the filter's count the caption; the legend stays Embedded's rows (2026-12-06)
         Push(Keys.Enter);
+        int mark = Output.Length;
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
-        Assert.Contains(MenuFilter.Caption("e2b", 1, 3), Output);
+        Assert.Contains(MenuFilter.Caption("e2b", 1, 3), Output[mark..]);
+        string last = Output[Output.LastIndexOf(MenuFilter.Caption("e2b", 1, 3), StringComparison.Ordinal)..];
+        Assert.True(last.IndexOf(" size: any · ", StringComparison.Ordinal) < last.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal));   // buttons, then the legend, still lead
+        Assert.DoesNotContain("── Embedded", last);   // one section left: no heading
         pane.Dispose();
     }
 

@@ -13,11 +13,11 @@ public partial class SettingsMenuTests
         new("id-" + name, name, image ?? name + "/image:latest", "sha", state, state, 0, port == 0 ? [] : [new DockerPort("0.0.0.0", port, port, "tcp")], labels ?? new Dictionary<string, string>(), [], [], command);
 
     [Fact]
-    public void TheDockerTab_IsAfterEmbedded_WithItsEightRows_OnlyTheSwitchReconnecting()
+    public void TheDockerTab_IsLocalsLast_WithItsEightRows_OnlyTheSwitchReconnecting()
     {
         int tab = (int)SettingsTab.Docker;
         Assert.Equal("Docker", SettingsMenu.TabTitles[tab]);
-        Assert.Equal("Embedded", SettingsMenu.TabTitles[tab - 1]);   // Self-hosted, then Embedded, before it (later on 2026-12-04, the user's change of mind; Self-hosted for part of that day)
+        Assert.Equal("Self-hosted", SettingsMenu.TabTitles[tab - 1]);   // Embedded, then Self-hosted, before it since 2026-12-06 (Local's last, the user's ask); Self-hosted, then Embedded, until then (later on 2026-12-04, the user's change of mind; Self-hosted for part of that day)
         Assert.Equal([SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit], SettingsMenu.TabFields[tab]);
         Assert.Equal(["Docker servers enabled", "Docker server containers", "Docker server match words", "Docker container stop timeout (s)", "Docker container post-stop delay (s)", "Docker container ready timeout (s)", "Docker containers one at a time", "Docker containers stop on exit"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));   // "Docker server …" until 2026-11-23 (the user's ask)
         // On the tab the five read Container… (the full names keep "Docker " for notices and help).

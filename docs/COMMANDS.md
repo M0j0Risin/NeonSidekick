@@ -92,8 +92,8 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A word picks that kind; Docker servers are Windows only. |
-| `/server kv` | Opens `/settings` › Servers › Embedded on the *Embedded KV cache* row. |
+| `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning, listed under Embedded, Self-hosted, Docker and Frontier. A word picks that kind; Docker servers are Windows only. |
+| `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
 | `/hf` | Opens the Hugging Face pane on the trending GGUF chat repos, each with the quant that fits this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
@@ -149,7 +149,6 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
-| `/skills add <source> [--global\|--profile]` | Installs an [Agent Skill](https://agentskills.io) after a preview: search words, `owner/repo[/skill]`, a GitHub URL or a `.zip` URL. See [Installing skills](SETTINGS.md#installing-skills). |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
 | `/sys persona [reset\|template [<id>]]`, `/sys operata [reset]`, `/sys vocalia [reset]` | Edits `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
@@ -535,7 +534,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 
 ### Claude Code from the chat
 
-`/claude <message>` runs the `claude` CLI headless in the working directory. Settings: `/settings` › Servers › [Anthropic](SETTINGS.md#anthropic).
+`/claude <message>` runs the `claude` CLI headless in the working directory. Settings: `/settings` › Frontier › [Anthropic](SETTINGS.md#anthropic).
 
 * The reply streams in under Claude's name, each tool on a dim line, with a cost footer.
 * The pair joins the conversation as `[to Claude]` and `[Claude]`, for the local model to build on; Claude doesn't see the local conversation.

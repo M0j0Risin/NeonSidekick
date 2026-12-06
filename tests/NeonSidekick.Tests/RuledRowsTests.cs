@@ -92,4 +92,41 @@ public sealed class RuledRowsTests
         Assert.Equal([SectionRule.Markup("Model"), "a"], top.Rows);
         Assert.Equal(1, top.RowOf(0));
     }
+
+    /// <summary>
+    /// The four-argument form (2026-12-06, <c>/server</c>'s sections, the user's asks): a blank row before each heading after the list's first row,
+    /// a group's lead blocks under its heading with a blank row around each ("blank around both"), none at the list's top, an empty block left
+    /// out with its blank, a null heading drawing no rule; every blank and block row a note, no item, so the picks still map.
+    /// </summary>
+    [Fact]
+    public void LeadBlocksAndGaps_AreNotes_AndThePicksStillMap()
+    {
+        var ruled = RuledRows.Of([["lead"], ["e1", "e2"], [], ["s1"]], [null, "Embedded", "Docker", "Self-hosted"], [null, [["buttons"], [], ["legend 1", "legend 2"]], null, null], gap: true);
+
+        Assert.Equal(["lead", "", SectionRule.Markup("Embedded"), "", "buttons", "", "legend 1", "legend 2", "", "e1", "e2", "", SectionRule.Markup("Self-hosted"), "s1"], ruled.Rows);
+        Assert.Equal([2, 12], ruled.Headings!.Order());
+        Assert.Equal([1, 3, 4, 5, 6, 7, 8, 11], ruled.Notes!.Order());
+        Assert.Equal(4, ruled.BlockRow(1, 0));
+        Assert.Null(ruled.BlockRow(1, 1));   // the empty block, left out with its blank
+        Assert.Equal(6, ruled.BlockRow(1, 2));
+        Assert.Equal(4, ruled.Items);
+        Assert.Equal(0, ruled.ItemOf(0));
+        Assert.Equal(-1, ruled.ItemOf(4));
+        Assert.Equal(-1, ruled.ItemOf(1));
+        Assert.Equal(1, ruled.ItemOf(9));
+        Assert.Equal(3, ruled.ItemOf(13));
+        Assert.Equal(9, ruled.RowOf(1));
+        Assert.Equal(13, ruled.RowOf(3));
+
+        // No headings (one kind left): no rule anywhere, the blocks first with no blank above them at the top; a group with blocks and no rows still drawn.
+        var alone = RuledRows.Of([[], []], [null, null], [null, [["buttons"], ["legend"], ["no match"]]], gap: true);
+        Assert.Equal(["buttons", "", "legend", "", "no match"], alone.Rows);
+        Assert.Null(alone.Headings);
+        Assert.Equal(0, alone.Items);
+        Assert.Equal(0, alone.BlockRow(1, 0));
+
+        // The older forms are as they were: a bare rule between two groups.
+        Assert.Equal(["a", SectionRule.Bare, "b"], RuledRows.Of([["a"], ["b"]]).Rows);
+        Assert.Null(RuledRows.Of([["a"], ["b"]]).Notes);
+    }
 }

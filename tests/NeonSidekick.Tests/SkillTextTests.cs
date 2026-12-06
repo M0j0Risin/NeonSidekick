@@ -30,16 +30,14 @@ public class SkillTextTests
     {
         // The reflection's catalog and the Skills › name page (2026-09-19; over the skill records since 2026-10-02).
         Assert.Equal("loaded 12 times across 6 sessions, 4 followed by errors; last loaded 2026-09-11 14:05; written by a reflection 2× (updated 2026-09-11 14:05)",
-            SkillText.UsageLine(new SkillFacts(new SkillUseFacts(12, 6, 4, At), 2, Write(SkillEventKinds.File), null, null, 0), Zone));
-        Assert.Equal("loaded 1 time; last loaded 2026-09-11 14:05", SkillText.UsageLine(new SkillFacts(new SkillUseFacts(1, 0, 0, At), 0, null, null, null, 0), Zone));
-        Assert.Equal("written by a reflection 1× (created 2026-09-11 14:05)", SkillText.UsageLine(new SkillFacts(null, 1, Write(SkillEventKinds.Created), null, null, 0), Zone));
-        Assert.Equal("edited by hand 2026-09-11 14:05; installed from owner/repo, changed by a reflection since",
-            SkillText.UsageLine(new SkillFacts(null, 0, null, At, "owner/repo", 1), Zone));
-        Assert.Equal("installed from owner/repo", SkillText.UsageLine(new SkillFacts(null, 0, null, null, "owner/repo", 0), Zone));
-        var none = new SkillFacts(null, 0, null, null, null, 0);
+            SkillText.UsageLine(new SkillFacts(new SkillUseFacts(12, 6, 4, At), 2, Write(SkillEventKinds.File), null), Zone));
+        Assert.Equal("loaded 1 time; last loaded 2026-09-11 14:05", SkillText.UsageLine(new SkillFacts(new SkillUseFacts(1, 0, 0, At), 0, null, null), Zone));
+        Assert.Equal("written by a reflection 1× (created 2026-09-11 14:05)", SkillText.UsageLine(new SkillFacts(null, 1, Write(SkillEventKinds.Created), null), Zone));
+        Assert.Equal("edited by hand 2026-09-11 14:05", SkillText.UsageLine(new SkillFacts(null, 0, null, At), Zone));   // "; installed from …" until 2026-12-06
+        var none = new SkillFacts(null, 0, null, null);
         Assert.True(none.IsEmpty);
         Assert.Equal("never loaded", SkillText.UsageLine(none, Zone));
-        Assert.Equal(SkillText.NeverLoaded, SkillText.UsageLine(new SkillFacts(null, 1, null, null, null, 0), Zone));   // a count with no mark is no fact
+        Assert.Equal(SkillText.NeverLoaded, SkillText.UsageLine(new SkillFacts(null, 1, null, null), Zone));   // a count with no mark is no fact
         Assert.Throws<ArgumentNullException>(() => SkillText.UsageLine(none, null!));
     }
 
@@ -49,7 +47,5 @@ public class SkillTextTests
         // The reflection's write guard (2026-10-02).
         Assert.Equal("Error: load skill 'haiku' with load_skill before rewriting it, then keep what still holds", SkillText.LoadBeforeRewrite("haiku"));
         Assert.Equal("Error: skill 'haiku' changed since you loaded it; load it again and build on the new text", SkillText.ChangedSinceLoad("haiku"));
-        Assert.StartsWith("Error: skill 'pdf' was installed from owner/repo, and a reflection leaves an installed skill as it is;", SkillText.InstalledReadOnly("pdf", "owner/repo"), StringComparison.Ordinal);
-        Assert.Contains("installed from a skill source,", SkillText.InstalledReadOnly("pdf", ""), StringComparison.Ordinal);
     }
 }

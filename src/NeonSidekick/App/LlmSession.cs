@@ -62,7 +62,7 @@ internal sealed partial class LlmSession : IDisposable
     /// (later that day, the user's call). Pinned.
     /// </summary>
     public const string NoEmbeddedLine =
-        "LLM: no server set and no embedded model downloaded. Download one in /settings › Servers › Embedded, set LLM URL, or turn on LLM server scan mode.";
+        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set LLM URL, or turn on LLM server scan mode.";
 
     private readonly LlmEndpointProbe _probe;
     private readonly ContextLengthProbe _contextProbe;
@@ -1073,7 +1073,7 @@ internal sealed partial class LlmSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(effective);
         return _claudeCliOffered(effective)
-            ? [new LlmServer(ClaudeCliEndpoint.BaseUrl, ClaudeCliEndpoint.ServerName, new ProbeResult(true, ClaudeCliEndpoint.Models, ClaudeCliText.RowDetail))]
+            ? [new LlmServer(ClaudeCliEndpoint.BaseUrl, ClaudeCliEndpoint.ServerName, new ProbeResult(true, ClaudeCliEndpoint.Models, LlmEndpointProbe.ChatModels(ClaudeCliEndpoint.Models.Count)))]
             : [];
     }
 
@@ -1624,7 +1624,7 @@ internal sealed partial class LlmSession : IDisposable
         if (ClaudeCliEndpoint.IsClaudeCli(Endpoint?.BaseUrl) || (Endpoint is null && _claudeCliOffered(_effective) && ClaudeCliEndpoint.IsClaudeCli(_configuredUrl)))
         {
             // The Claude CLI (2026-09-30): its list is the --model aliases, asked of no one.
-            return Task.FromResult<ProbeResult?>(new ProbeResult(true, ClaudeCliEndpoint.Models, ClaudeCliText.RowDetail));
+            return Task.FromResult<ProbeResult?>(new ProbeResult(true, ClaudeCliEndpoint.Models, LlmEndpointProbe.ChatModels(ClaudeCliEndpoint.Models.Count)));
         }
 
         if (DockerEndpoint.IsDocker(Endpoint?.BaseUrl) || (Endpoint is null && DockerEndpoint.IsDocker(_configuredUrl)))
@@ -1686,7 +1686,7 @@ internal sealed partial class LlmSession : IDisposable
         if (ClaudeCliEndpoint.IsClaudeCli(saved.LlmUrl))
         {
             return _claudeCliOffered(saved)
-                ? (new ProbeResult(true, ClaudeCliEndpoint.Models, ClaudeCliText.RowDetail), null)
+                ? (new ProbeResult(true, ClaudeCliEndpoint.Models, LlmEndpointProbe.ChatModels(ClaudeCliEndpoint.Models.Count)), null)
                 : (null, Advisors.AdvisorText.ModelListClaudeNotOffered);
         }
 

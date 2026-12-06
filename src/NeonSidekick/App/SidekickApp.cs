@@ -519,7 +519,7 @@ public sealed partial class SidekickApp
     private ProjectSkillSource? HeadlessProjectSource() =>
         EffectiveSettings.AgentSkills && EffectiveSettings.ProjectSkills ? _headlessProjectSource : null;
 
-    /// <summary>The headless run's skill records (2026-09-30): what <c>/skills add</c>'s host tells of an install; null outside a run.</summary>
+    /// <summary>The headless run's skill records (2026-09-30), which the turn's skills read; null outside a run. (<c>/skills add</c>'s host told it of an install until 2026-12-06.)</summary>
     private SkillRecords? _headlessSkillRecords;
 
     /// <summary>
@@ -1866,15 +1866,6 @@ public sealed partial class SidekickApp
                 {
                     await ForgetConversationAsync().ConfigureAwait(false);
                     await HeadlessLineAsync(HeadlessReplyPrefix + (isClear ? "(conversation cleared)" : ChatScreen.NewConversationNotice)).ConfigureAwait(false);
-                    continue;
-                }
-
-                // /skills add (2026-09-26): ahead of the server check, since an install needs no LLM; the screen's flow,
-                // several hits listed as ids and nothing written without --yes. A bare /skills still goes to the model.
-                if (LineParse(text) is (SlashCommand.Skills, var skillArgs)
-                    && skillArgs.Split(' ', 2)[0].Equals(Skills.SkillInstallText.AddWord, StringComparison.OrdinalIgnoreCase))
-                {
-                    await HeadlessSkillsAddAsync(skillArgs, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -4010,69 +4001,6 @@ public sealed partial class SidekickApp
             session.History.AddUser(Claude.ClaudeText.HistoryUser(prompt));
             session.History.AddAssistant(Claude.ClaudeText.HistoryReply(reply.ToString()));
         }
-    }
-
-    /// <summary>
-    /// <c>/skills add &lt;source&gt; [--global] [--yes]</c> headless (2026-09-26): <see cref="Skills.SkillInstallFlow"/>
-    /// over lines — the preview as plain lines, the rest as <c>[notice]</c> / <c>[warning]</c> / <c>[error]</c>.
-    /// </summary>
-    private async Task HeadlessSkillsAddAsync(string args, CancellationToken cancellationToken)
-    {
-        string rest = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is { Length: 2 } parts ? parts[1] : "";
-        var host = new HeadlessSkillHost(this);
-        if (rest.Length == 0)
-        {
-            host.Error(Skills.SkillInstallText.UsageError);
-        }
-        else
-        {
-            await new Skills.SkillInstallFlow(new Skills.SkillHub(_web.Fetcher)).RunAsync(rest, host, cancellationToken).ConfigureAwait(false);
-        }
-
-        foreach (string line in host.Lines)
-        {
-            await HeadlessNoticeLineAsync(line).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>The install flow's host headless: every line kept, written once the flow is done.</summary>
-    private sealed class HeadlessSkillHost(SidekickApp app) : Skills.ISkillInstallHost
-    {
-        public List<string> Lines { get; } = [];
-
-        public bool Headless => true;
-
-        public SkillRoots Roots => SkillRoots.For(app._settings, app._externalSkills);
-
-        public bool External => app.EffectiveSettings.ExternalSkills;
-
-        public bool SkillsEnabled => app.EffectiveSettings.AgentSkills;
-
-        public Web.FetchOptions FetchOptions => WebAccess.Options(app.EffectiveSettings);
-
-        public TimeProvider Time => app._time;
-
-        public void Notice(string text) => Lines.Add("[notice] " + text);
-
-        public void Warning(string text) => Lines.Add("[warning] " + text);
-
-        public void Error(string text) => Lines.Add("[error] " + text);
-
-        public void Preview(string markdown) => Lines.AddRange(markdown.Split('\n'));
-
-        public Task<T> SpinAsync<T>(string label, Func<Task<T>> work) => work();
-
-        public Task<int?> PickAsync(string title, IReadOnlyList<string> rows, CancellationToken cancellationToken) => Task.FromResult<int?>(null);
-
-        public Task<Skills.SkillScope?> ConfirmAsync(Skills.SkillCandidate candidate, Skills.SkillSource source, Skills.SkillInstallCheck check, Skills.SkillScope? preselect, CancellationToken cancellationToken) =>
-            Task.FromResult<Skills.SkillScope?>(null);
-
-        // Nothing to rescan: headless's catalog is scanned at every turn.
-        public void Rescan()
-        {
-        }
-
-        public void Installed(Skills.SkillInstallResult result) => app._headlessSkillRecords?.Installed(result);
     }
 
     /// <summary>

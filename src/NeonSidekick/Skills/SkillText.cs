@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Sessions;
 
@@ -12,6 +13,12 @@ namespace NeonSidekick.Skills;
 /// </summary>
 public static class SkillText
 {
+    /// <summary>
+    /// A skill whose SKILL.md is past the cap, refused by the convert to a command (2026-11-28; the skill installer's refusal until 2026-12-06,
+    /// moved here when <c>/skills add</c> was retired). Pinned.
+    /// </summary>
+    public static string SkillMdTooBigRefusal(long bytes, long max) => $"its SKILL.md is {FileText.Size(bytes)}, over the {FileText.Size(max)} cap";
+
     /// <summary>A move into a repo whose skills folder leads elsewhere (2026-11-24, review #28): the detail of its refusal.</summary>
     public const string DestinationLinked = "the repo's skills folder is a link that leads outside the repo";
 
@@ -323,14 +330,6 @@ public static class SkillText
     public static string Disabled(string name) =>
         $"Error: skill '{name}' is disabled by the user: it is not offered and cannot be changed until they enable it on /skills. Do not write another skill for the same topic";
 
-    /// <summary>A reflection's write refused for an installed skill under <c>Reflection edit installed skills</c> = <c>read-only</c> (2026-10-02). Pinned.</summary>
-    public static string InstalledReadOnly(string name, string origin) =>
-        $"Error: skill '{name}' was installed from {(string.IsNullOrWhiteSpace(origin) ? "a skill source" : origin)}, and a reflection leaves an installed skill as it is; to keep what these turns taught, create a companion skill (a new name) instead";
-
-    /// <summary><see cref="InstalledReadOnly"/> for a reflection under <c>Reflection writes</c> <c>update-only</c> (2026-10-16): no companion skill to point to. Pinned.</summary>
-    public static string InstalledReadOnlyUpdateOnly(string name, string origin) =>
-        $"Error: skill '{name}' was installed from {(string.IsNullOrWhiteSpace(origin) ? "a skill source" : origin)}, and a reflection leaves an installed skill as it is; answer nothing if no other listed skill covers the topic";
-
     /// <summary>A reflection's rewrite refused for a skill it did not load first (2026-10-02). Pinned.</summary>
     public static string LoadBeforeRewrite(string name) =>
         $"Error: load skill '{name}' with load_skill before rewriting it, then keep what still holds";
@@ -357,8 +356,8 @@ public static class SkillText
     /// <summary>
     /// What the skill records know of a skill, for the reflection's catalog and the <c>Skills › name</c> page (2026-09-19 over the
     /// session store; over <c>skills.db</c> since 2026-10-02): <c>loaded 12 times across 6 sessions, 3 followed by errors; last loaded
-    /// 2026-09-18 14:05; written by a reflection 2× (updated 2026-09-18 14:05); edited by hand 2026-09-20 09:30; installed from
-    /// owner/repo, changed by a reflection since</c> — each part only with a fact behind it, the parts joined by <c>; </c>;
+    /// 2026-09-18 14:05; written by a reflection 2× (updated 2026-09-18 14:05); edited by hand 2026-09-20 09:30</c> (an "installed from" part
+    /// until 2026-12-06, when <c>/skills add</c> was retired) — each part only with a fact behind it, the parts joined by <c>; </c>;
     /// <see cref="NeverLoaded"/> when there is none. "Followed by errors" counts the turns with an error after the load. Pinned.
     /// </summary>
     public static string UsageLine(SkillFacts facts, TimeZoneInfo zone)
@@ -382,11 +381,6 @@ public static class SkillText
         if (facts.HandEditedAt is { } edited)
         {
             parts.Add("edited by hand " + SessionText.Moment(edited, zone));
-        }
-
-        if (facts.InstalledFrom is { } origin)
-        {
-            parts.Add("installed from " + origin + (facts.ReflectionWritesSinceInstall > 0 ? ", changed by a reflection since" : ""));
         }
 
         return parts.Count == 0 ? NeverLoaded : string.Join("; ", parts);

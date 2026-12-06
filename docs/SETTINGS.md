@@ -9,9 +9,10 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Chat](#chat), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat), [TTS](#tts), [STT](#stt), [Layout](#layout)
-  - [Servers](#servers): [LLM](#llm), [Self-hosted](#self-hosted), [Embedded](#embedded), [Docker](#docker), [Anthropic](#anthropic), [OpenAI](#openai)
-  - [Advisors](#advisors) · [Plans](#plans)
+  - [Client](#client): [Chat](#chat), [LLM](#llm), [Sessions](#sessions), [Web UI](#web-ui), [Botchat](#botchat), [TTS](#tts), [STT](#stt), [Layout](#layout)
+  - [Local](#local): [Embedded](#embedded), [Self-hosted](#self-hosted), [Docker](#docker)
+  - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai)
+  - [Agents](#agents): [Advisors](#advisors), [Plans](#plans)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
 - [Tools settings (`/tools`)](#tools-settings-tools): Offered · [Core](#core) · [Files](#files) · [Apps](#apps) · [Admin](#admin) · [Databases](#databases) · [Devices](#devices) · [Home](#home)
 - [MCP servers (`/mcp`)](#mcp-servers-mcp)
@@ -20,7 +21,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 ## Panes
 
-* `/settings`: the app, voice, and the header, the menus and the bars (Client), the LLM and its servers (Servers), advisors, and the gap review, code audit and Ralph loop (Plans).
+* `/settings`: the app, the LLM, voice, and the header, the menus and the bars (Client), the servers you run (Local), the hosted APIs and Claude (Frontier), advisors, and the gap review, code audit and Ralph loop (Agents).
 * `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers. `/commands`: your custom commands.
 * `/usage`: LLM usage statistics (tok/s, time to first token…), what fills the context, and a read-only view of what the model is sent; no settings.
 
@@ -58,6 +59,30 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
+
+#### LLM
+
+| Setting | What it does | Default |
+|---|---|---|
+| LLM URL | The server's OpenAI-compatible base URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`; `/server` fills it in. Empty: the app scans, then you pick a server, model and reasoning at startup. | empty |
+| LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
+| LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). | `none` |
+| LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
+| LLM offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
+| LLM max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
+| LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
+| LLM turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
+| LLM context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
+| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
+| LLM max turns | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
+| LLM auto compact (%) | How full the context may get before the next message compacts it (1–100; 0 is off). It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
+| LLM compact mode | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
+| LLM compact keep recent | Recent user turns a compact keeps word for word (0–24). | 2 |
+| LLM compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
+| LLM tool compact mode | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
+| LLM max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
+| LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. | 24 |
+| LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
 
 #### Sessions
 
@@ -175,70 +200,9 @@ The banner at the top, under **Header**, the menus' height, under **Menus**, the
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
 
-### Servers
+### Local
 
-The LLM connection and every kind of server it can use.
-
-#### LLM
-
-| Setting | What it does | Default |
-|---|---|---|
-| LLM URL | The server's OpenAI-compatible base URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`; `/server` fills it in. Empty: the app scans, then you pick a server, model and reasoning at startup. | empty |
-| LLM model | The model id; empty takes the first the server lists. `/model` picks one. | empty (first listed) |
-| LLM reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). | `none` |
-| LLM one local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
-| LLM offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
-| LLM max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
-| LLM request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
-| LLM turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
-| LLM context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
-| LLM mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
-| LLM max turns | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
-| LLM auto compact (%) | How full the context may get before the next message compacts it (1–100; 0 is off). It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
-| LLM compact mode | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
-| LLM compact keep recent | Recent user turns a compact keeps word for word (0–24). | 2 |
-| LLM compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
-| LLM tool compact mode | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
-| LLM max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
-| LLM max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. | 24 |
-| LLM fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
-
-#### Self-hosted
-
-Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
-
-| Setting | What it does | Default |
-|---|---|---|
-| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
-| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
-| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
-| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
-
-#### Sampling per model
-
-Until you set something, sampling is left to the server and the model.
-
-* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
-
-| Field | Accepts | Sent as | Servers that honor it |
-|---|---|---|---|
-| temperature | 0 to 5 | `temperature` | all |
-| top_p | above 0, up to 1 | `top_p` | all |
-| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
-| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
-| presence_penalty | -2 to 2 | `presence_penalty` | all |
-| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
-| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
-| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
-
-* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
-* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
-* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
-* The Anthropic API, OpenAI API and Claude Code server are not affected.
+The servers you run: embedded models, OpenAI-compatible servers and Docker containers.
 
 #### Embedded
 
@@ -306,6 +270,43 @@ The catalog, one row per model; the pane lists each build with its size.
 * **Memory:** a model needs roughly its download size in VRAM, plus the context. The 26B A4B and Qwen3.6 35B A3B (mixture-of-experts) run faster than their size suggests; E2B and E4B call tools less reliably.
 * **Never in system RAM (Windows, NVIDIA):** in NVIDIA Control Panel › *Manage 3D settings* › *Program Settings*, add `llama-server.exe` (under `llama\`) and set *CUDA - Sysmem Fallback Policy* to *Prefer No Sysmem Fallback*.
 
+#### Self-hosted
+
+Read only by OpenAI-compatible HTTP servers: local or LAN ones (LM Studio, llama.cpp, vLLM, SGLang, Ollama), the embedded model and Docker containers. The Anthropic API, OpenAI API and Claude Code server ignore them.
+
+| Setting | What it does | Default |
+|---|---|---|
+| LLM server scan mode | Where to look while *LLM URL* is blank: `local` (the usual ports here), `lan` (those ports across the LAN), `both`, or `off`. | `off` |
+| LLM API key | The bearer token the server expects (`empty` for none), saved encrypted for your Windows account (on a Mac, under a Keychain key). | `empty` |
+| LLM preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
+| LLM reasoning estimate | How `/usage` counts thinking a server streams but doesn't count: `chars` (characters ÷ 4), `tokenize` (llama.cpp's exact count) or `off`. | `chars` |
+| LLM sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
+| LLM sampling from Hugging Face | Shows the model card's values in `/sampling`, for servers that don't report defaults (vLLM, SGLang, LM Studio). Display only; your API key is never sent. | off |
+
+#### Sampling per model
+
+Until you set something, sampling is left to the server and the model.
+
+* `/sampling` (or *LLM sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
+* Each field comes from the model's tab, else `*`, else isn't sent. Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
+* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults, an off `*` lends nothing, and your values are kept.
+
+| Field | Accepts | Sent as | Servers that honor it |
+|---|---|---|---|
+| temperature | 0 to 5 | `temperature` | all |
+| top_p | above 0, up to 1 | `top_p` | all |
+| top_k | a whole number from -1 (0 or -1 is off, depending on the server) | `top_k` | vLLM, SGLang, llama.cpp, LM Studio |
+| min_p | 0 to 1 | `min_p` | vLLM, SGLang, llama.cpp |
+| presence_penalty | -2 to 2 | `presence_penalty` | all |
+| frequency_penalty | -2 to 2 | `frequency_penalty` | all |
+| repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
+| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
+
+* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
+* **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
+* **Without the pane:** `/sampling temperature 0.6`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
+* The Anthropic API, OpenAI API and Claude Code server are not affected.
+
 #### Docker
 
 Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API) as `/server` choices ([Docker servers](TOOLS.md#docker-servers)). Windows only: on a Mac, Docker Desktop passes no GPU to containers.
@@ -320,6 +321,10 @@ Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API
 | Docker container ready timeout (s) | How long a started container may take to answer on its OpenAI-compatible API (30–3600). | 900 |
 | Docker containers one at a time | Starting a chosen container stops the other chosen ones first. Off: they run side by side, even through a profile switch, each needing its own host port and GPU share. | on |
 | Docker containers stop on exit | Once the app has started one, stops the running chosen containers when it exits, the window's close button included. | off |
+
+### Frontier
+
+The hosted APIs: Anthropic (with Claude Code) and OpenAI.
 
 #### Anthropic
 
@@ -365,7 +370,9 @@ The OpenAI API as a `/server` choice, over the Responses API (nothing is stored 
 * *LLM sampling* is not sent; *LLM context length* sets the window the app counts.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
-### Advisors
+### Agents
+
+#### Advisors
 
 Other profiles this one consults, each in a role you give it: `neon_advisor` for the model, `/advisor` for you ([Advisors](TOOLS.md#advisors), [Advisor](COMMANDS.md#advisor)). An advisor answers on its own profile's server, model and persona, may use this chat's read-only tools, and remembers its earlier questions for the session.
 
@@ -383,7 +390,7 @@ Other profiles this one consults, each in a role you give it: `neon_advisor` for
 * **Servers:** a blank *LLM URL* in the advisor's profile borrows this chat's server. An embedded advisor needs *Embedded servers enabled*.
 * **On the Claude Code server** each advisor runs its own `claude` process, until the conversation ends or this chat's server or model changes; the next question resumes it, except in a gap review or code audit pass, which starts afresh.
 
-### Plans
+#### Plans
 
 Gap reviews, code audits and the Ralph loop: jobs the model runs pass after pass.
 
@@ -440,27 +447,17 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Reflection writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
 | Reflection confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |
 | Reflection edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
-| Reflection edit installed skills | Skills from `/skills add`: `read-only` makes it write a companion skill instead (unless *Reflection writes* is `update-only`); `allow-and-mark` lets it change the skill, and a later update warns first. | `allow-and-mark` |
 
 ### Options
 
 | Setting | What it does | Default |
 |---|---|---|
-| Global skills | Reads the home folder's `skills` folder, shared by every profile. Off, this profile sees and writes only its own; `/skills add --global` is refused. | on |
+| Global skills | Reads the home folder's `skills` folder, shared by every profile. Off, this profile sees and writes only its own; `/skills new --global` is refused. | on |
 | External skills (.agents\skills) | Also reads `%USERPROFILE%\.agents\skills` (`~/.agents/skills` on a Mac), read-only. | off |
 | Project skills | Reads a repo's own `.agents/skills` and `.claude/skills` folders once you trust them ([Project skills and trust](#project-skills-and-trust)). Off, none are read; saved trust is kept. Needs *Agent skills*. | on |
 | Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Works whatever *Agent skills* says. | on |
 | Skill compact mode | `protected` keeps a loaded skill's instructions through a prune; `unprotected` prunes them like any tool result. | `protected` |
 | #-mention enabled | `#` and part of a name lists the skills; a pick writes `#name`. | on |
-### Installing skills
-
-`/skills add` installs skills in the [Agent Skills](https://agentskills.io) format, the folders other agents use.
-
-* **Sources:** search words (`/skills add pdf`) look on [skills.sh](https://skills.sh); `owner/repo` offers a GitHub repository's skills, `owner/repo/skill` names one; a GitHub `tree/…` or `blob/…/SKILL.md` link narrows to a folder; any `https://…/*.zip` is downloaded as is.
-* **Network:** *Web browser network mode* applies (nothing is fetched under `lan`); the *Web tools* switch doesn't.
-* **Preview first:** the description, source, file list and any scripts. Unsafe paths and very large skills (over 200 files or 20 MB) are refused.
-* **Where it goes:** the profile's or global `skills` folder (global only under *Global skills*), with a `.neon-source.json` naming its source. Bundled scripts run only through `run_command` and its approval.
-* **Name clashes** are refused, except the same source again, which updates it in place.
 
 ### Skill records and purging unused skills
 
@@ -470,7 +467,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 ### Skill history
 
-`skills.db` also keeps each skill's history, which reflection reads: who changed it (the model, a reflection, an install, a revert or you) and each turn that loaded it, with any errors after.
+`skills.db` also keeps each skill's history, which reflection reads: who changed it (the model, a reflection, a revert or you; an old install's rows say so) and each turn that loaded it, with any errors after.
 
 * **Earlier versions:** the last 10 texts per skill are kept, each saved before an overwrite.
 * **Reverting:** Enter on a skill, then `revert`, lists them newest first. Putting one back asks first and keeps the current text, so you can go back and forth.
@@ -481,7 +478,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 Enter on a skill, then `lock`, keeps it as it is until `unlock`. While locked:
 
 * The model and reflection can load it but not change it; a reflection writes a companion skill instead (unless *Reflection writes* is `update-only`).
-* Rename, move, delete and revert refuse with "unlock it first"; `edit` still opens it, a copy arrives locked, `/skills add` won't update it and `/skills purge` leaves it out.
+* Rename, move, delete and revert refuse with "unlock it first"; `edit` still opens it, a copy arrives locked, and `/skills purge` leaves it out.
 * The lock is a `.neon-lock` file in the skill's folder: the app's refusal, not a file-system guard, so a shell command can still reach it.
 
 ### Disabling a skill
@@ -731,7 +728,7 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 
 ### Apps
 
-The apps and services the tools reach. `/claude`'s settings are on `/settings` › Servers › [Anthropic](#anthropic).
+The apps and services the tools reach. `/claude`'s settings are on `/settings` › Frontier › [Anthropic](#anthropic).
 
 #### Docker
 

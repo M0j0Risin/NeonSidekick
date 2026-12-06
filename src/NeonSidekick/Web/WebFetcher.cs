@@ -10,8 +10,8 @@ namespace NeonSidekick.Web;
 
 /// <summary>
 /// What one fetch is told: the engine (the setting <c>Web browser mode</c>), the browser path, where it may reach (the setting
-/// <c>Web browser network mode</c>), the page it is coming from, and an <c>Accept</c> in place of Chrome's (2026-09-26: the GitHub
-/// API's media types for <c>/skills add</c>; null keeps <see cref="BrowserHeaders.Accept"/>). <see cref="ReadPdf"/> (2026-10-14, the PDF
+/// <c>Web browser network mode</c>), and the page it is coming from (an <c>Accept</c> in place of Chrome's from 2026-09-26, the GitHub
+/// API's media types for <c>/skills add</c>, went with it on 2026-12-06). <see cref="ReadPdf"/> (2026-10-14, the PDF
 /// plan's gaps 15 and 23): a PDF answer is read with pdf.js; false leaves it a refusal that names its media type, for a caller that
 /// only asks what the address is (<c>convert_to_pdf</c>'s bot-check probe).
 /// </summary>
@@ -19,7 +19,7 @@ namespace NeonSidekick.Web;
 /// The body as the server sent it (2026-11-16, the web-tools review's #55): asked with <c>Accept-Encoding: identity</c> through a pool that
 /// unpacks nothing (<see cref="WebHttp.RawBodyKey"/>), so a download's digest is of the server's bytes. <c>download_file</c> with a digest.
 /// </param>
-public sealed record FetchOptions(FetchEngine Engine, string BrowserPath, NetworkReach Reach, Uri? Referer = null, string? Accept = null, bool ReadPdf = true, bool RawBody = false);
+public sealed record FetchOptions(FetchEngine Engine, string BrowserPath, NetworkReach Reach, Uri? Referer = null, bool ReadPdf = true, bool RawBody = false);
 
 /// <summary>
 /// A fetched page or the reason there is none. <see cref="Page"/> is the converted HTML;
@@ -36,23 +36,6 @@ public sealed record FetchResult(FetchOutcome Outcome, string Url, string FinalU
         new(outcome, url, url, status, "", null, "", engine, detail, false);
 
     /// <summary>The tool's sentence for a failed fetch.</summary>
-    public string Error => WebText.Error(Outcome, Url, Detail);
-}
-
-/// <summary>
-/// A downloaded file or the reason there is none (<see cref="WebFetcher.DownloadAsync"/>, 2026-09-18):
-/// the body whole in <see cref="Bytes"/> (never cut — over the cap is a refusal), its media type as
-/// the server said it, and <see cref="FileName"/> from a <c>Content-Disposition</c> header (its
-/// path stripped, nothing sanitised), <c>""</c> without one. The HTTP leg alone, whatever the mode.
-/// </summary>
-public sealed record DownloadResult(FetchOutcome Outcome, string Url, string FinalUrl, int Status, string MediaType, string FileName, byte[] Bytes, string Detail)
-{
-    public bool Ok => Outcome == FetchOutcome.Ok;
-
-    public static DownloadResult Fail(FetchOutcome outcome, string url, string detail, int status = 0) =>
-        new(outcome, url, url, status, "", "", [], detail);
-
-    /// <summary>The tool's sentence for a failed download.</summary>
     public string Error => WebText.Error(Outcome, Url, Detail);
 }
 
@@ -154,10 +137,7 @@ public sealed class WebFetcher
     /// <summary>How much of a page's body is read; the rest is cut and the result marked truncated.</summary>
     public const int MaxDownloadBytes = 5_000_000;
 
-    /// <summary>The largest file <see cref="DownloadAsync"/> holds (2026-09-18; <c>download_file</c>'s too until 2026-10-01, when the <c>Web download max (MB)</c> setting took its place); over it the download is refused, never cut.</summary>
-    public const long MaxFileDownloadBytes = 50_000_000;
-
-    /// <summary>The ceiling on reading a file's body into memory once its headers arrived (<see cref="DownloadAsync"/>; the headers under <see cref="FetchTimeout"/> as every leg).</summary>
+    /// <summary>The ceiling on reading a body into memory once its headers arrived (a PDF's; the headers under <see cref="FetchTimeout"/> as every leg).</summary>
     public static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>
@@ -618,7 +598,7 @@ public sealed class WebFetcher
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
 
                 // Every hop comes from the page the fetch did (none when typed), its site folded over the chain, as Chrome's redirects do.
-                BrowserHeaders.Apply(request, ClaimFor(current, claimed), options.Referer, options.Accept, BrowserHeaders.SiteOf(options.Referer, chain));
+                BrowserHeaders.Apply(request, ClaimFor(current, claimed), options.Referer, site: BrowserHeaders.SiteOf(options.Referer, chain));
                 if (options.RawBody)
                 {
                     request.Options.Set(WebHttp.RawBodyKey, true);
@@ -1044,45 +1024,7 @@ public sealed class WebFetcher
     }
 
     /// <summary>
-    /// The download behind <c>SkillHub</c>'s files (<c>download_file</c>'s until 2026-10-01, when it went to
-    /// <see cref="OpenDownloadAsync"/> and <see cref="SaveAsync"/>, streamed to disk): the head as <see cref="OpenDownloadAsync"/>
-    /// reads it under <see cref="MaxFileDownloadBytes"/>, then the body whole in memory, whatever its media type — a body that
-    /// outgrows the cap is refused after (<see cref="FetchOutcome.TooBig"/>; a cut file is a broken file). The body is read
-    /// under <see cref="DownloadTimeout"/>. No page cache is consulted.
-    /// </summary>
-    public async Task<DownloadResult> DownloadAsync(Uri url, FetchOptions options, CancellationToken cancellationToken)
-    {
-        using var opened = await OpenDownloadAsync(url, options, MaxFileDownloadBytes, cancellationToken).ConfigureAwait(false);
-        if (!opened.Ok)
-        {
-            return new DownloadResult(opened.Outcome, opened.Url, opened.FinalUrl, opened.Status, opened.MediaType, opened.FileName, [], opened.Detail);
-        }
-
-        var current = new Uri(opened.FinalUrl);
-        var watch = Stopwatch.StartNew();
-        try
-        {
-            using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            reading.CancelAfter(DownloadTimeout);
-            var (bytes, truncated) = await ReadAsync(opened.Response, MaxFileDownloadBytes, reading.Token).ConfigureAwait(false);
-            if (truncated)
-            {
-                DiagnosticLog.Info(Category, $"GET {current} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {opened.MediaType}: the body outgrew the cap.");
-                return DownloadResult.Fail(FetchOutcome.TooBig, url.AbsoluteUri, WebText.TooBig(url.AbsoluteUri, opened.Declared, MaxFileDownloadBytes), opened.Status);
-            }
-
-            DiagnosticLog.Info(Category, $"GET {current} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {(opened.MediaType.Length == 0 ? "(no type)" : opened.MediaType)}, {bytes.Length.ToString(CultureInfo.InvariantCulture)} B downloaded in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
-            return new DownloadResult(FetchOutcome.Ok, url.AbsoluteUri, current.AbsoluteUri, opened.Status, opened.MediaType, opened.FileName, bytes, "");
-        }
-        catch (Exception ex) when (IsFetchFailure(ex, cancellationToken))
-        {
-            var failed = Failure(ex, url, current, DownloadTimeout);
-            return new DownloadResult(failed.Outcome, failed.Url, failed.FinalUrl, failed.Status, "", "", [], failed.Detail);
-        }
-    }
-
-    /// <summary>
-    /// A download's head (2026-10-01, split from <see cref="DownloadAsync"/> when <c>download_file</c> went to disk): the HTTP
+    /// A download's head (2026-10-01, split from the in-memory download, retired 2026-12-06 with <c>/skills add</c>, when <c>download_file</c> went to disk): the HTTP
     /// leg's walk (<see cref="FollowAsync"/>, the LAN rule at every hop and at the socket) to the final answer, its headers
     /// read and its body not yet — a 4xx / 5xx answer is <see cref="FetchOutcome.Blocked"/> or <see cref="FetchOutcome.Failed"/>
     /// as a page's is, a <c>Content-Length</c> over <paramref name="maxBytes"/> is refused unread
@@ -1517,7 +1459,7 @@ public sealed class WebFetcher
         return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "", false);
     }
 
-    /// <summary>The body up to <paramref name="cap"/> bytes (<see cref="MaxDownloadBytes"/> for a page, <see cref="MaxFileDownloadBytes"/> for a file), and whether it was cut there.</summary>
+    /// <summary>The body up to <paramref name="cap"/> bytes (<see cref="MaxDownloadBytes"/> for a page), and whether it was cut there.</summary>
     private static async Task<(byte[] Bytes, bool Truncated)> ReadAsync(HttpResponseMessage response, long cap, CancellationToken cancellationToken)
     {
         using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);

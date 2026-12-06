@@ -46,7 +46,7 @@ public static class SkillScopes
 
     /// <summary>
     /// Whether nothing here writes <paramref name="scope"/>'s skills (2026-11-23): the external folder and a repo's project folders. The
-    /// editor, a reflection, <c>/skills add</c> and the records never touch either; a check that means the home's <c>.agents</c> alone stays
+    /// editor, a reflection and the records never touch either; a check that means the home's <c>.agents</c> alone stays
     /// <c>== External</c>.
     /// </summary>
     public static bool IsReadOnly(SkillScope scope) => scope is SkillScope.External or SkillScope.Project;

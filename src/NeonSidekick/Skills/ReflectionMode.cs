@@ -15,7 +15,7 @@ public enum ReflectionWriteMode
 
 /// <summary>
 /// The reflection-mode setting (2026-10-16, the user's ask and words): <c>create-update</c> (the default) and <c>update-only</c>, and
-/// their mapping to <see cref="ReflectionWriteMode"/> — <see cref="ReflectionInstalledSkills"/>' shape. <see cref="Resolve"/> is the one
+/// their mapping to <see cref="ReflectionWriteMode"/> — the retired installed-skills setting's shape (<see cref="ReflectionConfirmMode"/>'s too). <see cref="Resolve"/> is the one
 /// place the saved string becomes the enum: a hand-edited value that is neither falls back to <see cref="Default"/> with a warning.
 /// Under <c>update-only</c> a reflection is never told it may create (its instruction, its <c>skill_editor</c>'s schema, description and
 /// errors), a create that gets through anyway is refused before any ask or write, and with no skill it could update none is started.

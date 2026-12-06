@@ -590,7 +590,7 @@ public class SystemPromptSummaryTests : IDisposable
     public void SkillsTab_Pins()
     {
         Assert.Equal("Skills", SystemPromptSummary.SkillsTabTitle);
-        Assert.Equal("No skill installed: /skills adds one.", SystemPromptSummary.NoSkillsLine);
+        Assert.Equal("No skill installed: /skills or /learn makes one.", SystemPromptSummary.NoSkillsLine);   // "/skills adds one" until 2026-12-06
         Assert.Equal("🔒 locked", SystemPromptSummary.SkillLockedNote);
     }
 

@@ -4,8 +4,8 @@ using System.Text;
 namespace NeonSidekick.Tests.Fakes;
 
 /// <summary>
-/// Minimal Word, Excel and PowerPoint files built in memory for the <c>read_office</c> tests (2026-10-28, the Office plan), like
-/// <see cref="SkillZip"/>: the parts each reader needs and the relationships that name them, in the Transitional dialect or the Strict
+/// Minimal Word, Excel and PowerPoint files built in memory for the <c>read_office</c> tests (2026-10-28, the Office plan), like the
+/// retired skill installer's zip builder: the parts each reader needs and the relationships that name them, in the Transitional dialect or the Strict
 /// one (<c>purl.oclc.org/ooxml</c>), so both are read alike. A part's bytes and its zip size fields can be bent for the damage tests.
 /// </summary>
 public static class TestOffice

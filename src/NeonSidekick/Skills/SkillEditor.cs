@@ -608,7 +608,7 @@ public static class SkillEditor
 
         var segments = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length == 1
-            && (string.Equals(segments[0], SkillCatalog.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(segments[0], SkillProvenance.FileName, StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(segments[0], SkillCatalog.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(segments[0], SkillMarker.FileName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(segments[0], SkillLock.FileName, StringComparison.OrdinalIgnoreCase) || string.Equals(segments[0], SkillDisable.FileName, StringComparison.OrdinalIgnoreCase)))
         {
             return true;
@@ -845,7 +845,7 @@ public static class SkillEditor
     /// </summary>
     /// <remarks>
     /// A repo's skill copied into this profile or the global skills (2026-11-23, feature idea #16) passes <paramref name="dropMarkers"/>: its
-    /// <c>.neon-source.json</c>, lock and disable markers are a stranger's claims (a forged origin would let a later <c>/skills add</c> replace your copy),
+    /// <c>.neon-source.json</c> (<see cref="SkillMarker"/>), lock and disable markers are a stranger's claims,
     /// so they're left out. <paramref name="rewriteSkill"/> rewrites the copy's <c>SKILL.md</c> in the temp folder before the move: a <c>.claude</c> skill
     /// read with Claude Code's defaults gets them written in, so the profile's rules read it too. The repo's file is never touched.
     /// <para>2026-11-23 (review #33/#64/#67/#102/#104): a <c>SKILL.md</c> that is a link is refused (skipped, the copy would land without one); the
@@ -1028,7 +1028,7 @@ public static class SkillEditor
     }
 
     private static bool IsMarker(string name) =>
-        string.Equals(name, SkillProvenance.FileName, StringComparison.OrdinalIgnoreCase)
+        string.Equals(name, SkillMarker.FileName, StringComparison.OrdinalIgnoreCase)
         || string.Equals(name, SkillLock.FileName, StringComparison.OrdinalIgnoreCase)
         || string.Equals(name, SkillDisable.FileName, StringComparison.OrdinalIgnoreCase);
 

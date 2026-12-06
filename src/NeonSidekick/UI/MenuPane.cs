@@ -36,13 +36,6 @@ public sealed record MenuTab(string Title, IReadOnlyList<string> Rows)
     /// </summary>
     public bool Off { get; init; }
 
-    /// <summary>
-    /// A <c>│</c> before its title on the second strip instead of a <c>·</c> (2026-12-04, the user's ask: <c>/settings</c> › Servers'
-    /// <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>, <c>SettingsMenu.DividerBefore</c>). One cell either way, so the layout
-    /// and the click spans are the same.
-    /// </summary>
-    public bool DividerBefore { get; init; }
-
     /// <summary>The tab's hint row; null for the page's.</summary>
     public string? Hint { get; init; }
 
@@ -332,6 +325,21 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public bool HeadingStops { get; init; }
 
     /// <summary>
+    /// Rows drawn as plain text with no pointer that the cursor, the arrows, a click and Enter pass by (2026-12-06, the user's ask: <c>/server</c>'s
+    /// Embedded section leads with its filter buttons and the legend, and blank rows set its sections apart). Unlike a <see cref="Headings"/> row,
+    /// no rule is drawn. On a page with them an empty row is no stop either (<see cref="IsStop"/>). Null for none.
+    /// </summary>
+    public IReadOnlySet<int>? Notes { get; init; }
+
+    /// <summary>
+    /// The list row <see cref="Buttons"/> are drawn on, in place of the title row (2026-12-06, the user's ask: <c>/server</c>'s filters only touch
+    /// the embedded rows, so they sit under the Embedded heading): one row from the pointer's column, lit as on the title, cut with an ellipsis
+    /// when narrow (<see cref="InfoPane.ButtonRowMarkup"/>); one click on a button presses it, and the keys press them wherever the cursor is.
+    /// The row should be one of <see cref="Notes"/>, so it is never a stop; its own text is not drawn. Null: the title row's, as before.
+    /// </summary>
+    public int? ButtonsAt { get; init; }
+
+    /// <summary>
     /// The rows the side column asks for under the title, the footer band included (2026-11-24, the <c>/theme edit</c> pane: the preview fills the
     /// pane); 0 for <see cref="MenuPane.SideMinRows"/>. A short list is padded beside it, within the cap, so <c>Menus max height</c> still holds.
     /// </summary>
@@ -438,10 +446,14 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
         return new MenuPage(title, shown.Rows, shown.Hint ?? hint) { Tabs = tabs, Tab = tab, Caption = shown.Caption, BaseHint = hint, Headings = shown.Headings, HeadingStops = shown.HeadingStops, Filter = shown.Filter, Placeholder = shown.Placeholder, Marks = shown.Marks, Moves = shown.Moves, Removes = shown.Removes, Sides = shown.Sides };
     }
 
-    /// <summary>Whether the cursor may rest on <paramref name="row"/>: any row of a page without <see cref="Headings"/>; on one with them, a row neither a heading nor empty. Pure.</summary>
-    /// <remarks>A heading is a stop too on a page with <see cref="HeadingStops"/> (2026-11-29); a gap never.</remarks>
+    /// <summary>
+    /// Whether the cursor may rest on <paramref name="row"/>: any row of a page without <see cref="Headings"/> or <see cref="Notes"/>; on one with
+    /// either, a row that is neither empty, nor a note, nor a heading. Pure.
+    /// </summary>
+    /// <remarks>A heading is a stop too on a page with <see cref="HeadingStops"/> (2026-11-29); a gap or a note (2026-12-06) never.</remarks>
     public bool IsStop(int row) =>
-        Headings is not { } headings || (row >= 0 && row < Rows.Count && Rows[row].Length > 0 && (HeadingStops || !headings.Contains(row)));
+        (Headings is null && Notes is null)
+        || (row >= 0 && row < Rows.Count && Rows[row].Length > 0 && Notes?.Contains(row) != true && (HeadingStops || Headings?.Contains(row) != true));
 
     /// <summary>
     /// The first stop (<see cref="IsStop"/>) from <paramref name="row"/> on in <paramref name="step"/>'s direction (+1 down,
@@ -494,12 +506,12 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// <summary>
     /// The row a view showing <paramref name="cursor"/> should start at or above: the first of the rows directly over it
     /// that are no stop — the gap and the heading of its section — so reaching the top of a section shows its heading
-    /// (2026-10-03). <paramref name="cursor"/> itself on a page without <see cref="Headings"/>. Pure.
+    /// (2026-10-03), and its <see cref="Notes"/> rows too (2026-12-06). <paramref name="cursor"/> itself on a page without either. Pure.
     /// </summary>
     public int LeadRow(int cursor)
     {
         int top = cursor;
-        while (Headings is not null && top > 0 && top - 1 < Rows.Count && !IsStop(top - 1))
+        while ((Headings is not null || Notes is not null) && top > 0 && top - 1 < Rows.Count && !IsStop(top - 1))
         {
             top--;
         }
@@ -1257,7 +1269,7 @@ public sealed class MenuPane : INoticeSink
                         {
                             count = SwitchTab(page, strip, hit);
                         }
-                        else if (page.Tabs is null && page.Buttons is { Count: > 0 } buttons && InfoPane.TabAt(page.Title, Titles(buttons), Width, click.X, at) is int button)
+                        else if (page.Tabs is null && page.ButtonsAt is null && page.Buttons is { Count: > 0 } buttons && InfoPane.TabAt(page.Title, Titles(buttons), Width, click.X, at) is int button)
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Button: button, Sub: page.Sub);
@@ -1276,6 +1288,23 @@ public sealed class MenuPane : INoticeSink
                         if (MoreStep(click.X, NoPointer, moreFirst, moreShown, moreCount) is int dir)
                         {
                             MoveTo(PagedFrom(page, _cursor, dir));
+                        }
+                    }
+                    else if (page.Grid is null && page.ButtonsAt is int buttonsRow && page.Buttons is { Count: > 0 } rowButtons
+                        && buttonsRow >= _first && buttonsRow - _first < _shown && at - Header == buttonsRow - _first)
+                    {
+                        // The buttons' own row (2026-12-06, MenuPage.ButtonsAt): one click presses the button under it, as the title's did; a
+                        // click between two is a miss. Its own branch: the row is no stop, so the rows' branch below would miss it.
+                        if (_pane.DropsStaleClick(click, at, _clicks))   // aimed at the rows before a change: dropped, and the pair with it
+                        {
+                            continue;
+                        }
+
+                        _clicks.Reset();
+                        if (InfoPane.ButtonRowAt(Titles(rowButtons), click.X - TextCells.Width(NoPointer)) is int rowPress)
+                        {
+                            _status.Clear();
+                            return new MenuPick(page.Tab, _cursor, Button: rowPress, Sub: page.Sub);
                         }
                     }
                     else if (page.Grid is { } grid)
@@ -1732,9 +1761,6 @@ public sealed class MenuPane : INoticeSink
     /// <summary>The indices of the tabs that are <see cref="MenuTab.Off"/> (2026-10-16): the strip draws their titles dim and italic.</summary>
     private static HashSet<int> Offs(IReadOnlyList<MenuTab> tabs) => Enumerable.Range(0, tabs.Count).Where(i => tabs[i].Off).ToHashSet();
 
-    /// <summary>The indices of the sub-tabs a <see cref="MenuTab.DividerBefore"/> marks (2026-12-04): the second strip draws a │ before each.</summary>
-    private static HashSet<int> Dividers(IReadOnlyList<MenuTab> tabs) => Enumerable.Range(0, tabs.Count).Where(i => tabs[i].DividerBefore).ToHashSet();
-
     /// <summary>The indices of the buttons that are <see cref="MenuButton.On"/>: the strip draws them highlighted (later on 2026-09-29).</summary>
     private static HashSet<int> Lit(IReadOnlyList<MenuButton> buttons) => Enumerable.Range(0, buttons.Count).Where(i => buttons[i].On && !buttons[i].Hidden).ToHashSet();
 
@@ -1916,7 +1942,7 @@ public sealed class MenuPane : INoticeSink
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
                 ? InfoPane.TabStripMarkup(page.Title, [.. Titles(withButtons), .. Titles(tabButtons)], TabAndLit(page.Tab, withButtons.Count, tabButtons))
             : page.Tabs is { } tabs ? InfoPane.TabStripMarkup(page.Title, Titles(tabs), page.Tab, Badges(tabs))
-            : page.Buttons is { Count: > 0 } buttons ? InfoPane.TabStripMarkup(page.Title, Titles(buttons), Lit(buttons))
+            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripMarkup(page.Title, Titles(buttons), Lit(buttons))
             : TitleMarkup(page.Title);
     }
 
@@ -1931,7 +1957,7 @@ public sealed class MenuPane : INoticeSink
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
                 ? InfoPane.TabStripRows(page.Title, [.. Titles(withButtons), .. Titles(tabButtons)], TabAndLit(page.Tab, withButtons.Count, tabButtons), width)
             : page.Tabs is { } tabs ? [.. InfoPane.TabStripRows(page.Title, Titles(tabs), page.Tab, width, Badges(tabs), Offs(tabs)), .. SubStripRows(page, width)]
-            : page.Buttons is { Count: > 0 } buttons ? InfoPane.TabStripRows(page.Title, Titles(buttons), Lit(buttons), width)
+            : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripRows(page.Title, Titles(buttons), Lit(buttons), width)
             : [TitleMarkup(page.Title)];
     }
 
@@ -1940,7 +1966,7 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } tabs && page.Tab >= 0 && page.Tab < tabs.Count && tabs[page.Tab].SubTabs is { Count: > 0 } subs
-            ? InfoPane.SubStripRows(StripLabel(page, width), Titles(subs), page.Sub, width, Badges(subs), Offs(subs), Dividers(subs))
+            ? InfoPane.SubStripRows(StripLabel(page, width), Titles(subs), page.Sub, width, Badges(subs), Offs(subs))
             : [];
     }
 
@@ -1968,7 +1994,7 @@ public sealed class MenuPane : INoticeSink
             return (Titles(tabs), Badges(tabs));
         }
 
-        return (page.Buttons is { Count: > 0 } buttons ? Titles(buttons) : [], null);
+        return (page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? Titles(buttons) : [], null);   // on a row of their own since 2026-12-06 (ButtonsAt)
     }
 
     /// <summary>
@@ -2120,8 +2146,10 @@ public sealed class MenuPane : INoticeSink
             // One line per row whatever its length (FittedMarkup, 2026-09-18): the viewport's count holds. A heading
             // (2026-10-03) is a rule to the list's edge with no pointer: the cursor never rests there.
             // A heading on the cursor (2026-11-29, a page with HeadingStops) draws the pointer before its rule, the fill two cells shorter.
+            // The buttons' own row (2026-12-06, MenuPage.ButtonsAt) draws them where its text would be.
             lines.Add(page.Headings is { } headings && headings.Contains(r)
                 ? new SectionRule(r == _cursor && page.HeadingStops ? $"[{Theme.MenuHighlight.ToMarkup()}]{Pointer}[/]" + page.Rows[r] : page.Rows[r])
+                : r == page.ButtonsAt && page.Buttons is { Count: > 0 } rowButtons ? new FittedMarkup(NoPointer + InfoPane.ButtonRowMarkup(Titles(rowButtons), Lit(rowButtons)))
                 : new FittedMarkup(RowMarkup(page.Rows[r], r == _cursor)));
         }
 

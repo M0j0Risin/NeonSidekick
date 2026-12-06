@@ -190,16 +190,14 @@ public class SkillRecordsTests : IDisposable
         Assert.Equal(_time.GetUtcNow(), Assert.Single(_store.All()).LastUsed);
     }
 
+    /// <summary>The pane's hooks keep a row in step (an install's hook went with <c>/skills add</c> on 2026-12-06: the row comes from a reconcile).</summary>
     [Fact]
-    public void Hooks_InstallMoveRenameDelete_KeepTheRecordInStep()
+    public void Hooks_MoveRenameDelete_KeepTheRecordInStep()
     {
         string dir = Write(_roots.Profile, "pdf");
-        _records.Installed(SkillScope.Profile, dir, updated: false);
-        var at = WrittenAt(Path.Combine(dir, SkillCatalog.FileName));
-        Assert.Equal(("neon", at), (Assert.Single(_store.All()).Profile, Assert.Single(_store.All()).Created));
-        _time.Advance(TimeSpan.FromDays(1));
-        _records.Installed(SkillScope.Profile, dir, updated: true);
-        Assert.Equal(WrittenAt(Path.Combine(dir, SkillCatalog.FileName)), Assert.Single(_store.All()).Modified);
+        Reconcile();
+        var at = Assert.Single(_store.All()).Created;
+        Assert.Equal("neon", Assert.Single(_store.All()).Profile);
 
         var skill = new Skill("pdf", "", SkillScope.Profile, dir);
         _records.Moved(skill, SkillScope.Global);
@@ -218,7 +216,7 @@ public class SkillRecordsTests : IDisposable
     public void MovedToProfile_TheRowGoesOverToTheOtherProfile_KeepingItsMoments()
     {
         string dir = Write(_roots.Profile, "pdf");
-        _records.Installed(SkillScope.Profile, dir, updated: false);
+        Reconcile();
         var created = Assert.Single(_store.All()).Created;
 
         _records.MovedToProfile(new Skill("pdf", "", SkillScope.Profile, dir), "work");
@@ -593,28 +591,6 @@ public class SkillRecordsTests : IDisposable
     }
 
     [Fact]
-    public void Installed_KeepsTheOrigin_TheReplacedSkillMd_AndCountsTheReflectionsChangesSince()
-    {
-        string dir = Write(_roots.Profile, "pdf");
-        File.WriteAllText(Path.Combine(dir, SkillProvenance.FileName), new SkillProvenance { Repo = "owner/repo" }.ToJson());
-        _records.Installed(new SkillInstallResult(true, false, SkillScope.Profile, dir));
-        var skill = SkillOf("pdf");
-        Assert.Equal("installed from owner/repo", _records.UsageLine(skill, _time.LocalTimeZone));
-
-        _time.Advance(TimeSpan.FromMinutes(1));
-        Editor(SkillActors.Reflection).Describe("update", "", "pdf", null, "Reflected.");
-        Assert.Equal(1, _records.ReflectionChangesSinceInstall(skill));
-        Assert.EndsWith("; installed from owner/repo, changed by a reflection since", _records.UsageLine(skill, _time.LocalTimeZone), StringComparison.Ordinal);
-
-        _time.Advance(TimeSpan.FromMinutes(1));
-        _records.Installed(new SkillInstallResult(true, true, SkillScope.Profile, dir) { Previous = "the reflected text" });
-        Assert.Equal(0, _records.ReflectionChangesSinceInstall(skill));
-        var revision = _records.LatestRevision(skill)!;
-        Assert.Equal(("the reflected text", SkillActors.Install), (revision.Content, revision.Actor));
-        Assert.Equal("A reflection changed this skill 2× since it was installed; updating replaces that (the skill's revert in /skills brings the SKILL.md back).", SkillRecordText.ChangedSinceInstallWarning(2));
-    }
-
-    [Fact]
     public void ImportFrom_CopiesTheSessionStoresHistoryOnce_SkippingSkillsGoneSince()
     {
         Write(_roots.Profile, "haiku");
@@ -782,7 +758,7 @@ public class SkillRecordsTests : IDisposable
         Assert.Equal("Skills reconciled: 2 added, 1 removed, 0 modified (global + profile neon)", SkillRecordText.ReconciledLogLine(new SkillReconcile(2, 1, 0, 0), "neon"));
         Assert.Equal("Skills purge: 2 deleted, 0 failed, unused for 30 days", SkillRecordText.PurgeSummaryLogLine(2, 0, days));
         Assert.Equal("Skill purged: profile/haiku (last used never, modified 2026-08-01T14:05:00.0000000Z)", SkillRecordText.PurgedLogLine(never));
-        Assert.Equal(SkillInstallText.UsageError + ", /skills new <name> [--global], or /skills purge list|commit <age>", SkillRecordText.SkillsUsageError);
+        Assert.Equal("Usage: /skills new <name> [--global], or /skills purge list|commit <age>", SkillRecordText.SkillsUsageError);   // /skills add's form until 2026-12-06
         Assert.Equal(at, never.Reference);
         Assert.Equal(at, used.Reference);
     }
@@ -854,7 +830,6 @@ public class SkillRecordsTests : IDisposable
         _records.Used(global);
         _records.Moved(global, SkillScope.Profile);
         _records.Renamed(global, "renamed");
-        _records.Installed(SkillScope.Global, global.Directory, updated: true);
         _records.Edited(_roots, new SkillEditResult(SkillEditOutcome.Updated, "old-global", SkillScope.Global), SkillActors.Model);
         Assert.Equal(0, _records.ForgetVersions(global, null));
         Assert.Equal(SkillText.GlobalSkillsOff, _records.SetLocked(global, true));

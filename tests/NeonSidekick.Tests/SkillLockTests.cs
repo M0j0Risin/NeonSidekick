@@ -120,7 +120,7 @@ public class SkillLockTests : IDisposable
         Put(SkillScope.Profile, "haiku");
         Put(SkillScope.Profile, "verse");
         SkillLock.Set(Folder(SkillScope.Profile, "haiku"), true, At);
-        var guard = new ReflectionWriteGuard(() => _roots, false, ReflectionInstalledPolicy.AllowAndMark);
+        var guard = new ReflectionWriteGuard(() => _roots, false);
 
         Assert.Equal(SkillText.Locked("haiku"), guard.Refusal("haiku", rewrite: true));    // never loaded: the lock, not the load
         Assert.Equal(SkillText.Locked("haiku"), guard.Refusal("haiku", rewrite: false));   // a description alone too

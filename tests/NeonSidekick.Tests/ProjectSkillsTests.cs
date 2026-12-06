@@ -222,7 +222,7 @@ public class ProjectSkillsTests : IDisposable
     {
         PutOwn(SkillScope.Profile, "haiku");
         string source = Path.Combine(_roots.Profile, "haiku");
-        File.WriteAllText(Path.Combine(source, SkillProvenance.FileName), "{}");
+        File.WriteAllText(Path.Combine(source, SkillMarker.FileName), "{}");
         string destination = Path.Combine(_repo, ".agents", "skills");
         _catalog.Scan(false);
 
@@ -231,7 +231,7 @@ public class ProjectSkillsTests : IDisposable
         Assert.Equal(SkillEditOutcome.Moved, moved.Outcome);
         Assert.Equal(SkillScope.Project, moved.Scope);
         Assert.True(File.Exists(Path.Combine(destination, "haiku", SkillCatalog.FileName)));
-        Assert.False(File.Exists(Path.Combine(destination, "haiku", SkillProvenance.FileName)));
+        Assert.False(File.Exists(Path.Combine(destination, "haiku", SkillMarker.FileName)));
         Assert.False(Directory.Exists(source));
 
         PutOwn(SkillScope.Global, "pdf");
@@ -1050,7 +1050,7 @@ public class ProjectSkillsTests : IDisposable
     public void CopyFolder_FromARepo_LeavesTheMarkersOut_AndWritesAClaudeSkillsDefaultsIn()
     {
         string directory = PutProject(_repo, "notes", "# Write the notes\n\nSteps.\n", claude: true);
-        File.WriteAllText(Path.Combine(directory, SkillProvenance.FileName), "{}");
+        File.WriteAllText(Path.Combine(directory, SkillMarker.FileName), "{}");
         File.WriteAllText(Path.Combine(directory, SkillLock.FileName), "{}");
         File.WriteAllText(Path.Combine(directory, SkillDisable.FileName), "{}");
 
@@ -1058,7 +1058,7 @@ public class ProjectSkillsTests : IDisposable
 
         Assert.Equal(SkillEditOutcome.Copied, copied.Outcome);
         string copy = Path.Combine(_roots.Profile, "notes");
-        Assert.False(File.Exists(Path.Combine(copy, SkillProvenance.FileName)));
+        Assert.False(File.Exists(Path.Combine(copy, SkillMarker.FileName)));
         Assert.False(File.Exists(Path.Combine(copy, SkillLock.FileName)));
         Assert.False(File.Exists(Path.Combine(copy, SkillDisable.FileName)));
         _catalog.Scan(false);

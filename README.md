@@ -81,7 +81,7 @@ It's one app for research, IT and admin work (Active Directory, event logs, data
 * **Memory:** facts you can edit, added to every conversation.
 * **Project notes:** reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md`.
 * **Context control:** compaction keeps the conversation inside the model's window; `/compact` and `/rewind` do it by hand.
-* **Skills:** the profile's own, global ones, the read-only `~/.agents/skills` other agents use, and a repo's own `.agents/skills` once you trust it; `/skills add` installs from [skills.sh](https://skills.sh) or GitHub.
+* **Skills:** the profile's own, global ones, the read-only `~/.agents/skills` other agents use, and a repo's own `.agents/skills` once you trust it.
 * **Managing skills:** edit, move, copy, lock, disable or revert (last 10 versions) on `/skills`; the model's `skill_editor` never deletes one.
 * **Self-learning:** a background reflection writes and improves skills from your work.
 
@@ -184,7 +184,7 @@ Pick one and the app walks you through it and switches that server on; Esc skips
 **Good to know:**
 * **Permissions:** the model can't touch your files, the web or the shell until you allow it ([What the model may do](#what-the-model-may-do)).
 * **Your data:** settings, memories and conversations are saved in `%USERPROFILE%\.neonsidekick` (`~/.neonsidekick` on a Mac). After a crash, `crash.log` there says why.
-* **Switching servers:** `/server` lists the servers it finds; embedded models, the APIs, Claude Code and Docker appear once switched on in `/settings` › Servers.
+* **Switching servers:** `/server` lists the servers it finds; embedded models, the APIs, Claude Code and Docker appear once switched on in `/settings` › Local or Frontier.
 * **Voice:** off at first. `/tts` turns on spoken replies and `/stt` voice input; each first downloads what it needs (about 330 MB and 150 MB).
 * **Desktop shortcut:** each profile offers one once (it can also write a log); `/shortcut` makes one later.
 
@@ -252,7 +252,7 @@ Everything is set from panes; the highlighted row's description and default show
 
 | Pane | Opens with | What's in it |
 |---|---|---|
-| `/settings` | Ctrl+/ or `//` | The app: chat, sessions, botchat, voice and the bars (Client), model servers (Servers), advisors, and gap reviews, code audits and the Ralph loop (Plans). |
+| `/settings` | Ctrl+/ or `//` | The app: chat, the LLM, sessions, botchat, voice and the bars (Client), the servers you run (Local), the hosted APIs and Claude (Frontier), advisors and gap reviews, code audits and the Ralph loop (Agents). |
 | `/tools` | Ctrl+T | Which tools the model may use, and their options. |
 | `/skills` | Ctrl+Alt+S | Agent skills and self-learning. |
 | `/mcp` | Ctrl+Alt+D | External MCP servers. |

@@ -868,8 +868,6 @@ internal sealed partial class ChatScreen
     // Plan mode (2026-09-26): the state, its approval pane and the tool that presents the plan (ChatScreen.Plan.cs).
     private readonly PlanSession _plan = new();
     private readonly PlanApprovalMenu _planMenu;
-    private readonly SkillInstallMenu _skillInstallMenu;
-    private readonly SkillInstallFlow _skillInstall;
     private readonly PresentPlanTool _presentPlan;
 
     // The code audit (2026-10-18, /code-audit): its state, its done pane and the tool a pass reports through (ChatScreen.Audit.cs).
@@ -890,7 +888,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The skill records (2026-09-30, the user's ask): <c>&lt;home&gt;\db\skills\skills.db</c> (the home's root until 2026-10-10), shared by every profile, over the live roots.
-    /// Told by the tools, the reflection, <c>/skills add</c> and the Skills pane; reconciled at every profile load
+    /// Told by the tools, the reflection and the Skills pane (<c>/skills add</c> too until 2026-12-06); reconciled at every profile load
     /// (<see cref="BindProfile"/>); read by <c>/skills purge</c>.
     /// </summary>
     private readonly SkillRecords _skillRecords;
@@ -1929,9 +1927,6 @@ internal sealed partial class ChatScreen
         _cameraMenu = new CameraMenu(_menuPane, (label, lines, ct) => _info.ShowAsync(label, [new InfoTab(label, () => new Spectre.Console.Text(string.Join('\n', lines)))], 0, ct));
         _askTools = AskTools(AskUserAsync, _effective);
         _planMenu = new PlanApprovalMenu(_menuPane, _input, AdvisorPassOffered, PlanCheckLine);
-        // /skills add (2026-09-26): its picks and install question on the same pane, the network through the web tools' fetcher.
-        _skillInstallMenu = new SkillInstallMenu(_menuPane);
-        _skillInstall = new SkillInstallFlow(new SkillHub(_web.Fetcher));
         _presentPlan = new PresentPlanTool(_plan, _files, time, PresentPlanAsync, () => _effective().PlanGapPasses, () => _effective().PlanGapCleanPasses, SavePlanReferences, RalphInlineLimit, converged: loop => RingStopTone(loop, PlanGapStop.Converged, failed: false, _effective().PlanGapStopTone), focusByChange: () => _effective().ConfirmFocusByChange);
         // The Ralph loop (2026-10-18): finish_step over the running loop, its 🔁 line the screen's; the checks through /cmd's launch, or the tests' fake.
         _finishStep = new FinishStepTool(() => _ralph, RalphReported);
@@ -3177,7 +3172,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The line the KV cache's precision runs on a double-click (2026-12-04, the user's ask): <c>/server kv</c>, which lands on
-    /// <c>/settings</c> › Servers › Embedded › KV cache. Pinned.
+    /// <c>/settings</c> › Local › Embedded › KV cache. Pinned.
     /// </summary>
     public const string ServerKvLine = SlashCommands.ServerWord + " " + ServerKvWord;
 
@@ -3587,7 +3582,7 @@ internal sealed partial class ChatScreen
     /// the answer). With a model connected and <c>neon_help</c> offered (<see cref="HelpLookupOffered"/>), the words go to the model as
     /// <see cref="Help.HelpText.AskPrompt"/>, the typed line already echoed, as <c>/plan</c>'s requirement is sent. Otherwise the manual
     /// answers itself: <see cref="Help.NeonHelp.Answer"/> drawn as a reply under <see cref="TranscriptRenderer.HelpGlyph"/>, never in the
-    /// history (the <c>/skills add</c> preview's shape), after <see cref="Help.HelpText.NotAskedNotice"/> when a model was there to ask.
+    /// history (the retired <c>/skills add</c> preview's shape), after <see cref="Help.HelpText.NotAskedNotice"/> when a model was there to ask.
     /// </summary>
     private async Task<bool> HelpLookupAsync(string words, CancellationToken cancellationToken)
     {
@@ -3954,7 +3949,7 @@ internal sealed partial class ChatScreen
     public const string SkillsOffError = "Agent skills is off (/tools › Core › Skills).";   // its place since 2026-11-30
 
     /// <summary>The refusal for <c>/learn</c> while the setting <c>LLM offer tools</c> is off: nothing could carry the skill. Pinned.</summary>
-    public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Servers › LLM): a skill rides a tool result, so none can be loaded.";
+    public const string SkillsNeedToolsError = "LLM offer tools is off (/settings › Client › LLM): a skill rides a tool result, so none can be loaded.";
 
     /// <summary>
     /// The line a withdrawn turn hands back (<see cref="TurnOutcome.Withdrawn"/>): put on the chat line's row at once,
@@ -4734,7 +4729,7 @@ internal sealed partial class ChatScreen
     /// at the decision (2026-10-12), which of its writes wait for the user (<see cref="LearnConfirm"/>). <c>Mode</c>: <c>Reflection writes</c> at the
     /// decision (2026-10-16), whether it may create a skill or only update one; a queued or paused-and-rerun reflection keeps it.
     /// </summary>
-    private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionInstalledPolicy Installed = ReflectionInstalledPolicy.AllowAndMark, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate)
+    private sealed record PendingLearn(ReflectionMaterial Material, bool Forced, SkillRoots Roots, bool External, ReasoningEffort Effort, int MaxRequests, CancellationToken Token, SessionEvidence? Sessions, SessionStore? Store, long? SessionId, int TurnOrdinal, SkillFileAccess? Files = null, ReflectionConfirmScope Confirm = ReflectionConfirmScope.None, ReflectionWriteMode Mode = ReflectionWriteMode.CreateUpdate)
     {
         /// <summary>The queued line: the turn's or the pass's — the one progress line (a start prints nothing since later still on 2026-09-19).</summary>
         public string QueuedNotice => Material is ReflectionMaterial.Sessions ? LearnSessionsQueuedNotice : LearnQueuedNotice;
@@ -4877,7 +4872,7 @@ internal sealed partial class ChatScreen
         var (query, result) = evidence is null ? (null, null) : SkillLearner.Evidence(evidence, LastUserLine(turn));
         var material = new ReflectionMaterial.Turn(turn, focus, query, result);
         var pending = new PendingLearn(material, forced, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective), ReflectionMaxRequests.Resolve(effective), cancellationToken,
-            evidence, SavesSession(effective) ? _sessions : null, _sessionId, _sessionId is { } sessionId ? _sessions.Summary(sessionId)?.Turns ?? 0 : 0, ReflectionFiles(effective), ReflectionInstalledSkills.Resolve(effective), ReflectionConfirmMode.Resolve(effective),
+            evidence, SavesSession(effective) ? _sessions : null, _sessionId, _sessionId is { } sessionId ? _sessions.Summary(sessionId)?.Turns ?? 0 : 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
             ReflectionMode.Resolve(effective));
         string log = tally + (result is null ? "" : "; with the earlier sessions found for the turn");
         if (QueueOrStart(pending, log))
@@ -4888,7 +4883,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether <c>Reflection writes</c> is <c>update-only</c> and no offered skill is one a reflection could update (2026-10-16,
-    /// <see cref="ReflectionWriteGuard.Updatable"/> under <c>Reflection edit installed skills</c>): then none is started.
+    /// <see cref="ReflectionWriteGuard.Updatable"/>): then none is started.
     /// </summary>
     private bool NothingToUpdate(AppSettingsData effective)
     {
@@ -4897,8 +4892,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        var installed = ReflectionInstalledSkills.Resolve(effective);
-        return !_catalog.Skills.Any(skill => ReflectionWriteGuard.Updatable(skill, installed));
+        return !_catalog.Skills.Any(ReflectionWriteGuard.Updatable);
     }
 
     /// <summary>
@@ -5205,7 +5199,7 @@ internal sealed partial class ChatScreen
         // roots as the pass (2026-10-13), so after a flip it never asks for a load of a skill load_skill no longer serves.
         // Reflection writes at the decision (2026-10-16): update-only offers no create, in the guard's words as in the editor's.
         bool create = pending.Mode == ReflectionWriteMode.CreateUpdate;
-        var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, pending.Installed, create);
+        var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, create);
         // Its ask (2026-10-12, Reflection confirm mode): null under confirm-none, so a reflection writes as it always has.
         var confirm = LearnConfirm(pending.Confirm);
         var job = _session.StartLearning((a, token) => SkillLearner.RunAsync(a, pending.Material, pending.Roots, pending.External, pending.Effort, token, pending.MaxRequests, pending.Sessions, pending.Files, _skillRecords, guard, confirm, globalOn, create, ProjectSourceFor(_effective())), pending.Token);
@@ -5376,7 +5370,7 @@ internal sealed partial class ChatScreen
         ReconcileSkills();
         var material = new ReflectionMaterial.Sessions(records, action.Query);
         var evidence = new SessionEvidence(_sessions, _effective, _sessionId, _time);
-        var pending = new PendingLearn(material, true, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective), ReflectionMaxRequests.Resolve(effective), cancellationToken, evidence, _sessions, null, 0, ReflectionFiles(effective), ReflectionInstalledSkills.Resolve(effective), ReflectionConfirmMode.Resolve(effective),
+        var pending = new PendingLearn(material, true, _catalog.Roots, effective.ExternalSkills, ReflectionReasoning.Resolve(effective), ReflectionMaxRequests.Resolve(effective), cancellationToken, evidence, _sessions, null, 0, ReflectionFiles(effective), ReflectionConfirmMode.Resolve(effective),
             ReflectionMode.Resolve(effective));
         QueueOrStart(pending, action.Query is null ? "the last " + SessionText.Sessions(records.Count) : SessionText.Sessions(records.Count) + " matching " + LogText.Quoted(action.Query));
     }
@@ -6698,14 +6692,7 @@ internal sealed partial class ChatScreen
                     : MentionCompleter.Matches(SlashCommands.Completions.Select(item => item with { Text = item.Text.TrimStart('/') }).ToList(), argText);
 
             case SlashCommand.Skills:
-                // add (2026-09-26): the source after it is free text — a search, a repository, a URL — never looked up per keystroke;
-                // its --global and --profile (2026-10-27) while a word starting with - is typed.
-                // purge (2026-09-30): its second word, list or commit, then the age as free text.
-                if (argText.StartsWith(SkillInstallText.AddWord + " ", StringComparison.OrdinalIgnoreCase))
-                {
-                    return SkillSource.CompleteFlags(argText);
-                }
-
+                // purge (2026-09-30): its second word, list or commit, then the age as free text. (add, 2026-09-26, retired 2026-12-06.)
                 if (argText.StartsWith(SkillRecordText.PurgeWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     return argText.Count(c => c == ' ') > 1 ? [] : MentionCompleter.Matches(
@@ -6724,8 +6711,8 @@ internal sealed partial class ChatScreen
                         : [];
                 }
 
-                // revert went to the Skills pane on 2026-10-04 (the user's call): add, new and purge are left.
-                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(SkillInstallText.AddWord, SkillInstallText.AddNote), new(SkillsText.NewWord, SkillsText.NewWordNote), new(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], argText);
+                // revert went to the Skills pane on 2026-10-04 (the user's call), add was retired on 2026-12-06: new and purge are left.
+                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(SkillsText.NewWord, SkillsText.NewWordNote), new(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], argText);
 
             case SlashCommand.HomeAssistant:
                 // The verbs, then the rooms, names, scenes and TV words of the last snapshot (2026-09-28).
@@ -13097,7 +13084,7 @@ internal sealed partial class ChatScreen
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
         ("keys", ProfileSection.Keys, "the six API keys, mirrored"),
-        ("servers", ProfileSection.Servers, "the server settings: LLM, Self-hosted, Embedded, Docker, Anthropic and OpenAI"),
+        ("servers", ProfileSection.Servers, "the server settings: LLM, Embedded, Self-hosted, Docker, Anthropic and OpenAI"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
         ("toolbar", ProfileSection.Toolbar, "the toolbar's items, order and sides"),
@@ -16962,8 +16949,8 @@ internal sealed partial class ChatScreen
                 // pair ahead of the reply; the #-mention is the way now. /skills edit <name> opened
                 // the skill's SKILL.md from 2026-09-21 until 2026-09-23, when the scope page's edit row
                 // took over (the user's call); /skills takes no argument since, so one is the
-                // Overloaded line, as for /tools. /skills add <source> (2026-09-26, the user's ask) installs
-                // a skill from skills.sh or GitHub (HandleSkillsAddAsync); any other word is its usage error.
+                // Overloaded line, as for /tools. An argument is new (2026-11-30) or purge (2026-09-30) since; any other word,
+                // add too (its install from skills.sh or GitHub, 2026-09-26, retired 2026-12-06), is the usage error.
                 if (args.Length > 0)
                 {
                     await HandleSkillsArgumentAsync(args, cancellationToken).ConfigureAwait(false);

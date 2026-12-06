@@ -860,17 +860,17 @@ public class WebFetcherTests
     }
 
     [Fact]
-    public async Task Headers_GoInChromesOrder_WithAnAcceptGivenInItsPlace()
+    public async Task Headers_GoInChromesOrder_WithChromesAccept()
     {
         var requests = new List<HttpRequestMessage>();
         _http.Map("https://example.com/", (r, _) => { requests.Add(r); return Task.FromResult(Html(HttpStatusCode.OK, Article)); });
 
         await Fetcher().FetchAsync(new Uri("https://example.com/"), Options(), CancellationToken.None);
-        await Fetcher().FetchAsync(new Uri("https://example.com/b"), Options() with { Referer = new Uri("https://other.org/"), Accept = "application/vnd.github+json" }, CancellationToken.None);
+        await Fetcher().FetchAsync(new Uri("https://example.com/b"), Options() with { Referer = new Uri("https://other.org/") }, CancellationToken.None);
 
         Assert.Equal(BrowserHeaders.Order.Where(h => h != "Referer"), requests[0].Headers.Select(h => h.Key));
         Assert.Equal(BrowserHeaders.Order, requests[1].Headers.Select(h => h.Key));
-        Assert.Equal("application/vnd.github+json", requests[1].Headers.GetValues("Accept").Single());
+        Assert.Equal(BrowserHeaders.Accept, string.Join(",", requests[1].Headers.GetValues("Accept")).Replace(" ", "", StringComparison.Ordinal));   // the header store spaces "; q"   // a caller's Accept (the GitHub API's for /skills add) until 2026-12-06
         Assert.Equal("gzip, deflate, br", string.Join(", ", requests[0].Headers.GetValues("Accept-Encoding")));
     }
 
@@ -1061,7 +1061,7 @@ public class WebFetcherTests
         Assert.Equal(TimeSpan.FromSeconds(30), WebFetcher.FetchTimeout);
     }
 
-    // ── DownloadAsync (2026-09-18) ──────────────────────────────────────────
+    // ── OpenDownloadAsync (2026-10-01; over the in-memory DownloadAsync of 2026-09-18, retired 2026-12-06 with /skills add) ──
 
     private static HttpResponseMessage Bytes(byte[] body, string mediaType, string? disposition = null, long? length = null)
     {
@@ -1080,13 +1080,14 @@ public class WebFetcherTests
     }
 
     [Fact]
-    public async Task Download_ReadsAnyMediaType_Whole_FollowingTheRedirects_WithTheHeadersName()
+    public async Task Download_ReadsAnyMediaType_FollowingTheRedirects_WithTheHeadersName()
     {
         byte[] pdf = [0x25, 0x50, 0x44, 0x46, 1, 2, 3];
         _http.Map("http://example.com/old", (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.MovedPermanently) { Headers = { Location = new Uri("https://example.com/report.pdf") } }));
         _http.Map("https://example.com/report.pdf", (_, _) => Task.FromResult(Bytes(pdf, "application/pdf", "attachment; filename=\"Q3 report.pdf\"")));
 
-        var file = await Fetcher().DownloadAsync(new Uri("http://example.com/old"), Options(FetchEngine.Chromium), CancellationToken.None);
+        var fetcher = Fetcher();
+        using var file = await fetcher.OpenDownloadAsync(new Uri("http://example.com/old"), Options(FetchEngine.Chromium), 1_000_000, CancellationToken.None);
 
         Assert.True(file.Ok);
         Assert.Equal("http://example.com/old", file.Url);
@@ -1094,8 +1095,10 @@ public class WebFetcherTests
         Assert.Equal(200, file.Status);
         Assert.Equal("application/pdf", file.MediaType);
         Assert.Equal("Q3 report.pdf", file.FileName);
-        Assert.Equal(pdf, file.Bytes);
         Assert.Equal("", file.Detail);
+        using var body = new MemoryStream();
+        Assert.True((await fetcher.SaveAsync(file, body, 1_000_000, CancellationToken.None)).Ok);
+        Assert.Equal(pdf, body.ToArray());
         Assert.Empty(_browser.Runs);   // the browser leg is never a download, whatever the mode
         Assert.Equal(new[] { "http://example.com/old", "https://example.com/report.pdf" }, _http.Requests.Select(r => r.Uri.AbsoluteUri));
     }
@@ -1112,20 +1115,19 @@ public class WebFetcherTests
     }
 
     [Fact]
-    public async Task Download_OverTheCap_IsRefused_ByTheDeclaredLength_OrByTheBody_NeverCut()
+    public async Task Download_OverTheCap_IsRefusedUnread_ByTheDeclaredLength()
     {
-        // A Content-Length over the cap: refused unread. A body that outgrows it: refused after — the cap is 50 MB, so the test pins the sentences and the rule through a declared length.
-        _http.Map("https://example.com/big", (_, _) => Task.FromResult(Bytes([1, 2, 3], "application/zip", length: WebFetcher.MaxFileDownloadBytes + 1)));
+        // A Content-Length over the cap: refused unread (a body that outgrows it is SaveAsync's refusal, below).
+        const long cap = 50_000_000;
+        _http.Map("https://example.com/big", (_, _) => Task.FromResult(Bytes([1, 2, 3], "application/zip", length: cap + 1)));
 
-        var file = await Fetcher().DownloadAsync(new Uri("https://example.com/big"), Options(), CancellationToken.None);
+        using var file = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/big"), Options(), cap, CancellationToken.None);
 
         Assert.Equal(FetchOutcome.TooBig, file.Outcome);
         Assert.Equal("Error: 'https://example.com/big' is 50 MB, over the 50 MB download limit", file.Error);
-        Assert.Empty(file.Bytes);
-        Assert.Equal(50_000_000, WebFetcher.MaxFileDownloadBytes);
         Assert.Equal(TimeSpan.FromMinutes(2), WebFetcher.DownloadTimeout);
-        Assert.Equal("Error: 'https://example.com/big' is over the 50 MB download limit", WebText.TooBig("https://example.com/big", 0, WebFetcher.MaxFileDownloadBytes));
-        Assert.Equal("Error: 'https://example.com/big' is 60 MB, over the 50 MB download limit", WebText.TooBig("https://example.com/big", 60_000_000, WebFetcher.MaxFileDownloadBytes));
+        Assert.Equal("Error: 'https://example.com/big' is over the 50 MB download limit", WebText.TooBig("https://example.com/big", 0, cap));
+        Assert.Equal("Error: 'https://example.com/big' is 60 MB, over the 50 MB download limit", WebText.TooBig("https://example.com/big", 60_000_000, cap));
     }
 
     [Fact]
@@ -1133,20 +1135,20 @@ public class WebFetcherTests
     {
         _http.Map("https://example.com/go", (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("http://10.0.0.5/file.bin") } }));
 
-        var hop = await Fetcher().DownloadAsync(new Uri("https://example.com/go"), Options(), CancellationToken.None);
+        var hop = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/go"), Options(), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.LanRefused, hop.Outcome);
         Assert.Equal(WebText.LanRefused("10.0.0.5"), hop.Error);
         Assert.Single(_http.Requests);
 
-        var first = await Fetcher().DownloadAsync(new Uri("http://intranet.corp/file.bin"), Options(), CancellationToken.None);
+        var first = await Fetcher().OpenDownloadAsync(new Uri("http://intranet.corp/file.bin"), Options(), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.LanRefused, first.Outcome);
         Assert.Single(_http.Requests);
 
-        var internet = await Fetcher().DownloadAsync(new Uri("https://example.com/x.bin"), Options(reach: NetworkReach.LocalAreaNetwork), CancellationToken.None);
+        var internet = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/x.bin"), Options(reach: NetworkReach.LocalAreaNetwork), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.InternetRefused, internet.Outcome);
         Assert.Equal(WebText.InternetRefused("example.com"), internet.Error);
 
-        Assert.Equal(FetchOutcome.NotHttp, (await Fetcher().DownloadAsync(new Uri("ftp://example.com/x"), Options(), CancellationToken.None)).Outcome);
+        Assert.Equal(FetchOutcome.NotHttp, (await Fetcher().OpenDownloadAsync(new Uri("ftp://example.com/x"), Options(), 1_000_000, CancellationToken.None)).Outcome);
     }
 
     [Fact]
@@ -1157,18 +1159,17 @@ public class WebFetcherTests
         _browser.Executable = @"C:\edge.exe";
         _browser.Html = Article;
 
-        var gone = await Fetcher().DownloadAsync(new Uri("https://example.com/gone"), Options(), CancellationToken.None);
+        var gone = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/gone"), Options(), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.Failed, gone.Outcome);
         Assert.Equal("Error: could not fetch 'https://example.com/gone': HTTP 404 ⟪Not Found⟫" + "\n" + NeonSidekick.Llm.Tools.UntrustedText.QuoteNote, gone.Error);
-        Assert.Empty(gone.Bytes);
 
-        var wall = await Fetcher().DownloadAsync(new Uri("https://example.com/wall"), Options(), CancellationToken.None);
+        var wall = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/wall"), Options(), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.Blocked, wall.Outcome);
         Assert.Equal("Error: 'https://example.com/wall' refused the request (HTTP 403 ⟪Forbidden⟫)" + "\n" + NeonSidekick.Llm.Tools.UntrustedText.QuoteNote, wall.Error);
         Assert.Empty(_browser.Runs);
 
         // A refused connection is the failure's message, as a page's is.
-        var refused = await Fetcher().DownloadAsync(new Uri("https://example.com/nowhere"), Options(), CancellationToken.None);
+        var refused = await Fetcher().OpenDownloadAsync(new Uri("https://example.com/nowhere"), Options(), 1_000_000, CancellationToken.None);
         Assert.Equal(FetchOutcome.Failed, refused.Outcome);
         Assert.StartsWith("Error: could not fetch 'https://example.com/nowhere': ", refused.Error);
     }
@@ -1217,7 +1218,7 @@ public class WebFetcherTests
         _http.Map("https://example.com/slow", async (_, ct) => { await Task.Delay(Timeout.InfiniteTimeSpan, ct); return Bytes([1], "image/png"); });
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Fetcher().DownloadAsync(new Uri("https://example.com/slow"), Options(), cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Fetcher().OpenDownloadAsync(new Uri("https://example.com/slow"), Options(), 1_000_000, cts.Token));
     }
 
     [Fact]

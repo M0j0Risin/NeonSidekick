@@ -11,8 +11,7 @@ namespace NeonSidekick.Skills;
 /// a same-named skill in a lower root stays shadowed (the user's pick). A reflection sees it in its catalog under
 /// <see cref="SkillsPrompt.DisabledTag"/>, so it writes no second skill for the topic, and cannot load it. <see cref="SkillEditor"/>
 /// refuses its content changes (<see cref="SkillEditOutcome.Disabled"/>: an update, a file action, a revert, a create of its name);
-/// the pane's rename, move and delete still work (the user tidying it). <c>/skills add</c> may update it, the sidecar carried into
-/// the new folder; <c>/skills purge</c> leaves it out. Like the lock, <see cref="SkillCatalog.Resources"/> never lists it and a file
+/// the pane's rename, move and delete still work (the user tidying it). <c>/skills purge</c> leaves it out. Like the lock, <see cref="SkillCatalog.Resources"/> never lists it and a file
 /// action never writes it.
 /// </summary>
 public static class SkillDisable

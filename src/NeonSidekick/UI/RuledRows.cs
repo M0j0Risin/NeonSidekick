@@ -6,24 +6,36 @@ namespace NeonSidekick.UI;
 /// advisor page, the skill page and <c>/usage</c> › Models gained on 2026-11-23). An empty group leaves no rule, so there is never a
 /// rule at the top or bottom or two in a row. The groups come in as markup, each row escaped as its page escapes it;
 /// <see cref="Rows"/> is never escaped again (a rule is markup). A page keeps its cursor and its picks as items (the rows less the
-/// rules): <see cref="RowOf"/> turns an item into its page row and <see cref="ItemOf"/> a picked row back. Pure.
+/// rules): <see cref="RowOf"/> turns an item into its page row and <see cref="ItemOf"/> a picked row back. Since 2026-12-06 (<c>/server</c>'s
+/// sections, the user's asks) a group may lead with blocks of plain rows under its heading and the headings may have a blank row before them,
+/// all of them <see cref="Notes"/>, no items either (<see cref="Of(IReadOnlyList{IReadOnlyList{string}}, IReadOnlyList{string?}?, IReadOnlyList{IReadOnlyList{IReadOnlyList{string}}?}?, bool)"/>). Pure.
 /// </summary>
 internal sealed class RuledRows
 {
     private readonly List<int> _itemRows = [];
 
-    private RuledRows(List<string> rows, HashSet<int> rules)
+    private readonly Dictionary<(int Group, int Block), int> _blockRows;
+
+    private RuledRows(List<string> rows, HashSet<int> rules, HashSet<int>? notes = null, Dictionary<(int Group, int Block), int>? blockRows = null)
     {
         Rows = rows;
         Headings = rules.Count == 0 ? null : rules;
+        Notes = notes is { Count: > 0 } ? notes : null;
+        _blockRows = blockRows ?? [];
         for (int r = 0; r < rows.Count; r++)
         {
-            if (!rules.Contains(r))
+            if (!rules.Contains(r) && notes?.Contains(r) != true)
             {
                 _itemRows.Add(r);
             }
         }
     }
+
+    /// <summary>The blank rows and the groups' lead blocks (2026-12-06), for <see cref="MenuPage.Notes"/>; null when there are none.</summary>
+    public IReadOnlySet<int>? Notes { get; }
+
+    /// <summary>The page row of group <paramref name="group"/>'s lead block <paramref name="block"/>'s first row (2026-12-06); null when it isn't drawn.</summary>
+    public int? BlockRow(int group, int block) => _blockRows.TryGetValue((group, block), out int row) ? row : null;
 
     /// <summary>The page's rows: the groups' rows with the rules between them.</summary>
     public IReadOnlyList<string> Rows { get; }
@@ -68,7 +80,79 @@ internal sealed class RuledRows
         return new RuledRows(rows, rules);
     }
 
-    /// <summary>The item a page row stands for: -1 for a rule; a negative row (Esc, no pick) is itself.</summary>
+    /// <summary>
+    /// The groups under headings with lead blocks and gaps (2026-12-06, the user's asks: <c>/server</c>'s Embedded, Self-hosted, Docker and Frontier
+    /// sections, a blank row between them, the Embedded section's filter buttons and legend under its heading with a blank row around each).
+    /// <paramref name="leads"/>[g] are group g's blocks, each a list of rows, drawn after its heading: a blank row above the first (none at the list's
+    /// top), one between two, and one after the last when the group has rows; an empty block is left out with its blank. A group with no rows but a
+    /// block is still drawn. <paramref name="gap"/> puts a blank row before every heading after the list's first row. A null heading draws nothing
+    /// here, no bare rule: the blank rows set the groups apart. The blocks and blanks are <see cref="Notes"/>, never items.
+    /// </summary>
+    public static RuledRows Of(IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string?>? headings, IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? leads, bool gap)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        var rows = new List<string>();
+        var rules = new HashSet<int>();
+        var notes = new HashSet<int>();
+        var blockRows = new Dictionary<(int Group, int Block), int>();
+        for (int g = 0; g < groups.Count; g++)
+        {
+            var group = groups[g] ?? [];
+            var blocks = leads is not null && g < leads.Count && leads[g] is { } held ? held : [];
+            bool anyBlock = blocks.Any(b => b is { Count: > 0 });
+            if (group.Count == 0 && !anyBlock)
+            {
+                continue;
+            }
+
+            if (headings is not null && g < headings.Count && headings[g] is { } heading)
+            {
+                if (gap && rows.Count > 0)
+                {
+                    notes.Add(rows.Count);
+                    rows.Add("");
+                }
+
+                rules.Add(rows.Count);
+                rows.Add(SectionRule.Markup(heading));
+            }
+
+            bool firstBlock = true;
+            for (int b = 0; b < blocks.Count; b++)
+            {
+                if (blocks[b] is not { Count: > 0 } block)
+                {
+                    continue;
+                }
+
+                if (!firstBlock || rows.Count > 0)
+                {
+                    notes.Add(rows.Count);
+                    rows.Add("");
+                }
+
+                firstBlock = false;
+                blockRows[(g, b)] = rows.Count;
+                foreach (string line in block)
+                {
+                    notes.Add(rows.Count);
+                    rows.Add(line);
+                }
+            }
+
+            if (anyBlock && group.Count > 0)
+            {
+                notes.Add(rows.Count);
+                rows.Add("");
+            }
+
+            rows.AddRange(group);
+        }
+
+        return new RuledRows(rows, rules, notes, blockRows);
+    }
+
+    /// <summary>The item a page row stands for: -1 for a rule or a note (2026-12-06); a negative row (Esc, no pick) is itself.</summary>
     public int ItemOf(int row)
     {
         if (row < 0)
@@ -76,7 +160,7 @@ internal sealed class RuledRows
             return row;
         }
 
-        if (Headings is { } rules && rules.Contains(row))
+        if ((Headings is { } rules && rules.Contains(row)) || (Notes is { } notes && notes.Contains(row)))
         {
             return -1;
         }

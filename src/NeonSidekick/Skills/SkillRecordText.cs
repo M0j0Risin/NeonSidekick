@@ -14,8 +14,11 @@ public static class SkillRecordText
     public const string ListWord = "list";
     public const string CommitWord = "commit";
 
-    /// <summary>The screen's <c>/skills</c> usage error: the installer's, and the purge's two forms (<c>/skills revert</c> went on 2026-10-04 for the pane's revert). Pinned.</summary>
-    public const string SkillsUsageError = SkillInstallText.UsageError + ", /skills new <name> [--global], or /skills purge list|commit <age>";   // new since 2026-11-30 (Item #27)
+    /// <summary>
+    /// The screen's <c>/skills</c> usage error: <c>new</c> and the purge's two forms (<c>/skills revert</c> went on 2026-10-04 for the pane's revert,
+    /// the installer's <c>/skills add</c> form on 2026-12-06 with it). Pinned.
+    /// </summary>
+    public const string SkillsUsageError = "Usage: /skills new <name> [--global], or /skills purge list|commit <age>";   // new since 2026-11-30 (Item #27)
 
     /// <summary>The completion notes on <c>purge list</c> and <c>purge commit</c>. Pinned.</summary>
     public const string ListNote = "show the skills not used for that long: an age, 30 (days), 12h, 90m";
@@ -434,10 +437,6 @@ public static class SkillRecordText
         SkillActors.Revert => "a revert's",
         _ => "your",
     };
-
-    /// <summary>The install update page's warning when reflections changed the installed skill (2026-10-02). Pinned.</summary>
-    public static string ChangedSinceInstallWarning(int writes) =>
-        string.Create(CultureInfo.InvariantCulture, $"A reflection changed this skill {writes}× since it was installed; updating replaces that (the skill's revert in /skills brings the SKILL.md back).");
 
     /// <summary><c>Skills reconciled: 2 added, 1 removed, 1 modified (global + profile neon)</c>. Pinned.</summary>
     public static string ReconciledLogLine(SkillReconcile result, string profile) =>

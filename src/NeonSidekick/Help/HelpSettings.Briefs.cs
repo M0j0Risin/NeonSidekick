@@ -101,7 +101,7 @@ public static partial class HelpSettings
         SettingsField.ShowHomeBar => "A bar of chips for Home Assistant rooms and devices (and the shopping list) that shows their state and switches them. Enter opens the picker.",
         SettingsField.BarOrder => "The top-to-bottom order of the bars under the input line: Hints, Status, Tool, Performance and Home. Each bar's own row shows or hides it.",
 
-        // /settings › Servers › LLM
+        // /settings › Client › LLM
         SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Empty scans for a server and lets you pick one at startup.",
         SettingsField.LlmModel => "The model id. Empty takes the first model the server lists. /model picks one.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
@@ -122,7 +122,7 @@ public static partial class HelpSettings
         SettingsField.LlmPictureMegabytes => "The most megabytes of pictures and PDFs one request carries (0–1000; 0 = no cap). Past it the oldest leave. It also caps what one message may attach.",
         SettingsField.LlmUseFunVerbs => "The thinking spinner shows a random verb instead of thinking or writing.",
 
-        // /settings › Servers › Embedded
+        // /settings › Local › Embedded
         SettingsField.EmbeddedLlmServer => "Offers the embedded models in /server. Off, none is offered and a running embedded server stops; installed models stay on disk.",
         SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter on one installs, uses or removes it. The title row's buttons filter and sort the list.",
         SettingsField.EmbeddedHfDownloadType => "Model downloads from Hugging Face: parallel uses 8 connections per file, about twice as fast; single uses one.",
@@ -138,7 +138,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedVision => "Loads the model's vision projector so it can read images, at the cost of more memory (about 1 GB for most models). Off, images are refused.",
         SettingsField.EmbeddedDrafter => "Speeds up replies: the model drafts tokens ahead and checks them, so the text is the same, only faster. Turn it off if a model misbehaves with it.",
 
-        // /settings › Servers › Self-hosted
+        // /settings › Local › Self-hosted
         SettingsField.LlmScanMode => "Where the app looks for a server while LLM URL is empty: local (this machine), lan (the local network), both, or off (set it by hand or pick one in /server).",
         SettingsField.LlmApiKey => "The bearer token the server expects, saved encrypted. Leave it empty for a local server that needs none.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
@@ -146,7 +146,7 @@ public static partial class HelpSettings
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
         SettingsField.LlmSamplingFromHuggingFace => "Shows a model's recommended sampling from its Hugging Face model card when the server reports none. For display only; your API key is never sent.",
 
-        // /settings › Servers › Docker
+        // /settings › Local › Docker
         SettingsField.DockerServers => "Offers the chosen Docker containers as LLM servers in /server. Turning it off stops this run's containers at the reconnect.",
         SettingsField.DockerServerContainers => "Which containers are LLM servers, ticked from those the engine lists that match Docker server match words or carry the neonsidekick.llm=true label.",
         SettingsField.DockerServerMatchWords => "Words that mark a container as an LLM server when found in its image or command (vllm, sglang, ollama…). Empty lists every container.",
@@ -156,7 +156,7 @@ public static partial class HelpSettings
         SettingsField.DockerServerOneAtATime => "Starting a chosen container stops the other chosen ones first. Off, they run side by side, each on its own host port.",
         SettingsField.DockerServerStopOnExit => "Once the app has started one, stops the running chosen containers when it exits. Off, they keep running.",
 
-        // /settings › Servers › Anthropic
+        // /settings › Frontier › Anthropic
         SettingsField.ClaudeCodeExecutable => "The Claude Code CLI to run. Empty looks for claude on the PATH and in its usual install folders. A path you set must exist.",
         SettingsField.ClaudeCodeServer => "Offers Claude Code as a server in /server while it is found.",
         SettingsField.ClaudeCodePermissions => "Claude's rights in a /claude run: read-only reads and searches files and the web; read-write may also edit files. Commands are denied, nothing is asked. It runs outside the app's sandbox.",
@@ -167,14 +167,14 @@ public static partial class HelpSettings
         SettingsField.AnthropicApiMaxTokens => "The output cap per request, thinking included (1,024–128,000). A reply that hits it stops short.",
         SettingsField.AnthropicApiPromptCaching => "Uses Anthropic's prompt cache, so each request re-reads the previous one's content at a fraction of the price.",
 
-        // /settings › Servers › OpenAI
+        // /settings › Frontier › OpenAI
         SettingsField.OpenAIApi => "Offers the OpenAI API in /server while a key is set. Every message is billed.",
         SettingsField.OpenAIApiKey => "Your OpenAI API key (sk-…), saved encrypted and sent only to api.openai.com. Typing replaces it; an empty entry clears it.",
         SettingsField.OpenAIApiMaxTokens => "The output cap per request, reasoning included (1,024–128,000; 0 = the model's own limit). A reply that hits it stops short.",
         SettingsField.OpenAIApiOrganization => "The organization requests are billed to, for an account in several. Empty uses the key's default organization.",
         SettingsField.OpenAIApiProject => "The project requests are billed to. Empty sends none; a project key already names its project.",
 
-        // /settings › Advisors
+        // /settings › Agents › Advisors
         SettingsField.Advisors => "Lets the model ask an advisor (another profile, on its own server and model) for advice. /advisor asks one yourself either way.",
         SettingsField.AdvisorList => "The advisors: other profiles, each with a role and a line on when to ask it. Enter opens the list: add one, from a profile or a template, or change one; Space there switches one off.",
         SettingsField.AdvisorContext => "What an advisor call sends: brief, the model's question and context; recent, also the last 10 messages. /advisor always sends them. A review pass sends only the question and context.",
@@ -184,7 +184,7 @@ public static partial class HelpSettings
         SettingsField.AdvisorThreadPairs => "The earlier questions and answers each advisor remembers (1–50), the oldest dropped first. The threads are saved with the session.",
         SettingsField.AdvisorEmbedded => "For an advisor whose profile names another embedded model: parent-server answers on the running model; multi-server starts an extra server for it (more memory).",
 
-        // /settings › Plans
+        // /settings › Agents › Plans
         SettingsField.PlanGapPasses => "The most passes plan mode's Close gaps review may run before the plan goes back to the approval pane (0–100; 0 = no cap).",
         SettingsField.PlanGapCleanPasses => "The passes in a row that must find no gaps before plan mode's Close gaps review ends (1–5).",
         SettingsField.PlanGapAskUser => "Lets a Close gaps pass ask you questions, take a photo or capture the screen. Off, decisions only you can make go into the plan as open questions.",
@@ -512,7 +512,6 @@ public static partial class HelpSettings
         SettingsField.ReflectionMode => "create-update lets a reflection write a new skill or improve one; update-only lets it only improve the skills that exist.",
         SettingsField.ReflectionConfirmMode => "When a reflection asks before writing: none, never; all, before any write; new, before a new skill; edit, before an edit.",
         SettingsField.ReflectionEditsSupportingFiles => "Lets a reflection also change a skill's supporting files (data, examples, scripts beside its SKILL.md). Off, it writes SKILL.md alone.",
-        SettingsField.ReflectionInstalledSkills => "Skills installed with /skills add: read-only, a reflection leaves them alone and may write a companion skill; allow-and-mark, it may change them and the next update from their source warns first.",
 
         // /mcp › Options
         SettingsField.McpServers => "The master switch: on, every enabled MCP server starts at launch and its tools are offered; off, none starts.",

@@ -766,9 +766,6 @@ public class InfoPaneTests : IDisposable
         Assert.Equal(["     │ ↳ Alpha · Beta ", "     │   Gamma · Delta "], InfoPane.SubStripRows("Help", titles, 2, 28).Select(Markup.Remove));
         Assert.Contains($"[{Theme.TabActive.ToMarkup()}]Gamma[/]", InfoPane.SubStripRows("Help", titles, 2, 28)[1]);
         Assert.Equal(["     │ ↳ Alpha · Beta · Gamma · Delta "], InfoPane.SubStripRows("Help", titles, 0, 80).Select(Markup.Remove));
-        // A divider before a title (2026-12-04, /settings › Servers): │ for ·, one cell either way, so the places and the clicks stand.
-        Assert.Equal(["     │ ↳ Alpha │ Beta · Gamma │ Delta "], InfoPane.SubStripRows("Help", titles, 0, 80, dividers: new HashSet<int> { 1, 3 }).Select(Markup.Remove));
-        Assert.Equal(["     │ ↳ Alpha │ Beta ", "     │   Gamma · Delta "], InfoPane.SubStripRows("Help", titles, 2, 28, dividers: new HashSet<int> { 1, 2 }).Select(Markup.Remove));   // none at a row's start
 
         Assert.Equal(0, InfoPane.SubTabAt("Help", titles, 28, 8, 0));
         Assert.Equal(0, InfoPane.SubTabAt("Help", titles, 28, 14, 0));
