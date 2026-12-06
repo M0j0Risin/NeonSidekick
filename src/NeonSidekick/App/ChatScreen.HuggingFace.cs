@@ -1,0 +1,194 @@
+using Microsoft.Extensions.AI;
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Llm;
+using NeonSidekick.Llm.Tools;
+using NeonSidekick.Settings;
+
+namespace NeonSidekick.App;
+
+// ── Hugging Face (2026-12-05, the user's idea: /hf and the hf_* tools) ─────
+
+internal sealed partial class ChatScreen
+{
+    /// <summary>The hub the pane and the tools share, one per screen (<see cref="HfHub"/>): the key is read at each request.</summary>
+    private readonly HfHub _hfHub;
+
+    /// <summary>The Hugging Face tools, built once; offered while <see cref="HuggingFaceOffered"/> says so.</summary>
+    private readonly IReadOnlyList<AIFunction> _huggingFaceTools;
+
+    /// <summary>
+    /// The Hugging Face tools (2026-12-05): <c>hf_search</c>, <c>hf_repo</c> and <c>hf_card</c> over <paramref name="hub"/>, the fit marks
+    /// read through <paramref name="fit"/> at each call. Shared with headless.
+    /// </summary>
+    public static IReadOnlyList<AIFunction> HuggingFaceTools(HfHub hub, Func<HfFit> fit) =>
+        [new HfSearchTool(hub, fit), new HfRepoTool(hub, fit), new HfCardTool(hub)];
+
+    /// <summary>The Hugging Face tools a turn may offer: all three, every one working without a key.</summary>
+    public static IReadOnlyList<AIFunction> HuggingFaceToolsFor(IReadOnlyList<AIFunction> tools, AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(tools);
+        ArgumentNullException.ThrowIfNull(effective);
+        return tools;
+    }
+
+    /// <summary>Whether the Hugging Face group is offered: <c>Hugging Face tools</c> on (off by default, the user's call).</summary>
+    public static bool HuggingFaceOffered(AppSettingsData effective, IReadOnlyList<AIFunction> tools)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(tools);
+        return effective.HuggingFaceTools && tools.Count > 0;
+    }
+
+    /// <summary>The Hugging Face tools' names (the plan-mode and <c>/tools</c> lists check them against <see cref="Plans.PlanTools"/>).</summary>
+    public static readonly IReadOnlySet<string> HuggingFaceToolNames = new HashSet<string>(StringComparer.Ordinal)
+    {
+        HfSearchTool.ToolName,
+        HfRepoTool.ToolName,
+        HfCardTool.ToolName,
+    };
+
+    /// <summary>
+    /// The fit marks and what is here, under <paramref name="effective"/>: the embedded service's GPU, backend, catalog and running model
+    /// (the pickers' reads, <c>SettingsMenu.FitMarks</c>), or the self-hosted model's id. No service, no marks. Shared with headless.
+    /// </summary>
+    public static HfFit HfFitFor(AppSettingsData effective, LlmSession session)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(session);
+        var endpoint = session.Endpoint;
+        string? other = endpoint is { } e && !ApiKeys.IsHostedApi(e.BaseUrl) && !Claude.ClaudeCliEndpoint.IsClaudeCli(e.BaseUrl) && !EmbeddedEndpoint.IsEmbedded(e.BaseUrl)
+            ? e.ModelId : null;
+        if (session.Embedded is not { } embedded)
+        {
+            return new HfFit(effective, null, LlamaBackend.Cpu, service: false, new HfLocal([], _ => false, OtherModel: other, OtherServer: endpoint?.BaseUrl.Host));
+        }
+
+        var running = embedded.Running is { } info ? embedded.Catalog.FirstOrDefault(m => m.Id == info.ModelId) : null;
+        var local = new HfLocal(
+            embedded.Catalog,
+            m => embedded.State(m).IsInstalled,
+            running,
+            running is null ? null : endpoint?.PublishedContextLength?.Tokens,
+            running is null ? other : null,
+            endpoint?.BaseUrl.Host);
+        return new HfFit(effective, embedded.GpuBytes(), embedded.Backend(effective).Backend, service: true, local);
+    }
+
+    /// <summary>The screen's fit now.</summary>
+    private HfFit HfFitNow() => HfFitFor(_effective(), _session);
+
+    // A repo page's ask made under a reply (2026-12-05): kept until the pane phase ends, then put on the draft (TakeHfDraft).
+    private string? _hfDraft;
+
+    /// <summary>How many hits print as notices where there is no pane.</summary>
+    public const int HfPrintedRows = 10;
+
+    /// <summary>
+    /// <c>/hf [search]</c> (2026-12-05): on the pane, <see cref="HfMenu"/> (an ask drafted at once at the idle line, kept for after the pane phase under
+    /// a reply, <paramref name="onWatcher"/>); without the pane, the top hits as notice lines. Works with the Hugging Face tools off.
+    /// </summary>
+    private async Task HandleHuggingFaceAsync(string args, UI.INoticeSink sink, CancellationToken cancellationToken, bool onWatcher = false)
+    {
+        string search = args.Trim();
+        if (search.Length > HfMenu.FilterMaxLength)
+        {
+            search = search[..HfMenu.FilterMaxLength];
+            sink.Notice(HfText.SearchCut(HfMenu.FilterMaxLength));
+        }
+
+        if (_pane.Enabled && !FromWebNow)
+        {
+            var menu = new HfMenu(_hfHub, _effective, HfFitNow, _menuPane, _info, _copy, OpenInDefaultBrowser, () => _pane.Profile.Width, _time);
+            if (await menu.ShowAsync(search, cancellationToken).ConfigureAwait(false) is { } draft)
+            {
+                if (onWatcher)
+                {
+                    _hfDraft = draft;
+                }
+                else
+                {
+                    FillDraft(draft, keepOld: true);
+                }
+            }
+
+            return;
+        }
+
+        // No pane: the top hits as notices, hf_search's lines.
+        var query = HfSearch.Parse(search);
+        var fit = HfFitNow();
+        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, query.Fits ? fit.FitsCeiling : null, cancellationToken).ConfigureAwait(false);
+        if (!outcome.Ok)
+        {
+            sink.Error(_hfHub.Sentence(outcome));
+            return;
+        }
+
+        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.Fits : null)).Take(HfPrintedRows).ToList();
+        if (shown.Count == 0)
+        {
+            sink.Notice(HfText.NothingMatches(search, 0));
+            return;
+        }
+
+        foreach (var repo in shown)
+        {
+            sink.Notice(HfPrintedLine(repo, fit));
+        }
+    }
+
+    /// <summary>One printed hit: <c>unsloth/Qwen3-8B-GGUF · 8B · 32k · ✅ Q8_0 ~8.7 GB · vision, tools · ⬇ 1.2M</c>. Pure.</summary>
+    public static string HfPrintedLine(HfRepo repo, HfFit fit)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(fit);
+        var parts = new List<string> { repo.Id };
+        if (HfReport.Sizes(repo) is { Length: > 0 } sizes)
+        {
+            parts.Add(sizes);
+        }
+
+        if (HfReport.BestFit(fit.Best(repo)) is { Length: > 0 } best)
+        {
+            parts.Add(best);
+        }
+
+        if (HfReport.CapabilityWords(repo) is { Length: > 0 } words)
+        {
+            parts.Add(words);
+        }
+
+        parts.Add("⬇ " + HfRepo.CountLabel(repo.Downloads));
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>After a pane phase under a reply: a repo page's ask (2026-12-05) goes on the draft now, as <see cref="TakeEventLogDraft"/>'s.</summary>
+    private bool TakeHfDraft(bool typed)
+    {
+        if (_hfDraft is not { } draft)
+        {
+            return true;
+        }
+
+        _hfDraft = null;
+        FillDraft(draft, keepOld: !typed);
+        return !typed;
+    }
+
+    /// <summary>
+    /// <c>/hf</c>'s argument completion (2026-12-05): the last word finished from the fixed lists (<see cref="HfComplete.Fixed"/>), each item the
+    /// whole argument with that word done, so the input's prefix match keeps it. Pure.
+    /// </summary>
+    public static IReadOnlyList<UI.CompletionItem> HfArgumentItems(string argText)
+    {
+        ArgumentNullException.ThrowIfNull(argText);
+        if (HfComplete.Fixed(argText) is not { } offer)
+        {
+            return [];
+        }
+
+        string before = argText[..^offer.Typed.Length];
+        return offer.Matches.Select(m => new UI.CompletionItem(before + m.Word, m.Note)).ToList();
+    }
+}

@@ -1003,7 +1003,9 @@ public static partial class SystemPromptSummary
         IReadOnlyList<AIFunction>? duckDb = null,
         bool duckDbEnabled = true,
         IReadOnlyDictionary<string, string>? homeNotes = null,
-        IReadOnlySet<string>? withheld = null)
+        IReadOnlySet<string>? withheld = null,
+        IReadOnlyList<AIFunction>? huggingFace = null,
+        bool huggingFaceEnabled = false)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(timers);
@@ -1185,6 +1187,13 @@ public static partial class SystemPromptSummary
             string youTubeNote = !youTubeEnabled ? NotOffered(YouTubeOffSuffix) : standing;
             var youTubeNotes = !youTubeKey && youTube.Any(t => t is YouTubeSearchTool) ? new Dictionary<string, string>(StringComparer.Ordinal) { [YouTubeSearchTool.ToolName] = NotOffered(NoYouTubeKeySuffix) } : null;
             groups.Add(Group(ToolsText.YouTubeTabTitle, youTube, youTubeNote, youTubeEnabled && toolsEnabled, SettingsField.YouTubeTools, disabled, youTubeNotes));
+        }
+
+        if (huggingFace is not null)
+        {
+            // Hugging Face (2026-12-05): after YouTube; offered while Hugging Face tools is on. Every tool works without a key, so no per-tool note.
+            string huggingFaceNote = !huggingFaceEnabled ? NotOffered(ToolsText.HuggingFaceOffSuffix) : standing;
+            groups.Add(Group(ToolsText.HuggingFaceGroupTitle, huggingFace, huggingFaceNote, huggingFaceEnabled && toolsEnabled, SettingsField.HuggingFaceTools, disabled));
         }
 
         if (shopping is not null)

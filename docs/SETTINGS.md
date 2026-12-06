@@ -780,6 +780,13 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Obsidian vault | The vault's folder (the one holding `.obsidian`), separate from the working directory. | empty |
 | Obsidian allow delete (.trash) | Offers `vault_delete`: a note or attachment goes to the system's bin or the vault's `.trash`, as the vault's *Deleted files* setting says. | on |
 
+#### HuggingFace
+
+| Setting | What it does | Default |
+|---|---|---|
+| Hugging Face tools | Offers the [Hugging Face tools](TOOLS.md#hugging-face): search models, list a repo's quants with what fits this PC, read a model card. Read-only; `/hf` works either way. | off |
+| Hugging Face API key | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf`, the tools and `/sampling`. Sent only to huggingface.co; saved encrypted. | empty |
+
 ### Admin
 
 Network checks, event logs, services, scheduled tasks and Active Directory ([Admin](TOOLS.md#admin)). On a Mac, Network, EventLog (the Mac's own logs) and Directory work; Services and Tasks are Windows only ([MAC.md](MAC.md#what-works)).

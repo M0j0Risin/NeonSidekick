@@ -3409,6 +3409,22 @@ public sealed class AppSettingsData
     public string WebMetasearchBraveApiKey { get; set; } = "";
 
     /// <summary>
+    /// Whether a turn offers the Hugging Face tools (2026-12-05, the user's ask): <c>hf_search</c>, <c>hf_repo</c> and <c>hf_card</c>, which search
+    /// Hugging Face and check what fits this PC, read-only, nothing downloaded. Off by default (the user's call): a profile that never saved it reads
+    /// off too. The HuggingFace tab of <c>/tools</c> › Apps; read at each turn, no reconnect. No variable. <c>/hf</c>'s pane works either way.
+    /// </summary>
+    public bool HuggingFaceTools { get; set; }
+
+    /// <summary>
+    /// A Hugging Face access token (<c>Hugging Face API key</c>, 2026-12-05; read-only is enough, made at huggingface.co › Settings › Access Tokens):
+    /// raises the API's rate limit and opens gated and private repos to <c>/hf</c>, the <c>hf_*</c> tools and <c>/sampling</c>'s Hugging Face read.
+    /// Kept encrypted as <see cref="YouTubeApiKey"/> is, sent only to huggingface.co itself (never to its CDN, never to a catalog download).
+    /// Copied by <c>/profile push|pull keys</c> and kept by a plain <c>/profile reset</c>, the other keys' way. Never logged
+    /// (<see cref="SettingsDiff.Secrets"/>). Variable <see cref="EnvironmentOverrides.HuggingFaceKeyVariable"/> (plain).
+    /// </summary>
+    public string HuggingFaceApiKey { get; set; } = "";
+
+    /// <summary>
     /// Whether a turn offers the model <c>web_search</c> and <c>web_fetch</c>; read at each turn like
     /// <see cref="Memory"/>, no reconnect. Off, the default rules lose their web sentence.
     /// The row is the one switch (<c>/web</c> went 2026-09-18). Off by default since 2026-09-29 (the user's call, with

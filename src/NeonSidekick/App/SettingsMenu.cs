@@ -1435,11 +1435,17 @@ public enum SettingsField
     /// </summary>
     EmbeddedCpuLayers,
 
-    /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Chat tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Chat tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw).</summary>
     ClearButton,
 
-    /// <summary>Typed: the replies a <c>/botchat</c> ends after with no <c>--turns</c>, 0 (none) to 1000 (<see cref="Settings.AppSettingsData.BotChatMaxTurns"/>). The Botchat tab's Pace run, after the reading pause (2026-12-05, feature idea #38's limits); no reconnect (read at the chat's start). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the replies a <c>/botchat</c> ends after with no <c>--turns</c>, 0 (none) to 1000 (<see cref="Settings.AppSettingsData.BotChatMaxTurns"/>). The Botchat tab's Pace run, after the reading pause (2026-12-05, feature idea #38's limits); no reconnect (read at the chat's start).</summary>
     BotChatMaxTurns,
+
+    /// <summary>A toggle: whether a turn offers the Hugging Face tools (<see cref="Settings.AppSettingsData.HuggingFaceTools"/>, 2026-12-05). The HuggingFace tab of <c>/tools</c> › Apps, first.</summary>
+    HuggingFaceTools,
+
+    /// <summary>Typed, masked: a Hugging Face access token, saved encrypted (<see cref="Settings.AppSettingsData.HuggingFaceApiKey"/>, 2026-12-05); empty clears it. Last in the enum, as every newcomer.</summary>
+    HuggingFaceApiKey,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the LLM tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -2136,6 +2142,8 @@ internal sealed partial class SettingsMenu
         // and the Skill editor switch (skill_editor in ToolsDisabled) under one Skills heading since 2026-12-02 (the user's ask), when Reflection
         // auto-run went back to /skills' Reflection tab.
         [SettingsField.AgentSkills, SettingsField.SkillEditor],
+        // Hugging Face (2026-12-05, the user's ask): on Apps after Obsidian, the tools' switch and the key /hf, the tools and /sampling send.
+        [SettingsField.HuggingFaceTools, SettingsField.HuggingFaceApiKey],
     ];
 
     /// <summary>
@@ -2620,7 +2628,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.SqliteTools or SettingsField.SqliteSandboxFiles or SettingsField.SqlitePercentMention
             or SettingsField.DuckDbTools or SettingsField.DuckDbSandboxFiles or SettingsField.DuckDbPercentMention
             or SettingsField.PostgresTools or SettingsField.PostgresPercentMention
-            or SettingsField.YouTubeTools or SettingsField.YouTubeAutoplay or SettingsField.VideoTools
+            or SettingsField.YouTubeTools or SettingsField.YouTubeAutoplay or SettingsField.VideoTools or SettingsField.HuggingFaceTools
             or SettingsField.Advisors or SettingsField.AdvisorConfirm
             or SettingsField.ShoppingTools or SettingsField.EventLogTools or SettingsField.MonitorTools
             or SettingsField.WebUi or SettingsField.WebUiCommands or SettingsField.WebUiConnectionDetails or SettingsField.WebUiHomeControls or SettingsField.WebUiProfileTheme
@@ -2913,6 +2921,8 @@ internal sealed partial class SettingsMenu
         SettingsField.WebMetasearchEngines => "Web metasearch engines",
         SettingsField.WebMetasearchSafeSearch => "Web metasearch safe search",
         SettingsField.WebMetasearchBraveApiKey => "Web metasearch Brave API key",   // the user's name (2026-11-07): "Web Brave Search API key" until then
+        SettingsField.HuggingFaceTools => "Hugging Face tools",   // the brand's two words, as "LLM sampling from Hugging Face" (2026-12-05)
+        SettingsField.HuggingFaceApiKey => "Hugging Face API key",
         SettingsField.WebSearchMaxResults => "Web search max results",
         SettingsField.WebDownloadMaxMegabytes => "Web download max (MB)",
         SettingsField.TtsVoicePreview => "TTS voice preview",
@@ -3360,6 +3370,8 @@ internal sealed partial class SettingsMenu
             SettingsField.WebMetasearchEngines => MetasearchEnginesValue(data.WebMetasearchEngines),
             SettingsField.WebMetasearchSafeSearch => data.WebMetasearchSafeSearch,
             SettingsField.WebMetasearchBraveApiKey => ApiKeyLabel(data.WebMetasearchBraveApiKey),
+            SettingsField.HuggingFaceTools => OnOff(data.HuggingFaceTools),
+            SettingsField.HuggingFaceApiKey => ApiKeyLabel(data.HuggingFaceApiKey),
             SettingsField.WebSearchMaxResults => Results(data.WebSearchMaxResults),
             SettingsField.WebDownloadMaxMegabytes => Megabytes(data.WebDownloadMaxMegabytes),
             SettingsField.TtsVoicePreview => OnOff(data.TtsVoicePreview),
@@ -3705,6 +3717,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The warning when DPAPI could not encrypt the Web metasearch Brave API key (2026-11-07): it is kept as typed. Pinned.</summary>
     public static string BraveApiKeyPlainWarning(string reason) => $"Web metasearch Brave API key saved unencrypted: {reason}.";   // the row's name since later on 2026-11-07
+
+    /// <summary>The Hugging Face API key saved plain (2026-12-05), as the other keys say it.</summary>
+    public static string HuggingFaceApiKeyPlainWarning(string reason) => $"Hugging Face API key saved unencrypted: {reason}.";
 
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.YouTubeRegion"/> (2026-10-08): no region asked for. Pinned.</summary>
     public const string NoYouTubeRegionLabel = "(any region)";
@@ -4710,6 +4725,7 @@ internal sealed partial class SettingsMenu
         SettingsField.HomeAssistantToken => "",
         SettingsField.YouTubeApiKey => "",
         SettingsField.WebMetasearchBraveApiKey => "",
+        SettingsField.HuggingFaceApiKey => "",
         SettingsField.YouTubeRegion => data.YouTubeRegion,
         SettingsField.YouTubeLanguage => data.YouTubeLanguage,
         SettingsField.HomeAssistantUrl => data.HomeAssistantUrl,
@@ -6365,6 +6381,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.WebMetasearchBraveApiKey)
         {
             return await SetPlainKeyAsync(field, BraveApiKeyPlainWarning, (d, stored) => d.WebMetasearchBraveApiKey = stored, page, row, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.HuggingFaceApiKey)
+        {
+            return await SetPlainKeyAsync(field, HuggingFaceApiKeyPlainWarning, (d, stored) => d.HuggingFaceApiKey = stored, page, row, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.LlmCompactType)
@@ -9369,6 +9390,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ComfyTools => data.ComfyTools,
             SettingsField.HomeAssistantTools => data.HomeAssistantTools,
             SettingsField.YouTubeTools => data.YouTubeTools,
+            SettingsField.HuggingFaceTools => data.HuggingFaceTools,
             SettingsField.VideoTools => data.VideoTools,
             SettingsField.YouTubeAutoplay => data.YouTubeAutoplay,
             SettingsField.PrintTools => data.PrintTools,
@@ -9524,6 +9546,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.ComfyTools: data.ComfyTools = on; break;
             case SettingsField.HomeAssistantTools: data.HomeAssistantTools = on; break;
             case SettingsField.YouTubeTools: data.YouTubeTools = on; break;
+            case SettingsField.HuggingFaceTools: data.HuggingFaceTools = on; break;
             case SettingsField.VideoTools: data.VideoTools = on; break;
             case SettingsField.YouTubeAutoplay: data.YouTubeAutoplay = on; break;
             case SettingsField.PrintTools: data.PrintTools = on; break;
@@ -9715,6 +9738,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyTools => on ? "ComfyUI tools enabled" : "ComfyUI tools disabled",
         SettingsField.HomeAssistantTools => on ? "ha tools enabled" : "ha tools disabled",   // the user's wording, 2026-10-03
         SettingsField.YouTubeTools => on ? "YouTube tools enabled" : "YouTube tools disabled",
+        SettingsField.HuggingFaceTools => on ? "Hugging Face tools enabled" : "Hugging Face tools disabled",
         SettingsField.VideoTools => on ? "video tools enabled" : "video tools disabled",
         SettingsField.YouTubeAutoplay => on ? "a played video starts at once" : "a played video waits until you or the model press play",
         SettingsField.PrintTools => on ? "print tool enabled" : "print tool disabled",   // the user's wording, 2026-10-03

@@ -174,6 +174,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
+| `/hf` | type to search · ←/→ sort · Tab GGUF/all, or completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: `q` copy quant · `a` ask · `o` open on huggingface.co · `c` copy id |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -246,6 +247,15 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Buttons** on the title row: `⟳ refresh`, `more` (lit while there is a next page) and `computer` (with more than one offered).
 * **An event's page** shows everything recorded, its XML too, as plain text: nothing in an event is read as markup or a terminal code.
 * **On a Mac** the title is `🪵 Event logs · this Mac`, with tabs `system`, `crashes` and `install` (and a `.logarchive` you named), each read when first opened; no `computer` button. Icons: ◆ fault, ● error or a crash, ▲ a jetsam, ○ default and the other reports, · the rest.
+
+### The Hugging Face pane
+
+`/hf` lists Hugging Face repos: GGUF chat models, or every model on the All tab. Nothing is downloaded.
+
+* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the best quant for this GPU with its fit mark, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then ⚖️ license terms, 🔒 gated, 📦 in the embedded catalog, ✔ installed, ● running.
+* **`~` sizes** are estimated from the parameter count; a repo's page has exact ones.
+* **Hidden:** the GGUF tab leaves out speech, image, video and embedding models; the caption counts them.
+* **A repo's page:** Files (each quant's size, fit mark and the context it would get), Quants (every GGUF of the same base model) and Card (the model card).
 
 ### The services and tasks panes
 
@@ -353,7 +363,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
   * Info: `/help`, `/sys persona`, `/sys operata`, `/sys vocalia`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
   * Settings: `/settings`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/msgclear`, `/prompts`
-  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/update`, `/update rollback`
+  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitor`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
@@ -431,7 +441,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 📄 ⚡ | always | the [log window](#the-log-window); `/process` |
 | 🎞️ 🪟 | always | the [picture viewer](#the-picture-viewer); the [thumbnail browser](#the-thumbnail-browser) (ComfyUI's folder) |
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
-| 📺 ⭐ 🛒 | always | `/youtube list`, `/browser links`, `/shopping` |
+| 📺 🤗 ⭐ 🛒 | always | `/youtube list`, `/hf`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
 | **Model name** and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |

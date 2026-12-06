@@ -176,4 +176,48 @@ public class EmbeddedFitTests
 
         static int At(string row) => TextCells.Width(row[..row.IndexOf(EmbeddedLlmText.VisionGlyph, StringComparison.Ordinal)]);
     }
+
+
+    /// <summary>
+    /// The bytes overload (2026-12-05, <c>/hf</c>'s fit marks): the model overload is it over <see cref="EmbeddedFit.LoadBytes"/>, so a Hugging Face
+    /// quant is counted as a catalog model is, the projector under Embedded vision and the drafter plus its context under Embedded drafter.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TheBytesOverload_AgreesWithTheModelOverload(bool vision, bool drafter)
+    {
+        var effective = Plain();
+        effective.EmbeddedVision = vision;
+        effective.EmbeddedDrafter = drafter;
+        foreach (long weights in new[] { 4 * GiB, 18 * GiB, 22 * GiB, 30 * GiB })
+        {
+            var model = Model(weights, mmproj: 900 * MiB, drafter: 600 * MiB);
+            long load = EmbeddedFit.LoadBytes(model.Model.Bytes, model.Mmproj.Bytes, model.Drafter!.Bytes, effective);
+            Assert.Equal(EmbeddedFit.Mark(model, effective, Gpu, LlamaBackend.Cuda), EmbeddedFit.Mark(load, effective, Gpu, LlamaBackend.Cuda));
+        }
+    }
+
+    [Fact]
+    public void LoadBytes_NoDrafter_AddsNoDraftContext()
+    {
+        var effective = Plain();
+        effective.EmbeddedDrafter = true;
+        Assert.Equal(5 * GiB, EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, null, effective));
+        Assert.Equal(5 * GiB + 100 * MiB + ((long)LlamaArguments.DraftContextMiB << 20), EmbeddedFit.LoadBytes(5 * GiB, 1 * GiB, 100 * MiB, effective));
+    }
+
+    /// <summary><c>fits</c>' parameter ceiling (2026-12-05): the usable room less the working allowance, at IQ2_XXS's bits; none without marks.</summary>
+    [Fact]
+    public void TheFitsCeiling_IsLenient_AndNoneWithoutMarks()
+    {
+        var effective = Plain();
+        var fit = new HuggingFace.HfFit(effective, Gpu, LlamaBackend.Cuda, service: true);
+        long room = EmbeddedFit.Usable(Gpu, effective) - EmbeddedFit.SmallBytes(LlamaBackend.Cuda, KvPrecision.Four);
+        Assert.Equal((long)Math.Ceiling(room * 8 / HuggingFace.HfQuants.BitsPerWeight["IQ2_XXS"]), fit.FitsCeiling);
+        Assert.Null(new HuggingFace.HfFit(effective, null, LlamaBackend.Cpu, service: true).FitsCeiling);
+        Assert.Null(new HuggingFace.HfFit(effective, Gpu, LlamaBackend.Cuda, service: false).FitsCeiling);
+    }
 }

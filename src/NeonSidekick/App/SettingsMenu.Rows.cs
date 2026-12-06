@@ -178,6 +178,7 @@ internal sealed partial class SettingsMenu
         [(SettingsField.VideoTools, "Playing")],
         [(SettingsField.SessionTool, "Sessions")],   // 2026-11-21, one heading, as Clock's and Timers'
         [(SettingsField.AgentSkills, "Skills")],   // 2026-11-30, the user's pick; one heading since 2026-12-02 (the user's ask: Skill editor under it)
+        [(SettingsField.HuggingFaceTools, "Connection")],   // 2026-12-05, as YouTube's switch and key
     ];
 
     /// <summary>

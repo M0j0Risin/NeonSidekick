@@ -116,13 +116,22 @@ public static class EmbeddedFit
     public static FitMark? Mark(EmbeddedModel model, AppSettingsData effective, long? gpuBytes, LlamaBackend backend)
     {
         ArgumentNullException.ThrowIfNull(model);
+        return Mark(WeightBytes(model, effective) + DraftContextBytes(model, effective), effective, gpuBytes, backend);
+    }
+
+    /// <summary>
+    /// The mark for a start that loads <paramref name="loadBytes"/> (<see cref="LoadBytes"/>: files plus the draft context) under
+    /// <paramref name="effective"/>; null where <see cref="WhyNone"/> says. The model overload's math, shared with <c>/hf</c>'s quants (2026-12-05).
+    /// </summary>
+    public static FitMark? Mark(long loadBytes, AppSettingsData effective, long? gpuBytes, LlamaBackend backend)
+    {
         if (WhyNone(effective, gpuBytes, backend) is not null)
         {
             return null;
         }
 
         long usable = Usable(gpuBytes!.Value, effective);
-        long weights = WeightBytes(model, effective) + DraftContextBytes(model, effective);
+        long weights = loadBytes;
         var precisions = Precisions(effective);
         if (precisions.Any(precision => weights + WorkingBytes(backend, precision) <= usable))
         {
@@ -154,16 +163,30 @@ public static class EmbeddedFit
     public static long WeightBytes(EmbeddedModel model, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(model);
+        return FileBytes(model.Model.Bytes, model.Mmproj.Bytes, model.HasMtp ? model.Drafter?.Bytes ?? 0 : null, effective);
+    }
+
+    /// <summary>
+    /// What a start loads, files and draft context, for weights of <paramref name="model"/> bytes, a projector of <paramref name="mmproj"/>
+    /// (0 for none) and a drafter of <paramref name="drafter"/> (null for a model that doesn't draft; 0 for heads built into the weights),
+    /// counted as <see cref="WeightBytes"/> + <see cref="DraftContextBytes"/> count a catalog model (2026-12-05, shared with <c>/hf</c>).
+    /// </summary>
+    public static long LoadBytes(long model, long mmproj, long? drafter, AppSettingsData effective) =>
+        FileBytes(model, mmproj, drafter, effective) + (effective.EmbeddedDrafter && drafter is not null ? (long)LlamaArguments.DraftContextMiB << 20 : 0);
+
+    /// <summary>The files alone: <see cref="WeightBytes"/>'s rule over plain sizes.</summary>
+    private static long FileBytes(long model, long mmproj, long? drafter, AppSettingsData effective)
+    {
         ArgumentNullException.ThrowIfNull(effective);
-        long bytes = model.Model.Bytes;
+        long bytes = model;
         if (effective.EmbeddedVision && Files.ImageCodecs.Available)
         {
-            bytes += model.Mmproj.Bytes;
+            bytes += mmproj;
         }
 
-        if (effective.EmbeddedDrafter && model.HasMtp)
+        if (effective.EmbeddedDrafter && drafter is { } draft)
         {
-            bytes += model.Drafter?.Bytes ?? 0;
+            bytes += draft;
         }
 
         return bytes;

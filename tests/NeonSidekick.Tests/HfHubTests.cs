@@ -1,0 +1,180 @@
+using System.Net;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The Hugging Face calls (2026-12-05) over a stub: the URLs, the key sent to huggingface.co alone (never on the CDN hop), hops capped and
+/// held to Hugging Face's hosts, and every failure read as its sentence: refused, 401 by request, 429 with its wait, a bad id unsent.
+/// </summary>
+public sealed class HfHubTests
+{
+    private const string Api = "https://huggingface.co/api/models";
+
+    private static HfHub Hub(StubHttpMessageHandler stub, string? key = null) => new(new HttpClient(stub), () => key);
+
+    [Fact]
+    public async Task Search_AsksTheApi_AndReadsTheRepos()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]) + "]");
+        using var hub = Hub(stub);
+        var outcome = await hub.SearchAsync(HfSearch.Parse("qwen"), "trendingScore", ggufOnly: true, null, CancellationToken.None);
+        Assert.True(outcome.Ok);
+        Assert.Equal("unsloth/Qwen3-8B-GGUF", Assert.Single(outcome.Value!).Id);
+        Assert.StartsWith(Api + "?search=qwen&filter=gguf&sort=trendingScore", stub.Requests[0].Uri.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task TheKey_GoesToHuggingFace_NeverToTheCdnHop()
+    {
+        var head = HfTestData.Qwen35().Bytes();
+        string? cdnAuthorization = "unset";
+        string? range = null;
+        var stub = new StubHttpMessageHandler()
+            .Map("https://huggingface.co/a/b/resolve/main/b-Q4_K_M.gguf", (request, _) =>
+            {
+                range = request.Headers.Range?.ToString();
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri("https://cdn-lfs.hf.co/signed/b-Q4_K_M.gguf?sig=1");
+                return Task.FromResult(redirect);
+            })
+            .Map("https://cdn-lfs.hf.co/", (request, _) =>
+            {
+                cdnAuthorization = request.Headers.Authorization?.ToString();
+                return Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, head, "application/octet-stream"));
+            });
+        using var hub = Hub(stub, key: "hf_secret");
+        var outcome = await hub.HeaderAsync("a/b", "b-Q4_K_M.gguf", CancellationToken.None);
+        Assert.True(outcome.Ok);
+        Assert.Equal("qwen35", outcome.Value!.Architecture);
+        Assert.Equal("Bearer hf_secret", stub.Requests[0].Authorization);
+        Assert.Null(cdnAuthorization);
+        Assert.Equal("bytes=0-65535", range);
+    }
+
+    [Fact]
+    public async Task AHopOffHuggingFacesHosts_EndsTheChain_AsAFailure()
+    {
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/raw/main/README.md", (_, _) =>
+        {
+            var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+            redirect.Headers.Location = new Uri("https://example.com/elsewhere");
+            return Task.FromResult(redirect);
+        });
+        using var hub = Hub(stub, key: "hf_secret");
+        var outcome = await hub.CardAsync("a/b", CancellationToken.None);
+        Assert.False(outcome.Ok);
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.Host == "example.com");
+    }
+
+    [Fact]
+    public async Task NoKey_NoAuthorization()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[]");
+        using var hub = Hub(stub);
+        await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        Assert.Null(stub.Requests[0].Authorization);
+    }
+
+    [Fact]
+    public async Task A401_FromTheApi_IsNotFound_FromTheRepo_IsGated()
+    {
+        var stub = new StubHttpMessageHandler()
+            .Map(Api + "/a/missing", HttpStatusCode.Unauthorized, "{}")
+            .Map("https://huggingface.co/meta-llama/Llama/raw/main/README.md", HttpStatusCode.Unauthorized, "");
+        using var hub = Hub(stub);
+        var repo = await hub.RepoAsync("a/missing", CancellationToken.None);
+        Assert.Equal(HfFailure.NotFound, repo.Failure);
+        Assert.Equal(HfText.RepoNotFound("a/missing", keySet: false), hub.Sentence(repo, "a/missing"));
+        var card = await hub.CardAsync("meta-llama/Llama", CancellationToken.None);
+        Assert.Equal(HfFailure.Gated, card.Failure);
+        Assert.Equal(HfText.GatedCard, hub.Sentence(card));
+    }
+
+    [Fact]
+    public async Task A429_ReadsTheWait_FromRateLimit()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, (_, _) =>
+        {
+            var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            limited.Headers.TryAddWithoutValidation("RateLimit", "\"api\";r=0;t=42");
+            return Task.FromResult(limited);
+        });
+        using var hub = Hub(stub);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        Assert.Equal(HfFailure.RateLimited, outcome.Failure);
+        Assert.Equal(42, outcome.RetrySeconds);
+        Assert.Equal(HfText.RateLimited(42, keySet: false), hub.Sentence(outcome));
+    }
+
+    [Fact]
+    public async Task A429_WithoutAWait_StillSaysSo()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.TooManyRequests, "");
+        using var hub = Hub(stub, key: "hf_x");
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        Assert.Null(outcome.RetrySeconds);
+        Assert.Equal(HfText.RateLimited(null, keySet: true), hub.Sentence(outcome));
+    }
+
+    [Fact]
+    public async Task ARefusal_PassesItsOwnSentence()
+    {
+        var refusal = new NetworkRefusedException("huggingface.co", NetworkRefusal.Internet);
+        var stub = new StubHttpMessageHandler().Map(Api, (_, _) => throw refusal);
+        using var hub = Hub(stub);
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        Assert.Equal(HfFailure.Refused, outcome.Failure);
+        Assert.Equal(refusal.Message, hub.Sentence(outcome));
+    }
+
+    [Fact]
+    public async Task ATimeout_IsItsOwnFailure()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        using var hub = new HfHub(new HttpClient(stub), () => null, TimeSpan.FromMilliseconds(50));
+        var outcome = await hub.SearchAsync(HfQuery.Empty, "downloads", ggufOnly: true, null, CancellationToken.None);
+        Assert.Equal(HfFailure.Timeout, outcome.Failure);
+        Assert.Equal(HfText.TimedOut, hub.Sentence(outcome));
+    }
+
+    [Theory]
+    [InlineData("no-slash")]
+    [InlineData("a/b/c")]
+    [InlineData("a/b?x=1")]
+    [InlineData("../etc")]
+    public async Task ABadId_IsRefused_BeforeAnyRequest(string id)
+    {
+        var stub = new StubHttpMessageHandler();
+        using var hub = Hub(stub);
+        Assert.Equal(HfFailure.BadId, (await hub.RepoAsync(id, CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.BadId, (await hub.CardAsync(id, CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.BadId, (await hub.QuantsOfAsync(id, CancellationToken.None)).Failure);
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task QuantsOf_AsksForTheBaseModelsGgufs()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[]");
+        using var hub = Hub(stub);
+        await hub.QuantsOfAsync("Qwen/Qwen3-8B", CancellationToken.None);
+        Assert.Contains("filter=base_model%3Aquantized%3AQwen%2FQwen3-8B&filter=gguf&sort=downloads", stub.Requests[0].Uri.AbsoluteUri);
+    }
+
+    [Fact]
+    public void AllowedHops_AreHuggingFaceAndItsCdn_OverHttps()
+    {
+        Assert.True(HfHub.AllowedHop(new Uri("https://huggingface.co/a/b")));
+        Assert.True(HfHub.AllowedHop(new Uri("https://cas-bridge.xethub.hf.co/x")));
+        Assert.False(HfHub.AllowedHop(new Uri("http://huggingface.co/a/b")));
+        Assert.False(HfHub.AllowedHop(new Uri("https://huggingface.co.evil.com/")));
+        Assert.False(HfHub.AllowedHop(new Uri("https://evilhf.co/")));
+    }
+}

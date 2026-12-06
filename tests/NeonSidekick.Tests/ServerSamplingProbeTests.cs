@@ -146,6 +146,17 @@ public class ServerSamplingProbeTests
         Assert.Null(card.Authorization);   // the LLM's key is not huggingface.co's
     }
 
+    /// <summary>The Hugging Face API key (2026-12-05) goes with the card's read, to huggingface.co alone; the LLM's key never does.</summary>
+    [Fact]
+    public async Task TheHuggingFaceKey_GoesWithTheCard_ToHuggingFaceAlone()
+    {
+        var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.OK, GenerationConfig);
+        var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key");
+        Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
+        Assert.Equal("Bearer hf_key", Assert.Single(stub.Requests, r => r.Uri.Host == "huggingface.co").Authorization);
+        Assert.DoesNotContain(stub.Requests, r => r.Uri.Host != "huggingface.co" && r.Authorization == "Bearer hf_key");
+    }
+
     [Fact]
     public async Task AGatedCard_OrAnIdThatIsNoRepo_IsNothing()
     {

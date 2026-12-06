@@ -2554,4 +2554,55 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(2, shown.Count);
         Assert.Equal(shown[0] - MenuPane.FooterRuleRows - MenuPane.FooterRows, shown[1]);
     }
+
+    /// <summary>
+    /// The caption's ghost (2026-12-05, <c>/hf</c>'s completion): drawn after the caret on whichever row holds it, cut to the room left,
+    /// nothing with no caret or no room.
+    /// </summary>
+    [Fact]
+    public void GhostAt_FindsTheCaretsRow_AndCutsTheGhost()
+    {
+        (string, bool)[] rows = [("legend", true), ("Search: unsloth qwen vi" + MenuPane.GhostCaret, false), ("14 of 100", false)];
+        Assert.Equal((1, "sion"), MenuPane.GhostAt(rows, "sion", 60));
+        int width = TextCells.Width(rows[1].Item1);
+        Assert.Equal((1, "si"), MenuPane.GhostAt(rows, "sion", width + 2));
+        Assert.Null(MenuPane.GhostAt(rows, "sion", width));   // a full row
+        Assert.Null(MenuPane.GhostAt([("no caret here", false)], "sion", 60));
+        Assert.Null(MenuPane.GhostAt(rows, "", 60));
+    }
+
+    /// <summary>Tab with a ghost returns <see cref="MenuPick.Complete"/> (2026-12-05); without one it steps the tab; Shift+Tab always steps it.</summary>
+    [Fact]
+    public async Task Tab_WithAGhost_Completes_ShiftTabStillSteps()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        var ghosted = Tabbed(0) with { CaptionGhost = "sion" };
+
+        Push(Keys.Tab);
+        Assert.Equal(new MenuPick(0, 0, Complete: true), await menu.PickAsync(ghosted, 0, CancellationToken.None));
+        Push(Keys.Tab, Keys.Enter);
+        Assert.Equal(new MenuPick(1, 0), await menu.PickAsync(Tabbed(0), 0, CancellationToken.None));
+        Push(Keys.ShiftTab, Keys.Enter);
+        Assert.Equal(new MenuPick(2, 0), await menu.PickAsync(ghosted, 0, CancellationToken.None));
+        menu.Close();
+    }
+
+    /// <summary>A named key with <see cref="MenuButton.OnAnyPage"/> (2026-12-05, <c>/hf</c>'s F5) works on a placeholder page; without it, it doesn't.</summary>
+    [Fact]
+    public async Task ANamedKey_OnAnyPage_WorksOnAPlaceholder()
+    {
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        var f5 = new ConsoleKeyInfo('\0', ConsoleKey.F5, shift: false, alt: false, control: false);
+        var page = Page("Searching…") with { Placeholder = true };
+
+        Push(f5);
+        Assert.Equal(new MenuPick(0, 0, Button: 0), await menu.PickAsync(page with { Buttons = [new MenuButton("refresh", null) { NamedKey = ConsoleKey.F5, OnAnyPage = true }] }, 0, CancellationToken.None));
+        Push(f5, Keys.Escape);
+        Assert.Null(await menu.PickAsync(page with { Buttons = [new MenuButton("refresh", null) { NamedKey = ConsoleKey.F5 }] }, 0, CancellationToken.None));
+        menu.Close();
+    }
 }

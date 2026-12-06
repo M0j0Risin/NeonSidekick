@@ -1,0 +1,246 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace NeonSidekick.HuggingFace;
+
+/// <summary>
+/// One weight quant of a repo: its label (<c>Q4_K_M</c>, <c>UD-Q5_K_XL</c>, <c>BF16</c>), its files (the parts of a split one, joined), and
+/// the size when every part's is known.
+/// </summary>
+/// <param name="Shown">What the Files tab shows for it: the file name, <c>BF16/ (2 parts)</c> for a split folder, <c>X (3 parts)</c> for a split file.</param>
+public sealed record HfQuant(string Label, IReadOnlyList<string> Paths, long? Bytes, string Shown)
+{
+    /// <summary>The label with <c>UD-</c> looked past, as the search's quant words match it.</summary>
+    public string Bare => HfQuants.Bare(Label);
+}
+
+/// <summary>A repo's files sorted out: the weight quants (smallest first), the projectors, the drafters, and everything else.</summary>
+public sealed record HfQuantSet(IReadOnlyList<HfQuant> Quants, IReadOnlyList<HfFile> Mmproj, IReadOnlyList<HfFile> Drafters, IReadOnlyList<HfFile> Other)
+{
+    /// <summary>The smallest projector's size, the one a start would take (0 with none or no size).</summary>
+    public long MmprojBytes => Mmproj.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
+
+    /// <summary>The smallest drafter's size (0 with none or no size).</summary>
+    public long DrafterBytes => Drafters.Where(f => f.Bytes is not null).Select(f => f.Bytes!.Value).DefaultIfEmpty(0).Min();
+}
+
+/// <summary>
+/// GGUF quants read from file names (2026-12-05, <c>/hf</c>): the label, split parts joined, side files kept apart, and the size estimate
+/// a list row shows before the repo page's exact sizes. Pure.
+/// </summary>
+public static partial class HfQuants
+{
+    /// <summary>
+    /// Bits per weight, llama.cpp's whole list (checked against <c>unsloth/Qwen3.8-27B-GGUF</c>'s exact sizes: within ±2 % for the common ones).
+    /// <c>MXFP4_MOE</c> is Unsloth's name for a mixture of experts' MXFP4. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, double> BitsPerWeight = new Dictionary<string, double>(StringComparer.Ordinal)
+    {
+        ["IQ1_S"] = 1.56, ["IQ1_M"] = 1.75, ["IQ2_XXS"] = 2.06, ["IQ2_XS"] = 2.31, ["IQ2_S"] = 2.5, ["IQ2_M"] = 2.7,
+        ["IQ3_XXS"] = 3.06, ["IQ3_XS"] = 3.3, ["IQ3_S"] = 3.44, ["IQ3_M"] = 3.66, ["IQ4_XS"] = 4.25, ["IQ4_NL"] = 4.5,
+        ["Q2_K"] = 2.96, ["Q3_K_S"] = 3.5, ["Q3_K_M"] = 3.91, ["Q3_K_L"] = 4.27, ["Q4_0"] = 4.5, ["Q4_1"] = 5.0, ["Q4_K_S"] = 4.58, ["Q4_K_M"] = 4.85,
+        ["Q5_0"] = 5.5, ["Q5_1"] = 6.0, ["Q5_K_S"] = 5.54, ["Q5_K_M"] = 5.69, ["Q6_K"] = 6.56, ["Q8_0"] = 8.5,
+        ["MXFP4"] = 4.25, ["MXFP4_MOE"] = 4.25, ["NVFP4"] = 4.5, ["BF16"] = 16, ["F16"] = 16, ["F32"] = 32,
+    };
+
+    /// <summary>A label the table lacks (Unsloth's <c>Q4_K_XL</c>, <c>Q6_K_L</c>…) takes its family's figure times this: within −7 % to +9 % of nine live labels. Pinned.</summary>
+    public const double UnlistedFactor = 1.05;
+
+    /// <summary>The quants the completion offers before any are loaded, and the order a <c>Q</c> word lists them in.</summary>
+    public static readonly IReadOnlyList<string> Fixed =
+        ["Q2_K", "Q3_K_M", "Q4_K_M", "Q4_K_S", "Q5_K_M", "Q5_K_S", "Q6_K", "Q8_0", "IQ1_S", "IQ2_XXS", "IQ3_XXS", "IQ4_XS", "BF16", "F16", "MXFP4"];
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(UD-)?(IQ[1-4]_(?:XXS|XS|NL|S|M)|Q[2-8]_K(?:_(?:XXL|XL|L|M|S))?|Q[4-8]_[01]|MXFP4_MOE|MXFP4|NVFP4|BF16|F16|F32)(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LabelPattern();
+
+    [GeneratedRegex(@"-(\d{5})-of-(\d{5})(?=\.gguf$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SplitPattern();
+
+    [GeneratedRegex(@"^Q(\d)_K", RegexOptions.CultureInvariant)]
+    private static partial Regex KFamily();
+
+    /// <summary>The quant label in a file name, upper-cased (<c>UD-</c> kept), or null for none. The last match wins: <c>X-Q4_K_M.gguf</c>.</summary>
+    public static string? Label(string path)
+    {
+        string name = FileName(path);
+        if (!name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var matches = LabelPattern().Matches(name);
+        return matches.Count == 0 ? null : (matches[^1].Groups[1].Value + matches[^1].Groups[2].Value).ToUpperInvariant();
+    }
+
+    /// <summary>A label with <c>UD-</c> looked past.</summary>
+    public static string Bare(string label) => label.StartsWith("UD-", StringComparison.OrdinalIgnoreCase) ? label[3..] : label;
+
+    /// <summary>A vision projector: the name contains <c>mmproj</c> anywhere (mradermacher's <c>X.mmproj-Q8_0.gguf</c> must never read as a Q8_0 quant).</summary>
+    public static bool IsMmproj(string path) => FileName(path).Contains("mmproj", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A drafter: under an <c>MTP/</c> folder, or an <c>mtp-*</c> file.</summary>
+    public static bool IsDrafter(string path) =>
+        path.StartsWith("MTP/", StringComparison.OrdinalIgnoreCase) || FileName(path).StartsWith("mtp-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Importance-matrix data (<c>imatrix_unsloth.gguf</c>, <c>X.imatrix</c>), never a quant.</summary>
+    public static bool IsImatrixData(string path) => FileName(path).Contains("imatrix", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The bits per weight for <paramref name="label"/>: the table, else the family's (<see cref="UnlistedFactor"/>), else null.</summary>
+    public static double? Bits(string label)
+    {
+        string bare = Bare(label.ToUpperInvariant());
+        if (BitsPerWeight.TryGetValue(bare, out double bits))
+        {
+            return bits;
+        }
+
+        if (KFamily().Match(bare) is { Success: true } k)
+        {
+            string n = k.Groups[1].Value;
+            foreach (string family in new[] { "Q" + n + "_K_M", "Q" + n + "_K", "Q" + n + "_0" })
+            {
+                if (BitsPerWeight.TryGetValue(family, out double near))
+                {
+                    return near * UnlistedFactor;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The estimated bytes of <paramref name="label"/> for a model of <paramref name="parameters"/>: parameters × bits ÷ 8; null when the label is unknown.</summary>
+    public static long? Estimate(long parameters, string label) =>
+        Bits(label) is { } bits ? (long)Math.Round(parameters * bits / 8) : null;
+
+    /// <summary>
+    /// Sorts a repo's files out: weight quants (split parts joined under one, smallest first), projectors, drafters, and the rest (non-GGUF
+    /// files, importance-matrix data, and GGUFs with no label or under a folder that isn't a quant's).
+    /// </summary>
+    public static HfQuantSet Group(IReadOnlyList<HfFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var mmproj = new List<HfFile>();
+        var drafters = new List<HfFile>();
+        var other = new List<HfFile>();
+        var quants = new Dictionary<string, (string Label, List<HfFile> Parts, string? Folder)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            if (!file.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
+            {
+                other.Add(file);
+                continue;
+            }
+
+            if (IsMmproj(file.Path))
+            {
+                mmproj.Add(file);
+                continue;
+            }
+
+            if (IsDrafter(file.Path))
+            {
+                drafters.Add(file);
+                continue;
+            }
+
+            string? label = Label(file.Path);
+            string? folder = Folder(file.Path);
+            if (IsImatrixData(file.Path) || label is null || (folder is not null && !string.Equals(Bare(folder), Bare(label), StringComparison.OrdinalIgnoreCase)
+                && !folder.Contains(Bare(label), StringComparison.OrdinalIgnoreCase)))
+            {
+                other.Add(file);
+                continue;
+            }
+
+            string key = SplitPattern().Replace(file.Path, "");
+            if (!quants.TryGetValue(key, out var entry))
+            {
+                entry = (label, [], folder);
+                quants[key] = entry;
+            }
+
+            entry.Parts.Add(file);
+        }
+
+        var list = quants.Select(pair =>
+        {
+            var parts = pair.Value.Parts.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+            long? bytes = parts.All(p => p.Bytes is not null) ? parts.Sum(p => p.Bytes!.Value) : null;
+            string shown = parts.Count == 1
+                ? FileName(parts[0].Path)
+                : pair.Value.Folder is { } folder ? folder + "/ (" + Parts(parts.Count) + ")" : FileName(pair.Key) + " (" + Parts(parts.Count) + ")";
+            return new HfQuant(pair.Value.Label, parts.Select(p => p.Path).ToList(), bytes, shown);
+        })
+            .OrderBy(q => q.Bytes ?? (long)((Bits(q.Label) ?? 99) * 1e9))
+            .ThenBy(q => q.Label, StringComparer.Ordinal)
+            .ToList();
+        return new HfQuantSet(list, mmproj, drafters, other);
+
+        static string Parts(int n) => n.ToString(CultureInfo.InvariantCulture) + " parts";
+    }
+
+    /// <summary>The labels a repo's files carry, as the completion counts them (bare, <c>UD-</c> kept apart).</summary>
+    public static IEnumerable<string> Labels(HfRepo repo) => repo.Quants.Quants.Select(q => q.Label).Distinct(StringComparer.Ordinal);
+
+    /// <summary>The range a footer shows: <c>Q2_K–Q8_0 · BF16</c> (the low and high weight quants, then the full-precision ones).</summary>
+    public static string Range(HfQuantSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var low = set.Quants.Where(q => !IsFull(q.Label)).ToList();
+        var full = set.Quants.Where(q => IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
+        var parts = new List<string>();
+        if (low.Count == 1)
+        {
+            parts.Add(low[0].Label);
+        }
+        else if (low.Count > 1)
+        {
+            parts.Add(low[0].Label + "–" + low[^1].Label);
+        }
+
+        parts.AddRange(full);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Full precision: BF16, F16, F32. They never take the imatrix note.</summary>
+    public static bool IsFull(string label) => Bare(label) is "BF16" or "F16" or "F32";
+
+    /// <summary>The imatrix note goes on every weight quant below Q8_0.</summary>
+    public static bool TakesImatrix(string label) => !IsFull(label) && Bare(label) != "Q8_0" && !Bare(label).StartsWith("Q8_", StringComparison.Ordinal);
+
+    /// <summary>The quant families' legend keys a page shows (<see cref="HfText.QuantFamilies"/>), in the legend's order.</summary>
+    public static IEnumerable<string> Families(HfQuantSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var labels = set.Quants.Select(q => Bare(q.Label)).ToList();
+        if (labels.Any(l => l.StartsWith('Q') && l.Contains("_K", StringComparison.Ordinal)))
+        {
+            yield return "K";
+        }
+
+        if (labels.Any(l => l.StartsWith("IQ", StringComparison.Ordinal)))
+        {
+            yield return "I";
+        }
+
+        if (labels.Any(l => l.StartsWith('Q') && (l.EndsWith("_0", StringComparison.Ordinal) || l.EndsWith("_1", StringComparison.Ordinal))))
+        {
+            yield return "0";
+        }
+
+        if (labels.Any(IsFull))
+        {
+            yield return "F";
+        }
+
+        if (labels.Any(l => l.Contains("FP4", StringComparison.Ordinal)))
+        {
+            yield return "FP4";
+        }
+    }
+
+    private static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
+
+    private static string? Folder(string path) => path.LastIndexOf('/') is var slash and > 0 ? path[..slash] : null;
+}

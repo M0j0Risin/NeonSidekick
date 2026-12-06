@@ -1,0 +1,227 @@
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Settings;
+
+namespace NeonSidekick.HuggingFace;
+
+/// <summary>
+/// A model's KV cache cost, from its GGUF header (<see cref="GgufHeader"/>): <paramref name="FullBytesPerToken"/> for the layers that keep every
+/// token, and <paramref name="SlidingBytes"/> for the sliding-window layers at their window (a constant once the context passes it). f16 bytes.
+/// </summary>
+public sealed record HfKvShape(long FullBytesPerToken, long SlidingBytes);
+
+/// <summary>What a start would get for one quant: the KV precision and the context (null when even the smallest doesn't fit, or a set size doesn't hold).</summary>
+public sealed record HfContextPick(KvPrecision Precision, long? Context);
+
+/// <summary>
+/// The KV cache math behind the Files tab's context column (2026-12-05), mirroring llama.cpp's own layer rules (checked in its source: the
+/// hybrid layer rule in <c>src/models/qwen35moe.cpp</c>, <c>load_swa_pattern</c>, <c>is_mla()</c> in <c>llama-kv-cache.cpp</c>). Only shapes it
+/// knows are counted; anything else gives null, never a guess. Flash attention is assumed (the launch passes no <c>-fa</c>, so llama.cpp's
+/// <c>auto</c> applies). Pure.
+/// </summary>
+public static class HfKv
+{
+    /// <summary>llama.cpp's interval for a hybrid model whose header leaves it out.</summary>
+    public const int DefaultFullAttentionInterval = 4;
+
+    /// <summary>Hybrid architectures whose every <c>interval</c>-th layer holds KV, the rest being recurrent.</summary>
+    public static readonly IReadOnlySet<string> IntervalHybrids = new HashSet<string>(StringComparer.Ordinal) { "qwen3next", "qwen35", "qwen35moe" };
+
+    /// <summary>
+    /// llama.cpp's SWA patterns where a GGUF leaves the key out (every n-th layer is full, the rest slide). An architecture with
+    /// <c>sliding_window</c> set but in neither this table nor the header gives null.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> SwaDefaults = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["gemma2"] = 2, ["gemma3"] = 6, ["cohere2"] = 4, ["gpt-oss"] = 2,
+    };
+
+    /// <summary>The bytes per token at f16, or null for a shape this can't count.</summary>
+    public static long? FullBytesPerToken(GgufHeader header) => Of(header)?.FullBytesPerToken;
+
+    /// <summary>The sliding layers' bytes at their window at f16 (0 with none), or null for a shape this can't count.</summary>
+    public static long? SlidingBytes(GgufHeader header) => Of(header)?.SlidingBytes;
+
+    /// <summary>The cache's shape for <paramref name="header"/>, or null.</summary>
+    public static HfKvShape? Of(GgufHeader header)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        if (header.Architecture is not { } arch || header.ArchNumber("block_count") is not { } blocks || blocks <= 0 || blocks > 4096)
+        {
+            return null;
+        }
+
+        int layers = (int)blocks;
+        int nextn = (int)Math.Clamp(header.ArchNumber("nextn_predict_layers") ?? 0, 0, layers);
+        int main = layers - nextn;
+
+        // Which layers hold KV at all: a hybrid's attention layers (and its MTP layers, dense attention), every layer otherwise.
+        var holds = new bool[layers];
+        bool[]? recurrent = header.ArchFlags("attention.recurrent_layers");
+        long? interval = header.ArchNumber("full_attention_interval");
+        if (recurrent is not null || interval is not null || IntervalHybrids.Contains(arch))
+        {
+            int every = (int)Math.Max(1, interval ?? DefaultFullAttentionInterval);
+            for (int i = 0; i < layers; i++)
+            {
+                holds[i] = i >= main || (recurrent is not null && i < recurrent.Length ? !recurrent[i] : (i + 1) % every == 0);
+            }
+        }
+        else if (header.HasPrefix(arch + ".ssm."))
+        {
+            return null;   // another hybrid, whose layer rule this doesn't know
+        }
+        else
+        {
+            Array.Fill(holds, true);
+        }
+
+        // Layers that reuse an earlier one's cache add none.
+        long shared = Math.Clamp(header.ArchNumber("attention.shared_kv_layers") ?? 0, 0, main);
+        for (long i = main - shared; i < main; i++)
+        {
+            holds[i] = false;
+        }
+
+        long[]? kvHeads = header.PerLayer("attention.head_count_kv", layers) ?? header.PerLayer("attention.head_count", layers);
+        long[]? heads = header.PerLayer("attention.head_count", layers);
+        long? embedding = header.ArchNumber("embedding_length");
+        if (kvHeads is null || kvHeads.Length < layers)
+        {
+            return null;
+        }
+
+        long? keyLength = header.ArchNumber("attention.key_length");
+        long? valueLength = header.ArchNumber("attention.value_length");
+        if (keyLength is null || valueLength is null)
+        {
+            long maxHeads = heads?.Max() ?? 0;
+            if (embedding is not > 0 || maxHeads <= 0)
+            {
+                return null;
+            }
+
+            keyLength ??= embedding / maxHeads;
+            valueLength ??= embedding / maxHeads;
+        }
+
+        // MLA only when the _mla key is there: the cache holds K alone (no V tensor).
+        bool mla = header.Has(arch + ".attention.key_length_mla");
+
+        // Sliding layers: the header's pattern (bools, or every n-th full), else the table's default.
+        long window = header.ArchNumber("attention.sliding_window") ?? 0;
+        bool[]? sliding = null;
+        if (window > 0)
+        {
+            sliding = header.ArchFlags("attention.sliding_window_pattern") is { } flags
+                ? Enumerable.Range(0, layers).Select(i => i < flags.Length && flags[i]).ToArray()
+                : (header.ArchNumber("attention.sliding_window_pattern") is { } n ? (int)n : SwaDefaults.TryGetValue(arch, out int d) ? d : (int?)null) is { } pattern
+                    ? Enumerable.Range(0, layers).Select(i => pattern > 0 && i % pattern < pattern - 1).ToArray()
+                    : null;
+            if (sliding is null)
+            {
+                return null;
+            }
+        }
+
+        long keySwa = header.ArchNumber("attention.key_length_swa") ?? keyLength.Value;
+        long valueSwa = header.ArchNumber("attention.value_length_swa") ?? valueLength.Value;
+        long full = 0;
+        long slide = 0;
+        for (int i = 0; i < layers; i++)
+        {
+            if (!holds[i])
+            {
+                continue;
+            }
+
+            bool slides = sliding is not null && sliding[i];
+            long k = slides ? keySwa : keyLength.Value;
+            long v = mla ? 0 : slides ? valueSwa : valueLength.Value;
+            long perToken = kvHeads[i] * (k + v) * 2;   // f16
+            if (slides)
+            {
+                slide += perToken * window;
+            }
+            else
+            {
+                full += perToken;
+            }
+        }
+
+        return full > 0 || slide > 0 ? new HfKvShape(full, slide) : null;
+    }
+
+    /// <summary>
+    /// The context <paramref name="roomBytes"/> holds at <paramref name="precision"/>: (room − sliding) ÷ per token, both at the precision's factor,
+    /// capped at <paramref name="modelContext"/> and rounded down to a 1k step; null when it holds less than 1k.
+    /// </summary>
+    public static long? Context(HfKvShape shape, long roomBytes, KvPrecision precision, long? modelContext)
+    {
+        ArgumentNullException.ThrowIfNull(shape);
+        double factor = EmbeddedKvCache.Factor(precision);
+        double left = roomBytes - shape.SlidingBytes * factor;
+        if (left <= 0 || shape.FullBytesPerToken <= 0)
+        {
+            return shape.FullBytesPerToken <= 0 && left > 0 ? modelContext : null;
+        }
+
+        double tokens = left / (shape.FullBytesPerToken * factor);
+        long context = (long)Math.Min(tokens, modelContext is > 0 ? modelContext.Value : long.MaxValue / 2);
+        context = context / 1024 * 1024;
+        return context >= 1024 ? context : null;
+    }
+
+    /// <summary>
+    /// The precision and context a start would take for one quant, mirroring the launch: a fixed <c>Embedded KV cache</c> takes that precision;
+    /// a set <c>Embedded context size</c> the first precision in <see cref="EmbeddedKvCache.FitOrder"/> that holds it (16-bit and none when
+    /// none does); <c>fit</c> walks the order keeping the best, and stops at the first that <see cref="KvFitPicker.Reaches"/> the fit target or
+    /// gives no more context (the model's window reached). <see cref="KvFitPicker"/>'s rule, on estimates instead of a probe.
+    /// </summary>
+    public static HfContextPick Pick(HfKvShape shape, long roomBytes, long? modelContext, AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        int set = EmbeddedContextSize.Effective(effective.EmbeddedContextSize);
+        if (EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is { } fixedPrecision)
+        {
+            long? got = Context(shape, roomBytes, fixedPrecision, modelContext);
+            return new HfContextPick(fixedPrecision, set > 0 ? got >= set ? set : null : got);
+        }
+
+        if (set > 0)
+        {
+            foreach (var precision in EmbeddedKvCache.FitOrder)
+            {
+                if (Context(shape, roomBytes, precision, modelContext) >= set)
+                {
+                    return new HfContextPick(precision, set);
+                }
+            }
+
+            return new HfContextPick(KvPrecision.Sixteen, null);
+        }
+
+        int target = EmbeddedFitContext.Effective(effective.EmbeddedFitContext);
+        HfContextPick? best = null;
+        foreach (var precision in EmbeddedKvCache.FitOrder)
+        {
+            long? got = Context(shape, roomBytes, precision, modelContext);
+            if (got is null)
+            {
+                continue;
+            }
+
+            if (best?.Context is { } before && got <= before)
+            {
+                break;   // no more from a lower precision: the model's window is reached
+            }
+
+            best = new HfContextPick(precision, got);
+            if (KvFitPicker.Reaches((int)Math.Min(int.MaxValue, got.Value), target))
+            {
+                break;
+            }
+        }
+
+        return best ?? new HfContextPick(KvPrecision.Sixteen, null);
+    }
+}

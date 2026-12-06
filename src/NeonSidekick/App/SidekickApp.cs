@@ -1242,6 +1242,9 @@ public sealed partial class SidekickApp
         Dictionary<string, string> HomeNotes() => ChatScreen.HomeToolNotes(ImageCodecs.Available, session.EmbeddedServer is { Vision: false });
         // The YouTube search (2026-10-05): no window headless, so youtube_search, and the saved videos (2026-10-07) to list and change.
         var youTubeTools = ChatScreen.YouTubeTools(new YouTube.YouTubeDataApi(_web.Http), player: null, () => EffectiveSettings, _time, HeadlessYouTubeLibrary);
+        // The Hugging Face tools (2026-12-05): they run headless; only /hf's pane doesn't.
+        using var hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(EffectiveSettings));
+        var huggingFaceTools = ChatScreen.HuggingFaceTools(hfHub, () => ChatScreen.HfFitFor(EffectiveSettings, session));
         // The shopping list (2026-10-11): the loaded profile's store; no pane to ask on, so a whole-list clear is refused.
         using var shoppingStore = new Shopping.ShoppingStoreHolder(() => _settings.ProfileDirectory, _time);
         var shopping = new Shopping.ShoppingList(shoppingStore.Current);
@@ -1465,6 +1468,8 @@ public sealed partial class SidekickApp
                 PostgresEnabled = ChatScreen.PostgresOffered(effective, postgres),
                 YouTube = ChatScreen.YouTubeToolsFor(youTubeTools, effective),
                 YouTubeEnabled = ChatScreen.YouTubeOffered(effective, youTubeTools),
+                HuggingFace = ChatScreen.HuggingFaceToolsFor(huggingFaceTools, effective),
+                HuggingFaceEnabled = ChatScreen.HuggingFaceOffered(effective, huggingFaceTools),
                 Shopping = shoppingTools,
                 ShoppingEnabled = ChatScreen.ShoppingOffered(effective),
                 EventLog = eventLogTools,
@@ -2179,6 +2184,13 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Midi, _))
                 {
                     await HeadlessLineAsync("[error] " + Midi.MidiText.NotHeadlessError).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /hf (2026-12-05, the Hugging Face plan): the pane is the screen's; the hf_* tools work here.
+                if (LineParse(text) is (SlashCommand.HuggingFace, _))
+                {
+                    await HeadlessLineAsync("[error] " + HuggingFace.HfText.NotHeadlessError).ConfigureAwait(false);
                     continue;
                 }
 
@@ -4787,6 +4799,7 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         SettingsField.OpenAIApiKey => _environment.OpenAIApiKey is not null ? EnvironmentOverrides.OpenAIApiKeyVariable : null,
         SettingsField.YouTubeApiKey => _environment.YouTubeApiKey is not null ? EnvironmentOverrides.YouTubeApiKeyVariable : null,
         SettingsField.WebMetasearchBraveApiKey => _environment.BraveApiKey is not null ? EnvironmentOverrides.BraveApiKeyVariable : null,
+        SettingsField.HuggingFaceApiKey => _environment.HuggingFaceKey is not null ? EnvironmentOverrides.HuggingFaceKeyVariable : null,
         SettingsField.DockerEnginePipe => _environment.DockerPipe is not null ? EnvironmentOverrides.DockerPipeVariable : null,
         _ => null,
     };

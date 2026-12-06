@@ -211,6 +211,7 @@ internal sealed partial class ChatScreen
         // /commands (2026-10-30): the pane over the reply; new and save wait, so "the last message" is the one the reply answers and the editor opens at the idle line.
         SlashCommand.Commands => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,
         SlashCommand.Favorites => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Pane,   // 2026-11-29: the args overload reads the word (G27)
+        SlashCommand.HuggingFace => MidTurnClass.Pane,   // 2026-12-05: /hf and /hf <search> both open the pane over the reply, as /youtube list's
         SlashCommand.Custom => MidTurnClass.Deferred,   // a custom command (2026-10-30) sends a message, as /help <words> does
         SlashCommand.Cwd => hasArgs ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Copy
@@ -476,6 +477,8 @@ internal sealed partial class ChatScreen
                 bool taken = TakePromptPick(typed);
                 // An event's ask on /eventlog's pane (2026-10-15): the draft after the pane phase, as a prompt's.
                 taken = TakeEventLogDraft(typed) && taken;
+                // A repo's ask on /hf's pane (2026-12-05): the same.
+                taken = TakeHfDraft(typed) && taken;
                 // An admin pane's ask (2026-10-15, the admin-tools plan): the same.
                 taken = TakeAdminDraft(typed) && taken;
                 // A use on /commands' pane (2026-10-30): the word on the draft, the same.
@@ -811,6 +814,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.EventLog:
                 // /eventlog (2026-10-15): the pane on the watcher, the reply streaming on, its reads as at the idle line; an ask is kept for after.
                 await HandleEventLogAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
+                break;
+            case SlashCommand.HuggingFace:
+                // /hf (2026-12-05): the pane on the watcher, the reply streaming on; an ask is kept for after, as /eventlog's.
+                await HandleHuggingFaceAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
                 break;
             case SlashCommand.Net:
                 // The admin families' commands (2026-10-15): their panes on the watcher, the reply streaming on; an ask kept for after.

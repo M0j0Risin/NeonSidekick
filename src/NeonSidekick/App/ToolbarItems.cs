@@ -92,6 +92,7 @@ public static class ToolbarItems
     public const string ShoppingList = "shoppinglist"; // 2026-10-11, the user's ask: 🛒, /shopping's list (a pane), after 📺; the Shopping tools switch (id shopping, after Print) until later that day
     public const string Path = "path";
     public const string Kv = "kv";         // 2026-12-05, the user's ask: the embedded model's KV cache precision, an item of its own before the model's name (it led the name until then); off by default
+    public const string HuggingFace = "huggingface";   // 2026-12-05, the user's ask: 🤗, /hf (a pane), last for now, off by default, always lit
     public const string Model = "model";   // 2026-10-12, the user's ask: the model's name (its reasoning glyph after it since later that day); after the path by default, and free to move past it
 
     /// <summary>
@@ -103,13 +104,14 @@ public static class ToolbarItems
     /// the Claude Code advisor (later that day, the profile advisors), after Web once that one was retired (later still); Queue after
     /// Memory (2026-10-13, the user's ask); Saved links after YouTube (later that day, the user's ask); Saved prompts after Saved links (later still), after Memory
     /// since 2026-10-14 (the user's ask); the Web UI after Themes (later that day, the user's ask); MIDI after Sessions (2026-11-12, the user's ask);
-    /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask); the KV cache before the model's name (2026-12-05, the user's ask). Pinned.
+    /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask); the KV cache before the model's name (2026-12-05, the user's ask); Hugging
+    /// Face last (later on 2026-12-05, the user's ask: "at the end of the list for now"). Pinned.
     /// </summary>
     public static readonly string[] Names =
     [
         Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police, Isolation,
         Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
-        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, Path, Kv, Model,
+        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, HuggingFace, Path, Kv, Model,
     ];
 
     /// <summary>
@@ -176,6 +178,7 @@ public static class ToolbarItems
         ComfyThumbs => ChatScreen.ComfyThumbsToolGlyph,
         Favorites => ChatScreen.FavoritesToolGlyph,
         YouTube => ChatScreen.YouTubeToolGlyph,
+        HuggingFace => ChatScreen.HuggingFaceToolGlyph,
         BrowserLinks => ChatScreen.BrowserLinksToolGlyph,
         Prompts => ChatScreen.PromptsToolGlyph,
         ShoppingList => ChatScreen.ShoppingToolGlyph,
@@ -231,6 +234,7 @@ public static class ToolbarItems
         ComfyThumbs => "Comfy thumb viewer",
         Favorites => "Favorites",
         YouTube => "YouTube",
+        HuggingFace => "HuggingFace",
         BrowserLinks => "Links",   // "Saved links" until 2026-12-05 (the user's ask); the id browserlinks stays, saved in profiles
         Prompts => "Prompts",   // "Saved prompts" until 2026-11-29 (the user's ask)
         ShoppingList => "Shopping list",
@@ -268,6 +272,7 @@ public static class ToolbarItems
         ComfyThumbs => ChatScreen.ComfyThumbsToolLine,
         Favorites => ChatScreen.FavoritesToolLine,
         YouTube => ChatScreen.YouTubeToolLine,
+        HuggingFace => ChatScreen.HuggingFaceToolLine,
         BrowserLinks => ChatScreen.BrowserLinksToolLine,
         Prompts => ChatScreen.PromptsToolLine,
         ShoppingList => ChatScreen.ShoppingToolLine,
@@ -386,7 +391,7 @@ public static class ToolbarItems
         [Docker, Obsidian, YouTube],
         [EventLog, Network, Services, Tasks, Directory],
         [Sql, Oracle, MySql, Sqlite, DuckDb, Postgres],
-        [BrowserLinks, ShoppingList, Path, Kv, Model],   // the KV cache before the model's name since 2026-12-05
+        [BrowserLinks, ShoppingList, HuggingFace, Path, Kv, Model],   // the KV cache before the model's name since 2026-12-05; 🤗 after 🛒 (later that day), the last unpinned item: the right side is pinned, and the saved strip order matches this one
     ]);
 
     /// <summary>The groups as one order, a divider between each two, numbered from the left (2026-11-23).</summary>

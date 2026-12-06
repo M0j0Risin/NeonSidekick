@@ -1662,6 +1662,9 @@ internal sealed partial class ChatScreen
         _youTubeSearch = new YouTube.YouTubeDataApi(_web.Http);
         _youTubeTools = YouTubeTools(_youTubeSearch, _videoPlayer, _effective, _time, YouTubeLibraryNow,
             _routedVideo is null ? null : RouteVideo, YouTubeHandoff, () => PlayTarget().Kind, VideoPointer);
+        // Hugging Face (2026-12-05): one hub over the same client, shared by /hf and the hf_* tools; the key read at each request.
+        _hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(_effective()));
+        _huggingFaceTools = HuggingFaceTools(_hfHub, HfFitNow);
         // The video file tools (2026-11-12): the router when there is one, every play routed by Video files play in (the default app with none).
         _videoTools = VideoTools(_routedVideo, _files, _time, r => RouteFile(r, forUser: false), () => FilePlayTarget().Kind, FileHandoffName, YouTubePointer, (r, n) => OpenFileInDefaultApp(r, n, forUser: false));
         // The shopping list (2026-10-11): the loaded profile's store, opened again after a profile switch; a whole-list clear asks on the pane.
@@ -2265,6 +2268,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     public const string YouTubeToolGlyph = "📺";
 
+    /// <summary>The Hugging Face item (2026-12-05, the user's ask): <see cref="HuggingFaceToolLine"/>, the <c>/hf</c> pane; always lit. Pinned.</summary>
+    public const string HuggingFaceToolGlyph = "🤗";
+
     /// <summary>
     /// The Favorites item (2026-11-29, the user's ask and pick): <see cref="FavoritesToolLine"/>, the favorites' pane, with the glyph that heads
     /// the pane (<see cref="Favorites.FavoritesText.PaneGlyph"/>, one code point and no variation selector, so it sits in one place on every
@@ -2329,6 +2335,9 @@ internal sealed partial class ChatScreen
 
     /// <summary>The line the YouTube item runs (2026-10-08): <c>/youtube list</c>, the saved videos.</summary>
     public const string YouTubeToolLine = YouTube.YouTubeCommand.Word + " list";
+
+    /// <summary>The line the Hugging Face item runs (2026-12-05): <c>/hf</c>, the trending GGUF chat repos.</summary>
+    public const string HuggingFaceToolLine = "/hf";
     public const string ComfyViewToolLine = "/comfy " + ViewerText.ViewWord;
     public const string ComfyThumbsToolLine = "/comfy " + ThumbsText.ThumbsWord;
 
@@ -3072,6 +3081,7 @@ internal sealed partial class ChatScreen
         CommandsToolGlyph => CommandsToolLine,
         MidiToolGlyph => MidiToolLine,   // 2026-11-12: /midi's pane
         ShoppingToolGlyph => ShoppingToolLine,
+        HuggingFaceToolGlyph => HuggingFaceToolLine,   // 2026-12-05
         _ => null,
     };
 
@@ -5654,7 +5664,7 @@ internal sealed partial class ChatScreen
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
         var fileTools = _fileTools;
         bool files = effective.FileTools && Without(fileTools, disabled).Count > 0;
-        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: Catalog(effective).Count > 0, mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), files), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
+        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: Catalog(effective).Count > 0, mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), files), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
         return groups.SelectMany(g => g.Tools.Where(t => g.Offers(t.Name)).Select(t => new CompletionItem(t.Name, t.Description))).ToList();
     }
 
@@ -6729,6 +6739,11 @@ internal sealed partial class ChatScreen
                 // The logs, the .evtx files and the term keys; the ticked computers after computer: (2026-10-15). Nothing off Windows.
                 return sources.EventLog?.Invoke(argText) ?? [];
 
+            case SlashCommand.HuggingFace:
+                // /hf <search> (2026-12-05): the last word completed from the fixed lists (keywords, quants, owners, sizes, contexts), each item the
+                // whole argument with that word finished, so the input's prefix match keeps it (fits' note without the VRAM figure here).
+                return HfArgumentItems(argText);
+
             // The admin families' commands (2026-10-15, the admin-tools plan): their verbs and terms, the ticked computers or domains.
             case SlashCommand.Net:
                 return sources.Net?.Invoke(argText) ?? Network.NetworkCommand.Complete(argText);
@@ -7480,7 +7495,7 @@ internal sealed partial class ChatScreen
         disabled ??= TurnDisabled(effective);
         var fileTools = _fileTools;
         bool files = effective.FileTools && Without(fileTools, disabled).Count > 0;   // the turn's rule (PrepareTurn): an emptied file group is the switch off
-        return WithPlanGroup(SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianOffered(effective) ? ObsidianToolsFor(_vaultTools, effective) : null, sql: SqlOffered(effective, _sql) ? SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()) : null, comfy: ComfyOffered(effective, _comfy) ? _comfyTools : null, advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: HomeAssistantOffered(effective) ? _haTools : null, oracle: OracleOffered(effective, _oracle) ? OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()) : null, mysql: MySqlOffered(effective, _mysql) ? MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()) : null, unc: UncOffered(effective, _unc) ? UncToolsFor(_uncTools, effective, _unc.Catalog(), files) : null, docker: DockerOffered(effective) ? DockerToolsFor(_dockerTools, effective) : null, camera: CameraOffered(effective) ? _cameraTools : null, help: _helpTools, screen: ScreenOffered(effective) ? _screenTools : null, images: _imageTools, imagesEnabled: effective.ImageTools, video: VideoOffered(effective) ? _videoTools : null, sqlite: SqliteOffered(effective, _sqlite) ? SqliteToolsFor(_sqliteTools, effective, _pane.Enabled) : null, duckDb: DuckDbOffered(effective, _duckDb) ? DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled) : null, postgres: PostgresOffered(effective, _postgres) ? PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()) : null, youTube: YouTubeOffered(effective, _youTubeTools) ? YouTubeToolsFor(_youTubeTools, effective) : null, shopping: ShoppingOffered(effective) ? _shoppingTools : null, eventLog: EventLogOffered(effective, _eventLog, _macLog) ? _eventLogTools : null, eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective))));   // the vault group only with a vault (2026-09-22): /sys stays as it was for a profile that never names one
+        return WithPlanGroup(SystemPromptSummary.OfferedOnly(SystemPromptSummary.ToolGroups(_clockTools, _timerTools, fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, WebToolsFor(_webTools, files), effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), mcp: _mcp.ServerTools, mcpResources: _mcp.ReadTools(), mcpEnabled: effective.McpServers, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianOffered(effective) ? ObsidianToolsFor(_vaultTools, effective) : null, sql: SqlOffered(effective, _sql) ? SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()) : null, comfy: ComfyOffered(effective, _comfy) ? _comfyTools : null, advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: HomeAssistantOffered(effective) ? _haTools : null, oracle: OracleOffered(effective, _oracle) ? OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()) : null, mysql: MySqlOffered(effective, _mysql) ? MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()) : null, unc: UncOffered(effective, _unc) ? UncToolsFor(_uncTools, effective, _unc.Catalog(), files) : null, docker: DockerOffered(effective) ? DockerToolsFor(_dockerTools, effective) : null, camera: CameraOffered(effective) ? _cameraTools : null, help: _helpTools, screen: ScreenOffered(effective) ? _screenTools : null, images: _imageTools, imagesEnabled: effective.ImageTools, video: VideoOffered(effective) ? _videoTools : null, sqlite: SqliteOffered(effective, _sqlite) ? SqliteToolsFor(_sqliteTools, effective, _pane.Enabled) : null, duckDb: DuckDbOffered(effective, _duckDb) ? DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled) : null, postgres: PostgresOffered(effective, _postgres) ? PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()) : null, youTube: YouTubeOffered(effective, _youTubeTools) ? YouTubeToolsFor(_youTubeTools, effective) : null, huggingFace: HuggingFaceOffered(effective, _huggingFaceTools) ? HuggingFaceToolsFor(_huggingFaceTools, effective) : null, huggingFaceEnabled: true, shopping: ShoppingOffered(effective) ? _shoppingTools : null, eventLog: EventLogOffered(effective, _eventLog, _macLog) ? _eventLogTools : null, eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective))));   // the vault group only with a vault (2026-09-22): /sys stays as it was for a profile that never names one
     }
 
     /// <summary>Whether <c>execute_code</c> has a language to run (2026-09-21): the setting's languages, one of them installed.</summary>
@@ -7613,6 +7628,7 @@ internal sealed partial class ChatScreen
             SettingsField.ComfyTools => !effective.ComfyTools ? ToolsText.SwitchOffReason(field) : Comfy.ComfyStudio.ServerOf(effective) is null ? ToolsText.NoComfyUrlReason : ToolsText.NoWorkflowReason,
             SettingsField.HomeAssistantTools => !effective.HomeAssistantTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoHomeAssistantReason,
             SettingsField.YouTubeTools => !effective.YouTubeTools ? ToolsText.SwitchOffReason(field) : ToolsText.NoYouTubeReason,
+            SettingsField.HuggingFaceTools => !effective.HuggingFaceTools ? ToolsText.SwitchOffReason(field) : null,   // 2026-12-05: the switch alone, no key needed
             SettingsField.VideoTools => !effective.VideoTools ? ToolsText.SwitchOffReason(field) : null,   // the switch alone: every play has a place (2026-11-12)
             _ => null,
         };
@@ -7622,7 +7638,7 @@ internal sealed partial class ChatScreen
     /// <remarks><paramref name="skillInstalled"/> (2026-10-25): null scans the skill folders as before; the manual's live line passes the last scan's answer.</remarks>
     private IReadOnlyList<ToolGroup> ToolsGroups(AppSettingsData effective, IReadOnlySet<string> disabled, bool? skillInstalled = null)
     {
-        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, _fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, _webTools, effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: skillInstalled ?? Catalog(effective).Count > 0, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), effective.FileTools), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
+        var groups = SystemPromptSummary.ToolGroups(_clockTools, _timerTools, _fileTools, _memoryTools, MemoryMode.Enabled(effective), effective.LlmOfferTools, _webTools, effective.WebTools, effective.FileTools, _askTools, effective.AskUser, _pane.Enabled, _skillTools, effective.AgentSkills, _sessionTools, effective.SessionTool, disabled, memorySave: MemoryMode.Saves(effective), skillInstalled: skillInstalled ?? Catalog(effective).Count > 0, git: _gitTools, gitEnabled: effective.GitLibTools, shell: _shellTools, shellEnabled: ShellOffered(effective), codeAvailable: CodeAvailable(), drawable: Drawable(effective.ImageTools, _rendering), obsidian: ObsidianToolsFor(_vaultTools, effective), obsidianEnabled: ObsidianOffered(effective), sql: SqlToolsFor(_sqlTools, effective, _pane.Enabled, _sql.Catalog()), sqlEnabled: SqlOffered(effective, _sql), comfy: _comfyTools, comfyEnabled: ComfyOffered(effective, _comfy), advisors: AdvisorsListed(effective) ? _neonAdvisorTools : null, advisorsEnabled: AdvisorsOffered(effective), homeAssistant: _haTools, homeAssistantEnabled: HomeAssistantOffered(effective), print: _printTools, printEnabled: PrintOffered(effective), oracle: OracleToolsFor(_oracleTools, effective, _pane.Enabled, _oracle.Catalog()), oracleEnabled: OracleOffered(effective, _oracle), mysql: MySqlToolsFor(_mysqlTools, effective, _pane.Enabled, _mysql.Catalog()), mysqlEnabled: MySqlOffered(effective, _mysql), unc: UncToolsFor(_uncTools, effective, _unc.Catalog(), effective.FileTools), uncEnabled: UncOffered(effective, _unc), docker: DockerToolsFor(_dockerTools, effective), dockerEnabled: DockerOffered(effective), camera: _cameraTools, cameraEnabled: CameraOffered(effective), help: _helpTools, screen: _screenTools, screenEnabled: ScreenOffered(effective), images: _imageTools, imagesEnabled: effective.ImageTools, video: _videoTools, videoEnabled: VideoOffered(effective), sqlite: SqliteToolsFor(_sqliteTools, effective, _pane.Enabled), sqliteEnabled: SqliteOffered(effective, _sqlite), duckDb: DuckDbToolsFor(_duckDbTools, effective, _pane.Enabled), duckDbEnabled: DuckDbOffered(effective, _duckDb), postgres: PostgresToolsFor(_postgresTools, effective, _pane.Enabled, _postgres.Catalog()), postgresEnabled: PostgresOffered(effective, _postgres), youTube: _youTubeTools, youTubeEnabled: YouTubeOffered(effective, _youTubeTools), huggingFace: _huggingFaceTools, huggingFaceEnabled: HuggingFaceOffered(effective, _huggingFaceTools), youTubeKey: YouTube.YouTubeDataApi.Key(effective) is not null, shopping: _shoppingTools, shoppingEnabled: ShoppingOffered(effective), eventLog: _eventLogTools, eventLogEnabled: EventLogOffered(effective, _eventLog, _macLog), eventLogTicked: _macLog.Log is not null ? _macLog.LocalTicked : _eventLog.Catalog().Computers.Count > 0, timersEnabled: TimersOffered(effective), admin: AdminGroups(effective), clockEnabled: ClockOffered(effective), helpEnabled: HelpOffered(effective), monitors: MonitorGroup(effective), homeNotes: HomeToolNotes(), withheld: WithheldNow(effective));
         return groups;
     }
 
@@ -9188,6 +9204,8 @@ internal sealed partial class ChatScreen
         PostgresEnabled = PostgresOffered(effective, _postgres),
         YouTube = YouTubeToolsFor(_youTubeTools, effective),
         YouTubeEnabled = YouTubeOffered(effective, _youTubeTools),
+        HuggingFace = HuggingFaceToolsFor(_huggingFaceTools, effective),
+        HuggingFaceEnabled = HuggingFaceOffered(effective, _huggingFaceTools),
         Shopping = _shoppingTools,
         ShoppingEnabled = ShoppingOffered(effective),
         Unc = UncToolsFor(_uncTools, effective, _unc.Catalog(), effective.FileTools),
@@ -10352,13 +10370,14 @@ internal sealed partial class ChatScreen
     internal const string HomeAssistantKeyName = "Home Assistant API key";
     private const string YouTubeKeyName = "YouTube API key";   // 2026-10-05, the user's ask
     private const string BraveKeyName = "metasearch Brave API key";   // 2026-11-07: the row's words after "Web" (renamed later that day, the user's ask)
+    private const string HuggingFaceKeyName = "Hugging Face API key";   // 2026-12-05
 
     /// <summary><c>a</c>, <c>a and b</c>, <c>a, b and c</c>.</summary>
     private static string KeySeries(IReadOnlyList<string> items) =>
         items.Count <= 1 ? string.Concat(items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
 
     /// <summary>The keys' names split by whether the source has them set, in the settings pane's order.</summary>
-    private static (List<string> Set, List<string> Unset) KeyNames(bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet)
+    private static (List<string> Set, List<string> Unset) KeyNames(bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool hfSet)
     {
         var set = new List<string>();
         var unset = new List<string>();
@@ -10368,20 +10387,22 @@ internal sealed partial class ChatScreen
         (haSet ? set : unset).Add(HomeAssistantKeyName);
         (youTubeSet ? set : unset).Add(YouTubeKeyName);
         (braveSet ? set : unset).Add(BraveKeyName);
+        (hfSet ? set : unset).Add(HuggingFaceKeyName);
         return (set, unset);
     }
 
-    /// <summary>Which of <paramref name="data"/>'s six keys are set, the LLM's placeholder key counting as unset.</summary>
-    private static (bool Llm, bool Anthropic, bool OpenAI, bool HomeAssistant, bool YouTube, bool Brave) KeysSet(AppSettingsData data) => (
+    /// <summary>Which of <paramref name="data"/>'s seven keys are set, the LLM's placeholder key counting as unset.</summary>
+    private static (bool Llm, bool Anthropic, bool OpenAI, bool HomeAssistant, bool YouTube, bool Brave, bool HuggingFace) KeysSet(AppSettingsData data) => (
         !string.IsNullOrWhiteSpace(data.LlmApiKey) && data.LlmApiKey.Trim() != LlmEndpoint.DefaultApiKey,
         !string.IsNullOrWhiteSpace(data.AnthropicApiKey),
         !string.IsNullOrWhiteSpace(data.OpenAIApiKey),
         !string.IsNullOrWhiteSpace(data.HomeAssistantToken),
         !string.IsNullOrWhiteSpace(data.YouTubeApiKey),
-        !string.IsNullOrWhiteSpace(data.WebMetasearchBraveApiKey));
+        !string.IsNullOrWhiteSpace(data.WebMetasearchBraveApiKey),
+        !string.IsNullOrWhiteSpace(data.HuggingFaceApiKey));
 
     /// <summary>
-    /// The six keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
+    /// The seven keys copied as stored, mirrored: a key unset in <paramref name="from"/> clears <paramref name="to"/>'s. A <c>dpapi:</c>
     /// value reads the same in any profile of this Windows user on this machine, as <see cref="Profiles.KeepOnReset"/> already relies on.
     /// The values are never shown or logged.
     /// </summary>
@@ -10395,6 +10416,7 @@ internal sealed partial class ChatScreen
         to.HomeAssistantToken = from.HomeAssistantToken;
         to.YouTubeApiKey = from.YouTubeApiKey;
         to.WebMetasearchBraveApiKey = from.WebMetasearchBraveApiKey;
+        to.HuggingFaceApiKey = from.HuggingFaceApiKey;   // 2026-12-05
     }
 
     /// <summary>
@@ -10402,11 +10424,11 @@ internal sealed partial class ChatScreen
     /// into this profile?</c>), and when a key is not set in the source what the mirror does — <c> "work"'s Anthropic API key is cleared:
     /// none here.</c>, pulled <c> This profile's Anthropic API key is cleared: none in "work".</c> — so the clearing is never a surprise.
     /// </summary>
-    public static string ProfileKeysPrompt(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false)
+    public static string ProfileKeysPrompt(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true)
     {
-        string series = KeySeries([LlmKeyName, "the " + AnthropicKeyName, "the " + OpenAIKeyName, "the " + HomeAssistantKeyName, "the " + YouTubeKeyName, "the " + BraveKeyName]);
+        string series = KeySeries([LlmKeyName, "the " + AnthropicKeyName, "the " + OpenAIKeyName, "the " + HomeAssistantKeyName, "the " + YouTubeKeyName, "the " + BraveKeyName, "the " + HuggingFaceKeyName]);
         string question = pull ? $"Copy the {series} from \"{profile}\" into this profile?" : $"Copy the {series} into \"{profile}\"?";
-        var (_, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet);
+        var (_, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet);
         if (unset.Count == 0)
         {
             return question;
@@ -10423,9 +10445,9 @@ internal sealed partial class ChatScreen
     /// <c>(copied the LLM API key into "work"; its Anthropic API key cleared)</c>, none <c>(cleared "work"'s LLM API key, …)</c>. A pull
     /// says <c>from "work"</c> and <c>this profile's</c>.
     /// </summary>
-    public static string ProfileKeysCopiedNotice(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false)
+    public static string ProfileKeysCopiedNotice(string profile, bool llmSet, bool claudeSet, bool openAISet, bool haSet, bool youTubeSet, bool braveSet, bool pull = false, bool hfSet = true)
     {
-        var (set, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet);
+        var (set, unset) = KeyNames(llmSet, claudeSet, openAISet, haSet, youTubeSet, braveSet, hfSet);
         string owner = pull ? "this profile's" : $"\"{profile}\"'s";
         if (set.Count == 0)
         {
@@ -10483,12 +10505,12 @@ internal sealed partial class ChatScreen
         {
             case ProfileSection.Keys:
             {
-                var (llm, anthropic, openAI, homeAssistant, youTube, brave) = KeysSet(from);
+                var (llm, anthropic, openAI, homeAssistant, youTube, brave, huggingFace) = KeysSet(from);
                 return new(
                     null,
-                    ProfileKeysPrompt(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull),
+                    ProfileKeysPrompt(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace),
                     target => CopyKeys(from, target),
-                    (_, _) => ProfileKeysCopiedNotice(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull));
+                    (_, _) => ProfileKeysCopiedNotice(profile, llm, anthropic, openAI, homeAssistant, youTube, brave, pull, huggingFace));
             }
 
             case ProfileSection.Commands:
@@ -16726,6 +16748,10 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.EventLog:
                 await HandleEventLogAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
+                return false;
+
+            case SlashCommand.HuggingFace:
+                await HandleHuggingFaceAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
                 return false;
 
             // The admin families' commands (2026-10-15, the admin-tools plan): the user's own hand, the tools on or off.

@@ -80,6 +80,8 @@ public static class PlanTools
         "neon_advisor",
         // YouTube (2026-10-05): a search and a playlist's listing (2026-10-08) read the Data API; the status reads the window's last report; the saved list (2026-10-07) reads the profile's file
         "youtube_search", "youtube_playlist", "youtube_status", "youtube_saved",
+        // Hugging Face (2026-12-05): a search, a repo's files with a 64 KB header read, and a model card; nothing downloaded, nothing changed
+        "hf_search", "hf_repo", "hf_card",
         // the shopping list (2026-10-11): the list, a product's place and the stores' layouts read the profile's shopping.db
         "shopping_list", "shopping_locate", "shopping_stores",
         // the stores' reference documents (2026-10-11, phase 3): read, and read again when a file changed (the index is derived, the files untouched)

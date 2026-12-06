@@ -244,6 +244,18 @@ public static class ToolsText
     /// <summary>The YouTube tab (2026-10-05, the YouTube plan): the search key and the video window's tools; after ComfyUI, before GitLib (the user's place, later that day; after Screen until then).</summary>
     public const string YouTubeTabTitle = "YouTube";
 
+    /// <summary>
+    /// The HuggingFace menu (2026-12-05, the user's ask): Apps' last, after Obsidian, holding the Hugging Face tools' switch and the key. One word
+    /// on the strip, as <c>HomeAssistant</c> is; <see cref="HuggingFaceGroupTitle"/> is the brand's two words for the group. Pinned.
+    /// </summary>
+    public const string HuggingFaceTabTitle = "HuggingFace";
+
+    /// <summary>The Hugging Face tools' group heading on the Offered tab, in <c>/usage</c> and in TOOLS.md (2026-12-05). Pinned.</summary>
+    public const string HuggingFaceGroupTitle = "Hugging Face";
+
+    /// <summary>The group's off note on the system prompt's summary, as <see cref="SwitchOffReason"/> words it. Pinned.</summary>
+    public const string HuggingFaceOffSuffix = "Hugging Face tools is off";
+
     /// <summary>The Docker tools' tab and group (2026-10-02), Apps' (Integrations' until 2026-10-11) first menu since 2026-10-10 (the ClaudeCode tab before it went); after Claude, before HA, since 2026-10-03 (the user's order; after UNC, before GitLib, until then).</summary>
     public const string DockerTabTitle = "Docker";
 
@@ -301,7 +313,7 @@ public static class ToolsText
     /// The settings menus in <see cref="SettingsMenu.ToolsTabFields"/>' order, each list's title (2026-10-09): every one was a tab of its own
     /// until then, and the constants above stay its name — the Offered tab's group heading and <c>/usage</c>' group too. Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle];
+    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle, HuggingFaceTabTitle];
 
     /// <summary>
     /// The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills and Skill editor under one heading
@@ -336,7 +348,7 @@ public static class ToolsText
     /// the last, HomeAssistant and Shopping on it, and Integrations is Apps: Offered, Core, Files, Apps, Databases, Devices, Home. Since 2026-10-15 (the admin-tools
     /// plan) Admin after Apps holds EventLog (off Apps), Services, Tasks and Directory, and Core holds Network after Web. Since 2026-10-16 (the user's order) Core is Web, Shell, Timers, Ask, Options (Web, Shell, Clock, Timers, Ask, Help, Options since 2026-10-18),
     /// Admin Network, EventLog, Services, Tasks, Directory, and Devices Camera, Screen, Print. Since 2026-10-17 (the user's order) Obsidian is
-    /// Apps' last menu, after YouTube (Files' last until then): Files File, Image, UNC, GitLib; Apps Docker, ComfyUI, YouTube, Obsidian. Since
+    /// Apps' last menu, after YouTube (Files' last until then): Files File, Image, UNC, GitLib; Apps Docker, ComfyUI, YouTube, Obsidian (HuggingFace after it since 2026-12-05, the user's ask). Since
     /// 2026-10-23 (the monitors plan) Home is HomeAssistant, Shopping, Monitors (Monitors Windows only); later that day (the user's ask)
     /// Monitors is on Devices between Screen and Print (Camera, Screen, Monitors, Print), Home back to HomeAssistant, Shopping. Since
     /// 2026-11-21 (the user's ask) Core is Web, Shell, Clock, Timers, Sessions, Ask, Help, Options; since 2026-11-30 (the user's pick) Web, Shell, Clock,
@@ -348,7 +360,7 @@ public static class ToolsText
     /// one for a plain tab, its rows the tab's; more for a group tab — <see cref="CoreTabTitle"/> (later on 2026-10-10), <see cref="FilesTabTitle"/>, <see cref="AppsTabTitle"/> (2026-10-10),
     /// <see cref="DatabaseTabTitle"/>, <see cref="DevicesTabTitle"/> and <see cref="HomeTabTitle"/> (2026-10-11) — whose menus are sub-tabs on a second strip (<see cref="ToolsMenu"/>). Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[1, 2, 28, 23, 34, 33, 0, 29, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
+    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[1, 2, 28, 23, 34, 33, 0, 29, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9, 35], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
 
     /// <summary>
     /// The menus whose family only Windows has (2026-10-22, the user's ask): Services and Tasks — a Mac has no Service Control Manager or

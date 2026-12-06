@@ -348,6 +348,8 @@ public static partial class HelpSettings
         // /tools › Apps › YouTube
         SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Searching needs a YouTube API key.",
         SettingsField.YouTubeApiKey => "Your YouTube Data API v3 key, for searching (about 100 free searches a day). Saved encrypted.",
+        SettingsField.HuggingFaceTools => "Gives the model the Hugging Face tools: search models, list a repo's quants with what fits this PC, read a model card. Nothing is downloaded.",
+        SettingsField.HuggingFaceApiKey => "A Hugging Face access token, saved encrypted: raises the rate limit and opens gated repos. Sent only to huggingface.co.",
         SettingsField.YouTubeSearchMaxResults => "The most videos, playlists or channels a search lists (1–20). The quota cost is the same whatever the count.",
         SettingsField.YouTubeSearchOrder => "The order a search lists in: relevance, date, views, rating or title.",
         SettingsField.YouTubeSafeSearch => "The restricted content a search leaves out: none, moderate (YouTube's own default) or strict.",

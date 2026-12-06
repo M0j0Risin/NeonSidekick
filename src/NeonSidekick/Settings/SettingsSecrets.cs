@@ -31,6 +31,7 @@ public static class SettingsSecrets
         (nameof(AppSettingsData.HomeAssistantToken), ""),
         (nameof(AppSettingsData.YouTubeApiKey), ""),
         (nameof(AppSettingsData.WebMetasearchBraveApiKey), ""),
+        (nameof(AppSettingsData.HuggingFaceApiKey), ""),
     ];
 
     /// <summary>
@@ -117,6 +118,11 @@ public static class SettingsSecrets
         if (NeedsProtecting(data.WebMetasearchBraveApiKey))
         {
             changed |= Swap(data.WebMetasearchBraveApiKey, v => data.WebMetasearchBraveApiKey = v, ref error);
+        }
+
+        if (NeedsProtecting(data.HuggingFaceApiKey))
+        {
+            changed |= Swap(data.HuggingFaceApiKey, v => data.HuggingFaceApiKey = v, ref error);
         }
 
         if (NeedsProtecting(data.WebUiToken))

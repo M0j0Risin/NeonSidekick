@@ -62,6 +62,9 @@ public sealed class EnvironmentOverrides
     public const string YouTubeApiKeyVariable = Prefix + "YOUTUBE_API_KEY";
     public const string BraveApiKeyVariable = Prefix + "BRAVE_API_KEY";
 
+    /// <summary>The <c>Hugging Face API key</c> for one run (2026-12-05): named after <see cref="HomeAssistantTokenVariable"/> and Hugging Face's own <c>HF_TOKEN</c>.</summary>
+    public const string HuggingFaceKeyVariable = Prefix + "HF_TOKEN";
+
     /// <summary><c>Private at start</c> for one run (2026-11-25): a switch word, <c>off</c> beating a saved on. <c>--private</c> outranks it.</summary>
     public const string PrivateVariable = Prefix + "PRIVATE";
     public const string AdvisorsVariable = Prefix + "ADVISORS";
@@ -90,7 +93,7 @@ public sealed class EnvironmentOverrides
         AnthropicApiVariable, AnthropicApiKeyVariable, LlmSamplingVariable, HomeAssistantUrlVariable,
         HomeAssistantTokenVariable, EmbeddedBackendVariable, EmbeddedContextVariable, ClaudeCodeServerVariable,
         DockerPipeVariable, OpenAIApiVariable, OpenAIApiKeyVariable, YouTubeApiKeyVariable, AdvisorsVariable,
-        BraveApiKeyVariable, PrivateVariable, ShellIsolationVariable, ShellWatchVariable,
+        BraveApiKeyVariable, PrivateVariable, ShellIsolationVariable, ShellWatchVariable, HuggingFaceKeyVariable,
     };
 
     /// <summary>
@@ -135,6 +138,7 @@ public sealed class EnvironmentOverrides
         [OpenAIApiKeyVariable] = App.SettingsField.OpenAIApiKey,
         [YouTubeApiKeyVariable] = App.SettingsField.YouTubeApiKey,
         [BraveApiKeyVariable] = App.SettingsField.WebMetasearchBraveApiKey,
+        [HuggingFaceKeyVariable] = App.SettingsField.HuggingFaceApiKey,
         [DockerPipeVariable] = App.SettingsField.DockerEnginePipe,
     };
 
@@ -271,6 +275,9 @@ public sealed class EnvironmentOverrides
 
     /// <summary>The Brave Search API key for this launch, plain (2026-11-07); never logged (<see cref="Describe"/> shows <see cref="SecretSet"/>).</summary>
     public string? BraveApiKey => Read(BraveApiKeyVariable);
+
+    /// <summary>The Hugging Face access token for this launch, plain (2026-12-05); never logged (<see cref="Describe"/> shows <see cref="SecretSet"/>).</summary>
+    public string? HuggingFaceKey => Read(HuggingFaceKeyVariable);
 
     /// <summary>The Home Assistant server's URL, or null (2026-09-28). Checked where it is used (a non-http(s) value offers no Home Assistant tool), not here.</summary>
     public string? HomeAssistantUrl => Read(HomeAssistantUrlVariable);
@@ -431,7 +438,7 @@ public sealed class EnvironmentOverrides
         var parts = new List<string>(active.Count);
         foreach (var name in active)
         {
-            parts.Add(name + "=" + (name is LlmApiKeyVariable or AnthropicApiKeyVariable or OpenAIApiKeyVariable or HomeAssistantTokenVariable or YouTubeApiKeyVariable or BraveApiKeyVariable ? SecretSet : Read(name)));
+            parts.Add(name + "=" + (name is LlmApiKeyVariable or AnthropicApiKeyVariable or OpenAIApiKeyVariable or HomeAssistantTokenVariable or YouTubeApiKeyVariable or BraveApiKeyVariable or HuggingFaceKeyVariable ? SecretSet : Read(name)));
         }
 
         return string.Join(", ", parts);
@@ -490,6 +497,7 @@ public sealed class EnvironmentOverrides
         if (OpenAIApiKey is { } openAIApiKey) effective.OpenAIApiKey = openAIApiKey;
         if (YouTubeApiKey is { } youTubeApiKey) effective.YouTubeApiKey = youTubeApiKey;
         if (BraveApiKey is { } braveApiKey) effective.WebMetasearchBraveApiKey = braveApiKey;
+        if (HuggingFaceKey is { } huggingFaceKey) effective.HuggingFaceApiKey = huggingFaceKey;
         if (HomeAssistantUrl is { } haUrl) effective.HomeAssistantUrl = haUrl;
         if (HomeAssistantToken is { } haToken) effective.HomeAssistantToken = haToken;
         if (DockerPipe is { } dockerPipe) effective.DockerEnginePipe = dockerPipe;

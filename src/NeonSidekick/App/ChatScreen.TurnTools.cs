@@ -94,6 +94,10 @@ internal sealed record TurnToolInputs
     public IReadOnlyList<AIFunction>? YouTube { get; init; }
     public bool YouTubeEnabled { get; init; }
 
+    /// <summary>The Hugging Face tools (2026-12-05): offered while <see cref="HuggingFaceEnabled"/> (<c>Hugging Face tools</c>, off by default).</summary>
+    public IReadOnlyList<AIFunction>? HuggingFace { get; init; }
+    public bool HuggingFaceEnabled { get; init; }
+
     /// <summary>The shopping list's tools (2026-10-11): offered while <see cref="ShoppingEnabled"/> (<c>Shopping tools</c>).</summary>
     public IReadOnlyList<AIFunction>? Shopping { get; init; }
     public bool ShoppingEnabled { get; init; }
@@ -242,6 +246,7 @@ internal sealed partial class ChatScreen
         var cameraTools = inputs.Camera;
         var screenTools = inputs.Screen;
         var youTubeTools = inputs.YouTube;
+        var huggingFaceTools = inputs.HuggingFace;
         var shoppingTools = inputs.Shopping;
         var mcpTools = inputs.Mcp;
         var neonAdvisorTools = inputs.NeonAdvisor;
@@ -466,6 +471,9 @@ internal sealed partial class ChatScreen
         // The YouTube tools after the screen's (2026-10-05): YouTube tools on, the search with a key, the rest with a video window; no rule — the descriptions carry it.
         bool youTube = inputs.YouTubeEnabled && youTubeTools is { Count: > 0 };
         tools = youTube ? [.. tools, .. youTubeTools!] : tools;
+        // The Hugging Face tools after YouTube's (2026-12-05): Hugging Face tools on; no rule — the group's descriptions carry it.
+        bool huggingFace = inputs.HuggingFaceEnabled && huggingFaceTools is { Count: > 0 };
+        tools = huggingFace ? [.. tools, .. huggingFaceTools!] : tools;
         // present_plan while planning (2026-09-26): after everything else, ahead of the question tool, which stays last.
         tools = plan is not null ? [.. tools, plan.Tool] : tools;
         // finish_step during a Ralph pass (2026-10-18), in the same place.

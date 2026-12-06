@@ -11,7 +11,7 @@ Settings in *italics* are in [SETTINGS.md](SETTINGS.md), with their values and d
 - [Where tools are offered](#where-tools-are-offered)
 - [Core](#core): [Web](#web), [Shell](#shell), [Clock](#clock), [Timers](#timers), [Skills](#skills), [Sessions](#sessions), [Ask](#ask), [Help](#help)
 - [Files](#files): [File](#file), [Image](#image), [Video](#video), [UNC shares and outside folders](#unc-shares-and-outside-folders), [Git](#git)
-- [Apps](#apps): [Docker](#docker), [ComfyUI](#comfyui), [YouTube](#youtube), [Obsidian](#obsidian)
+- [Apps](#apps): [Docker](#docker), [ComfyUI](#comfyui), [YouTube](#youtube), [Obsidian](#obsidian), [Hugging Face](#hugging-face)
 - [Admin](#admin): [Network](#network), [Event logs](#event-logs), [Services](#services), [Scheduled tasks](#scheduled-tasks), [Active Directory](#active-directory)
 - [Databases](#databases): [How the database tools work](#how-the-database-tools-work), [SQL Server](#sql-server), [MySQL and MariaDB](#mysql-and-mariadb), [PostgreSQL](#postgresql), [Oracle](#oracle), [SQLite](#sqlite), [DuckDB](#duckdb)
 - [Devices](#devices): [Camera](#camera), [Screen](#screen), [Monitors](#monitors), [Printing](#printing)
@@ -585,6 +585,20 @@ Under *Obsidian tools*, on the files of the vault *Obsidian vault* names (Obsidi
 
 * **Changes find their note strictly:** a write, move, delete or property change takes a path or a name, never an alias, and asks for the path when several notes share the name. A link never resolves by an alias, as in Obsidian.
 * **Limits:** 200,000 characters a write, 2 MB a note; a link or value shows 200 characters, a result 32,000.
+
+### Hugging Face
+
+Under *Hugging Face tools* (off by default). Read-only: the tools search and read Hugging Face, and nothing is downloaded. `/hf` opens the same search as a pane, the tools on or off.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `hf_search` | `query, sort?, all?` | Up to 20 repos with their best-fitting quant for this PC, capabilities, license and downloads. `query` takes `/hf`'s [search words](COMMANDS.md#hugging-face-search) (`fits`, `Q5`, `vision`, `@owner`, `27b`…); `all` lists every model, not only GGUF chat models. |
+| `hf_repo` | `id` | One repo's quants: exact sizes, whether each fits, the context each would get, quant notes, the license, and how each compares with the model running now. |
+| `hf_card` | `id, base?` | The repo's model card, or with `base` its base model's, cleaned of HTML and cut at about 24,000 characters. |
+
+* **Fit marks** are the embedded models' marks, on this PC's GPU and settings; a `~` size is estimated from the parameter count. With no embedded model support there are no marks.
+* **The key:** *Hugging Face API key* is optional. It raises the rate limit and opens gated repos, and goes only to huggingface.co.
+* **Untrusted text:** file names, license names and cards reach the model fenced (`⟪ ⟫`).
 
 ## Admin
 

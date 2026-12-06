@@ -159,7 +159,7 @@ public class BuiltInMetaSearchTests
     public async Task Handler_LeavesTheBodyToTheOuterClient()
     {
         var http = new StubHttpMessageHandler().Map("https://a.example/", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "longer than four bytes")));
-        using var library = new HttpClient(new BuiltInMetaSearch.HostClientHandler(new HttpClient(http) { MaxResponseContentBufferSize = 4 }));
+        using var library = new HttpClient(new HopClientHandler(new HttpClient(http) { MaxResponseContentBufferSize = 4 }));
 
         using var response = await library.GetAsync("https://a.example/");
 
@@ -315,8 +315,9 @@ public class BuiltInMetaSearchTests
         return response;
     }
 
+    /// <summary>The handler as the metasearch builds it: the Brave key header left behind on another site's hop (a parameter since 2026-12-05).</summary>
     private static HttpClient Client(StubHttpMessageHandler http) =>
-        new(new BuiltInMetaSearch.HostClientHandler(new HttpClient(http)));
+        new(new HopClientHandler(new HttpClient(http), keyHeaders: [SearXNG.Net.Engines.BraveApiEngine.KeyHeader]));
 
     [Fact]
     public async Task Handler_SendsACopy_WithTheHeaders()
@@ -381,7 +382,46 @@ public class BuiltInMetaSearchTests
         using var response = await Client(http).SendAsync(new HttpRequestMessage(HttpMethod.Get, "https://a.example/"));
 
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
-        Assert.Equal(BuiltInMetaSearch.HostClientHandler.MaxRedirects + 1, http.Requests.Count);
+        Assert.Equal(HopClientHandler.MaxRedirects + 1, http.Requests.Count);
+    }
+
+    /// <summary>/hf's ranged read (2026-12-05): the CDN hop serves the bytes, so the raw-body flag must ride along with the Range header.</summary>
+    [Fact]
+    public async Task Handler_CarriesTheRawBodyFlag_AndTheRange_OntoAHop()
+    {
+        bool raw = false;
+        string? range = null;
+        var http = new StubHttpMessageHandler()
+            .Map("https://cdn.example/file", (request, _) =>
+            {
+                raw = request.Options.TryGetValue(WebHttp.RawBodyKey, out bool set) && set;
+                range = request.Headers.Range?.ToString();
+                return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.PartialContent, "bytes"));
+            })
+            .Map("https://a.example/file", (_, _) => Task.FromResult(Redirect("https://cdn.example/file")));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://a.example/file");
+        request.Options.Set(WebHttp.RawBodyKey, true);
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 65535);
+
+        using var response = await Client(http).SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
+        Assert.True(raw);
+        Assert.Equal("bytes=0-65535", range);
+    }
+
+    [Fact]
+    public async Task Handler_WithAnAllowList_StopsAtAHostOutsideIt()
+    {
+        var http = new StubHttpMessageHandler()
+            .Map("https://elsewhere.example/", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "no")))
+            .Map("https://a.example/", (_, _) => Task.FromResult(Redirect("https://elsewhere.example/")));
+        using var client = new HttpClient(new HopClientHandler(new HttpClient(http), target => target.Host == "a.example"));
+
+        using var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "https://a.example/"));
+
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.Single(http.Requests);
     }
 
     [Fact]
@@ -413,7 +453,7 @@ public class BuiltInMetaSearchTests
         using var app = WebHttp.Create(new LanPolicy(() => NetworkReach.Both), jar);
 
         var served = ServeOnceAsync(listener, "engine=set");
-        using var library = new HttpClient(new BuiltInMetaSearch.HostClientHandler(app));
+        using var library = new HttpClient(new HopClientHandler(app));
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("Cookie", "preferences=2");
         using (await library.SendAsync(request))

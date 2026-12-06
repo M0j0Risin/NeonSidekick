@@ -1478,6 +1478,8 @@ public sealed class AppSettings : IDisposable
         WebMetasearchEngines = source.WebMetasearchEngines is null ? null : [.. source.WebMetasearchEngines],
         WebMetasearchSafeSearch = source.WebMetasearchSafeSearch,
         WebMetasearchBraveApiKey = source.WebMetasearchBraveApiKey,
+        HuggingFaceTools = source.HuggingFaceTools,
+        HuggingFaceApiKey = source.HuggingFaceApiKey,
         WebTools = source.WebTools,
         McpConnectTimeoutSeconds = source.McpConnectTimeoutSeconds,
         McpServers = source.McpServers,

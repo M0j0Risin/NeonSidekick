@@ -1,0 +1,74 @@
+using NeonSidekick.HuggingFace;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>Quant labels, split joins, side files kept apart and the size estimates (2026-12-05, the Hugging Face plan).</summary>
+public sealed class HfQuantsTests
+{
+    [Theory]
+    [InlineData("Qwen3-8B-Q4_K_M.gguf", "Q4_K_M")]
+    [InlineData("Qwen3-8B-UD-Q5_K_XL.gguf", "UD-Q5_K_XL")]
+    [InlineData("gpt-oss-20b-MXFP4_MOE.gguf", "MXFP4_MOE")]
+    [InlineData("Qwen3-8B-iq3_xxs.gguf", "IQ3_XXS")]
+    [InlineData("BF16/Qwen3-8B-BF16-00001-of-00002.gguf", "BF16")]
+    [InlineData("Qwen3-8B-Q8_0.gguf", "Q8_0")]
+    [InlineData("README.md", null)]
+    [InlineData("tokenizer.gguf", null)]
+    public void Label_ReadsTheQuant(string path, string? label) => Assert.Equal(label, HfQuants.Label(path));
+
+    [Fact]
+    public void Group_JoinsSplitParts_AndKeepsSideFilesApart()
+    {
+        var set = HfQuants.Group(
+        [
+            new HfFile("BF16/X-BF16-00001-of-00002.gguf", 10),
+            new HfFile("BF16/X-BF16-00002-of-00002.gguf", 6),
+            new HfFile("X-Q4_K_M.gguf", 5),
+            new HfFile("X.mmproj-Q8_0.gguf", 1),   // mradermacher's naming: never a Q8_0 weight
+            new HfFile("mmproj-F16.gguf", 2),
+            new HfFile("MTP/mtp-X-Q8_0.gguf", 1),
+            new HfFile("imatrix_unsloth.gguf", 1),
+            new HfFile("README.md", 1),
+        ]);
+        Assert.Equal(["Q4_K_M", "BF16"], set.Quants.Select(q => q.Label));
+        var bf16 = set.Quants[1];
+        Assert.Equal(16, bf16.Bytes);
+        Assert.Equal(2, bf16.Paths.Count);
+        Assert.Equal("BF16/ (2 parts)", bf16.Shown);
+        Assert.Equal(2, set.Mmproj.Count);
+        Assert.Single(set.Drafters);
+        Assert.Equal(["imatrix_unsloth.gguf", "README.md"], set.Other.Select(f => f.Path));
+        Assert.Equal(1, set.MmprojBytes);
+    }
+
+    [Fact]
+    public void Bits_TheTable_AndAnUnlistedLabelFromItsFamily()
+    {
+        Assert.Equal(4.85, HfQuants.Bits("Q4_K_M"));
+        Assert.Equal(4.85, HfQuants.Bits("UD-Q4_K_M"));
+        Assert.Equal(4.85 * HfQuants.UnlistedFactor, HfQuants.Bits("UD-Q4_K_XL")!.Value, 6);
+        Assert.Equal(2.96 * HfQuants.UnlistedFactor, HfQuants.Bits("Q2_K_XL")!.Value, 6);   // Q2_K, the family's only one
+        Assert.Equal(8.5 * HfQuants.UnlistedFactor, HfQuants.Bits("Q8_K_XL")!.Value, 6);    // Q8_0
+        Assert.Null(HfQuants.Bits("Q9_X"));
+    }
+
+    [Fact]
+    public void Estimate_IsParametersTimesBitsOverEight()
+    {
+        // 27.32B at Q4_K_M: about 16.6 GB, within 2 % of the live file's size.
+        long estimate = HfQuants.Estimate(27_320_000_000, "Q4_K_M")!.Value;
+        Assert.InRange(estimate, 16_400_000_000, 16_700_000_000);
+        Assert.Equal(2 * HfQuants.Estimate(1_000_000_000, "Q8_0"), HfQuants.Estimate(2_000_000_000, "Q8_0"));
+    }
+
+    [Fact]
+    public void Range_Families_AndTheImatrixRule()
+    {
+        var set = HfQuants.Group([new HfFile("X-Q2_K.gguf", 1), new HfFile("X-IQ3_XXS.gguf", 2), new HfFile("X-Q8_0.gguf", 3), new HfFile("X-BF16.gguf", 4)]);
+        Assert.Equal("Q2_K–Q8_0 · BF16", HfQuants.Range(set));
+        Assert.Equal(["K", "I", "0", "F"], HfQuants.Families(set));
+        Assert.True(HfQuants.TakesImatrix("UD-Q4_K_XL"));
+        Assert.False(HfQuants.TakesImatrix("Q8_0"));
+        Assert.False(HfQuants.TakesImatrix("BF16"));
+    }
+}

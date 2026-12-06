@@ -463,15 +463,15 @@ internal sealed partial class ChatScreen
     {
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
         var turn = _plan.Active || _audit.InPass || _projectInit.InPass
-            ? PlanTools.Widen(disabled, _clockTools, _timerTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _comfyTools, _haTools, _youTubeTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _mcp.TurnTools())
+            ? PlanTools.Widen(disabled, _clockTools, _timerTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _comfyTools, _haTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _mcp.TurnTools())
             : disabled;
         // A code audit's pass (2026-10-18) keeps its own tools alone, as the turn's OnlyTools does.
         turn = _audit.InPass
-            ? DisableAllBut(turn, AuditTools.Allowed(effective).Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
+            ? DisableAllBut(turn, AuditTools.Allowed(effective).Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
             : turn;
         // A /project-init pass (2026-11-23) keeps its own reads alone, as the turn's OnlyTools does.
         turn = _projectInit.InPass
-            ? DisableAllBut(turn, ProjectInitTools.Allowed.Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
+            ? DisableAllBut(turn, ProjectInitTools.Allowed.Contains, _clockTools, _timerTools, _helpTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _networkTools, _serviceTools, _taskTools, _directoryTools, _comfyTools, _haTools, _printTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, _sessionTools, _askTools, _cameraTools, _screenTools, _neonAdvisorTools, _mcp.TurnTools())
             : turn;
         return WithheldForAsking(turn, effective);
     }

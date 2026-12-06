@@ -70,6 +70,16 @@ public partial class SidekickAppTests
         Assert.Contains("[error] " + ProjectInit.ProjectInitText.NotHeadlessError, output);
     }
 
+    [Theory]
+    [InlineData("/hf\n")]
+    [InlineData("/hf qwen fits\n")]
+    public async Task Headless_HuggingFace_IsTheScreensAlone(string typed)
+    {
+        // The pane needs the screen (2026-12-05); the Hugging Face tools still run headless.
+        string output = await Headless(typed, exitCode: 4);
+        Assert.Contains("[error] " + HuggingFace.HfText.NotHeadlessError, output);
+    }
+
     [Fact]
     public async Task Headless_HelpTool_AToolThatNeedsTheScreen_SaysAHeadlessRunNeverOffersIt()
     {
@@ -133,6 +143,7 @@ public partial class SidekickAppTests
             [EnvironmentOverrides.OpenAIApiKeyVariable] = "sk-o", [EnvironmentOverrides.YouTubeApiKeyVariable] = "AIza", [EnvironmentOverrides.AdvisorsVariable] = "on",
             [EnvironmentOverrides.BraveApiKeyVariable] = "BSA", [EnvironmentOverrides.PrivateVariable] = "on",
             [EnvironmentOverrides.ShellIsolationVariable] = "on", [EnvironmentOverrides.ShellWatchVariable] = "on",
+            [EnvironmentOverrides.HuggingFaceKeyVariable] = "hf_x",
         };
         var app = App(env: new EnvironmentOverrides(name => values.GetValueOrDefault(name)));
 

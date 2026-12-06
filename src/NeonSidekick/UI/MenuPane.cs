@@ -173,6 +173,12 @@ public sealed record MenuButton(string Title, char? Key, bool On = false)
     /// does (Windows sends Shift+Backspace for Shift+Del's place on some keyboards); a plain Backspace never is, so it still erases a find.
     /// </summary>
     public ConsoleModifiers NamedModifiers { get; init; }
+
+    /// <summary>
+    /// <see cref="NamedKey"/> works on any page, an empty or <see cref="MenuPage.Placeholder"/> one too (2026-12-05, <c>/hf</c>'s F5: a refresh is
+    /// wanted most on an error or "nothing found" page). False: only on a stop row of a page with rows, as before.
+    /// </summary>
+    public bool OnAnyPage { get; init; }
 }
 
 /// <summary>
@@ -238,6 +244,19 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// A blank row sits over it, apart from the title (2026-11-27, the user's ask), outside the caption's room. Null for none.
     /// </summary>
     public string? CaptionNote { get; init; }
+
+    /// <summary>
+    /// The auto-complete's ghost (2026-12-05, <c>/hf</c>'s search): dim text drawn right after the caption row's <see cref="MenuPane.GhostCaret"/>
+    /// (<see cref="MenuPane.GhostAt"/>), and while it is set Tab returns <see cref="MenuPick.Complete"/> ahead of the tab step (Shift+Tab still
+    /// steps). The host works the offer out on each rebuild and takes the ghost in itself. Null (every other page): none.
+    /// </summary>
+    public string? CaptionGhost { get; init; }
+
+    /// <summary>
+    /// The longest <see cref="Filter"/> typing or a paste may make (2026-12-05: <c>/hf</c>'s search takes 120, a query with keywords outruns 40);
+    /// <see cref="MenuFilter.MaxLength"/> for every other list.
+    /// </summary>
+    public int FilterMaxLength { get; init; } = MenuFilter.MaxLength;
 
     /// <summary>
     /// A blank row over the <see cref="Caption"/>, apart from the title (2026-12-04, the user's ask: the embedded models' legend), outside the
@@ -500,7 +519,8 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 /// again and shows it with the same tab, sub-tab and cursor. <see cref="Side"/> (2026-10-13, <see cref="MenuPage.Sides"/>): −1 to pin the
 /// cursor's row left, +1 right, 0 for anything else.
 /// </summary>
-public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0);
+/// <see cref="Complete"/> (2026-12-05): Tab on a page with a <see cref="MenuPage.CaptionGhost"/>, for the host to take the ghost in.
+public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0, bool Complete = false);
 
 /// <summary>
 /// A menu in the bottom pane: the <see cref="InfoPane"/> shape for a list — a title, a status line
@@ -875,6 +895,41 @@ public sealed class MenuPane : INoticeSink
     /// <paramref name="maxRows"/>, plus a blank row over a drawn note (2026-11-27, the user's ask: the estimate apart from the title),
     /// which goes with the note. A page with neither property gets <see cref="CaptionRows"/>' rows. Pure.
     /// </summary>
+    /// <summary>The caret a host ends its caption's search row with, after which <see cref="MenuPage.CaptionGhost"/> is drawn (2026-12-05).</summary>
+    public const string GhostCaret = "▏";
+
+    /// <summary>
+    /// Where <paramref name="ghost"/> goes among the caption's <paramref name="rows"/> (2026-12-05, <c>/hf</c>'s completion): the row holding the
+    /// <see cref="GhostCaret"/>, wherever the note's lines and a wrap put it, and the ghost cut to the cells left after that row's text in
+    /// <paramref name="width"/>; null with no caret, or no room. Pure.
+    /// </summary>
+    public static (int Row, string Ghost)? GhostAt(IReadOnlyList<(string Text, bool Dim)> rows, string ghost, int width)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(ghost);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Text.EndsWith(GhostCaret, StringComparison.Ordinal))
+            {
+                int room = width - TextCells.Width(rows[i].Text);
+                if (room <= 0 || ghost.Length == 0)
+                {
+                    return null;
+                }
+
+                string cut = ghost;
+                while (cut.Length > 0 && TextCells.Width(cut) > room)
+                {
+                    cut = cut[..^1];
+                }
+
+                return cut.Length == 0 ? null : (i, cut);
+            }
+        }
+
+        return null;
+    }
+
     public static IReadOnlyList<(string Text, bool Dim)> CaptionLines(MenuPage page, int width, int maxRows)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -1136,7 +1191,7 @@ public sealed class MenuPane : INoticeSink
                     {
                         _clicks.Reset();
                         if (click.Button == MouseButton.Right && page.Filter is { } clipFilter && _clipboard?.Invoke() is { } clip
-                            && MenuFilter.Pasted(clipFilter, clip) is { } clipped)
+                            && MenuFilter.Pasted(clipFilter, clip, page.FilterMaxLength) is { } clipped)
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Filter: clipped, Sub: page.Sub);
@@ -1271,7 +1326,7 @@ public sealed class MenuPane : INoticeSink
                     continue;
                 }
 
-                if (input is InputEvent.Paste paste && page.Filter is { } pasteFilter && MenuFilter.Pasted(pasteFilter, paste.Text) is { } pasted)
+                if (input is InputEvent.Paste paste && page.Filter is { } pasteFilter && MenuFilter.Pasted(pasteFilter, paste.Text, page.FilterMaxLength) is { } pasted)
                 {
                     // Into the filter (2026-10-10, the avatar picker: an emoji from Windows' emoji panel or the clipboard is a search).
                     _clicks.Reset();
@@ -1339,8 +1394,8 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub);
                 }
 
-                if (count > 0 && !page.Placeholder && page.IsStop(_cursor) && page.Buttons is { Count: > 0 } named
-                    && NamedButton(page, named, k.Key, k.Modifiers) is int namedPress)
+                if (page.Buttons is { Count: > 0 } named && NamedButton(page, named, k.Key, k.Modifiers) is int namedPress
+                    && ((count > 0 && !page.Placeholder && page.IsStop(_cursor)) || named[namedPress].OnAnyPage))
                 {
                     // A button's named key (2026-11-20, MenuButton.NamedKey: /theme's → edit), ahead of every other job the key has here. A held
                     // key's presses already queued go with it, so none reaches the next page (the editor's colour nudges, after →). The
@@ -1401,6 +1456,13 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Side: side);
                 }
 
+                if (page.CaptionGhost is { Length: > 0 } && k.Key == ConsoleKey.Tab && (k.Modifiers & ConsoleModifiers.Shift) == 0)
+                {
+                    // The completion's Tab (2026-12-05, /hf): the host takes the ghost in, and a second Tab cycles. Shift+Tab still steps the tab.
+                    _status.Clear();
+                    return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Complete: true);
+                }
+
                 if (page.Tabs is { } tabs && (tabs.Count > 1 || page.Sub >= 0) && (page.Grid is null || k.Key == ConsoleKey.Tab) && InfoPane.TabStep(k) is int step)
                 {
                     // The arrows walk every sub-tab, Tab and Shift+Tab whole tabs (2026-10-10); the same on a strip without sub-tabs.
@@ -1417,12 +1479,12 @@ public sealed class MenuPane : INoticeSink
                 bool shiftedLetter = (k.Modifiers & ConsoleModifiers.Shift) != 0 && char.IsLetter(k.KeyChar);
                 bool buttonKey = page.Filter is { Length: 0 } && page.Buttons is { Count: > 0 } offered && !shiftedLetter
                     && k.KeyChar is not '\0' && !char.IsControl(k.KeyChar) && KeyedButton(page, offered, k.KeyChar) is not null;
-                if (!buttonKey && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips) is { } typed)
+                if (!buttonKey && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips, page.FilterMaxLength) is { } typed)
                 {
                     // Typed into the filter (2026-10-03): the keys already waiting go on it too, so a fast typist's word is one rebuild.
-                    while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && !Keys.IsCancel(q) && MenuFilter.Edit(typed, q, page.SpaceFlips) is not null) is InputEvent.Key { Info: var more })
+                    while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && !Keys.IsCancel(q) && MenuFilter.Edit(typed, q, page.SpaceFlips, page.FilterMaxLength) is not null) is InputEvent.Key { Info: var more })
                     {
-                        typed = MenuFilter.Edit(typed, more, page.SpaceFlips)!;
+                        typed = MenuFilter.Edit(typed, more, page.SpaceFlips, page.FilterMaxLength)!;
                     }
 
                     _status.Clear();
@@ -1973,7 +2035,11 @@ public sealed class MenuPane : INoticeSink
         // The caption's rows, a note over them dim (2026-11-20, CaptionLines).
         var caption = CaptionLines(page, _listWidth, captionMax);
         // A blank row is a space: Rows adds a line break only after a child that rendered something.
-        var captionLines = Drawn(caption.Select(row => (IRenderable)new Markup(row.Text.Length == 0 ? " " : Markup.Escape(row.Text), row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
+        // The completion's ghost (2026-12-05, /hf): dim after the caret on its one row, every other row as ever.
+        var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _listWidth) : null;
+        var captionLines = Drawn(caption.Select((row, at) => (IRenderable)new Markup(
+            row.Text.Length == 0 ? " " : Markup.Escape(row.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
+            row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
         int header = Header;
         // The band gives way to the list on a short window (2026-11-24, the last-7 review's #55: a 5-row band on a 6-row pane left no list).

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Settings;
 using SearXNG.Net;
@@ -11,7 +10,7 @@ namespace NeonSidekick.Web;
 /// The built-in metasearch (<c>metasearch</c> under <see cref="SearchMethod"/>): the SearXNG.Net library asks Bing, Brave, DuckDuckGo,
 /// Startpage and Wikipedia at once in this process, then merges and ranks what they say, with no SearXNG server to run. One instance
 /// lives on <see cref="WebAccess"/>, unlike <see cref="SearxngSearch"/>'s one per call, because the library remembers which engines are
-/// resting after a refusal; <see cref="For"/> carries a search's settings over it. Every request goes through the app's client (<see cref="HostClientHandler"/>), so
+/// resting after a refusal; <see cref="For"/> carries a search's settings over it. Every request goes through the app's client (<see cref="HopClientHandler"/>), so
 /// <see cref="LanPolicy"/> judges every connection, but stays out of its cookie jar (<see cref="WebHttp.NoCookiesKey"/>).
 /// A search reaches several outside services instead of one. With a <c>Web metasearch Brave API key</c> (2026-11-07, the user's ask), the
 /// <c>brave</c> row asks the Brave Search API (<see cref="BraveApiEngine"/>) instead of reading Brave's results page.
@@ -83,7 +82,7 @@ public sealed class BuiltInMetaSearch
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(time);
         _pacer = new SearchPacer(time, MinInterval);
-        var client = new HttpClient(new HostClientHandler(http), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MaxResponseBytes };
+        var client = new HttpClient(new HopClientHandler(http, keyHeaders: [BraveApiEngine.KeyHeader]), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MaxResponseBytes };
         var asked = (engines ?? RealEngines(time, CurrentBraveApiKey)).ToList();
         _engines = asked;
         _search = new MetaSearch(asked, client, new MetaSearchOptions(), time);
@@ -262,82 +261,4 @@ public sealed class BuiltInMetaSearch
 
     private static bool IsRefusal(EngineFailureKind? kind) =>
         kind is EngineFailureKind.AccessDenied or EngineFailureKind.Captcha or EngineFailureKind.TooManyRequests;
-
-    /// <summary>
-    /// Hands the library's requests to the app's client. That client follows no redirects, because <see cref="WebFetcher"/> judges each
-    /// hop, but some engines rely on them (Wikipedia's API sends a title on to its article's). So this follows them, with each hop a new
-    /// request through the same client. It only follows to https, sends an engine's cookie and key (<see cref="CredentialHeaders"/>) to that site alone, and leaves a redirect that
-    /// would resend a form for the engine to report. The app's client only reads the headers, so a body is buffered once, under
-    /// <see cref="MaxResponseBytes"/>.
-    /// </summary>
-    internal sealed class HostClientHandler(HttpClient http) : HttpMessageHandler
-    {
-        internal const int MaxRedirects = 3;
-
-        /// <summary>The headers a hop to another site leaves behind: an engine's cookie, and the Brave Search API's key (2026-11-07).</summary>
-        internal static readonly IReadOnlySet<string> CredentialHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Cookie", "Authorization", BraveApiEngine.KeyHeader };
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            // A message can only be sent once, and the library's HttpClient has already sent this one.
-            var current = Copy(request, request.Method, request.RequestUri!, request.Content, keepCredentials: true);
-            for (int hop = 0; ; hop++)
-            {
-                var response = await http.SendAsync(current, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);   // the outer client reads the body, under its cap
-                if (hop == MaxRedirects || RedirectTarget(current, response) is not { } target)
-                {
-                    response.RequestMessage ??= current;
-                    return response;
-                }
-
-                response.Dispose();
-                current = Copy(current, HttpMethod.Get, target, content: null, keepCredentials: SameOrigin(current.RequestUri!, target));
-            }
-        }
-
-        /// <summary>Where to go next as a GET, or null to hand the response to the engine.</summary>
-        private static Uri? RedirectTarget(HttpRequestMessage request, HttpResponseMessage response)
-        {
-            if (response.Headers.Location is not { } location)
-            {
-                return null;
-            }
-
-            // These two keep the method, and only a GET is safe to repeat at an address the engine didn't choose.
-            bool followable = response.StatusCode switch
-            {
-                HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther => true,
-                HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect => request.Method == HttpMethod.Get,
-                _ => false,
-            };
-            var target = new Uri(request.RequestUri!, location);
-            return followable && target.Scheme == Uri.UriSchemeHttps ? target : null;
-        }
-
-        private static bool SameOrigin(Uri a, Uri b) =>
-            a.Scheme == b.Scheme && a.Port == b.Port && string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase);
-
-        private static HttpRequestMessage Copy(HttpRequestMessage request, HttpMethod method, Uri url, HttpContent? content, bool keepCredentials)
-        {
-            var copy = new HttpRequestMessage(method, url)
-            {
-                Version = request.Version,
-                VersionPolicy = request.VersionPolicy,
-                Content = content,
-            };
-            copy.Options.Set(WebHttp.NoCookiesKey, true);
-            foreach (var header in request.Headers.NonValidated)
-            {
-                if (keepCredentials || !CredentialHeaders.Contains(header.Key))
-                {
-                    foreach (var value in header.Value)
-                    {
-                        copy.Headers.TryAddWithoutValidation(header.Key, value);
-                    }
-                }
-            }
-
-            return copy;
-        }
-    }
 }

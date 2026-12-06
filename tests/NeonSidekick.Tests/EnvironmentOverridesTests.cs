@@ -74,7 +74,8 @@ public class EnvironmentOverridesTests
             (EnvironmentOverrides.BraveApiKeyVariable, " BSA-env "),
             (EnvironmentOverrides.PrivateVariable, " Yes "),   // 2026-11-25, the private-conversations plan
             (EnvironmentOverrides.ShellIsolationVariable, "on"),   // 2026-11-30, the shell sandboxing plan: read only where a backend exists
-            (EnvironmentOverrides.ShellWatchVariable, "on"));
+            (EnvironmentOverrides.ShellWatchVariable, "on"),
+            (EnvironmentOverrides.HuggingFaceKeyVariable, " hf_env "));   // 2026-12-05
 
         var e = env.ApplyTo(new AppSettingsData());
 
@@ -114,6 +115,7 @@ public class EnvironmentOverridesTests
         Assert.Equal("sk-openai-env", e.OpenAIApiKey);   // trimmed (2026-10-03)
         Assert.Equal("AIza-yt-env", e.YouTubeApiKey);   // trimmed (2026-10-05)
         Assert.Equal("BSA-env", e.WebMetasearchBraveApiKey);   // trimmed (2026-11-07)
+        Assert.Equal("hf_env", e.HuggingFaceApiKey);   // trimmed (2026-12-05)
         Assert.True(e.Advisors);   // a switch word (2026-10-10)
         Assert.True(e.PrivateAtStart);   // a switch word (2026-11-25)
         bool watchHere = Shell.ShellBackends.Here.HasFlag(Shell.ShellBackends.Watch);
@@ -427,6 +429,10 @@ public class EnvironmentOverridesTests
 
         Assert.Equal("NEONSIDEKICK_LLM_URL=http://h:1/v1, NEONSIDEKICK_LLM_API_KEY=(set), NEONSIDEKICK_TTS_SPEED=1.3", line);
         Assert.Equal("(set)", EnvironmentOverrides.SecretSet);
+
+        // The Hugging Face token is masked too (2026-12-05): never printed in clear.
+        string? hf = With((EnvironmentOverrides.HuggingFaceKeyVariable, "hf_secret_value")).Describe();
+        Assert.Equal("NEONSIDEKICK_HF_TOKEN=(set)", hf);
         Assert.Equal("Environment", EnvironmentOverrides.Category);
     }
 

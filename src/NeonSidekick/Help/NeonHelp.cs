@@ -246,6 +246,7 @@ internal static class NeonHelp
     {
         ["/net"] = SettingsField.NetworkTools,
         ["/ha"] = SettingsField.HomeAssistantTools,
+        ["/hf"] = SettingsField.HuggingFaceTools,   // 2026-12-05
         ["/comfy"] = SettingsField.ComfyTools,
         ["/ad"] = SettingsField.DirectoryTools,
         ["/vault"] = SettingsField.ObsidianTools,

@@ -1881,7 +1881,8 @@ internal sealed partial class LlmSession : IDisposable
     /// <summary>
     /// The connected model's sampling defaults as the server reports them (2026-09-28, for the <c>/sampling</c> pane's
     /// <c>(server)</c> values): asked once per endpoint, model and <c>LLM sampling from Hugging Face</c> value and kept
-    /// until a reconnect (<see cref="ServerSamplingProbe"/>) — so a flip of the setting asks again at the next pane. Null
+    /// until a reconnect (<see cref="ServerSamplingProbe"/>) — so a flip of the setting asks again at the next pane. Setting or clearing the
+    /// <c>Hugging Face API key</c> asks again too (2026-12-05): a gated repo's "none found" from before the key would otherwise stick. Null
     /// while nothing is connected, over the Anthropic API or the OpenAI API (no sampling goes there), with no probe, or when the server said
     /// nothing.
     /// </summary>
@@ -1893,13 +1894,14 @@ internal sealed partial class LlmSession : IDisposable
             return null;
         }
 
-        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId, effective.LlmSamplingFromHuggingFace ? "hf" : "");
+        string? hfKey = HuggingFace.HfHub.Key(effective);
+        string key = string.Join('|', endpoint.WireUrl.AbsoluteUri, endpoint.ModelId, effective.LlmSamplingFromHuggingFace ? "hf" : "", hfKey is null ? "" : "hfkey");
         if (_serverSampling is { } cached && cached.Key == key)
         {
             return cached.Found;
         }
 
-        var found = await _samplingProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), effective.LlmSamplingFromHuggingFace, cancellationToken).ConfigureAwait(false);
+        var found = await _samplingProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), effective.LlmSamplingFromHuggingFace, cancellationToken, hfKey).ConfigureAwait(false);
         if (!cancellationToken.IsCancellationRequested)
         {
             _serverSampling = (key, found);

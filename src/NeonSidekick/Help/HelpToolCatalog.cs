@@ -280,6 +280,10 @@ internal static class HelpToolCatalog
         T(YouTubeStatusTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Tells what the video player is playing, where it is and its volume.", headless: false, setup: VideoSetup),
         T(YouTubeSavedTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Lists the user's saved YouTube videos and playlists and where each was left."),
         T(YouTubeSaveTool.ToolName, ToolsText.YouTubeTabTitle, SettingsField.YouTubeTools, "Adds a YouTube video or playlist to the user's saved videos, or removes one."),
+        // Hugging Face (2026-12-05): the group's two-word title, not the tab's one word; no key needed.
+        T(HfSearchTool.ToolName, ToolsText.HuggingFaceGroupTitle, SettingsField.HuggingFaceTools, "Searches Hugging Face for models and marks the quant that fits this PC's GPU."),
+        T(HfRepoTool.ToolName, ToolsText.HuggingFaceGroupTitle, SettingsField.HuggingFaceTools, "Lists one repo's quants with sizes, fit, context and license."),
+        T(HfCardTool.ToolName, ToolsText.HuggingFaceGroupTitle, SettingsField.HuggingFaceTools, "Reads a repo's model card, or its base model's."),
         // Shopping
         T(ShoppingListTool.ToolName, ToolsText.ShoppingMenuTitle, SettingsField.ShoppingTools, "Shows the user's shopping list, grouped by aisle in the order the store is walked."),
         T(ShoppingAddTool.ToolName, ToolsText.ShoppingMenuTitle, SettingsField.ShoppingTools, "Adds items to the user's shopping list."),

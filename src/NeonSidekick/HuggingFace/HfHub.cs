@@ -1,0 +1,311 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using NeonSidekick.Diagnostics;
+using NeonSidekick.Settings;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.HuggingFace;
+
+/// <summary>Why a Hugging Face call has no answer.</summary>
+public enum HfFailure
+{
+    None,
+    Timeout,
+
+    /// <summary>The network mode or LAN policy refused the connection; the detail is the refusal's own sentence.</summary>
+    Refused,
+    Failed,
+
+    /// <summary>The API's 401: no such repo, or a private one (an anonymous caller can't tell them apart).</summary>
+    NotFound,
+
+    /// <summary>A 401 or 403 from the repo's own files (README, a ranged read): a gated repo without its terms accepted or a key.</summary>
+    Gated,
+
+    /// <summary>429; <see cref="HfOutcome{T}.RetrySeconds"/> from the <c>RateLimit</c> header's <c>t=</c>.</summary>
+    RateLimited,
+
+    /// <summary>The id failed <see cref="HfHub.IsRepoId"/>; nothing was sent.</summary>
+    BadId,
+}
+
+/// <summary>A Hugging Face call's answer, or why there is none.</summary>
+public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, string Detail = "", int? RetrySeconds = null)
+{
+    public bool Ok => Failure == HfFailure.None;
+
+    public static HfOutcome<T> Fail(HfFailure failure, string detail = "", int? retry = null) => new(default, failure, detail, retry);
+
+    /// <summary>The same failure carried over to another answer's type.</summary>
+    public HfOutcome<TOther> As<TOther>() => new(default, Failure, Detail, RetrySeconds);
+}
+
+/// <summary>
+/// The calls <c>/hf</c> and the <c>hf_*</c> tools make (2026-12-05): over the app's gated client (the one <c>/youtube</c> uses), so the network
+/// mode and the LAN policy apply with no check of their own; redirects followed by <see cref="HopClientHandler"/> to huggingface.co and
+/// <c>*.hf.co</c> only; every request out of the cookie jar; an answer capped at 8 MB. The <c>Hugging Face API key</c> goes only to a request
+/// whose host is exactly <c>huggingface.co</c> (the CDN hop's URL is already signed, and the handler drops the header there). One per screen,
+/// shared by the pane and the tools. Never downloads a model: the one file read is a 64 KB range of a GGUF's header.
+/// </summary>
+public sealed class HfHub : IDisposable
+{
+    public const string Category = "HuggingFace";
+
+    /// <summary>The host the key goes to, and the one every URL is built on.</summary>
+    public const string Host = "huggingface.co";
+
+    public const string Root = "https://huggingface.co/";
+
+    /// <summary>The cap on one answer: 100 repos with templates measured 1.7 MB.</summary>
+    public const long MaxResponseBytes = 8L * 1024 * 1024;
+
+    /// <summary>The per-call ceiling.</summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(20);
+
+    private readonly HttpClient _client;
+    private readonly Func<string?> _key;
+    private readonly TimeSpan _timeout;
+
+    /// <param name="http">The app's gated client.</param>
+    /// <param name="key">The key in force at each request (<see cref="Key"/> over the effective settings), so a key set in <c>/tools</c> applies at the next one.</param>
+    public HfHub(HttpClient http, Func<string?> key, TimeSpan? timeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(key);
+        _client = new HttpClient(new HopClientHandler(http, AllowedHop), disposeHandler: true)
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+            MaxResponseContentBufferSize = MaxResponseBytes,
+        };
+        _key = key;
+        _timeout = timeout ?? DefaultTimeout;
+    }
+
+    /// <summary>The <c>Hugging Face API key</c> under <paramref name="effective"/>, decrypted at use (<c>BuiltInMetaSearch.BraveKey</c>'s shape); null with none.</summary>
+    public static string? Key(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return SettingsSecrets.Reveal(effective.HuggingFaceApiKey) is { Length: > 0 } key && !string.IsNullOrWhiteSpace(key) ? key.Trim() : null;
+    }
+
+    /// <summary>Whether a key is set now.</summary>
+    public bool KeySet => _key() is not null;
+
+    /// <summary>A redirect may go to huggingface.co or a <c>*.hf.co</c> host (the CDN); any other target ends the chain.</summary>
+    public static bool AllowedHop(Uri target) =>
+        target.Scheme == Uri.UriSchemeHttps
+        && (string.Equals(target.Host, Host, StringComparison.OrdinalIgnoreCase) || target.Host.EndsWith(".hf.co", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>One part of a repo id (<c>ServerSamplingProbe</c>'s rule, shared).</summary>
+    public static bool IsRepoPart(string part) => Llm.ServerSamplingProbe.IsRepoPart(part);
+
+    /// <summary>A whole repo id: two parts.</summary>
+    public static bool IsRepoId(string? id) => (id ?? "").Split('/') is { Length: 2 } parts && parts.All(IsRepoPart);
+
+    /// <summary>The repo's page on huggingface.co, for an id that passed <see cref="IsRepoId"/>.</summary>
+    public static Uri PageUrl(string id) => new(Root + id);
+
+    /// <summary>A search.</summary>
+    public async Task<HfOutcome<IReadOnlyList<HfRepo>>> SearchAsync(HfQuery query, string sortWire, bool ggufOnly, long? fitsCeiling, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var got = await GetTextAsync(HfSearch.ServerQuery(query, sortWire, ggufOnly, fitsCeiling), api: true, cancellationToken).ConfigureAwait(false);
+        return got.Ok ? new HfOutcome<IReadOnlyList<HfRepo>>(HfParse.Search(got.Value)) : got.As<IReadOnlyList<HfRepo>>();
+    }
+
+    /// <summary>One repo with its exact sizes (<c>?blobs=true</c>).</summary>
+    public async Task<HfOutcome<HfRepo>> RepoAsync(string id, CancellationToken cancellationToken)
+    {
+        if (!IsRepoId(id))
+        {
+            return HfOutcome<HfRepo>.Fail(HfFailure.BadId);
+        }
+
+        var got = await GetTextAsync(new Uri(HfSearch.ApiRoot + "/" + id + "?blobs=true"), api: true, cancellationToken).ConfigureAwait(false);
+        if (!got.Ok)
+        {
+            return got.As<HfRepo>();
+        }
+
+        return HfParse.Repo(got.Value) is { } repo ? new HfOutcome<HfRepo>(repo) : HfOutcome<HfRepo>.Fail(HfFailure.Failed, "an answer that couldn't be read");
+    }
+
+    /// <summary>Every GGUF quantized from <paramref name="baseId"/>, by downloads.</summary>
+    public async Task<HfOutcome<IReadOnlyList<HfRepo>>> QuantsOfAsync(string baseId, CancellationToken cancellationToken)
+    {
+        if (!IsRepoId(baseId))
+        {
+            return HfOutcome<IReadOnlyList<HfRepo>>.Fail(HfFailure.BadId);
+        }
+
+        var url = new Uri(HfSearch.ApiRoot + "?filter=" + Uri.EscapeDataString("base_model:quantized:" + baseId) + "&filter=gguf&sort=downloads&direction=-1&limit=50&"
+            + string.Join('&', HfSearch.Expand.Select(e => "expand%5B%5D=" + e)));
+        var got = await GetTextAsync(url, api: true, cancellationToken).ConfigureAwait(false);
+        return got.Ok ? new HfOutcome<IReadOnlyList<HfRepo>>(HfParse.Search(got.Value)) : got.As<IReadOnlyList<HfRepo>>();
+    }
+
+    /// <summary>The README, cut at <see cref="HfCard.MaxReadBytes"/>; <see cref="HfFailure.NotFound"/> for a repo with none, <see cref="HfFailure.Gated"/> for a gated one.</summary>
+    public async Task<HfOutcome<string>> CardAsync(string id, CancellationToken cancellationToken)
+    {
+        if (!IsRepoId(id))
+        {
+            return HfOutcome<string>.Fail(HfFailure.BadId);
+        }
+
+        var got = await GetBytesAsync(new Uri(Root + id + "/raw/main/README.md"), range: null, HfCard.MaxReadBytes, cancellationToken).ConfigureAwait(false);
+        return got.Ok ? new HfOutcome<string>(Encoding.UTF8.GetString(got.Value!)) : got.As<string>();
+    }
+
+    /// <summary>The first <see cref="GgufHeader.ReadBytes"/> of a weight file, parsed; a ranged read, never the whole file.</summary>
+    public async Task<HfOutcome<GgufHeader>> HeaderAsync(string id, string path, CancellationToken cancellationToken)
+    {
+        if (!IsRepoId(id) || string.IsNullOrWhiteSpace(path) || path.Contains("..", StringComparison.Ordinal))
+        {
+            return HfOutcome<GgufHeader>.Fail(HfFailure.BadId);
+        }
+
+        string escaped = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+        var got = await GetBytesAsync(new Uri(Root + id + "/resolve/main/" + escaped), range: GgufHeader.ReadBytes, GgufHeader.ReadBytes, cancellationToken).ConfigureAwait(false);
+        if (!got.Ok)
+        {
+            return got.As<GgufHeader>();
+        }
+
+        return GgufHeader.Parse(got.Value) is { } header ? new HfOutcome<GgufHeader>(header) : HfOutcome<GgufHeader>.Fail(HfFailure.Failed, "no GGUF header in the first 64 KB");
+    }
+
+    /// <summary>The sentence a failure shows, in the pane's placeholder row and the tools' answers.</summary>
+    public string Sentence<T>(HfOutcome<T> outcome, string? id = null)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome.Failure switch
+        {
+            HfFailure.Timeout => HfText.TimedOut,
+            HfFailure.Refused => outcome.Detail,
+            HfFailure.NotFound => HfText.RepoNotFound(id ?? "", KeySet),
+            HfFailure.Gated => HfText.GatedCard,
+            HfFailure.RateLimited => HfText.RateLimited(outcome.RetrySeconds, KeySet),
+            HfFailure.BadId => HfText.BadId,
+            _ => HfText.Failed(outcome.Detail),
+        };
+    }
+
+    private async Task<HfOutcome<string>> GetTextAsync(Uri url, bool api, CancellationToken cancellationToken)
+    {
+        var got = await SendAsync(url, range: null, cap: MaxResponseBytes, api, cancellationToken).ConfigureAwait(false);
+        return got.Ok ? new HfOutcome<string>(Encoding.UTF8.GetString(got.Value!)) : got.As<string>();
+    }
+
+    private Task<HfOutcome<byte[]>> GetBytesAsync(Uri url, int? range, long cap, CancellationToken cancellationToken) =>
+        SendAsync(url, range, cap, api: false, cancellationToken);
+
+    /// <summary>
+    /// One GET: the body up to <paramref name="cap"/>, or why there is none. YouTube's catch pattern: a linked timeout, then refused, failed,
+    /// 401/403 (<see cref="HfFailure.NotFound"/> from the API, <see cref="HfFailure.Gated"/> from a repo's files) and 429.
+    /// </summary>
+    private async Task<HfOutcome<byte[]>> SendAsync(Uri url, int? range, long cap, bool api, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(_timeout);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Options.Set(WebHttp.NoCookiesKey, true);
+            request.Headers.TryAddWithoutValidation("Accept", api ? "application/json" : "*/*");
+            request.Headers.TryAddWithoutValidation("User-Agent", App.SidekickApp.UserAgent());
+            if (range is { } length)
+            {
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, length - 1);
+                request.Options.Set(WebHttp.RawBodyKey, true);
+            }
+
+            if (string.Equals(url.Host, Host, StringComparison.OrdinalIgnoreCase) && _key() is { } key)
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+            }
+
+            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                return HfOutcome<byte[]>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
+            }
+
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                return HfOutcome<byte[]>.Fail(api ? HfFailure.NotFound : HfFailure.Gated);
+            }
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return HfOutcome<byte[]>.Fail(HfFailure.NotFound);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return HfOutcome<byte[]>.Fail(HfFailure.Failed, "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+            }
+
+            using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[64 * 1024];
+            while (buffer.Length < cap)
+            {
+                int read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, cap - buffer.Length)), budget.Token).ConfigureAwait(false);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            if (api && buffer.Length >= cap)
+            {
+                return HfOutcome<byte[]>.Fail(HfFailure.Failed, "an answer over 8 MB");
+            }
+
+            return new HfOutcome<byte[]>(buffer.ToArray());
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return HfOutcome<byte[]>.Fail(HfFailure.Timeout);
+        }
+        catch (HttpRequestException ex) when (ex is NetworkRefusedException || ex.InnerException is NetworkRefusedException)
+        {
+            var refused = ex as NetworkRefusedException ?? (NetworkRefusedException)ex.InnerException!;
+            return HfOutcome<byte[]>.Fail(HfFailure.Refused, refused.Message);
+        }
+        catch (HttpRequestException ex)
+        {
+            DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
+            return HfOutcome<byte[]>.Fail(HfFailure.Failed, ex.Message);
+        }
+        catch (IOException ex)
+        {
+            DiagnosticLog.Info(Category, $"{url.AbsolutePath}: {ex.Message}");
+            return HfOutcome<byte[]>.Fail(HfFailure.Failed, ex.Message);
+        }
+    }
+
+    /// <summary>The seconds a 429 says to wait: the <c>RateLimit</c> header's <c>t=</c> (<c>"api";r=0;t=42</c>), else <c>Retry-After</c>.</summary>
+    public static int? RetrySeconds(HttpResponseMessage response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        if (response.Headers.TryGetValues("RateLimit", out var values))
+        {
+            foreach (string part in values.SelectMany(v => v.Split(';')))
+            {
+                string p = part.Trim();
+                if (p.StartsWith("t=", StringComparison.Ordinal) && int.TryParse(p[2..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int t))
+                {
+                    return t;
+                }
+            }
+        }
+
+        return response.Headers.RetryAfter?.Delta is { } delta ? (int)Math.Ceiling(delta.TotalSeconds) : null;
+    }
+
+    public void Dispose() => _client.Dispose();
+}

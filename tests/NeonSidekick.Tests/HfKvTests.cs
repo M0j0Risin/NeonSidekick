@@ -1,0 +1,168 @@
+using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Tests.Fakes;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The KV cache's bytes a token from a GGUF head, against hand sums (2026-12-05, the Hugging Face plan): standard, hybrid (qwen35's measured
+/// 32 KiB at f16; the MTP head's 11 KV layers), SWA with per-layer heads and <c>_swa</c> lengths, MLA, and shapes left unknown; then the
+/// context a room holds and the start's pick mirrored.
+/// </summary>
+public sealed class HfKvTests
+{
+    [Fact]
+    public void Standard_IsTwoTimesLayersHeadsAndHeadDim()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "llama")
+            .U32("llama.block_count", 32)
+            .U32("llama.embedding_length", 4096)
+            .U32("llama.attention.head_count", 32)
+            .U32("llama.attention.head_count_kv", 8)
+            .Header();
+        // 32 layers × 8 heads × (128 + 128) × 2 bytes.
+        Assert.Equal(new HfKvShape(131_072, 0), HfKv.Of(header));
+    }
+
+    [Fact]
+    public void Hybrid_Qwen35_IsThe32KiBMeasured()
+    {
+        // 32 layers, every 4th full attention: 8 × 4 heads × 512 × 2.
+        Assert.Equal(new HfKvShape(32 * 1024, 0), HfKv.Of(HfTestData.Qwen35().Header()));
+    }
+
+    [Fact]
+    public void Hybrid_TheMtpLayers_HoldKvToo()
+    {
+        // 41 blocks with 1 MTP: 40 main → 10 full attention, plus the MTP layer = 11 × 2 heads × 512 × 2.
+        Assert.Equal(new HfKvShape(11 * 2048, 0), HfKv.Of(HfTestData.Qwen35MoeMtp().Header()));
+    }
+
+    [Fact]
+    public void Hybrid_RecurrentLayers_OverrideTheInterval()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 4)
+            .U32("qwen35.attention.head_count_kv", 1)
+            .U32("qwen35.attention.key_length", 64)
+            .U32("qwen35.attention.value_length", 64)
+            .Bools("qwen35.attention.recurrent_layers", true, false, false, true)
+            .Header();
+        Assert.Equal(new HfKvShape(2 * 1 * 128 * 2, 0), HfKv.Of(header));
+    }
+
+    [Fact]
+    public void Swa_PerLayerHeads_SwaLengths_AndTheWindow()
+    {
+        var shape = HfKv.Of(HfTestData.Gemma4().Header());
+        // Five sliding layers of 8 heads × (256 + 256) × 2 at a 1024-token window; one full layer of 2 heads × (512 + 512) × 2.
+        Assert.Equal(new HfKvShape(4096, 5L * 8192 * 1024), shape);
+    }
+
+    [Fact]
+    public void Swa_FromTheTableDefault_WhenTheHeaderHasNoPattern()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "gemma3")
+            .U32("gemma3.block_count", 12)
+            .U32("gemma3.attention.head_count_kv", 1)
+            .U32("gemma3.attention.key_length", 128)
+            .U32("gemma3.attention.value_length", 128)
+            .U32("gemma3.attention.sliding_window", 512)
+            .Header();
+        // Five of every six layers slide: 2 full, 10 sliding.
+        Assert.Equal(new HfKvShape(2 * 512, 10L * 512 * 512), HfKv.Of(header));
+    }
+
+    [Fact]
+    public void Swa_AnUnknownArchitecture_WithAWindowAndNoPattern_IsNull()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "newarch")
+            .U32("newarch.block_count", 4)
+            .U32("newarch.attention.head_count_kv", 1)
+            .U32("newarch.attention.key_length", 128)
+            .U32("newarch.attention.value_length", 128)
+            .U32("newarch.attention.sliding_window", 512)
+            .Header();
+        Assert.Null(HfKv.Of(header));
+    }
+
+    [Fact]
+    public void Mla_OnlyWithTheMlaKey_HoldsKAlone()
+    {
+        var mla = new HfTestData.Gguf()
+            .Str("general.architecture", "deepseek2")
+            .U32("deepseek2.block_count", 2)
+            .U32("deepseek2.attention.head_count_kv", 1)
+            .U32("deepseek2.attention.key_length", 576)
+            .U32("deepseek2.attention.value_length", 512)
+            .U32("deepseek2.attention.kv_lora_rank", 512)
+            .U32("deepseek2.attention.key_length_mla", 192)
+            .Header();
+        Assert.Equal(new HfKvShape(2 * 576 * 2, 0), HfKv.Of(mla));
+
+        // An older conversion: kv_lora_rank alone runs as plain multi-head attention.
+        var old = new HfTestData.Gguf()
+            .Str("general.architecture", "deepseek2")
+            .U32("deepseek2.block_count", 2)
+            .U32("deepseek2.attention.head_count_kv", 16)
+            .U32("deepseek2.attention.key_length", 192)
+            .U32("deepseek2.attention.value_length", 128)
+            .U32("deepseek2.attention.kv_lora_rank", 512)
+            .Header();
+        Assert.Equal(new HfKvShape(2 * 16 * 320 * 2, 0), HfKv.Of(old));
+    }
+
+    [Fact]
+    public void AnUnknownHybrid_IsNull()
+    {
+        var header = new HfTestData.Gguf()
+            .Str("general.architecture", "mamba2")
+            .U32("mamba2.block_count", 8)
+            .U32("mamba2.ssm.conv_kernel", 4)
+            .U32("mamba2.attention.head_count_kv", 1)
+            .U32("mamba2.attention.key_length", 64)
+            .U32("mamba2.attention.value_length", 64)
+            .Header();
+        Assert.Null(HfKv.Of(header));
+    }
+
+    [Fact]
+    public void Context_IsTheRoomOverTheTokenCost_CappedAndInWholeK()
+    {
+        var shape = new HfKvShape(4096, 0);
+        Assert.Equal(65_536, HfKv.Context(shape, 256L << 20, KvPrecision.Sixteen, 262_144));
+        Assert.Equal(122_880, HfKv.Context(shape, 256L << 20, KvPrecision.Eight, 262_144));
+        Assert.Equal(32_768, HfKv.Context(shape, 256L << 20, KvPrecision.Sixteen, 32_768));
+        Assert.Null(HfKv.Context(shape, 1000, KvPrecision.Sixteen, 262_144));
+        // A window's sliding cost comes off first.
+        Assert.Equal(61_440, HfKv.Context(new HfKvShape(4096, 16L << 20), 256L << 20, KvPrecision.Sixteen, null));
+    }
+
+    [Fact]
+    public void Pick_UnderFit_WalksToThePrecisionThatReachesTheTarget()
+    {
+        var shape = new HfKvShape(4096, 0);
+        // 16-bit 64k and 8-bit 120k fall short of 131,072 × 0.95; 4-bit's 227k reaches it.
+        Assert.Equal(new HfContextPick(KvPrecision.Four, 232_448), HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective()));
+        // The window reached: 4-bit gives no more than 8-bit, so the walk stops there.
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 32_768), HfKv.Pick(shape, 256L << 20, 32_768, HfTestData.Effective()));
+    }
+
+    [Fact]
+    public void Pick_AFixedPrecision_AndASetSize()
+    {
+        var shape = new HfKvShape(4096, 0);
+        Assert.Equal(new HfContextPick(KvPrecision.Eight, 122_880),
+            HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedKvCache = EmbeddedKvCache.Eight)));
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 32_768),
+            HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 32_768)));
+        Assert.Equal(new HfContextPick(KvPrecision.Four, 200_000),
+            HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 200_000)));
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, null),
+            HfKv.Pick(shape, 256L << 20, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 250_000)));
+    }
+}

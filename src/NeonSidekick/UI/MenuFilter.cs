@@ -41,7 +41,7 @@ public static class MenuFilter
     /// character, not the console's <c>'\0'</c>) goes on the end — a space never first, and never on a page where Space is a
     /// flip (<paramref name="spaceToggles"/>) — up to <see cref="MaxLength"/>. Pure.
     /// </summary>
-    public static string? Edit(string filter, ConsoleKeyInfo key, bool spaceToggles)
+    public static string? Edit(string filter, ConsoleKeyInfo key, bool spaceToggles, int maxLength = MaxLength)
     {
         ArgumentNullException.ThrowIfNull(filter);
         if (key.Key == ConsoleKey.Backspace)
@@ -52,7 +52,7 @@ public static class MenuFilter
         }
 
         char c = key.KeyChar;
-        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= MaxLength)
+        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || filter.Length == 0)) || filter.Length >= maxLength)
         {
             return null;
         }
@@ -67,14 +67,14 @@ public static class MenuFilter
     /// empty filter dropped, cut to <see cref="MaxLength"/> between text elements; null when nothing of it is left or the filter is full. The
     /// menus' filter, the info panes' find and <c>/find</c>'s, one rule. Pure.
     /// </summary>
-    public static string? Pasted(string filter, string text)
+    public static string? Pasted(string filter, string text, int maxLength = MaxLength)
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(text);
         string line = text.ReplaceLineEndings("\n").Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? "";
         string flat = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
         string joined = filter.Length == 0 ? flat.TrimStart() : filter + flat;
-        while (joined.Length > MaxLength)
+        while (joined.Length > maxLength)
         {
             joined = joined[..^LastElementLength(joined)];
         }

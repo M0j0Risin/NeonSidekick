@@ -91,13 +91,27 @@ public static class EmbeddedLlmText
         }
 
         string slots = (fit is { } mark ? "  " + Two(FitGlyph(mark)) : "")
-            + Slot(model.HasMtp, DrafterGlyph) + Slot(model.Vision, VisionGlyph) + Slot(model.ToolCalls, ToolsGlyph) + Slot(model.Uncensored, UncensoredGlyph);
+            + CapabilitySlots(model.HasMtp, model.Vision, model.ToolCalls, model.Uncensored);
         slots = slots.TrimEnd(' ');
         return slots.Length == 0 ? "" : new string(' ', Math.Max(0, detailWidth - UI.TextCells.Width(detail ?? ""))) + slots;
-
-        static string Slot(bool on, string glyph) => "  " + (on ? glyph : "  ");
-        static string Two(string glyph) => glyph + new string(' ', Math.Max(0, 2 - UI.TextCells.Width(glyph)));
     }
+
+    /// <summary>
+    /// The four capability slots, each two spaces and a two-cell mark (or blanks), in <see cref="CapabilityColumns"/>' order. Public for
+    /// <c>/hf</c>'s rows (2026-12-05), which pass <paramref name="tools"/> null when a repo has no chat template to read: a <c>?</c>
+    /// (<see cref="ToolsUnknownGlyph"/>) in the tools column. Untrimmed, so a caller's later columns keep their place.
+    /// </summary>
+    public static string CapabilitySlots(bool drafter, bool vision, bool? tools, bool uncensored) =>
+        Slot(drafter, DrafterGlyph) + Slot(vision, VisionGlyph)
+        + (tools is null ? "  " + Two(ToolsUnknownGlyph) : Slot(tools.Value, ToolsGlyph))
+        + Slot(uncensored, UncensoredGlyph);
+
+    /// <summary>The tools column's mark for a repo whose chat template couldn't be read (<c>/hf</c>, 2026-12-05). Plain: the slots are plain text.</summary>
+    public const string ToolsUnknownGlyph = "?";
+
+    private static string Slot(bool on, string glyph) => "  " + (on ? glyph : "  ");
+
+    private static string Two(string glyph) => glyph + new string(' ', Math.Max(0, 2 - UI.TextCells.Width(glyph)));
 
     /// <summary>
     /// The idle unload's dim line, at the PC and on the page (2026-11-16, plan lucid-roaming-lantern #44): <c>🦙 Unloaded Gemma 4 26B after

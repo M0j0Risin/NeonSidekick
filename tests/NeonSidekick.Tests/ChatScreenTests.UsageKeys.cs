@@ -319,7 +319,7 @@ public partial class ChatScreenTests
         Assert.Contains(InfoPane.StopPointer + "  " + UsageText.CollapsedMark + " Image ", output, StringComparison.Ordinal);
         Assert.True(sawOn);
         Assert.False(_settings.Current.ImageTools);
-        Assert.Contains("7 groups", output, StringComparison.Ordinal);   // Off's count while Image is on
+        Assert.Contains("8 groups", output, StringComparison.Ordinal);   // Off's count while Image is on (7 until Hugging Face's group, off by default, 2026-12-05)
         Assert.Contains("in 12 groups", output, StringComparison.Ordinal);
     }
 
@@ -394,9 +394,9 @@ public partial class ChatScreenTests
         }
 
         _console.Input.PushKey(Keys.Enter);
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 10; i++)
         {
-            _console.Input.PushKey(Keys.Down);   // Help, the smallest of the nine
+            _console.Input.PushKey(Keys.Down);   // Help, the smallest of the ten (nine until Hugging Face's group, off by default, 2026-12-05)
         }
 
         _console.Input.PushKey(Keys.Char(' '));
@@ -428,7 +428,7 @@ public partial class ChatScreenTests
         }
 
         _console.Input.PushKey(Keys.Enter);
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 10; i++)
         {
             _console.Input.PushKey(Keys.Down);
         }

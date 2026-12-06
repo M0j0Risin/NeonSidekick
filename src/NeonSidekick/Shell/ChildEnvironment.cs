@@ -152,6 +152,7 @@ public static class ChildEnvironment
         EnvironmentOverrides.HomeAssistantTokenVariable,
         EnvironmentOverrides.YouTubeApiKeyVariable,
         EnvironmentOverrides.BraveApiKeyVariable,
+        EnvironmentOverrides.HuggingFaceKeyVariable,
     ];
 
     /// <summary>The Python import path a launch may set (<see cref="CodeLaunch.For"/>): put ahead of an inherited one, never in its place.</summary>

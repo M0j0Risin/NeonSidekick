@@ -69,9 +69,11 @@ public sealed class ServerSamplingProbe
     /// <summary>
     /// The defaults for <paramref name="modelId"/>: <c>/props</c>, then <c>/api/show</c>, then — with
     /// <paramref name="huggingFace"/> and a repo-shaped id — the model card's <c>generation_config.json</c>, fetched
-    /// with no key. One log line either way.
+    /// with <paramref name="huggingFaceKey"/> (the <c>Hugging Face API key</c>, 2026-12-05) or none. One log line either way.
     /// </summary>
-    public async Task<ServerSampling?> DetectAsync(Uri baseUrl, string modelId, string? apiKey, bool huggingFace, CancellationToken cancellationToken)
+    /// <param name="huggingFaceKey">Sent to huggingface.co alone: the probe's plain client follows the card's redirects itself, and .NET drops
+    /// <c>Authorization</c> on every hop, so a file served from the CDN never sees it.</param>
+    public async Task<ServerSampling?> DetectAsync(Uri baseUrl, string modelId, string? apiKey, bool huggingFace, CancellationToken cancellationToken, string? huggingFaceKey = null)
     {
         ArgumentNullException.ThrowIfNull(baseUrl);
         ArgumentNullException.ThrowIfNull(modelId);
@@ -82,8 +84,8 @@ public sealed class ServerSamplingProbe
 
         if (found is null && huggingFace && HuggingFaceUrl(modelId) is { } card)
         {
-            // Never the LLM's key: huggingface.co is not the server it was issued for.
-            found = ParseGenerationConfig(await NativeRequest.TextAsync(_http, card, apiKey: null, Timeout, Category, cancellationToken).ConfigureAwait(false), modelId);
+            // Never the LLM's key: huggingface.co is not the server it was issued for. The Hugging Face key is, and opens a gated repo's file.
+            found = ParseGenerationConfig(await NativeRequest.TextAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false), modelId);
         }
 
         DiagnosticLog.Info(Category, found is { } server
@@ -116,7 +118,8 @@ public sealed class ServerSamplingProbe
         return new Uri(HuggingFaceBase + parts[0] + "/" + parts[1] + "/resolve/main/generation_config.json");
     }
 
-    private static bool IsRepoPart(string part) =>
+    /// <summary>One part of a repo id (owner or name). Shared with <c>/hf</c>'s <c>HfHub</c> (2026-12-05), which checks every id before a URL is built.</summary>
+    internal static bool IsRepoPart(string part) =>
         part.Length > 0 && char.IsAsciiLetterOrDigit(part[0]) && !part.Contains("..", StringComparison.Ordinal)
         && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 

@@ -104,6 +104,7 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | `NEONSIDEKICK_HA_TOKEN` | *Home Assistant API key* | A long-lived token as issued. Never logged. |
 | `NEONSIDEKICK_BRAVE_API_KEY` | *Web metasearch Brave API key* | A Brave Search API key as issued. Never logged. |
 | `NEONSIDEKICK_YOUTUBE_API_KEY` | *YouTube API key* | A YouTube Data API v3 key as issued. Never logged. Each search costs 100 of its daily quota units. |
+| `NEONSIDEKICK_HF_TOKEN` | *Hugging Face API key* | A Hugging Face access token, read-only is enough. Never logged. |
 | `NEONSIDEKICK_DOCKER_PIPE` | *Docker engine pipe* (*Docker engine socket* on a Mac) | A pipe name, `\\.\pipe\name` or `npipe:////./pipe/name`; on a Mac a socket's path or `unix:///path` (see below). |
 
 On a Mac, with neither `NEONSIDEKICK_DOCKER_PIPE` nor the setting, the app finds the socket as the `docker` command does: from `DOCKER_HOST` (never a `tcp://` or `ssh://` one) or the CLI's current context (`DOCKER_CONTEXT`, `DOCKER_CONFIG`); see [the order](TOOLS.md#docker-on-a-mac).
@@ -144,6 +145,7 @@ Only for running the tests from source; each live test skips unless its resource
 * `NEONSIDEKICK_TEST_PRINTER`: a printer's CUPS queue name on a Mac (`Brother_HL_L2340D_series`). Jobs are held and canceled, so nothing prints.
 * `NEONSIDEKICK_TEST_HA_URL` with `NEONSIDEKICK_TEST_HA_TOKEN`: a Home Assistant to read from.
 * `NEONSIDEKICK_TEST_YOUTUBE_API_KEY`: a YouTube Data API key for the live search and playlist tests (about 103 quota units a run).
+* `NEONSIDEKICK_TEST_HF=1`: the live Hugging Face test (a search, one repo and a 64 KB header read; skips when Hugging Face is limiting requests).
 * `NEONSIDEKICK_TEST_WHISPER_MODEL`, `NEONSIDEKICK_TEST_SILERO_MODEL`, `NEONSIDEKICK_TEST_VOSK_MODEL`, `NEONSIDEKICK_TEST_KOKORO_MODEL`: a model outside the home's `models` folder.
 * `NEONSIDEKICK_TEST_CLAUDE=1`: the live Claude Code tests (Haiku, a few cents a run).
 * `NEONSIDEKICK_TEST_CLAUDE_API_KEY`: the live Anthropic API tests (a few cents a run).

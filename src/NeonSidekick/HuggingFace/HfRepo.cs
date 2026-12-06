@@ -1,0 +1,112 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace NeonSidekick.HuggingFace;
+
+/// <summary>One file of a repo: its path in the repo and, when the answer gave it (<c>?blobs=true</c>), its exact size.</summary>
+public sealed record HfFile(string Path, long? Bytes);
+
+/// <summary>
+/// One Hugging Face model repo as <c>/hf</c> and the <c>hf_*</c> tools see it (2026-12-05): what the API said, with the capability
+/// flags worked out once on parse (<see cref="HfParse"/>). Nothing here is persisted.
+/// </summary>
+/// <param name="Params">Total parameters: the GGUF header's <c>total</c>, or the name's <c>27B</c> when the header is a side file's or missing (<see cref="ParamsFromName"/>).</param>
+/// <param name="ActiveParams">A mixture of experts' active parameters, from an <c>A3B</c> in the name.</param>
+/// <param name="Context">The header's <c>context_length</c>; null with no usable header.</param>
+/// <param name="Tools">The chat template handles <c>tools</c>: true, false, or null when there is no template to read.</param>
+/// <param name="Imatrix">The API's <c>gguf.quantize_imatrix_file</c> is set, the id has <c>-i1-</c>, or a tag says <c>imatrix</c>.</param>
+public sealed partial record HfRepo(
+    string Id,
+    long Downloads,
+    long Likes,
+    DateTimeOffset? Updated,
+    DateTimeOffset? Created,
+    string? Pipeline,
+    IReadOnlyList<string> Tags,
+    string? License,
+    string? LicenseName,
+    string? LicenseLink,
+    bool Gated,
+    IReadOnlyList<HfFile> Files,
+    long? Params,
+    long? ActiveParams,
+    long? Context,
+    bool? Tools,
+    string? BaseModel,
+    bool Imatrix,
+    bool ParamsFromName,
+    string? Architecture)
+{
+    /// <summary>The owner, before the slash.</summary>
+    public string Owner => Id[..Math.Max(0, Id.IndexOf('/', StringComparison.Ordinal))];
+
+    /// <summary>The name, after the slash.</summary>
+    public string Name => Id[(Id.IndexOf('/', StringComparison.Ordinal) + 1)..];
+
+    /// <summary>Any <c>.gguf</c> file at all: the GGUF tab's rows all have one; the All tab's may not.</summary>
+    public bool IsGguf => Files.Any(f => f.Path.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A chat repo, not speech, pictures, video or embeddings (2026-12-05, the user's OK): a closed deny-list of <c>pipeline_tag</c>s, so a new
+    /// or missing tag stays shown. Only the GGUF tab hides the others.
+    /// </summary>
+    public bool IsChat => Pipeline is null || !HfText.NonChatPipelines.Contains(Pipeline);
+
+    /// <summary>👁️: any file whose name contains <c>mmproj</c>, both naming styles (<c>mmproj-X-f16.gguf</c>, <c>X.mmproj-Q8_0.gguf</c>).</summary>
+    public bool Vision => Files.Any(f => HfQuants.IsMmproj(f.Path));
+
+    /// <summary>⚡: an <c>MTP/</c> folder or an <c>mtp-*</c> file, or <c>MTP</c> as a whole word in the id (heads built into every weight file).</summary>
+    public bool Drafter => Files.Any(f => HfQuants.IsDrafter(f.Path)) || BuiltInHeads;
+
+    /// <summary>MTP heads inside the weights: <c>MTP</c> as a whole word of the id (<c>-MTP-</c>, <c>_MTP_</c>, <c>MTP-GGUF</c>), no separate file.</summary>
+    public bool BuiltInHeads => MtpWord().IsMatch(Name) && !Files.Any(f => HfQuants.IsDrafter(f.Path));
+
+    /// <summary>⛓️‍💥: <c>abliterat</c>, <c>uncensor</c> or <c>heretic</c> in the id or the tags (Hugging Face adds the tags itself).</summary>
+    public bool Uncensored => HfText.UncensoredStems.Any(stem => Id.Contains(stem, StringComparison.OrdinalIgnoreCase)
+        || Tags.Any(t => t.Contains(stem, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>An open license: one of <see cref="HfText.OpenLicenses"/>. Anything else, <c>other</c> and none included, takes ⚖️.</summary>
+    public bool OpenLicense => License is { } id && HfText.OpenLicenses.Contains(id);
+
+    /// <summary>Unsloth's <c>UD-</c> quants: the <c>dynamic</c> note.</summary>
+    public bool Dynamic => Files.Any(f => HfQuants.Label(f.Path) is { } label && label.StartsWith("UD-", StringComparison.Ordinal));
+
+    /// <summary>The quants, side files and the rest (<see cref="HfQuants.Group"/>), worked out once.</summary>
+    public HfQuantSet Quants => _quants ??= HfQuants.Group(Files);
+
+    private HfQuantSet? _quants;
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9])MTP(?![A-Za-z0-9])", RegexOptions.CultureInvariant)]
+    private static partial Regex MtpWord();
+
+    /// <summary>Parameters as a row shows them: <c>35B</c> at 10B and over, <c>9.6B</c> under, <c>500M</c> under 1B.</summary>
+    public static string ParamsLabel(long count)
+    {
+        double b = count / 1e9;
+        if (b < 1)
+        {
+            return Math.Round(count / 1e6).ToString("0", CultureInfo.InvariantCulture) + "M";
+        }
+
+        return (b >= 10 ? Math.Round(b).ToString("0", CultureInfo.InvariantCulture) : Math.Round(b, 1).ToString("0.#", CultureInfo.InvariantCulture)) + "B";
+    }
+
+    /// <summary>A context as a row shows it: <c>1M</c>, <c>256k</c>, <c>40k</c>.</summary>
+    public static string ContextLabel(long tokens)
+    {
+        if (tokens >= 1 << 20 && tokens % (1 << 20) == 0)
+        {
+            return (tokens >> 20).ToString(CultureInfo.InvariantCulture) + "M";
+        }
+
+        return Math.Round(tokens / 1024.0).ToString("0", CultureInfo.InvariantCulture) + "k";
+    }
+
+    /// <summary>A count as the rows show downloads and likes: <c>870</c>, <c>1.1k</c>, <c>980.1k</c>, <c>7.42M</c>.</summary>
+    public static string CountLabel(long count) => count switch
+    {
+        >= 1_000_000 => (count / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M",
+        >= 1_000 => (count / 1e3).ToString("0.0", CultureInfo.InvariantCulture) + "k",
+        _ => count.ToString(CultureInfo.InvariantCulture),
+    };
+}

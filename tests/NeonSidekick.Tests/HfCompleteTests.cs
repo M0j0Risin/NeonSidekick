@@ -1,0 +1,91 @@
+using NeonSidekick.App;
+using NeonSidekick.HuggingFace;
+using NeonSidekick.Tests.Fakes;
+
+namespace NeonSidekick.Tests;
+
+/// <summary><c>/hf</c>'s auto-complete (2026-12-05, the user's ask): what completes, the ranking, the ghost, and what never does.</summary>
+public sealed class HfCompleteTests
+{
+    private static readonly IReadOnlyList<HfRepo> Rows =
+    [
+        HfTestData.Repo("unsloth/Qwen3-8B-GGUF", [new HfFile("Qwen3-8B-Q5_K_M.gguf", 1), new HfFile("Qwen3-8B-Q5_K_S.gguf", 1)], parameters: 8_000_000_000),
+        HfTestData.Repo("unsloth/Qwen3-14B-GGUF", [new HfFile("Qwen3-14B-Q5_K_M.gguf", 1)], parameters: 14_000_000_000),
+        HfTestData.Repo("bartowski/gemma-coder-GGUF", [new HfFile("gemma-Q5_0.gguf", 1)], parameters: 8_000_000_000),
+    ];
+
+    [Fact]
+    public void AKeyword_GhostsItsRest_WithItsNote()
+    {
+        var offer = HfComplete.For("qwen vi", Rows, "31.5 GiB usable");
+        Assert.NotNull(offer);
+        Assert.Equal("vi", offer.Typed);
+        Assert.Equal("sion", offer.Ghost);
+        Assert.Equal("vision", offer.Matches[0].Word);
+        Assert.Equal("31.5 GiB usable", HfComplete.For("fi", Rows, "31.5 GiB usable")!.Matches[0].Note);
+    }
+
+    [Fact]
+    public void Quants_RankedByHowManyRepos()
+    {
+        var offer = HfComplete.For("Q5", Rows, "")!;
+        Assert.Equal(["Q5_K_M", "Q5_0", "Q5_K_S"], offer.Matches.Take(3).Select(m => m.Word));
+        Assert.Equal("in 2 repos", offer.Matches[0].Note);
+    }
+
+    [Fact]
+    public void Owners_TheLoadedOnesFirst_ThenTheFixedList()
+    {
+        var offer = HfComplete.For("@un", Rows, "")!;
+        Assert.Equal("@unsloth", offer.Matches[0].Word);
+        Assert.Equal("in 2 rows", offer.Matches[0].Note);
+        Assert.Equal("@bartowski", HfComplete.For("@ba", [], "")!.Matches[0].Word);
+    }
+
+    [Fact]
+    public void Digits_SizesFromTheRows_AndContextForms()
+    {
+        Assert.Equal("8b", HfComplete.For("8", Rows, "")!.Matches[0].Word);
+        Assert.Equal("128k+", HfComplete.For("128k", [], "")!.Matches[0].Word);
+    }
+
+    [Fact]
+    public void AMinusWord_CompletesAsAnExclusion()
+    {
+        Assert.Equal("-vision", HfComplete.For("-vi", [], "")!.Matches[0].Word);
+    }
+
+    [Fact]
+    public void Nothing_ForAQuotedWord_AFullKeyword_ATrailingSpace_OrNoMatch()
+    {
+        Assert.Null(HfComplete.For("\"vi", Rows, ""));
+        Assert.Null(HfComplete.For("vision", Rows, ""));
+        Assert.Null(HfComplete.For("vi ", Rows, ""));
+        Assert.Null(HfComplete.For("zzz", Rows, ""));
+        Assert.Null(HfComplete.For("", Rows, ""));
+    }
+
+    [Fact]
+    public void TheGhost_OnlyAdds_KeepingTheTypedCase()
+    {
+        var offer = HfComplete.For("VI", [], "")!;
+        Assert.Equal("VIsion", offer.Matches[0].Word);
+        Assert.Equal("sion", offer.Ghost);
+    }
+
+    [Fact]
+    public void TheLine_LeadsWithTab()
+    {
+        var offer = HfComplete.For("Q5", Rows, "")!;
+        Assert.StartsWith(HfText.CompleteLead + " · Q5_K_M  in 2 repos", HfComplete.Line(offer));
+    }
+
+    [Fact]
+    public void TheChatInput_GetsTheWholeArgument_WithTheLastWordDone()
+    {
+        var items = ChatScreen.HfArgumentItems("unsloth qwen fi");
+        Assert.Equal("unsloth qwen fits", items[0].Text);
+        Assert.Equal(HfText.FitsNoteFixed, items[0].Note);
+        Assert.Empty(ChatScreen.HfArgumentItems("unsloth qwen "));
+    }
+}

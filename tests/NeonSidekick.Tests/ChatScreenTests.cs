@@ -10375,8 +10375,8 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task ProfilePushKeys_Yes_WritesEveryKeyIntoTheOtherProfile()
     {
-        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmApiKey = "work-llm", AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave" });
-        _settings.Update(d => { d.LlmApiKey = "my-llm"; d.AnthropicApiKey = "dpapi:AQAAAN"; d.OpenAIApiKey = "dpapi:AQAAOA"; d.HomeAssistantToken = "dpapi:AQAAHA"; d.YouTubeApiKey = "dpapi:AQAAYT"; d.WebMetasearchBraveApiKey = "dpapi:AQAABR"; });
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", LlmApiKey = "work-llm", AnthropicApiKey = "work-claude", OpenAIApiKey = "work-openai", HomeAssistantToken = "work-ha", YouTubeApiKey = "work-yt", WebMetasearchBraveApiKey = "work-brave", HuggingFaceApiKey = "work-hf" });
+        _settings.Update(d => { d.LlmApiKey = "my-llm"; d.AnthropicApiKey = "dpapi:AQAAAN"; d.OpenAIApiKey = "dpapi:AQAAOA"; d.HomeAssistantToken = "dpapi:AQAAHA"; d.YouTubeApiKey = "dpapi:AQAAYT"; d.WebMetasearchBraveApiKey = "dpapi:AQAABR"; d.HuggingFaceApiKey = "dpapi:AQAAHF"; });
         PushLine("/profile push keys work");
         PickYes();
         PushLine("/exit");
@@ -10392,6 +10392,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("dpapi:AQAAHA", work.HomeAssistantToken);   // the Home Assistant API key too (2026-09-28)
         Assert.Equal("dpapi:AQAAYT", work.YouTubeApiKey);   // the YouTube API key too (2026-10-05, the user's ask)
         Assert.Equal("dpapi:AQAABR", work.WebMetasearchBraveApiKey);   // the Brave Search API key too (2026-11-07)
+        Assert.Equal("dpapi:AQAAHF", work.HuggingFaceApiKey);   // the Hugging Face API key too (2026-12-05)
         Assert.Equal("work-model", work.LlmModel);         // the rest of the file round-trips
         Assert.DoesNotContain("my-llm", output);           // the values are never shown
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
@@ -10411,8 +10412,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false), SettingsMenu.ConfirmKeys), output);
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal("my-llm", work.LlmApiKey);
         Assert.Equal("", work.AnthropicApiKey);
@@ -10433,7 +10434,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("neon", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("neon", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), output);
         var data = ReadProfile(Profiles.ProfileFile(_dir, Profiles.DefaultName));
         // "work"'s plain keys were encrypted as it loaded (2026-09-28) and copied as stored.
         Assert.Equal("work-llm", SettingsSecrets.Reveal(data.LlmApiKey));
@@ -10488,8 +10489,8 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true), SettingsMenu.ConfirmKeys), output);
-        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains("  · " + ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true, pull: true, hfSet: false), output);
         Assert.Equal(("work-llm", "", "work-yt", "work-brave"), (_settings.Current.LlmApiKey, _settings.Current.AnthropicApiKey, _settings.Current.YouTubeApiKey, SettingsSecrets.Reveal(_settings.Current.WebMetasearchBraveApiKey)));
         Assert.DoesNotContain("work-llm", output);
         Assert.Equal("work-llm", ReadProfile(Profiles.ProfileFile(_dir, "work")).LlmApiKey);   // the source untouched
@@ -10499,7 +10500,7 @@ public partial class ChatScreenTests : IDisposable
     public void ProfileKeysText_IsPinned()
     {
         // The question's wording is the contract (the clearing clause is what makes the mirror safe to say yes to).
-        const string Question = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key and the metasearch Brave API key into \"work\"?";
+        const string Question = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"?";
         Assert.Equal(Question, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s Anthropic API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
         Assert.Equal(Question + " \"work\"'s OpenAI API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: false, haSet: true, youTubeSet: true, braveSet: true));
@@ -10507,17 +10508,17 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(Question + " \"work\"'s YouTube API key and metasearch Brave API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: false, braveSet: false));
         Assert.Equal(Question + " \"work\"'s metasearch Brave API key is cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: false));
         Assert.Equal(Question + " \"work\"'s LLM API key and Home Assistant API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: true, haSet: false, youTubeSet: true, braveSet: true));
-        Assert.Equal(Question + " \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
-        const string Pulled = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key and the metasearch Brave API key from \"work\" into this profile?";
+        Assert.Equal(Question + " \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key are cleared: none here.", ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
+        const string Pulled = "Copy the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key from \"work\" into this profile?";
         Assert.Equal(Pulled, ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true, pull: true));
         Assert.Equal(Pulled + " This profile's Anthropic API key and OpenAI API key are cleared: none in \"work\".", ChatScreen.ProfileKeysPrompt("work", llmSet: true, claudeSet: false, openAISet: false, haSet: true, youTubeSet: true, braveSet: true, pull: true));
-        Assert.Equal("(copied the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key and the metasearch Brave API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
-        Assert.Equal("(copied the LLM API key and the Anthropic API key into \"work\"; its OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the Home Assistant API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the YouTube API key and the metasearch Brave API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true));
-        Assert.Equal("(cleared \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
-        Assert.Equal("(copied the LLM API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
-        Assert.Equal("(cleared this profile's LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
+        Assert.Equal("(copied the LLM API key, the Anthropic API key, the OpenAI API key, the Home Assistant API key, the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\")", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: true, haSet: true, youTubeSet: true, braveSet: true));
+        Assert.Equal("(copied the LLM API key, the Anthropic API key and the Hugging Face API key into \"work\"; its OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false));
+        Assert.Equal("(copied the Home Assistant API key and the Hugging Face API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: true, youTubeSet: false, braveSet: false));
+        Assert.Equal("(copied the YouTube API key, the metasearch Brave API key and the Hugging Face API key into \"work\"; its LLM API key, Anthropic API key, OpenAI API key and Home Assistant API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: true, braveSet: true));
+        Assert.Equal("(cleared \"work\"'s LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false));
+        Assert.Equal("(copied the LLM API key and the Hugging Face API key from \"work\"; this profile's Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key and metasearch Brave API key cleared)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: true, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true));
+        Assert.Equal("(cleared this profile's LLM API key, Anthropic API key, OpenAI API key, Home Assistant API key, YouTube API key, metasearch Brave API key and Hugging Face API key)", ChatScreen.ProfileKeysCopiedNotice("work", llmSet: false, claudeSet: false, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, pull: true, hfSet: false));
     }
 
     [Fact]
@@ -10533,7 +10534,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false), SettingsMenu.ConfirmKeys), output);
+        Assert.Contains(SettingsMenu.PromptTitle(ChatScreen.ProfileKeysPrompt("work", llmSet: false, claudeSet: true, openAISet: false, haSet: false, youTubeSet: false, braveSet: false, hfSet: false), SettingsMenu.ConfirmKeys), output);
         var work = ReadProfile(Profiles.ProfileFile(_dir, "work"));
         Assert.Equal(LlmEndpoint.DefaultApiKey, work.LlmApiKey);
         Assert.Equal("sk-ant-x", work.AnthropicApiKey);
@@ -12794,7 +12795,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("⚙️ 🚀", ChatScreen.ToolbarStripFor(Items("cmdlist", "settings"), CommandPolicyMode.Yolo, true));   // strip order, not the list's
         Assert.Equal("🚫 👮", ChatScreen.ToolbarStripFor(Items("cmdlist", "police"), CommandPolicyMode.Off, true));   // drawn under off since 2026-11-23 (the user's ask); 🚫 in the dark lock's place since 2026-12-01 (the user's pick)
         Assert.Equal("", ChatScreen.ToolbarStripFor(Items("path"), CommandPolicyMode.Ask, true));
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
         Assert.Equal("🌐", ChatScreen.ToolbarStripFor(Items("web", "shell"), CommandPolicyMode.Off, true));   // the switches always drawn; a saved 🐚 dropped since it went (2026-12-01)
         Assert.Equal("🪪 📄", ChatScreen.ToolbarStripFor(Items("log", "profile"), CommandPolicyMode.Ask, true));   // strip order (later on 2026-09-29; the rising chart's pair until 2026-10-14)
     }
@@ -12915,7 +12916,7 @@ public partial class ChatScreenTests : IDisposable
         // 2026-09-29; the ID card and the rising chart later that day; the tool switches, the log and the viewers in the user's
         // order, the rising chart behind the log, 2026-10-03, and behind the viewers later that day.
         const string Panes = "⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊";   // 🧮 Themes 2026-10-04; 📱 the Web UI 2026-10-14; 🪄 the custom commands 2026-11-01; 🎭 after 🪄 until it went, 2026-11-07; 🎹 MIDI 2026-11-12
-        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒";   // 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
+        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗";   // 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 " + Rest, ChatScreen.ToolbarStrip);   // the disk always drawn since later on 2026-10-03 (the user's ask); 🙋 after it, 2026-10-09; 📣 after the disk since 2026-10-14
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
@@ -12996,7 +12997,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Null(ChatScreen.ToolbarWord(ChatScreen.TtsGlyph));
         Assert.Null(ChatScreen.ToolbarWord(""));
         string[] glyphs = ChatScreen.ToolbarStrip.Split(' ');
-        Assert.Equal(45, glyphs.Length);   // 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
+        Assert.Equal(46, glyphs.Length);   // 🤗 2026-12-05 (/hf); 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
         for (int i = 0; i < glyphs.Length; i++)
         {
             Assert.Equal(2, TextCells.Width(glyphs[i]));

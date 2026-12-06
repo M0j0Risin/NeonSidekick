@@ -151,6 +151,7 @@ They need no server unless the row says so.
 | `/help <words>` | Asks the model to look it up in the manual (`neon_help`); with no server, or *Help tools* or `neon_help` off, prints the manual's answer (after a `[notice]` if a server is there). A tool's answer says if headless offers it, and why not. |
 | `/webui …` | An error: the [Web UI](INTERFACE.md#web-ui) runs only with the full-screen app. |
 | `/midi …` | An error: MIDI buttons are heard only by the full-screen app. |
+| `/hf …` | An error: the pane needs the screen; the [Hugging Face tools](TOOLS.md#hugging-face) work headless. |
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
 | `/project-init …` | An error: it asks before it writes, so it runs only in the full-screen app. |
 | `/private …` | An error: use `--private`, which makes the whole run private. |
@@ -386,7 +387,7 @@ Flags beat variables, and variables beat the profile's saved values. [ENVIRONMEN
 - **Hosted and embedded models:** `NEONSIDEKICK_ANTHROPIC_API`, `NEONSIDEKICK_ANTHROPIC_API_KEY`, `NEONSIDEKICK_OPENAI_API`, `NEONSIDEKICK_OPENAI_API_KEY`, `NEONSIDEKICK_CLAUDE_CODE_SERVER`, `NEONSIDEKICK_EMBEDDED_BACKEND`, `NEONSIDEKICK_EMBEDDED_CONTEXT`.
 - **Shell:** `NEONSIDEKICK_COMMAND_POLICY`, `NEONSIDEKICK_SHELL_POLICE`, `NEONSIDEKICK_SHELL_NATIVE`, `NEONSIDEKICK_SHELL_ISOLATION` (headless has no pane to turn it on), `NEONSIDEKICK_SHELL_WATCH` (Windows only).
 - **Claude Code and advisors:** `NEONSIDEKICK_CLAUDE_CODE_EXE`, `NEONSIDEKICK_CLAUDE_CODE_PERMISSIONS`, `NEONSIDEKICK_ADVISORS`.
-- **Integrations:** `NEONSIDEKICK_SEARXNG_URL`, `NEONSIDEKICK_OBSIDIAN_VAULT`, `NEONSIDEKICK_COMFY_URL`, `NEONSIDEKICK_DOCKER_PIPE`, `NEONSIDEKICK_HA_URL`, `NEONSIDEKICK_HA_TOKEN`, `NEONSIDEKICK_YOUTUBE_API_KEY` (a search costs 100 of the key's daily quota units), `NEONSIDEKICK_BRAVE_API_KEY`.
+- **Integrations:** `NEONSIDEKICK_SEARXNG_URL`, `NEONSIDEKICK_OBSIDIAN_VAULT`, `NEONSIDEKICK_COMFY_URL`, `NEONSIDEKICK_DOCKER_PIPE`, `NEONSIDEKICK_HA_URL`, `NEONSIDEKICK_HA_TOKEN`, `NEONSIDEKICK_YOUTUBE_API_KEY` (a search costs 100 of the key's daily quota units), `NEONSIDEKICK_BRAVE_API_KEY`, `NEONSIDEKICK_HF_TOKEN`.
 
 ## Flags that don't combine with `--headless`
 

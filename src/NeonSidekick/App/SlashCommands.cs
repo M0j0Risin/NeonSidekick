@@ -380,6 +380,12 @@ public enum SlashCommand
     YouTube,
 
     /// <summary>
+    /// <c>/hf [&lt;search&gt;]</c> (2026-12-05, the Hugging Face plan): the Hugging Face pane, browse and search only, the search typed in the box
+    /// (<see cref="HuggingFace.HfSearch"/>'s language). The user's own hand: never judged by <c>Hugging Face tools</c>.
+    /// </summary>
+    HuggingFace,
+
+    /// <summary>
     /// <c>/shopping</c> (2026-10-11, the user's ask): the shopping list's pane, or <c>add | check | uncheck | remove | list | clear |
     /// store | export | print</c> (<see cref="Shopping.ShoppingCommand"/>). The user's own hand: never judged by <c>Shopping tools</c>.
     /// </summary>
@@ -576,6 +582,7 @@ public static class SlashCommands
             new("/ha", "control Home Assistant"),
             new("/header", HeaderToggle.HelpSummary),
             new("/help", "show commands and keys or look things up"),
+            new("/hf", "search and browse Hugging Face models"),   // 2026-12-05
             new("/imagine", "make a picture on ComfyUI"),
             new("/keycheck", "check which key chords are held"),
             new("/learn", "write or improve a skill"),
@@ -727,7 +734,7 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/msgclear", "/sys", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/terminal", "/shortcut", "/log", "/process", "/view", "/video", "/imagine", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitor", "/midi", "/camera", "/screen", "/youtube", "/hf", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/code-audit", "/project-init", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
@@ -833,6 +840,7 @@ public static class SlashCommands
             "/camera" => SlashCommand.Camera,
             "/screen" => SlashCommand.Screen,
             "/youtube" => SlashCommand.YouTube,
+            "/hf" => SlashCommand.HuggingFace,
             "/video" => SlashCommand.Video,
             "/webui" => SlashCommand.WebUi,
             "/shopping" => SlashCommand.Shopping,
@@ -948,5 +956,6 @@ public static class SlashCommands
         or SlashCommand.Splash or SlashCommand.Pasted   // 2026-10-18: view|thumbs|purge
         or SlashCommand.Render   // 2026-11-27: view|thumbs|purge
         or SlashCommand.Usage   // 2026-11-01: /usage context opens the pane on its Context tab
-        or SlashCommand.Update;   // 2026-11-04, self-update: notes, rollback, cancel
+        or SlashCommand.Update   // 2026-11-04, self-update: notes, rollback, cancel
+        or SlashCommand.HuggingFace;   // 2026-12-05: /hf <search>
 }

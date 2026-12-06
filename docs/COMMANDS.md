@@ -18,7 +18,7 @@ Elsewhere:
   - [Integrations](#integrations) · [Admin](#admin) · [Display and windows](#display-and-windows) · [Automation](#automation)
 - [Command details](#command-details)
   - [Plan mode](#plan-mode) · [Ralph loop](#ralph-loop) · [Code audit](#code-audit) · [Project notes](#project-notes) · [Bot conversations](#bot-conversations) · [Claude Code from the chat](#claude-code-from-the-chat)
-  - [Advisor](#advisor) · [Your own shell line](#your-own-shell-line) · [Shell commands](#shell-commands) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Picture favorites](#picture-favorites) · [Camera](#camera)
+  - [Advisor](#advisor) · [Hugging Face search](#hugging-face-search) · [Your own shell line](#your-own-shell-line) · [Shell commands](#shell-commands) · [Loops](#loops) · [Custom commands](#custom-commands) · [Benchmark tests](#benchmark-tests) · [Imagine options](#imagine-options) · [Picture favorites](#picture-favorites) · [Camera](#camera)
   - [Screen capture](#screen-capture) · [Profiles](#profiles) · [Moving settings](#moving-settings-to-another-computer) · [Desktop shortcuts](#desktop-shortcuts) · [Custom themes](#custom-themes) · [Voice presets](#voice-presets) · [Updating](#updating)
 - The app's windows, pasting a picture, the folder picker and the file browser: [Using the app](INTERFACE.md).
 
@@ -95,6 +95,8 @@ Elsewhere:
 | `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (found ones, the Anthropic and OpenAI APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Servers › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. |
+| `/hf` | Opens the Hugging Face pane on the trending GGUF chat repos, each with the quant that fits this PC. Browse and search only. |
+| `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*LLM reasoning*). |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
 | `/sampling <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`. |
@@ -116,7 +118,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile add\|delete <name>`, `/profile add <name> --fresh`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts, or with `--fresh` from the default settings, copying nothing; deletes one, or renames one. |
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys and avatars (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory; a pull clears the conversation. |
-| `/profile push\|pull keys <name>` | Copies the six API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
+| `/profile push\|pull keys <name>` | Copies the seven API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
@@ -554,6 +556,26 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * `/advisor list` opens *Advisor list* ([SETTINGS.md](SETTINGS.md#advisors)) to add, change or remove advisors; from the Web UI it runs at the PC only.
 * `/advisor templates` lists the templates: the built-in ones and your own in `advisors/` in the home.
 * `/advisor new <template> [<name>]` makes a profile from the template (its persona, role, description and avatar) on this profile's saved server and model, and adds it, with no switch. A taken name is refused.
+
+### Hugging Face search
+
+Type in `/hf`'s box to search: the loaded rows filter at once, and Hugging Face is asked again after a short pause. Tab completes the last word.
+
+| Typed | Keeps repos |
+|---|---|
+| words | whose id has every word, in any order |
+| `"word"` | whose id has the word, even a keyword's |
+| `-word` | whose id lacks the word |
+| `@owner` | of one owner |
+| `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |
+| `fits` | whose best quant fits this GPU (✅) |
+| `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
+| `vision`, `tools`, `uncensored`, `drafter` | with that capability |
+| `128k+`, `32k+`, `1m+` | with at least that context |
+| `open` | under an open license (Apache-2.0, MIT, BSD…) |
+
+* **On a repo's page,** `q` on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes; Ollama wants `hf.co/` before it.
+* **Keys and glyphs:** [INTERFACE.md](INTERFACE.md#the-hugging-face-pane).
 
 ### Your own shell line
 

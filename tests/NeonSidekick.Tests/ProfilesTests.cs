@@ -441,6 +441,7 @@ public class ProfilesTests : IDisposable
             HomeAssistantToken = "dpapi:ha",
             YouTubeApiKey = "dpapi:yt",
             WebMetasearchBraveApiKey = "dpapi:brave",
+            HuggingFaceApiKey = "dpapi:hf",
             LlmApiKey = "dpapi:llm",
             ModelAvatar = "🦊",
             UserAvatar = "🦉",
@@ -472,6 +473,7 @@ public class ProfilesTests : IDisposable
         Assert.Equal("dpapi:oa", kept.OpenAIApiKey);   // the OpenAI API key (2026-10-03)
         Assert.Equal("dpapi:yt", kept.YouTubeApiKey);   // the YouTube API key (2026-10-05, the user's ask)
         Assert.Equal("dpapi:brave", kept.WebMetasearchBraveApiKey);   // the Brave API key (2026-11-07), as the other keys
+        Assert.Equal("dpapi:hf", kept.HuggingFaceApiKey);   // the Hugging Face API key (2026-12-05), as the other keys
         Assert.Equal("🦊", kept.ModelAvatar);   // the profile's face (2026-10-10)
         Assert.Equal("🦉", kept.UserAvatar);    // the user's own (2026-10-12)
         Assert.Equal("dpapi:web", kept.WebUiToken);   // the Web UI's token (2026-10-14): a signed-in phone stays signed in
@@ -482,7 +484,7 @@ public class ProfilesTests : IDisposable
         Assert.Equal(["ausaa34-uid4355/0f", "ausaa34-uid4355/11"], kept.MonitorInputsSeen);   // what the monitors last reported (2026-10-27)
         Assert.Equal("desk", Assert.Single(kept.MonitorSetups!).Name);   // this PC's saved monitor setups (2026-11-30); the profile's pick among them is a plain setting
         Assert.Null(kept.MonitorProfileSetup);
-        Assert.Equal(26, Profiles.ResetKeptSettings.Length);   // the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
+        Assert.Equal(27, Profiles.ResetKeptSettings.Length);   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
         Assert.Contains(nameof(AppSettingsData.ShellIsolationReadFolders), Profiles.ResetKeptSettings);   // this PC's paths, kept on a plain reset (2026-11-30); isolation itself goes back to off
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchEngines), Profiles.ResetKeptSettings);   // nothing hard to re-enter: a reset turns all five back on (2026-11-06, the user's call)
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchSafeSearch), Profiles.ResetKeptSettings);   // and returns it to off
