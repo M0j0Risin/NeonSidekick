@@ -81,7 +81,7 @@ From top to bottom:
 ## The input line
 
 * **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word. Ctrl+Z undoes the line's last edit, a word at a time, and Ctrl+Y redoes (not in a password field); `/undo` puts back files a turn changed.
-* **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line. ↑/↓ step through earlier messages and move through a wrapped draft.
+* **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line (Ctrl+Enter alone on a Mac, [MAC.md](MAC.md#keys--mouse)). ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
 * **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
@@ -456,7 +456,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS**, **TTFT** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
 
 * Values turn amber from 60 % and red from 85 %. A meter the machine can't read is left out.
-* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the model's background commands still running.
+* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the commands still running, a foreground one once it has run 2 s.
 * CTX is the share of the model's context window in use, counted as the Status bar counts it. It shows – until the window is known.
 * TOKS is tokens per second, the Status bar's figure, as a number; – until a reply has run.
 * TTFT is the wait for the model's first token on the latest request, in seconds; – until one is known.

@@ -12,37 +12,6 @@ namespace NeonSidekick.App;
 
 internal sealed partial class ChatScreen
 {
-    /// <summary><c>/tree</c>'s line on the pane's path row after Enter opened a file in its default app. Pinned.</summary>
-    public static string TreeOpenedLine(string relative) => NoticeGlyphs.OpenFile + "opened " + FileText.Name(relative) + " in its default app";
-
-    /// <summary><c>/delete</c> with no path. Pinned.</summary>
-    public const string DeleteUsageError = "Usage: /delete <path>";
-
-    /// <summary><c>/delete</c>'s No (or the question closed). Pinned.</summary>
-    public const string DeleteNothingNotice = "(nothing deleted)";
-
-    /// <summary>Headless <c>/delete</c> (2026-12-05): never a message to the model, nothing deleted. Pinned.</summary>
-    public const string DeleteNeedsScreen = "/delete works on the screen or the Web UI, where it can ask first.";
-
-    /// <summary>
-    /// <c>/delete</c>'s question (2026-12-05, the user's ask: always after a yes): a link says only the link goes; a folder that everything
-    /// in it goes; then where it goes, the bin or for good. The drive's own lack of a bin shows only after (<see cref="FileText.Deleted"/>). Pinned.
-    /// </summary>
-    public static string DeletePrompt(DeleteResult check, bool toBin)
-    {
-        ArgumentNullException.ThrowIfNull(check);
-        if (check.IsLink)
-        {
-            return TrashGlyph + "Delete the link " + FileText.Name(check.Relative) + "? Only the link goes; what it points to stays.";
-        }
-
-        string what = check.IsDirectory ? "the folder " + FileText.Name(check.Relative) + " and everything in it" : FileText.Name(check.Relative);
-        return TrashGlyph + "Delete " + what + "? " + (toBin ? "It goes to the " + FileText.RecycleBinName + "." : "It is deleted for good.");
-    }
-
-    /// <summary><c>/delete</c>'s line after a Yes: the glyph and <see cref="FileText.Deleted"/>'s sentence. Pinned.</summary>
-    public static string DeletedLine(DeleteResult done) => TrashGlyph + FileText.Deleted(done);
-
     /// <summary>
     /// <c>/tree [folder|file]</c> (2026-12-05, the user's ask: <c>/browse</c>'s pane under <c>/tree</c>'s name; until then <c>/tree</c> printed the
     /// text tree and <c>/browse</c> had the pane): the working directory's folders and files as 🌳 Tree on the pane, rooted at the sandbox's
@@ -164,7 +133,7 @@ internal sealed partial class ChatScreen
         }
 
         var result = _files.Open(relative, _openFile, filesOnly: true);
-        return result.Outcome == FileOutcome.Ok ? (TreeOpenedLine(result.Relative), false) : (FileText.Opened(result), true);
+        return result.Outcome == FileOutcome.Ok ? (TreeText.TreeOpenedLine(result.Relative), false) : (FileText.Opened(result), true);
     }
 
     /// <summary>
@@ -208,13 +177,13 @@ internal sealed partial class ChatScreen
         }
 
         var bin = _files.RecycleDeletes?.Invoke();
-        if (!await _menu.ConfirmAsync(DeletePrompt(check, bin is not null), cancellationToken, close: false).ConfigureAwait(false))
+        if (!await _menu.ConfirmAsync(TreeText.DeletePrompt(check, bin is not null), cancellationToken, close: false).ConfigureAwait(false))
         {
-            return (DeleteNothingNotice, false, false);
+            return (TreeText.DeleteNothingNotice, false, false);
         }
 
         var done = await Task.Run(() => _files.Delete(check, bin), cancellationToken).ConfigureAwait(false);
-        return done.Outcome == FileOutcome.Ok ? (DeletedLine(done), false, true) : (FileText.Deleted(done), true, false);
+        return done.Outcome == FileOutcome.Ok ? (TreeText.DeletedLine(done), false, true) : (FileText.Deleted(done), true, false);
     }
 
     /// <summary>
@@ -234,7 +203,7 @@ internal sealed partial class ChatScreen
 
         if (path.Length == 0)
         {
-            sink.Error(DeleteUsageError);
+            sink.Error(TreeText.DeleteUsageError);
             return;
         }
 
@@ -252,16 +221,16 @@ internal sealed partial class ChatScreen
         }
 
         var bin = _files.RecycleDeletes?.Invoke();
-        if (!await ConfirmAsync(DeletePrompt(check, bin is not null), cancellationToken).ConfigureAwait(false))
+        if (!await ConfirmAsync(TreeText.DeletePrompt(check, bin is not null), cancellationToken).ConfigureAwait(false))
         {
-            sink.Notice(DeleteNothingNotice);
+            sink.Notice(TreeText.DeleteNothingNotice);
             return;
         }
 
         var done = await Task.Run(() => _files.Delete(check, bin), cancellationToken).ConfigureAwait(false);
         if (done.Outcome == FileOutcome.Ok)
         {
-            sink.Notice("(" + DeletedLine(done) + ")");
+            sink.Notice("(" + TreeText.DeletedLine(done) + ")");
         }
         else
         {
@@ -322,7 +291,7 @@ internal sealed partial class ChatScreen
         var browse = new FolderBrowse(FolderText.VaultTitle, FolderText.VaultHint, (path, _) =>
         {
             var result = vault.Open(vault.Relative(path), _openFile, filesOnly: true);
-            return Task.FromResult(result.Outcome == FileOutcome.Ok ? (TreeOpenedLine(result.Relative), false) : (FileText.Opened(result), true));
+            return Task.FromResult(result.Outcome == FileOutcome.Ok ? (TreeText.TreeOpenedLine(result.Relative), false) : (FileText.Opened(result), true));
         })
         {
             Delete = (path, token) => DeleteFromVaultAsync(vault.Root, path, token),
@@ -355,7 +324,7 @@ internal sealed partial class ChatScreen
 
         if (!await _menu.ConfirmAsync(ObsidianText.PaneDeletePrompt(plan.Relative, plan.ToBin, plan.LinkedFrom), cancellationToken, close: false).ConfigureAwait(false))
         {
-            return (DeleteNothingNotice, false, false);
+            return (TreeText.DeleteNothingNotice, false, false);
         }
 
         string done = await Task.Run(() => _vault.Delete(plan, forGood: false), cancellationToken).ConfigureAwait(false);

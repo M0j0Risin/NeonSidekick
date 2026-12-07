@@ -185,6 +185,67 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>
+    /// An installed model whose header holds a KV cache too big for any context reads 🚫 and a dash on <c>/server</c>, never ✅ beside — (2026-12-07,
+    /// review #23): the mark is the context cell's reconciled one.
+    /// </summary>
+    [Fact]
+    public async Task Server_OnThePane_AFitTheHeaderContradicts_ReadsWontFit_AndADash()
+    {
+        _console.Profile.Width = 240;
+        var (menu, pane) = PaneMenu();
+        var fake = new FakeEmbeddedLlm { Gpu = TwelveGiB }.Installed("gemma-4-e2b");
+        fake.Headers["gemma-4-e2b"] = HfTestData.HeavyKv().Bytes();
+        menu.EmbeddedLlm = fake;
+        var e2b = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        var effective = _settings.Current;
+        Assert.Equal(FitMark.Fits, EmbeddedFit.Mark(e2b, effective, TwelveGiB, fake.Backend(effective).Backend));
+        var servers = new[] { Server(1234, "LM Studio", "lm"), new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, ["gemma-4-e2b"], "4.3 GB")) };
+        var reconciled = EmbeddedFit.CanBePartlyCpu(effective) ? FitMark.PartlyCpu : FitMark.WontFit;
+
+        Push(Keys.Enter);
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        string row = Output.Split('\n').Last(l => l.Contains("4.3 GB", StringComparison.Ordinal));
+        Assert.Contains(EmbeddedLlmText.FitGlyph(reconciled), row);
+        Assert.DoesNotContain(EmbeddedLlmText.FitGlyph(FitMark.Fits), row);
+        pane.Dispose();
+    }
+
+    /// <summary>
+    /// Each installed model's header parsed once per open (2026-12-07, review #14): two filter presses in the catalog ask nothing again; a
+    /// remove gives the row a fresh cell (none: it is no longer installed) rather than the cached one.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheCatalog_ReadsEachHeaderOnce_AcrossFilterPresses_AndARemoveDropsItsCell()
+    {
+        _console.Profile.Width = 240;
+        var e2b = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        var big = EmbeddedModelCatalog.Find("gemma-4-31b")!;
+        var fake = new FakeEmbeddedLlm { Catalog = [e2b, big], Gpu = TwelveGiB }.Installed(e2b.Id, big.Id);
+        byte[] header = HfTestData.Qwen35().Bytes();
+        fake.Headers[e2b.Id] = header;
+        fake.Headers[big.Id] = header;
+        var (menu, pane, _) = EmbeddedPane(fake);
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);            // the catalog, on E2B
+        Push(Keys.Char('s'), Keys.Char('s'));   // two filter presses
+        Push(Keys.Enter);                       // E2B's page
+        Push(Keys.Down, Keys.Enter);            // Remove
+        Push(Keys.Down, Keys.Enter);            // Yes
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal([e2b.Id], fake.Removes);
+        Assert.Equal(1, fake.HeaderReads[e2b.Id]);
+        Assert.Equal(1, fake.HeaderReads[big.Id]);
+        string removed = EmbeddedLlmText.Removed(e2b);
+        string after = Output[Output.LastIndexOf(removed, StringComparison.Ordinal)..];
+        string e2bRow = after.Split('\n').Last(l => l.Contains(e2b.Display, StringComparison.Ordinal));
+        Assert.DoesNotContain(" ctx", e2bRow);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task Server_OnThePane_WithNoMark_ShowsTheCapabilityLegendAlone()
     {

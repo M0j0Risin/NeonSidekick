@@ -599,6 +599,106 @@ public class TranscriptRendererTests : IDisposable
         Assert.Equal(Theme.RuleRuns(100, Theme.GradientStops).Select(r => (r.Text.Length, r.Color)), s.Pane.TranscriptRows()[0].Select(segment => (segment.Text.Length, segment.Style.Foreground)));
     }
 
+    // ── A command's output (2026-12-07, the review fixes) ─────────────────
+
+    private static string OutputSummary(long lines, bool expanded) => (expanded ? "open " : "fold ") + lines.ToString(System.Globalization.CultureInfo.InvariantCulture) + " lines";
+
+    /// <summary>
+    /// A notice mid-run (review #16): the part so far commits folded to its own lines, the notice follows, and the rest streams on in a
+    /// continuation under the same header, folded to the run's total at its end.
+    /// </summary>
+    [Fact]
+    public void ShellOutput_ANoticeMidRun_PausesIt_AndTheRestStreamsOnUnderTheSameHeader()
+    {
+        using var s = new Styled();
+        s.T.BeginAssistant(markdown: true);
+        Assert.True(s.T.CanShowShellOutput);
+        Assert.True(s.T.BeginShellOutput(() => "HDR", OutputSummary, 2_000, "CUT"));
+        s.T.AppendShellOutput([("one", false), ("two", false)]);
+        s.Tick();
+        s.T.Notice("meanwhile");
+        Assert.True(s.T.ShellOutputOpen);   // paused, not ended
+        s.T.AppendShellOutput([("three", false)]);
+        s.Tick();
+        s.T.EndShellOutput(final: true, total: 3);
+        Assert.False(s.T.ShellOutputOpen);
+        s.T.EndAssistant();
+
+        InOrder(s.Output, "fold 2 lines", "meanwhile", "HDR", "three", "fold 3 lines");
+    }
+
+    /// <summary>
+    /// The run's first line over the cap alone (review #2): its start, the header and the cut row show. After a pause, a line past the room left
+    /// opens a part holding only the cut row, never a full-length line, and a later pause opens no second cut row.
+    /// </summary>
+    [Fact]
+    public void ShellOutput_AFirstLineOverTheCap_ShowsItsStartAndTheCut_AndTheCutShowsOnce()
+    {
+        using var s = new Styled();
+        s.T.BeginAssistant(markdown: true);
+        s.T.BeginShellOutput(() => "HDR1", OutputSummary, 2_000, "CUT1");
+        s.T.AppendShellOutput([(new string('x', 50_000), false)]);
+        s.Tick();
+        Assert.Contains("HDR1", s.Output);
+        Assert.Contains(new string('x', 70), s.Output);
+        Assert.Contains("CUT1", s.Output);
+        s.T.EndShellOutput(final: true, total: 1);
+
+        s.T.BeginShellOutput(() => "HDR2", OutputSummary, 100, "CUT2");
+        s.T.AppendShellOutput([(new string('a', 60), false)]);
+        s.Tick();
+        s.T.Notice("first notice");
+        s.T.AppendShellOutput([(new string('y', 80), false)]);
+        s.Tick();
+        Assert.Contains("CUT2", s.Output);
+        Assert.DoesNotContain(new string('y', 50), s.Output);
+        s.T.Notice("second notice");
+        int cuts = Count(s.Output, "CUT2");
+        s.T.AppendShellOutput([("zzmore", false)]);
+        s.Tick();
+        Assert.Equal(cuts, Count(s.Output, "CUT2"));
+        Assert.DoesNotContain("zzmore", s.Output);
+        s.T.EndShellOutput(final: true, total: 3);
+        s.T.EndAssistant();
+    }
+
+    /// <summary>A streaming block the pane flushes on a flow write keeps every line, not only the tail it draws (review #3).</summary>
+    [Fact]
+    public void ShellOutput_AFlowWriteMidRun_CommitsEveryLine()
+    {
+        using var s = new Styled();
+        s.T.BeginAssistant(markdown: true);
+        s.T.BeginShellOutput(() => "HDR", OutputSummary, 100_000, "CUT");
+        s.T.AppendShellOutput([.. Enumerable.Range(1, 30).Select(i => ("line-" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), false))]);
+        s.Tick();
+        s.Pane.Write(new Text("a flow write"));
+        s.Pane.SetToolGroupsExpanded(true);
+
+        var rows = RowTexts(s.Pane);
+        Assert.Contains(rows, r => r.EndsWith("line-01", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.EndsWith("line-30", StringComparison.Ordinal));
+    }
+
+    /// <summary>The fold's words are frozen when it commits (review #43): a count source that changes after the end leaves them as they were.</summary>
+    [Fact]
+    public void ShellOutput_TheCommittedFold_KeepsItsWords()
+    {
+        using var s = new Styled();
+        string version = "v1";
+        s.T.BeginAssistant(markdown: true);
+        s.T.BeginShellOutput(() => "HDR", (n, e) => OutputSummary(n, e) + " " + version, 2_000, "CUT");
+        s.T.AppendShellOutput([("one", false), ("two", false)]);
+        s.Tick();
+        s.T.EndShellOutput(final: true, total: 2);
+        version = "v2";
+        s.Pane.SetToolGroupsExpanded(true);
+        s.Pane.SetToolGroupsExpanded(false);
+
+        var rows = RowTexts(s.Pane);
+        Assert.Contains(rows, r => r.Contains("fold 2 lines v1", StringComparison.Ordinal));
+        Assert.DoesNotContain(rows, r => r.Contains("v2", StringComparison.Ordinal));
+    }
+
     // ── Thinking (2026-09-26) ─────────────────────────────────────────────
 
     [Fact]

@@ -321,7 +321,7 @@ internal sealed class MacLogMenu
             string empty = tab.Error ?? (tab.Filter.Length > 0 ? MenuFilter.NoMatchLine(tab.Filter) : tab.Query is { } q
                 ? MacLogCommand.Header(tab.Source, q, new MacRowsPage([], 0, false, null, false, null, null), _access.Time.GetUtcNow(), zone)
                 : EventLogText.Working);
-            rows.Add(Theme.DimMarkup(Markup.Escape(empty)));
+            rows.Add(Theme.DimMarkup(empty));
             behind.Add(null);
         }
 

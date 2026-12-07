@@ -77,6 +77,21 @@ public sealed class ProcessUnixTests : IDisposable
         Assert.False(session.Killed);
     }
 
+    /// <summary>The Unix twin of <see cref="ShellRunnerTests.WatchAsync_AnExitedRun_ReturnsTrue_EvenWithACancelledToken"/> (2026-12-07, review #58).</summary>
+    [UnixFact]
+    public async Task Runner_WatchAsync_AnExitedRun_ReturnsTrue_EvenWithACancelledToken()
+    {
+        using var session = _runner.Start(Zsh("echo hi"), "run_000015");
+        session.CloseInput();
+        await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        int draws = 0;
+
+        Assert.True(await session.WatchAsync(TimeSpan.FromSeconds(10), ProcessSession.DrawInterval, () => draws++, cts.Token));
+        Assert.Equal(1, draws);
+    }
+
     [UnixFact]
     public async Task Runner_ReadsStdin_UntilItIsClosed()
     {

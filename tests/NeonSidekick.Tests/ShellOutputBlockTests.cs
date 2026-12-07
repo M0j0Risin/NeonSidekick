@@ -30,6 +30,18 @@ public sealed class ShellOutputBlockTests
         Assert.EndsWith("(cut)", Rows(ended)[^1]);
     }
 
+    /// <summary>The renderer hands a frozen snapshot (2026-12-07, review #3): a block over an immutable list draws as one over a list.</summary>
+    [Fact]
+    public void AnImmutableList_DrawsTheSameLiveView_AsAList()
+    {
+        var lines = Enumerable.Range(1, 12).Select(i => ("line " + i, false)).ToList();
+        var listed = new ShellOutputBlock("h", lines, null, _ => "", ended: false);
+        var frozen = new ShellOutputBlock("h", System.Collections.Immutable.ImmutableList.CreateRange(lines), null, _ => "", ended: false);
+
+        Assert.Equal(Rows(listed.LiveView()), Rows(frozen.LiveView()));
+        Assert.Equal(Rows(listed), Rows(frozen));
+    }
+
     [Fact]
     public void ALine_IsCleanedAsCmdDrawsIt_ABlankKeepsItsRow()
     {

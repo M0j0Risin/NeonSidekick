@@ -130,6 +130,55 @@ public sealed class HfKvTests
         Assert.Null(HfKv.Of(header));
     }
 
+    /// <summary>A hostile header (2026-12-07, review #53): a negative window, a window past any real one, a huge head count or length: no shape.</summary>
+    [Fact]
+    public void Of_AHostileHeader_GivesNoShape_NeverANegativeSize()
+    {
+        static HfTestData.Gguf Swa() => new HfTestData.Gguf()
+            .Str("general.architecture", "gemma4")
+            .U32("gemma4.block_count", 2)
+            .U32("gemma4.context_length", 131072)
+            .U32("gemma4.attention.head_count", 8)
+            .U32("gemma4.attention.head_count_kv", 8)
+            .U32("gemma4.attention.key_length", 256)
+            .U32("gemma4.attention.value_length", 256)
+            .Bools("gemma4.attention.sliding_window_pattern", true, false);
+
+        Assert.NotNull(HfKv.Of(Swa().U32("gemma4.attention.sliding_window", 1024).Header()));
+        Assert.Null(HfKv.Of(Swa().I32("gemma4.attention.sliding_window", -4096).Header()));
+        Assert.Null(HfKv.Of(Swa().U64("gemma4.attention.sliding_window", long.MaxValue / 2).Header()));
+
+        var huge = HfTestData.Qwen35().Header();
+        Assert.NotNull(HfKv.Of(huge));
+        Assert.Null(HfKv.Of(new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 32)
+            .U32("qwen35.context_length", 262144)
+            .U32("qwen35.attention.head_count", 16)
+            .U32("qwen35.attention.head_count_kv", 4)
+            .U32("qwen35.attention.key_length", 1u << 20)
+            .U32("qwen35.attention.value_length", 256)
+            .U32("qwen35.full_attention_interval", 4).Header()));
+        Assert.Null(HfKv.Of(new HfTestData.Gguf()
+            .Str("general.architecture", "qwen35")
+            .U32("qwen35.block_count", 32)
+            .U32("qwen35.context_length", 262144)
+            .U32("qwen35.attention.head_count", 16)
+            .I32("qwen35.attention.head_count_kv", -4)
+            .U32("qwen35.attention.key_length", 256)
+            .U32("qwen35.attention.value_length", 256)
+            .U32("qwen35.full_attention_interval", 4).Header()));
+    }
+
+    /// <summary>A model window under 1k is taken whole when it fits, else none (2026-12-07, review #70).</summary>
+    [Fact]
+    public void Context_AWindowUnder1k_IsTakenWhole_OrNone()
+    {
+        var shape = new HfKvShape(4096, 0);
+        Assert.Equal(512, HfKv.Context(shape, 256L << 20, KvPrecision.Sixteen, 512));
+        Assert.Null(HfKv.Context(shape, 4096L * 100, KvPrecision.Sixteen, 512));
+    }
+
     [Fact]
     public void Context_IsTheRoomOverTheTokenCost_CappedAndInWholeK()
     {
@@ -165,6 +214,49 @@ public sealed class HfKvTests
         Assert.Equal(pick, HfKv.ForMark(FitMark.Fits, () => pick));
         Assert.Equal(pick, HfKv.ForMark(FitMark.SmallContext, () => pick));
         Assert.Equal(pick, HfKv.ForMark(null, () => pick));
+    }
+
+    /// <summary>
+    /// A mark the real KV shape contradicts (2026-12-07, review #23): a ✅/⚠️ mark beside a shape that holds no context under the floor becomes
+    /// 🐢 where the CPU may take layers, else 🚫; a pick with a context, no pick (no shape read) and the other marks stay as they are.
+    /// </summary>
+    [Fact]
+    public void Reconcile_AFitThatHoldsNoContext_IsPartlyCpuOrWontFit_ElseTheMarkStands()
+    {
+        var none = new HfContextPick(KvPrecision.Four, null);
+        var some = new HfContextPick(KvPrecision.Eight, 65_536);
+        Assert.Equal(FitMark.WontFit, HfKv.Reconcile(FitMark.Fits, none, canPartlyCpu: false));
+        Assert.Equal(FitMark.WontFit, HfKv.Reconcile(FitMark.SmallContext, none, canPartlyCpu: false));
+        Assert.Equal(FitMark.PartlyCpu, HfKv.Reconcile(FitMark.Fits, none, canPartlyCpu: true));
+        Assert.Equal(FitMark.Fits, HfKv.Reconcile(FitMark.Fits, some, canPartlyCpu: false));
+        Assert.Equal(FitMark.SmallContext, HfKv.Reconcile(FitMark.SmallContext, null, canPartlyCpu: false));
+        Assert.Equal(FitMark.PartlyCpu, HfKv.Reconcile(FitMark.PartlyCpu, none, canPartlyCpu: true));
+        Assert.Equal(FitMark.WontFit, HfKv.Reconcile(FitMark.WontFit, none, canPartlyCpu: false));
+        Assert.Null(HfKv.Reconcile(null, none, canPartlyCpu: false));
+    }
+
+    [Fact]
+    public void RowFor_AFittingQuant_WhoseShapeHoldsNoContext_ReadsWontFitAndADash_OrPartlyCpuAndNothing()
+    {
+        var heavy = HfKv.FromHeader(HfTestData.HeavyKv().Header()).Shape!;
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q2_K.gguf", 2_000_000_000)]);
+        var quant = fit.Quants(repo).Single();
+        Assert.Equal(FitMark.Fits, quant.Mark);   // the fixed allowance alone says it fits
+
+        var (mark, pick) = fit.RowFor(repo, quant, heavy, 262_144);
+        Assert.Equal(FitMark.WontFit, mark);
+        Assert.NotNull(pick);
+        Assert.Null(pick.Context);
+        Assert.Equal("—", HfReport.ContextWords(pick, fit));
+        Assert.Equal((quant.Mark, (HfContextPick?)null), fit.RowFor(repo, quant, null, 262_144));   // no header read yet: its own mark
+
+        var cpu = HfTestData.Fit(effective: HfTestData.Effective(d => d.EmbeddedVramOnly = false));
+        var slow = cpu.Quants(repo).Single();
+        Assert.Equal((FitMark.PartlyCpu, (HfContextPick?)null), cpu.RowFor(repo, slow, heavy, 262_144));
+
+        var light = new HfKvShape(4096, 0);
+        Assert.Equal(FitMark.Fits, fit.RowFor(repo, quant, light, 262_144).Mark);
     }
 
     [Fact]

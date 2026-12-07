@@ -160,7 +160,7 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(template);
         string marks = (template.Yours ? " " + AdvisorText.YoursMark : "") + (current ? " " + CurrentTemplateMark : "");
-        return Markup.Escape(AdvisorText.TemplateLead(template) + AdvisorText.TemplateName(template)) + (marks.Length == 0 ? "" : Theme.DimMarkup(Markup.Escape(marks)));
+        return Markup.Escape(AdvisorText.TemplateLead(template) + AdvisorText.TemplateName(template)) + (marks.Length == 0 ? "" : Theme.DimMarkup(marks));
     }
 
     /// <summary>

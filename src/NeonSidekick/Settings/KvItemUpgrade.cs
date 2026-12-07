@@ -42,8 +42,8 @@ public static class KvItemUpgrade
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(json);
-        bool? shown = RetiredValue(json);
-        bool fromBefore = !HasKey(json, MarkerKey);
+        var (shown, marker) = Read(json);   // one parse for both (2026-12-07, review #55)
+        bool fromBefore = !marker;
         if (shown == true)
         {
             data.StatusBarItems = BeforeModel(data.StatusBarItems, StatusBarItems.Kv, out _);
@@ -79,6 +79,35 @@ public static class KvItemUpgrade
 
     /// <summary>Whether <paramref name="json"/>'s top object holds <paramref name="key"/> (false for text that is no object).</summary>
     public static bool HasKey(string json, string key) => Property(json, key) is not null;
+
+    /// <summary>
+    /// <see cref="RetiredValue"/> and whether <see cref="MarkerKey"/> is there, from one parse (2026-12-07, review #55: <see cref="Apply"/> parsed
+    /// the file twice more on every load); <c>(null, false)</c> for text that doesn't parse or is no object, as the two give each.
+    /// </summary>
+    private static (bool? Retired, bool Marker) Read(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return (null, false);
+            }
+
+            bool? retired = root.TryGetProperty(RetiredKey, out var value) ? value.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => null,
+            } : null;
+            return (retired, root.TryGetProperty(MarkerKey, out _));
+        }
+        catch (JsonException)
+        {
+            return (null, false);
+        }
+    }
 
     /// <summary>The kind of <paramref name="key"/>'s value in <paramref name="json"/>'s top object: null when it is not there or the text no object.</summary>
     private static JsonValueKind? Property(string json, string key)

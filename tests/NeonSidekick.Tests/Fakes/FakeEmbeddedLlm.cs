@@ -125,7 +125,14 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>The weights' header bytes by model id (2026-12-06, <c>/server</c>'s context cell); a model not here reads null.</summary>
     public Dictionary<string, byte[]> Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public byte[]? HeaderBytes(EmbeddedModel model) => Headers.TryGetValue(model.Id, out var bytes) ? bytes : null;
+    /// <summary>How often each model's header was asked for (2026-12-07, review #14: a pane parses each once per open).</summary>
+    public Dictionary<string, int> HeaderReads { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public byte[]? HeaderBytes(EmbeddedModel model)
+    {
+        HeaderReads[model.Id] = HeaderReads.GetValueOrDefault(model.Id) + 1;
+        return Headers.TryGetValue(model.Id, out var bytes) ? bytes : null;
+    }
 
     public event Action<EmbeddedServerInfo>? MainExited;
 
@@ -426,8 +433,15 @@ public sealed class FakeLlamaServerHost : ILlamaServerHost
         return Running;
     }
 
+    /// <summary>Blocked on inside <see cref="Stop"/> before it lands (2026-12-07, review #61: the extras' idle stop runs on the pool).</summary>
+    public Func<Task>? StopGate { get; set; }
+
+    /// <summary>Whether <see cref="Stop"/> had landed when the host was disposed.</summary>
+    public bool StoppedBeforeDispose { get; private set; }
+
     public void Stop()
     {
+        StopGate?.Invoke().GetAwaiter().GetResult();
         Stops++;
         Running = null;
     }
@@ -457,6 +471,7 @@ public sealed class FakeLlamaServerHost : ILlamaServerHost
 
     public ValueTask DisposeAsync()
     {
+        StoppedBeforeDispose = Stops > 0;
         Disposed = true;
         return ValueTask.CompletedTask;
     }

@@ -23,6 +23,12 @@ public static class OfficeComments
     /// </summary>
     public const int MaxReplies = 20;
 
+    /// <summary>
+    /// The most comments read on one slide (2026-12-07, review #74): the rest are only counted, as one last mark
+    /// (<see cref="OfficeText.MoreSlideComments"/>), so a slide of thousands can't take the answer past its cap.
+    /// </summary>
+    public const int MaxSlideComments = 50;
+
     /// <summary>The longest author name a mark keeps (review #19), as a sheet's name is cut.</summary>
     public const int MaxAuthorChars = ExcelReader.MaxNameChars;
 
@@ -132,7 +138,9 @@ public static class OfficeComments
 
     /// <summary>
     /// A slide's comments, legacy (<c>p:cm</c> with <c>p:text</c>) and modern (<c>p188:cm</c> with its <c>txBody</c> and <c>replyLst</c>), oldest
-    /// part first. <paramref name="authors"/> from <see cref="SlideAuthors"/>, once per reader; null = loaded here.
+    /// part first. <paramref name="authors"/> from <see cref="SlideAuthors"/>, once per reader; null = loaded here. The first
+    /// <see cref="MaxSlideComments"/> are read (2026-12-07, review #74, as <see cref="MaxReplies"/> caps a thread); the rest are only counted, as one
+    /// last mark.
     /// </summary>
     public static IReadOnlyList<ReviewMark> OfSlide(OfficePackage package, string presentation, string slidePart, IReadOnlyDictionary<string, string>? authors = null)
     {
@@ -140,15 +148,27 @@ public static class OfficeComments
         authors ??= SlideAuthors(package, presentation);
 
         var marks = new List<ReviewMark>();
+        int more = 0;
         foreach (var root in Parts(package, slidePart, "comments"))
         {
             foreach (var cm in root.Elements().Where(e => e.Name.LocalName == "cm"))
             {
+                if (marks.Count >= MaxSlideComments)
+                {
+                    more++;
+                    continue;
+                }
+
                 string author = authors.TryGetValue(Attr(cm, "authorId") ?? "", out string? name) ? name : "";
                 var replies = cm.Elements().FirstOrDefault(e => e.Name.LocalName == "replyLst")?.Elements().Where(e => e.Name.LocalName == "reply") ?? [];
                 marks.Add(Capped(new ReviewMark("", OfficeText.CommentKind, author, Text(cm),
                     Replies: [.. replies.Select(r => new ReviewMark("", ReviewMarks.Reply, authors.TryGetValue(Attr(r, "authorId") ?? "", out string? n) ? n : "", Text(r)))])));
             }
+        }
+
+        if (more > 0)
+        {
+            marks.Add(new ReviewMark("", OfficeText.CommentKind, "", OfficeText.MoreSlideComments(more)));
         }
 
         return marks;

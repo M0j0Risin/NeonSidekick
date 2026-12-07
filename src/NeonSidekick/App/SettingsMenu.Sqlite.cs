@@ -23,7 +23,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>One row of the <c>SQLite mode</c> pick: the name padded past <c>read-write</c>, then its hint, dim. Pinned.</summary>
-    public static string SqliteModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Markup.Escape(SqliteModes.Describe(name)));
+    public static string SqliteModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(SqliteModes.Describe(name));
 
     /// <summary>
     /// The <c>SQLite mode</c> pick (2026-10-05, the <c>Screen capture ask</c> picker's shape): each mode with its hint, the
@@ -61,7 +61,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of the <c>SQLite statements allowed</c> checklist: the mark, the kind, its statements dim. Pinned.</summary>
     public static string SqliteStatementRow(SqliteStatementKind kind, bool on) =>
-        Markup.Escape((on ? "[x] " : "[ ] ") + SqliteStatementKinds.Title(kind).PadRight(20)) + Theme.DimMarkup(Markup.Escape(SqliteStatementKinds.Statements(kind)));
+        Markup.Escape((on ? "[x] " : "[ ] ") + SqliteStatementKinds.Title(kind).PadRight(20)) + Theme.DimMarkup(SqliteStatementKinds.Statements(kind));
 
     /// <summary>
     /// <c>SQLite statements allowed</c> (later on 2026-10-05, the user's ask), the Docker containers checklist's shape over the eight

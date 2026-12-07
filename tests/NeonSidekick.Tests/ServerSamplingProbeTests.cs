@@ -163,10 +163,39 @@ public class ServerSamplingProbeTests
     {
         var stub = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, (request, _) => Task.FromResult(request.Headers.Authorization is null
             ? StubHttpMessageHandler.Json(HttpStatusCode.OK, GenerationConfig)
-            : StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}")));
+            : Refused()));
         var server = await Probe(stub).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", "sk-local", huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_stale");
         Assert.Equal(ServerSamplingSource.HuggingFace, server!.Source);
         Assert.Equal(["Bearer hf_stale", null], stub.Requests.Where(r => r.Uri.Host == "huggingface.co").Select(r => r.Authorization));
+    }
+
+    /// <summary>The Hub's 401 for a key it refuses (2026-12-07, review #31: only it is asked again).</summary>
+    private static HttpResponseMessage Refused()
+    {
+        var response = StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}");
+        response.Headers.TryAddWithoutValidation("X-Error-Message", NeonSidekick.HuggingFace.HfHub.InvalidCredentials);
+        return response;
+    }
+
+    /// <summary>A missing file, a bare 401 or a timeout is asked once with the key, never again without it (2026-12-07, review #31).</summary>
+    [Fact]
+    public async Task AMissingCard_OrATimeout_IsAskedOnce()
+    {
+        var missing = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.NotFound, "{}");
+        Assert.Null(await Probe(missing).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
+        Assert.Single(missing.Requests, r => r.Uri.Host == "huggingface.co");
+
+        var bare = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, HttpStatusCode.Unauthorized, "{}");
+        Assert.Null(await Probe(bare).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
+        Assert.Single(bare.Requests, r => r.Uri.Host == "huggingface.co");
+
+        var slow = new StubHttpMessageHandler().Map(QwenCard.AbsoluteUri, async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return StubHttpMessageHandler.Json(HttpStatusCode.OK, GenerationConfig);
+        });
+        Assert.Null(await Probe(slow).DetectAsync(new Uri(Root), "Qwen/Qwen3-8B", null, huggingFace: true, CancellationToken.None, huggingFaceKey: "hf_key"));
+        Assert.Single(slow.Requests, r => r.Uri.Host == "huggingface.co");
     }
 
     [Fact]

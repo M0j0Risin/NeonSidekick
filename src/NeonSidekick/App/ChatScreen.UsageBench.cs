@@ -198,7 +198,7 @@ internal sealed partial class ChatScreen
                 Heading(UsageText.BenchRunTestsHeading);
             }
 
-            rows.Add(Spectre.Console.Markup.Escape(choices[i].Word.PadRight(width)) + Theme.DimMarkup(Spectre.Console.Markup.Escape(choices[i].Note)));
+            rows.Add(Spectre.Console.Markup.Escape(choices[i].Word.PadRight(width)) + Theme.DimMarkup(choices[i].Note));
             choiceOf.Add(i);
         }
 

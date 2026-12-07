@@ -249,7 +249,7 @@ With *File checkpoints* on, each turn keeps what the file tools changed, so `/un
 #### Comparing documents
 
 * **How:** `compare_documents` lists the sentences removed and added between two versions, either a PDF, a Word document or a text file. Sentence by sentence, so a PDF's line breaks don't count; formatting isn't compared.
-* **Limits:** Excel and PowerPoint are refused, and a file on a share is copied in first. A PDF side needs the browser `read_pdf` uses.
+* **Limits:** Excel and PowerPoint are refused, and a file on a share is copied in first. A PDF side needs the browser `read_pdf` uses; one with no text (a scan) is refused, and `read_pdf` with `pictures` shows its pages.
 
 #### Writing Office files
 

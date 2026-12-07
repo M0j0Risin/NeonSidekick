@@ -74,7 +74,8 @@ public static partial class HfCard
     /// The card cleaned: front matter gone; lines that are only tags dropped; <c>&lt;img alt="x"&gt;</c> becomes <c>x</c> (nothing without an alt);
     /// <c>&lt;a href="u"&gt;t&lt;/a&gt;</c> becomes <c>[t](u)</c>, <c>&lt;br&gt;</c> a line break; every other tag stripped, its text kept;
     /// entities decoded. A code block (<c>```</c> or <c>~~~</c>) passes through untouched (2026-12-06, review #53: a chat template's
-    /// <c>&lt;start_of_turn&gt;</c> and <c>&lt;think&gt;</c> were stripped as HTML, and its comments too).
+    /// <c>&lt;start_of_turn&gt;</c> and <c>&lt;think&gt;</c> were stripped as HTML, and its comments too), its blank lines included: runs of
+    /// blanks collapse in the prose alone (2026-12-07, review #32).
     /// </summary>
     public static string Clean(string readme)
     {
@@ -90,18 +91,22 @@ public static partial class HfCard
             }
             else
             {
-                CleanProse(Comment().Replace(string.Join('\n', segment), ""), lines);
+                // Runs of blank lines left by the dropped markup become one, in the prose alone.
+                var prose = new StringBuilder();
+                CleanProse(Comment().Replace(string.Join('\n', segment), ""), prose);
+                lines.Append(Blanks().Replace(prose.ToString(), "\n\n"));
             }
         }
 
-        // Runs of blank lines left by the dropped markup become one.
-        return Blanks().Replace(lines.ToString(), "\n\n").Trim('\n');
+        return lines.ToString().Trim('\n');
     }
 
     /// <summary>
     /// The text cut into runs of lines outside and inside code blocks, a block's fence lines with it (a fence: three or more backticks or
     /// tildes after up to three spaces, closed by at least as many of the same; <c>NoteScanner.IsFence</c>'s rule, private there). A block
-    /// never closed runs to the end.
+    /// never closed runs to the end. An HTML comment open on the lines outside a block (2026-12-07, review #34) keeps a fence from opening
+    /// until the line holding its <c>--&gt;</c>, so a commented-out block stays prose and the comment's removal takes it whole; a block's own
+    /// <c>&lt;!--</c> is never scanned.
     /// </summary>
     private static List<(bool Fenced, List<string> Lines)> Segments(string text)
     {
@@ -110,11 +115,17 @@ public static partial class HfCard
         bool inFence = false;
         char fenceChar = '`';
         int fenceLength = 0;
+        bool inComment = false;
         foreach (string line in text.Split('\n'))
         {
             string trimmed = line.TrimStart(' ');
             int run = line.Length - trimmed.Length <= 3 && trimmed.Length >= 3 && trimmed[0] is '`' or '~' ? trimmed.TakeWhile(c => c == trimmed[0]).Count() : 0;
-            bool opens = !inFence && run >= 3;
+            bool opens = !inFence && !inComment && run >= 3;
+            if (!inFence && !opens)
+            {
+                inComment = CommentOpenAfter(line, inComment);
+            }
+
             bool closes = inFence && run >= fenceLength && trimmed[0] == fenceChar && trimmed[run..].Trim().Length == 0;
             if (opens)
             {
@@ -139,6 +150,23 @@ public static partial class HfCard
         }
 
         return segments;
+    }
+
+    /// <summary>Whether an HTML comment is open after <paramref name="line"/>: its <c>&lt;!--</c> and <c>--&gt;</c> walked in order from <paramref name="open"/>.</summary>
+    private static bool CommentOpenAfter(string line, bool open)
+    {
+        int at = 0;
+        while (true)
+        {
+            int next = line.IndexOf(open ? "-->" : "<!--", at, StringComparison.Ordinal);
+            if (next < 0)
+            {
+                return open;
+            }
+
+            at = next + (open ? 3 : 4);
+            open = !open;
+        }
     }
 
     private static void CleanProse(string text, StringBuilder lines)

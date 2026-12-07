@@ -226,7 +226,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Under a saved run's facts (2026-11-29, the user's ask and compromise): <see cref="BenchText.RecentRunsHeading"/>, the dim heading row
     /// over the four figures (2026-12-06, the user's pick; none at a width that leaves them out), the newest runs in the Bench tab's columns
-    /// with this one in the accent, a blank line, then <see cref="BenchText.SeeResults"/>. The reply's own blank line sets it off.
+    /// with this one in the accent, a blank line, then <see cref="BenchText.SeeResults"/>. The reply's own blank line sets it off. The heading
+    /// row is drawn with the first run's row (2026-12-07, review #13): a line of its own drew an empty row where the width leaves it out.
     /// </summary>
     private void WriteRecentRuns(IReadOnlyList<BenchRun> runs, DateTimeOffset at)
     {
@@ -235,19 +236,19 @@ internal sealed partial class ChatScreen
         var bold = new Spectre.Console.Style(UI.Theme.Body.Foreground, decoration: Spectre.Console.Decoration.Bold);
         _transcript.MarkupLine(_ => margin + UI.Theme.StyleMarkup(bold, BenchText.RecentRunsHeading), WebUi.FeedKind.Notice, BenchText.RecentRunsHeading);
         var dim = UI.Theme.DimText;
-        if (UsageText.RecentHeading(runs, int.MaxValue / 2) is { } wide)
-        {
-            _transcript.MarkupLine(width => UsageText.RecentHeading(runs, Math.Max(1, width - marginCells)) is { } head
-                ? margin + UI.Theme.StyleMarkup(dim, head)
-                : "", WebUi.FeedKind.Notice, wide);
-        }
-
+        string? wide = UsageText.RecentHeading(runs, int.MaxValue / 2);
         var plain = UsageText.RecentLines(runs, int.MaxValue / 2, at);
         for (int i = 0; i < plain.Count; i++)
         {
             int row = i;
-            _transcript.MarkupLine(width => margin + UsageText.RecentLines(runs, Math.Max(1, width - marginCells), at)[row].Markup,
-                WebUi.FeedKind.Notice, plain[row].Plain);
+            string Line(int width)
+            {
+                int room = Math.Max(1, width - marginCells);
+                string line = margin + UsageText.RecentLines(runs, room, at)[row].Markup;
+                return row == 0 && UsageText.RecentHeading(runs, room) is { } head ? margin + UI.Theme.StyleMarkup(dim, head) + "\n" + line : line;
+            }
+
+            _transcript.MarkupLine(Line, WebUi.FeedKind.Notice, row == 0 && wide is not null ? wide + "\n" + plain[row].Plain : plain[row].Plain);
         }
 
         _transcript.Blank();

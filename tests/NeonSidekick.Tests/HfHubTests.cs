@@ -173,12 +173,52 @@ public sealed class HfHubTests
         Assert.False(HfHub.AllowedHop(new Uri("http://cdn-lfs.huggingface.co/x")));
     }
 
+    /// <summary>A 401 with the Hub's headers.</summary>
+    private static Task<HttpResponseMessage> Unauthorized(string? message = null, string? code = null)
+    {
+        var response = StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}");
+        if (message is not null)
+        {
+            response.Headers.TryAddWithoutValidation("X-Error-Message", message);
+        }
+
+        if (code is not null)
+        {
+            response.Headers.TryAddWithoutValidation("X-Error-Code", code);
+        }
+
+        return Task.FromResult(response);
+    }
+
+    /// <summary>
+    /// A keyed 401 is the key refused only with the Hub's invalid-credentials message (2026-12-07, review #8: the Hub answers 401 for private,
+    /// gated and missing repos alike); else its error code names the case, and with neither the old mapping holds (API not found, file gated).
+    /// </summary>
+    [Fact]
+    public async Task AKeyed401_IsTheKeyRefused_OnlyWithTheHubsMessage_ElseItsCodeNamesTheCase()
+    {
+        var stub = new StubHttpMessageHandler()
+            .Map(Api + "/a/missing", (_, _) => Unauthorized(code: "RepoNotFound"))
+            .Map(Api + "/a/stale", (_, _) => Unauthorized(message: HfHub.InvalidCredentials))
+            .Map(Api + "/a/bare", (_, _) => Unauthorized())
+            .Map("https://huggingface.co/g/gated/raw/main/README.md", (_, _) => Unauthorized(code: "GatedRepo"))
+            .Map("https://huggingface.co/g/missing/raw/main/README.md", (_, _) => Unauthorized(code: "RepoNotFound"))
+            .Map("https://huggingface.co/g/bare/raw/main/README.md", (_, _) => Unauthorized());
+        using var hub = Hub(stub, key: "hf_good");
+        Assert.Equal(HfFailure.NotFound, (await hub.RepoAsync("a/missing", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.KeyRefused, (await hub.RepoAsync("a/stale", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.NotFound, (await hub.RepoAsync("a/bare", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.Gated, (await hub.CardAsync("g/gated", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.NotFound, (await hub.CardAsync("g/missing", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.Gated, (await hub.CardAsync("g/bare", CancellationToken.None)).Failure);
+    }
+
     [Fact]
     public async Task A401_ToARequestCarryingTheKey_IsTheKeyRefused_AndASearchsIsNoEmptyRepo()
     {
-        // Review #17: a stale key read as "No such repo…: " with an empty id, or as gated.
+        // Review #17: a stale key read as "No such repo…: " with an empty id, or as gated. The Hub's own message marks it (review #8).
         var stub = new StubHttpMessageHandler()
-            .Map(Api + "/a/b", HttpStatusCode.Unauthorized, "{}")
+            .Map(Api + "/a/b", (_, _) => Unauthorized(message: HfHub.InvalidCredentials))
             .Map(Api, HttpStatusCode.Unauthorized, "{}");
         using var keyed = Hub(stub, key: "hf_stale");
         var repo = await keyed.RepoAsync("a/b", CancellationToken.None);

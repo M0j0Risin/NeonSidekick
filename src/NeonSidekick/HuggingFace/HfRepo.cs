@@ -79,13 +79,17 @@ public sealed partial record HfRepo(
     [GeneratedRegex(@"(?<![A-Za-z0-9])MTP(?![A-Za-z0-9])", RegexOptions.CultureInvariant)]
     private static partial Regex MtpWord();
 
-    /// <summary>Parameters as a row shows them: <c>35B</c> at 10B and over, <c>9.6B</c> under, <c>500M</c> under 1B.</summary>
+    /// <summary>
+    /// Parameters as a row shows them: <c>35B</c> at 10B and over, <c>9.6B</c> under, <c>500M</c> under 1B; the unit picked after the rounding
+    /// (2026-12-07, review #72: 999.6M read <c>1000M</c>).
+    /// </summary>
     public static string ParamsLabel(long count)
     {
         double b = count / 1e9;
-        if (b < 1)
+        string millions = Math.Round(count / 1e6).ToString("0", CultureInfo.InvariantCulture);
+        if (b < 1 && millions.Length < 4)
         {
-            return Math.Round(count / 1e6).ToString("0", CultureInfo.InvariantCulture) + "M";
+            return millions + "M";
         }
 
         return (b >= 10 ? Math.Round(b).ToString("0", CultureInfo.InvariantCulture) : Math.Round(b, 1).ToString("0.#", CultureInfo.InvariantCulture)) + "B";
@@ -102,11 +106,15 @@ public sealed partial record HfRepo(
         return Math.Round(tokens / 1024.0).ToString("0", CultureInfo.InvariantCulture) + "k";
     }
 
-    /// <summary>A count as the rows show downloads and likes: <c>870</c>, <c>1.1k</c>, <c>980.1k</c>, <c>7.42M</c>.</summary>
-    public static string CountLabel(long count) => count switch
+    /// <summary>
+    /// A count as the rows show downloads and likes: <c>870</c>, <c>1.1k</c>, <c>980.1k</c>, <c>7.42M</c>; the unit picked after the rounding
+    /// (2026-12-07, review #72: 999,950 read <c>1000.0k</c>).
+    /// </summary>
+    public static string CountLabel(long count)
     {
-        >= 1_000_000 => (count / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M",
-        >= 1_000 => (count / 1e3).ToString("0.0", CultureInfo.InvariantCulture) + "k",
-        _ => count.ToString(CultureInfo.InvariantCulture),
-    };
+        string thousands = (count / 1e3).ToString("0.0", CultureInfo.InvariantCulture);
+        return count >= 1_000_000 || (count >= 1_000 && thousands.Length > "999.9".Length) ? (count / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M"
+            : count >= 1_000 ? thousands + "k"
+            : count.ToString(CultureInfo.InvariantCulture);
+    }
 }

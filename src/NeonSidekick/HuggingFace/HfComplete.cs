@@ -8,8 +8,13 @@ public sealed record HfCompletion(string Word, string Note);
 /// <summary>What the last typed word completes to: the word as typed, and the matches, best first.</summary>
 public sealed record HfOffer(string Typed, IReadOnlyList<HfCompletion> Matches)
 {
-    /// <summary>The ghost after the caret: the first match's rest (an owner's in its own case, <c>@hau</c> → <c>hauCS</c>).</summary>
-    public string Ghost => Matches.Count == 0 ? "" : Matches[0].Word[Typed.Length..];
+    /// <summary>
+    /// The ghost after the caret: the first match's rest (<c>@Hau</c> → <c>hauCS</c>); a match in another case than typed (an owner's in the
+    /// Hub's own case, <c>@hau</c>) shows whole as <see cref="HfText.CycleGhost"/> (2026-12-07, review #4), so it previews what Tab puts in.
+    /// </summary>
+    public string Ghost => Matches.Count == 0 ? ""
+        : Matches[0].Word.StartsWith(Typed, StringComparison.Ordinal) ? Matches[0].Word[Typed.Length..]
+        : HfText.CycleGhost(Matches[0].Word);
 }
 
 /// <summary>

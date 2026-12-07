@@ -64,7 +64,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of the safe-search pick: the word padded past <c>moderate</c>, then its hint, dim. Pinned.</summary>
     public static string MetasearchSafeSearchLabel(string name) =>
-        Markup.Escape(name.PadRight(10)) + Theme.DimMarkup(Markup.Escape(BuiltInMetaSearch.DescribeSafeSearch(name)));
+        Markup.Escape(name.PadRight(10)) + Theme.DimMarkup(BuiltInMetaSearch.DescribeSafeSearch(name));
 
     /// <summary>The safe-search pick (<see cref="PickSearchMethodAsync"/>'s shape): each word with its hint, the saved one under the cursor; true when a pick changed it.</summary>
     private async Task<bool> PickMetasearchSafeSearchAsync(AppSettingsData saved, CancellationToken cancellationToken)

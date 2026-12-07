@@ -85,10 +85,12 @@ public sealed class ServerSamplingProbe
         if (found is null && huggingFace && HuggingFaceUrl(modelId) is { } card)
         {
             // Never the LLM's key: huggingface.co is not the server it was issued for. The Hugging Face key is, and opens a gated repo's file.
-            // A key sent and nothing back may be a stale key's 401 (2026-12-06, review #17): asked once more without it, so a public repo
-            // still reads, and the refusal logged when that works.
-            string? text = await NativeRequest.TextAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false);
-            if (text is null && !string.IsNullOrEmpty(huggingFaceKey))
+            // A stale key's 401 (2026-12-06, review #17) is asked once more without it, so a public repo still reads, and the refusal logged
+            // when that works. Only the Hub's invalid-credentials 401 (2026-12-07, review #31, the rule of review #8): a timeout or a missing
+            // generation_config.json is never asked twice.
+            var reply = await NativeRequest.ReadAsync(_http, card, apiKey: huggingFaceKey, Timeout, Category, cancellationToken).ConfigureAwait(false);
+            string? text = reply.Text;
+            if (text is null && !string.IsNullOrEmpty(huggingFaceKey) && reply.Status == 401 && reply.ErrorMessage == HuggingFace.HfHub.InvalidCredentials)
             {
                 text = await NativeRequest.TextAsync(_http, card, apiKey: null, Timeout, Category, cancellationToken).ConfigureAwait(false);
                 if (text is not null)

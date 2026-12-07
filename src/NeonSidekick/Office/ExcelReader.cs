@@ -310,7 +310,12 @@ public sealed class ExcelReader
             return one + CommentsUnder(marks, bound, Math.Max(budget - one.Length, 0));
         }
 
-        string table = Table(sheet, bound, formulas, budget - reserve, int.MaxValue, out var shown, out var next, out var columns);
+        // A whole sheet read: the comments on empty cells past the used range, which no page of it reaches, are counted and named (review #30).
+        // The line is built first and its room taken off the table's and the comments' (2026-12-07, review #37), so the answer keeps its budget.
+        string outsideLine = asked is null && all.Where(m => !In(bound, m.Column, m.Row)).Select(m => m.Mark.Where).ToList() is { Count: > 0 } outside
+            ? "\n" + OfficeText.CommentsOutside(outside.Count, outside.Take(MaxOutsideNamed), outside.Count - MaxOutsideNamed)
+            : "";
+        string table = Table(sheet, bound, formulas, budget - reserve - outsideLine.Length, int.MaxValue, out var shown, out var next, out var columns);
         if (shown is null)
         {
             if (table.Length > 0)
@@ -326,15 +331,8 @@ public sealed class ExcelReader
 
         string answer = OfficeText.RangeHeader(display, quoted, shown.ToString(), used?.ToString(), next is null ? null : CellReference.WithSheet(sheet.Name, next),
             columns is null ? null : CellReference.WithSheet(sheet.Name, columns)) + "\n" + table;
-        answer += CommentsUnder(marks, shown, budget - answer.Length);
-
-        // A whole sheet read: the comments on empty cells past the used range, which no page of it reaches, are counted and named (review #30).
-        if (asked is null && all.Where(m => !In(bound, m.Column, m.Row)).Select(m => m.Mark.Where).ToList() is { Count: > 0 } outside)
-        {
-            answer += "\n" + OfficeText.CommentsOutside(outside.Count, outside.Take(MaxOutsideNamed), outside.Count - MaxOutsideNamed);
-        }
-
-        return answer;
+        answer += CommentsUnder(marks, shown, budget - answer.Length - outsideLine.Length);
+        return answer + outsideLine;
     }
 
     /// <summary>The most cells <see cref="OfficeText.CommentsOutside"/> names.</summary>

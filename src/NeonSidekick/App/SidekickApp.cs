@@ -1844,7 +1844,7 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Delete, _))
                 {
                     // /delete (2026-12-05): nobody here to answer its question, and a destructive line never goes to the model as text.
-                    await HeadlessLineAsync("[error] " + ChatScreen.DeleteNeedsScreen).ConfigureAwait(false);
+                    await HeadlessLineAsync("[error] " + TreeText.DeleteNeedsScreen).ConfigureAwait(false);
                     continue;
                 }
 

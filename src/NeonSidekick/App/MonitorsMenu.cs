@@ -296,7 +296,7 @@ internal sealed class MonitorsMenu
         if (setups.Count == 0)
         {
             headings.Add(rows.Count);
-            rows.Add(new Row(Theme.DimMarkup(Markup.Escape(MonitorText.NoSetupsYet)), null));
+            rows.Add(new Row(Theme.DimMarkup(MonitorText.NoSetupsYet), null));
         }
 
         return new Tab(MonitorText.SetupsTab, rows, lines[0], Off: false, headings, Moves: true);

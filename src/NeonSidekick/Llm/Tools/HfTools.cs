@@ -118,29 +118,32 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
         }
 
         var repo = outcome.Value!;
-        var (shape, context, gated) = await ReadShapeAsync(_hub, repo, cancellationToken).ConfigureAwait(false);
-        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit(), shape, context, gated));
+        var (shape, context, failure) = await ReadShapeAsync(_hub, repo, cancellationToken).ConfigureAwait(false);
+        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit(), shape, context, failure));
     }
 
-    /// <summary>The KV shape from the smallest weight quant's header (its first part), the header's context, and whether the read was gated.</summary>
-    public static async Task<(HfKvShape? Shape, long? Context, bool Gated)> ReadShapeAsync(HfHub hub, HfRepo repo, CancellationToken cancellationToken)
+    /// <summary>
+    /// The KV shape from the smallest weight quant's header (its first part), the header's context, and why the read failed (2026-12-07,
+    /// review #33: gated, or the key refused; null when it worked or there was nothing to read).
+    /// </summary>
+    public static async Task<(HfKvShape? Shape, long? Context, HfFailure? Failure)> ReadShapeAsync(HfHub hub, HfRepo repo, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(repo);
         var first = repo.Quants.Quants.OrderBy(q => q.Bytes ?? long.MaxValue).FirstOrDefault();
         if (first is null)
         {
-            return (null, null, false);
+            return (null, null, null);
         }
 
         var header = await hub.HeaderAsync(repo.Id, first.Paths[0], cancellationToken).ConfigureAwait(false);
         if (!header.Ok)
         {
-            return (null, null, header.Failure == HfFailure.Gated);
+            return (null, null, header.Failure);
         }
 
         var (shape, context) = HfKv.FromHeader(header.Value!);
-        return (shape, context, false);
+        return (shape, context, null);
     }
 }
 

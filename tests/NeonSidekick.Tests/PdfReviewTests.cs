@@ -345,7 +345,38 @@ public sealed class PdfReviewTests : IDisposable
         // Review #55: the author was kept whole.
         var mark = Assert.Single(PdfAnnotations.ToMarks([new(1, "Text", new string('a', 5_000), "Hi.", "")])).Mark;
         Assert.Equal(new string('a', BrowserPdfReader.MaxAuthorChars) + "…", mark.Author);
-        Assert.Contains(".slice(0, " + (BrowserPdfReader.MaxAuthorChars + 1) + ")", BrowserPdfReader.AnnotationsExpression(1, 2, 10), StringComparison.Ordinal);
+        Assert.Contains("a: cut((a.titleObj && a.titleObj.str) || a.title || '', " + (BrowserPdfReader.MaxAuthorChars + 1) + ")", BrowserPdfReader.AnnotationsExpression(1, 2, 10), StringComparison.Ordinal);
+    }
+
+    /// <summary>A reply chain 2,000 deep returns (2026-12-07, review #52): nested to the cap, the rest listed flat at that level, each once.</summary>
+    [Fact]
+    public void ToMarks_ADeepReplyChain_IsCappedInDepth_AndListsEveryReply()
+    {
+        var chain = new List<PdfAnnotation> { new(1, "Text", "A", "Top.", "", "1R") };
+        for (int i = 2; i <= 2_000; i++)
+        {
+            chain.Add(new(1, "Text", "A", "Reply " + i + ".", "", i + "R", (i - 1) + "R", "R"));
+        }
+
+        var top = Assert.Single(PdfAnnotations.ToMarks(chain)).Mark;
+        int depth = 0;
+        int count = 1;
+        var at = top;
+        while (at.Replies is { Count: > 0 } kids)
+        {
+            depth++;
+            count += kids.Count == 1 ? 1 : kids.Count;
+            if (kids.Count > 1)
+            {
+                Assert.All(kids, k => Assert.Empty(k.Replies ?? []));
+                break;
+            }
+
+            at = kids[0];
+        }
+
+        Assert.Equal(Office.WordReader.MaxReplyDepth + 1, depth);
+        Assert.Equal(2_000, count);
     }
 
     private void Many(int pages, Func<int, int> perPage)

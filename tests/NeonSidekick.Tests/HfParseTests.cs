@@ -6,6 +6,16 @@ namespace NeonSidekick.Tests;
 /// <summary>The API's JSON read into repos (2026-12-05): fields, capability flags, the wrong-header case, licenses, gating, base models.</summary>
 public sealed class HfParseTests
 {
+    /// <summary>The unit is picked after the rounding (2026-12-07, review #72): never <c>1000.0k</c> or <c>1000M</c>.</summary>
+    [Fact]
+    public void Labels_AtTheEdgeOfAUnit_TakeTheNextOne()
+    {
+        Assert.Equal("1.00M", HfRepo.CountLabel(999_950));
+        Assert.Equal("999.9k", HfRepo.CountLabel(999_900));
+        Assert.Equal("1B", HfRepo.ParamsLabel(999_600_000));
+        Assert.Equal("999M", HfRepo.ParamsLabel(999_400_000));
+    }
+
     [Fact]
     public void Search_ReadsEveryRepo_AndSkipsABadOne()
     {

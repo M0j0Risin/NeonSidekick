@@ -851,6 +851,22 @@ public class InfoPaneTests : IDisposable
         Assert.Equal("↑/↓ PgUp/PgDn = scroll · k = key check · type / Shift+letter = find · Esc = close", InfoPane.ToggleHint('k', "key check", tabs: false));
     }
 
+    /// <summary>A tab's toggle and the pane's actions: the hint names the toggle first, as the strip draws it (2026-12-07, review #38).</summary>
+    [Fact]
+    public async Task AToggle_BesideThePanesActions_LeadsTheHint_AsInTheStrip()
+    {
+        _console.Profile.Width = 160;
+        using var pane = Pane();
+        pane.Show();
+        _console.Input.PushKey(Keys.Escape);
+
+        await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("One", "first"), Toggled("Two", "second")], 1, CancellationToken.None,
+            [new InfoAction("copy", 'c', "copy")]);
+
+        Assert.Contains(InfoPane.ButtonsHint([('k', "check"), ('c', "copy")], cells: 159), Output);
+        Assert.DoesNotContain("c = copy · k = check", Output);
+    }
+
     [Fact]
     public async Task AToggle_ItsKeySwapsTheContent_TheTabKeepsItOn_AndAgainSwapsBack()
     {

@@ -275,7 +275,8 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>
     /// The loaded model's context window: the settings' figure when they name one
-    /// (<see cref="AppSettingsData.LlmContextLength"/>, no request made), else what the server's model
+    /// (<see cref="AppSettingsData.LlmContextLength"/>, no request made, but on an embedded endpoint, whose loopback probe still runs for
+    /// <see cref="DetectedContextLength"/>, 2026-12-07, review #65), else what the server's model
     /// list published (<see cref="LlmEndpoint.PublishedContextLength"/>) or the last connect's
     /// <see cref="ContextLengthProbe"/> found; null while unknown or disconnected. Since 2026-11-09 a smaller window the server named in a
     /// too-long error (<see cref="NoteServerLimit"/>) goes over any of them, with <see cref="ContextLengthProbe.ServerLimitSource"/>: since
@@ -294,6 +295,12 @@ internal sealed partial class LlmSession : IDisposable
                 : known;
         }
     }
+
+    /// <summary>
+    /// The window the server itself reported, whatever <c>LLM context length</c> says (2026-12-07, review #65: the embedded server starts with
+    /// <c>Embedded context size</c>, so a configured figure shown as its real one misled <c>/hf</c> and <c>/server</c>); null while unknown.
+    /// </summary>
+    public ContextLength? DetectedContextLength => _detectedContextLength;
 
     /// <summary>Whether <paramref name="limit"/> is this endpoint's, learned under today's figures (D4).</summary>
     private bool Applies(ServerLimitRecord limit) =>
@@ -1188,7 +1195,9 @@ internal sealed partial class LlmSession : IDisposable
         // The Anthropic API publishes its window on the model list or nowhere: none of the native tiers live on its host; the
         // OpenAI API's comes from the model table (2026-10-03, set at the connect). The Claude CLI's is the endpoint's own
         // (2026-09-30): no host to ask at all.
-        if (_configuredContextLength <= 0 && _detectedContextLength is null && !ApiKeys.IsHostedApi(endpoint.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
+        // An embedded server is asked even with a configured figure (review #65): a loopback /props, its real n_ctx for /hf's and /server's rows.
+        if ((_configuredContextLength <= 0 || EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl)) && _detectedContextLength is null
+            && !ApiKeys.IsHostedApi(endpoint.BaseUrl) && !ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
         {
             _detectedContextLength = await _contextProbe.DetectAsync(endpoint.WireUrl, endpoint.ModelId, KeyFor(endpoint), cancellationToken).ConfigureAwait(false);
         }

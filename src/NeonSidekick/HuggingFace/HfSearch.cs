@@ -66,8 +66,11 @@ public sealed record HfQuery(
     public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || AnyFitWord || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Gated
         || Catalog || Installed;
 
-    /// <summary>The pane's fit choice joined to the typed words (2026-12-06): Fits sets <c>fits</c>, NoFit <c>nofit</c>; Any leaves them as typed. Pure.</summary>
-    public HfQuery WithFit(HfFitChoice choice) => this with { Fits = Fits || choice == HfFitChoice.Fits, NoFit = NoFit || choice == HfFitChoice.NoFit };
+    /// <summary>
+    /// The pane's fit choice joined to the typed words (2026-12-06): Fits sets <c>fits</c>, NoFit <c>nofit</c>; Any leaves them as typed. A fit
+    /// word typed overrides the choice (2026-12-07, review #9: <c>qwen nofit</c> under fits read both and asked under the size cap). Pure.
+    /// </summary>
+    public HfQuery WithFit(HfFitChoice choice) => AnyFitWord ? this : this with { Fits = choice == HfFitChoice.Fits, NoFit = choice == HfFitChoice.NoFit };
 
     /// <summary>Anything beyond plain words: the reading line shows.</summary>
     public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null;
@@ -379,7 +382,7 @@ public static partial class HfSearch
     /// Whether <paramref name="repo"/> passes the whole search, the instant local filter over loaded rows. <paramref name="mark"/> gives a repo's
     /// best quant's fit mark; null when there are no fit marks, so the fit words filter nothing. The lit fit words are OR'd (a row with any of
     /// their marks passes, 2026-12-06), then AND'd with the rest. <paramref name="local"/> is this PC's catalog for <c>catalog</c> and
-    /// <c>installed</c> (2026-12-06, the user's ask); null (no embedded service) filters nothing.
+    /// <c>installed</c> (2026-12-06, the user's ask); null (no embedded service) then matches no repo (2026-12-07, review #17).
     /// </summary>
     public static bool Matches(HfQuery query, HfRepo repo, Func<HfRepo, FitMark?>? mark = null, HfLocal? local = null)
     {
@@ -415,8 +418,8 @@ public static partial class HfSearch
             && (query.MinContext is not { } context || repo.Context >= context)
             && (!query.Open || repo.OpenLicense)
             && (!query.Gated || repo.Gated)
-            && (!query.Catalog || local is null || local.InCatalog(repo))
-            && (!query.Installed || local is null || local.IsInstalled(repo))
+            && (!query.Catalog || local?.InCatalog(repo) == true)
+            && (!query.Installed || local?.IsInstalled(repo) == true)
             && (!query.AnyFitWord || mark is null || FitWordsKeep(query, mark(repo)));
     }
 
@@ -514,11 +517,11 @@ public static partial class HfSearch
         {
             // The lit fit words read as one part joined by " or ", as quants read, so OR doesn't look like AND (2026-12-06).
             var fitWords = new List<string>();
-            foreach (var (on, glyph, words) in new[] { (query.Fits, FitMark.Fits, "fits"), (query.NoFit, FitMark.WontFit, "won't fit") })
+            foreach (var (on, choice) in new[] { (query.Fits, HfFitChoice.Fits), (query.NoFit, HfFitChoice.NoFit) })
             {
                 if (on)
                 {
-                    fitWords.Add(EmbeddedLlm.EmbeddedLlmText.FitGlyph(glyph) + " " + words);
+                    fitWords.Add(HfText.FitCycleTitle(choice));   // ✅ fits, 🚫 won't fit: the cycle's own titles (review #6)
                 }
             }
 
@@ -527,12 +530,12 @@ public static partial class HfSearch
 
         if (query.Catalog)
         {
-            parts.Add(HfText.CatalogGlyph + " catalog");
+            parts.Add(HfText.CatalogPart);
         }
 
         if (query.Installed)
         {
-            parts.Add(HfText.InstalledGlyph + " installed");
+            parts.Add(HfText.InstalledPart);
         }
 
         if (query.SizeWord is { } size)

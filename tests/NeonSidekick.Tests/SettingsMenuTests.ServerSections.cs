@@ -104,6 +104,62 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>
+    /// Only uncensored models installed and a self-hosted server in use (2026-12-07, review #51): the default filter hides them, yet the section,
+    /// its buttons, the no-match row and the legend still show, so the filter can be pressed off.
+    /// </summary>
+    [Fact]
+    public async Task Server_OnThePane_OnlyUncensoredModels_KeepsTheEmbeddedSection()
+    {
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 40;
+        var (menu, pane) = PaneMenu();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-12b-qat-uncensored") };
+
+        Push(Keys.Enter);
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, servers[0].BaseUrl, SettingsMenu.ServerTitle, CancellationToken.None));
+        string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
+        Assert.Contains("📏 size: ", last);
+        Assert.Contains(EmbeddedLlmText.NoFilterMatch, last);
+        Assert.Contains(EmbeddedLlmText.CapabilityLegendFor(false), last);
+        Assert.Contains("── Self-hosted", last);
+        pane.Dispose();
+    }
+
+    /// <summary>An IPv6 server URL on a row not in use shows its brackets once (2026-12-07, review #71: they were escaped twice).</summary>
+    [Fact]
+    public void ServerLabel_AnIpv6Url_ShowsItsBracketsOnce()
+    {
+        var server = new LlmServer(new Uri("http://[::1]:8080/v1"), "vLLM", new ProbeResult(true, ["v"], "1 chat model"));
+        string shown = Spectre.Console.Markup.Remove(SettingsMenu.ServerLabel(server, 30, 12));
+
+        Assert.Contains("http://[::1]:8080/v1", shown);
+        Assert.DoesNotContain("[[", shown);
+    }
+
+    /// <summary>
+    /// A pane-less pick is one list (2026-12-07, review #69): a URL row's and an embedded row's detail columns start at one cell (an embedded
+    /// row's size right-aligned in it, a URL row's detail left-aligned).
+    /// </summary>
+    [Fact]
+    public void ServerLabels_Unheaded_LineUpTheDetails_AcrossKinds()
+    {
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+        var labels = SettingsMenu.ServerLabels(servers, headed: false);
+        int detailWidth = servers.Max(s => TextCells.Width(s.Result.Detail));
+
+        int Column(int i, bool rightAligned)
+        {
+            string plain = Spectre.Console.Markup.Remove(labels[i]);
+            string detail = servers[i].Result.Detail;
+            int at = plain.IndexOf(detail, StringComparison.Ordinal);
+            Assert.True(at > 0, plain);
+            return TextCells.Width(plain[..at]) - (rightAligned ? detailWidth - TextCells.Width(detail) : 0);
+        }
+
+        Assert.Equal(Column(0, rightAligned: false), Column(1, rightAligned: true));
+    }
+
     [Fact]
     public async Task Server_OnThePane_ALitFilterWithNoModel_KeepsEmbedded_AndOneKindHasNoHeading()
     {

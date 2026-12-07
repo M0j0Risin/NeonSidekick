@@ -219,9 +219,11 @@ public static class HfReport
 
     /// <summary>
     /// <c>hf_repo</c>'s answer: the header (architecture, parameters, context, license, base model, gated), the running line, then every quant
-    /// with its size, mark, context (with <paramref name="shape"/>), notes and file, then the side files and the rest.
+    /// with its size, mark, context (with <paramref name="shape"/>), notes and file, then the side files and the rest. <paramref name="contextFailure"/>
+    /// is why the header read failed (2026-12-07, review #33): gated says so beside the gated mark; a refused key is its own line after the head,
+    /// so the model can say why the context is missing.
     /// </summary>
-    public static string RepoAnswer(HfRepo repo, HfFit fit, HfKvShape? shape, long? headerContext, bool contextGated)
+    public static string RepoAnswer(HfRepo repo, HfFit fit, HfKvShape? shape, long? headerContext, HfFailure? contextFailure)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(fit);
@@ -257,7 +259,7 @@ public static class HfReport
         head.Add("⬇ " + HfRepo.CountLabel(repo.Downloads) + " · ♥ " + HfRepo.CountLabel(repo.Likes));
         if (repo.Gated)
         {
-            head.Add(HfText.GatedGlyph + " gated" + (contextGated ? " (" + HfText.GatedContext + ")" : ""));
+            head.Add(HfText.GatedGlyph + " gated" + (contextFailure == HfFailure.Gated ? " (" + HfText.GatedContext + ")" : ""));
         }
 
         var catalog = fit.Local.CatalogFor(repo);
@@ -267,6 +269,11 @@ public static class HfReport
         }
 
         text.Append(string.Join(" · ", head)).Append('\n');
+        if (contextFailure == HfFailure.KeyRefused)
+        {
+            text.Append(HfText.KeyRefused).Append('\n');
+        }
+
         if (fit.Local.RunningLine(m => UntrustedText.Fenced(UntrustedText.OneLine(m))) is { } running)
         {
             text.Append(running).Append('\n');
@@ -315,11 +322,12 @@ public static class HfReport
         ArgumentNullException.ThrowIfNull(q);
         ArgumentNullException.ThrowIfNull(fit);
         ArgumentNullException.ThrowIfNull(owned);
+        var (rowMark, pick) = fit.RowFor(repo, q, shape, modelContext);   // one reckoning for both (2026-12-07, review #23)
         var parts = new List<string>
         {
-            (q.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + q.Quant.Title + " " + (q.Exact ? HfText.Gb(q.Bytes) : "~" + HfText.Gb(q.Bytes)),
+            (rowMark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + q.Quant.Title + " " + (q.Exact ? HfText.Gb(q.Bytes) : "~" + HfText.Gb(q.Bytes)),
         };
-        if (shape is not null && fit.ContextFor(repo, q, shape, modelContext) is { } pick)
+        if (pick is not null)
         {
             parts.Add(ContextWords(pick, fit));
         }
@@ -331,12 +339,12 @@ public static class HfReport
         else if (fit.Local.Running is { } other)
         {
             long diff = q.Bytes - other.Model.Bytes;
-            parts.Add((diff >= 0 ? "+" : "−") + HfText.Gb(Math.Abs(diff)) + " vs running");
+            parts.Add(HfText.VsRunning(diff) + HfText.VsRunningWord);
         }
 
         if (fit.Local.EntryFor(repo, q.Quant) is { } here)
         {
-            parts.Add(HfText.CatalogGlyph + (fit.Local.Installed(here) ? " " + HfText.InstalledGlyph + " installed" : " in the catalog"));
+            parts.Add(HfText.HereNote(fit.Local.Installed(here)));
         }
 
         if (repo.Imatrix && HfQuants.TakesImatrix(q.Quant.Label))
@@ -371,20 +379,25 @@ public static class HfReport
         }
 
         bool fitWalk = EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is null;
-        return "~" + HfRepo.ContextLabel(context) + " ctx" + (fitWalk ? " " + EmbeddedKvCache.Word(pick.Precision) : "");
+        return "~" + HfRepo.ContextLabel(context) + HfText.CtxSuffix + (fitWalk ? " " + EmbeddedKvCache.Word(pick.Precision) : "");
     }
 
-    /// <summary>The Files tab's copy (Enter, <c>⧉  copy</c>): <c>owner/repo:TAG</c>, <see cref="QuantTag"/>'s tag for <paramref name="quant"/>.</summary>
-    public static string QuantReference(string id, HfQuant quant, IReadOnlyList<string> repoPaths) => id + ":" + QuantTag(quant, repoPaths);
+    /// <summary>
+    /// The Files tab's copy (Enter, <c>⧉  copy</c>): <c>owner/repo:TAG</c>, <see cref="QuantTag"/>'s tag for <paramref name="quant"/>; null when no
+    /// tag names its file alone (2026-12-07, review #22).
+    /// </summary>
+    public static string? QuantReference(string id, HfQuant quant, IReadOnlyList<string> repoPaths) => QuantTag(quant, repoPaths) is { } tag ? id + ":" + tag : null;
 
     /// <summary>
     /// The tag llama.cpp's <c>-hf owner/repo:TAG</c> resolves to exactly <paramref name="quant"/>'s file (2026-12-06, the user's pick: nine
     /// <c>NVFP4</c> files, and <c>:NVFP4</c> took whichever the listing gave first). llama.cpp's <c>find_best_model</c> (common/download.cpp)
     /// lists the repo's files and takes the first model file the tag matches (<see cref="TagMatches"/>), with no fallback; so the tag is the
     /// first of these that matches this quant's file alone among <see cref="TagCandidates"/>: the label (<c>Q4_K_M</c>, as always, Ollama's
-    /// form too); the label to the end of the stem (<c>NVFP4-MTP-HIGH</c>); the whole stem. None unique (the same name in two folders): the stem.
+    /// form too); the label to the end of the stem (<c>NVFP4-MTP-HIGH</c>); the whole stem. None that names it alone (<c>Model-NVFP4</c> beside
+    /// <c>Model-NVFP4-ORIG</c>), or a file <c>-hf</c> never weighs (<c>X-mtp-Q4_K_M.gguf</c>): null (2026-12-07, reviews #22 and #57: the stem
+    /// went, since llama.cpp would load another file).
     /// </summary>
-    public static string QuantTag(HfQuant quant, IReadOnlyList<string> repoPaths)
+    public static string? QuantTag(HfQuant quant, IReadOnlyList<string> repoPaths)
     {
         ArgumentNullException.ThrowIfNull(quant);
         ArgumentNullException.ThrowIfNull(repoPaths);
@@ -401,7 +414,7 @@ public static class HfReport
             }
         }
 
-        return stem;
+        return null;
     }
 
     /// <summary>

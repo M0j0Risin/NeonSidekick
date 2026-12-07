@@ -23,7 +23,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>One row of the <c>DuckDB mode</c> pick: the name padded past <c>read-write</c>, then its hint, dim. Pinned.</summary>
-    public static string DuckDbModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Markup.Escape(DuckDbModes.Describe(name)));
+    public static string DuckDbModeLabel(string name) => Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(DuckDbModes.Describe(name));
 
     /// <summary>The <c>DuckDB mode</c> pick: each mode with its hint, the saved one under the cursor; true when a pick changed it.</summary>
     private async Task<bool> PickDuckDbModeAsync(Settings.AppSettingsData saved, CancellationToken cancellationToken)
@@ -58,7 +58,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of the <c>DuckDB statements allowed</c> checklist: the mark, the kind, its statements dim. Pinned.</summary>
     public static string DuckDbStatementRow(DuckDbStatementKind kind, bool on) =>
-        Markup.Escape((on ? "[x] " : "[ ] ") + DuckDbStatementKinds.Title(kind).PadRight(20)) + Theme.DimMarkup(Markup.Escape(DuckDbStatementKinds.Statements(kind)));
+        Markup.Escape((on ? "[x] " : "[ ] ") + DuckDbStatementKinds.Title(kind).PadRight(20)) + Theme.DimMarkup(DuckDbStatementKinds.Statements(kind));
 
     /// <summary>
     /// <c>DuckDB statements allowed</c>, SQLite's checklist over the eight kinds: Enter or Space flips one, A all, N none, D the default, until

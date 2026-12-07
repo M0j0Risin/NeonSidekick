@@ -318,7 +318,8 @@ public static partial class BenchText
     /// The Bench grid's <c>in</c> and <c>out</c> cells (2026-12-06, the user's asks: the speeds a run reports, instead of the last run's date):
     /// the prompt speed (<see cref="PromptSpeed(IEnumerable{BenchResult})"/>) compact and the decode speed (<see cref="OutputSpeed"/>) whole, as
     /// bare figures (no <c>tok/s</c>, no <c>~</c>: one column of figures, where <see cref="InputValue"/>'s stands alone and keeps its <c>~</c>);
-    /// null for a figure the results hold none of.
+    /// null for a figure the results hold none of. Over the results given: a grid row passes each test's latest result, the ones its marks
+    /// read (2026-12-07, review #48), and a Recent runs line its own run's (<see cref="RunFigures"/>).
     /// </summary>
     public static (string? In, string? Out) GridSpeeds(IEnumerable<BenchResult> results)
     {

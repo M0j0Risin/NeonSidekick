@@ -15,7 +15,7 @@ internal sealed partial class SettingsMenu
 {
     /// <summary>One row of a family's mode pick: the name padded past <c>read-write</c>, then its hint, dim. Pinned.</summary>
     public static string WriteModeLabel(string name, ServerWriteFamily family) =>
-        Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(Markup.Escape(DatabaseWriteModes.Describe(name, family)));
+        Markup.Escape(name.PadRight(12)) + Theme.DimMarkup(DatabaseWriteModes.Describe(name, family));
 
     /// <summary>A family's mode pick (<see cref="PickSqliteModeAsync"/>'s shape): each mode with its hint, the saved one under the cursor; true when a pick changed it.</summary>
     private async Task<bool> PickWriteModeAsync(SettingsField field, ServerWriteFamily family, string? saved, Action<AppSettingsData, string> set, CancellationToken cancellationToken)
@@ -50,7 +50,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of a family's statements checklist: the mark, the kind, its statements in the family's dialect, dim. Pinned.</summary>
     public static string WriteStatementRow(ServerStatementKind kind, ServerWriteFamily family, bool on) =>
-        Markup.Escape((on ? "[x] " : "[ ] ") + ServerStatementKinds.Title(kind).PadRight(25)) + Theme.DimMarkup(Markup.Escape(family.Statements(kind)));
+        Markup.Escape((on ? "[x] " : "[ ] ") + ServerStatementKinds.Title(kind).PadRight(25)) + Theme.DimMarkup(family.Statements(kind));
 
     /// <summary>
     /// A family's statements checklist (<see cref="EditSqliteStatementsAsync"/>'s shape) over the eight kinds: Enter or Space flips one,

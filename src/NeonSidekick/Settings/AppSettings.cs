@@ -487,7 +487,7 @@ public sealed class AppSettings : IDisposable
 
     /// <summary>
     /// Copies <paramref name="from"/>'s settings over <paramref name="to"/>'s (2026-09-28, <c>/profile push</c> and
-    /// <c>/profile pull</c>; <see cref="Profiles.CopySettings"/>: every setting but the target's working directory). When
+    /// <c>/profile pull</c>; <see cref="Profiles.CopySettings"/>: every setting but the target's working directory and session retention). When
     /// either is the loaded profile the pending save is written first — a push then copies the values on screen, and a
     /// pull leaves no debounced write to bring the old values back over the copy. When <paramref name="to"/> is the loaded
     /// one the copy replaces the data in place and <see cref="Changed"/> fires on the new snapshot, as a reset does;

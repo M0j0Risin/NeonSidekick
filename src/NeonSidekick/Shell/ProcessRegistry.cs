@@ -122,7 +122,11 @@ public sealed class ProcessRegistry : IDisposable
         }
     }
 
-    /// <summary>The foreground runs still running (2026-12-05, the runner's list), oldest first: <c>/process</c>'s Foreground rows. Never the model's.</summary>
+    /// <summary>
+    /// The foreground runs still running (2026-12-05, the runner's list), oldest first: <c>/process</c>'s Foreground rows. The model's
+    /// <c>run_command</c>/<c>execute_code</c> runs, the user's <c>/cmd</c> runs and Ralph checks (2026-12-07, review #44); the model's
+    /// <c>process</c> tool doesn't list them.
+    /// </summary>
     public IReadOnlyList<ProcessSession> Foreground() => _runner.Foreground();
 
     /// <summary>
@@ -313,7 +317,7 @@ public sealed class ProcessRegistry : IDisposable
     /// The user's stop of a foreground run (2026-12-05, <c>/process</c>'s kill and the window's Ctrl+K twice on one): marked
     /// <see cref="ProcessSession.StoppedByUser"/> and killed, nothing alerted — the waiting caller reports it ("stopped by the user").
     /// The end claimed first, so a run moved to the background meanwhile is the registry's (<see cref="StopByUser"/> then). False when
-    /// it isn't a foreground run, has ended, or the kill didn't land.
+    /// it isn't a foreground run, has ended, or the kill didn't land, or another stop already landed (2026-12-07, review #7).
     /// </summary>
     public bool StopForeground(ProcessSession session)
     {
@@ -323,12 +327,22 @@ public sealed class ProcessRegistry : IDisposable
             return false;
         }
 
+        if (!mine && session.Killed)
+        {
+            return false;   // another stop already landed (review #7): this one must not undo its kill or its mark
+        }
+
+        bool marked = session.UserStopMarked;
         session.MarkUserStop();
         if (!session.Kill())
         {
-            // A kill that failed leaves the run as it was (2026-12-06, review #15): its user mark cleared, and the claim given back when it was
-            // this stop's own, so /process b can still move it; never the waiter's.
-            session.MarkUserStop(false);
+            // A kill that failed leaves the run as it was (2026-12-06, review #15): its user mark cleared (unless an earlier stop set it, review #7),
+            // and the claim given back when it was this stop's own, so /process b can still move it; never the waiter's.
+            if (!marked)
+            {
+                session.MarkUserStop(false);
+            }
+
             if (mine)
             {
                 session.ReleaseEnd();

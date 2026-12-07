@@ -107,6 +107,7 @@ public sealed class MenuGridTests
     {
         Assert.Equal("🦊", MenuFilter.Pasted("", " 🦊"));
         Assert.Equal("fox 🦊", MenuFilter.Pasted("fox", " 🦊"));
+        Assert.Equal("fox 🦊", MenuFilter.Pasted("fox ", " 🦊"));   // no doubled space (2026-12-07, review #77)
         Assert.Equal("ab", MenuFilter.Pasted("a", "\nb"));   // the first line that is not blank (2026-10-14; "a b", the lines joined, until then)
         Assert.Equal("first", MenuFilter.Pasted("", "first\r\nsecond"));
         Assert.Equal("x", MenuFilter.Pasted("", "\n\n  x\ny"));

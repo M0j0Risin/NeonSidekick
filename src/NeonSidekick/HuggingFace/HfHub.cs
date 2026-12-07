@@ -59,6 +59,16 @@ public sealed record HfOutcome<T>(T? Value, HfFailure Failure = HfFailure.None, 
 /// </summary>
 public sealed class HfHub : IDisposable
 {
+    /// <summary>
+    /// The Hub's <c>X-Error-Message</c> for a key it refuses (2026-12-07, review #8, as huggingface_hub's <c>hf_raise_for_status</c> reads it):
+    /// the one 401 that means the key, not the repo. Also read by <c>/sampling</c>'s card read before it asks again without the key.
+    /// </summary>
+    public const string InvalidCredentials = "Invalid credentials in Authorization header";
+
+    /// <summary>A response header's first value, or null.</summary>
+    internal static string? HeaderOf(HttpResponseMessage response, string name) =>
+        response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
+
     public const string Category = "HuggingFace";
 
     /// <summary>The host the key goes to, and the one every URL is built on.</summary>
@@ -249,8 +259,10 @@ public sealed class HfHub : IDisposable
                 return HfOutcome<byte[]>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
             }
 
-            // A 401 to a request that carried the key: the key itself was refused (review #17).
-            if (response.StatusCode == HttpStatusCode.Unauthorized && keyed)
+            // A 401 to a request that carried the key, with the Hub's invalid-credentials message: the key itself was refused (review #17).
+            // The Hub answers 401 for private, gated and missing repos alike, keyed or not (2026-12-07, review #8: huggingface_hub's own
+            // hf_raise_for_status reads it so), so only that message means a refused key; else its error code names the case.
+            if (response.StatusCode == HttpStatusCode.Unauthorized && keyed && HeaderOf(response, "X-Error-Message") == InvalidCredentials)
             {
                 DiagnosticLog.Info(Category, $"{url.AbsolutePath}: the API key was refused (401)");
                 return HfOutcome<byte[]>.Fail(HfFailure.KeyRefused);
@@ -258,7 +270,12 @@ public sealed class HfHub : IDisposable
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                return HfOutcome<byte[]>.Fail(api ? HfFailure.NotFound : HfFailure.Gated);
+                return HfOutcome<byte[]>.Fail(HeaderOf(response, "X-Error-Code") switch
+                {
+                    "GatedRepo" => HfFailure.Gated,
+                    "RepoNotFound" => HfFailure.NotFound,
+                    _ => api ? HfFailure.NotFound : HfFailure.Gated,
+                });
             }
 
             if (response.StatusCode == HttpStatusCode.NotFound)

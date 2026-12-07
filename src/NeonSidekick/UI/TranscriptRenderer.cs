@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Files;
 using NeonSidekick.UI.Markdown;
@@ -1221,7 +1222,8 @@ public sealed class TranscriptRenderer : INoticeSink
     {
         _cellMark = null;
         Feed?.End();
-        EndFolding();
+        EndThinking();
+        CloseShellOutput();   // the reply's end clears a watched run, never a pause (2026-12-07, review #16)
         EndRun();
         _glyphPending = false;
         _speakerMarked = false;
@@ -1432,14 +1434,18 @@ public sealed class TranscriptRenderer : INoticeSink
         EndShellOutput();
     }
 
-    // A command's output in the slot (2026-12-06, Item #9): the view's header and summary, the lines kept and their characters, whether the
-    // block is on show yet (it opens on the first line), whether the cap was passed, and whether the reply had said nothing before it.
+    // A command's output in the slot (2026-12-06, Item #9): the view's header and summary (count, expanded), the lines kept (a frozen snapshot each
+    // block holds as it is, 2026-12-07 review #3) and their characters, the lines handed to the part on show (_partLines: what a paused part folds
+    // to, kept or past the cut), whether the block is on show yet (it opens on the first line, a continuation too, or on the cut alone), whether
+    // the cap was passed and its row drawn (_outputCutShown: one cut row a run), and whether the reply had said nothing before it.
     private Func<string>? _outputHeader;
-    private Func<bool, string>? _outputSummary;
-    private readonly List<(string Text, bool IsError)> _outputLines = [];
+    private Func<long, bool, string>? _outputSummary;
+    private ImmutableList<(string Text, bool IsError)> _outputLines = ImmutableList<(string Text, bool IsError)>.Empty;
+    private long _partLines;
     private long _outputChars;
     private int _outputMax;
     private string? _outputCut;
+    private bool _outputCutShown;
     private bool _outputShown;
     private bool _glyphAfterOutput;
 
@@ -1447,27 +1453,36 @@ public sealed class TranscriptRenderer : INoticeSink
     public bool ShellOutputOpen => _outputHeader is not null;
 
     /// <summary>
-    /// A foreground command's output to stream into the slot (2026-12-06, Item #9): <paramref name="header"/> read at every draw (its time ticks),
-    /// <paramref name="summary"/> the fold's words, the lines kept up to <paramref name="maxChars"/> and then <paramref name="cut"/> once. Nothing is
-    /// drawn until the first line (<see cref="AppendShellOutput"/>). False, and nothing is watched, on the plain path or outside a reply: the
-    /// caller waits as before then.
+    /// Whether <see cref="BeginShellOutput"/> would watch a run now (2026-12-07, review #1): a styled reply is open. Pure, so the tool's flow can
+    /// ask it before posting the begin to the turn task, which asks again.
     /// </summary>
-    public bool BeginShellOutput(Func<string> header, Func<bool, string> summary, int maxChars, string cut)
+    public bool CanShowShellOutput => _assistantOpen && _slot;
+
+    /// <summary>
+    /// A foreground command's output to stream into the slot (2026-12-06, Item #9): <paramref name="header"/> read at every draw (its time ticks),
+    /// <paramref name="summary"/> the fold's words for a line count, the lines kept up to <paramref name="maxChars"/> and then <paramref name="cut"/>
+    /// once. Nothing is drawn until the first line (<see cref="AppendShellOutput"/>). False, and nothing is watched, on the plain path or outside a
+    /// reply: the caller waits as before then.
+    /// </summary>
+    public bool BeginShellOutput(Func<string> header, Func<long, bool, string> summary, int maxChars, string cut)
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(summary);
-        if (!_assistantOpen || !_slot)
+        if (!CanShowShellOutput)
         {
             return false;
         }
 
-        EndFolding();
+        EndThinking();
+        CloseShellOutput();
         _outputHeader = header;
         _outputSummary = summary;
-        _outputLines.Clear();
+        _outputLines = ImmutableList<(string Text, bool IsError)>.Empty;
+        _partLines = 0;
         _outputChars = 0;
         _outputMax = Math.Max(1, maxChars);
         _outputCut = null;
+        _outputCutShown = false;
         _pendingCut = cut;
         _outputShown = false;
         return true;
@@ -1477,7 +1492,8 @@ public sealed class TranscriptRenderer : INoticeSink
 
     /// <summary>
     /// The lines printed since the last call, kept until the cap; none is a tick, the block laid out again with its header read afresh. The
-    /// first line opens the block: the reply said so far settled, the bare glyph out of the slot, a tool run ended (as thinking opens).
+    /// first line opens the block: the reply said so far settled, the bare glyph out of the slot, a tool run ended (as thinking opens). A
+    /// continuation after a pause (<see cref="EndShellOutput"/>) opens on its first line too, or on the cut alone.
     /// </summary>
     public void AppendShellOutput(IReadOnlyList<(string Text, bool IsError)> lines)
     {
@@ -1487,6 +1503,7 @@ public sealed class TranscriptRenderer : INoticeSink
             return;
         }
 
+        _partLines += lines.Count;
         foreach (var line in lines)
         {
             if (_outputCut is not null)
@@ -1496,19 +1513,27 @@ public sealed class TranscriptRenderer : INoticeSink
 
             if (_outputChars + line.Text.Length > _outputMax)
             {
+                if (_outputChars == 0)
+                {
+                    // The run's first line is over the cap alone (2026-12-07, review #2): its start is kept, so the block and its cut row show.
+                    string start = TextCut.Safe(line.Text, _outputMax);
+                    _outputLines = _outputLines.Add((start, line.IsError));
+                    _outputChars += start.Length + 1;
+                }
+
                 _outputCut = _pendingCut;
                 break;
             }
 
-            _outputLines.Add(line);
+            _outputLines = _outputLines.Add(line);
             _outputChars += line.Text.Length + 1;
         }
 
         if (!_outputShown)
         {
-            if (_outputLines.Count == 0)
+            if (_outputLines.Count == 0 && (_outputCut is null || _outputCutShown))
             {
-                return;   // a run that prints nothing shows no block
+                return;   // a run that prints nothing shows no block; a part past a cut already drawn opens none either
             }
 
             EndRun();
@@ -1535,30 +1560,54 @@ public sealed class TranscriptRenderer : INoticeSink
             _state = LineState.AtLineStart;
         }
 
-        _pane!.SetLive(new ShellOutputBlock(_outputHeader(), [.. _outputLines], _outputCut, _outputSummary!, ended: false));
+        // The block binds what it holds now (2026-12-07, reviews #3 and #16): a pane flush of the streaming block keeps this count and these lines.
+        var kept = _outputLines;
+        long n = _partLines;
+        var summary = _outputSummary!;
+        _pane!.SetLive(new ShellOutputBlock(_outputHeader(), kept, _outputCut, e => summary(n, e), ended: false));
+        if (_outputCut is not null)
+        {
+            _outputCutShown = true;
+        }
     }
 
+    /// <summary>The watched run's state cleared, a shown block committed folded to the lines its part was handed (the reply's end, a new run).</summary>
+    private void CloseShellOutput() => EndShellOutput(final: true, total: _partLines);
+
     /// <summary>
-    /// The watched output ended: a shown block into the transcript, folded to its summary, the bare glyph back in the slot when the reply had said
-    /// nothing before it; nothing when no line came. Every other write calls it first (<see cref="EndFolding"/>).
+    /// A shown block into the transcript, folded to its summary, the bare glyph back in the slot when the reply had said nothing before it;
+    /// nothing when no line came. Another write pauses the block (<see cref="EndFolding"/>, 2026-12-07, review #16): the part so far commits
+    /// folded to its own lines and the next line opens a continuation under the same header. Only the run's end (<paramref name="final"/>)
+    /// folds to <paramref name="total"/> and clears the run.
     /// </summary>
-    public void EndShellOutput()
+    public void EndShellOutput(bool final = false, long total = 0)
     {
         if (_outputHeader is not { } header)
         {
             return;
         }
 
-        _outputHeader = null;
+        long count = final ? total : _partLines;
+        var summary = _outputSummary!;
+        _partLines = 0;
+        if (final)
+        {
+            _outputHeader = null;
+            _outputSummary = null;
+        }
+
         if (!_outputShown)
         {
             return;
         }
 
+        // Both words frozen from the count (2026-12-07, review #43): the committed fold no longer reads the session.
+        string folded = summary(count, false);
+        string open = summary(count, true);
         _outputShown = false;
         using (_pane!.Batch())
         {
-            _pane.SetLive(new ShellOutputBlock(header(), [.. _outputLines], _outputCut, _outputSummary!, ended: true));
+            _pane.SetLive(new ShellOutputBlock(header(), _outputLines, _outputCut, e => e ? open : folded, ended: true));
             _pane.CommitLive();
             if (_glyphAfterOutput)
             {
@@ -1573,7 +1622,7 @@ public sealed class TranscriptRenderer : INoticeSink
             }
         }
 
-        _outputLines.Clear();
+        _outputLines = ImmutableList<(string Text, bool IsError)>.Empty;
         _skipLeadingWhitespace = true;
     }
 

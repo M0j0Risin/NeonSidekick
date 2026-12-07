@@ -27,12 +27,13 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     private bool _inputClosed;
     private bool _disposed;
     private bool _userStop;
-    private int _hold;   // HoldForeground, HoldEnding or HoldDetached (2026-12-05): who owns the run's end
+    private int _hold;   // HoldForeground, HoldEnding, HoldDetached (2026-12-05) or HoldStopping (2026-12-07, review #36): who owns the run's end
     private readonly TaskCompletionSource _detached = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private const int HoldForeground = 0;
     private const int HoldEnding = 1;
     private const int HoldDetached = 2;
+    private const int HoldStopping = 3;   // a stop's claim, given back if its kill fails, unless a waiter upgraded it to HoldEnding
 
     internal ProcessSession(string id, ProcessLaunch launch, ShellChild child, TimeProvider time)
     {
@@ -86,23 +87,42 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// <summary>
     /// The waiter's claim before it kills the run (a timeout, Esc, the user's stop): false once the run was moved to the background, which
     /// then owns it (2026-12-05, review #2 pass 11: a move landing as the timeout fired would adopt a run the tool then killed). True again
-    /// for a second claim.
+    /// for a second claim. It also upgrades a stop's claim (<see cref="TryClaimEndFresh"/>, 2026-12-07, review #36), so a stop whose kill
+    /// fails can no longer give it back.
     /// </summary>
-    public bool TryClaimEnd() => Interlocked.CompareExchange(ref _hold, HoldEnding, HoldForeground) != HoldDetached;
+    public bool TryClaimEnd()
+    {
+        while (true)
+        {
+            int was = Volatile.Read(ref _hold);
+            if (was == HoldDetached)
+            {
+                return false;
+            }
+
+            if (was == HoldEnding || Interlocked.CompareExchange(ref _hold, HoldEnding, was) == was)
+            {
+                return true;
+            }
+        }
+    }
 
     /// <summary>
-    /// <see cref="TryClaimEnd"/> telling whose claim it is (2026-12-06, review #15): <paramref name="mine"/> when this call took it, not a claim
-    /// already made (the waiter's), so a stop whose kill fails gives back its own claim alone.
+    /// A stop's claim (2026-12-06, review #15; Stopping since 2026-12-07, review #36): <paramref name="mine"/> when this call took it, not a
+    /// claim already made (the waiter's, or another stop's), so a stop whose kill fails gives back its own claim alone.
     /// </summary>
     internal bool TryClaimEndFresh(out bool mine)
     {
-        int was = Interlocked.CompareExchange(ref _hold, HoldEnding, HoldForeground);
+        int was = Interlocked.CompareExchange(ref _hold, HoldStopping, HoldForeground);
         mine = was == HoldForeground;
         return was != HoldDetached;
     }
 
-    /// <summary>A claim taken by <see cref="TryClaimEndFresh"/> given back after a kill that failed (review #15): the run can be moved again.</summary>
-    internal void ReleaseEnd() => Interlocked.CompareExchange(ref _hold, HoldForeground, HoldEnding);
+    /// <summary>
+    /// A stop's claim (<see cref="TryClaimEndFresh"/>) given back after a kill that failed (review #15): the run can be moved again. Only a
+    /// claim no waiter has upgraded (review #36).
+    /// </summary>
+    internal void ReleaseEnd() => Interlocked.CompareExchange(ref _hold, HoldForeground, HoldStopping);
 
     /// <summary>The registry's claim before it adopts the run: false once its end was claimed (or it was moved already). Sets <see cref="Detached"/>.</summary>
     internal bool TryDetach()
@@ -137,6 +157,9 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
 
     /// <summary>The user's stop asked for (<see cref="ProcessRegistry.StopByUser"/>), before the kill; <paramref name="on"/> false clears it after a kill that failed (review #15).</summary>
     internal void MarkUserStop(bool on = true) => Volatile.Write(ref _userStop, on);
+
+    /// <summary>Whether a user's stop was asked for already, landed or not (2026-12-07, review #7): a second stop leaves the first one's mark.</summary>
+    internal bool UserStopMarked => Volatile.Read(ref _userStop);
 
     /// <summary>
     /// Whether the child runs in a job of its own (2026-10-12, the shell review; Windows, <see cref="ProcessChild"/>): <see cref="Kill"/>
@@ -227,16 +250,18 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// <summary>
     /// <see cref="WaitAsync"/> that draws as the run prints (2026-12-06, Item #9; <c>/cmd</c>'s loop until then): <paramref name="draw"/> on the
     /// caller's own flow (never a pump thread) at each new line and every <paramref name="interval"/>, on this session's clock. True once it
-    /// exited (drawn once more, the pumps drained) or <paramref name="orWhen"/> completed; false on the timeout; the token's cancellation throws.
+    /// exited (drawn once more, the pumps drained) or <paramref name="orWhen"/> completed; false on the timeout; the token's cancellation throws,
+    /// unless the run has already exited (2026-12-07, review #58: the exit is checked first, as <see cref="WaitAsync"/> does).
     /// One wait of each kind at a time, all ended with the loop.
     /// </summary>
     public async Task<bool> WatchAsync(TimeSpan timeout, TimeSpan interval, Action draw, CancellationToken cancellationToken, Task? orWhen = null)
     {
         ArgumentNullException.ThrowIfNull(draw);
         using var appended = new SemaphoreSlim(0);
+        bool closed = false;   // set before the unsubscribe (review #67): a raise already under way never touches the disposed semaphore
         void Wake()
         {
-            if (appended.CurrentCount == 0)
+            if (!Volatile.Read(ref closed) && appended.CurrentCount == 0)
             {
                 appended.Release();
             }
@@ -251,12 +276,13 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
         {
             while (true)
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 if (HasExited || orWhen?.IsCompleted == true)
                 {
                     draw();
                     return true;
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
 
                 var left = timeout - _time.GetElapsedTime(started);
                 if (left <= TimeSpan.Zero)
@@ -267,7 +293,6 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
                 line ??= appended.WaitAsync(waits.Token);
                 tick ??= Task.Delay(interval < left ? interval : left, _time, waits.Token);
                 await (orWhen is null ? Task.WhenAny(Exited, line, tick) : Task.WhenAny(Exited, orWhen, line, tick)).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
                 line = line.IsCompleted ? null : line;
                 tick = tick.IsCompleted ? null : tick;
                 draw();
@@ -275,6 +300,7 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
         }
         finally
         {
+            Volatile.Write(ref closed, true);
             Output.Appended -= Wake;
             waits.Cancel();
         }
@@ -329,6 +355,7 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
     /// </summary>
     public bool Kill()
     {
+        bool was = Killed;
         try
         {
             // On a Mac also after the child's own exit while what it left is still running and its output still drains (the code review,
@@ -344,8 +371,8 @@ public sealed class ProcessSession : IDisposable, IAsyncDisposable
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)
         {
             // Already gone, or not ours to kill: the wait ends either way. Not killed by us (2026-12-06, review #15: a kill that threw left
-            // Killed set, so a later end read "stopped by the user").
-            Killed = false;
+            // Killed set, so a later end read "stopped by the user"). A kill that landed before stays (2026-12-07, review #7).
+            Killed = was;
         }
 
         return false;

@@ -102,8 +102,9 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// <summary>
     /// <paramref name="modelId"/>'s extra server stopped, every owner's hold dropped (2026-12-05, the extras' idle unload): <c>(info, false)</c>
     /// stopped; <c>(null, false)</c> not running, or running at another address than <paramref name="liveUrl"/> (2026-12-06, review #4: a newer
-    /// server of the same model, started since the countdown began, is never the one stopped); <c>(null, true)</c> a start holds the extras'
-    /// gate, so try again later. Never waits on the gate: the screen's idle line calls it.
+    /// server of the same model, started since the countdown began, is never the one stopped), or already stopping; <c>(null, true)</c> a start
+    /// holds the extras' gate, so try again later. Never waits on the gate: the screen's idle line calls it. Since 2026-12-07 (review #61) it
+    /// returns at once and the process ends on the pool (a stop can take seconds); the server is no longer listed from the call on.
     /// </summary>
     (EmbeddedServerInfo? Stopped, bool Busy) StopExtra(string modelId, Uri liveUrl);
 
@@ -168,6 +169,12 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     private sealed record ExtraServer(string ModelId, ILlamaServerHost Host)
     {
         public HashSet<ExtraOwner> Owners { get; } = [];
+
+        /// <summary>
+        /// The idle stop running on the pool (2026-12-07, review #61), completed when none is; it never faults. A start, a stop of every extra
+        /// and the dispose wait for it before they touch the host again; until it completes the server is not listed.
+        /// </summary>
+        public Task Stopping { get; set; } = Task.CompletedTask;
     }
 
     // The kill switch (2026-10-01): the starts in progress, by model id, and how many kills there were — a start that saw
@@ -335,7 +342,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         {
             lock (_extrasLock)
             {
-                return _extras.Select(e => e.Host.Running).OfType<EmbeddedServerInfo>().ToList();
+                return _extras.Where(e => e.Stopping.IsCompleted).Select(e => e.Host.Running).OfType<EmbeddedServerInfo>().ToList();
             }
         }
     }
@@ -344,7 +351,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     {
         lock (_extrasLock)
         {
-            return _extras.Where(e => e.Owners.Contains(owner)).Select(e => e.Host.Running).OfType<EmbeddedServerInfo>().ToList();
+            return _extras.Where(e => e.Owners.Contains(owner) && e.Stopping.IsCompleted).Select(e => e.Host.Running).OfType<EmbeddedServerInfo>().ToList();
         }
     }
 
@@ -360,6 +367,19 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         await _extrasGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // An idle stop still ending this model's server (review #61) finishes first, so the start never reads the dying one as running.
+            // Only a holder of the gate sets a stop, so none starts meanwhile.
+            Task stopping;
+            lock (_extrasLock)
+            {
+                stopping = _extras.FirstOrDefault(e => string.Equals(e.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))?.Stopping ?? Task.CompletedTask;
+            }
+
+            if (!stopping.IsCompleted)
+            {
+                await stopping.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             ExtraServer extra;
             lock (_extrasLock)
             {
@@ -409,26 +429,32 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
         try
         {
-            ILlamaServerHost? host = null;
             lock (_extrasLock)
             {
-                // The server the countdown was for, by its address, before anything is dropped (review #4).
-                if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is { } extra
-                    && extra.Host.Running?.BaseUrl == liveUrl)
+                // The server the countdown was for, by its address, before anything is dropped (review #4); one already stopping is left be.
+                if (_extras.FirstOrDefault(e => string.Equals(e.ModelId, modelId, StringComparison.OrdinalIgnoreCase)) is not { } extra
+                    || !extra.Stopping.IsCompleted || extra.Host.Running is not { } running || running.BaseUrl != liveUrl)
                 {
-                    extra.Owners.Clear();
-                    host = extra.Host;
+                    return (null, false);
                 }
-            }
 
-            if (host?.Running is not { } running)
-            {
-                return (null, false);
+                // The process ends on the pool (review #61: up to 5 s, 10 on a Mac, on the screen's idle line before).
+                extra.Owners.Clear();
+                var host = extra.Host;
+                extra.Stopping = Task.Run(() =>
+                {
+                    try
+                    {
+                        host.Stop();
+                        DiagnosticLog.Info(Category, $"Stopped the extra llama-server for {running.ModelId}.");
+                    }
+                    catch (Exception e) when (e is not OutOfMemoryException)
+                    {
+                        DiagnosticLog.Warn(Category, $"The extra llama-server for {running.ModelId} did not stop: {e.Message}");
+                    }
+                });
+                return (running, false);
             }
-
-            host.Stop();
-            DiagnosticLog.Info(Category, $"Stopped the extra llama-server for {running.ModelId}.");
-            return (running, false);
         }
         finally
         {
@@ -443,7 +469,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         _extrasGate.Wait();
         try
         {
-            List<ILlamaServerHost> hosts;
+            List<(ILlamaServerHost Host, Task Stopping)> hosts;
             lock (_extrasLock)
             {
                 hosts = [];
@@ -455,12 +481,13 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
                     }
 
                     extra.Owners.Clear();
-                    hosts.Add(extra.Host);
+                    hosts.Add((extra.Host, extra.Stopping));
                 }
             }
 
-            foreach (var host in hosts)
+            foreach (var (host, stopping) in hosts)
             {
+                stopping.Wait();   // an idle stop still ending it (review #61): it is then not listed, nor stopped twice
                 if (host.Running is { } running)
                 {
                     host.Stop();
@@ -601,19 +628,30 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     public async ValueTask DisposeAsync()
     {
         await _host.DisposeAsync().ConfigureAwait(false);
-        List<ILlamaServerHost> extras;
+        List<(ILlamaServerHost Host, Task Stopping)> extras;
         lock (_extrasLock)
         {
-            extras = _extras.Select(e => e.Host).ToList();
+            extras = _extras.Select(e => (e.Host, e.Stopping)).ToList();
             _extras.Clear();
         }
 
-        foreach (var host in extras)
+        foreach (var (host, stopping) in extras)
         {
+            // An idle stop holds the host's own gate (review #61): disposing under it would release a disposed semaphore, two stops overlapping.
+            await stopping.ConfigureAwait(false);
             await host.DisposeAsync().ConfigureAwait(false);
         }
 
         _extrasGate.Dispose();
+    }
+
+    /// <summary>Every extra's idle stop finished (2026-12-07, review #61), for tests.</summary>
+    internal Task ExtrasStopped()
+    {
+        lock (_extrasLock)
+        {
+            return Task.WhenAll(_extras.Select(e => e.Stopping).ToList());
+        }
     }
 
     private async Task<EmbeddedServerInfo> StartOnAsync(ILlamaServerHost host, LlamaBackend backend, EmbeddedModel model, AppSettingsData effective, bool auto, Action<string>? phase, Func<CancellationToken, Task>? beforeLoad, int kills, CancellationToken cancellationToken)

@@ -13,7 +13,8 @@ public class SearXNGBoundaryTests
     // A using or a qualified name, not the bare words: AboutText's component row says "SearXNG.Net" as plain text.
     private static readonly Regex LibraryReference = new(@"\busing\s+(static\s+)?(\w+\s*=\s*)?(global::)?SearXNG\.Net\b|\bSearXNG\.Net\.[A-Z]", RegexOptions.CultureInvariant);
 
-    private static string RepoRoot()
+    /// <summary>The repository's root, found up from the test's folder; shared with the source scans of other tests (<c>ThemeTests</c>).</summary>
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NeonSidekick.slnx")))

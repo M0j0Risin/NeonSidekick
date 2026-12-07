@@ -23,7 +23,7 @@ internal sealed partial class ChatScreen
         }
 
         // The foreground runs first (2026-12-05), the ids padded to the widest so the columns line up, the times in whole seconds as the pane's.
-        var sessions = _processes.Foreground().Concat(_processes.List()).ToList();
+        var sessions = ListedRuns(_processes);
         if (sessions.Count == 0)
         {
             sink.Notice(ProcessWindowText.NoneYet);
@@ -98,5 +98,15 @@ internal sealed partial class ChatScreen
 
     /// <summary><c>/process</c>'s argument list: every session's id, newest first, noted with its state and command (<see cref="ProcessWindowText.CompletionNote"/>); foreground runs too (2026-12-05).</summary>
     private IReadOnlyList<CompletionItem> ProcessChoices() =>
-        _processes.Foreground().Concat(_processes.List()).Reverse().Select(s => new CompletionItem(s.Id, ProcessWindowText.CompletionNote(s))).ToList();
+        ListedRuns(_processes).Reverse().Select(s => new CompletionItem(s.Id, ProcessWindowText.CompletionNote(s))).ToList();
+
+    /// <summary>
+    /// The foreground runs, then the background ones, from one read of both lists (2026-12-07, review #41, as the pane's
+    /// <see cref="ProcessRegistry.Snapshot"/>): two reads around a move could list a run twice. The list card's rows and the argument list.
+    /// </summary>
+    internal static IReadOnlyList<ProcessSession> ListedRuns(ProcessRegistry processes)
+    {
+        var (foreground, background) = processes.Snapshot();
+        return [.. foreground, .. background];
+    }
 }

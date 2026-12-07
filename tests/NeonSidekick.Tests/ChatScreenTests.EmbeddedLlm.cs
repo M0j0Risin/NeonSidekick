@@ -43,13 +43,14 @@ public partial class ChatScreenTests
         // Every row's detail in one column: the names padded as the catalog pads them, the quantisations after, and the
         // detail's · under one another (2026-09-29). The installed models alone (later that day, the user's ask): a
         // download starts from /settings › Local › Embedded, never from /server.
-        // The size alone since 2026-12-06 (the user's asks); a prompt draws no headings, so the Embedded name stays here.
-        Assert.Contains("Embedded       " + "Gemma 4 E2B".PadRight(32) + "UD-Q4_K_XL  4.3 GB", output);
-        Assert.Contains("Embedded       " + "Gemma 4 12B QAT Uncensored".PadRight(32) + "Q4_K_M      7.8 GB", output);
+        // The size alone since 2026-12-06 (the user's asks); a prompt draws no headings, so the Embedded name stays here, and its
+        // one list has one set of columns (2026-12-07, review #69): the size right-aligned under the URL row's "1 chat model".
+        Assert.Contains("Embedded       " + "Gemma 4 E2B".PadRight(32) + "UD-Q4_K_XL" + "  " + "4.3 GB".PadLeft(12), output);
+        Assert.Contains("Embedded       " + "Gemma 4 12B QAT Uncensored".PadRight(32) + "Q4_K_M".PadRight(10) + "  " + "7.8 GB".PadLeft(12), output);
         Assert.DoesNotContain("installed · ", output);
         Assert.DoesNotContain("download  · ", output);
         Assert.DoesNotContain("Gemma 4 E4B QAT", output);
-        Assert.Contains("LM Studio      " + "http://127.0.0.1:1234/v1" + "  1 chat model", output);   // its section's columns its own (2026-12-06)
+        Assert.Contains("LM Studio      " + "http://127.0.0.1:1234/v1".PadRight(42) + "  1 chat model", output);   // as wide as the widest name and quantisation (review #69)
         Assert.Matches(@"4\.3 GB +⚡", output);   // the drafter column (2026-09-29), one column down the list
         Assert.Contains("  · 🖥️ LLM URL: " + EmbeddedLlmText.UrlDisplay, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);

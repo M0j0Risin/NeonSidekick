@@ -1451,6 +1451,54 @@ public sealed class ShellTests
         Assert.False(NeonSidekick.EmbeddedLlm.ChildJob.HoldsProcesses(0));
     }
 
+    /// <summary>
+    /// A kill that fails after one that landed (2026-12-07, review #7): the run stays killed, so a second stop can't undo the first. A fake child,
+    /// since a real one can't be made to fail its kill on demand.
+    /// </summary>
+    [Fact]
+    public void ProcessSession_AKillThatThrows_AfterOneThatLanded_LeavesItKilled()
+    {
+        using var child = new Fakes.FakeShellChild();
+        var session = new ProcessSession("run_0a0b0c", new ProcessLaunch("cmd", null, "/c x", Path.GetTempPath(), "x", "cmd"), child, TimeProvider.System);
+
+        Assert.True(session.Kill());
+        Assert.True(session.Killed);
+        child.KillThrows = true;
+        Assert.False(session.Kill());
+        Assert.True(session.Killed);
+        Assert.Equal(2, child.Kills);
+
+        // A first kill that throws leaves it as it was: not killed (review #15).
+        using var other = new Fakes.FakeShellChild { KillThrows = true };
+        var fresh = new ProcessSession("run_0d0e0f", new ProcessLaunch("cmd", null, "/c x", Path.GetTempPath(), "x", "cmd"), other, TimeProvider.System);
+        Assert.False(fresh.Kill());
+        Assert.False(fresh.Killed);
+    }
+
+    /// <summary>One reader that throws doesn't keep the others from hearing a line (2026-12-07, review #67).</summary>
+    [Fact]
+    public void OutputBuffer_AThrowingReader_DoesNotStopTheNext()
+    {
+        var buffer = new OutputBuffer();
+        int heard = 0;
+        buffer.Appended += () => throw new ObjectDisposedException("semaphore");
+        buffer.Appended += () => heard++;
+
+        buffer.Append("x", isError: false);
+
+        Assert.Equal(1, heard);
+    }
+
+    /// <summary>The live header's cut never splits an emoji (2026-12-07, review #46): one at index 158 is dropped whole.</summary>
+    [Fact]
+    public void OutputLiveHeader_CutsBeforeAnEmoji_NeverThroughIt()
+    {
+        string header = ShellText.OutputLiveHeader("cmd", TimeSpan.Zero, new string('x', 158) + "\U0001F600" + new string('y', 40));
+
+        Assert.EndsWith(new string('x', 158) + "\u2026", header);
+        Assert.DoesNotContain('\uD83D', header);
+    }
+
     /// <summary>The spill line's recognizer sits beside CutLine (2026-11-10, review P1-8), so the two can't drift.</summary>
     [Fact]
     public void SpillLine_FindsCutLinesFileForms_NotTheFilelessOne()

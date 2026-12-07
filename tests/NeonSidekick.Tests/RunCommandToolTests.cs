@@ -415,6 +415,30 @@ public sealed class RunCommandToolTests : IDisposable
         await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
     }
 
+    /// <summary>
+    /// A move mid-stream (2026-12-07, review #40): the poll cursor comes from the same read as the lines the result shows, so the
+    /// <c>process</c> tool's next read starts on the line after the result's last. The race can't be forced; the invariant it breaks is checked.
+    /// </summary>
+    [WindowsFact]
+    public async Task AMoveMidStream_ThePollCursor_IsTheResultsLastLine()
+    {
+        var run = _tool.InvokeAsync(Args(("command", "for /L %i in (1,1,10000000) do @echo %i")));
+        for (int i = 0; i < 200 && (_registry.Foreground().Count == 0 || _registry.Foreground()[0].Output.TotalLines < 50); i++)
+        {
+            await Task.Delay(25);
+        }
+
+        var session = Assert.Single(_registry.Foreground());
+        Assert.Equal(BackgroundOutcome.Moved, _registry.Background(session));
+        string result = (string)(await run.AsTask().WaitAsync(TimeSpan.FromSeconds(60)))!;
+        long cursor = session.PollCursor;
+        Assert.True(_registry.StopByUser(session) || session.HasExited);
+        await session.Exited.WaitAsync(TimeSpan.FromSeconds(60));
+
+        string last = result.Split('\n').Select(l => l.Trim()).Last(l => l.Length > 0 && l.All(char.IsAsciiDigit));
+        Assert.Equal(long.Parse(last, System.Globalization.CultureInfo.InvariantCulture), cursor);
+    }
+
     [WindowsFact]
     public async Task AForegroundRunStoppedFromTheList_SaysTheUserStoppedIt()
     {

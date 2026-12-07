@@ -149,7 +149,7 @@ internal sealed partial class SettingsMenu
         "must be " + AppSettingsData.MinCameraWatchMinGapSeconds.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxCameraWatchMinGapSeconds.ToString(CultureInfo.InvariantCulture) + " seconds";
 
     /// <summary>One row of the camera mode pickers: the name padded to nine (<c>disabled</c> is eight), then its hint, dim. Pinned.</summary>
-    public static string CameraModeLabel(string name, string hint) => Markup.Escape(name.PadRight(9)) + Theme.DimMarkup(Markup.Escape(hint));
+    public static string CameraModeLabel(string name, string hint) => Markup.Escape(name.PadRight(9)) + Theme.DimMarkup(hint);
 
     /// <summary>
     /// The four camera pickers (2026-10-02), and the screen capture's ask (2026-10-04, the shutter's shape): the shutter and the preview over their names with a hint each, the resolution over

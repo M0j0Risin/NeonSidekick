@@ -218,7 +218,8 @@ public static partial class HfQuants
 
     /// <summary>
     /// The tiers of quants that share a label, from their <see cref="Stem"/>s (2026-12-06): (1) the text after the label's last match, its leading
-    /// separator and a leading <c>MTP</c> token dropped (<c>VERY-LOW</c>), when every member has one and no two share it; else (2) the text before
+    /// separator and a leading <c>MTP</c> token dropped (<c>VERY-LOW</c>), when no two share it, one member allowed none (it keeps no tier:
+    /// <c>NVFP4</c> beside <c>NVFP4-ORIG</c>, 2026-12-07, review #24); else (2) the text before
     /// the label with the group's common whole-token prefix trimmed (<c>Instruct</c> beside none), when no two share it; else (3) none. Never a
     /// character-level trim: <c>LOW</c> beside <c>VERY-LOW</c> would cut to nothing and <c>VERY</c>.
     /// </summary>
@@ -226,9 +227,9 @@ public static partial class HfQuants
     {
         var cut = stems.Select(s => LabelPattern().Matches(s) is { Count: > 0 } m ? (Before: s[..m[^1].Index], After: s[(m[^1].Index + m[^1].Length)..]) : (Before: s, After: "")).ToList();
         var after = cut.Select(c => DropMtp(c.After.TrimStart('-', '_', '.'))).ToList();
-        if (after.All(a => a.Length > 0) && after.Distinct(StringComparer.OrdinalIgnoreCase).Count() == after.Count)
+        if (after.Count(a => a.Length == 0) <= 1 && after.Distinct(StringComparer.OrdinalIgnoreCase).Count() == after.Count)
         {
-            return [.. after];
+            return [.. after.Select(a => a.Length == 0 ? null : a)];
         }
 
         var tokens = cut.Select(c => TokenPattern().Matches(c.Before)).ToList();

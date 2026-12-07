@@ -55,6 +55,19 @@ public sealed class BrowserPdfReaderTests
         return Encoding.ASCII.GetBytes(pdf.ToString());
     }
 
+    /// <summary>
+    /// The annotation read cuts every string through one guarded helper (2026-12-07, review #68), so a cut never ends on a lone high surrogate;
+    /// no bare slice is left. A live read needs Edge, so the expression is checked.
+    /// </summary>
+    [Fact]
+    public void TheAnnotationRead_CutsThroughTheGuardedHelper()
+    {
+        string expression = BrowserPdfReader.AnnotationsExpression(1, 2, 10);
+        Assert.Contains("const cut = (s, n) => { s = String(s).slice(0, n); return s.toWellFormed ? s.toWellFormed() : s.replace(/[\\uD800-\\uDBFF]$/, ''); };", expression, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(expression, @"\.slice\(0, "));   // the helper's own
+        Assert.DoesNotContain("\uD800", expression, StringComparison.Ordinal);   // escaped for the script, never a lone surrogate in the string
+    }
+
     [Fact]
     public void TheModules_AreEmbedded()
     {

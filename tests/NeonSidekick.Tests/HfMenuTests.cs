@@ -206,6 +206,43 @@ public sealed class HfMenuTests
         Assert.Equal([Theme.DimMarkup(HfText.NothingMatches("✅ fits"))], none.Rows);
     }
 
+    /// <summary>
+    /// A fit word typed overrides the cycle (2026-12-07, review #9): <c>qwen nofit</c> under fits keeps won't fit alone, the button reads won't
+    /// fit, and a press takes the word out and steps on to any; the opening choice follows the marks (review #10).
+    /// </summary>
+    [Fact]
+    public void ATypedFitWord_OverridesTheCycle_AndAPressTakesItOut()
+    {
+        var fit = HfTestData.Fit();
+        var fits = HfTestData.Repo("a/fits-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 5_000_000_000)]);
+        var wont = HfTestData.Repo("a/wont-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 60_000_000_000)]);
+        var (page, shown) = HfMenu.ListPage(View(text: "gguf nofit", loaded: [fits, wont], choice: HfFitChoice.Fits));
+        Assert.Equal([wont], shown);
+        Assert.Contains(HfText.HereLegend(HfText.FitCycleTitle(HfFitChoice.NoFit)), page.CaptionNote);   // the cycle button reads won't fit
+        Assert.DoesNotContain(HfText.HereLegend(HfText.FitCycleTitle(HfFitChoice.Fits)), page.CaptionNote);
+        Assert.Equal(HfFitChoice.NoFit, HfMenu.ShownFit("qwen nofit", HfFitChoice.Fits));
+        Assert.Equal(HfFitChoice.Fits, HfMenu.ShownFit("qwen", HfFitChoice.Fits));
+
+        Assert.Equal(("qwen", 4, HfFitChoice.Any), HfMenu.CyclePress("qwen nofit", 10, HfFitChoice.Fits));
+        Assert.Equal(("qwen", 2, HfFitChoice.NoFit), HfMenu.CyclePress("qwen", 2, HfFitChoice.Fits));
+
+        Assert.Equal(HfFitChoice.Fits, HfMenu.OpeningChoice(HfFitChoice.Fits, hasMarks: true));
+        Assert.Equal(HfFitChoice.Fits, HfMenu.OpeningChoice(null, hasMarks: true));
+        Assert.Equal(HfFitChoice.NoFit, HfMenu.OpeningChoice(HfFitChoice.NoFit, hasMarks: true));
+        Assert.Equal(HfFitChoice.Any, HfMenu.OpeningChoice(HfFitChoice.Fits, hasMarks: false));   // no marks: any, whatever was typed
+    }
+
+    /// <summary>Tab at the length cap: no space, or nothing at all, never a cut word (2026-12-07, review #75).</summary>
+    [Fact]
+    public void Completed_AtTheCap_DropsTheSpace_ThenGivesUp()
+    {
+        int cap = HfMenu.FilterMaxLength;
+        Assert.Equal("ab word ", HfMenu.Completed("ab ", "word"));
+        string near = new string('q', cap - 5) + " ";
+        Assert.Equal(near + "word", HfMenu.Completed(near, "word"));   // cap − 4 + 4: no room for the space
+        Assert.Null(HfMenu.Completed(near, "words"));
+    }
+
     [Fact]
     public void Catalog_KeepsTheCatalogsRows()
     {
@@ -339,6 +376,22 @@ public sealed class HfMenuTests
         Assert.Contains(" — ", big);
         Assert.DoesNotContain(" ctx", big);
         Assert.Contains(" ctx", small);
+    }
+
+    /// <summary>A ✅ quant whose real KV shape holds no context reads 🚫 and a dash, never ✅ beside — (2026-12-07, review #23).</summary>
+    [Fact]
+    public void TheFilesTab_AFitTheShapeContradicts_ReadsWontFit_AndADash()
+    {
+        var heavy = HfKv.FromHeader(HfTestData.HeavyKv().Header()).Shape!;
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q2_K.gguf", 2_000_000_000)]);
+        var quants = fit.Quants(repo);
+        Assert.Equal(FitMark.Fits, quants[0].Mark);
+        var columns = HfMenu.QuantColumnsOf(repo, quants, fit, heavy, 262_144);
+        string row = Plain(HfMenu.QuantRow(repo, quants[0], fit, heavy, 262_144, columns));
+        Assert.Contains(EmbeddedLlmText.FitGlyph(FitMark.WontFit), row);
+        Assert.DoesNotContain(EmbeddedLlmText.FitGlyph(FitMark.Fits), row);
+        Assert.Contains(" — ", row);
     }
 
     [Fact]

@@ -1839,7 +1839,8 @@ public static partial class UsageText
     /// <summary>
     /// The performance bar's TTFT figure (2026-12-06, the user's ask): the latest request's wait for its first token, <see cref="TokenTally.LastKnownWait"/>;
     /// null while <see cref="TokenTally.HintHidden"/> (after a connect, until the new model's first report), as <see cref="TokensPerSecond"/> is. It
-    /// changes when the first token arrives, never counting up while a request waits. Pure.
+    /// changes when the request's usage report lands, at its end (2026-12-07, review #27), never as the first token arrives nor counting up
+    /// while a request waits. Pure.
     /// </summary>
     public static TimeSpan? FirstTokenWait(TokenTally tally)
     {

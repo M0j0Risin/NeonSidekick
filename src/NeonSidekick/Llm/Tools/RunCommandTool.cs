@@ -388,8 +388,9 @@ public sealed class RunCommandTool : AIFunction
             {
                 // Moved to the background (Detached completed the wait, or won the claim as it ended): the output so far, the process tool's hint.
                 detached = true;
-                var sofar = session.Output.Snapshot(out _);
-                session.PollCursor = session.Output.TotalLines;
+                // The cursor from the same read as the lines (2026-12-07, review #40): a line landing between two reads was neither shown nor polled.
+                var sofar = session.Output.Snapshot(out long gone);
+                session.PollCursor = gone + sofar.Count;
                 DiagnosticLog.Info(ShellKinds.Category, ShellText.RunLogLine(request.Kind, command, ShellText.Tagged("moved to the background after " + ShellText.Elapsed(session.Elapsed), session.Isolated), session.Output.TotalChars));
                 return ShellText.Background(ShellText.MovedToBackground(session.Id, request.Kind, session.Elapsed, session.Pid, command), sofar, maxChars);
             }

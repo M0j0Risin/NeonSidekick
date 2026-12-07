@@ -110,13 +110,22 @@ public sealed class OutputBuffer
 
     private void Raise()
     {
-        try
+        if (Appended is not { } appended)
         {
-            Appended?.Invoke();
+            return;
         }
-        catch
+
+        // Each reader on its own (2026-12-07, review #67): one that fails must not take the pump down with it (DiagnosticBuffer's rule), nor
+        // keep the readers after it from hearing the line.
+        foreach (var handler in appended.GetInvocationList())
         {
-            // A reader that fails must not take the pump down with it (DiagnosticBuffer's rule).
+            try
+            {
+                ((Action)handler)();
+            }
+            catch
+            {
+            }
         }
     }
 

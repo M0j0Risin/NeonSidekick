@@ -212,6 +212,19 @@ public sealed class OfficeExtrasTests
     }
 
     [Fact]
+    public void Word_AHeadingDeletedWhole_LeavesTheChangesAfterIt_UnderTheHeadingBefore()
+    {
+        // Review #47: the deleted heading read as an empty name, and the changes after it were filed under "".
+        string body = P("Intro", "Heading1") +
+            "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:del w:id=\"1\" w:author=\"Ana Ruiz\"><w:r><w:delText>Old heading</w:delText></w:r></w:del></w:p>" +
+            "<w:p><w:ins w:id=\"2\" w:author=\"Ana Ruiz\"><w:r><w:t>Later words.</w:t></w:r></w:ins></w:p>";
+        string answer = Read(Docx(body), "doc.docx", new OfficeRequest(Changes: true));
+
+        Assert.Contains(OfficeText.ChangeLine(OfficeText.Under("Intro"), "Ana Ruiz", true, "Later words."), answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("under \"\"", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Word_AnEmptyChange_KeepsTheSpaceBetweenWords()
     {
         // Review #56: the empty change's mark was taken back with the pending space.
@@ -360,6 +373,27 @@ public sealed class OfficeExtrasTests
     }
 
     [Fact]
+    public void Excel_AWholeSheetRead_FullOfComments_WithSomePastTheUsedRange_StaysWithinItsBudget()
+    {
+        // Review #37: the line naming the comments past the used range was added after the table and the comments had taken the whole budget.
+        var d = Transitional;
+        var rows = new System.Text.StringBuilder();
+        var comments = new System.Text.StringBuilder();
+        for (int i = 1; i <= 300; i++)
+        {
+            rows.Append("<row r=\"").Append(i).Append("\"><c r=\"A").Append(i).Append("\"><v>").Append(i).Append("</v></c></row>");
+            comments.Append("<comment ref=\"A").Append(i).Append("\" authorId=\"0\"><text><t>Note ").Append(i).Append(' ').Append(new string('z', 400)).Append("</t></text></comment>");
+        }
+
+        comments.Append("<comment ref=\"C400\" authorId=\"0\"><text><t>Past it.</t></text></comment><comment ref=\"C401\" authorId=\"0\"><text><t>Past it too.</t></text></comment>");
+        string notes = $"<comments xmlns=\"{d.S}\"><authors><author>Ann Lee</author></authors><commentList>" + comments + "</commentList></comments>";
+        string answer = Read(Xlsx([new SheetSpec("S", SheetData(rows.ToString(), "A1:A300"), Notes: notes)]), "book.xlsx", new OfficeRequest(Sheet: "S", Extras: true));
+
+        Assert.Contains(OfficeText.CommentsOutside(2, ["C400", "C401"], -8), answer, StringComparison.Ordinal);
+        Assert.True(answer.Length <= WorkingDirectory.MaxReadChars, answer.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void Excel_ANoteAndAThreadOnOneCell_CountOne_AndListOne()
     {
         // Review #31: the overview's streamed count equals what a read lists (the note is the thread's placeholder).
@@ -396,6 +430,24 @@ public sealed class OfficeExtrasTests
         string plain = Read(deck, "deck.pptx", new OfficeRequest());
         Assert.DoesNotContain("Old style note.", plain, StringComparison.Ordinal);
         Assert.DoesNotContain(OfficeText.CommentsHeading, plain, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Slides_PastFiftyComments_TheRestAreCounted()
+    {
+        // Review #74: a slide's comments had no count cap.
+        var d = Transitional;
+        string Legacy(int count) => $"<p:cmLst xmlns:p=\"{d.P}\">" +
+            string.Concat(Enumerable.Range(1, count).Select(i => $"<p:cm authorId=\"0\" idx=\"{i}\"><p:pos x=\"10\" y=\"10\"/><p:text>Note {i}.</p:text></p:cm>")) + "</p:cmLst>";
+        string commentAuthors = $"<p:cmAuthorLst xmlns:p=\"{d.P}\"><p:cmAuthor id=\"0\" name=\"Ann Lee\" initials=\"AL\" lastIdx=\"1\" clrIdx=\"0\"/></p:cmAuthorLst>";
+
+        string many = Read(Pptx([new SlideSpec(Shape("title", "Plan"), LegacyComments: Legacy(5_000))], commentAuthors: commentAuthors), "deck.pptx", new OfficeRequest(Extras: true));
+        Assert.Contains("- comment · Ann Lee: Note 50.\n- comment: " + OfficeText.MoreSlideComments(4_950), many, StringComparison.Ordinal);
+        Assert.DoesNotContain("Note 51.", many, StringComparison.Ordinal);
+        Assert.Equal("(and 4,950 more comments on this slide)", OfficeText.MoreSlideComments(4_950));
+
+        string one = Read(Pptx([new SlideSpec(Shape("title", "Plan"), LegacyComments: Legacy(51))], commentAuthors: commentAuthors), "deck.pptx", new OfficeRequest(Extras: true));
+        Assert.Contains("(and 1 more comment on this slide)", one, StringComparison.Ordinal);
     }
 }
 

@@ -230,6 +230,30 @@ public sealed class UsageBenchTests
         Assert.Equal("1 run saved", UsageText.BenchRunsSaved(1));
     }
 
+    /// <summary>
+    /// Short model names keep Recent runs within the width wherever the four figures show (2026-12-07, review #19: a name under
+    /// <c>ModelsModelMin</c> took the floor's width and ran past a width a few cells under the full one).
+    /// </summary>
+    [Fact]
+    public void RecentRuns_ShortNames_StayWithinTheWidth_WhereverTheFiguresShow()
+    {
+        var runs = new[] { Run("qwen", "low", T0, ("grid", BenchVerdict.Pass)), Run("gem", "low", T0.AddHours(1), ("grid", BenchVerdict.Pass)) };
+        int shown = 0;
+        for (int width = 40; width <= 160; width++)
+        {
+            if (UsageText.RecentHeading(runs, width) is not { } head)
+            {
+                continue;
+            }
+
+            shown++;
+            Assert.True(TextCells.Width(head) <= width, width + ": " + head);
+            Assert.All(UsageText.RecentLines(runs, width), l => Assert.True(TextCells.Width(l.Plain) <= width, width + ": " + l.Plain));
+        }
+
+        Assert.True(shown > 0);
+    }
+
     /// <summary>Recent runs lists the newest ten (2026-11-28, the user's ask; eight until then), the note counting every saved run.</summary>
     [Fact]
     public void RecentRuns_ShowTheNewestTen()

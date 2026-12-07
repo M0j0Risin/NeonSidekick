@@ -1054,10 +1054,6 @@ public static partial class ShellText
     /// <summary>The spinner's label while the line runs: <c>running in powershell…</c>. Pinned.</summary>
     public static string CmdRunning(string kind) => $"running in {kind}…";
 
-    /// <summary>
-    /// The one notice where the live output stops being drawn (over <c>Shell output max chars</c>): the line runs on, and the
-    /// whole output goes to the spill file at its end. Pinned.
-    /// </summary>
     /// <summary>The glyph of a command's output block in the transcript (2026-12-06, Item #9): one cell. Pinned.</summary>
     public const string OutputGlyph = "⌸";
 
@@ -1068,7 +1064,7 @@ public static partial class ShellText
     public static string OutputLiveHeader(string kind, TimeSpan elapsed, string command)
     {
         string line = string.Join(' ', (command ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return "  ▾ " + OutputGlyph + " " + kind + " · " + ElapsedWhole(elapsed) + ": " + (line.Length <= 160 ? line : line[..159] + "…");
+        return "  ▾ " + OutputGlyph + " " + kind + " · " + ElapsedWhole(elapsed) + ": " + (line.Length <= 160 ? line : Files.TextCut.Safe(line, 159) + "…");
     }
 
     /// <summary>
@@ -1078,8 +1074,14 @@ public static partial class ShellText
     public static string OutputFoldSummary(long lines, string kind, bool expanded) =>
         "  " + (expanded ? "▾" : "▸") + " " + OutputGlyph + " " + (lines == 1 ? "1 line" : lines.ToString("N0", CultureInfo.InvariantCulture) + " lines") + " of output (" + kind + ")";
 
-    public static string CmdOutputCut(int maxChars) =>
-        $"(output over {Count(maxChars)} characters: not shown from here; the whole output goes to {SpillFolderName}{Path.DirectorySeparatorChar} when it ends)";
+    /// <summary>
+    /// The one notice where the live output stops being drawn (over <c>Shell output max chars</c>): the line runs on, and the
+    /// whole output goes to the spill file at its end. A run that can move to the background (<paramref name="movable"/>, 2026-12-07,
+    /// review #45) is told where its output goes then: a moved run spills nothing, <c>/process</c> keeps it. Pinned.
+    /// </summary>
+    public static string CmdOutputCut(int maxChars, bool movable) =>
+        $"(output over {Count(maxChars)} characters: not shown from here; the whole output goes to {SpillFolderName}{Path.DirectorySeparatorChar} when it ends"
+        + (movable ? "; a run moved to the background keeps it in /process)" : ")");
 
     /// <summary><c>cancelled after 2.1 s (powershell, killed): ping -n 30 127.0.0.1</c>: a line ESC stopped. Pinned.</summary>
     public static string CmdCancelledHeader(string kind, TimeSpan elapsed, string label) =>

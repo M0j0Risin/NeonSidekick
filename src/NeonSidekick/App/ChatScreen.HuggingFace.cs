@@ -69,7 +69,7 @@ internal sealed partial class ChatScreen
             embedded.Catalog,
             m => embedded.State(m).IsInstalled,
             running,
-            running is null ? null : session.ContextLength?.Tokens,
+            running is null ? null : session.DetectedContextLength?.Tokens,   // the server's own, never a configured figure (review #65)
             running is null ? other : null,
             endpoint?.BaseUrl.Host);
         return new HfFit(effective, embedded.GpuBytes(), embedded.Backend(effective).Backend, service: true, local);
@@ -90,12 +90,13 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The running embedded model's id and the context it started with (2026-12-06, <c>/server</c>'s row for it, <see cref="SettingsMenu.RunningContext"/>),
-    /// by <see cref="RunningEmbeddedModel"/>'s rule; null off an embedded model or before the context is known.
+    /// by <see cref="RunningEmbeddedModel"/>'s rule; null off an embedded model or before the context is known. The server's own figure
+    /// (<see cref="LlmSession.DetectedContextLength"/>, 2026-12-07, review #65), so the row falls back to the estimate without one.
     /// </summary>
     public static (string ModelId, long Tokens)? RunningEmbeddedContext(LlmSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return RunningEmbeddedModel(session) is { } model && session.ContextLength?.Tokens is int tokens ? (model.Id, tokens) : null;
+        return RunningEmbeddedModel(session) is { } model && session.DetectedContextLength?.Tokens is int tokens ? (model.Id, tokens) : null;
     }
 
     /// <summary>The screen's fit now.</summary>

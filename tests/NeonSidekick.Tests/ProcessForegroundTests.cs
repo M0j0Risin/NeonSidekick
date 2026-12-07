@@ -113,6 +113,41 @@ public sealed class ProcessForegroundTests : IDisposable
         Assert.False(_registry.StopForeground(run));   // ended: nothing to stop
     }
 
+    /// <summary>
+    /// A second stop right after the first (2026-12-07, review #7): it finds the first one's kill and returns false, and the run still reads
+    /// stopped by the user, whichever way the exit races.
+    /// </summary>
+    [WindowsFact]
+    public async Task StopForeground_ASecondStop_IsFalse_AndTheFirstStands()
+    {
+        await using var run = Foreground("ping -n 30 127.0.0.1 >nul", ForegroundOwner.RunCommand);
+
+        Assert.True(_registry.StopForeground(run));
+        Assert.False(_registry.StopForeground(run));
+        await run.Exited.WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.True(run.StoppedByUser);
+    }
+
+    /// <summary>
+    /// A stop's claim upgraded by the waiter (2026-12-07, review #36): the stop's failed kill gives back nothing, so the run can't be moved
+    /// to the background under the waiter that now owns its end.
+    /// </summary>
+    [WindowsFact]
+    public async Task AStopsClaim_UpgradedByTheWaiter_IsNotGivenBack()
+    {
+        await using var run = Foreground("ping -n 30 127.0.0.1 >nul", ForegroundOwner.RunCommand);
+
+        Assert.True(run.TryClaimEndFresh(out bool mine));
+        Assert.True(mine);
+        Assert.True(run.TryClaimEnd());   // the waiter's timeout upgrades it
+        run.ReleaseEnd();                 // the stop's kill failed
+        Assert.False(run.TryDetach());
+        Assert.True(run.TryClaimEndFresh(out bool again));
+        Assert.False(again);              // a later stop finds the waiter's claim
+        run.Kill();
+    }
+
     [WindowsFact]
     public async Task TheCount_TakesAForegroundRun_AfterTwoSeconds()
     {

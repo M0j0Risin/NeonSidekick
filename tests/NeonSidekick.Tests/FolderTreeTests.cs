@@ -441,7 +441,23 @@ public class FolderTreeTests
 
         Assert.True(stopped);
         Assert.Equal(0, row);
-        Assert.Equal([C, "a", "b", "c"], Names(tree));   // a's two rows would make 6: it stays closed (2026-12-06, review #16: it ran a folder's worth past)
+        // a's two rows would make 6: it stays closed (2026-12-06, review #16: it ran a folder's worth past), and the walk goes on (2026-12-07,
+        // review #12): b opens to 5 rows, then the cap stops it at b1, c left closed.
+        Assert.Equal([C, "a", "b", "b1", "c"], Names(tree));
+    }
+
+    /// <summary>A big folder first stays closed, and the folders after it still open (2026-12-07, review #12); the note still shows.</summary>
+    [Fact]
+    public void ExpandAll_ABigFolderFirst_StillOpensTheOnesAfterIt()
+    {
+        var big = Enumerable.Range(0, 2_000).Select(i => "f" + i + ".txt").ToArray();
+        var folders = new FakeFolders().Root(C).Add(C, ".cache", "src").AddFiles(P(C, ".cache"), big).AddFiles(P(C, "src"), "a.cs");
+        var tree = new FolderTree(folders, withFiles: true);
+
+        var (_, stopped) = tree.ExpandAll(0, 500);
+
+        Assert.True(stopped);
+        Assert.Equal([C, ".cache", "src", "a.cs"], Names(tree));
     }
 
     /// <summary>One big folder never runs the walk past the cap (2026-12-06, review #16), and a collapse's kept flags are counted.</summary>

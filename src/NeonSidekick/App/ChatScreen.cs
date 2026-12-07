@@ -97,7 +97,7 @@ public enum ProfileActionKind
 /// </summary>
 public enum ProfileSection
 {
-    /// <summary>No section word: every setting but the target's working directory (<c>Profiles.CopySettings</c>).</summary>
+    /// <summary>No section word: every setting but the target's working directory and session retention (<c>Profiles.CopySettings</c>).</summary>
     All,
 
     /// <summary><c>keys</c>: the seven API keys (the Hugging Face key since 2026-12-05), mirrored (a key unset in the source clears the target's). <c>/keycopy</c> until 2026-10-09.</summary>
@@ -8760,21 +8760,44 @@ internal sealed partial class ChatScreen
             return null;
         }
 
+        // Decided here on the tool's flow without touching the transcript (2026-12-07, review #1): the begin, the lines and the end are posted to
+        // the turn task, the transcript's one writer, which drains them before it shows the tool's result.
+        if (!_transcript.CanShowShellOutput)
+        {
+            return null;
+        }
+
         int maxChars = Math.Clamp(effective.ShellOutputMaxChars, AppSettingsData.MinShellOutputMaxChars, AppSettingsData.MaxShellOutputMaxChars);
-        bool shown = _transcript.BeginShellOutput(
-            () => ShellText.OutputLiveHeader(session.Kind, session.Elapsed, session.Label),
-            expanded => ShellText.OutputFoldSummary(session.Output.TotalLines, session.Kind, expanded),
-            maxChars,
-            ShellText.CmdOutputCut(maxChars));
-        return shown ? new NeonShellRunView(_transcript) : null;
+        // execute_code's runs never move to the background (ProcessRegistry.Background refuses them), so only the others are told where a moved run's output goes.
+        string cut = ShellText.CmdOutputCut(maxChars, movable: session.Owner != ForegroundOwner.ExecuteCode);
+        Post(() =>
+        {
+            _transcript.BeginShellOutput(
+                () => ShellText.OutputLiveHeader(session.Kind, session.Elapsed, session.Label),
+                (lines, expanded) => ShellText.OutputFoldSummary(lines, session.Kind, expanded),
+                maxChars,
+                cut);
+        });
+        return new NeonShellRunView(this, session);
     }
 
-    /// <summary>The transcript block a model's run streams into (Item #9): its lines on the tool's flow, the fold at its end.</summary>
-    private sealed class NeonShellRunView(TranscriptRenderer transcript) : IShellRunView
+    /// <summary>
+    /// The transcript block a model's run streams into (Item #9): its lines and its fold, read on the tool's flow and posted to the turn task
+    /// (2026-12-07, review #1), the fold's count read once at the end.
+    /// </summary>
+    private sealed class NeonShellRunView(ChatScreen screen, ProcessSession session) : IShellRunView
     {
-        public void Lines(IReadOnlyList<OutputLine> lines) => transcript.AppendShellOutput([.. lines.Select(l => (l.Text, l.IsError))]);
+        public void Lines(IReadOnlyList<OutputLine> lines)
+        {
+            (string Text, bool IsError)[] copy = [.. lines.Select(l => (l.Text, l.IsError))];
+            screen.Post(() => screen._transcript.AppendShellOutput(copy));
+        }
 
-        public void Ended() => transcript.EndShellOutput();
+        public void Ended()
+        {
+            long total = session.Output.TotalLines;
+            screen.Post(() => screen._transcript.EndShellOutput(final: true, total));
+        }
     }
 
     /// <summary><paramref name="tools"/> less <c>execute_code</c> while no language it may run is installed (2026-09-21, the <see cref="WebToolsFor"/> shape). Pure.</summary>
@@ -13321,7 +13344,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The confirmation line before a push or a pull; <c>y</c> or <c>yes</c> copies, anything else keeps. A pull says the conversation goes (it takes the reset's tail). Pinned.</summary>
     public static string CopyProfilePrompt(string from, string to, bool pull) =>
-        $"{NoticeGlyphs.Profile}Overwrite profile \"{to}\"'s settings with \"{from}\"'s (keeping its working directory, memories and prompt files)?{(pull ? " The conversation is cleared." : "")}";
+        $"{NoticeGlyphs.Profile}Overwrite profile \"{to}\"'s settings with \"{from}\"'s (keeping its working directory, session retention, memories and prompt files)?{(pull ? " The conversation is cleared." : "")}";
 
     public static string ProfilePushedNotice(string from, string to) => $"({NoticeGlyphs.Profile}copied profile \"{from}\"'s settings to \"{to}\")";
 
@@ -17446,7 +17469,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/profile push &lt;name&gt;</c> and <c>/profile pull &lt;name&gt;</c> (2026-09-28, the user's ask): the loaded
     /// profile's settings over the named one's, or the named one's over the loaded one's — <c>profile.json</c> alone, the
-    /// target's working directory kept (<see cref="Profiles.CopySettings"/>, the user's calls). Any profile may overwrite any
+    /// target's working directory and session retention kept (<see cref="Profiles.CopySettings"/>, the user's calls). Any profile may overwrite any
     /// other, <c>default</c> included; the loaded one with itself is refused. The checks, then a confirmation, then the copy
     /// through the store (<see cref="AppSettings.CopyProfileSettingsAsync"/>: the pending save flushed first). A push is disk
     /// only, its notice alone; a pull changed the loaded profile and takes the reset's tail — rebind, a cleared conversation,

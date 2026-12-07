@@ -127,6 +127,11 @@ public sealed class HfSearchTests
         Assert.False(plain.WithFit(HfFitChoice.NoFit).WantsCeiling);
         Assert.Equal(plain, plain.WithFit(HfFitChoice.Any));
         Assert.True(HfSearch.Parse("nofit").WithFit(HfFitChoice.Any).NoFit);
+        // A typed fit word overrides the cycle (2026-12-07, review #9): won't fit alone, no size cap.
+        var typed = HfSearch.Parse("qwen nofit").WithFit(HfFitChoice.Fits);
+        Assert.True(typed.NoFit);
+        Assert.False(typed.Fits);
+        Assert.False(typed.WantsCeiling);
     }
 
     [Theory]
@@ -155,7 +160,8 @@ public sealed class HfSearchTests
         Assert.False(HfSearch.Matches(catalog, outside, null, local));
         Assert.False(HfSearch.Matches(installed, inCatalog, null, local));
         Assert.True(HfSearch.Matches(installed, inCatalog, null, installedHere));
-        Assert.True(HfSearch.Matches(installed, outside, null, null));   // no embedded service: nothing filtered
+        Assert.False(HfSearch.Matches(installed, outside, null, null));   // no embedded service: nothing matches (2026-12-07, review #17)
+        Assert.False(HfSearch.Matches(catalog, outside, null, null));
         Assert.Equal("📦 catalog · ✓ installed", HfSearch.Reading(HfSearch.Parse("catalog installed"), null));
     }
 

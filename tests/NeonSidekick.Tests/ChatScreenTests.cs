@@ -7628,8 +7628,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("(🪪 renamed profile \"x\" to \"y\")", ChatScreen.ProfileRenamedNotice("x", "y"));
         Assert.Equal("Could not rename the profile: why", ChatScreen.ProfileRenameFailedError("why"));
         // /profile push and pull (2026-09-28): the question says what stays, and a pull that the conversation goes.
-        Assert.Equal("🪪 Overwrite profile \"work\"'s settings with \"neon\"'s (keeping its working directory, memories and prompt files)?", ChatScreen.CopyProfilePrompt("neon", "work", pull: false));
-        Assert.Equal("🪪 Overwrite profile \"neon\"'s settings with \"work\"'s (keeping its working directory, memories and prompt files)? The conversation is cleared.", ChatScreen.CopyProfilePrompt("work", "neon", pull: true));
+        Assert.Equal("🪪 Overwrite profile \"work\"'s settings with \"neon\"'s (keeping its working directory, session retention, memories and prompt files)?", ChatScreen.CopyProfilePrompt("neon", "work", pull: false));
+        Assert.Equal("🪪 Overwrite profile \"neon\"'s settings with \"work\"'s (keeping its working directory, session retention, memories and prompt files)? The conversation is cleared.", ChatScreen.CopyProfilePrompt("work", "neon", pull: true));
         Assert.Equal("(🪪 copied profile \"neon\"'s settings to \"work\")", ChatScreen.ProfilePushedNotice("neon", "work"));
         Assert.Equal("(🪪 copied profile \"work\"'s settings into \"neon\"; conversation cleared)", ChatScreen.ProfilePulledNotice("work", "neon"));
         Assert.Equal("/profile push copies into another profile; \"x\" is the loaded one.", ChatScreen.ProfilePushSelfError("x"));
@@ -8068,8 +8068,8 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  · " + ProfileText.ProfileCreatedRootNotice("root1"), output);
         Assert.Equal("root1", _settings.ProfileName);
         var saved = Profiles.ReadProfileFile(Path.Combine(ProfileDir("root1"), Profiles.FileName));
-        Assert.Equal((App.MemoryMode.Off, false, false, false, false, false, false, false),
-            (saved.MemoryMode, saved.SessionTool, saved.AskUser, saved.ClockTools, saved.HelpTools, saved.AgentSkills, saved.GlobalCommands, saved.ReflectionAutoLearn));
+        Assert.Equal((App.MemoryMode.Off, false, false, false, false, false, false, false, false),
+            (saved.MemoryMode, saved.SessionTool, saved.AskUser, saved.ClockTools, saved.HelpTools, saved.AgentSkills, saved.GlobalCommands, saved.ReflectionAutoLearn, saved.ProjectFile));
         Assert.Equal((Emojis.AvatarRules.RootModelAvatar, Emojis.AvatarRules.RootUserAvatar), (saved.ModelAvatar, saved.UserAvatar));
         Assert.Equal((new AppSettingsData().LlmUrl, new AppSettingsData().LlmModel, ""), (saved.LlmUrl, saved.LlmModel, saved.AnthropicApiKey));
         foreach (string file in Profiles.BasicSidekickFiles)
@@ -8108,12 +8108,12 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// A root seed (2026-12-06, the user's ask) is the defaults but for ten values, the eight switches off and the two avatars: compared as
-    /// serialized JSON with those ten patched, so a new setting can't slip in unnoticed. The new-profile rules hold; every key is empty (the LLM's
+    /// A root seed (2026-12-06, the user's ask) is the defaults but for eleven values, the nine switches off (the project file since 2026-12-07,
+    /// review #5) and the two avatars: compared as serialized JSON with those eleven patched, so a new setting can't slip in unnoticed. The new-profile rules hold; every key is empty (the LLM's
     /// the default placeholder).
     /// </summary>
     [Fact]
-    public void RootProfileSeed_IsTheDefaults_ButTenValues_AndKeepsTheNewProfileRules()
+    public void RootProfileSeed_IsTheDefaults_ButElevenValues_AndKeepsTheNewProfileRules()
     {
         var root = Profiles.RootProfileSeed();
         var expected = new AppSettingsData
@@ -8126,6 +8126,7 @@ public partial class ChatScreenTests : IDisposable
             AgentSkills = false,
             GlobalCommands = false,
             ReflectionAutoLearn = false,
+            ProjectFile = false,
             ModelAvatar = "🔰",
             UserAvatar = "🌱",
         };
@@ -17229,8 +17230,8 @@ public partial class ChatScreenTests : IDisposable
         string strip = FolderText.TreeTitle + " │ " + FolderText.CollapseAllButton + " · " + FolderText.ExpandAllButton + " · " + FolderText.MentionButton + " ";
         Assert.Contains(Titled(strip), output);
         Assert.Equal(new[] { Path.Combine(files, "docs", "a.md"), Path.Combine(files, "notes.txt") }, _openedFiles);
-        Assert.Contains(ChatScreen.TreeOpenedLine(Path.Combine("docs", "a.md")), output);
-        Assert.Contains(ChatScreen.TreeOpenedLine("notes.txt"), output);
+        Assert.Contains(TreeText.TreeOpenedLine(Path.Combine("docs", "a.md")), output);
+        Assert.Contains(TreeText.TreeOpenedLine("notes.txt"), output);
         Assert.Contains(FolderText.FileGlyph + " notes.txt", output);
         Assert.DoesNotContain(".secret", output);
         Assert.Empty(_chat.Requests);

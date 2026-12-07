@@ -153,6 +153,10 @@ public static class OfficeText
     /// <summary>The comments past an answer's room under a sheet's table (2026-12-05, Item #23), counted. Pinned.</summary>
     public static string MoreComments(int count) => "…and " + Count(count, "more comment") + " in these cells; ask a smaller range";
 
+    /// <summary>A slide's comments past <see cref="OfficeComments.MaxSlideComments"/>, counted as its last mark (2026-12-07, review #74). Pinned.</summary>
+    public static string MoreSlideComments(int count) =>
+        "(and " + count.ToString("N0", CultureInfo.InvariantCulture) + (count == 1 ? " more comment on this slide)" : " more comments on this slide)");
+
     /// <summary>A comment's replies past <see cref="OfficeComments.MaxReplies"/>, counted as its last reply (2026-12-06, review #19). Pinned.</summary>
     public static string MoreReplies(int count) => "(and " + count.ToString("N0", CultureInfo.InvariantCulture) + (count == 1 ? " more reply)" : " more replies)");
 

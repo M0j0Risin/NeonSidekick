@@ -118,7 +118,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile [<name>]` | Switches profiles for this run: a picker (its top row adds one), or the one named. See [Profiles](#profiles). |
 | `/profile add\|delete <name>`, `/profile add <name> --default\|--root`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts; `--default` starts from the defaults, `--root` with everything off and its own avatars, both copying nothing. Deletes or renames one. |
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys, avatars and session retention (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
-| `/profile push\|pull <name>` | Copies every setting but the working directory; a pull clears the conversation. |
+| `/profile push\|pull <name>` | Copies every setting but the working directory and session retention; a pull clears the conversation. |
 | `/profile push\|pull keys <name>` | Copies the seven API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
 | `/profile push\|pull servers <name>` | Replaces the target's server settings (server, model, reasoning, sampling, one local model, the Embedded, Docker, Anthropic and OpenAI tabs but the keys). |
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
@@ -578,7 +578,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
 | `gated` | gated: accept the terms on huggingface.co first (🔒) |
 
-* **On a repo's page,** Enter on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes (a longer tag when quants share a label); Ollama wants `hf.co/` before the short form.
+* **On a repo's page,** Enter on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes (a longer tag when quants share a label); when no tag picks that file alone, it says so and copies nothing. Ollama wants `hf.co/` before the short form.
 * **Keys and glyphs:** [INTERFACE.md](INTERFACE.md#the-hugging-face-pane).
 
 ### Your own shell line

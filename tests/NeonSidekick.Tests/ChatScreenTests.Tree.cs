@@ -94,12 +94,12 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  ✗ " + ChatScreen.DeleteUsageError, output);
+        Assert.Contains("  ✗ " + TreeText.DeleteUsageError, output);
         Assert.Contains("  ✗ ", output);
         Assert.Equal([Path.Combine(files, "a.txt")], bin.Moved);
         Assert.True(File.Exists(Path.Combine(files, "b.txt")));
         Assert.Contains("Delete b.txt? It goes to the " + FileText.RecycleBinName + ".", output);
-        Assert.Contains(ChatScreen.DeleteNothingNotice, output);
+        Assert.Contains(TreeText.DeleteNothingNotice, output);
         Assert.Empty(_chat.Requests);
     }
 

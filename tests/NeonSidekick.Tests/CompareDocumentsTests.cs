@@ -118,6 +118,28 @@ public sealed class CompareDocumentsTests : IDisposable
         Assert.Equal(PdfText.NoBrowserToRead, await Compare("v1.pdf", "a.txt", tool: noBrowser));
     }
 
+    /// <summary>
+    /// A scan (2026-12-07, review #66): a PDF side whose every page read is blank is refused with the way to see its pages, so two scans never
+    /// read as the same; some blank pages are named in a note.
+    /// </summary>
+    [Fact]
+    public async Task AScannedPdf_IsRefused_AndBlankPagesAreNamed()
+    {
+        Pdf("scan.pdf", "", "   ");
+        File.WriteAllBytes(Path.Combine(_root, "v2.docx"), TestOffice.Docx(TestOffice.P("Some words here.")));
+        Assert.Equal(CompareText.NoText("scan.pdf"), await Compare("scan.pdf", "v2.docx"));
+        File.Copy(Path.Combine(_root, "scan.pdf"), Path.Combine(_root, "scan2.pdf"));
+        Assert.Equal(CompareText.NoText("scan.pdf"), await Compare("scan.pdf", "scan2.pdf"));
+        Assert.Equal("Error: 'scan.pdf': it has no text (a scan or pictures only); read_pdf with pictures: true shows its pages", CompareText.NoText("scan.pdf"));
+
+        Pdf("v1.pdf", "The first page speaks.", "", "", "The last page speaks.", "");
+        Write("v3.txt", "The first page speaks. The last page talks.");
+        string answer = await Compare("v1.pdf", "v3.txt");
+        Assert.Contains(CompareText.BlankPages("v1.pdf", [2, 3, 5]), answer);
+        Assert.Equal("(pages 2\u20133, 5 of v1.pdf have no text (a scan or pictures only), so nothing on them was compared)", CompareText.BlankPages("v1.pdf", [2, 3, 5]));
+        Assert.Equal("(page 4 of x.pdf has no text (a scan or pictures only), so nothing on it was compared)", CompareText.BlankPages("x.pdf", [4]));
+    }
+
     [Fact]
     public async Task APdfReadShort_ComparesItsPagesFromOne_AndSaysSo()
     {

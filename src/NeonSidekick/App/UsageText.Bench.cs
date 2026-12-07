@@ -192,7 +192,8 @@ public static partial class UsageText
         BenchRows(runs, current, width, about: about).Select(r => r.Plain);
 
     /// <remarks>About the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id. The Session
-    /// database section came before it from 2026-11-29 to 2026-12-04, the Sessions tab's since.</remarks>
+    /// database section came before it from 2026-11-29 to 2026-12-04; it was on the Sessions tab until 2026-12-06 and has been on the Database
+    /// tab since.</remarks>
     private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
         IReadOnlySet<string>? openTests = null, bool about = true)
     {
@@ -474,7 +475,11 @@ public static partial class UsageText
         int figuresWidth = BenchGap + inWidth + BenchGap + inTokensWidth + BenchGap + outWidth + BenchGap + outTokensWidth;
         int widest = cells.Max(c => TextCells.Width(c.Model));
         bool figures = width - fixedWidth - figuresWidth >= Math.Min(ModelsModelMin, widest);
-        int modelWidth = Math.Max(ModelsModelMin, Math.Min(widest, width - fixedWidth - (figures ? figuresWidth : 0)));
+        // With the figures, the model column never widens past the room the test above gave it (2026-12-07, review #19: short names a few cells
+        // under the full width took ModelsModelMin and ran past it); without them, today's floor, so the Bench tab's columns don't move.
+        int modelWidth = figures
+            ? Math.Max(Math.Min(ModelsModelMin, widest), Math.Min(widest, width - fixedWidth - figuresWidth))
+            : Math.Max(ModelsModelMin, Math.Min(widest, width - fixedWidth));
         return new RecentColumns(cells, modelWidth, reasoningWidth, whatWidth, scoreWidth, timeWidth, figures, inWidth, inTokensWidth, outWidth, outTokensWidth);
     }
 

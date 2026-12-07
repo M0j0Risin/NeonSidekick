@@ -221,6 +221,23 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal("qwen", off.OtherModel);
     }
 
+    /// <summary>
+    /// A configured LLM context length never reads as the embedded server's real one (2026-12-07, review #65): /hf and /server take the probed
+    /// n_ctx, while the session's own window (/usage, compaction) keeps the setting.
+    /// </summary>
+    [Fact]
+    public async Task HfFit_TheRunningContext_IsTheServersOwn_NotAConfiguredOne()
+    {
+        using var session = Session();
+        var embedded = Embedded();
+        embedded.LlmContextLength = 16384;
+        Assert.True(await session.ConnectAsync(embedded, CancellationToken.None));
+        Assert.Equal(16384, session.ContextLength?.Tokens);
+        Assert.Equal(32768, session.DetectedContextLength?.Tokens);
+        Assert.Equal(32768L, ChatScreen.HfFitFor(embedded, session).Local.RunningContext);
+        Assert.Equal(("gemma-4-e2b", 32768L), ChatScreen.RunningEmbeddedContext(session));
+    }
+
     [Fact]
     public async Task AParkedModel_IsStoppedAlone_ItsServerInUseKept()
     {

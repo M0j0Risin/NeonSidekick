@@ -177,13 +177,28 @@ public sealed class HfFit
         Room(repo, quantBytes) is { } room ? HfKv.Pick(shape, room, modelContext, Effective) : null;
 
     /// <summary>
-    /// The context a quant's row shows (2026-12-06): <see cref="Context"/> by the quant's fit mark (<see cref="HfKv.ForMark"/>), so a 🚫 row reads
-    /// <c>—</c> and a 🐢 row nothing. The Files tab and the <c>hf_repo</c> tool both read it, so the pane and the model say the same.
+    /// The context a quant's row shows (2026-12-06): <see cref="Context"/> by the quant's reconciled fit mark (<see cref="RowFor"/>), so a 🚫 row
+    /// reads <c>—</c> and a 🐢 row nothing.
     /// </summary>
-    public HfContextPick? ContextFor(HfRepo repo, HfQuantFit quant, HfKvShape shape, long? modelContext)
+    public HfContextPick? ContextFor(HfRepo repo, HfQuantFit quant, HfKvShape shape, long? modelContext) => RowFor(repo, quant, shape, modelContext).Pick;
+
+    /// <summary>
+    /// A quant row's mark and context, worked out together (2026-12-07, review #23): the context from the real KV shape, the mark reconciled with
+    /// it (<see cref="HfKv.Reconcile"/>), and the pick following the reconciled mark (<see cref="HfKv.ForMark"/>: 🐢 no cell, 🚫 <c>—</c>). With
+    /// no header read yet (<paramref name="shape"/> null) the quant's own mark and no context. The Files tab and the <c>hf_repo</c> tool both
+    /// read it, so the pane and the model say the same.
+    /// </summary>
+    public (FitMark? Mark, HfContextPick? Pick) RowFor(HfRepo repo, HfQuantFit quant, HfKvShape? shape, long? modelContext)
     {
         ArgumentNullException.ThrowIfNull(quant);
-        return HfKv.ForMark(quant.Mark, () => Context(repo, quant.Bytes, shape, modelContext));
+        if (shape is null)
+        {
+            return (quant.Mark, null);
+        }
+
+        var raw = Context(repo, quant.Bytes, shape, modelContext);
+        var mark = HfKv.Reconcile(quant.Mark, raw, EmbeddedFit.CanBePartlyCpu(Effective));
+        return (mark, HfKv.ForMark(mark, () => raw));
     }
 
     /// <summary>
@@ -194,12 +209,7 @@ public sealed class HfFit
     {
         int set = EmbeddedContextSize.Effective(Effective.EmbeddedContextSize);
         string? setWords = set > 0 ? HfText.ContextSet(set)[("context ".Length)..] : null;
-        if (EmbeddedKvCache.Fixed(Effective.EmbeddedKvCache) is { } fixedPrecision)
-        {
-            return "Context (" + EmbeddedKvCache.Word(fixedPrecision) + " KV" + (setWords is null ? "" : ", " + setWords) + ")";
-        }
-
-        return setWords is null ? "Context" : "Context (" + setWords + ")";
+        return HfText.ContextHeading(EmbeddedKvCache.Fixed(Effective.EmbeddedKvCache) is { } fixedPrecision ? EmbeddedKvCache.Word(fixedPrecision) : null, setWords);
     }
 
     /// <summary>The context column's header: <c>context at 8-bit KV</c>, the set size, or the estimate's note under <c>fit</c>.</summary>

@@ -314,7 +314,8 @@ public sealed class InfoPane
     public static string ToggleHint(char key, string word, bool tabs = true, int cells = int.MaxValue, string? part = null) => ButtonsHint([(key, word)], tabs, cells, part: part);
 
     /// <summary>
-    /// The hint row with the pane's buttons (2026-10-14, <see cref="InfoAction"/>, and a tab's toggle after them): each <c>key = word</c> before
+    /// The hint row with the pane's buttons (2026-10-14, <see cref="InfoAction"/>, and a tab's toggle before them since 2026-12-07, review #38,
+    /// as the strip draws it): each <c>key = word</c> before
     /// the find, in the strip's order, <c>e = on/off · r = lan/local</c>. Pinned. A hint wider than <paramref name="cells"/> leaves out
     /// <see cref="ScrollLead"/> (2026-10-16, the user's ask: every hint fits a 120-column window; ↑/↓ and PgUp/PgDn scroll every info
     /// pane, so they are the words a short row can spare). The pane passes its window's width less one, the Hints bar's room.
@@ -1601,7 +1602,6 @@ public sealed class InfoPane
         return LeafOf(tab, sub ?? _kept[tab]);
     }
 
-    /// <summary>The first strip's titles (2026-11-28): the pane's buttons, the roots' titles, a toggle's and the tab's buttons'.</summary>
     /// <summary>The strip's titles in order (2026-12-06, the user's ask): the tabs, a tab's toggle, the pane's actions, the tab's buttons.</summary>
     private string[] StripTitles(string[] shown, InfoToggle? toggle, IReadOnlyList<InfoButton> buttons) =>
         [.. shown, .. toggle is null ? Array.Empty<string>() : [toggle.Title], .. _actions.Select(a => a.Title), .. buttons.Select(b => b.Title)];
@@ -1928,7 +1928,7 @@ public sealed class InfoPane
         string hint = FilterOf(tabs, active) is { } filter ? FilterHint(cursorLine >= 0 && leaf.StopKeys is { } filterKeys ? filterKeys(_stop) : leaf.HintPart ?? "", filter.Get(), cursorLine >= 0, many)
             : _find.Length > 0 ? FindHint(_find, _hit, _hits.Count)
             : cursorLine >= 0 ? (leaf.StopKeys is { } keys ? StopsHint(keys(_stop), many) : StopsHintText)   // only while the cursor's row is in view (2026-11-27): else the scroll hint
-            : _actions.Count > 0 ? ButtonsHint([.. _actions.Select(a => (a.Key, a.Word)), .. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)]], tabs: many, cells: width - 1, find: !_noFind, part: leaf.HintPart)
+            : _actions.Count > 0 ? ButtonsHint([.. toggle is null ? Array.Empty<(char, string)>() : [(toggle.Key, toggle.Word)], .. _actions.Select(a => (a.Key, a.Word))], tabs: many, cells: width - 1, find: !_noFind, part: leaf.HintPart)
             : toggle is not null ? ToggleHint(toggle.Key, toggle.Word, tabs: many, cells: width - 1, part: leaf.HintPart)
             : PlainHint(many, leaf.HintPart);
         // Only a tab whose lines do something on a click has targets (the same test as the click's), so a plain text page shows no slab (2026-11-07).

@@ -13,6 +13,37 @@ namespace NeonSidekick.App;
 /// </summary>
 public static class TreeText
 {
+    /// <summary><c>/tree</c>'s line on the pane's path row after Enter opened a file in its default app. Pinned.</summary>
+    public static string TreeOpenedLine(string relative) => NoticeGlyphs.OpenFile + "opened " + FileText.Name(relative) + " in its default app";
+
+    /// <summary><c>/delete</c> with no path (moved here from <c>ChatScreen</c> 2026-12-07, review #49, with the /delete words below). Pinned.</summary>
+    public const string DeleteUsageError = "Usage: /delete <path>";
+
+    /// <summary><c>/delete</c>'s No (or the question closed). Pinned.</summary>
+    public const string DeleteNothingNotice = "(nothing deleted)";
+
+    /// <summary>Headless <c>/delete</c> (2026-12-05): never a message to the model, nothing deleted. Pinned.</summary>
+    public const string DeleteNeedsScreen = "/delete works on the screen or the Web UI, where it can ask first.";
+
+    /// <summary>
+    /// <c>/delete</c>'s question (2026-12-05, the user's ask: always after a yes): a link says only the link goes; a folder that everything
+    /// in it goes; then where it goes, the bin or for good. The drive's own lack of a bin shows only after (<see cref="FileText.Deleted"/>). Pinned.
+    /// </summary>
+    public static string DeletePrompt(DeleteResult check, bool toBin)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        if (check.IsLink)
+        {
+            return ChatScreen.TrashGlyph + "Delete the link " + FileText.Name(check.Relative) + "? Only the link goes; what it points to stays.";
+        }
+
+        string what = check.IsDirectory ? "the folder " + FileText.Name(check.Relative) + " and everything in it" : FileText.Name(check.Relative);
+        return ChatScreen.TrashGlyph + "Delete " + what + "? " + (toBin ? "It goes to the " + FileText.RecycleBinName + "." : "It is deleted for good.");
+    }
+
+    /// <summary><c>/delete</c>'s line after a Yes: the glyph and <see cref="FileText.Deleted"/>'s sentence. Pinned.</summary>
+    public static string DeletedLine(DeleteResult done) => ChatScreen.TrashGlyph + FileText.Deleted(done);
+
     public const string Branch = "├── ";
     public const string LastBranch = "└── ";
     public const string Continuation = "│   ";

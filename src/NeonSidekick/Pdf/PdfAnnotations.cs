@@ -26,7 +26,10 @@ public static class PdfAnnotations
         _ => "shape",
     };
 
-    /// <summary>The marks by page, replies nested and groups folded.</summary>
+    /// <summary>
+    /// The marks by page, replies nested and groups folded. The nesting stops at <see cref="Office.WordReader.MaxReplyDepth"/> (2026-12-07,
+    /// review #52, as Word's chains): the rest of a chain is listed flat at that level, walked without recursion.
+    /// </summary>
     public static IReadOnlyList<(int Page, ReviewMark Mark)> ToMarks(IReadOnlyList<PdfAnnotation> annotations)
     {
         ArgumentNullException.ThrowIfNull(annotations);
@@ -43,24 +46,62 @@ public static class PdfAnnotations
         var groups = annotations.Where(Grouped).GroupBy(a => a.ReplyTo, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         var seen = new HashSet<PdfAnnotation>(ReferenceEqualityComparer.Instance);
 
-        ReviewMark Mark(PdfAnnotation a, bool reply)
+        // The text an annotation covers with its group's members joined in, the members then seen: folded in, never listed again (review #22).
+        string Covered(PdfAnnotation a)
         {
             seen.Add(a);
             string covered = a.Covered;
             if (a.Id.Length > 0 && groups.TryGetValue(a.Id, out var members))
             {
                 covered = string.Join(" … ", new[] { covered }.Concat(members.Select(m => m.Covered)).Where(c => c.Length > 0));
-                seen.UnionWith(members);   // folded in: never listed again (review #22)
+                seen.UnionWith(members);
             }
 
-            var kids = a.Id.Length > 0 && replies.TryGetValue(a.Id, out var list) ? list.Where(k => !seen.Contains(k)).ToList() : [];
-            return new ReviewMark(
-                reply ? "" : PdfText.AnnotationPage(a.Page),
-                reply ? ReviewMarks.Reply : KindWord(a.Kind),
-                Cut(a.Author, BrowserPdfReader.MaxAuthorChars),
-                Cut(a.Comment, BrowserPdfReader.MaxAnnotationChars),
-                covered.Length > 0 ? Cut(covered, BrowserPdfReader.MaxCoveredChars) : null,
-                [.. kids.Select(k => Mark(k, true))]);
+            return covered;
+        }
+
+        List<PdfAnnotation> Kids(PdfAnnotation a) => a.Id.Length > 0 && replies.TryGetValue(a.Id, out var list) ? [.. list.Where(k => !seen.Contains(k))] : [];
+
+        ReviewMark ReplyMark(PdfAnnotation a, string covered, IReadOnlyList<ReviewMark> kids) => new(
+            "", ReviewMarks.Reply, Cut(a.Author, BrowserPdfReader.MaxAuthorChars), Cut(a.Comment, BrowserPdfReader.MaxAnnotationChars),
+            covered.Length > 0 ? Cut(covered, BrowserPdfReader.MaxCoveredChars) : null, kids);
+
+        // Past the depth cap (review #52): the rest of the chain at this level, with a stack, the seen set kept.
+        List<ReviewMark> Flat(PdfAnnotation a)
+        {
+            var flat = new List<ReviewMark>();
+            var stack = new Stack<PdfAnnotation>(Enumerable.Reverse(Kids(a)));
+            while (stack.Count > 0)
+            {
+                var next = stack.Pop();
+                if (seen.Contains(next))
+                {
+                    continue;
+                }
+
+                flat.Add(ReplyMark(next, Covered(next), []));
+                foreach (var kid in Enumerable.Reverse(Kids(next)))
+                {
+                    stack.Push(kid);
+                }
+            }
+
+            return flat;
+        }
+
+        ReviewMark Mark(PdfAnnotation a, bool reply, int depth)
+        {
+            string covered = Covered(a);
+            List<ReviewMark> kids = depth < Office.WordReader.MaxReplyDepth ? [.. Kids(a).Select(k => Mark(k, true, depth + 1))] : Flat(a);
+            return reply
+                ? ReplyMark(a, covered, kids)
+                : new ReviewMark(
+                    PdfText.AnnotationPage(a.Page),
+                    KindWord(a.Kind),
+                    Cut(a.Author, BrowserPdfReader.MaxAuthorChars),
+                    Cut(a.Comment, BrowserPdfReader.MaxAnnotationChars),
+                    covered.Length > 0 ? Cut(covered, BrowserPdfReader.MaxCoveredChars) : null,
+                    kids);
         }
 
         var marks = new List<(int Page, ReviewMark Mark)>();
@@ -71,7 +112,7 @@ public static class PdfAnnotations
                 continue;
             }
 
-            marks.Add((a.Page, Mark(a, false)));
+            marks.Add((a.Page, Mark(a, false, 0)));
         }
 
         // Every annotation listed once (2026-12-06, review #22): one no thread reached (replies in a cycle, a reply to a folded member) is a
@@ -81,7 +122,7 @@ public static class PdfAnnotations
         {
             if (!seen.Contains(a))
             {
-                marks.Add((a.Page, Mark(a, false)));
+                marks.Add((a.Page, Mark(a, false, 0)));
             }
         }
 

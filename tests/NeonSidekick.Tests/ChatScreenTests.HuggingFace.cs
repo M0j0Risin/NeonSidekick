@@ -88,6 +88,34 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>Enter on a quant no tag names alone (NVFP4 beside NVFP4-ORIG) says so and copies nothing (2026-12-07, review #22).</summary>
+    [Fact]
+    public async Task HuggingFace_AQuantNoTagNamesAlone_EnterSaysSo_AndCopiesNothing()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        const string id = "esatapedico/M-NVFP4-GGUF";
+        _http.Map(HfApi + "/" + id, HttpStatusCode.OK, "{\"id\":\"" + id + "\",\"downloads\":10,\"likes\":1,\"siblings\":["
+            + "{\"rfilename\":\"M-NVFP4.gguf\",\"size\":8000000000},{\"rfilename\":\"M-NVFP4-ORIG.gguf\",\"size\":9000000000}]}");
+        _http.Map("https://huggingface.co/" + id + "/resolve/", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, HfTestData.Qwen35().Bytes())));
+        _http.Map(HfApi + "?search=nvfp", HttpStatusCode.OK, "[" + HfTestData.RepoJson(id, ["M-NVFP4.gguf", "M-NVFP4-ORIG.gguf"]) + "]");
+        HfSteps(
+            (null, Line("/hf nvfp")),
+            (id + " ", Key(Keys.Enter)),
+            ("NVFP4 ORIG", Key(Keys.Enter)),   // the cursor on the first row, M-NVFP4.gguf
+            (HfText.NoUniqueTag, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.NoUniqueTag, output);
+        Assert.Empty(_copied);
+    }
+
     [Fact]
     public async Task HuggingFace_ATieredQuant_EnterCopiesItsOwnTag()
     {
@@ -239,6 +267,26 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("bartowski/gemma-3-12b-GGUF", output);   // the words filter the answer here too
         Assert.Equal(1, HfSearches);
         Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>A ghost's Tab near the length cap leaves the search whole and says it is full (2026-12-07, review #75).</summary>
+    [Fact]
+    public async Task HuggingFace_ATabNearTheCap_LeavesTheSearchWhole_WithANotice()
+    {
+        HfFixture();
+        _console.Profile.Width = 240;   // room for the whole search row and its ghost
+        string text = new string('q', App.HfMenu.FilterMaxLength - 5) + " @hau";
+        HfSteps(
+            (null, Line("/hf " + text)),
+            ("Tab = @HauhauCS", Key(Keys.Tab)),   // the ghost drawn: the pane is up (the typed line holds @hau too)
+            (HfText.SearchFull(App.HfMenu.FilterMaxLength), Key(Keys.Escape)),   // the search cleared
+            (null, Key(Keys.Escape)),   // the list closed
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.SearchFull(App.HfMenu.FilterMaxLength), output);
+        Assert.DoesNotContain(_http.Requests, r => r.Uri.AbsoluteUri.Contains("HauhauCS", StringComparison.Ordinal));
     }
 
     [Fact]

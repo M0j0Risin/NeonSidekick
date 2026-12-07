@@ -35,6 +35,23 @@ public sealed class HfCardTests
             cleaned);
     }
 
+    /// <summary>
+    /// A code block's blank lines stay (2026-12-07, review #32); a commented-out block goes with its comment, and a comment closed on its own
+    /// line leaves the next fence a code block (review #34).
+    /// </summary>
+    [Fact]
+    public void Clean_ACodeBlocksBlanksStay_ACommentedOutBlockGoesWhole()
+    {
+        Assert.Contains("x\n\n\ny", HfCard.Clean("a\n```\nx\n\n\ny\n```\nb"));
+
+        string commented = HfCard.Clean("a\n<!--\n```\ncode\n```\n-->\nb");
+        Assert.DoesNotContain("code", commented);
+        Assert.DoesNotContain("```", commented);
+        Assert.Contains("b", commented);
+
+        Assert.Contains("```\n<b>t</b>\n```", HfCard.Clean("<!-- x -->\n```\n<b>t</b>\n```"));
+    }
+
     [Fact]
     public void Clean_BlankRunsBecomeOne()
     {

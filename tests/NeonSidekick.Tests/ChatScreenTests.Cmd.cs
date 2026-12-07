@@ -256,7 +256,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(ShellText.CmdOutputCut(AppSettingsData.MinShellOutputMaxChars), output);
+        Assert.Contains(ShellText.CmdOutputCut(AppSettingsData.MinShellOutputMaxChars, movable: true), output);
         Assert.Contains(TranscriptRenderer.ToolAnswerIndent + "line number 1\n", output);
         Assert.DoesNotContain(TranscriptRenderer.ToolAnswerIndent + "line number 400\n", output);
         string spill = Assert.Single(Directory.GetFiles(Path.Combine(SandboxRoot, ShellText.SpillFolderName), ChatScreen.CmdIdPrefix + "*.log"));

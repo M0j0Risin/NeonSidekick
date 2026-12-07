@@ -116,7 +116,7 @@ public partial class SidekickAppTests
 
         string output = await Headless("/delete a.txt\n", exitCode: 4);
 
-        Assert.Contains("[error] " + ChatScreen.DeleteNeedsScreen, output);
+        Assert.Contains("[error] " + TreeText.DeleteNeedsScreen, output);
         Assert.True(File.Exists(Path.Combine(files, "a.txt")));
         Assert.Empty(_chat.Requests);
     }

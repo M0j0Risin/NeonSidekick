@@ -58,11 +58,11 @@ public static class PerfText
     /// </summary>
     public const string TtftLabel = "TTFT";
 
-    /// <summary>The model's background processes still running (2026-10-05, the user's ask): a count, not a share. Pinned.</summary>
+    /// <summary>The commands still running (2026-10-05, the user's ask; a foreground one after 2 s since 2026-12-05): a count, not a share. Pinned.</summary>
     public const string ProcLabel = "PROC";
 
     // The checklist's notes beside each meter (2026-09-30, App.PerfBarItems.Describe). GPU's, NET's, TOKS' and PROC's reworded on 2026-12-06
-    // (the user's picks): no internals ("NVIDIA, else Windows counters"), PROC's the model's background runs, not the machine's processes.
+    // (the user's picks): no internals ("NVIDIA, else Windows counters"), PROC's the commands running (2026-12-07), not the machine's processes.
     public const string CpuNote = "processor load";
     public const string RamNote = "memory in use";
     public const string GpuNote = "GPU load";
@@ -73,7 +73,7 @@ public static class PerfText
     public const string CtxNote = "context window in use";
     public const string ToksNote = "tokens per second";
     public const string TtftNote = "time to first token";
-    public const string ProcNote = "background commands running";
+    public const string ProcNote = "commands running";
 
     /// <summary>The <c>Performance bar</c> row's value with no meter checked (App.PerfBarItems.Value).</summary>
     public const string NoMeters = "off";

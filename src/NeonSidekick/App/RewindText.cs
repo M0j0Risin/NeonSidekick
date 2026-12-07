@@ -99,7 +99,7 @@ public static class RewindText
     public static string RowMarkup(RewindTurn turn)
     {
         ArgumentNullException.ThrowIfNull(turn);
-        string calls = turn.ToolCalls > 0 ? "  " + Theme.DimMarkup(Markup.Escape("🛠️ " + turn.ToolCalls.ToString(CultureInfo.InvariantCulture))) : "";
+        string calls = turn.ToolCalls > 0 ? "  " + Theme.DimMarkup("🛠️ " + turn.ToolCalls.ToString(CultureInfo.InvariantCulture)) : "";
         return Theme.DimMarkup("#" + turn.Number.ToString(CultureInfo.InvariantCulture)) + "  " + Markup.Escape(FirstLine(turn.Text)) + calls;
     }
 

@@ -67,6 +67,35 @@ public static class CompareText
     public static string ReadStopped(string path, string note) =>
         $"({path} was compared only up to where its read stopped, so changes after that point may not be real) {note}";
 
+    /// <summary>
+    /// A PDF side with no text on any page read (2026-12-07, review #66): a scan or pictures only, so every sentence of the other side would read
+    /// as added or removed. Pinned.
+    /// </summary>
+    public static string NoText(string path) =>
+        $"Error: '{path}': it has no text (a scan or pictures only); read_pdf with pictures: true shows its pages";
+
+    /// <summary>
+    /// A PDF side with some pages blank (2026-12-07, review #66): their pictures aren't compared. The pages as runs (<c>2–4, 7</c>). Pinned.
+    /// </summary>
+    public static string BlankPages(string path, IReadOnlyList<int> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        var runs = new List<string>();
+        for (int i = 0; i < pages.Count;)
+        {
+            int j = i;
+            while (j + 1 < pages.Count && pages[j + 1] == pages[j] + 1)
+            {
+                j++;
+            }
+
+            runs.Add(j == i ? N(pages[i]) : N(pages[i]) + "\u2013" + N(pages[j]));
+            i = j + 1;
+        }
+
+        return $"({(pages.Count == 1 ? "page" : "pages")} {string.Join(", ", runs)} of {path} {(pages.Count == 1 ? "has" : "have")} no text (a scan or pictures only), so nothing on {(pages.Count == 1 ? "it" : "them")} was compared)";
+    }
+
     /// <summary>A workbook or a deck. Pinned.</summary>
     public static string NotComparable(string path) =>
         $"Error: '{path}': compare_documents compares PDF, Word and text files; read_office reads a workbook or deck";

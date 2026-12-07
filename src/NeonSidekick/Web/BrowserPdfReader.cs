@@ -427,10 +427,12 @@ public static partial class BrowserPdfReader
     /// and a shape only with a comment (links, widgets and popups left out). A markup's covered text is the page's text items whose box
     /// centre falls in one of its quads (pdf.js 4.10 gives <c>quadPoints</c> as a flat typed array, eight numbers a quad, matched here since a
     /// typed array doesn't serialize as an array), else in its rect; the page's text is read only for a page holding a markup. It answers
-    /// <c>{ m: [{ p, k, a, c, v, i, r, t }] }</c>.
+    /// <c>{ m: [{ p, k, a, c, v, i, r, t }] }</c>. Every string is cut through one guarded helper, <c>cut</c> (2026-12-07, review #68), so a cut
+    /// never leaves a lone high surrogate that would make the JSON answer ill-formed.
     /// </summary>
     public static string AnnotationsExpression(int first, int last, int room) =>
         "(async () => { const doc = globalThis.__neonPdf; const out = []; const room = " + room.ToString(CultureInfo.InvariantCulture) + "; " +
+        "const cut = (s, n) => { s = String(s).slice(0, n); return s.toWellFormed ? s.toWellFormed() : s.replace(/[\\uD800-\\uDBFF]$/, ''); }; " +
         "const keep = new Set(['Text', 'FreeText', 'Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'Caret', 'Stamp', 'Ink']); " +
         "const shapes = new Set(['Line', 'Square', 'Circle', 'Polygon', 'PolyLine']); const markup = new Set(['Highlight', 'Underline', 'StrikeOut', 'Squiggly']); " +
         "const last = Math.min(" + last.ToString(CultureInfo.InvariantCulture) + ", doc.numPages); " +
@@ -445,9 +447,9 @@ public static partial class BrowserPdfReader
         "v = items.filter(i => { if (typeof i.str !== 'string' || !i.transform) { return false; } const cx = i.transform[4] + (i.width || 0) / 2; " +
         "const cy = i.transform[5] + (i.height || 0) / 2; return boxes.some(b => cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3]); })" +
         ".map(i => i.str + (i.hasEOL ? ' ' : '')).join(''); } " +
-        "out.push({ p: n, k, a: String((a.titleObj && a.titleObj.str) || a.title || '').slice(0, " + (MaxAuthorChars + 1).ToString(CultureInfo.InvariantCulture) + "), c: c.slice(0, " + (MaxAnnotationChars + 1).ToString(CultureInfo.InvariantCulture) + "), " +
-        "v: v.slice(0, " + (MaxCoveredChars + 1).ToString(CultureInfo.InvariantCulture) + "), i: String(a.id || '').slice(0, " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), " +
-        "r: String(a.inReplyTo || '').slice(0, " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), t: String(a.replyType || '').slice(0, 20) }); } " +
+        "out.push({ p: n, k, a: cut((a.titleObj && a.titleObj.str) || a.title || '', " + (MaxAuthorChars + 1).ToString(CultureInfo.InvariantCulture) + "), c: cut(c, " + (MaxAnnotationChars + 1).ToString(CultureInfo.InvariantCulture) + "), " +
+        "v: cut(v, " + (MaxCoveredChars + 1).ToString(CultureInfo.InvariantCulture) + "), i: cut(a.id || '', " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), " +
+        "r: cut(a.inReplyTo || '', " + MaxAuthorChars.ToString(CultureInfo.InvariantCulture) + "), t: cut(a.replyType || '', 20) }); } " +
         "page.cleanup(); } return { m: out }; })()";
 
     /// <summary>An answer of <see cref="AnnotationsExpression"/> read, spaces tidied; an entry of the wrong shape skipped, any other answer empty.</summary>

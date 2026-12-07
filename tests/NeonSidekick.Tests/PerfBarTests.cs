@@ -64,7 +64,7 @@ public class PerfBarTests
         Assert.Equal("all · led", PerfBarItems.Value([.. PerfBarItems.Names], "bars"));   // an unknown look reads as the default, led since 2026-10-02
         Assert.Equal("[[x]] CPU     " + Theme.DimMarkup("processor load"), PerfBarItems.Label("cpu", true));   // markup: the brackets escaped
         Assert.StartsWith("[[ ]] NET↑    ", PerfBarItems.Label("netup", false), StringComparison.Ordinal);
-        Assert.Equal("[[ ]] PROC    " + Theme.DimMarkup("background commands running"), PerfBarItems.Label("proc", false));   // 2026-12-06, the user's pick
+        Assert.Equal("[[ ]] PROC    " + Theme.DimMarkup("commands running"), PerfBarItems.Label("proc", false));   // 2026-12-07, the user's pick
         Assert.Equal(("GPU load", "network use, share of link speed"), (PerfBarItems.Describe(PerfBarItems.Gpu), PerfBarItems.Describe(PerfBarItems.Net)));   // 2026-12-06
         Assert.All(PerfBarItems.Names, id => Assert.NotEqual("", PerfBarItems.Describe(id)));
         var copy = AppSettings.Copy(new AppSettingsData { PerformanceBarItems = ["cpu"], PerformanceBarLastItems = ["gpu"], PerformanceBarLook = "gauge" });
@@ -321,7 +321,7 @@ public class PerfBarTests
     }
 
     /// <summary>
-    /// PROC (2026-10-05, the user's ask and pick): the background processes running, a count no reader samples, written as a
+    /// PROC (2026-10-05, the user's ask and pick): the commands running, a count no reader samples, written as a
     /// number in every look — no gauge or LEDs — four cells wide, dim at none and green while any run.
     /// </summary>
     [Fact]

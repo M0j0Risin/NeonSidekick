@@ -571,6 +571,57 @@ public class EmbeddedModelsTests : IDisposable
     /// One extra stopped by its model (2026-12-05, the extras' idle unload): every owner's hold dropped; not running → nothing; a start holding the
     /// extras' gate → busy at once, never a wait (the screen's idle line calls it).
     /// </summary>
+    /// <summary>
+    /// The idle stop off the screen (2026-12-07, review #61): a stop held open doesn't hold up <c>StopExtra</c>'s return; a start of the same
+    /// model meanwhile waits for it and then starts afresh, never on the dying server; a dispose meanwhile ends after the stop, before the host goes.
+    /// </summary>
+    [Fact]
+    public async Task StopExtra_StopsOnThePool_AStartWaitsForIt_AndADisposeToo()
+    {
+        InstallByHand();
+        var hosts = new List<FakeLlamaServerHost>();
+        var service = new EmbeddedLlmService(_files, new FakeLlamaServerHost(), Cuda, () => 8L << 30, () =>
+        {
+            var host = new FakeLlamaServerHost { Port = 59990 - hosts.Count };
+            hosts.Add(host);
+            return host;
+        });
+
+        var first = await service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.Advisor, null, CancellationToken.None);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hosts[0].StopGate = () => held.Task;
+        var (stopped, busy) = service.StopExtra("tiny-model", first.BaseUrl);   // returns though the stop is held
+        Assert.Equal("tiny-model", stopped!.ModelId);
+        Assert.False(busy);
+        Assert.Empty(service.Extras);
+        Assert.Equal((null, false), service.StopExtra("tiny-model", first.BaseUrl));   // already stopping: not stopped twice
+        Assert.Equal(0, hosts[0].Stops);
+
+        var starting = service.StartExtraAsync(_model, new AppSettingsData(), ExtraOwner.BotChat, null, CancellationToken.None);
+        await Task.Delay(50);
+        Assert.False(starting.IsCompleted);   // waits for the stop
+        Assert.Single(hosts[0].Launches);
+        held.SetResult();
+        var again = await starting;
+        Assert.Equal(1, hosts[0].Stops);
+        Assert.Equal(2, hosts[0].Launches.Count);   // a fresh start, not the dying server handed back
+        Assert.Single(service.ExtrasOf(ExtraOwner.BotChat));
+
+        // A dispose during a held stop waits for it; the host's stop lands before its dispose.
+        var heldAgain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hosts[0].StopGate = () => heldAgain.Task;
+        Assert.NotNull(service.StopExtra("tiny-model", again.BaseUrl).Stopped);
+        var disposing = service.DisposeAsync().AsTask();
+        await Task.Delay(50);
+        Assert.False(disposing.IsCompleted);
+        Assert.False(hosts[0].Disposed);
+        heldAgain.SetResult();
+        await disposing;
+        Assert.True(hosts[0].Disposed);
+        Assert.True(hosts[0].StoppedBeforeDispose);
+        Assert.Equal(2, hosts[0].Stops);
+    }
+
     [Fact]
     public async Task StopExtra_StopsThatModelsExtra_WhoeverHoldsIt_AndNeverWaitsOnAStart()
     {
@@ -592,7 +643,8 @@ public class EmbeddedModelsTests : IDisposable
         var (stopped, busy) = service.StopExtra("TINY-MODEL", first.BaseUrl);
         Assert.Equal("tiny-model", stopped!.ModelId);
         Assert.False(busy);
-        Assert.Empty(service.Extras);
+        Assert.Empty(service.Extras);   // at once, though the stop runs on the pool (review #61)
+        await service.ExtrasStopped();
         Assert.Equal(1, hosts[0].Stops);
         Assert.Equal((null, false), service.StopExtra("tiny-model", first.BaseUrl));   // already stopped
 

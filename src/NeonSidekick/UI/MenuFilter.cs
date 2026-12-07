@@ -136,9 +136,10 @@ public static class MenuFilter
     }
 
     /// <summary>
-    /// <see cref="Pasted"/> at a caret (2026-12-06): the paste's first line, flattened as there, goes in at <paramref name="caret"/> (its leading
-    /// blanks dropped at the start), cut between text elements to the length cap; the filter and the caret after the paste, or null when nothing
-    /// of it went in. Pure.
+    /// <see cref="Pasted"/> at a caret (2026-12-06): the paste's first line, flattened as there, goes in at <paramref name="caret"/>, cut between
+    /// text elements to the length cap; the filter and the caret after the paste, or null when nothing of it went in. Its leading blanks are
+    /// dropped at the start or after a blank, its trailing ones before a blank that follows the caret (2026-12-07, review #77: no doubled
+    /// spaces), never at the filter's end. Pure.
     /// </summary>
     public static (string Filter, int Caret)? PastedAt(string filter, int caret, string text, int maxLength = MaxLength)
     {
@@ -147,9 +148,14 @@ public static class MenuFilter
         caret = Math.Clamp(caret, 0, filter.Length);
         string line = text.ReplaceLineEndings("\n").Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? "";
         string piece = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
-        if (caret == 0)
+        if (caret == 0 || char.IsWhiteSpace(filter[caret - 1]))
         {
             piece = piece.TrimStart();
+        }
+
+        if (caret < filter.Length && char.IsWhiteSpace(filter[caret]))
+        {
+            piece = piece.TrimEnd();
         }
 
         while (piece.Length > 0 && filter.Length + piece.Length > maxLength)
@@ -163,8 +169,8 @@ public static class MenuFilter
     /// <summary>
     /// The filter after <paramref name="text"/> is pasted onto it (2026-10-10, the avatar picker: an emoji from Windows' emoji panel or the
     /// clipboard): its first line that is not blank alone (2026-10-14, the user's call, when the finds took a paste too: a copied paragraph
-    /// searches for its opening words; every line joined by spaces until then), any other control character a space, the blanks leading an
-    /// empty filter dropped, cut to <see cref="MaxLength"/> between text elements; null when nothing of it is left or the filter is full. The
+    /// searches for its opening words; every line joined by spaces until then), any other control character a space, the blanks leading it
+    /// dropped on an empty filter or one ending in a blank (2026-12-07, review #77: no doubled spaces), cut to <see cref="MaxLength"/> between text elements; null when nothing of it is left or the filter is full. The
     /// menus' filter, the info panes' find and <c>/find</c>'s, one rule. Pure.
     /// </summary>
     public static string? Pasted(string filter, string text, int maxLength = MaxLength)
@@ -173,7 +179,7 @@ public static class MenuFilter
         ArgumentNullException.ThrowIfNull(text);
         string line = text.ReplaceLineEndings("\n").Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? "";
         string flat = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
-        string joined = filter.Length == 0 ? flat.TrimStart() : filter + flat;
+        string joined = filter.Length == 0 || char.IsWhiteSpace(filter[^1]) ? filter + flat.TrimStart() : filter + flat;
         while (joined.Length > maxLength)
         {
             joined = joined[..^LastElementLength(joined)];

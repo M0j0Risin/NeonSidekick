@@ -47,7 +47,8 @@ public sealed class HfCompleteTests
         Assert.Equal("@TrevorJS", HfComplete.For("@trev", [], "")!.Matches[0].Word);
         var hau = HfComplete.For("@hau", [], "")!;
         Assert.Equal("@HauhauCS", hau.Matches[0].Word);
-        Assert.Equal("hauCS", hau.Ghost);
+        Assert.Equal(HfText.CycleGhost("@HauhauCS"), hau.Ghost);   // another case: the whole word (2026-12-07, review #4)
+        Assert.Equal("hauCS", HfComplete.For("@Hau", [], "")!.Ghost);
         Assert.Equal("@Qwen", HfComplete.For("@qw", [HfTestData.Repo("Qwen/Qwen3-8B")], "")!.Matches[0].Word);
         // A word that isn't an owner keeps the typed case.
         Assert.Equal("VISion", HfComplete.For("VIS", [], "")!.Matches[0].Word);

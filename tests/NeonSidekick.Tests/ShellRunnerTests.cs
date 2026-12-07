@@ -105,6 +105,21 @@ public sealed class ShellRunnerTests : IDisposable
         await ExitAsync(session);
     }
 
+    /// <summary>A run that exited, watched with a cancelled token, reads its exit (2026-12-07, review #58): the exit is checked before the token.</summary>
+    [WindowsFact]
+    public async Task WatchAsync_AnExitedRun_ReturnsTrue_EvenWithACancelledToken()
+    {
+        using var session = _runner.Start(Cmd("echo hi"), "run_000015");
+        session.CloseInput();
+        await ExitAsync(session);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        int draws = 0;
+
+        Assert.True(await session.WatchAsync(TimeSpan.FromSeconds(10), ProcessSession.DrawInterval, () => draws++, cts.Token));
+        Assert.Equal(1, draws);
+    }
+
     [WindowsFact]
     public async Task Dispose_KillsARunningChild()
     {

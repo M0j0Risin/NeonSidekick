@@ -117,7 +117,7 @@ internal sealed partial class SettingsMenu
     public static string DockerServerRow(DockerContainer container, bool chosen, int width)
     {
         ArgumentNullException.ThrowIfNull(container);
-        return Markup.Escape((chosen ? "[x] " : "[ ] ") + container.Name.PadRight(width)) + Theme.DimMarkup(Markup.Escape(DockerServerText.RowDetail(container)));
+        return Markup.Escape((chosen ? "[x] " : "[ ] ") + container.Name.PadRight(width)) + Theme.DimMarkup(DockerServerText.RowDetail(container));
     }
 
     /// <summary>

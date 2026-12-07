@@ -289,8 +289,10 @@ public static class Profiles
     /// <summary>
     /// A root profile's settings (2026-12-06, the user's ask: <c>/profile add &lt;name&gt; --root</c>, "start from new settings, everything
     /// disabled", the user's hand-made <c>root</c> profile built in): <see cref="DefaultProfileSeed"/> with the switches that default to on turned
-    /// off (memory, the session tool, ask_user, the clock and help tools, agent skills, global commands, Reflection's auto-learn); every other
-    /// family already defaults to off. Keys, URLs, limits and taste stay at the defaults. Its own avatars (<see cref="Emojis.AvatarRules.RootModelAvatar"/>,
+    /// off (memory, the session tool, ask_user, the clock and help tools, agent skills, global commands, Reflection's auto-learn, and the project
+    /// file since 2026-12-07, the user's answer to review #5). File checkpoints and session saving stay on, as in the user's own <c>root</c>
+    /// profile; skills are off through <see cref="AppSettingsData.AgentSkills"/> (<c>GlobalSkills</c>/<c>ProjectSkills</c> stay on beneath it).
+    /// Keys, URLs, limits and taste stay at the defaults. Its own avatars (<see cref="Emojis.AvatarRules.RootModelAvatar"/>,
     /// <see cref="Emojis.AvatarRules.RootUserAvatar"/>) are the one deliberate exception to <see cref="NewProfileSeed"/>'s default-avatar rule,
     /// so a root profile is plain at a glance; its other rules (an empty working folder, no shortcut offered, no Web UI token) hold.
     /// </summary>
@@ -304,6 +306,7 @@ public static class Profiles
         AgentSkills = false,
         GlobalCommands = false,
         ReflectionAutoLearn = false,
+        ProjectFile = false,
         ModelAvatar = Emojis.AvatarRules.RootModelAvatar,
         UserAvatar = Emojis.AvatarRules.RootUserAvatar,
     };
@@ -413,7 +416,8 @@ public static class Profiles
     /// <summary>
     /// Reads a <c>profile.json</c> that is not the loaded one, to edit and <see cref="WriteProfileFile"/>
     /// back (<c>/cmdcopy</c>, 2026-09-21; <c>/profile push|pull</c>'s sections since 2026-10-09, a pull reading its source). A missing file is the compiled defaults: the profile is
-    /// logical, as <c>neon</c>'s can be, or was never saved, and that is what loading it would give.
+    /// logical, as <c>neon</c>'s can be, or was never saved, and that is what loading it would give; one whose folder already holds sessions
+    /// keeps them all (<see cref="AppSettings.FallbackDefaults"/>, 2026-12-07, review #28), as loading it would too.
     /// A corrupt file, or one that parses to null, <b>throws</b> <see cref="JsonException"/> — the
     /// opposite of <c>AppSettings.Load</c>'s fall-back, because a copy that quietly fell back would
     /// then overwrite the user's file with the defaults plus the copied field. The caller reports.
@@ -424,7 +428,7 @@ public static class Profiles
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (!File.Exists(path))
         {
-            return new AppSettingsData();
+            return AppSettings.HoldsSessions(Path.GetDirectoryName(path)) ? AppSettings.FallbackDefaults() : new AppSettingsData();
         }
 
         string json = File.ReadAllText(path);
@@ -527,11 +531,12 @@ public static class Profiles
     /// Copies one profile's settings over another's (2026-09-28, <c>/profile push</c> and <c>/profile pull</c>, the
     /// user's ask): <paramref name="from"/>'s <c>profile.json</c> written as <paramref name="to"/>'s, every setting but
     /// <see cref="AppSettingsData.WorkingDirectory"/> and <see cref="AppSettingsData.ModelAvatar"/> (2026-10-10), which the target keeps (the user's call: a sandbox is the
-    /// sidekick's own, as <c>/profile add</c> already says by clearing it). The settings alone — the memories, the prompt
+    /// sidekick's own, as <c>/profile add</c> already says by clearing it), and <see cref="AppSettingsData.SessionRetentionDays"/> (2026-12-07,
+    /// review #29: a copy must never shorten the target's retention and so delete its sessions). The settings alone — the memories, the prompt
     /// files and <c>mcp.json</c> stay as they are, <c>/profile push|pull memory</c> (<c>/memory copy</c> until 2026-10-13), <c>persona</c>/<c>operata</c>/<c>vocalia</c>
     /// and <c>mcp</c> (2026-10-25) being the way to move those. The monitor settings go with the rest, replacing the target's; the
     /// <c>monitors</c> section (2026-10-25) merges them instead. The keys go as stored, protected or not (<see cref="KeepOnReset"/>'s reasoning). A missing source is the
-    /// compiled defaults, as loading it would give; a corrupt one <b>throws</b> <see cref="JsonException"/> before anything
+    /// compiled defaults (or, when its folder holds sessions, <see cref="AppSettings.FallbackDefaults"/>), as loading it would give; a corrupt one <b>throws</b> <see cref="JsonException"/> before anything
     /// is written (<see cref="ReadProfileFile"/>). A corrupt target is what the copy cures: nothing kept from it, logged.
     /// The target's folder is created when it is only logical, as <c>neon</c>'s can be. No guard, like <see cref="Reset"/>:
     /// any profile may overwrite any other, <c>neon</c> included (the user's call); the caller asks first. The loaded
@@ -556,6 +561,7 @@ public static class Profiles
         string keptAvatar = "";
         string keptToken = "";
         bool? keptOffered = null;
+        int keptRetention = AppSettings.FallbackDefaults().SessionRetentionDays;   // a corrupt target keeps every session
         try
         {
             var target = ReadProfileFile(path);
@@ -563,6 +569,7 @@ public static class Profiles
             keptAvatar = target.ModelAvatar;   // 2026-10-10: the target's own face, never the source's
             keptToken = target.WebUiToken;     // 2026-10-14: a Web UI token never travels between profiles (a new one is minted when it first serves)
             keptOffered = target.ShortcutOffered;   // 2026-10-16: whether the target was asked for its shortcut is its own
+            keptRetention = target.SessionRetentionDays;   // 2026-12-07, review #29: its sessions' lifetime is its own
         }
         catch (JsonException ex)
         {
@@ -573,6 +580,7 @@ public static class Profiles
         data.ModelAvatar = keptAvatar;
         data.WebUiToken = keptToken;
         data.ShortcutOffered = keptOffered;
+        data.SessionRetentionDays = keptRetention;
         System.IO.Directory.CreateDirectory(Directory(home, to));
         WriteProfileFile(path, data);
         DiagnosticLog.Info(Category, $"Copied profile \"{from}\"'s settings to \"{to}\".");

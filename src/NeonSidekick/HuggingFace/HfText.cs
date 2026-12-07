@@ -236,9 +236,41 @@ public static class HfText
     /// <summary>The "this PC" row's filters (2026-12-06, the user's ask): 📦 catalog and ✓ installed, with the word each puts in. Pinned.</summary>
     public static IReadOnlyList<(string Title, string Word)> HereLegendItems =>
     [
-        (CatalogGlyph + " catalog", "catalog"),
-        (InstalledGlyph + " installed", "installed"),
+        (CatalogPart, "catalog"),
+        (InstalledPart, "installed"),
     ];
+
+    /// <summary>The <c>catalog</c> word's title and its part of the search's reading (2026-12-07, review #6). Pinned.</summary>
+    public const string CatalogPart = CatalogGlyph + " catalog";
+
+    /// <summary>The <c>installed</c> word's title and its part of the search's reading (2026-12-07, review #6). Pinned.</summary>
+    public const string InstalledPart = InstalledGlyph + " installed";
+
+    /// <summary>
+    /// A context figure's suffix (2026-12-07, reviews #6 and #50: one string for <c>hf_repo</c>'s lines, the Running line and <c>/server</c>'s
+    /// embedded rows, whose cell is /hf's estimate in /hf's words): <c>132k ctx</c>. Pinned.
+    /// </summary>
+    public const string CtxSuffix = " ctx";
+
+    /// <summary>Enter on a quant no <c>-hf</c> tag names alone (2026-12-07, review #22): nothing copied. Pinned.</summary>
+    public const string NoUniqueTag = "no tag picks this file alone; llama.cpp's -hf would load another";
+
+    /// <summary>A quant's size against the running model's (2026-12-07, review #6): <c>+1.2 GB</c>, <c>−0.4 GB</c> (a minus sign). Pinned.</summary>
+    public static string VsRunning(long diff) => (diff >= 0 ? "+" : "−") + Gb(Math.Abs(diff));
+
+    /// <summary>What follows <see cref="VsRunning"/> on an <c>hf_repo</c> line (its column has the heading on the Files tab). Pinned.</summary>
+    public const string VsRunningWord = " vs running";
+
+    /// <summary>An <c>hf_repo</c> quant line's catalog part (2026-12-07, review #6): <c>📦 ✓ installed</c> or <c>📦 in the catalog</c>. Pinned.</summary>
+    public static string HereNote(bool installed) => CatalogGlyph + (installed ? " " + InstalledPart : " in the catalog");
+
+    /// <summary>
+    /// The Files tab's Context heading (2026-12-07, review #6, moved from <c>HfFit.ContextHeading</c>): <c>Context (8-bit KV)</c>,
+    /// <c>Context (8-bit KV, 32,768 set)</c>, <c>Context (32,768 set)</c>, or plain <c>Context</c>. Pinned.
+    /// </summary>
+    public static string ContextHeading(string? precision, string? setWords) =>
+        precision is not null ? "Context (" + precision + " KV" + (setWords is null ? "" : ", " + setWords) + ")"
+        : setWords is null ? "Context" : "Context (" + setWords + ")";
 
     /// <summary>
     /// The "this PC" row's text: the fit cycle's title when the rows carry marks (<paramref name="cycle"/>), then <see cref="HereLegendItems"/>, so
@@ -349,7 +381,7 @@ public static class HfText
 
     /// <summary>The running line: <c>Running: Qwen3.8 27B · Q5_K_M · 21.7 GB · 64k ctx (embedded)</c>.</summary>
     public static string RunningEmbedded(string display, string quant, long bytes, long? context) =>
-        "Running: " + display + " · " + quant + " · " + Gb(bytes) + (context is { } c ? " · " + HfRepo.ContextLabel(c) + " ctx" : "") + " (embedded)";
+        "Running: " + display + " · " + quant + " · " + Gb(bytes) + (context is { } c ? " · " + HfRepo.ContextLabel(c) + CtxSuffix : "") + " (embedded)";
 
     /// <summary>A self-hosted model: its id only, since its size can't be known.</summary>
     public static string RunningOther(string model, string server) => "Running: " + model + " on " + server;

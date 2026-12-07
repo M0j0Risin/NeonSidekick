@@ -6,6 +6,74 @@ namespace NeonSidekick.Tests;
 
 public class ThemeTests
 {
+    /// <summary>
+    /// No argument to a Theme helper that escapes it holds a <c>Markup.Escape</c> of its own (2026-12-07, review #71: a bracket then showed
+    /// doubled, an IPv6 server URL as <c>[[::1]]</c>). A source scan: each call's own argument, walked to its matching parenthesis across lines
+    /// and over string literals, since a line regex can't tell an escape outside the call (a ternary's other arm) from one inside it.
+    /// </summary>
+    [Fact]
+    public void NoThemeMarkup_EscapesItsArgumentTwice()
+    {
+        var call = new System.Text.RegularExpressions.Regex(@"\b(DimMarkup|ColorMarkup|StyleMarkup|MarkedMarkup|AccentMarkup|GradientMarkup)\(");
+        string src = Path.Combine(SearXNGBoundaryTests.RepoRoot(), "src", "NeonSidekick");
+        var hits = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        {
+            string text = File.ReadAllText(file);
+            foreach (System.Text.RegularExpressions.Match m in call.Matches(text))
+            {
+                if (text[Math.Max(0, m.Index - 30)..m.Index].Contains("static string", StringComparison.Ordinal))
+                {
+                    continue;   // the helpers' own definitions
+                }
+
+                int i = m.Index + m.Length;
+                int depth = 1;
+                char quote = '\0';
+                while (i < text.Length && depth > 0)
+                {
+                    char c = text[i];
+                    if (quote != '\0')
+                    {
+                        if (c == '\\' && quote == '"')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (c == quote)
+                        {
+                            quote = '\0';
+                        }
+                    }
+                    else if (c is '"' or '\'')
+                    {
+                        quote = c;
+                    }
+                    else if (c == '(')
+                    {
+                        depth++;
+                    }
+                    else if (c == ')')
+                    {
+                        depth--;
+                    }
+
+                    i++;
+                }
+
+                if (text[(m.Index + m.Length)..Math.Max(m.Index + m.Length, i - 1)].Contains("Markup.Escape(", StringComparison.Ordinal))
+                {
+                    hits.Add(Path.GetRelativePath(src, file) + ":" + (text.AsSpan(0, m.Index).Count('\n') + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        Assert.Empty(hits);
+    }
+
     [Fact]
     public void ToHex_RendersUppercaseSixDigitHex()
     {

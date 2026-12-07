@@ -282,7 +282,8 @@ public sealed class FolderTree
     /// ⊞ expand all (2026-12-05, the user's ask: <c>/tree</c>'s whole tree at once, on its pane): every folder opened depth first until
     /// <see cref="Visible"/> holds <paramref name="cap"/> rows. A folder opens only when the rows it reveals (its children, and theirs where a
     /// collapse kept them marked open) fit under the cap (2026-12-06, review #16: one big folder ran past it); else it stays closed and the walk
-    /// stops with the note. The rows are laid out once, at the end. Answers the row of the node the cursor was on, and whether folders were left closed.
+    /// goes on past it (2026-12-07, review #12: a big <c>.cache</c> first left every folder after it closed), until the cap itself stops it; the
+    /// note says folders were left closed. The rows are laid out once, at the end. Answers the row of the node the cursor was on, and whether folders were left closed.
     /// </summary>
     public (int Row, bool Stopped) ExpandAll(int row, int cap)
     {
@@ -306,7 +307,7 @@ public sealed class FolderTree
             if (count >= cap)
             {
                 // Folders left closed: the note says the walk stopped; files alone left don't count.
-                stopped = !node.Denied || stack.Any(n => !n.IsFile && !n.Denied);
+                stopped |= !node.Denied || stack.Any(n => !n.IsFile && !n.Denied);
                 break;
             }
 
@@ -320,8 +321,8 @@ public sealed class FolderTree
                 int revealed = Revealed(node);
                 if (count + revealed > cap)
                 {
-                    stopped = true;
-                    break;
+                    stopped = true;   // left closed, its children never walked; the next folder may still fit
+                    continue;
                 }
 
                 node.Expanded = true;

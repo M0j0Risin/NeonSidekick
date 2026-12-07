@@ -2185,6 +2185,8 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(("xab", 1), MenuFilter.PastedAt("ab", 0, "  x"));
         Assert.Equal(("a1b", 2), MenuFilter.PastedAt("ab", 1, "123", maxLength: 3));
         Assert.Null(MenuFilter.PastedAt("ab", 1, "123", maxLength: 2));
+        Assert.Equal(("a x b", 3), MenuFilter.PastedAt("a  b", 2, " x "));   // one space each side (2026-12-07, review #77)
+        Assert.Equal(("ab x ", 5), MenuFilter.PastedAt("ab", 2, " x "));     // at the end, the paste's own blanks stay
         Assert.Equal("a", MenuFilter.Edit("ab", Keys.Backspace, spaceToggles: false));
         Assert.Null(MenuFilter.Edit("", Keys.Backspace, spaceToggles: false));
         Assert.Null(MenuFilter.Edit("", Keys.Char(' '), spaceToggles: false));
@@ -2324,6 +2326,29 @@ public class MenuPaneTests : IDisposable
         Assert.Equal("2 found · " + Theme.StyleMarkup(Theme.TabIdle, "sorted by name"), MenuPane.CaptionRowMarkup(rows[1], "sorted by name"));
         Assert.Equal("Search: sorted by name", MenuPane.CaptionRowMarkup(rows[0], "sorted by name"));
         Assert.All(MenuPane.CaptionLayout(page with { CaptionLink = ("sorted by size", 4) }, 60, 4), r => Assert.Equal(-1, r.LinkStart));
+    }
+
+    /// <summary>
+    /// The link is the last line's first match (2026-12-07, review #62): the reading's word echo after the counts never takes it; on a pane too
+    /// short for the blanks it still links (review #63).
+    /// </summary>
+    [Fact]
+    public void CaptionLayout_TheLink_IsTheLastLinesFirstMatch_OnAShortPaneToo()
+    {
+        var page = new MenuPage("t", ["a"], "h")
+        {
+            CaptionKeepLines = true,
+            Caption = "Search: sorted by trending\n2 found · sorted by trending · words sorted by trending",
+            CaptionLink = ("sorted by trending", 4),
+        };
+        var rows = MenuPane.CaptionLayout(page, 100, 4);
+        Assert.Equal(-1, rows[0].LinkStart);
+        Assert.Equal("2 found · ".Length, rows[1].LinkStart);
+
+        var spaced = page with { Caption = "Search: x\n\n2 found · sorted by trending" };
+        var shortRows = MenuPane.CaptionLayout(spaced, 100, 2);   // too short for the blank: dropped
+        Assert.Equal(["Search: x", "2 found · sorted by trending"], shortRows.Select(r => r.Text));
+        Assert.Equal("2 found · ".Length, shortRows[1].LinkStart);
     }
 
     [Fact]

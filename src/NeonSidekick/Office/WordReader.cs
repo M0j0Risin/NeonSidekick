@@ -349,8 +349,13 @@ public sealed partial class WordReader
         {
             if (_part == _main)
             {
-                _heading = Unmarked(text);
-                Refile(changesAt, rangesAt);
+                // A heading deleted whole reads empty unmarked (2026-12-07, review #47): the changes after it stay under the heading before.
+                string name = Unmarked(text);
+                if (name.Length > 0)
+                {
+                    _heading = name;
+                    Refile(changesAt, rangesAt);
+                }
             }
 
             return (new string('#', Math.Min(heading, 6)) + " " + text, false);

@@ -390,7 +390,7 @@ internal sealed partial class ChatScreen
             if (shown > maxChars)
             {
                 cut = true;
-                _transcript.Notice(ShellText.CmdOutputCut(maxChars));
+                _transcript.Notice(ShellText.CmdOutputCut(maxChars, movable: true));
                 continue;
             }
 

@@ -5,6 +5,14 @@ namespace NeonSidekick.Tests;
 /// <summary>Quant labels, split joins, side files kept apart and the size estimates (2026-12-05, the Hugging Face plan).</summary>
 public sealed class HfQuantsTests
 {
+    /// <summary>A shared label where one file has nothing after it: that one keeps no tier, the other its own (2026-12-07, review #24).</summary>
+    [Fact]
+    public void Tiers_OneMemberWithNothingAfter_KeepsNone_TheOtherItsOwn()
+    {
+        var set = HfQuants.Group([new HfFile("X-NVFP4.gguf", 8), new HfFile("X-NVFP4-ORIG.gguf", 9)]);
+        Assert.Equal([null, "ORIG"], set.Quants.Select(q => q.Tier));
+    }
+
     [Theory]
     [InlineData("Qwen3-8B-Q4_K_M.gguf", "Q4_K_M")]
     [InlineData("Qwen3-8B-UD-Q5_K_XL.gguf", "UD-Q5_K_XL")]

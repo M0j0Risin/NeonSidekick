@@ -1483,6 +1483,21 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(Profiles.DefaultName, settings.ProfileName);
     }
 
+    /// <summary>A pull into the loaded profile keeps its session retention (2026-12-07, review #29).</summary>
+    [Fact]
+    public async Task CopyProfileSettings_IntoTheLoadedOne_KeepsItsSessionRetention()
+    {
+        Profiles.Create(_dir, "work", new AppSettingsData { LlmModel = "work-model", SessionRetentionDays = 30 });
+        using var settings = new AppSettings(_dir);
+        settings.Update(d => d.SessionRetentionDays = 0);
+
+        await settings.CopyProfileSettingsAsync("work", Profiles.DefaultName);
+
+        Assert.Equal("work-model", settings.Current.LlmModel);
+        Assert.Equal(0, settings.Current.SessionRetentionDays);
+        Assert.Equal(0, Profiles.ReadProfileFile(settings.FilePath).SessionRetentionDays);
+    }
+
     [Fact]
     public async Task CopyProfileSettings_FromTheLoadedOne_TakesItsUnsavedValues_AndLeavesItAlone()
     {

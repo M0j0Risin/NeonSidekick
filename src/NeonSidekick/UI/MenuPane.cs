@@ -204,7 +204,8 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 
     /// <summary>
     /// With <see cref="TabButtons"/> and one tab: that tab's title left off the strip, so it reads as the title and the buttons (2026-12-06,
-    /// <c>/hf</c>'s list, the user's ask: its one tab holds the sorts, which ←/→ still step). No tab is lit then, and a click on the strip
+    /// <c>/hf</c>'s list, the user's ask: its one tab holds the sorts, which F6 or a click on <c>sorted by …</c> steps; ←/→ move in the search).
+    /// No tab is lit then, and a click on the strip
     /// presses a button or nothing.
     /// </summary>
     public bool HideLoneTab { get; init; }
@@ -281,9 +282,10 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 
     /// <summary>
     /// A span of a plain caption row that a click presses as button <c>Button</c> (2026-12-06, the user's ask: <c>/hf</c>'s <c>sorted by …</c>
-    /// steps the sort), drawn in <see cref="Theme.TabIdle"/> as an unlit button. The last plain caption row holding <c>Text</c> takes it (never a
-    /// note row, a legend's or a rule), so a search typed with the same words above it never does; <c>Button</c> is a page button's index (a
-    /// hidden one). A row cut too short to hold it has no link. Null (every other page): none.
+    /// steps the sort), drawn in <see cref="Theme.TabIdle"/> as an unlit button. It is found in the caption's last line (never a note row, a
+    /// legend's or a rule), searched forward from that line's first row (2026-12-07, reviews #62 and #63: <c>/hf</c>'s counts lead that line,
+    /// and its reading's word echo after them, or a Search: row above, took it), so a search typed with the same words never does, on a short
+    /// pane too; <c>Button</c> is a page button's index (a hidden one). A row cut too short to hold it has no link. Null (every other page): none.
     /// </summary>
     public (string Text, int Button)? CaptionLink { get; init; }
 
@@ -1065,12 +1067,14 @@ public sealed class MenuPane : INoticeSink
     private static List<CaptionRow> KeptLayout(MenuPage page, int width, int maxRows)
     {
         var rows = new List<(string Text, bool Dim)>();
+        int linkFrom = -1;   // the caption's last line's first row (reviews #62 and #63)
         if (page.Caption is { } caption)
         {
             var all = caption.ReplaceLineEndings("\n").Split('\n');
             int full = all.Sum(line => line.Trim().Length == 0 ? 1 : CaptionRows(line, width, int.MaxValue).Count);
             bool spaced = full <= maxRows && width > 0;
             var lines = spaced ? all : [.. all.Where(line => line.Trim().Length > 0)];
+            int lastLine = Array.FindLastIndex(lines, line => line.Trim().Length > 0);
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i].Trim().Length == 0)
@@ -1087,9 +1091,15 @@ public sealed class MenuPane : INoticeSink
                     {
                         string rest = string.Join(' ', lines.Skip(i).Where(line => line.Trim().Length > 0));
                         rows[^1] = (ScreenPane.Fit(rows[^1].Text + (rest.Length > 0 ? " " + rest : ""), width), false);
+                        linkFrom = rows.Count - 1;   // the last line joined here: its link searched from this row, gone if the cut took it
                     }
 
                     break;
+                }
+
+                if (i == lastLine)
+                {
+                    linkFrom = rows.Count;
                 }
 
                 rows.AddRange(CaptionRows(lines[i], width, left).Select(row => (row, false)));
@@ -1098,7 +1108,7 @@ public sealed class MenuPane : INoticeSink
             if (!spaced)
             {
                 // Blanks dropped for room: no note either, so the legends go before the spacing and never come back on a shorter room.
-                return [.. rows.Select(r => new CaptionRow(r.Text, r.Dim))];
+                return Linked([.. rows.Select(r => new CaptionRow(r.Text, r.Dim))]);
             }
         }
 
@@ -1125,26 +1135,32 @@ public sealed class MenuPane : INoticeSink
             }
         }
 
-        // A blank caption line is a rule on a page that asks (2026-12-06); the link goes on the last plain row that holds its text.
-        var caption2 = rows.Select(r => new CaptionRow(r.Text, r.Dim, Rule: page.CaptionBlanksRuled && r.Text.Length == 0)).ToList();
-        if (page.CaptionLink is { Text.Length: > 0 } link)
-        {
-            for (int i = caption2.Count - 1; i >= 0; i--)
-            {
-                if (!caption2[i].Rule && caption2[i].Text.LastIndexOf(link.Text, StringComparison.Ordinal) is >= 0 and var start)
-                {
-                    caption2[i] = caption2[i] with { LinkStart = start };
-                    break;
-                }
-            }
-        }
-
+        // A blank caption line is a rule on a page that asks (2026-12-06); the link goes in the caption's last line.
+        var caption2 = Linked(rows.Select(r => new CaptionRow(r.Text, r.Dim, Rule: page.CaptionBlanksRuled && r.Text.Length == 0)).ToList());
         if (noted.Count > 0)
         {
             return [new CaptionRow("", true), .. noted, .. caption2];
         }
 
         return page.CaptionGap && caption2.Count > 0 ? [new CaptionRow("", false), .. caption2] : caption2;
+
+        // The link's first match from the last line's first row on (reviews #62 and #63), never a rule.
+        List<CaptionRow> Linked(List<CaptionRow> caption)
+        {
+            if (page.CaptionLink is { Text.Length: > 0 } link && linkFrom >= 0)
+            {
+                for (int i = linkFrom; i < caption.Count; i++)
+                {
+                    if (!caption[i].Rule && caption[i].Text.IndexOf(link.Text, StringComparison.Ordinal) is >= 0 and var start)
+                    {
+                        caption[i] = caption[i] with { LinkStart = start };
+                        break;
+                    }
+                }
+            }
+
+            return caption;
+        }
     }
 
     /// <summary>

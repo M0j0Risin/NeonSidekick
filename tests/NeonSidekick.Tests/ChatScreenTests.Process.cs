@@ -364,6 +364,65 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("in the process window", output);
     }
 
+    /// <summary>
+    /// A model's run streamed in the transcript (2026-12-07, review #1): the view's lines arrive on the tool's flow while the turn task drains
+    /// them as posted acts, and the fold lands before the reply's next words, with no failed act.
+    /// </summary>
+    [WindowsFact]
+    public async Task TranscriptCommandOutput_AModelRun_IsPostedToTheTurnTask_AndFoldsBeforeTheReply()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; d.TranscriptCommandOutput = true; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.Enqueue(FakeChatClient.Call("c1", RunCommandTool.ToolName, new Dictionary<string, object?> { ["command"] = "for /L %i in (1,1,300) do @echo line %i", ["shell"] = "cmd" }));
+        _chat.EnqueueText("Counted.");
+        var steps = new (Func<bool> Ready, Action<ScriptedInput> Act)[]
+        {
+            (() => true, Line("count")),
+            (() => Output.Contains("Counted.", StringComparison.Ordinal), Line("/exit")),
+        };
+        var input = Scripted();
+        int next = 0;
+        input.OnWait = () =>
+        {
+            if (next < steps.Length && steps[next].Ready())
+            {
+                steps[next++].Act(input);
+            }
+        };
+
+        string output = await RunAsync();
+
+        string fold = ShellText.OutputFoldSummary(300, "cmd", expanded: false);
+        int folded = output.IndexOf(fold, StringComparison.Ordinal);
+        Assert.True(folded >= 0, output);
+        Assert.True(output.IndexOf("Counted.", folded, StringComparison.Ordinal) > folded);
+        Assert.DoesNotContain("A mid-turn command failed", output);
+    }
+
+    /// <summary>
+    /// The list card and the argument list read both lists at once (2026-12-07, review #41): every run once, the foreground first.
+    /// </summary>
+    [WindowsFact]
+    public async Task Process_ListedRuns_NamesEachRunOnce_TheForegroundFirst()
+    {
+        var interpreters = new Interpreters(_ => null);
+        ProcessLaunch Launch() => ShellCommandLine.For(ShellKind.Cmd, "ping -n 30 127.0.0.1 >nul", interpreters.Locate(ShellKind.Cmd)!, Path.GetTempPath());
+        var runner = new ShellRunner(TimeProvider.System);
+        using var registry = new ProcessRegistry(runner, new Random(5), () => { });
+        await using var foreground = runner.Start(Launch(), "run_0a0b0c", owner: ForegroundOwner.RunCommand);
+        var background = registry.Start(Launch(), notify: false);
+        try
+        {
+            Assert.Equal(new[] { foreground, background }, ChatScreen.ListedRuns(registry));
+        }
+        finally
+        {
+            registry.StopByUser(background);
+            foreground.Kill();
+        }
+    }
+
     [Fact]
     public void Process_ArgumentList_OffersTheIds_WithTheirNotes()
     {

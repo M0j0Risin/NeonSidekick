@@ -66,6 +66,14 @@ internal static class HfTestData
             return Add(key, 4, bytes);
         }
 
+        /// <summary>A signed 32-bit value (GGUF type 5), for a hostile header's negative counts (2026-12-07, review #53).</summary>
+        public Gguf I32(string key, int value)
+        {
+            var bytes = new byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+            return Add(key, 5, bytes);
+        }
+
         public Gguf U64(string key, ulong value)
         {
             var bytes = new byte[8];
@@ -202,6 +210,21 @@ internal static class HfTestData
         .U32("qwen35.attention.head_count_kv", 4)
         .U32("qwen35.attention.key_length", 256)
         .U32("qwen35.attention.value_length", 256)
+        .U32("qwen35.full_attention_interval", 4);
+
+    /// <summary>
+    /// A qwen35 shape far heavier than its weights (2026-12-07, review #23): 8 full layers of 1,024 KV heads × 8,192, 256 MiB a token at f16,
+    /// so not even the 4,096-token floor fits beside any weights, though the fit mark's fixed small-KV allowance says ✅.
+    /// </summary>
+    public static Gguf HeavyKv() => new Gguf()
+        .Str("general.architecture", "qwen35")
+        .U32("qwen35.block_count", 32)
+        .U32("qwen35.context_length", 262144)
+        .U32("qwen35.embedding_length", 4096)
+        .U32("qwen35.attention.head_count", 1024)
+        .U32("qwen35.attention.head_count_kv", 1024)
+        .U32("qwen35.attention.key_length", 8192)
+        .U32("qwen35.attention.value_length", 8192)
         .U32("qwen35.full_attention_interval", 4);
 
     /// <summary>The qwen35moe MTP head's shape: 41 blocks of which 1 is the MTP layer, every 4th of the 40 main ones full attention.</summary>

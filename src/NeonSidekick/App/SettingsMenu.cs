@@ -2471,7 +2471,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The profile row padded to <paramref name="width"/> (a tab's column on the pane).</summary>
     public static string ProfileLabel(string profileName, string profileDirectory, int width) =>
         Markup.Escape(FieldName(SettingsField.Profile).PadRight(width))
-        + Theme.ColorMarkup(Theme.Ink, Markup.Escape(profileName))
+        + Theme.ColorMarkup(Theme.Ink, profileName)
         + Theme.DimMarkup(" (" + profileDirectory + ")");
 
     /// <summary>The list for a console without menus: <c>profiles: default (current), work</c>. Pinned.</summary>
@@ -2519,9 +2519,9 @@ internal sealed partial class SettingsMenu
         string name = embedded && headed ? "" : server.Name.PadRight(ServerNameWidth);
         string detail = server.Result.Detail;
         string lead = embedded ? new string(' ', Math.Max(0, detailWidth - TextCells.Width(detail))) : "";   // the size right-aligned
-        string marked = inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(where));
+        string marked = inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, where);
         return marked
-            + Theme.DimMarkup(Markup.Escape(quant) + pad + "  " + lead + Markup.Escape(detail))
+            + Theme.DimMarkup(quant + pad + "  " + lead + detail)
             + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, embedded ? TextCells.Width(detail) : detailWidth, model is null ? null : fit,
                 context, model is null ? 0 : contextWidth));
     }
@@ -2577,7 +2577,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The picker's rows with the URL-or-model column as wide as its widest entry, and the details as wide as the widest one; an embedded
     /// row led by <paramref name="fit"/>'s mark for it when given (2026-11-16, #43). Since 2026-12-06 (the user's asks) the embedded rows' columns
-    /// are measured among themselves and the others' among theirs (each sits in its own section), <paramref name="headed"/> leaves the embedded
+    /// are measured among themselves and the others' among theirs when headed (each sits in its own section; unheaded, one list, one width over all
+    /// rows, 2026-12-07, review #69), <paramref name="headed"/> leaves the embedded
     /// rows' name out (<see cref="ServerLabel(LlmServer, int, int, NeonSidekick.EmbeddedLlm.FitMark?, bool, bool, string?, int)"/>), and
     /// <paramref name="context"/> gives an embedded row's context cell, as wide as the widest (no column when none has one).
     /// </summary>
@@ -2585,7 +2586,7 @@ internal sealed partial class SettingsMenu
         bool headed = false, Func<LlmServer, string?>? context = null)
     {
         ArgumentNullException.ThrowIfNull(servers);
-        int Widest(bool embedded, Func<LlmServer, int> measure) => servers.Where(s => IsEmbeddedRow(s) == embedded).Select(measure).DefaultIfEmpty(0).Max();
+        int Widest(bool embedded, Func<LlmServer, int> measure) => servers.Where(s => !headed || IsEmbeddedRow(s) == embedded).Select(measure).DefaultIfEmpty(0).Max();
         int WhereOf(LlmServer s) => ServerWhereParts(s) is var (where, quant) ? TextCells.Width(where + quant) : 0;
         var cells = servers.Select(s => IsEmbeddedRow(s) ? context?.Invoke(s) : null).ToList();
         int contextWidth = cells.Select(c => c is null ? 0 : TextCells.Width(c)).DefaultIfEmpty(0).Max();
@@ -4540,7 +4541,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>One row of the reasoning-estimate picker (2026-09-29): the mode and its hint (padded to ten: <c>tokenize</c> is eight). Pinned.</summary>
     public static string ReasoningEstimateLabel(string name) =>
-        Markup.Escape(name.PadRight(10)) + Theme.DimMarkup(Markup.Escape(Llm.ReasoningEstimates.Describe(name)));
+        Markup.Escape(name.PadRight(10)) + Theme.DimMarkup(Llm.ReasoningEstimates.Describe(name));
 
     /// <summary>One row of the mid-turn-usage picker: the mode and its hint (padded to eleven: <c>last-known</c> is ten). Pinned.</summary>
     public static string MidTurnUsageLabel(string name) =>
@@ -5360,10 +5361,10 @@ internal sealed partial class SettingsMenu
         if (EmbeddedValue(field, saved) is not { } embedded)
         {
             string label = FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
-            return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + Markup.Escape(note)) : label;
+            return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + note) : label;
         }
 
-        string row = Markup.Escape((name ?? FieldName(field)).PadRight(width)) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(embedded));
+        string row = Markup.Escape((name ?? FieldName(field)).PadRight(width)) + Theme.ColorMarkup(Theme.Ink, embedded);
         return _overriddenBy(field) is { } by ? row + Theme.DimMarkup($"  (overridden by {by})") : row;
     }
 
@@ -5940,7 +5941,7 @@ internal sealed partial class SettingsMenu
         string? legend = marked
             ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegendFor(NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(EffectiveNow())) + "\n" + capabilities
             : embedded ? capabilities : null;
-        var legendRows = legend is null ? [] : legend.Split('\n').Select(line => Theme.DimMarkup(Markup.Escape(line))).ToList();
+        var legendRows = legend is null ? [] : legend.Split('\n').Select(line => Theme.DimMarkup(line)).ToList();
         // Two label sets (2026-12-06, the user's ask): under headings the embedded rows drop their Embedded name; with one section shown, no
         // heading says it, so the name stays. The context cells read once, at the open, with the marks.
         var plainLabels = ServerRows(servers, lead, MarkOf, inUse, headed: false, marks.Context);
@@ -5960,13 +5961,14 @@ internal sealed partial class SettingsMenu
                     groups[ReferenceEquals(servers[i], LeadServerRow) ? 0 : 1 + ServerSection(servers[i])].Add(i);
                 }
 
-                // The Embedded section while an embedded row is listed, or while a lit button filter passes none (so it can be pressed off); a typed
-                // filter that leaves none drops it. Headings only when two or more sections have rows.
-                bool embeddedShown = embedded && (groups[1].Count > 0 || (filter.Active && text.Length == 0));
+                // The Embedded section while an embedded row is listed or nothing is typed (2026-12-07, review #51: the default uncensored filter
+                // isn't Active, yet hides rows, so a list of only uncensored models dropped the section, its buttons and legend): the
+                // NoFilterMatch lead row says why it is empty. A typed filter that leaves none drops it. Headings only when two or more sections have rows.
+                bool embeddedShown = embedded && (groups[1].Count > 0 || text.Length == 0);
                 bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown : groups[g].Count > 0) >= 2;
                 IReadOnlyList<string?> headings = headed ? [null, .. ServerSectionTitles] : [null, null, null, null, null];
                 IReadOnlyList<IReadOnlyList<string>>? embeddedLeads = embeddedShown
-                    ? [[""], groups[1].Count == 0 ? [Theme.DimMarkup(Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch))] : []]
+                    ? [[""], groups[1].Count == 0 ? [Theme.DimMarkup(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch)] : []]
                     : null;
                 IReadOnlyList<IReadOnlyList<string>>? embeddedTails = embeddedShown ? [legendRows] : null;   // the legend under the grid (2026-12-06)
                 var labels = headed ? headedLabels : plainLabels;
@@ -8624,14 +8626,14 @@ internal sealed partial class SettingsMenu
         }
 
         var rows = names.Select(n => n is null
-            ? Markup.Escape(Monitors.MonitorCommand.NoneWord) + Theme.DimMarkup("  " + Markup.Escape(Monitors.MonitorText.ProfileNoneNote))
-            : Markup.Escape(n) + Theme.DimMarkup("  " + Markup.Escape(setups.FirstOrDefault(s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase)) is { } setup
+            ? Markup.Escape(Monitors.MonitorCommand.NoneWord) + Theme.DimMarkup("  " + Monitors.MonitorText.ProfileNoneNote)
+            : Markup.Escape(n) + Theme.DimMarkup("  " + (setups.FirstOrDefault(s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase)) is { } setup
                 ? Monitors.MonitorSetups.LayoutCell(setup, Monitors.MonitorSnapshot.Empty) : Monitors.MonitorText.NotSavedNote))).ToList();
         var headings = new HashSet<int>();
         if (setups.Count == 0)
         {
             headings.Add(rows.Count);
-            rows.Add(Theme.DimMarkup(Markup.Escape(Monitors.MonitorText.NoSetupsForProfile)));
+            rows.Add(Theme.DimMarkup(Monitors.MonitorText.NoSetupsForProfile));
         }
 
         var page = new MenuPage(Crumb(FieldName(SettingsField.MonitorProfileSetup)), rows, PickKeys) { Headings = headings.Count > 0 ? headings : null };
@@ -10157,7 +10159,7 @@ internal sealed partial class SettingsMenu
     {
         ArgumentNullException.ThrowIfNull(model);
         string detail = NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ModelDetail(model, state, download);
-        return Markup.Escape(model.Display.PadRight(EmbeddedModelNameWidth)) + Theme.DimMarkup(Markup.Escape(model.Quant.PadRight(EmbeddedModelQuantWidth) + detail))
+        return Markup.Escape(model.Display.PadRight(EmbeddedModelNameWidth)) + Theme.DimMarkup(model.Quant.PadRight(EmbeddedModelQuantWidth) + detail)
             + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, detailWidth, fit, context, contextWidth));
     }
 
@@ -10190,6 +10192,9 @@ internal sealed partial class SettingsMenu
     /// on two lines (<see cref="MenuPage.CaptionKeepLines"/>), or the capability legend under why no mark is given (the note drawn above the
     /// legend since 2026-11-20); all empty with no embedded service. Marks given carry no note since 2026-12-02 (the user's ask: "An estimate
     /// for this GPU's 31 GB, with nothing else on it." went); the marks follow <i>Embedded KV cache</i> (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedFit"/>).
+    /// Since 2026-12-07 (reviews #23 and #14) a mark is the context cell's reconciled one (<see cref="NeonSidekick.HuggingFace.HfKv.Reconcile"/>),
+    /// so the buttons' fits filter agrees with the drawn mark, and each model is worked out once per open: a cache keyed by the model and whether
+    /// it is installed, so a download or a remove gets a fresh cell and a filter press parses no header again.
     /// </summary>
     private (Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? Fit, bool CanFit, string? Caption, string? Note, Func<LlmServer, string?>? Context) FitMarks()
     {
@@ -10202,45 +10207,63 @@ internal sealed partial class SettingsMenu
         long? gpu = embedded.GpuBytes();
         var backend = embedded.Backend(effective).Backend;
         var running = RunningContext?.Invoke();
-        if (NeonSidekick.EmbeddedLlm.EmbeddedFit.WhyNone(effective, gpu, backend) is { } why)
+        var why = NeonSidekick.EmbeddedLlm.EmbeddedFit.WhyNone(effective, gpu, backend);
+        var rows = new Dictionary<(string Id, bool Installed), (NeonSidekick.EmbeddedLlm.FitMark? Mark, string? Cell)>();
+        (NeonSidekick.EmbeddedLlm.FitMark? Mark, string? Cell) Row(NeonSidekick.EmbeddedLlm.EmbeddedModel model)
         {
-            return (null, false, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitNoneCaption(why),
-                s => EmbeddedRowModel(s) is { } model ? ContextCell(embedded, model, effective, null, null, backend, running) : null);
+            var key = (model.Id, embedded.State(model).IsInstalled);
+            if (!rows.TryGetValue(key, out var row))
+            {
+                row = why is null
+                    ? FitRow(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend), gpu, backend, running)
+                    : FitRow(embedded, model, effective, null, null, backend, running);
+                rows[key] = row;
+            }
+
+            return row;
         }
 
-        return (m => NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(m, effective, gpu, backend), true,
+        string? Cell(LlmServer s) => EmbeddedRowModel(s) is { } model ? Row(model).Cell : null;
+        if (why is { } none)
+        {
+            return (null, false, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitNoneCaption(none), Cell);
+        }
+
+        return (m => Row(m).Mark, true,
             NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegend + "\n" + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend,
             null,
-            s => EmbeddedRowModel(s) is { } model
-                ? ContextCell(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend), gpu, backend, running)
-                : null);
+            Cell);
     }
 
     /// <summary>
     /// An embedded row's context cell (2026-12-06, the user's ask and answer: <c>/hf</c>'s estimate on <c>/server</c>, never the network): the
     /// running model's real context (<c>132k ctx</c>, no <c>~</c>); else, for an installed model whose header on disk gives a KV shape, the
     /// estimate by its fit mark (<see cref="NeonSidekick.HuggingFace.HfKv.ForMark"/>: 🚫 <c>—</c>, 🐢 nothing) in <c>/hf</c>'s words; else null
-    /// (not installed, no marks, a header that can't be read or a shape it doesn't know).
+    /// (not installed, no marks, a header that can't be read or a shape it doesn't know). With it the row's mark (2026-12-07, review #23),
+    /// reconciled with the context the shape gives (<see cref="NeonSidekick.HuggingFace.HfKv.Reconcile"/>); <paramref name="mark"/> as given
+    /// when no shape was read.
     /// </summary>
-    private static string? ContextCell(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model, AppSettingsData effective,
-        NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running)
+    private static (NeonSidekick.EmbeddedLlm.FitMark? Mark, string? Cell) FitRow(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model,
+        AppSettingsData effective, NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running)
     {
         if (running is { } live && string.Equals(live.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))
         {
-            return NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens) + " ctx";
+            return (mark, NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens) + NeonSidekick.HuggingFace.HfText.CtxSuffix);
         }
 
         if (gpu is null || !embedded.State(model).IsInstalled || embedded.HeaderBytes(model) is not { } bytes
             || NeonSidekick.HuggingFace.GgufHeader.Parse(bytes) is not { } header
             || NeonSidekick.HuggingFace.HfKv.FromHeader(header) is not ({ } shape, var window))
         {
-            return null;
+            return (mark, null);
         }
 
-        var pick = NeonSidekick.HuggingFace.HfKv.ForMark(mark, () => NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend) is { } room
+        var raw = NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend) is { } room
             ? NeonSidekick.HuggingFace.HfKv.Pick(shape, room, window, effective)
-            : null);
-        return pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective);
+            : null;
+        var reconciled = NeonSidekick.HuggingFace.HfKv.Reconcile(mark, raw, NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(effective));
+        var pick = NeonSidekick.HuggingFace.HfKv.ForMark(reconciled, () => raw);
+        return (reconciled, pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective));
     }
 
     /// <summary>
@@ -10248,7 +10271,7 @@ internal sealed partial class SettingsMenu
     /// <see cref="NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch"/> row when none passes.
     /// </summary>
     private static List<string> FilteredRows(IReadOnlyList<string> labels, IReadOnlyList<int> shown) =>
-        shown.Count > 0 ? shown.Select(i => labels[i]).ToList() : [Theme.DimMarkup(Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch))];
+        shown.Count > 0 ? shown.Select(i => labels[i]).ToList() : [Theme.DimMarkup(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch)];
 
     /// <summary>The catalog's quantisation column: "COMPACT-LOW" (11, esatapedico's NVFP4 tier word, later on 2026-09-29) plus two; 12 before.</summary>
     public const int EmbeddedModelQuantWidth = 13;

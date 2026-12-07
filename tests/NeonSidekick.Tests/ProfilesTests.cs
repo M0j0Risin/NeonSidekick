@@ -602,6 +602,32 @@ public class ProfilesTests : IDisposable
         Assert.Equal("home-model", Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "home")).LlmModel);   // the source untouched
     }
 
+    /// <summary>A profile with sessions but no profile.json reads as loading it would (2026-12-07, review #28): every session kept.</summary>
+    [Fact]
+    public void ReadProfileFile_AMissingFile_InAFolderWithSessions_KeepsEverySession()
+    {
+        string dir = Profiles.Directory(_dir, "work");
+        Directory.CreateDirectory(Path.Combine(dir, Sessions.SessionStore.FolderName));
+        File.WriteAllText(Path.Combine(dir, Sessions.SessionStore.FolderName, Sessions.SessionStore.FileName), "");
+
+        Assert.Equal(0, Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "work")).SessionRetentionDays);
+        Assert.Equal(AppSettingsData.DefaultSessionRetentionDays, Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "neon")).SessionRetentionDays);
+    }
+
+    /// <summary>A copy keeps the target's session retention (2026-12-07, review #29): it must never shorten it and so delete its sessions.</summary>
+    [Fact]
+    public void CopySettings_KeepsTheTargetsSessionRetention()
+    {
+        Profiles.Create(_dir, "home", new AppSettingsData { LlmModel = "home-model", SessionRetentionDays = 30 });
+        Profiles.Create(_dir, "work", new AppSettingsData { SessionRetentionDays = 0 });
+
+        Profiles.CopySettings(_dir, "home", "work");
+
+        var work = Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "work"));
+        Assert.Equal("home-model", work.LlmModel);
+        Assert.Equal(0, work.SessionRetentionDays);
+    }
+
     [Fact]
     public void CopySettings_AMissingSource_IsTheDefaults()
     {

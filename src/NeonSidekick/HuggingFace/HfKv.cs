@@ -95,9 +95,9 @@ public static class HfKv
         long[]? kvHeads = header.PerLayer("attention.head_count_kv", layers) ?? header.PerLayer("attention.head_count", layers);
         long[]? heads = header.PerLayer("attention.head_count", layers);
         long? embedding = header.ArchNumber("embedding_length");
-        if (kvHeads is null || kvHeads.Length < layers)
+        if (kvHeads is null || kvHeads.Length < layers || kvHeads.Any(h => h is < 0 or > MaxHeaderValue) || heads?.Any(h => h is < 0 or > MaxHeaderValue) == true)
         {
-            return null;
+            return null;   // a hostile or broken header's counts (2026-12-07, review #53) give no shape, never a wrapped size
         }
 
         long? keyLength = header.ArchNumber("attention.key_length");
@@ -114,14 +114,30 @@ public static class HfKv
             valueLength ??= embedding / maxHeads;
         }
 
+        if (!Length(keyLength.Value) || !Length(valueLength.Value))
+        {
+            return null;
+        }
+
         // MLA only when the _mla key is there: the cache holds K alone (no V tensor).
         bool mla = header.Has(arch + ".attention.key_length_mla");
 
         // Sliding layers: the header's pattern (bools, or every n-th full), else the table's default.
         long window = header.ArchNumber("attention.sliding_window") ?? 0;
+        if (window < 0)
+        {
+            return null;
+        }
+
         bool[]? sliding = null;
         if (window > 0)
         {
+            // A numeric pattern outside 0..layers would wrap in the (int) cast below (review #53).
+            if (header.ArchFlags("attention.sliding_window_pattern") is null && header.ArchNumber("attention.sliding_window_pattern") is { } np && (np < 0 || np > layers))
+            {
+                return null;
+            }
+
             sliding = header.ArchFlags("attention.sliding_window_pattern") is { } flags
                 ? Enumerable.Range(0, layers).Select(i => i < flags.Length && flags[i]).ToArray()
                 : (header.ArchNumber("attention.sliding_window_pattern") is { } n ? (int)n : SwaDefaults.TryGetValue(arch, out int d) ? d : (int?)null) is { } pattern
@@ -136,31 +152,51 @@ public static class HfKv
 
         long keySwa = header.ArchNumber("attention.key_length_swa") ?? keyLength.Value;
         long valueSwa = header.ArchNumber("attention.value_length_swa") ?? valueLength.Value;
+        if (!Length(keySwa) || !Length(valueSwa))
+        {
+            return null;
+        }
+
         long full = 0;
         long slide = 0;
-        for (int i = 0; i < layers; i++)
+        try
         {
-            if (!holds[i])
+            checked
             {
-                continue;
-            }
+                for (int i = 0; i < layers; i++)
+                {
+                    if (!holds[i])
+                    {
+                        continue;
+                    }
 
-            bool slides = sliding is not null && sliding[i];
-            long k = slides ? keySwa : keyLength.Value;
-            long v = mla ? 0 : slides ? valueSwa : valueLength.Value;
-            long perToken = kvHeads[i] * (k + v) * 2;   // f16
-            if (slides)
-            {
-                slide += perToken * window;
+                    bool slides = sliding is not null && sliding[i];
+                    long k = slides ? keySwa : keyLength.Value;
+                    long v = mla ? 0 : slides ? valueSwa : valueLength.Value;
+                    long perToken = kvHeads[i] * (k + v) * 2;   // f16
+                    if (slides)
+                    {
+                        slide += perToken * window;
+                    }
+                    else
+                    {
+                        full += perToken;
+                    }
+                }
             }
-            else
-            {
-                full += perToken;
-            }
+        }
+        catch (OverflowException)
+        {
+            return null;   // a window past any real one (review #53): no shape, never a negative size
         }
 
         return full > 0 || slide > 0 ? new HfKvShape(full, slide) : null;
+
+        static bool Length(long value) => value is > 0 and <= MaxHeaderValue;
     }
+
+    /// <summary>The most a head count or a key/value length may read before the header is taken as broken (2026-12-07, review #53): 65,536.</summary>
+    private const long MaxHeaderValue = 1L << 16;
 
     /// <summary>
     /// The least context a row promises (2026-12-06, the user's ask: a 🚫 row read <c>~1k ctx</c>): llama.cpp's fit never starts under 4,096 tokens
@@ -171,7 +207,8 @@ public static class HfKv
     /// <summary>
     /// The context <paramref name="roomBytes"/> holds at <paramref name="precision"/>: (room − sliding) ÷ per token, both at the precision's factor,
     /// capped at <paramref name="modelContext"/> and rounded down to a 1k step; null when it holds less than <see cref="MinContext"/> (or the
-    /// model's own window, when that is smaller), so no row promises a context the server wouldn't start with (1k until 2026-12-06).
+    /// model's own window, when that is smaller), so no row promises a context the server wouldn't start with (1k until 2026-12-06). A window
+    /// under 1k is taken whole or not at all (2026-12-07, review #70: rounding read it as none).
     /// </summary>
     public static long? Context(HfKvShape shape, long roomBytes, KvPrecision precision, long? modelContext)
     {
@@ -184,6 +221,11 @@ public static class HfKv
         }
 
         double tokens = left / (shape.FullBytesPerToken * factor);
+        if (modelContext is > 0 and < 1024)
+        {
+            return tokens >= modelContext ? modelContext : null;
+        }
+
         long context = (long)Math.Min(tokens, modelContext is > 0 ? modelContext.Value : long.MaxValue / 2);
         context = context / 1024 * 1024;
         long floor = modelContext is > 0 ? Math.Min(MinContext, Math.Max(1024, modelContext.Value / 1024 * 1024)) : MinContext;
@@ -206,6 +248,17 @@ public static class HfKv
             _ => pick(),
         };
     }
+
+    /// <summary>
+    /// A row's fit mark made to agree with its context (2026-12-07, review #23): <see cref="EmbeddedFit.Mark"/> allows a fixed small KV and no
+    /// projector, while the column reads the real KV shape less the projector, so a row could read ⚠️ beside <c>—</c>. When the shape was read
+    /// (<paramref name="pick"/> given) and holds under the floor (<see cref="HfContextPick.Context"/> null), a ✅ or ⚠️ becomes 🐢 when layers
+    /// can move to the CPU (<paramref name="canPartlyCpu"/>), else 🚫; any other mark stays. Pure.
+    /// </summary>
+    public static FitMark? Reconcile(FitMark? mark, HfContextPick? pick, bool canPartlyCpu) =>
+        pick is { Context: null } && mark is FitMark.Fits or FitMark.SmallContext
+            ? canPartlyCpu ? FitMark.PartlyCpu : FitMark.WontFit
+            : mark;
 
     /// <summary>
     /// The precision and context a start would take for one quant, mirroring the launch: a fixed <c>Embedded KV cache</c> takes that precision;

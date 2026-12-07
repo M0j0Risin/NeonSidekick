@@ -177,7 +177,7 @@ internal sealed partial class SettingsMenu
             : avatar is null ? Markup.Escape(padded) : ProfilePickerRow(padded, avatar);
         if (!exists)
         {
-            return name + Theme.DimMarkup(Markup.Escape(role + "  " + MissingAdvisorMark));
+            return name + Theme.DimMarkup(role + "  " + MissingAdvisorMark);
         }
 
         // The model ends on its reasoning disc (2026-11-23, the user's pick: the status bar's, ○ for none).
@@ -187,7 +187,7 @@ internal sealed partial class SettingsMenu
             role = AdvisorText.PadCells(ScreenPane.Fit(role, roleWidth), roleWidth);
         }
 
-        return name + Theme.DimMarkup(Markup.Escape(role + tail));
+        return name + Theme.DimMarkup(role + tail);
     }
 
     /// <summary>The editor's role column: the longest role (or <c>(no role)</c>) in cells, at most <see cref="AdvisorRoleWidth"/>.</summary>

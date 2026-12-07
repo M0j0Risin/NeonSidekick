@@ -147,13 +147,14 @@ public sealed class HfToolsTests
         var files = HfQuantsTests.NvfpFiles();
         var paths = files.Select(f => f.Path).ToList();
         var set = HfQuants.Group(files);
-        string Tag(string tier) => HfReport.QuantReference("e/X-GGUF", set.Quants.Single(q => q.Tier == tier), paths);
+        string Tag(string tier) => HfReport.QuantReference("e/X-GGUF", set.Quants.Single(q => q.Tier == tier), paths)!;
         Assert.Equal("e/X-GGUF:NVFP4-MTP-HIGH", Tag("HIGH"));
         Assert.Equal("e/X-GGUF:NVFP4-MTP-VERY-HIGH", Tag("VERY-HIGH"));
         Assert.Equal("e/X-GGUF:NVFP4-MTP-VERY-LOW", Tag("VERY-LOW"));
         foreach (var q in set.Quants)
         {
-            string tag = HfReport.QuantTag(q, paths);
+            string? tag = HfReport.QuantTag(q, paths);
+            Assert.NotNull(tag);
             Assert.Equal([q.Paths[0]], HfReport.TagCandidates(paths).Where(p => HfReport.TagMatches(tag, p)));
         }
 
@@ -167,6 +168,42 @@ public sealed class HfToolsTests
         var twice = HfQuants.Group([new HfFile("X-Q4_K_M.gguf", 1), new HfFile("old/Y-Q4_K_M.gguf", 2)]);
         string[] twicePaths = ["X-Q4_K_M.gguf", "old/Y-Q4_K_M.gguf"];
         Assert.Equal("X-Q4_K_M", HfReport.QuantTag(twice.Quants[0], twicePaths));
+    }
+
+    /// <summary>No tag names the file alone, or -hf never weighs it: none (2026-12-07, reviews #22 and #57), never a stem that loads another.</summary>
+    [Fact]
+    public void QuantTag_NoneNamesTheFileAlone_IsNull()
+    {
+        string[] paths = ["Model-NVFP4.gguf", "Model-NVFP4-ORIG.gguf"];
+        var set = HfQuants.Group([new HfFile(paths[0], 8), new HfFile(paths[1], 9)]);
+        var plain = set.Quants.Single(q => q.Paths[0] == paths[0]);
+        Assert.Null(HfReport.QuantTag(plain, paths));
+        Assert.Null(HfReport.QuantReference("e/M", plain, paths));
+        Assert.Equal("NVFP4-ORIG", HfReport.QuantTag(set.Quants.Single(q => q.Paths[0] == paths[1]), paths));
+
+        string[] mtp = ["X-mtp-Q4_K_M.gguf"];
+        Assert.Null(HfReport.QuantTag(new HfQuant("Q4_K_M", mtp, 1, mtp[0]), mtp));
+    }
+
+    /// <summary>A refused key on the header read is its own line after the head (2026-12-07, review #33).</summary>
+    [Fact]
+    public void RepoAnswer_ARefusedKey_SaysSo_AGatedReadBesideTheMark()
+    {
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
+        string refused = HfReport.RepoAnswer(repo, HfTestData.NoService(), null, null, HfFailure.KeyRefused);
+        Assert.Contains("\n" + HfText.KeyRefused + "\n", refused);
+        Assert.DoesNotContain(HfText.KeyRefused, HfReport.RepoAnswer(repo, HfTestData.NoService(), null, null, null));
+    }
+
+    /// <summary><c>installed</c> or <c>catalog</c> with no embedded service matches nothing (2026-12-07, review #17), never everything.</summary>
+    [Fact]
+    public async Task Search_InstalledWithNoEmbeddedService_AnswersNone()
+    {
+        string json = "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]) + "]";
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, json);
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        string answer = await RunAsync(new HfSearchTool(hub, () => HfTestData.NoService()), (HfSearchTool.QueryArgument, "qwen installed"));
+        Assert.DoesNotContain("unsloth/Qwen3-8B-GGUF", answer);
     }
 
     [Fact]

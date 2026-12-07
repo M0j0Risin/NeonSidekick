@@ -66,7 +66,7 @@ public sealed class CompareDocumentsTool : FileTool
     public override JsonElement JsonSchema => Schema;
 
     /// <summary>One side read: its sentences, its display path and size, its cut note, whether it is a PDF and carries the web's mark; or the refusal.</summary>
-    private sealed record Side(string? Error, string Display = "", string Text = "", IReadOnlyList<(int Page, string Text)>? Pages = null, bool Markdown = false, string Size = "", string? Note = null, bool Marked = false, int PageCount = 0);
+    private sealed record Side(string? Error, string Display = "", string Text = "", IReadOnlyList<(int Page, string Text)>? Pages = null, bool Markdown = false, string Size = "", string? Note = null, bool Marked = false, int PageCount = 0, IReadOnlyList<int>? BlankPages = null);
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
@@ -167,12 +167,25 @@ public sealed class CompareDocumentsTool : FileTool
 
         // Pages after a gap aren't used: a page missing from the middle never reads as all its sentences removed.
         var pages = new List<(int, string)>();
+        var blank = new List<int>();
         for (int n = 1; n <= read.PageCount && read.Texts.TryGetValue(n, out string? text); n++)
         {
             pages.Add((n, text));
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                blank.Add(n);
+            }
         }
 
-        return new Side(null, display, Pages: pages, Size: CompareText.Pages(read.PageCount), Marked: MarkOfTheWeb.IsFromInternet(files, path), PageCount: read.PageCount);
+        // A scan (2026-12-07, review #66): every page read is blank, as read_pdf's own test (a page of spaces counts as blank here), so the
+        // comparison would be all one side's sentences. Refused, with the way to see its pages; some blank pages are a note.
+        if (pages.Count > 0 && blank.Count == pages.Count)
+        {
+            return new Side(CompareText.NoText(display));
+        }
+
+        return new Side(null, display, Pages: pages, Size: CompareText.Pages(read.PageCount), Marked: MarkOfTheWeb.IsFromInternet(files, path), PageCount: read.PageCount,
+            BlankPages: blank.Count > 0 ? blank : null);
     }
 
     /// <summary>The two sides compared and the answer written: the header, the notes, then the changes from <paramref name="fromChar"/> within the budget.</summary>
@@ -291,7 +304,7 @@ public sealed class CompareDocumentsTool : FileTool
         : side.Markdown ? DocumentCompare.FromMarkdown(side.Text, paragraphs, fenced ? UntrustedText.Fenced : null)
         : DocumentCompare.FromText(side.Text, paragraphs);
 
-    /// <summary>A side's note: a PDF read short (named against the other side), or a text past the cap.</summary>
+    /// <summary>A side's notes: a PDF read short (named against the other side), or a text past the cap; and a PDF's blank pages (2026-12-07, review #66).</summary>
     private static void AddNote(List<string> notes, Side side, Side other)
     {
         if (side.Pages is { } pages && side.PageCount > pages.Count)
@@ -301,6 +314,11 @@ public sealed class CompareDocumentsTool : FileTool
         else if (side.Note is { } note)
         {
             notes.Add(note);
+        }
+
+        if (side.BlankPages is { Count: > 0 } blank)
+        {
+            notes.Add(CompareText.BlankPages(side.Display, blank));
         }
     }
 }

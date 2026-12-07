@@ -66,6 +66,26 @@ public partial class ChatScreenTests
         Assert.Equal(BenchText.Margin + BenchText.SeeResults, lines[recent + 13].TrimEnd());
     }
 
+    /// <summary>A window too narrow for the four figures draws no heading row and no empty row in its place (2026-12-07, review #13).</summary>
+    [Fact]
+    public async Task BenchRun_Saved_Narrow_HasNoEmptyRowUnderTheRecentRunsHeading()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 60;
+        SaveBenchRuns([("qwen", (string?)"low", 0)]);
+        _chat.Enqueue(FakeChatClient.Text("Drawer."), FakeChatClient.Usage(90, 2));
+        PushLine("/bench mind");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        var lines = OutputLines(output);
+        int recent = lines.FindIndex(l => l.Trim() == BenchText.RecentRunsHeading);
+        Assert.True(recent > 0, "the recent runs");
+        Assert.Contains("llama", lines[recent + 1]);   // this run, right under the heading
+        Assert.DoesNotContain(lines, l => l.Contains("in tok", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task BenchRun_ASaveThatFails_WarnsAndShowsNeitherTheRunsNorThePointer()
     {
