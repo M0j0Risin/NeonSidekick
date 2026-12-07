@@ -121,7 +121,7 @@ public class ConsistencyPassTests
         InfoPane.ButtonsHint(Buttons(ServicesMenu.CopyAction, ServicesMenu.AskAction, ServicesMenu.StartAction, ServicesMenu.StopAction, ServicesMenu.RestartAction, ServicesMenu.StartTypeAction), tabs: false, cells: InfoPane.HintCells),
         InfoPane.ButtonsHint(Buttons(TasksMenu.CopyAction, TasksMenu.AskAction, TasksMenu.RunAction, TasksMenu.EndAction, TasksMenu.EnableAction, TasksMenu.DisableAction, TasksMenu.HistoryAction), tabs: false, cells: InfoPane.HintCells),
         InfoPane.ButtonsHint(Buttons(EventLogMenu.CopyAction, EventLogMenu.AskAction), tabs: true, cells: InfoPane.HintCells),
-        InfoPane.ButtonsHint([('o', NeonSidekick.HuggingFace.HfText.OpenAction), ('c', NeonSidekick.HuggingFace.HfText.CopyIdWord)], tabs: true, cells: InfoPane.HintCells),   // /hf's repo page off its quant cursor (2026-12-06)
+        InfoPane.ButtonsHint([('o', NeonSidekick.HuggingFace.HfText.OpenAction)], tabs: true, cells: InfoPane.HintCells),   // /hf's repo page off its quant cursor (2026-12-06)
         MenuFilter.Hint(SkillsMenu.LoadedKeys, "x"),
         MenuFilter.HintBeforeEsc(ShoppingText.AddKeys, "x", letteredButtons: true),
         MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "", letteredButtons: true),   // the allowed list on the pane, no filter yet (2026-12-01)

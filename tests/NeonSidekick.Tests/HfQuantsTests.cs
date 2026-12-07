@@ -61,6 +61,49 @@ public sealed class HfQuantsTests
         Assert.Equal(2 * HfQuants.Estimate(1_000_000_000, "Q8_0"), HfQuants.Estimate(2_000_000_000, "Q8_0"));
     }
 
+    /// <summary>The nine weight files of a repo whose every quant is NVFP4 (esatapedico's), sized in this order.</summary>
+    public static readonly string[] NvfpTiers = ["VERY-LOW", "COMPACT-LOW", "LOW", "MEDIUM", "HIGH", "VERY-HIGH", "HIGHER", "HIGHEST", "ORIG"];
+
+    public static IReadOnlyList<HfFile> NvfpFiles() =>
+        NvfpTiers.Select((tier, i) => new HfFile("Qwen3.8-27B-NVFP4-MTP-" + tier + ".gguf", 15_000_000_000 + i * 1_000_000_000L)).ToList();
+
+    [Fact]
+    public void Group_ASharedLabel_GetsEachItsTier_FromTheTextAfterIt()
+    {
+        // 2026-12-06, the user's ask: nine files read NVFP4 nine times. LOW and VERY-LOW both stay whole.
+        var set = HfQuants.Group(NvfpFiles());
+        Assert.Equal(NvfpTiers, set.Quants.Select(q => q.Tier));
+        Assert.Equal("NVFP4 VERY-LOW", set.Quants[0].Title);
+        Assert.Equal("NVFP4", set.Quants[0].Label);
+        Assert.Equal("NVFP4", HfQuants.Range(set));   // one shared label, not NVFP4–NVFP4
+
+        // A label alone in its repo has none.
+        var plain = HfQuants.Group([new HfFile("X-Q4_K_M.gguf", 1), new HfFile("X-Q8_0.gguf", 2)]);
+        Assert.All(plain.Quants, q => Assert.Null(q.Tier));
+        Assert.Equal("Q4_K_M", plain.Quants[0].Title);
+    }
+
+    [Fact]
+    public void Group_NothingAfter_TakesTheTextBefore_ElseNone()
+    {
+        var before = HfQuants.Group([new HfFile("X-Q4_K_M.gguf", 1), new HfFile("X-Instruct-Q4_K_M.gguf", 2)]);
+        Assert.Equal([null, "Instruct"], before.Quants.Select(q => q.Tier));
+
+        // The same name in two folders: nothing tells them apart, so no tier.
+        var none = HfQuants.Group([new HfFile("a/X-Q4_K_M.gguf", 1), new HfFile("X-Q4_K_M.gguf", 2)]);
+        Assert.All(none.Quants, q => Assert.Null(q.Tier));
+    }
+
+    [Fact]
+    public void Group_ASplitTieredFile_KeepsOneTier_ItsFolderNeverATier()
+    {
+        var set = HfQuants.Group([
+            new HfFile("Q8_0/X-Q8_0-HIGH-00001-of-00002.gguf", 5), new HfFile("Q8_0/X-Q8_0-HIGH-00002-of-00002.gguf", 5),
+            new HfFile("X-Q8_0-LOW.gguf", 3)]);
+        Assert.Equal(["LOW", "HIGH"], set.Quants.Select(q => q.Tier));
+        Assert.Equal("X-Q8_0", HfQuants.Stem("Q8_0/X-Q8_0-00001-of-00002.gguf"));
+    }
+
     [Fact]
     public void Range_Families_AndTheImatrixRule()
     {

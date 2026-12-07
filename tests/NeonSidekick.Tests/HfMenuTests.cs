@@ -20,17 +20,24 @@ public sealed class HfMenuTests
     ];
 
     private static HfListView View(string text = "", IReadOnlyList<HfRepo>? loaded = null, string? failure = null, bool pending = false,
-        HfFit? fit = null, HfOffer? offer = null, string? ghost = null, int sort = 0) =>
-        new(text, sort, loaded, failure, pending, fit ?? HfTestData.Fit(), offer, ghost, 160);
+        HfFit? fit = null, HfOffer? offer = null, string? ghost = null, int sort = 0, HfFitChoice choice = HfFitChoice.Any, int? caret = null) =>
+        new(text, sort, loaded, failure, pending, fit ?? HfTestData.Fit(), offer, ghost, 160, choice, caret);
 
     [Fact]
-    public void TheStrip_OneTab_WithTheFiveSorts()
+    public void TheStrip_OneTab_NoSorts_F6TheSortButton_TheLinkSortedBy()
     {
-        // 2026-12-06 (the user's call): GGUF chat models only, the tab's title left off the strip, ←/→ still sorting.
+        // 2026-12-06 (the user's asks): GGUF chat models only, the tab's title left off the strip; the sort on F6 and the "sorted by …" link.
         var (page, _) = HfMenu.ListPage(View(loaded: Loaded, sort: 3));
         var tab = Assert.Single(page.Tabs!);
-        Assert.Equal(["trending", "downloads", "likes", "new", "updated"], tab.SubTabs!.Select(s => s.Title));
-        Assert.Equal(3, page.Sub);
+        Assert.Null(tab.SubTabs);
+        Assert.Equal(["trending", "downloads", "likes", "new", "updated"], HfText.Sorts.Select(s => s.Title));
+        var sort = page.Buttons![HfMenu.SortIndex];
+        Assert.True(sort.Hidden && sort.OnAnyPage);
+        Assert.Equal(ConsoleKey.F6, sort.NamedKey);
+        Assert.Equal(("sorted by new", HfMenu.SortIndex), page.CaptionLink);
+        Assert.Equal(("sorted by trending", HfMenu.SortIndex), HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionLink);
+        Assert.Equal(HfMenu.SortIndex + 1, HfMenu.LegendIndex);
+        Assert.True(page.CaptionBlanksRuled);
         Assert.True(page.TabButtons && page.HideLoneTab);
         Assert.Equal(HfMenu.FilterMaxLength, page.FilterMaxLength);
         var f5 = page.Buttons![HfMenu.F5Index];
@@ -49,27 +56,33 @@ public sealed class HfMenuTests
         var (page, shown) = HfMenu.ListPage(View(text: "qwen", loaded: Loaded));
         Assert.Single(shown);
         Assert.Equal("\n" + HfText.SearchRow("qwen") + "\n\n" + HfText.Counts(1, 2, false, "trending"), page.Caption);
-        Assert.Equal(EmbeddedLlmText.FitMarksLegend + "\n" + HfText.ListLegendTail, page.CaptionNote);
-        Assert.Equal(2, page.CaptionButtons!.Count);
-        Assert.Equal(HfText.FitLegendItems.Select(i => i.Title), page.CaptionButtons[0]!.Select(b => b.Title));
-        Assert.Equal(HfText.CapabilityLegendItems.Select(i => i.Title), page.CaptionButtons[1]!.Select(b => b.Title));
+        // 2026-12-06: the fit legend plain, the "this PC" row (the cycle, 📦, ✓), the capability row.
+        string cycle = HfText.FitCycleTitle(HfFitChoice.Any);
+        Assert.Equal(EmbeddedLlmText.FitMarksLegend + "\n" + HfText.HereLegend(cycle) + "\n" + HfText.ListLegendTail, page.CaptionNote);
+        Assert.Equal(3, page.CaptionButtons!.Count);
+        Assert.Null(page.CaptionButtons[0]);
+        Assert.Equal([cycle, "📦 catalog", "✓ installed"], page.CaptionButtons[1]!.Select(b => b.Title));
+        Assert.Equal(HfText.CapabilityLegendItems.Select(i => i.Title), page.CaptionButtons[2]!.Select(b => b.Title));
+        Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored · 🔒 gated", HfText.ListLegendTail);
+        Assert.Equal(["✅ fits", "🚫 won't fit", "✅/🚫 any fit"], new[] { HfFitChoice.Fits, HfFitChoice.NoFit, HfFitChoice.Any }.Select(HfText.FitCycleTitle));
         Assert.True(page.CaptionKeepLines && page.CaptionGrows);
         Assert.Equal("qwen", page.Filter);
         Assert.Equal("14 of 100 · sorted by likes", HfText.Counts(14, 100, true, "likes"));
     }
 
     [Fact]
-    public void TheCaption_SevenRowsAtThirtyRows_TheLegendsCutFirst_ThenTheBlanks()
+    public void TheCaption_EightRowsAtThirtyRows_TheLegendsCutFirst_ThenTheBlanks()
     {
+        // 2026-12-06: three legend rows (the fit legend, this PC's filters, the model's).
         var (page, _) = HfMenu.ListPage(View(text: "qwen", loaded: Loaded));
         var rows = MenuPane.CaptionLines(page, 120, MenuPane.CaptionRoom(30, 2, 1, 3, 50));
-        Assert.Equal(7, rows.Count);
+        Assert.Equal(8, rows.Count);
         Assert.True(rows[0].Dim && rows[0].Text.Length == 0);
-        Assert.True(rows[1].Dim && rows[2].Dim);
-        Assert.Equal("", rows[3].Text);
-        Assert.StartsWith("Search: qwen", rows[4].Text);
-        Assert.Equal("", rows[5].Text);
-        Assert.StartsWith("2 found", rows[6].Text);
+        Assert.True(rows[1].Dim && rows[2].Dim && rows[3].Dim);
+        Assert.Equal("", rows[4].Text);
+        Assert.StartsWith("Search: qwen", rows[5].Text);
+        Assert.Equal("", rows[6].Text);
+        Assert.StartsWith("2 found", rows[7].Text);
 
         Assert.Equal(6, MenuPane.CaptionLines(page, 120, 5).Count);   // the note's blank, the fit legend, the caption
         Assert.Equal(4, MenuPane.CaptionLines(page, 120, 4).Count);   // the caption alone
@@ -83,12 +96,22 @@ public sealed class HfMenuTests
     [Fact]
     public void TheLegendButtons_AreLitByTheSearch_AndTheirWordsAreInButtonOrder()
     {
-        var (page, _) = HfMenu.ListPage(View(text: "qwen vision fits", loaded: Loaded));
-        Assert.True(page.CaptionButtons![0]![0].On);    // ✅ fits
-        Assert.False(page.CaptionButtons[0]![1].On);
-        Assert.True(page.CaptionButtons[1]![1].On);     // 👁️ vision
-        Assert.Equal(["fits", "smallctx", "nofit", "cpu", "drafter", "vision", "tools", "uncensored", "terms", "gated"], HfMenu.LegendWords(HfTestData.Fit()));
-        Assert.Equal(["drafter", "vision", "tools", "uncensored", "terms", "gated"], HfMenu.LegendWords(HfTestData.NoService()));
+        var (page, _) = HfMenu.ListPage(View(text: "qwen vision catalog", loaded: Loaded, choice: HfFitChoice.Fits));
+        Assert.True(page.CaptionButtons![1]![0].On);    // the cycle, on fits
+        Assert.Equal("✅ fits", page.CaptionButtons[1]![0].Title);
+        Assert.True(page.CaptionButtons[1]![1].On);     // 📦 catalog
+        Assert.False(page.CaptionButtons[1]![2].On);
+        Assert.True(page.CaptionButtons[2]![1].On);     // 👁️ vision
+        Assert.False(HfMenu.ListPage(View(loaded: Loaded)).Page.CaptionButtons![1]![0].On);   // any: unlit
+        Assert.Equal(["fits", "catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.Fit()));
+        var noMarks = new HfFit(HfTestData.Effective(), null, LlamaBackend.Cuda, service: true);
+        Assert.Equal(["catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(noMarks));
+        Assert.Equal(["drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.NoService()));
+        var (why, _) = HfMenu.ListPage(View(loaded: Loaded, fit: noMarks));
+        Assert.Equal(3, why.CaptionButtons!.Count);
+        Assert.Null(why.CaptionButtons[0]);
+        Assert.Equal(["📦 catalog", "✓ installed"], why.CaptionButtons[1]!.Select(b => b.Title));
+        Assert.Equal([HfFitChoice.NoFit, HfFitChoice.Any, HfFitChoice.Fits], new[] { HfFitChoice.Fits, HfFitChoice.NoFit, HfFitChoice.Any }.Select(HfMenu.NextFit));
         Assert.Equal("The search is at its 120 characters: take a word out first.", HfText.SearchFull(120));
     }
 
@@ -110,7 +133,20 @@ public sealed class HfMenuTests
         Assert.Equal(HfText.HintIdle, HfMenu.ListPage(View(loaded: Loaded)).Page.Hint);
         Assert.Equal(HfText.HintTyped, HfMenu.ListPage(View(text: "q", loaded: Loaded)).Page.Hint);
         Assert.Null(HfMenu.ListPage(View(text: "q", loaded: Loaded)).Page.CaptionGhost);
-        Assert.Equal("Enter = open · type = search · ←/→ sort · F5 = refresh · Esc = close", HfText.HintIdle);
+        Assert.Equal("Enter = open · type = search · F6 = sort · F5 = refresh · Esc = close", HfText.HintIdle);
+        Assert.DoesNotContain("←/→", HfText.HintTyped + HfText.HintOffer);
+    }
+
+    [Fact]
+    public void TheSearchRow_DrawsTheCaret_WhereItIs()
+    {
+        // 2026-12-06 (the user's ask: ←/→ move in the search).
+        Assert.Equal("Search: qwen▏ 27b", HfText.SearchRow("qwen 27b", 4));
+        Assert.Equal(HfText.SearchRow("qwen"), HfText.SearchRow("qwen", 99));
+        var (page, _) = HfMenu.ListPage(View(text: "qwen 27b", loaded: Loaded, caret: 4));
+        Assert.Equal(4, page.FilterCaret);
+        Assert.Contains("Search: qwen▏ 27b", page.Caption);
+        Assert.Equal(8, HfMenu.ListPage(View(text: "qwen 27b", loaded: Loaded)).Page.FilterCaret);   // none given: the end
     }
 
     [Theory]
@@ -152,12 +188,43 @@ public sealed class HfMenuTests
     }
 
     [Fact]
-    public void ARow_TheLicenseMark_AndTheCutOrderOnANarrowWindow()
+    public void TheFitChoice_KeepsItsRows_AndThePlaceholderNamesIt()
+    {
+        // 2026-12-06, the user's ask: fits, won't fit, any; ⚠️ rows only under any.
+        var fit = HfTestData.Fit();
+        long usable = fit.Usable!.Value;
+        var fits = HfTestData.Repo("a/fits-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 5_000_000_000)]);
+        var small = HfTestData.Repo("a/small-GGUF", files: [new HfFile("x-Q4_K_M.gguf", usable - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda) - (200L << 20))]);
+        var wont = HfTestData.Repo("a/wont-GGUF", files: [new HfFile("x-Q4_K_M.gguf", 60_000_000_000)]);
+        IReadOnlyList<HfRepo> rows = [fits, small, wont];
+        Assert.Equal([FitMark.Fits, FitMark.SmallContext, FitMark.WontFit], rows.Select(r => fit.BestMark(r)));
+        Assert.Equal([fits], HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Fits)).Shown);
+        Assert.Equal([wont], HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.NoFit)).Shown);
+        Assert.Equal(rows, HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Any)).Shown);
+        Assert.Contains("✅ fits (", HfMenu.ListPage(View(loaded: rows, choice: HfFitChoice.Fits)).Page.Caption);
+        var (none, _) = HfMenu.ListPage(View(loaded: [wont], choice: HfFitChoice.Fits));
+        Assert.Equal([Theme.DimMarkup(HfText.NothingMatches("✅ fits"))], none.Rows);
+    }
+
+    [Fact]
+    public void Catalog_KeepsTheCatalogsRows()
+    {
+        var model = EmbeddedModelCatalog.Models[0];
+        var fit = HfTestData.Fit(local: new HfLocal([model], _ => false));
+        var ours = HfTestData.Repo(model.Repository);
+        var (page, shown) = HfMenu.ListPage(View(text: "catalog", loaded: [ours, Loaded[0]], fit: fit));
+        Assert.Equal([ours], shown);
+        Assert.Contains("📦 catalog", page.Caption);
+    }
+
+    [Fact]
+    public void ARow_NoLicenseMark_AGatedOneKeepsItsLock_AndTheCutOrderOnANarrowWindow()
     {
         var fit = HfTestData.Fit();
         var columns = HfColumns.Of(Loaded, fit);
         string wide = HfMenu.RowMarkup(Loaded[1], fit, 160, columns);
-        Assert.Contains(HfText.LicenseGlyph, wide);
+        Assert.DoesNotContain("⚖️", wide);   // ⚖️ went 2026-12-06
+        Assert.Contains(HfText.GatedGlyph, HfMenu.RowMarkup(Loaded[1] with { Gated = true }, fit, 160, columns));
         Assert.Contains("♥", wide);
         string narrow = HfMenu.RowMarkup(Loaded[1], fit, 90, columns);
         Assert.DoesNotContain("♥", narrow);
@@ -177,10 +244,52 @@ public sealed class HfMenuTests
         };
         var columns = HfColumns.Of(repos, fit);
         var rows = repos.Select(r => Plain(HfMenu.RowMarkup(r, fit, 140, columns))).ToList();
-        int sizesAt = rows[0].LastIndexOf(HfReport.Sizes(repos[0]), StringComparison.Ordinal);
-        Assert.All(rows.Zip(repos), pair => Assert.Equal(TextCells.Width(rows[0][..sizesAt]), TextCells.Width(pair.First[..pair.First.LastIndexOf(HfReport.Sizes(pair.Second), StringComparison.Ordinal)])));
+        // The parameters' right edge, the id cut or not (the id holds "35B" too: the part is the last one followed by its gap).
+        static int ParamsEnd(string row, HfRepo repo)
+        {
+            string part = HfReport.SizeParts(repo).Params + "  ";
+            return TextCells.Width(row[..(row.LastIndexOf(part, StringComparison.Ordinal) + part.Length - 2)]);
+        }
+
+        Assert.All(rows.Zip(repos), pair => Assert.Equal(ParamsEnd(rows[0], repos[0]), ParamsEnd(pair.First, pair.Second)));
         Assert.All(rows, row => Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(row)));
-        Assert.True(columns.Sizes >= HfColumns.SizesFloor && columns.Best >= HfColumns.BestFloor);
+        Assert.True(columns.Params >= HfColumns.ParamsFloor && columns.Active >= HfColumns.ActiveFloor && columns.Context >= HfColumns.ContextFloor);
+        Assert.True(columns.BestQuant >= HfColumns.BestQuantFloor && columns.BestSize >= HfColumns.BestSizeFloor);
+    }
+
+    [Fact]
+    public void TheSizes_ThreeRightAlignedParts_TheBestFit_QuantLeftSizeRight()
+    {
+        // 2026-12-06 (the user's asks): parameters, active and context each straight down on their right edges; the GB figures likewise.
+        var fit = HfTestData.Fit();
+        var repos = new List<HfRepo>
+        {
+            HfTestData.Repo("a/moe-GGUF", parameters: 56_000_000_000, active: 3_000_000_000, context: 1_048_576, files: [HfTestData.File("x-Q4_K_M.gguf", 24)]),
+            HfTestData.Repo("a/dense-GGUF", parameters: 7_500_000_000, context: 131_072, files: [HfTestData.File("x-Q4_K_M.gguf", 5.4)]),
+            HfTestData.Repo("a/huge-GGUF", parameters: 1_049_000_000_000, active: 52_000_000_000, context: 1_048_576, files: [HfTestData.File("x-UD-IQ1_S.gguf", 116)]),
+            HfTestData.Repo("a/none-GGUF", files: []),
+        };
+        var columns = HfColumns.Of(repos, fit);
+        Assert.Equal((5, 4, 4), (columns.Params, columns.Active, columns.Context));
+        var rows = repos.Select(r => Plain(HfMenu.RowMarkup(r, fit, 160, columns))).ToList();
+        int EndOf(string row, string part) => TextCells.Width(row[..(row.IndexOf(part, StringComparison.Ordinal) + part.Length)]);
+        Assert.Equal(EndOf(rows[0], "56B"), EndOf(rows[1], "7.5B"));
+        Assert.Equal(EndOf(rows[0], "56B"), EndOf(rows[2], "1049B"));
+        Assert.Equal(EndOf(rows[0], "A3B"), EndOf(rows[2], "A52B"));
+        Assert.Equal(EndOf(rows[0], "1M"), EndOf(rows[1], "128k"));
+        Assert.Equal(EndOf(rows[0], "24 GB"), EndOf(rows[1], "5.4 GB"));
+        Assert.Equal(EndOf(rows[0], "24 GB"), EndOf(rows[2], "116 GB"));
+        Assert.Equal(TextCells.Width(rows[0][..rows[0].IndexOf("Q4_K_M", StringComparison.Ordinal)]), TextCells.Width(rows[2][..rows[2].IndexOf("UD-IQ1_S", StringComparison.Ordinal)]));
+        Assert.All(rows, row => Assert.Equal(TextCells.Width(rows[0]), TextCells.Width(row)));   // nothing known: blanks of the same width
+        Assert.Equal("56B · A3B · 1M", HfReport.Sizes(repos[0]));                                // the text lines keep the dots
+        Assert.Equal("7.5B · 128k", HfReport.Sizes(repos[1]));
+        Assert.Equal(("", ""), HfReport.BestParts(null));
+
+        // A short list keeps the floors; no MoE row in view keeps the active place.
+        var dense = HfColumns.Of([repos[1]], fit);
+        Assert.Equal((HfColumns.ParamsFloor, HfColumns.ActiveFloor, HfColumns.BestQuantFloor, HfColumns.BestSizeFloor), (dense.Params, dense.Active, dense.BestQuant, dense.BestSize));
+        var noMarks = HfColumns.Of([repos[1]], HfTestData.NoService());
+        Assert.Equal(HfColumns.BestQuantFloor, noMarks.BestQuant);
     }
 
     [Fact]
@@ -211,8 +320,101 @@ public sealed class HfMenuTests
         Assert.Equal(["Quant", "Size", "Context (8-bit KV)", "", "vs running", "File"], HfText.QuantHeading("Context (8-bit KV)", vsRunning: true));
         Assert.Equal("4 files", HfText.FileCount(4));
         Assert.Equal("1 file", HfText.FileCount(1));
-        Assert.Equal("Enter/q = copy quant · a = ask", HfText.FileStopKeys);
-        Assert.Equal(("⧉  id", "copy id", "⧉  quant"), (HfText.CopyIdAction, HfText.CopyIdWord, HfText.CopyQuantButton));
+        Assert.Equal("Enter = copy · a = ask", HfText.FileStopKeys);
+        Assert.Equal("⧉  copy", HfText.CopyButton);
+    }
+
+    [Fact]
+    public void TheFilesTab_AWontFitRow_ReadsADash_ThoughItsRoomHoldsSome()
+    {
+        // 2026-12-06, the user's report: IQ3_S marked 🚫 read "~1k ctx". The column follows the mark.
+        var shape = new HfKvShape(4096, 0);
+        var fit = HfTestData.Fit();
+        long bytes = fit.Usable!.Value - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda) - (100L << 20);
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q8_0.gguf", bytes), new HfFile("b-Q2_K.gguf", bytes / 3)]);
+        var quants = fit.Quants(repo);
+        var columns = HfMenu.QuantColumnsOf(repo, quants, fit, shape, 262_144);
+        string big = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q8_0"), fit, shape, 262_144, columns));
+        string small = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, shape, 262_144, columns));
+        Assert.Contains(" — ", big);
+        Assert.DoesNotContain(" ctx", big);
+        Assert.Contains(" ctx", small);
+    }
+
+    [Fact]
+    public void TheFilesTab_ATieredQuant_ReadsItsTier_AndTheColumnWidens()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("e/X-GGUF", files: HfQuantsTests.NvfpFiles());
+        var quants = fit.Quants(repo);
+        var columns = HfMenu.QuantColumnsOf(repo, quants, fit, null, null);
+        Assert.Equal(TextCells.Width("NVFP4 COMPACT-LOW"), columns.Label);
+        string heading = HfMenu.HeadingRow(columns, null);
+        int fileAt = TextCells.Width(heading[..heading.IndexOf("File", StringComparison.Ordinal)]);
+        foreach (var q in quants)
+        {
+            string row = Plain(HfMenu.QuantRow(repo, q, fit, null, null, columns));
+            Assert.Contains(q.Quant.Title, row);
+            Assert.Equal(fileAt, TextCells.Width(row[..row.IndexOf(q.Quant.Shown, StringComparison.Ordinal)]));
+        }
+
+        Assert.Contains("NVFP4 VERY-LOW ", Plain(HfMenu.QuantRow(repo, quants[0], fit, null, null, columns)));
+    }
+
+    [Fact]
+    public void TheFilesTab_SideRows_LeadWithTheListsGlyphs_TheNamesUnderTheLabels_TheDrafterSaysWhenCounted()
+    {
+        // 2026-12-06, the user's asks: 👁️ a projector, ⚡ a drafter in the fit mark's place; the drafter's note as the projector's.
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q4_K_M.gguf", 5_000_000_000)]);
+        var q = fit.Quants(repo)[0];
+        var columns = new HfQuantColumns(10, 0, false);
+        string quant = HfMenu.QuantRow(repo, q, fit, null, null, columns);
+        string vision = HfMenu.SideRow(columns, EmbeddedLlmText.VisionGlyph, HfText.MmprojName, "902.8 MB", HfText.ProjectorCounted, "mmproj-BF16.gguf");
+        string drafter = HfMenu.SideRow(columns, EmbeddedLlmText.DrafterGlyph, HfText.DrafterName, "2.0 GB", "", "MTP/mtp.gguf");
+        string other = HfMenu.SideRow(columns, "", HfText.OtherName, "90.0 GB", "10 files", "");
+        Assert.StartsWith("  👁️ mmproj", vision);
+        Assert.StartsWith("  ⚡ drafter", drafter);
+        Assert.StartsWith("     other", other);
+        int labelAt = TextCells.Width(Plain(quant)[..Plain(quant).IndexOf("Q4_K_M", StringComparison.Ordinal)]);
+        Assert.Equal(labelAt, TextCells.Width(vision[..vision.IndexOf(HfText.MmprojName, StringComparison.Ordinal)]));
+        Assert.Equal(labelAt, TextCells.Width(drafter[..drafter.IndexOf(HfText.DrafterName, StringComparison.Ordinal)]));
+        Assert.Equal(labelAt, TextCells.Width(other[..other.IndexOf(HfText.OtherName, StringComparison.Ordinal)]));
+
+        var on = HfTestData.Effective();
+        on.EmbeddedDrafter = true;
+        var off = HfTestData.Effective();
+        off.EmbeddedDrafter = false;
+        off.EmbeddedVision = false;
+        Assert.Equal(HfText.DrafterCounted, HfMenu.DrafterNote(on));
+        Assert.Equal("", HfMenu.DrafterNote(off));
+        Assert.Equal("", HfMenu.ProjectorNote(off));
+        Assert.Equal("counted: Embedded drafter is on", HfText.DrafterCounted);
+        Assert.Equal("counted: Embedded vision is on", HfText.ProjectorCounted);
+    }
+
+    [Fact]
+    public void TheFilesTab_TheMarksAreTwo_AndTheRunningRowSaysRunning()
+    {
+        // 2026-12-06, the user's ask: ✓ (one cell everywhere) for installed, no ●; the running row's vs-running cell reads "running".
+        var model = EmbeddedModelCatalog.Models[0];
+        var local = new HfLocal([model], m => m.Id == model.Id, model, null, null, null);
+        var fit = HfTestData.Fit(local: local);
+        var repo = HfTestData.Repo(model.Repository, files: [new HfFile(model.Model.Name, model.Model.Bytes), new HfFile("other-Q2_K.gguf", 1_000_000_000)]);
+        var quants = fit.Quants(repo);
+        var columns = HfMenu.QuantColumnsOf(repo, quants, fit, null, null);
+        Assert.True(columns.Running);
+        Assert.Equal(4, HfQuantColumns.MarksCells);
+        Assert.Equal("✓", HfText.InstalledGlyph);
+        var ours = quants.Single(q => q.Quant.Paths[0] == model.Model.Name);
+        string row = Plain(HfMenu.QuantRow(repo, ours, fit, null, null, columns));
+        Assert.Contains(HfText.CatalogGlyph + " " + HfText.InstalledGlyph, row);
+        Assert.Contains(HfText.RunningCell, row);
+        Assert.DoesNotContain("●", row);
+        string other = Plain(HfMenu.QuantRow(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, null, null, columns));
+        Assert.Contains("−", other);
+        Assert.DoesNotContain(HfText.RunningCell, other);
+        Assert.DoesNotContain("●", HfReport.Here(repo, local));
     }
 
     [Fact]

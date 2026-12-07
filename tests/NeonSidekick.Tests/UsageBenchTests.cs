@@ -66,7 +66,9 @@ public sealed class UsageBenchTests
         Assert.Contains("✓", xhigh);
         Assert.Contains("✗", xhigh);
         Assert.Contains("!", xhigh);
-        Assert.EndsWith(T0.AddDays(2).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), xhigh.TrimEnd());
+        // in and out instead of the last run's date (2026-12-06, the user's ask): these results carry no tokens, so a dash in each.
+        Assert.Matches(@"1/3\s+—\s+—$", xhigh);
+        Assert.DoesNotContain(T0.AddDays(2).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), xhigh);
         Assert.Contains("1/1", legacy);
         Assert.True(lines.IndexOf(xhigh) < lines.IndexOf(Row(lines, "qwen", "none")));
         Assert.Contains(UsageText.BenchLegend, lines);
@@ -140,7 +142,8 @@ public sealed class UsageBenchTests
         Assert.False(char.IsWhiteSpace(shortRow[0]));
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);   // no Models without its facts (2026-11-30)
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
-        Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 1]);
+        Assert.Matches(@"^\s+in\s+in tok\s+out\s+out tok$", lines[rule + 1]);   // the heading row (2026-12-06)
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 2]);
     }
 
     /// <summary>
@@ -164,15 +167,41 @@ public sealed class UsageBenchTests
     }
 
     [Fact]
-    public void Narrow_TheTestColumnsGo_TheScoreAndDateStay()
+    public void Narrow_TheTestColumnsGo_TheScoreAndSpeedsStay()
     {
         var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
         var lines = Lines(runs, width: 50);
         string row = Row(lines, "qwen", "xhigh");
         Assert.True(TextCells.Width(row) <= 50, row);   // the grid row fits; prose lines wrap in the pane
         Assert.DoesNotContain("✓", row);
-        Assert.Contains("1/1", row);
+        Assert.Matches(@"1/1\s+—\s+—$", row);
         Assert.DoesNotContain(UsageText.BenchLegend, lines);
+    }
+
+    /// <summary>
+    /// The grid's in and out (2026-12-06, the user's asks): each row's own latest results' prompt speed compact and decode speed whole, bare
+    /// figures right-aligned under their headings; a row with no long test a dash under in; a dash dim in the markup.
+    /// </summary>
+    [Fact]
+    public void TheGrid_InAndOut_AreTheRowsOwnSpeeds_RightAligned()
+    {
+        static BenchResult Timed(string test, long completion, double rate, long prompt, double seconds) =>
+            new() { Test = test, Verdict = BenchVerdict.Pass, Reason = "why", Seconds = seconds, PromptTokens = prompt, CompletionTokens = completion, TokensPerSecond = rate };
+        var full = new BenchRun { At = T0, Model = "qwen", Reasoning = "xhigh", Results = [Timed("grid", 920, 92, 500, 12), Timed("needle", 10, 10, 42_000, 11)] };
+        var reasoning = new BenchRun { At = T0.AddHours(1), Model = "qwen", Reasoning = "medium", Results = [Timed("grid", 1080, 108, 500, 12)] };
+        var lines = Lines([full, reasoning]);
+        string heading = lines.Single(l => l.TrimEnd().EndsWith("score  in  out", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(l, @"score\s+in\s+out$"));
+        string xhigh = Row(lines, "qwen", "xhigh");
+        string medium = Row(lines, "qwen", "medium");
+        var (input, output) = BenchText.GridSpeeds(full.Results);
+        Assert.Equal("4.2k", input);   // 42,000 prompt tokens over 10 s less decode: no ~, no tok/s
+        Assert.Equal("85", output);   // 930 tokens over 11 s of decoding, pooled: whole
+        Assert.EndsWith("  " + input + "  " + output!.PadLeft(3), xhigh);
+        Assert.Matches(@"\s—\s+108$", medium);   // no long test: a dash under in
+        Assert.Equal(heading.Length, xhigh.Length);   // out's right edge
+        Assert.Equal(heading.IndexOf(" in ", StringComparison.Ordinal) + 3, xhigh.LastIndexOf(input!, StringComparison.Ordinal) + input!.Length);   // in's right edge
+        Assert.DoesNotContain("last run", heading, StringComparison.Ordinal);
+        Assert.Equal(("in", "out"), (UsageText.BenchInHeading, UsageText.BenchOutHeading));
     }
 
     [Fact]
@@ -192,10 +221,11 @@ public sealed class UsageBenchTests
         var lines = Lines([canceled, ids, group, all]);
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
         Assert.True(rule > 0);
-        string newest = lines[rule + 1];
+        string newest = lines[rule + 2];   // under the heading row (2026-12-06)
         Assert.StartsWith(all.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), newest);
         Assert.Contains("9/9", newest);
-        Assert.EndsWith(BenchText.Elapsed(54), newest);   // nine results of 6 s
+        Assert.Contains(BenchText.Elapsed(54) + "  ", newest);   // nine results of 6 s, then the four figures
+        Assert.Matches(@"—\s+—\s+—\s+—$", newest);   // no usage reported: a dash each
         Assert.Equal(UsageText.BenchRunsSaved(4), lines[^1]);
         Assert.Equal("1 run saved", UsageText.BenchRunsSaved(1));
     }
@@ -207,7 +237,7 @@ public sealed class UsageBenchTests
         var runs = Enumerable.Range(0, 12).Select(i => Run("qwen", "xhigh", T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
         var lines = Lines(runs);
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
-        var recent = lines.Skip(rule + 1).TakeWhile(l => l != UsageText.BenchRunsSaved(12)).ToList();
+        var recent = lines.Skip(rule + 2).TakeWhile(l => l != UsageText.BenchRunsSaved(12)).ToList();   // past the heading row (2026-12-06)
         Assert.Equal(10, recent.Count);
         Assert.StartsWith(T0.AddHours(11).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), recent[0]);
         Assert.Equal(UsageText.BenchRunsSaved(12), lines[^1]);
@@ -223,59 +253,7 @@ public sealed class UsageBenchTests
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);
     }
 
-    private static readonly UsageText.ModelsFacts TwoModels = new(
-    [
-        new ModelStat("qwen", 300, 9, 0, 0, 0, 0, 0, 0, T0, 0),
-        new ModelStat("gemma", 30, 2, 0, 0, 0, 0, 0, 0, T0, 0),
-    ], Logging: true, IsPrivate: false, Current: "gemma");
-
-    /// <summary>Models back at the top (2026-11-30, the user's ask): its rule and table, a blank line, then the Tests rule.</summary>
-    [Fact]
-    public void Models_First_WhenGiven_ThenABlankLine_AndTheTests()
-    {
-        var runs = new List<BenchRun> { Run("qwen", "xhigh", T0, ("grid", BenchVerdict.Pass)) };
-        var lines = UsageText.BenchLines(runs, null, 140, models: TwoModels).ToList();
-        Assert.Equal(SectionRule.Lead + " " + UsageText.ModelsHeading, lines[0]);
-        Assert.Contains(UsageText.ModelsHeadings[0], lines[1], StringComparison.Ordinal);
-        Assert.StartsWith("qwen ", lines[2], StringComparison.Ordinal);
-        Assert.StartsWith("gemma ", lines[3], StringComparison.Ordinal);
-        Assert.Equal("", lines[4]);
-        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchTestsHeading, lines[5]);
-
-        var none = UsageText.BenchLines([], null, 140, models: TwoModels).ToList();
-        Assert.Equal(SectionRule.Lead + " " + UsageText.BenchTestsHeading, none[5]);
-        Assert.Equal(BenchText.NoRuns, none[6]);
-    }
-
-    /// <summary>The Models rows add no stop (2026-11-30): the same stops and targets, each moved down by the lines Models draws.</summary>
-    [Fact]
-    public void Models_AddNoStops_OnlyShiftThem()
-    {
-        var runs = new List<BenchRun> { Run("qwen", "low", T0, ("grid", BenchVerdict.Pass)), Run("gemma", null, T0.AddHours(1), ("mind", BenchVerdict.Fail)) };
-        var without = UsageText.BenchLayout(runs, null, 140, r => Count(r, 140));
-        var with = UsageText.BenchLayout(runs, null, 140, r => Count(r, 140), models: TwoModels);
-        Assert.Equal(without.Targets, with.Targets);
-        int shift = with.Stops[0] - without.Stops[0];
-        Assert.True(shift > 0);
-        Assert.Equal(without.Stops.Select(s => s + shift), with.Stops);
-    }
-
-    /// <summary>The model in use's name drawn bold in the accent, its figures not (2026-11-30, the user's ask).</summary>
-    [Fact]
-    public void Models_TheModelInUse_IsMarked()
-    {
-        var content = UsageText.BenchTab([], null, 100, models: TwoModels);
-        using var console = new TestConsole();
-        console.Profile.Width = 104;
-        var lines = ScreenPane.RenderLines(content, console, 104);
-        var gemma = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("gemma", StringComparison.Ordinal));
-        var name = gemma.Single(s => s.Text.Contains("gemma", StringComparison.Ordinal));
-        Assert.Equal(Theme.Accent.Foreground, name.Style.Foreground);
-        Assert.True(name.Style.Decoration.HasFlag(Decoration.Bold));
-        Assert.DoesNotContain(gemma, s => s.Text.Contains("30", StringComparison.Ordinal) && s.Style.Foreground == Theme.Accent.Foreground);
-        var qwen = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("qwen", StringComparison.Ordinal));
-        Assert.DoesNotContain(qwen, s => s.Style.Foreground == Theme.Accent.Foreground);
-    }
+    // Models (2026-11-30 to 2026-12-06 at the tab's top) is the Database tab's since: SessionDatabaseStatsTests holds its rows and mark.
 
     [Fact]
     public void TheTab_DrawsTheLinesAsListed_TheTestsRuleFirst()

@@ -7761,23 +7761,33 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [Theory]
-    [InlineData("add x --fresh", ProfileActionKind.Add, "x", true)]
-    [InlineData("add --fresh x", ProfileActionKind.Add, "x", true)]
-    [InlineData("ADD x --FRESH", ProfileActionKind.Add, "x", true)]
-    [InlineData("add x", ProfileActionKind.Add, "x", false)]
-    [InlineData("--fresh", ProfileActionKind.Invalid, "", false)]
-    [InlineData("add --fresh", ProfileActionKind.Invalid, "", false)]
-    [InlineData("delete x --fresh", ProfileActionKind.Invalid, "", false)]
-    [InlineData("reset --fresh", ProfileActionKind.Invalid, "", false)]
-    [InlineData("push --fresh x", ProfileActionKind.Invalid, "", false)]
-    [InlineData("pull keys --fresh x", ProfileActionKind.Invalid, "", false)]
-    [InlineData("add x --fresh --fresh", ProfileActionKind.Invalid, "", false)]
-    [InlineData("add x --fresh --all", ProfileActionKind.Invalid, "", false)]
-    [InlineData("add --all --fresh", ProfileActionKind.Invalid, "", false)]
-    public void ParseProfileArgs_Fresh_IsPinned(string args, ProfileActionKind kind, string name, bool fresh)
+    [InlineData("add x --default", ProfileActionKind.Add, "x", ProfileSeed.Default)]
+    [InlineData("add --default x", ProfileActionKind.Add, "x", ProfileSeed.Default)]
+    [InlineData("ADD x --DEFAULT", ProfileActionKind.Add, "x", ProfileSeed.Default)]
+    [InlineData("add x --root", ProfileActionKind.Add, "x", ProfileSeed.Root)]
+    [InlineData("add --root x", ProfileActionKind.Add, "x", ProfileSeed.Root)]
+    [InlineData("ADD x --ROOT", ProfileActionKind.Add, "x", ProfileSeed.Root)]
+    [InlineData("add x", ProfileActionKind.Add, "x", ProfileSeed.Copy)]
+    [InlineData("add x --fresh", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]   // renamed --default on 2026-12-06, no alias
+    [InlineData("--default", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("--root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add --default", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("delete x --default", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("delete x --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("reset --default", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("reset --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("push --default x", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("pull keys --root x", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add x --default --default", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add x --root --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add x --default --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add x --default --all", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    [InlineData("add --all --root", ProfileActionKind.Invalid, "", ProfileSeed.Copy)]
+    public void ParseProfileArgs_Seed_IsPinned(string args, ProfileActionKind kind, string name, ProfileSeed seed)
     {
-        // --fresh belongs to add <name> alone (2026-11-23, the user's ask), before or after the name.
-        Assert.Equal(new ProfileAction(kind, name, Fresh: fresh), ChatScreen.ParseProfileArgs(args));
+        // --default (2026-11-23, --fresh until 2026-12-06) and --root (2026-12-06) belong to add <name> alone, one of them once, before or after the name.
+        Assert.Equal(new ProfileAction(kind, name, Seed: seed), ChatScreen.ParseProfileArgs(args));
     }
 
     [Theory]
@@ -8017,21 +8027,21 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// <c>/profile add &lt;name&gt; --fresh</c> (2026-11-23, the user's ask): the compiled defaults, nothing copied — no changed setting, URL,
+    /// <c>/profile add &lt;name&gt; --default</c> (2026-11-23, the user's ask; <c>--fresh</c> until 2026-12-06): the compiled defaults, nothing copied — no changed setting, URL,
     /// memories or saved prompts — and switched to.
     /// </summary>
     [Fact]
-    public async Task Profile_AddFresh_StartsFromTheDefaults_CopyingNothing()
+    public async Task Profile_AddDefault_StartsFromTheDefaults_CopyingNothing()
     {
         FurnishedDefaultProfile();
         _settings.Update(d => { d.LlmUrl = "http://box:8000/v1"; d.LlmModel = "qwen"; d.QueueMode = "off"; });
         new NeonSidekick.Prompts.SavedPrompts(ProfileDir(Profiles.DefaultName)).Add("Summarize this.", out _);
-        PushLine("/profile add fresh1 --fresh");
+        PushLine("/profile add fresh1 --default");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("  · " + ProfileText.ProfileCreatedFreshNotice("fresh1"), output);
+        Assert.Contains("  · " + ProfileText.ProfileCreatedDefaultNotice("fresh1"), output);
         Assert.Equal("fresh1", _settings.ProfileName);
         var saved = Profiles.ReadProfileFile(Path.Combine(ProfileDir("fresh1"), Profiles.FileName));
         Assert.Equal((new AppSettingsData().LlmUrl, new AppSettingsData().LlmModel, new AppSettingsData().QueueMode), (saved.LlmUrl, saved.LlmModel, saved.QueueMode));
@@ -8041,13 +8051,42 @@ public partial class ChatScreenTests : IDisposable
         }
     }
 
-    /// <summary><c>/profile add existing --fresh</c> is refused as a plain add is (2026-11-23), and nothing is written.</summary>
+    /// <summary>
+    /// <c>/profile add &lt;name&gt; --root</c> (2026-12-06, the user's ask): everything off and the root avatars, no URL, model or key, nothing
+    /// copied, and switched to.
+    /// </summary>
     [Fact]
-    public async Task Profile_AddFresh_AnExistingName_IsRefused()
+    public async Task Profile_AddRoot_StartsWithEverythingOff_CopyingNothing()
+    {
+        FurnishedDefaultProfile();
+        _settings.Update(d => { d.LlmUrl = "http://box:8000/v1"; d.LlmModel = "qwen"; d.AnthropicApiKey = "sk-x"; });
+        PushLine("/profile add root1 --root");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + ProfileText.ProfileCreatedRootNotice("root1"), output);
+        Assert.Equal("root1", _settings.ProfileName);
+        var saved = Profiles.ReadProfileFile(Path.Combine(ProfileDir("root1"), Profiles.FileName));
+        Assert.Equal((App.MemoryMode.Off, false, false, false, false, false, false, false),
+            (saved.MemoryMode, saved.SessionTool, saved.AskUser, saved.ClockTools, saved.HelpTools, saved.AgentSkills, saved.GlobalCommands, saved.ReflectionAutoLearn));
+        Assert.Equal((Emojis.AvatarRules.RootModelAvatar, Emojis.AvatarRules.RootUserAvatar), (saved.ModelAvatar, saved.UserAvatar));
+        Assert.Equal((new AppSettingsData().LlmUrl, new AppSettingsData().LlmModel, ""), (saved.LlmUrl, saved.LlmModel, saved.AnthropicApiKey));
+        foreach (string file in Profiles.BasicSidekickFiles)
+        {
+            Assert.False(File.Exists(Profiles.SidekickFilePath(ProfileDir("root1"), file)), file);
+        }
+    }
+
+    /// <summary><c>/profile add existing --default</c> or <c>--root</c> is refused as a plain add is (2026-11-23), and nothing is written.</summary>
+    [Theory]
+    [InlineData("--default")]
+    [InlineData("--root")]
+    public async Task Profile_AddSeeded_AnExistingName_IsRefused(string flag)
     {
         WorkProfile();
         string before = File.ReadAllText(Path.Combine(ProfileDir("work"), Profiles.FileName));
-        PushLine("/profile add work --fresh");
+        PushLine("/profile add work " + flag);
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -8057,15 +8096,56 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
     }
 
-    /// <summary>A fresh seed keeps a new profile's rules (2026-11-23): an empty working folder, the default avatar, no shortcut offered, no Web UI token.</summary>
+    /// <summary>A default seed keeps a new profile's rules (2026-11-23): an empty working folder, the default avatar, no shortcut offered, no Web UI token.</summary>
     [Fact]
-    public void FreshProfileSeed_IsTheDefaults_AndKeepsTheNewProfileRules()
+    public void DefaultProfileSeed_IsTheDefaults_AndKeepsTheNewProfileRules()
     {
-        var fresh = Profiles.FreshProfileSeed();
+        var fresh = Profiles.DefaultProfileSeed();
         var rules = Profiles.NewProfileSeed(new AppSettingsData());
         Assert.Equal((rules.WorkingDirectory, rules.ModelAvatar, rules.ShortcutOffered, rules.WebUiToken), (fresh.WorkingDirectory, fresh.ModelAvatar, fresh.ShortcutOffered, fresh.WebUiToken));
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(new AppSettingsData(), NeonSidekick.Settings.SettingsJsonContext.Default.AppSettingsData),
             System.Text.Json.JsonSerializer.Serialize(fresh, NeonSidekick.Settings.SettingsJsonContext.Default.AppSettingsData));
+    }
+
+    /// <summary>
+    /// A root seed (2026-12-06, the user's ask) is the defaults but for ten values, the eight switches off and the two avatars: compared as
+    /// serialized JSON with those ten patched, so a new setting can't slip in unnoticed. The new-profile rules hold; every key is empty (the LLM's
+    /// the default placeholder).
+    /// </summary>
+    [Fact]
+    public void RootProfileSeed_IsTheDefaults_ButTenValues_AndKeepsTheNewProfileRules()
+    {
+        var root = Profiles.RootProfileSeed();
+        var expected = new AppSettingsData
+        {
+            MemoryMode = App.MemoryMode.Off,
+            SessionTool = false,
+            AskUser = false,
+            ClockTools = false,
+            HelpTools = false,
+            AgentSkills = false,
+            GlobalCommands = false,
+            ReflectionAutoLearn = false,
+            ModelAvatar = "🔰",
+            UserAvatar = "🌱",
+        };
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(expected, NeonSidekick.Settings.SettingsJsonContext.Default.AppSettingsData),
+            System.Text.Json.JsonSerializer.Serialize(root, NeonSidekick.Settings.SettingsJsonContext.Default.AppSettingsData));
+        Assert.Equal(("", null, ""), (root.WorkingDirectory, root.ShortcutOffered, root.WebUiToken));
+        Assert.Equal((new AppSettingsData().LlmApiKey, "", "", "", "", "", ""),
+            (root.LlmApiKey, root.YouTubeApiKey, root.WebMetasearchBraveApiKey, root.HuggingFaceApiKey, root.AnthropicApiKey, root.OpenAIApiKey, root.HomeAssistantToken));
+        Assert.Equal(Emojis.AvatarRules.RootModelAvatar, Profiles.Seed(ProfileSeed.Root, new AppSettingsData { ModelAvatar = "🦊" }).ModelAvatar);
+        Assert.Equal(Emojis.AvatarRules.DefaultAvatar, Profiles.Seed(ProfileSeed.Default, new AppSettingsData { ModelAvatar = "🦊" }).ModelAvatar);
+    }
+
+    /// <summary>The root avatars are each one two-cell emoji (2026-12-06): a bad constant would show no avatar, since <c>Normalize</c> blanks anything else.</summary>
+    [Theory]
+    [InlineData(Emojis.AvatarRules.RootModelAvatar)]
+    [InlineData(Emojis.AvatarRules.RootUserAvatar)]
+    public void RootAvatars_AreOneEmojiEach(string avatar)
+    {
+        Assert.True(Emojis.AvatarRules.IsEmoji(avatar));
+        Assert.Equal(avatar, Emojis.AvatarRules.Normalize(avatar));
     }
 
     [Fact]
@@ -11828,9 +11908,10 @@ public partial class ChatScreenTests : IDisposable
         // Under its first labeled heading since 2026-11-24 (the user's ask).
         Assert.Contains(rule + "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n── " + Hotkeys.KeyCheckText.GroupNames[0] + " ─", output);
         // The label column follows the widest key ("Ctrl+Backspace / Delete", 23 cells, since 2026-10-04; on a Mac, 2026-10-07,
-        // "Ctrl+Left / Right", Option+Delete standing for it; "Option+Left / Right", 19, since 2026-11-02) + the gap of 2.
+        // "Ctrl+Left / Right", Option+Delete standing for it; "Option+Left / Right", 19, since 2026-11-02) + the gap of 2; on Windows
+        // "Ctrl+Enter / Shift+Enter", 24, since 2026-12-06.
         int width = ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Max(r => r.Key.Length) + 2;
-        Assert.Equal(OperatingSystem.IsMacOS() ? 21 : 25, width);
+        Assert.Equal(OperatingSystem.IsMacOS() ? 21 : 26, width);
         Assert.Contains("Ctrl+Home".PadRight(width) + "scroll to the top of the transcript", output);
         Assert.Contains("Ctrl+End".PadRight(width) + "scroll to the bottom of the transcript", output);
         Assert.Contains("Ctrl+C".PadRight(width) + "copy the selection · stop the speech · cancel the reply · twice to exit", output);
@@ -13205,8 +13286,9 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("open the model picker (in the app's windows; Ctrl+D in the terminal)", mac.Single(r => r.Key == "Ctrl+M").Meaning);
         Assert.Equal(new KeyRow("Ctrl+V / Alt+V", "paste text, pictures or PDFs (Cmd+V is the terminal's: text only)"), mac[15]);   // pictures off the pasteboard, 2026-10-07; after Ctrl+Z and Y since 2026-11-29
         Assert.Equal(new KeyRow("Ctrl+Z", "undo the last edit on the line (a word at a time; Cmd+Z is the terminal's)"), mac[13]);   // 2026-11-29, the line's undo
-        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Ctrl+V" or "Alt+V" or "Ctrl+J" or "Ctrl+Z")),
-            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z")));
+        Assert.Equal(new KeyRow("Ctrl+Enter", "start a new line in the message"), mac[1]);   // a Mac terminal sends Shift+Enter as Return (2026-12-06)
+        Assert.Equal(windows.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Ctrl+Backspace / Delete" or "Ctrl+V" or "Alt+V" or "Ctrl+J" or "Ctrl+Z" or "Ctrl+Enter / Shift+Enter")),
+            mac.Where(r => r.Key is not ("Ctrl+." or "Ctrl+M" or "Ctrl+Alt+M" or "Option+Delete" or "Ctrl+]" or "Ctrl+D" or "Ctrl+Alt+A" or "Ctrl+V / Alt+V" or "Option+Up / Down" or "Option+Left / Right" or "Ctrl+Z" or "Ctrl+Enter")));
         Assert.Equal(new KeyRow("Option+Up / Down", "jump to the previous or next message (Mission Control may hold Ctrl+Up / Down)"), mac[Array.IndexOf(keys, "Ctrl+Up / Down") + 1]);
         Assert.Equal("Option+Left / Right", mac[Array.IndexOf(keys, "Ctrl+Left / Right") + 1].Key);   // in Editing since 2026-11-24 (the last-7 review's #5)
     }
@@ -13225,7 +13307,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(
         [
             new("Enter", "send the message · change a setting in a menu"),
-            new("Ctrl+Enter", "start a new line in the message"),   // 2026-09-22
+            new("Ctrl+Enter / Shift+Enter", "start a new line in the message"),   // 2026-09-22; Shift+Enter on 2026-12-06
             new("Esc", "stop the speech · clear the line · cancel the reply · back out of a menu"),
             new("Esc Esc", "on an empty line, rewind to an earlier message", "/rewind"),   // 2026-09-30
             new("Up / Down", "recall earlier messages · move through a wrapped draft · move in menus"),
@@ -26760,8 +26842,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(["delete chef", "delete work"], Texts(ChatScreen.ArgumentItems("/profile", "delete ", Sources(loaded: "work"))));   // delete never lists it (2026-09-22)
         Assert.Empty(ChatScreen.ArgumentItems("/profile", "add ", sources));          // a new name is free text
         Assert.Empty(ChatScreen.ArgumentItems("/profile", "add t1", sources));
-        Assert.Equal([new CompletionItem("add t1 --fresh", ProfileText.FreshNote)], ChatScreen.ArgumentItems("/profile", "add t1 ", sources));   // --fresh once the name is typed with its space (2026-11-23)
-        Assert.Equal(["add t1 --fresh"], Texts(ChatScreen.ArgumentItems("/profile", "add t1 --f", sources)));
+        Assert.Equal([new CompletionItem("add t1 --default", ProfileText.DefaultNote), new CompletionItem("add t1 --root", ProfileText.RootNote)],
+            ChatScreen.ArgumentItems("/profile", "add t1 ", sources));   // the seed flags once the name is typed with its space (2026-11-23; --default and --root since 2026-12-06)
+        Assert.Equal(["add t1 --default"], Texts(ChatScreen.ArgumentItems("/profile", "add t1 --d", sources)));
+        Assert.Equal(["add t1 --root"], Texts(ChatScreen.ArgumentItems("/profile", "add t1 --r", sources)));
         Assert.Empty(ChatScreen.ArgumentItems("/profile", "edit ", sources));         // edit and reload take nothing
         Assert.Empty(ChatScreen.ArgumentItems("/profile", "reload ", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/profile", "rename work ", sources));  // so is the new name
@@ -26989,7 +27073,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("replace the target's file if it has one", ChatScreen.ProfilePromptFileOverwriteNote);   // 2026-10-10 (/sys persona copy's notes until then)
         Assert.Equal("replace same-named servers with the source's", ChatScreen.ProfileMcpOverwriteNote);   // 2026-10-25
         Assert.Equal(["add", "delete", "edit", "pull", "push", "reload", "rename", "reset"], ChatScreen.ProfileVerbs.Select(v => v.Text));
-        Assert.Equal("add a profile: /profile add <name> [--fresh]", ChatScreen.ProfileVerbs[0].Note);   // --fresh since 2026-11-23
+        Assert.Equal("add a profile: /profile add <name> [--default|--root]", ChatScreen.ProfileVerbs[0].Note);   // --fresh from 2026-11-23, --default|--root since 2026-12-06
         Assert.Equal("open this profile's profile.json in your editor: /profile edit", ChatScreen.ProfileVerbs[2].Note);
         Assert.Equal("read this profile's profile.json back from disk: /profile reload", ChatScreen.ProfileVerbs[5].Note);
         Assert.Equal("", ChatScreen.SwitchSubject(SlashCommand.Help));

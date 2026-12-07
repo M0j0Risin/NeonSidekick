@@ -4,23 +4,18 @@ using Microsoft.Data.Sqlite;
 namespace NeonSidekick.Sessions;
 
 /// <summary>
-/// One of the biggest saved sessions (2026-11-29, <c>/usage</c> › Bench's Session database): its stored history's size in bytes
-/// (<c>octet_length</c>, read without loading the text), its turns and its last update.
-/// </summary>
-public sealed record BigSession(long Id, string Title, long Bytes, int Turns, DateTimeOffset Updated);
-
-/// <summary>
-/// The session database's own figures (2026-11-29, the user's ask: a Session database section at the bottom of <c>/usage</c> › Bench).
+/// The session database's own figures (2026-11-29, the user's ask: a Session database section at the bottom of <c>/usage</c> › Bench; the
+/// Database tab's since 2026-12-06, the user's ask, which dropped the three biggest sessions: "we don't need it here").
 /// <paramref name="WithModel"/> and <paramref name="Timed"/> are null while the per-turn model and timing columns are missing for the
 /// run, <paramref name="WithContext"/> while the reply columns are; <paramref name="Weeks"/> the turns a 7-day bucket, the last ending
 /// today, oldest first; <paramref name="RetentionDue"/> the sessions <c>Session retention (days)</c> takes at the next start (0 when it keeps
 /// them forever). <see cref="Unreadable"/> stands for a store that can't be read now.
 /// </summary>
 public sealed record SessionDbStats(long FileBytes, long WalBytes, long FreeBytes, int Sessions, int Turns, DateTimeOffset? Oldest, DateTimeOffset? Newest,
-    int RetentionDue, int? WithModel, int? Timed, int? WithContext, IReadOnlyList<int> Weeks, IReadOnlyList<BigSession> Biggest)
+    int RetentionDue, int? WithModel, int? Timed, int? WithContext, IReadOnlyList<int> Weeks)
 {
     /// <summary>The store can't be read now (<see cref="SessionStore.Available"/> false or a failed query): the section's one dim line.</summary>
-    public static readonly SessionDbStats Unreadable = new(0, 0, 0, 0, 0, null, null, 0, null, null, null, [], []);
+    public static readonly SessionDbStats Unreadable = new(0, 0, 0, 0, 0, null, null, 0, null, null, null, []);
 
     /// <summary>Whether this is <see cref="Unreadable"/>.</summary>
     public bool IsUnreadable => ReferenceEquals(this, Unreadable);
@@ -43,11 +38,8 @@ public sealed partial class SessionStore
     /// <summary>The weekly buckets the Session database section shows at most (2026-11-29).</summary>
     public const int DatabaseWeeks = 14;
 
-    /// <summary>How many of the biggest sessions it lists (2026-11-29).</summary>
-    public const int DatabaseBiggest = 3;
-
     /// <summary>
-    /// The database's figures for <c>/usage</c> › Bench (2026-11-29, the user's ask), read-only, under the store's lock; null while the
+    /// The database's figures for <c>/usage</c> › Database (2026-11-29, the user's ask; Bench's, then Sessions', until 2026-12-06), read-only, under the store's lock; null while the
     /// store is unavailable or a query fails (logged as <see cref="ModelStats"/> logs). The weeks are counted per UTC hour and each hour
     /// put on its day in <paramref name="zone"/> (the local zone when null), so a turn at 11 pm lands on the day the user saw.
     /// </summary>
@@ -130,19 +122,7 @@ public sealed partial class SessionStore
                     }
                 }
 
-                var biggest = new List<BigSession>();
-                using (var command = connection.CreateCommand())
-                {
-                    command.CommandText = "SELECT id, title, octet_length(history_json), turns, updated_at FROM sessions ORDER BY octet_length(history_json) DESC, id DESC LIMIT $n";
-                    command.Parameters.AddWithValue("$n", DatabaseBiggest);
-                    using var reader = command.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        biggest.Add(new BigSession(reader.GetInt64(0), reader.GetString(1), reader.IsDBNull(2) ? 0 : reader.GetInt64(2), reader.GetInt32(3), Parse(reader.GetString(4))));
-                    }
-                }
-
-                return new SessionDbStats(SizeOf(_filePath), SizeOf(_filePath + "-wal"), free, sessions, turns, oldest, newest, due, withModel, timed, withContext, weeks, biggest)
+                return new SessionDbStats(SizeOf(_filePath), SizeOf(_filePath + "-wal"), free, sessions, turns, oldest, newest, due, withModel, timed, withContext, weeks)
                 {
                     Today = today,
                     Zone = zone,

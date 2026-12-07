@@ -143,6 +143,57 @@ public sealed class HfKvTests
     }
 
     [Fact]
+    public void Context_UnderTheFitFloor_IsNone_ButASmallWindowKeepsItsOwn()
+    {
+        // 2026-12-06: llama.cpp's fit never starts under 4,096 tokens, so 2k of room is none (it read ~2k ctx).
+        var shape = new HfKvShape(4096, 0);
+        Assert.Equal(4096, HfKv.MinContext);
+        Assert.Null(HfKv.Context(shape, 2048L * 4096, KvPrecision.Sixteen, 262_144));
+        Assert.Null(HfKv.Context(shape, 4095L * 4096, KvPrecision.Sixteen, 262_144));
+        Assert.Equal(4096, HfKv.Context(shape, 4096L * 4096, KvPrecision.Sixteen, 262_144));
+        // A model whose own window is under the floor keeps its window.
+        Assert.Equal(2048, HfKv.Context(shape, 256L << 20, KvPrecision.Sixteen, 2048));
+    }
+
+    [Fact]
+    public void ForMark_WontFit_IsNone_PartlyCpu_IsBlank_ElseThePick()
+    {
+        var pick = new HfContextPick(KvPrecision.Eight, 65_536);
+        Assert.Equal(pick with { Context = null }, HfKv.ForMark(FitMark.WontFit, () => pick));
+        Assert.Null(HfKv.ForMark(FitMark.WontFit, () => null));
+        Assert.Null(HfKv.ForMark(FitMark.PartlyCpu, () => pick));
+        Assert.Equal(pick, HfKv.ForMark(FitMark.Fits, () => pick));
+        Assert.Equal(pick, HfKv.ForMark(FitMark.SmallContext, () => pick));
+        Assert.Equal(pick, HfKv.ForMark(null, () => pick));
+    }
+
+    [Fact]
+    public void ContextFor_AWontFitQuant_ReadsADash_APartlyCpuOne_Nothing_AFittingOne_ItsPick()
+    {
+        // 2026-12-06, the user's report: a 🚫 quant with ~0.1 GiB left read "~1k ctx". 100 MiB left is room for a context, under the mark's allowance (128 MiB at 4-bit).
+        var shape = new HfKvShape(4096, 0);
+        var fit = HfTestData.Fit();
+        long bytes = fit.Usable!.Value - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda) - (100L << 20);
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q8_0.gguf", bytes), new HfFile("b-Q2_K.gguf", bytes / 3)]);
+        var big = fit.Quants(repo).Single(q => q.Quant.Label == "Q8_0");
+        Assert.Equal(FitMark.WontFit, big.Mark);
+        Assert.NotNull(fit.Context(repo, big.Bytes, shape, 262_144)?.Context);   // the room alone would promise one
+        var none = fit.ContextFor(repo, big, shape, 262_144);
+        Assert.NotNull(none);
+        Assert.Null(none.Context);
+        Assert.Equal("—", HfReport.ContextWords(none, fit));
+
+        var small = fit.Quants(repo).Single(q => q.Quant.Label == "Q2_K");
+        Assert.Equal(FitMark.Fits, small.Mark);
+        Assert.Equal(fit.Context(repo, small.Bytes, shape, 262_144), fit.ContextFor(repo, small, shape, 262_144));
+
+        var cpu = HfTestData.Fit(effective: HfTestData.Effective(d => d.EmbeddedVramOnly = false));
+        var slow = cpu.Quants(repo).Single(q => q.Quant.Label == "Q8_0");
+        Assert.Equal(FitMark.PartlyCpu, slow.Mark);
+        Assert.Null(cpu.ContextFor(repo, slow, shape, 262_144));
+    }
+
+    [Fact]
     public void Pick_UnderFit_WalksToThePrecisionThatReachesTheTarget()
     {
         var shape = new HfKvShape(4096, 0);

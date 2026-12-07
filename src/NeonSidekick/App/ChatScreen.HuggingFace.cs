@@ -64,12 +64,7 @@ internal sealed partial class ChatScreen
             return new HfFit(effective, null, LlamaBackend.Cpu, service: false, new HfLocal([], _ => false, OtherModel: other, OtherServer: endpoint?.BaseUrl.Host));
         }
 
-        // The embedded model counts as running only while the session is on it (2026-12-06, review #63: one kept loaded under a self-hosted
-        // session showed as running, with that server's window), and its window is the session's (an embedded endpoint publishes none).
-        bool onEmbedded = endpoint is { } current && EmbeddedEndpoint.IsEmbedded(current.BaseUrl);
-        var running = onEmbedded && embedded.Running is { } info
-            ? embedded.Catalog.FirstOrDefault(m => string.Equals(m.Id, info.ModelId, StringComparison.OrdinalIgnoreCase))
-            : null;
+        var running = RunningEmbeddedModel(session);
         var local = new HfLocal(
             embedded.Catalog,
             m => embedded.State(m).IsInstalled,
@@ -78,6 +73,29 @@ internal sealed partial class ChatScreen
             running is null ? other : null,
             endpoint?.BaseUrl.Host);
         return new HfFit(effective, embedded.GpuBytes(), embedded.Backend(effective).Backend, service: true, local);
+    }
+
+    /// <summary>
+    /// The embedded model the session is running, or null (2026-12-06, one rule for <c>/hf</c>'s running row and <c>/server</c>'s): it counts as
+    /// running only while the session is on it (review #63: one kept loaded under a self-hosted session showed as running, with that server's
+    /// window), and its window is the session's (an embedded endpoint publishes none).
+    /// </summary>
+    private static EmbeddedModel? RunningEmbeddedModel(LlmSession session)
+    {
+        bool onEmbedded = session.Endpoint is { } current && EmbeddedEndpoint.IsEmbedded(current.BaseUrl);
+        return onEmbedded && session.Embedded is { } embedded && embedded.Running is { } info
+            ? embedded.Catalog.FirstOrDefault(m => string.Equals(m.Id, info.ModelId, StringComparison.OrdinalIgnoreCase))
+            : null;
+    }
+
+    /// <summary>
+    /// The running embedded model's id and the context it started with (2026-12-06, <c>/server</c>'s row for it, <see cref="SettingsMenu.RunningContext"/>),
+    /// by <see cref="RunningEmbeddedModel"/>'s rule; null off an embedded model or before the context is known.
+    /// </summary>
+    public static (string ModelId, long Tokens)? RunningEmbeddedContext(LlmSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return RunningEmbeddedModel(session) is { } model && session.ContextLength?.Tokens is int tokens ? (model.Id, tokens) : null;
     }
 
     /// <summary>The screen's fit now.</summary>
@@ -130,7 +148,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null)).Take(HfPrintedRows).ToList();
+        var shown = outcome.Value!.Where(r => r.IsChat && HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
             sink.Notice(HfText.NothingMatches(search));

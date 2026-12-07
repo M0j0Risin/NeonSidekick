@@ -390,6 +390,18 @@ public class KeysTests
         Assert.False(Keys.IsLearnCancel(Keys.CtrlJ));
     }
 
+    /// <summary>Shift+Enter is a line break too (2026-12-06, the user's ask), as Ctrl+Enter and Ctrl+Shift+Enter are; a plain Enter and Alt+Enter still send.</summary>
+    [Fact]
+    public void ShiftEnter_IsALineBreak_AltEnterStillSends()
+    {
+        Assert.True(Keys.IsLineBreak(Keys.ShiftEnter));
+        Assert.False(Keys.IsSend(Keys.ShiftEnter));
+        Assert.True(Keys.IsLineBreak(new ConsoleKeyInfo('\n', ConsoleKey.Enter, shift: true, alt: false, control: true)));
+        Assert.True(Keys.IsSend(new ConsoleKeyInfo('\r', ConsoleKey.Enter, shift: false, alt: true, control: false)));
+        Assert.True(Keys.IsSend(Keys.Enter));
+        Assert.False(Keys.IsLineBreak(Keys.Shift(ConsoleKey.A)));
+    }
+
     [Fact]
     public void ToolGroupText_IsPinned()
     {

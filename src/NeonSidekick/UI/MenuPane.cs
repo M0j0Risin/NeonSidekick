@@ -273,6 +273,29 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public bool CaptionGap { get; init; }
 
     /// <summary>
+    /// Under <see cref="CaptionKeepLines"/>, the caption's blank lines draw as rules (2026-12-06, the user's ask: <c>/hf</c>'s search line, easy to
+    /// lose under three legend rows): a row of <see cref="ScreenPane.RuleGlyph"/> across the list in <see cref="Theme.PaneRule"/>, no row added. A
+    /// short room that drops the blanks drops the rules with them; the note's leading blank stays a blank. False (every other page): blanks.
+    /// </summary>
+    public bool CaptionBlanksRuled { get; init; }
+
+    /// <summary>
+    /// A span of a plain caption row that a click presses as button <c>Button</c> (2026-12-06, the user's ask: <c>/hf</c>'s <c>sorted by …</c>
+    /// steps the sort), drawn in <see cref="Theme.TabIdle"/> as an unlit button. The last plain caption row holding <c>Text</c> takes it (never a
+    /// note row, a legend's or a rule), so a search typed with the same words above it never does; <c>Button</c> is a page button's index (a
+    /// hidden one). A row cut too short to hold it has no link. Null (every other page): none.
+    /// </summary>
+    public (string Text, int Button)? CaptionLink { get; init; }
+
+    /// <summary>
+    /// A caret in the <see cref="Filter"/> (2026-12-06, the user's ask: <c>/hf</c>'s ←/→ move in its search): its index in the text, on for this
+    /// page. ←/→ (no modifiers) come back as <see cref="MenuPick.FilterCaret"/> with no <see cref="MenuPick.Filter"/>; typing, Backspace, Del and a
+    /// paste act at it (<see cref="MenuFilter.EditAt"/>, <see cref="MenuFilter.PastedAt"/>) and come back with both. The host draws it. Null
+    /// (every other page): the filter appends and takes off its end, and the arrows are the tabs'.
+    /// </summary>
+    public int? FilterCaret { get; init; }
+
+    /// <summary>
     /// Space returns the cursor's row as a <see cref="MenuPick"/> with <see cref="MenuPick.Toggle"/>
     /// set, the status cleared as Enter clears it (a checkbox list); false (every other page):
     /// Space is swallowed.
@@ -547,7 +570,7 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
 /// cursor's row left, +1 right, 0 for anything else.
 /// </summary>
 /// <see cref="Complete"/> (2026-12-05): Tab on a page with a <see cref="MenuPage.CaptionGhost"/>, for the host to take the ghost in.
-public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0, bool Complete = false);
+public readonly record struct MenuPick(int Tab, int Row, bool Toggle = false, int Button = -1, string? Filter = null, int Sub = -1, int Move = 0, bool Remove = false, bool Refresh = false, int Side = 0, int Nudge = 0, bool Complete = false, int? FilterCaret = null);
 
 /// <summary>
 /// A menu in the bottom pane: the <see cref="InfoPane"/> shape for a list — a title, a status line
@@ -920,6 +943,39 @@ public sealed class MenuPane : INoticeSink
     public const string GhostCaret = "▏";
 
     /// <summary>
+    /// A plain caption row's markup: escaped, its <see cref="CaptionRow.LinkStart"/> span (<paramref name="link"/>'s text) in
+    /// <see cref="Theme.TabIdle"/>, as an unlit button (2026-12-06, <see cref="MenuPage.CaptionLink"/>). Pure.
+    /// </summary>
+    public static string CaptionRowMarkup(CaptionRow row, string? link)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.LinkStart < 0 || link is null || row.LinkStart + link.Length > row.Text.Length)
+        {
+            return Markup.Escape(row.Text);
+        }
+
+        int end = row.LinkStart + link.Length;
+        return Markup.Escape(row.Text[..row.LinkStart]) + Theme.StyleMarkup(Theme.TabIdle, row.Text[row.LinkStart..end]) + Markup.Escape(row.Text[end..]);
+    }
+
+    /// <summary>
+    /// Whether a click at column <paramref name="x"/> falls on <paramref name="row"/>'s link (<see cref="MenuPage.CaptionLink"/>, 2026-12-06): the
+    /// cells from the link's start to its end, the caption drawn from column 0. Pure.
+    /// </summary>
+    public static bool OnLink(CaptionRow row, string link, int x)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(link);
+        if (row.LinkStart < 0 || row.LinkStart + link.Length > row.Text.Length)
+        {
+            return false;
+        }
+
+        int start = TextCells.Width(row.Text[..row.LinkStart]);
+        return x >= start && x < start + TextCells.Width(link);
+    }
+
+    /// <summary>
     /// Where <paramref name="ghost"/> goes among the caption's <paramref name="rows"/> (2026-12-05, <c>/hf</c>'s completion): the row holding the
     /// <see cref="GhostCaret"/>, wherever the note's lines and a wrap put it, and the ghost cut to the cells left after that row's text in
     /// <paramref name="width"/>; null with no caret, or no room. Pure.
@@ -997,7 +1053,9 @@ public sealed class MenuPane : INoticeSink
     }
 
     /// <summary>One row of a caption as laid out: its text, whether dim, and the buttons it holds (a legend row), the first's index among them all.</summary>
-    public sealed record CaptionRow(string Text, bool Dim, IReadOnlyList<MenuButton>? Buttons = null, int FirstButton = 0);
+    /// <param name="Rule">A blank drawn as a rule (<see cref="MenuPage.CaptionBlanksRuled"/>, 2026-12-06); its text stays empty.</param>
+    /// <param name="LinkStart">Where <see cref="MenuPage.CaptionLink"/>'s text starts in <paramref name="Text"/> on the row that holds it (2026-12-06); −1 for none.</param>
+    public sealed record CaptionRow(string Text, bool Dim, IReadOnlyList<MenuButton>? Buttons = null, int FirstButton = 0, bool Rule = false, int LinkStart = -1);
 
     /// <summary>A row of buttons' plain text, as <see cref="InfoPane.ButtonRowMarkup"/> lays its titles out.</summary>
     public static string ButtonRowText(IReadOnlyList<MenuButton> buttons) =>
@@ -1067,7 +1125,20 @@ public sealed class MenuPane : INoticeSink
             }
         }
 
-        var caption2 = rows.Select(r => new CaptionRow(r.Text, r.Dim)).ToList();
+        // A blank caption line is a rule on a page that asks (2026-12-06); the link goes on the last plain row that holds its text.
+        var caption2 = rows.Select(r => new CaptionRow(r.Text, r.Dim, Rule: page.CaptionBlanksRuled && r.Text.Length == 0)).ToList();
+        if (page.CaptionLink is { Text.Length: > 0 } link)
+        {
+            for (int i = caption2.Count - 1; i >= 0; i--)
+            {
+                if (!caption2[i].Rule && caption2[i].Text.LastIndexOf(link.Text, StringComparison.Ordinal) is >= 0 and var start)
+                {
+                    caption2[i] = caption2[i] with { LinkStart = start };
+                    break;
+                }
+            }
+        }
+
         if (noted.Count > 0)
         {
             return [new CaptionRow("", true), .. noted, .. caption2];
@@ -1293,8 +1364,15 @@ public sealed class MenuPane : INoticeSink
                     if (click.Button != MouseButton.Left)
                     {
                         _clicks.Reset();
-                        if (click.Button == MouseButton.Right && page.Filter is { } clipFilter && _clipboard?.Invoke() is { } clip
-                            && MenuFilter.Pasted(clipFilter, clip, page.FilterMaxLength) is { } clipped)
+                        if (click.Button == MouseButton.Right && page.Filter is { } clipFilter && page.FilterCaret is int clipCaret && _clipboard?.Invoke() is { } clipAt
+                            && MenuFilter.PastedAt(clipFilter, clipCaret, clipAt, page.FilterMaxLength) is { } clippedAt)
+                        {
+                            _status.Clear();
+                            return new MenuPick(page.Tab, _cursor, Filter: clippedAt.Filter, Sub: page.Sub, FilterCaret: clippedAt.Caret);   // at the caret (2026-12-06)
+                        }
+
+                        if (click.Button == MouseButton.Right && page.FilterCaret is null && page.Filter is { } clipFilter2 && _clipboard?.Invoke() is { } clip
+                            && MenuFilter.Pasted(clipFilter2, clip, page.FilterMaxLength) is { } clipped)
                         {
                             _status.Clear();
                             return new MenuPick(page.Tab, _cursor, Filter: clipped, Sub: page.Sub);
@@ -1385,6 +1463,22 @@ public sealed class MenuPane : INoticeSink
                             return new MenuPick(page.Tab, _cursor, Button: (page.Buttons?.Count ?? 0) + legendRow.FirstButton + legendPress, Sub: page.Sub);
                         }
                     }
+                    else if (at >= _stripRows && at < _stripRows + _captionRows && at - _stripRows < _captionLayout.Count
+                        && _captionLayout[at - _stripRows] is { LinkStart: >= 0 } linkRow && page.CaptionLink is { } captionLink)
+                    {
+                        // A caption link (2026-12-06, MenuPage.CaptionLink: /hf's "sorted by …"): its cells press its button; the rest of the row is nothing.
+                        if (_pane.DropsStaleClick(click, at, _clicks))
+                        {
+                            continue;
+                        }
+
+                        _clicks.Reset();
+                        if (OnLink(linkRow, captionLink.Text, click.X))
+                        {
+                            _status.Clear();
+                            return new MenuPick(page.Tab, _cursor, Button: captionLink.Button, Sub: page.Sub);
+                        }
+                    }
                     else if (_sideWidth > 0 && click.X >= _listWidth)
                     {
                         // The side column (2026-10-02): it shows, it picks nothing.
@@ -1465,7 +1559,16 @@ public sealed class MenuPane : INoticeSink
                     continue;
                 }
 
-                if (input is InputEvent.Paste paste && page.Filter is { } pasteFilter && MenuFilter.Pasted(pasteFilter, paste.Text, page.FilterMaxLength) is { } pasted)
+                if (input is InputEvent.Paste pasteAt && page.Filter is { } pasteAtFilter && page.FilterCaret is int pasteCaret
+                    && MenuFilter.PastedAt(pasteAtFilter, pasteCaret, pasteAt.Text, page.FilterMaxLength) is { } pastedAt)
+                {
+                    // At the caret (2026-12-06, MenuPage.FilterCaret).
+                    _clicks.Reset();
+                    _status.Clear();
+                    return new MenuPick(page.Tab, _cursor, Filter: pastedAt.Filter, Sub: page.Sub, FilterCaret: pastedAt.Caret);
+                }
+
+                if (input is InputEvent.Paste paste && page.FilterCaret is null && page.Filter is { } pasteFilter && MenuFilter.Pasted(pasteFilter, paste.Text, page.FilterMaxLength) is { } pasted)
                 {
                     // Into the filter (2026-10-10, the avatar picker: an emoji from Windows' emoji panel or the clipboard is a search).
                     _clicks.Reset();
@@ -1602,6 +1705,18 @@ public sealed class MenuPane : INoticeSink
                     return new MenuPick(page.Tab, _cursor, Sub: page.Sub, Complete: true);
                 }
 
+                if (page.FilterCaret is int caretNow && page.Filter is { } caretText && k.Modifiers == 0 && k.Key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow)
+                {
+                    // The filter's caret (2026-12-06, MenuPage.FilterCaret: /hf's search): ←/→ move it a text element, ahead of the tab step.
+                    int moved = MenuFilter.CaretStep(caretText, caretNow, k.Key == ConsoleKey.LeftArrow ? -1 : 1);
+                    if (moved != caretNow)
+                    {
+                        return new MenuPick(page.Tab, _cursor, Sub: page.Sub, FilterCaret: moved);
+                    }
+
+                    continue;
+                }
+
                 // Tab and Shift+Tab step whole tabs, so on a page of one tab they would "switch" to the same tab, a needless TabShown and
                 // redraw (2026-12-06, /hf's one tab): swallowed there; the arrows still walk its sub-tabs.
                 if (page.Tabs is { Count: 1 } && page.Sub >= 0 && k.Key == ConsoleKey.Tab && InfoPane.TabStep(k) is not null)
@@ -1625,7 +1740,21 @@ public sealed class MenuPane : INoticeSink
                 bool shiftedLetter = (k.Modifiers & ConsoleModifiers.Shift) != 0 && char.IsLetter(k.KeyChar);
                 bool buttonKey = page.Filter is { Length: 0 } && page.Buttons is { Count: > 0 } offered && !shiftedLetter
                     && k.KeyChar is not '\0' && !char.IsControl(k.KeyChar) && KeyedButton(page, offered, k.KeyChar) is not null;
-                if (!buttonKey && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips, page.FilterMaxLength) is { } typed)
+                if (!buttonKey && page.Filter is { } caretFilter && page.FilterCaret is int caretAt
+                    && MenuFilter.EditAt(caretFilter, caretAt, k, page.SpaceFlips, page.FilterMaxLength) is { } edited)
+                {
+                    // At the caret (2026-12-06, MenuPage.FilterCaret): the keys already waiting go in at it too, one rebuild for a fast typist.
+                    while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && !Keys.IsCancel(q)
+                        && MenuFilter.EditAt(edited.Filter, edited.Caret, q, page.SpaceFlips, page.FilterMaxLength) is not null) is InputEvent.Key { Info: var more })
+                    {
+                        edited = MenuFilter.EditAt(edited.Filter, edited.Caret, more, page.SpaceFlips, page.FilterMaxLength)!.Value;
+                    }
+
+                    _status.Clear();
+                    return new MenuPick(page.Tab, _cursor, Filter: edited.Filter, Sub: page.Sub, FilterCaret: edited.Caret);
+                }
+
+                if (!buttonKey && page.FilterCaret is null && page.Filter is { } filter && MenuFilter.Edit(filter, k, page.SpaceFlips, page.FilterMaxLength) is { } typed)
                 {
                     // Typed into the filter (2026-10-03): the keys already waiting go on it too, so a fast typist's word is one rebuild.
                     while (_keys.TakeQueued(e => e is InputEvent.Key { Info: var q } && !Keys.IsCancel(q) && MenuFilter.Edit(typed, q, page.SpaceFlips, page.FilterMaxLength) is not null) is InputEvent.Key { Info: var more })
@@ -2202,8 +2331,10 @@ public sealed class MenuPane : INoticeSink
         var ghost = page.CaptionGhost is { Length: > 0 } offered ? GhostAt(caption, offered, _listWidth) : null;
         var captionLines = Drawn(layout.Select((row, at) => row.Buttons is { } legend
             ? new FittedMarkup(InfoPane.ButtonRowMarkup(Titles(legend), Lit(legend)))
+            : row.Rule
+            ? new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, Math.Max(1, _listWidth)))).Overflow(Overflow.Crop)   // 2026-12-06
             : (IRenderable)new Markup(
-                row.Text.Length == 0 ? " " : Markup.Escape(row.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
+                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : ""),
                 row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
         int header = Header;

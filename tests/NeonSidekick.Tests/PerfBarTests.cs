@@ -46,8 +46,8 @@ public class PerfBarTests
     [Fact]
     public void TheMeters_ArePinned_TheDefaultsWithCtx()
     {
-        Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21; TOKS between them, 2026-12-05
-        Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "TOKS", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
+        Assert.Equal(["cpu", "ram", "gpu", "vram", "net", "netdown", "netup", "ctx", "toks", "ttft", "proc"], PerfBarItems.Names);   // PROC last, 2026-10-05; CTX before it, 2026-11-21; TOKS between them, 2026-12-05; TTFT after TOKS, 2026-12-06
+        Assert.Equal(["CPU", "RAM", "GPU", OperatingSystem.IsMacOS() ? "GMEM" : "VRAM", "NET", "NET↓", "NET↑", "CTX", "TOKS", "TTFT", "PROC"], PerfBarItems.Names.Select(PerfBarItems.Title));   // GMEM on a Mac, 2026-10-07
         Assert.Equal(["cpu", "ram", "gpu", "vram", "ctx"], PerfBarItems.Defaults);   // CTX since 2026-11-30, the user's ask
         Assert.Null(new AppSettingsData().PerformanceBarItems);
         Assert.Equal(PerfBarItems.Defaults, PerfBarItems.Names.Where(PerfBarItems.Resolve(null).Contains));   // null: the defaults (2026-10-02; none before)
@@ -64,7 +64,8 @@ public class PerfBarTests
         Assert.Equal("all · led", PerfBarItems.Value([.. PerfBarItems.Names], "bars"));   // an unknown look reads as the default, led since 2026-10-02
         Assert.Equal("[[x]] CPU     " + Theme.DimMarkup("processor load"), PerfBarItems.Label("cpu", true));   // markup: the brackets escaped
         Assert.StartsWith("[[ ]] NET↑    ", PerfBarItems.Label("netup", false), StringComparison.Ordinal);
-        Assert.Equal("[[ ]] PROC    " + Theme.DimMarkup("background processes"), PerfBarItems.Label("proc", false));
+        Assert.Equal("[[ ]] PROC    " + Theme.DimMarkup("background commands running"), PerfBarItems.Label("proc", false));   // 2026-12-06, the user's pick
+        Assert.Equal(("GPU load", "network use, share of link speed"), (PerfBarItems.Describe(PerfBarItems.Gpu), PerfBarItems.Describe(PerfBarItems.Net)));   // 2026-12-06
         Assert.All(PerfBarItems.Names, id => Assert.NotEqual("", PerfBarItems.Describe(id)));
         var copy = AppSettings.Copy(new AppSettingsData { PerformanceBarItems = ["cpu"], PerformanceBarLastItems = ["gpu"], PerformanceBarLook = "gauge" });
         Assert.Equal(["cpu"], copy.PerformanceBarItems);
@@ -392,10 +393,10 @@ public class PerfBarTests
     {
         // 2026-12-05, the user's ask: the Status bar's tok/s on the bar; the screen supplies it, no reader samples it, off by default.
         Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("toks")));
-        Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Toks) + 1]);
+        Assert.Equal(PerfBarItems.Ttft, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Toks) + 1]);   // TTFT after it since 2026-12-06
         Assert.DoesNotContain(PerfBarItems.Toks, PerfBarItems.Defaults);
         Assert.Equal("TOKS", PerfText.ToksLabel);
-        Assert.Equal("the model's tokens per second", PerfBarItems.Describe(PerfBarItems.Toks));
+        Assert.Equal("tokens per second", PerfBarItems.Describe(PerfBarItems.Toks));   // "the model's" gone 2026-12-06, the user's ask
 
         var row = PerfBar.Render(PerfBarStyle.Text, Only("cpu", "toks"), Reading, 120, speed: 41.6)!;
         Assert.Equal(Centered("CPU  34% · " + PerfText.ToksLabel + "   42", 120), row.Text);
@@ -413,6 +414,48 @@ public class PerfBarTests
             Assert.Equal(PerfText.ToksLabel + " " + PerfText.CtxUnknown, alone.Text.Trim());
             Assert.Equal(new Style(Theme.Dim), alone.Segments.Single(s => s.Text == PerfText.CtxUnknown).Style);
         }
+    }
+
+    [Fact]
+    public void Ttft_IsTheLatestWait_InSeconds_ADashWithNone()
+    {
+        // 2026-12-06, the user's ask: TOKS' partner; the screen supplies it, no reader samples it, off by default, PROC after it.
+        Assert.Equal(PerfReads.None, PerfBarItems.Reads(Only("ttft")));
+        Assert.Equal(PerfBarItems.Proc, PerfBarItems.Names[Array.IndexOf(PerfBarItems.Names, PerfBarItems.Ttft) + 1]);
+        Assert.DoesNotContain(PerfBarItems.Ttft, PerfBarItems.Defaults);
+        Assert.Equal(("TTFT", "time to first token"), (PerfText.TtftLabel, PerfBarItems.Describe(PerfBarItems.Ttft)));
+
+        foreach (var style in new[] { PerfBarStyle.Text, PerfBarStyle.Gauge, PerfBarStyle.Led })
+        {
+            var row = PerfBar.Render(style, Only("ttft"), PerfSnapshot.None, 120, wait: TimeSpan.FromMilliseconds(400))!;
+            Assert.Equal(PerfText.TtftLabel + " 0.4s", row.Text.Trim());
+            Assert.Equal(new Style(Theme.Good), row.Segments.Single(s => s.Text == "0.4s").Style);
+            Assert.Equal(PerfText.TtftLabel + "  12s", PerfBar.Render(style, Only("ttft"), PerfSnapshot.None, 120, wait: TimeSpan.FromSeconds(12))!.Text.Trim());
+            var none = PerfBar.Render(style, Only("ttft"), PerfSnapshot.None, 120)!;
+            Assert.Equal(PerfText.TtftLabel + " " + PerfText.CtxUnknown, none.Text.Trim());
+            Assert.Equal(new Style(Theme.Dim), none.Segments.Single(s => s.Text == PerfText.CtxUnknown).Style);
+        }
+
+        var both = PerfBar.Render(PerfBarStyle.Text, Only("cpu", "ttft"), Reading, 120, wait: TimeSpan.FromSeconds(3.1))!;
+        Assert.Equal(Centered("CPU  34% · " + PerfText.TtftLabel + " 3.1s", 120), both.Text);
+        Assert.Contains(PerfBarItems.Ttft, both.Shown!);
+    }
+
+    [Theory]
+    [InlineData(0, "0.0s")]
+    [InlineData(0.04, "0.0s")]
+    [InlineData(0.45, "0.5s")]
+    [InlineData(9.94, "9.9s")]
+    [InlineData(9.95, " 10s")]
+    [InlineData(10, " 10s")]
+    [InlineData(95.4, " 95s")]
+    [InlineData(125, "125s")]
+    [InlineData(5000, "999s")]
+    public void Seconds_AreFourCells_OneDecimalUnderTen(double seconds, string text)
+    {
+        // TTFT's value (2026-12-06): four cells as a count's, one decimal under 10 s, whole from where it rounds to 10, capped at 999.
+        Assert.Equal(text, PerfText.Seconds(TimeSpan.FromSeconds(seconds)));
+        Assert.Equal(4, PerfText.Seconds(TimeSpan.FromSeconds(seconds)).Length);
     }
 
     [Fact]

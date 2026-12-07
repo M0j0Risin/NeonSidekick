@@ -9,12 +9,22 @@ namespace NeonSidekick.App;
 /// </summary>
 public static class ProfileText
 {
-    /// <summary>The notice after <c>/profile add &lt;name&gt; --fresh</c> (2026-11-23, the user's ask): the compiled defaults, nothing copied. Pinned.</summary>
-    public static string ProfileCreatedFreshNotice(string name) => $"({NoticeGlyphs.Profile}created profile \"{name}\" with the default settings)";
+    /// <summary>The notice after <c>/profile add &lt;name&gt; --default</c> (2026-11-23, the user's ask; <c>--fresh</c> until 2026-12-06): the compiled defaults, nothing copied. Pinned.</summary>
+    public static string ProfileCreatedDefaultNotice(string name) => $"({NoticeGlyphs.Profile}created profile \"{name}\" with the default settings)";
 
-    /// <summary><c>/profile add &lt;name&gt; --fresh</c> (2026-11-23, the user's ask): the flag, and its note on the argument list. Pinned.</summary>
-    public const string FreshFlag = "--fresh";
-    public const string FreshNote = "start from the default settings, copying nothing";
+    /// <summary>The notice after <c>/profile add &lt;name&gt; --root</c> (2026-12-06, the user's ask): everything off, nothing copied. Pinned.</summary>
+    public static string ProfileCreatedRootNotice(string name) => $"({NoticeGlyphs.Profile}created profile \"{name}\" with new settings, everything disabled)";
+
+    /// <summary>
+    /// <c>/profile add &lt;name&gt; --default</c> (2026-11-23, the user's ask; renamed from <c>--fresh</c> on 2026-12-06, no alias): the flag, and its
+    /// note on the argument list. Pinned.
+    /// </summary>
+    public const string DefaultFlag = "--default";
+    public const string DefaultNote = "start from the default settings, copying nothing";
+
+    /// <summary><c>/profile add &lt;name&gt; --root</c> (2026-12-06, the user's ask): the flag, and its note on the argument list. Pinned.</summary>
+    public const string RootFlag = "--root";
+    public const string RootNote = "start from new settings, everything disabled";
 
     /// <summary>
     /// A new profile the disk refused (2026-11-24, the last-7 review's #36): the picker's add row and <c>/profile add</c>, the half-made one taken
@@ -103,7 +113,7 @@ public static class ProfileText
     public static string ChangedElsewhereNotice(string profile, int changed) =>
         $"({NoticeGlyphs.Profile}profile \"{profile}\" changed outside this window; {Counted(changed, "setting", "settings")} taken)";
 
-    /// <summary>The profile picker's top row (2026-11-24, the user's ask): a new profile, named, then copied or fresh. Pinned.</summary>
+    /// <summary>The profile picker's top row (2026-11-24, the user's ask): a new profile, named, then copied, from the defaults, or with everything off. Pinned.</summary>
     public const string AddProfileRow = "+ Add a profile…";
 
     /// <summary>The name prompt's title on the add row. Pinned.</summary>
@@ -112,8 +122,11 @@ public static class ProfileText
     /// <summary>The seed page's first row: the loaded profile's saved settings, as <c>/profile add</c> copies them. Pinned.</summary>
     public static string CopySettingsRow(string loaded) => $"Copy {loaded}'s settings";
 
-    /// <summary>The seed page's second row: the compiled defaults, as <c>/profile add --fresh</c>. Pinned.</summary>
-    public const string StartFreshRow = "Start fresh (defaults)";
+    /// <summary>The seed page's second row: the compiled defaults, as <c>/profile add --default</c> (2026-12-06; "Start fresh (defaults)" until then). Pinned.</summary>
+    public const string StartDefaultRow = "Start from the default settings";
+
+    /// <summary>The seed page's third row (2026-12-06, the user's ask): everything off, as <c>/profile add --root</c>. Pinned.</summary>
+    public const string StartRootRow = "Start from new settings, everything disabled";
 
     private static string Counted(int count, string one, string many) =>
         count == 1 ? "1 " + one : $"{count.ToString(CultureInfo.InvariantCulture)} {many}";

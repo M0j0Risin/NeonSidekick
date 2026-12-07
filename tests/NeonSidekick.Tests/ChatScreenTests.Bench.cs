@@ -234,11 +234,11 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Bench opens with Models at its top (2026-11-30, the user's ask), drawn above the grid, and the row cursor on the first grid row: Models
-    /// has no stops.
+    /// Bench opens on Tests since 2026-12-06 (the user's ask: Models is the Database tab's; at Bench's top from 2026-11-30), the row cursor on
+    /// the first grid row; the model's row shows on the Database tab instead.
     /// </summary>
     [Fact]
-    public async Task BenchTab_DrawsModelsFirst_TheCursorOnTheFirstGridRow()
+    public async Task BenchTab_DrawsNoModels_TheCursorOnTheFirstGridRow_TheModelOnDatabase()
     {
         BenchPane();
         SaveOneBenchRun();
@@ -248,20 +248,23 @@ public partial class ChatScreenTests
             store.AppendTurn(id, "q", "r", 2, [], [], 0, 3, 40, false, model: "qwen3-scorecard");
         }
 
-        StepsWhenIdle(Line("/usage bench"), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Escape), Line("/usage database"), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
         int opened = output.IndexOf("/usage bench", StringComparison.Ordinal);
-        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, opened, StringComparison.Ordinal);
+        int database = output.IndexOf("/usage database", opened, StringComparison.Ordinal);
         int pointer = output.IndexOf(InfoPane.StopPointer, opened, StringComparison.Ordinal);
-        Assert.True(models > opened && pointer > models, "Models drawn above the cursor's row");
-        Assert.Contains("llama", output[pointer..].Split('\n')[0], StringComparison.Ordinal);   // the grid's row, not a Models row
-        Assert.Contains("qwen3-scorecard", output[models..pointer], StringComparison.Ordinal);
+        Assert.True(pointer > opened && pointer < database);
+        Assert.Contains("llama", output[pointer..].Split('\n')[0], StringComparison.Ordinal);   // the grid's row
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, output[opened..database], StringComparison.Ordinal);
+        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, database, StringComparison.Ordinal);
+        Assert.True(models > database);
+        Assert.Contains("qwen3-scorecard", output[models..], StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task UsageBench_WithoutThePane_PrintsTheModels_TheGrid_AndTheRecentRuns()
+    public async Task UsageBench_WithoutThePane_PrintsTheGrid_AndTheRecentRuns()
     {
         _settings.Update(d => d.TtsOutput = false);
         SaveOneBenchRun();
@@ -272,9 +275,8 @@ public partial class ChatScreenTests
 
         Assert.Contains(UsageText.BenchTestsHeading, output, StringComparison.Ordinal);
         Assert.Matches(@"llama\s+none ", output);   // the grid's model and level columns (2026-11-28, Item #7 of the /usage cleanup)
-        // In use went to Context as Models on 2026-11-29 and came back first on 2026-11-30 (the user's ask).
-        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, StringComparison.Ordinal);
-        Assert.True(models >= 0 && models < output.IndexOf(UsageText.BenchTestsHeading, StringComparison.Ordinal), "Models first");
+        // Models (first from 2026-11-30) is the Database tab's since 2026-12-06 (the user's ask).
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, output, StringComparison.Ordinal);
         Assert.Contains(UsageText.BenchRunsSaved(1), output, StringComparison.Ordinal);
     }
 

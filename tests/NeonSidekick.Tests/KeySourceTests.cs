@@ -825,6 +825,16 @@ public partial class KeySourceTests
         Assert.Null(KeySource.LineText(line));
     }
 
+    /// <summary>Shift+Enter (2026-12-06) is a line break inside a typed-ahead line as Ctrl+Enter is: two rows, no command.</summary>
+    [Fact]
+    public void ATypedShiftEnter_IsPartOfTheLine()
+    {
+        InputEvent[] line = [new InputEvent.Key(Keys.Char('a')), new InputEvent.Key(Keys.ShiftEnter), new InputEvent.Key(Keys.Char('b')), new InputEvent.Key(Keys.Enter)];
+        Assert.Equal("a\nb", KeySource.PreviewText(line.Take(3), out _));
+        Assert.Equal("a b", KeySource.LineLabel(line));
+        Assert.Null(KeySource.LineText(line));
+    }
+
     [Fact]
     public async Task Watch_ACtrlEnter_DoesNotEndTheLine()
     {

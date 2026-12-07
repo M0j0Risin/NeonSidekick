@@ -23,6 +23,18 @@ public static class AvatarRules
     /// </summary>
     public const string DefaultUserAvatar = "🙊";
 
+    /// <summary>
+    /// The model avatar a root profile starts with (<c>/profile add &lt;name&gt; --root</c>, 2026-12-06, the user's ask): 🔰, "Japanese
+    /// symbol for beginner", the user's own <c>root</c> profile's, so a root profile is plain at a glance. One code point (astral).
+    /// </summary>
+    public const string RootModelAvatar = "🔰";
+
+    /// <summary>
+    /// The user avatar a root profile starts with (2026-12-06, the user's pick over ⚔️): 🌱, a seedling, a root and a new start paired
+    /// with <see cref="RootModelAvatar"/>. One code point (astral).
+    /// </summary>
+    public const string RootUserAvatar = "🌱";
+
     /// <summary>Whether <paramref name="text"/> (already trimmed) is one emoji as above.</summary>
     public static bool IsEmoji(string? text)
     {

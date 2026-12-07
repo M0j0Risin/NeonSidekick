@@ -17,9 +17,11 @@ namespace NeonSidekick.EmbeddedLlm;
 /// name. Not saved either. Later that day (the user's ask) it named the order a press gives — <c>sort size</c> in name
 /// order, <c>sort name</c> sorted by size; since 2026-10-02 (the user's ask) it names the order shown — <c>sort (name)</c> in
 /// the catalog's order, <c>sort (size)</c> sorted by size — and is still never lit: the title carries the state.
-/// <c>drafter</c> (later on 2026-09-30, the user's ask) sits after sort on every list (2026-12-06, the user's ask: sort before drafter;
+/// <c>drafter</c> (later on 2026-09-30, the user's ask) sits after sort (2026-12-06, the user's ask: sort before drafter;
 /// it sat between the size and sort until then), a switch of its own like uncensored: lit, it keeps the models that can draft ahead (<see cref="EmbeddedModel.HasMtp"/>: a drafter file, MTP
-/// or DFlash, or a head built into the weights — README's Drafter column, <c>drafter</c> or <c>built in</c>).
+/// or DFlash, or a head built into the weights — README's Drafter column, <c>drafter</c> or <c>built in</c>). The catalog's alone since
+/// 2026-12-06 (the user's ask: not important on <c>/server</c>, whose buttons read <c>📏 size · ⇅ sort · ⛓️‍💥 uncensored</c>, the last only
+/// while an uncensored build is listed).
 /// <para>Uncensored flipped later still on 2026-09-30 (the user's ask): the uncensored builds are left out by default, so a
 /// visit starts with the normal ones alone; lit, the list is the uncensored builds alone, dark the normal ones alone — two
 /// halves, never both. It moved last, after sort size, on the key X; uninstalled took U, and N went. A pane whose model in
@@ -117,14 +119,17 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
         return (at < 0 || at + 1 >= Sizes.Length ? null : Sizes[at + 1], false);
     }
 
-    /// <summary>The uncensored button's title. Pinned.</summary>
+    /// <summary>The catalog's uncensored button's title (<c>/server</c>'s is <see cref="ServerUncensoredButton"/> since 2026-12-06). Pinned.</summary>
     public const string UncensoredButton = "◌ uncensored";
 
     /// <summary>The uncensored button's key: X (U until later on 2026-09-30).</summary>
     public const char UncensoredKey = 'x';
 
-    /// <summary>The uncensored button's index: after drafter, last (later on 2026-09-30; after drafter since 2026-12-06).</summary>
-    public static int UncensoredIndex(bool withInstalled = false) => DrafterIndex(withInstalled) + 1;
+    /// <summary>
+    /// The uncensored button's index: last (later on 2026-09-30): the catalog's after drafter, <c>/server</c>'s after sort (2026-12-06, no
+    /// drafter there).
+    /// </summary>
+    public static int UncensoredIndex(bool withInstalled = false) => (DrafterIndex(withInstalled) ?? SortSizeIndex(withInstalled)) + 1;
 
     /// <summary>
     /// The sort button's title while sorted by size: the order shown (2026-10-02, the user's ask; <c>sort size</c>, then the
@@ -138,8 +143,19 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// <summary>The sort button's key: O (S until later on 2026-10-13, when the size button took it).</summary>
     public const char SortSizeKey = 'o';
 
-    /// <summary>The drafter button's title (later on 2026-09-30). Pinned.</summary>
+    /// <summary>The catalog's drafter button's title (later on 2026-09-30; <c>/server</c> has none since 2026-12-06). Pinned.</summary>
     public const string DrafterButton = "⇉ drafter";
+
+    /// <summary>
+    /// <c>/server</c>'s size button's glyph (2026-12-06, the user's ask: the app's glyphs on its buttons): 📏, one code point, two cells. Pinned.
+    /// </summary>
+    public const string SizeGlyph = "📏";
+
+    /// <summary>
+    /// <c>/server</c>'s uncensored button (2026-12-06, the user's ask): the rows' own ⛓️‍💥 (<see cref="EmbeddedLlmText.UncensoredGlyph"/>), so the
+    /// button and the mark can't drift. The catalog keeps <see cref="UncensoredButton"/>. Pinned.
+    /// </summary>
+    public static string ServerUncensoredButton => EmbeddedLlmText.UncensoredGlyph + " uncensored";
 
     /// <summary>The drafter button's key.</summary>
     public const char DrafterKey = 'd';
@@ -156,14 +172,18 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// </summary>
     public static int SortSizeIndex(bool withInstalled = false) => withInstalled ? ShowIndex + 1 : SizeIndex + 1;
 
-    /// <summary>The drafter button's index: after sort (2026-12-06).</summary>
-    public static int DrafterIndex(bool withInstalled = false) => SortSizeIndex(withInstalled) + 1;
+    /// <summary>The drafter button's index: the catalog's, after sort (2026-12-06); null on <c>/server</c>'s, which has none since 2026-12-06.</summary>
+    public static int? DrafterIndex(bool withInstalled = false) => withInstalled ? SortSizeIndex(withInstalled) + 1 : null;
 
     /// <summary>
     /// The filters' part of <c>/server</c>'s hint row. Pinned. Shortened later on 2026-09-30 (the user's ask): <c>1 / 2 = GB</c> for the
-    /// size buttons, <c>s = sort</c>, <c>x = unc</c>; since later on 2026-10-13 the one size button is <c>s = size</c> and sort <c>o = sort</c>.
+    /// size buttons, <c>s = sort</c>, <c>x = unc</c>; since later on 2026-10-13 the one size button is <c>s = size</c> and sort <c>o = sort</c>;
+    /// <c>d = drafter</c> went 2026-12-06 with the button (the user's ask).
     /// </summary>
-    public const string Keys = "s = size · o = sort · d = drafter · x = unc";
+    public const string Keys = "s = size · o = sort · x = unc";
+
+    /// <summary><see cref="Keys"/> while no uncensored build is listed, so the button is hidden (2026-12-06, the user's ask). Pinned.</summary>
+    public const string KeysNoUncensored = "s = size · o = sort";
 
     /// <summary>The filters' part of the catalog's hint row, with the show button (later on 2026-09-29 as <c>i / u = inst / uninst</c>; <c>i = show</c> since later on 2026-10-13). Pinned.</summary>
     public const string CatalogKeys = "s = size · i = show · o = sort · d = drafter · x = unc";
@@ -175,26 +195,37 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public bool Active => MaxGb is not null || Fits || Uncensored || Installed is not null || Drafter;
 
     /// <summary>
-    /// The buttons, the lit ones <see cref="MenuButton.On"/>: the size on S, then — <paramref name="withInstalled"/>, the catalog's — the
-    /// show button on I, each lit while it thins the list (later on 2026-10-13), then sort on O, drafter on D (sort first since 2026-12-06,
-    /// the user's ask), and uncensored on X last (later on 2026-09-30). <see cref="Press"/> reads the same layout.
+    /// The buttons, the lit ones <see cref="MenuButton.On"/>. The catalog's (<paramref name="withInstalled"/>): the size on S, the show button on
+    /// I, each lit while it thins the list (later on 2026-10-13), sort on O, drafter on D (sort first since 2026-12-06, the user's ask) and
+    /// uncensored on X last (later on 2026-09-30). <c>/server</c>'s (2026-12-06, the user's asks): <c>📏 size</c>, sort and
+    /// <c>⛓️‍💥 uncensored</c>, no drafter, and the uncensored button only while <paramref name="uncensored"/> (an uncensored build is listed);
+    /// the catalog's ignores it. <see cref="Press"/> reads the same layout.
     /// </summary>
-    public IReadOnlyList<MenuButton> Buttons(bool withInstalled = false)
+    public IReadOnlyList<MenuButton> Buttons(bool withInstalled = false, bool uncensored = true)
     {
-        var buttons = new List<MenuButton>(5)
+        if (!withInstalled)
         {
-            new(SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),
-        };
+            var server = new List<MenuButton>(3)
+            {
+                new(SizeGlyph + " " + SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),
+                new(SortSize ? SortSizeButton : SortNameButton, SortSizeKey),   // the order shown, never lit
+            };
+            if (uncensored)
+            {
+                server.Add(new MenuButton(ServerUncensoredButton, UncensoredKey, Uncensored));
+            }
 
-        if (withInstalled)
-        {
-            buttons.Add(new MenuButton(ShowButton(Installed), ShowKey, Installed is not null));
+            return server;
         }
 
-        buttons.Add(new MenuButton(SortSize ? SortSizeButton : SortNameButton, SortSizeKey));   // the order shown, never lit
-        buttons.Add(new MenuButton(DrafterButton, DrafterKey, Drafter));
-        buttons.Add(new MenuButton(UncensoredButton, UncensoredKey, Uncensored));
-        return buttons;
+        return
+        [
+            new(SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),
+            new MenuButton(ShowButton(Installed), ShowKey, Installed is not null),
+            new MenuButton(SortSize ? SortSizeButton : SortNameButton, SortSizeKey),   // the order shown, never lit
+            new MenuButton(DrafterButton, DrafterKey, Drafter),
+            new MenuButton(UncensoredButton, UncensoredKey, Uncensored),
+        ];
     }
 
     /// <summary>
@@ -216,7 +247,7 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
             return this with { Installed = NextInstalled(Installed) };
         }
 
-        if (index == DrafterIndex(withInstalled))
+        if (DrafterIndex(withInstalled) is int drafter && index == drafter)
         {
             return this with { Drafter = !Drafter };
         }

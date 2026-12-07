@@ -21,7 +21,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         {
           "type": "object",
           "properties": {
-            "query": { "type": "string", "description": "Words in the repo id, plus any of: fits (a quant fits this PC's GPU; smallctx, nofit and cpu for its other marks, any of them), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), terms (not an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the trending repos." },
+            "query": { "type": "string", "description": "Words in the repo id, plus any of: fits (the best quant fits this PC's GPU), nofit (it won't), catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the trending repos." },
             "sort": { "type": "string", "enum": ["trending", "downloads", "likes", "new", "updated"], "description": "The order; trending when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }
@@ -66,7 +66,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         }
 
         var loaded = outcome.Value!.Where(r => !gguf || r.IsChat).ToList();
-        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null)).ToList();
+        var shown = loaded.Where(r => HfSearch.Matches(query, r, fit.HasMarks ? fit.BestMark : null, fit.Service ? fit.Local : null)).ToList();
         return UntrustedText.WithNote(HfReport.SearchAnswer(text, shown, loaded.Count, sort.Title, fit));
     }
 }
@@ -139,9 +139,8 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
             return (null, null, header.Failure == HfFailure.Gated);
         }
 
-        var h = header.Value!;
-        long? context = h.ArchNumber("context_length");
-        return (HfKv.Of(h), context, false);
+        var (shape, context) = HfKv.FromHeader(header.Value!);
+        return (shape, context, false);
     }
 }
 

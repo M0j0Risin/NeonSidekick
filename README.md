@@ -214,7 +214,7 @@ Type `/` to list every command; [COMMANDS.md](docs/COMMANDS.md) has them all, [C
 The short version; [INTERFACE.md](docs/INTERFACE.md) has every key, bar and window, [SETTINGS.md](docs/SETTINGS.md) every setting.
 
 ### The input line
-* **Enter** sends; during a reply it queues the message. **Ctrl+Enter** starts a new line.
+* **Enter** sends; during a reply it queues the message. **Ctrl+Enter** or **Shift+Enter** starts a new line.
 * **Esc** stops a reply; twice on an empty line it opens `/rewind`.
 * **↑/↓** bring back earlier messages.
 * **`/`** lists commands, **`@`** files and folders, **`#`** skills and **`$`** tools.

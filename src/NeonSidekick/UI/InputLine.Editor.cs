@@ -907,7 +907,7 @@ public sealed partial class InputLine
             switch (k.Key)
             {
                 case ConsoleKey.Enter when _o.Multiline && Keys.IsLineBreak(k):
-                    // Ctrl+Enter (2026-09-22): a line break in the draft, as a pasted one is.
+                    // Ctrl+Enter (2026-09-22) or Shift+Enter (2026-12-06): a line break in the draft, as a pasted one is.
                     Insert("\n");
                     break;
 

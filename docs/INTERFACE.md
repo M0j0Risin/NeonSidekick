@@ -81,7 +81,7 @@ From top to bottom:
 ## The input line
 
 * **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word. Ctrl+Z undoes the line's last edit, a word at a time, and Ctrl+Y redoes (not in a password field); `/undo` puts back files a turn changed.
-* **Enter** sends; Ctrl+Enter starts a new line. ↑/↓ step through earlier messages and move through a wrapped draft.
+* **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line. ↑/↓ step through earlier messages and move through a wrapped draft.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
 * **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
@@ -155,7 +155,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *LLM preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
-| `/usage` › Sessions | ↑/↓ the sessions and the biggest sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
+| `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › Automata › Prompt, Project | Rendered as Markdown · `s` shows the exact text sent, and back |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · r or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
@@ -174,7 +174,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search · ←/→ sort · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter or `q` copy it · `a` ask · `o` open on huggingface.co · `c` copy id |
+| `/hf` | type to search, ←/→ move in it · F6 sort (or click `sorted by …`) · Tab completes while a word is offered · F5 refresh · Esc clears the search, then closes · Enter opens the repo's page: ↑/↓ a quant, Enter copies it · `a` ask · `o` open on huggingface.co |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · the set buttons act on All or a category's tab only · Shift+Del clears it (asks) · type to filter |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · `a` add · `e` edit (a long one in the draft editor) · `r` or Del removes, `c` or Shift+Del clears all (both ask) · `f` adds the draft · `t` to the draft line · `m` save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
@@ -203,7 +203,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · `s` size · `o` sort · `d` drafter · `x` uncensored (on `/server`'s Embedded section) |
+| `/server`, `/model` | Enter chooses · type to filter · `s` size · `o` sort · `x` uncensored (when one is installed; on `/server`'s Embedded section) |
 | *Embedded models* | `s` size · `i` installed or not · `o` sort · `d` drafter · `x` uncensored |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
 | `/docker` | Enter opens · `r` refresh · `l` LLM servers only · type to filter |
@@ -252,11 +252,11 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 `/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded.
 
-* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the best quant for this GPU with its fit mark, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then ⚖️ license terms, 🔒 gated, 📦 in the embedded catalog, ✔ installed, ● running.
+* **A row:** the id, parameters (`A3B` for a mixture of experts' active ones) and context, the best quant for this GPU with its fit mark, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated, 📦 in the embedded catalog, ✓ installed.
 * **`~` sizes** are estimated from the parameter count; a repo's page has exact ones.
 * **Hidden:** speech, image, video and embedding models are left out.
-* **The legend's items are filters:** a click adds or takes out their word in the search.
-* **A repo's page:** Files (each quant's size, fit mark, the context it would get and 📦 ✔ ●) and Card (the model card).
+* **The legend's items are filters.** The first cycles ✅ fits, 🚫 won't fit and any, and each `/hf` opens on fits; the others, 📦 catalog and ✓ installed among them, add or take out their word.
+* **A repo's page:** Files (each quant's size, fit mark, the context it would get or — when it won't fit, 📦 ✓, and `running` on the running model's row; a shared label shows its tier) and Card (the model card).
 
 ### The services and tasks panes
 
@@ -453,12 +453,13 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 
 ## The performance bar
 
-Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
+Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS**, **TTFT** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
 
 * Values turn amber from 60 % and red from 85 %. A meter the machine can't read is left out.
-* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the running processes.
+* NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the model's background commands still running.
 * CTX is the share of the model's context window in use, counted as the Status bar counts it. It shows – until the window is known.
-* TOKS is the model's tokens per second, the Status bar's figure, as a number; – until a reply has run.
+* TOKS is tokens per second, the Status bar's figure, as a number; – until a reply has run.
+* TTFT is the wait for the model's first token on the latest request, in seconds; – until one is known.
 * While the bar shows CTX or TOKS, the Status bar leaves out its % or tok/s.
 * **On a Mac** RAM is Activity Monitor's *Memory Used*; GMEM is the GPU's share of what macOS lets it use.
 * Meters are pinned left, center (the default) or right. On a narrow row they shrink, then show numbers only, then the side groups give way.

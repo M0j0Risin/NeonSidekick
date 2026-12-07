@@ -2291,6 +2291,13 @@ internal sealed partial class SettingsMenu
     public Func<AppSettingsData>? Effective { get; set; }
 
     /// <summary>
+    /// The embedded model the session is on and the context it started with (2026-12-06, the user's ask: <c>/server</c>'s row for it reads its
+    /// real context, not an estimate), set by the screen by <c>/hf</c>'s rule (<see cref="ChatScreen.RunningEmbeddedContext"/>); null when the
+    /// session is on no embedded model. Unset (headless, tests without it): every installed row estimates.
+    /// </summary>
+    public Func<(string ModelId, long Tokens)?>? RunningContext { get; set; }
+
+    /// <summary>
     /// The Claude Code CLI's lookup (2026-12-05, the user's ask: the path in <c>Claude Code executable</c>'s band), set by the screen:
     /// <see cref="Claude.ClaudeExecutable.Locate"/> over the machine's PATH. Null (the tests unless one sets a fake) is no Found line.
     /// </summary>
@@ -2483,6 +2490,12 @@ internal sealed partial class SettingsMenu
     public static string ServerLabel(LlmServer server) => ServerLabel(server, whereWidth: 0, detailWidth: 0);
 
     /// <summary>
+    /// Whether <paramref name="server"/> is an embedded row (2026-12-06): under the Embedded heading it drops the name column, right-aligns its
+    /// size and may carry a context cell.
+    /// </summary>
+    private static bool IsEmbeddedRow(LlmServer server) => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl);
+
+    /// <summary>
     /// A server picker row whose URL (or, for an embedded model, the model's name) is padded to
     /// <paramref name="whereWidth"/> cells, so every row's detail starts in one column (2026-09-29, the user's ask: the
     /// embedded rows' names and the servers' URLs made the details ragged), and whose detail is padded to
@@ -2490,18 +2503,27 @@ internal sealed partial class SettingsMenu
     /// (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns"/>: the drafter, vision and tools marks, later that day, the user's asks),
     /// led by <paramref name="fit"/>'s mark when given (2026-11-16, plan lucid-roaming-lantern #43). <paramref name="inUse"/> (2026-11-30, the
     /// user's pick of three mocks) draws the name and the URL or model in <see cref="Theme.MarkedMarkup"/>, the Bench grid's mark for your
-    /// setup: nothing added, so no column moves. Pinned.
+    /// setup: nothing added, so no column moves. Since 2026-12-06 (the user's asks) an embedded row's size is right-aligned in
+    /// <paramref name="detailWidth"/>, so the sizes line up; <paramref name="headed"/> (under the Embedded heading, which says it) leaves its
+    /// <c>Embedded</c> name out; and <paramref name="context"/>, the context it would get, sits in a cell of <paramref name="contextWidth"/>
+    /// before the fit mark. Pinned.
     /// </summary>
-    public static string ServerLabel(LlmServer server, int whereWidth, int detailWidth, NeonSidekick.EmbeddedLlm.FitMark? fit = null, bool inUse = false)
+    public static string ServerLabel(LlmServer server, int whereWidth, int detailWidth, NeonSidekick.EmbeddedLlm.FitMark? fit = null, bool inUse = false,
+        bool headed = false, string? context = null, int contextWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(server);
         var (where, quant) = ServerWhereParts(server);
         string pad = new(' ', Math.Max(0, whereWidth - TextCells.Width(where + quant)));
-        var model = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) ? EmbeddedRowModel(server) : null;
-        string name = server.Name.PadRight(ServerNameWidth);
-        return (inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(where)))
-            + Theme.DimMarkup(Markup.Escape(quant) + pad + "  " + Markup.Escape(server.Result.Detail))
-            + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, server.Result.Detail, detailWidth, model is null ? null : fit));
+        bool embedded = IsEmbeddedRow(server);
+        var model = embedded ? EmbeddedRowModel(server) : null;
+        string name = embedded && headed ? "" : server.Name.PadRight(ServerNameWidth);
+        string detail = server.Result.Detail;
+        string lead = embedded ? new string(' ', Math.Max(0, detailWidth - TextCells.Width(detail))) : "";   // the size right-aligned
+        string marked = inUse ? Theme.MarkedMarkup(name) + Theme.MarkedMarkup(where) : Markup.Escape(name) + Theme.ColorMarkup(Theme.Ink, Markup.Escape(where));
+        return marked
+            + Theme.DimMarkup(Markup.Escape(quant) + pad + "  " + lead + Markup.Escape(detail))
+            + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, embedded ? TextCells.Width(detail) : detailWidth, model is null ? null : fit,
+                context, model is null ? 0 : contextWidth));
     }
 
     /// <summary>
@@ -2547,21 +2569,30 @@ internal sealed partial class SettingsMenu
     /// <paramref name="inUse"/> (2026-11-30) is the index into <paramref name="servers"/> of the row in use, marked; -1 for none.
     /// </summary>
     private static IReadOnlyList<string> ServerRows(IReadOnlyList<LlmServer> servers, (string Row, string Band)? lead, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit,
-        int inUse = -1) =>
+        int inUse = -1, bool headed = false, Func<LlmServer, string?>? context = null) =>
         lead is { } first && servers.Count > 0 && ReferenceEquals(servers[0], LeadServerRow)
-            ? [inUse == 0 ? Theme.MarkedMarkup(first.Row) : Markup.Escape(first.Row), .. ServerLabels(servers.Skip(1).ToList(), fit, inUse - 1)]
-            : ServerLabels(servers, fit, inUse);
+            ? [inUse == 0 ? Theme.MarkedMarkup(first.Row) : Markup.Escape(first.Row), .. ServerLabels(servers.Skip(1).ToList(), fit, inUse - 1, headed, context)]
+            : ServerLabels(servers, fit, inUse, headed, context);
 
     /// <summary>
     /// The picker's rows with the URL-or-model column as wide as its widest entry, and the details as wide as the widest one; an embedded
-    /// row led by <paramref name="fit"/>'s mark for it when given (2026-11-16, #43).
+    /// row led by <paramref name="fit"/>'s mark for it when given (2026-11-16, #43). Since 2026-12-06 (the user's asks) the embedded rows' columns
+    /// are measured among themselves and the others' among theirs (each sits in its own section), <paramref name="headed"/> leaves the embedded
+    /// rows' name out (<see cref="ServerLabel(LlmServer, int, int, NeonSidekick.EmbeddedLlm.FitMark?, bool, bool, string?, int)"/>), and
+    /// <paramref name="context"/> gives an embedded row's context cell, as wide as the widest (no column when none has one).
     /// </summary>
-    public static IReadOnlyList<string> ServerLabels(IReadOnlyList<LlmServer> servers, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null, int inUse = -1)
+    public static IReadOnlyList<string> ServerLabels(IReadOnlyList<LlmServer> servers, Func<LlmServer, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null, int inUse = -1,
+        bool headed = false, Func<LlmServer, string?>? context = null)
     {
         ArgumentNullException.ThrowIfNull(servers);
-        int width = servers.Count == 0 ? 0 : servers.Max(s => ServerWhereParts(s) is var (where, quant) ? TextCells.Width(where + quant) : 0);
-        int detailWidth = servers.Count == 0 ? 0 : servers.Max(s => TextCells.Width(s.Result.Detail));
-        return servers.Select((s, i) => ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse)).ToList();
+        int Widest(bool embedded, Func<LlmServer, int> measure) => servers.Where(s => IsEmbeddedRow(s) == embedded).Select(measure).DefaultIfEmpty(0).Max();
+        int WhereOf(LlmServer s) => ServerWhereParts(s) is var (where, quant) ? TextCells.Width(where + quant) : 0;
+        var cells = servers.Select(s => IsEmbeddedRow(s) ? context?.Invoke(s) : null).ToList();
+        int contextWidth = cells.Select(c => c is null ? 0 : TextCells.Width(c)).DefaultIfEmpty(0).Max();
+        var widths = new[] { false, true }.ToDictionary(e => e, e => (Where: Widest(e, WhereOf), Detail: Widest(e, s => TextCells.Width(s.Result.Detail))));
+        return servers.Select((s, i) => widths[IsEmbeddedRow(s)] is var (width, detailWidth)
+            ? ServerLabel(s, width, detailWidth, fit?.Invoke(s), i == inUse, headed, cells[i], contextWidth)
+            : "").ToList();
     }
 
     /// <summary>
@@ -5882,29 +5913,40 @@ internal sealed partial class SettingsMenu
     /// the cursor on its row while it is still shown. Every visit starts with none lit. The pane closes as the pick lands.
     /// Sort size (2026-09-30, the user's ask) orders the embedded rows by size among themselves, the others in their places.
     /// Since 2026-12-06 (the user's asks) the rows sit under headed sections, Embedded, Self-hosted, Docker and Frontier (<see cref="ServerSection"/>), a
-    /// blank row between them, and the filter buttons and the legend are rows of their own under the Embedded heading (<see cref="MenuPage.ButtonsAt"/>,
-    /// <see cref="MenuPage.Notes"/>), a blank row around each; the title keeps the title alone.
+    /// blank row between them, and the filter buttons are a row of their own under the Embedded heading (<see cref="MenuPage.ButtonsAt"/>,
+    /// <see cref="MenuPage.Notes"/>), a blank row around it; the title keeps the title alone. The legend sits under the embedded grid since later
+    /// that day (the user's ask), after one blank row: informational, it scrolls into view at the section's end.
     /// </summary>
     private async Task<LlmServer?> PickFilteredServerAsync(IReadOnlyList<LlmServer> servers, string title, string keys, int cursor, CancellationToken cancellationToken,
         (string Row, string Band)? lead, bool close, int inUse = -1)
     {
-        // Uncensored lit when the row the pane opens on is an uncensored build (later on 2026-09-30, the user's pick), so it shows.
+        // Uncensored lit when the row the pane opens on is an uncensored build (later on 2026-09-30, the user's pick), so it shows. Its button
+        // only while an uncensored build is listed (2026-12-06, the user's ask: lit with none installed, it emptied the section).
         var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(
             cursor >= 0 && cursor < servers.Count && NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(servers[cursor].BaseUrl) ? EmbeddedRowModel(servers[cursor]) : null);
         // The embedded filter buttons only while an embedded model is listed; the typed filter always (2026-10-07, the user's ask).
         bool embedded = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl));
+        bool uncensoredListed = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && EmbeddedRowModel(s) is { Uncensored: true });
         // The fit marks (2026-11-16, #43), read once at the open.
         var marks = embedded ? FitMarks() : default;
         NeonSidekick.EmbeddedLlm.FitMark? MarkOf(LlmServer server) =>
             marks.Fit is { } fit && NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) && EmbeddedRowModel(server) is { } model ? fit(model) : null;
         // Since 2026-11-20 (the user's ask) the capability legend whenever an embedded row is listed, whose glyphs it explains, marked or
         // not; the fit marks' legend only over a marked row (the estimate's note, never set on /server, left with the caption on 2026-12-06).
-        // Rows of the Embedded section since 2026-12-06 (the user's ask), dim, one line each.
+        // Rows of the Embedded section since 2026-12-06 (the user's ask), dim, one line each, under its grid (later that day). Later still that
+        // day (the user's asks): no 🐢 while no row can be one (Embedded VRAM only), no ⛓️‍💥 (the lit button says it).
         bool marked = servers.Any(s => MarkOf(s) is not null);
-        string? legend = marked ? marks.Caption : embedded ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend : null;
+        string capabilities = NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegendFor(uncensored: false);
+        string? legend = marked
+            ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegendFor(NeonSidekick.EmbeddedLlm.EmbeddedFit.CanBePartlyCpu(EffectiveNow())) + "\n" + capabilities
+            : embedded ? capabilities : null;
         var legendRows = legend is null ? [] : legend.Split('\n').Select(line => Theme.DimMarkup(Markup.Escape(line))).ToList();
-        var labels = ServerRows(servers, lead, MarkOf, inUse);
-        string baseHint = embedded ? keys.Replace(" · Esc", " · " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.Keys + " · Esc", StringComparison.Ordinal) : keys;
+        // Two label sets (2026-12-06, the user's ask): under headings the embedded rows drop their Embedded name; with one section shown, no
+        // heading says it, so the name stays. The context cells read once, at the open, with the marks.
+        var plainLabels = ServerRows(servers, lead, MarkOf, inUse, headed: false, marks.Context);
+        var headedLabels = ServerRows(servers, lead, MarkOf, inUse, headed: true, marks.Context);
+        string filterKeys = uncensoredListed ? NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.Keys : NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.KeysNoUncensored;
+        string baseHint = embedded ? keys.Replace(" · Esc", " · " + filterKeys + " · Esc", StringComparison.Ordinal) : keys;
         string text = "";
         try
         {
@@ -5924,9 +5966,12 @@ internal sealed partial class SettingsMenu
                 bool headed = Enumerable.Range(1, 4).Count(g => g == 1 ? embeddedShown : groups[g].Count > 0) >= 2;
                 IReadOnlyList<string?> headings = headed ? [null, .. ServerSectionTitles] : [null, null, null, null, null];
                 IReadOnlyList<IReadOnlyList<string>>? embeddedLeads = embeddedShown
-                    ? [[""], legendRows, groups[1].Count == 0 ? [Theme.DimMarkup(Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch))] : []]
+                    ? [[""], groups[1].Count == 0 ? [Theme.DimMarkup(Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch))] : []]
                     : null;
-                var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(i => labels[i]).ToList()).ToList(), headings, [null, embeddedLeads, null, null, null], gap: true);
+                IReadOnlyList<IReadOnlyList<string>>? embeddedTails = embeddedShown ? [legendRows] : null;   // the legend under the grid (2026-12-06)
+                var labels = headed ? headedLabels : plainLabels;
+                var ruled = RuledRows.Of(groups.Select(g => (IReadOnlyList<string>)g.Select(i => labels[i]).ToList()).ToList(), headings, [null, embeddedLeads, null, null, null], gap: true,
+                    tails: [null, embeddedTails, null, null, null]);
                 var order = groups.SelectMany(g => g).ToList();
                 bool noMatch = text.Length > 0 && shown.Count == 0;
                 int ItemAt(int row) => noMatch ? -1 : ruled.ItemOf(row);
@@ -5943,7 +5988,9 @@ internal sealed partial class SettingsMenu
                         : null,
                 };
                 // The buttons draw on their row under Embedded; while that section is gone their keys stay, drawn nowhere.
-                var buttons = !embedded ? null : page.ButtonsAt is null ? filter.Buttons().Select(b => b with { Hidden = true }).ToList() : filter.Buttons();
+                var buttons = !embedded ? null
+                    : page.ButtonsAt is null ? filter.Buttons(uncensored: uncensoredListed).Select(b => b with { Hidden = true }).ToList()
+                    : filter.Buttons(uncensored: uncensoredListed);
                 if (!order.Contains(cursor) && shown.Count > 0)
                 {
                     // The cursor's row gone (a typed filter set it to -1, a button dropped it: 2026-12-06, review #40): the server in use when
@@ -6057,7 +6104,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The profile picker under <paramref name="label"/>; <paramref name="close"/> false keeps the pane open for the settings list it came from.
     /// Its top row adds a profile (2026-11-24, the user's ask, <see cref="ProfileText.AddProfileRow"/>, <c>+</c> goes there): a name typed in
-    /// place, then copy this profile's settings or start fresh, then the switch, its created notice held for the screen
+    /// place, then copy this profile's settings, start from the defaults, or start with everything off (2026-12-06), then the switch, its created notice held for the screen
     /// (<see cref="TakeProfileCreatedNotices"/>). An add cancelled at the name or the seed page comes back to the list on the add row. A loop,
     /// so the name prompt and the way back have the pane; with <paramref name="close"/> the pane closes once the visit ends, as
     /// <see cref="PickOnceAsync"/> did.
@@ -6189,13 +6236,15 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            var seed = new MenuPage(label + " › " + name, [Markup.Escape(ProfileText.CopySettingsRow(_settings.ProfileName)), Markup.Escape(ProfileText.StartFreshRow)], PickKeys);
+            // The seed rows in ProfileSeed's order (2026-12-06, the user's ask: --root's row third).
+            var seed = new MenuPage(label + " › " + name,
+                [Markup.Escape(ProfileText.CopySettingsRow(_settings.ProfileName)), Markup.Escape(ProfileText.StartDefaultRow), Markup.Escape(ProfileText.StartRootRow)], PickKeys);
             if (await PickAsync(seed, 0, cancellationToken).ConfigureAwait(false) is not { } how)
             {
                 return null;
             }
 
-            var (failed, notice) = CreateProfile(name, fresh: how == 1);
+            var (failed, notice) = CreateProfile(name, how switch { 1 => ProfileSeed.Default, 2 => ProfileSeed.Root, _ => ProfileSeed.Copy });
             if (failed is not null)
             {
                 Sink.Error(failed);
@@ -6219,12 +6268,13 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// A new profile, not switched to (2026-11-24: <c>/profile add</c>'s create code, shared with the picker's add row): an invalid or taken
-    /// name's error, else the profile made from this profile's saved settings (its basic files copied) or, <paramref name="fresh"/>, the
-    /// compiled defaults, and its created notice. The saved values, never the effective ones; and its own files folder, not this one's (a
+    /// name's error, else the profile made from <paramref name="seed"/>, and its created notice: <see cref="ProfileSeed.Copy"/> takes this
+    /// profile's saved settings and copies its basic files; <see cref="ProfileSeed.Default"/> (the compiled defaults) and <see cref="ProfileSeed.Root"/>
+    /// (everything off, 2026-12-06) copy nothing. The saved values, never the effective ones; and its own files folder, not this one's (a
     /// sandbox is the sidekick's own). The memories come along when they exist on disk; the persona, operating rules and voice directive stay
     /// behind (2026-10-10). The seed's rules live in <see cref="Profiles.NewProfileSeed"/>.
     /// </summary>
-    internal (string? Error, string? Notice) CreateProfile(string name, bool fresh)
+    internal (string? Error, string? Notice) CreateProfile(string name, ProfileSeed seed)
     {
         ArgumentNullException.ThrowIfNull(name);
         string home = _settings.StorageDirectory;
@@ -6246,15 +6296,15 @@ internal sealed partial class SettingsMenu
         try
         {
             // A profile.json already there (another creator meanwhile): taken, nothing written.
-            claimed = Profiles.Create(home, name, fresh ? Profiles.FreshProfileSeed() : Profiles.NewProfileSeed(_settings.Current));
+            claimed = Profiles.Create(home, name, Profiles.Seed(seed, _settings.Current));
             if (!claimed)
             {
                 return (ChatScreen.ProfileExistsError(name), null);
             }
 
-            if (fresh)
+            if (seed != ProfileSeed.Copy)
             {
-                return (null, ProfileText.ProfileCreatedFreshNotice(name));
+                return (null, seed == ProfileSeed.Root ? ProfileText.ProfileCreatedRootNotice(name) : ProfileText.ProfileCreatedDefaultNotice(name));
             }
 
             IReadOnlyList<string> copied = Profiles.CopySidekickFiles(_settings.ProfileDirectory, home, name, Profiles.BasicSidekickFiles);
@@ -9974,7 +10024,8 @@ internal sealed partial class SettingsMenu
         while (true)
         {
             // Every row laid out over the whole catalog, so a filter does not move the columns.
-            var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, embedded.BytesToDownload, marks.Fit);
+            var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, embedded.BytesToDownload, marks.Fit,
+                marks.Context is { } cell ? m => cell(EmbeddedCatalogRow(m)) : null);
             var shown = filter.Arrange(Enumerable.Range(0, embedded.Catalog.Count).Where(i => filter.Matches(embedded.Catalog[i], embedded.State(embedded.Catalog[i]).IsInstalled, marks.Fit)).ToList(), i => embedded.Catalog[i]);
             var page = new MenuPage(Crumb(FieldName(SettingsField.EmbeddedModels)), FilteredRows(labels, shown), EmbeddedModelsKeys) { Placeholder = shown.Count == 0, Caption = marks.Caption, CaptionKeepLines = true, CaptionNote = marks.Note, CaptionGap = true };   // the gap: 2026-12-04, as /server's
             if (await PickChecklistAsync(page, Math.Max(0, shown.IndexOf(cursor)), cancellationToken, filter.Buttons(withInstalled: true)).ConfigureAwait(false) is not { } pick)
@@ -10101,26 +10152,35 @@ internal sealed partial class SettingsMenu
     /// A catalog row whose state-and-size detail is padded to <paramref name="detailWidth"/> cells, so the capability columns
     /// (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns"/>: ⚡ 👁️ 🛠️, 2026-09-29, the user's asks) line up down the list. Pinned.
     /// </summary>
-    public static string EmbeddedModelLabel(NeonSidekick.EmbeddedLlm.EmbeddedModel model, NeonSidekick.EmbeddedLlm.EmbeddedModelState state, int detailWidth, long? download = null, NeonSidekick.EmbeddedLlm.FitMark? fit = null)
+    public static string EmbeddedModelLabel(NeonSidekick.EmbeddedLlm.EmbeddedModel model, NeonSidekick.EmbeddedLlm.EmbeddedModelState state, int detailWidth, long? download = null, NeonSidekick.EmbeddedLlm.FitMark? fit = null,
+        string? context = null, int contextWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(model);
         string detail = NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ModelDetail(model, state, download);
         return Markup.Escape(model.Display.PadRight(EmbeddedModelNameWidth)) + Theme.DimMarkup(Markup.Escape(model.Quant.PadRight(EmbeddedModelQuantWidth) + detail))
-            + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, detailWidth, fit));
+            + Markup.Escape(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityColumns(model, detail, detailWidth, fit, context, contextWidth));
     }
+
+    /// <summary>A catalog model as the <c>/server</c> row it would be (2026-12-06), so the catalog's context cells read <see cref="FitMarks"/>' one function.</summary>
+    private static LlmServer EmbeddedCatalogRow(NeonSidekick.EmbeddedLlm.EmbeddedModel model) =>
+        new(NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.BaseUrl, NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.ServerName, new ProbeResult(true, [model.Id], ""));
 
     /// <summary>
     /// The catalog's rows, the details as wide as the widest one so each capability column is one column: name, quantization, size and state,
-    /// then <paramref name="fit"/>'s mark when given (2026-11-16, #43) before the capability glyphs.
+    /// then the context cell (2026-12-06, <paramref name="context"/>: installed models only, as wide as the widest, no column when none has one)
+    /// and <paramref name="fit"/>'s mark when given (2026-11-16, #43) before the capability glyphs.
     /// </summary>
-    public static IReadOnlyList<string> EmbeddedModelLabels(IReadOnlyList<NeonSidekick.EmbeddedLlm.EmbeddedModel> models, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.EmbeddedModelState> state, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, long>? download = null, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null)
+    public static IReadOnlyList<string> EmbeddedModelLabels(IReadOnlyList<NeonSidekick.EmbeddedLlm.EmbeddedModel> models, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.EmbeddedModelState> state, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, long>? download = null, Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? fit = null,
+        Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, string?>? context = null)
     {
         ArgumentNullException.ThrowIfNull(models);
         ArgumentNullException.ThrowIfNull(state);
         var states = models.Select(state).ToList();
         var downloads = models.Select(m => download?.Invoke(m)).ToList();   // what an install would still fetch (2026-10-06)
+        var cells = models.Select(m => context?.Invoke(m)).ToList();
+        int contextWidth = cells.Select(c => c is null ? 0 : TextCells.Width(c)).DefaultIfEmpty(0).Max();
         int width = models.Count == 0 ? 0 : models.Select((m, i) => TextCells.Width(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ModelDetail(m, states[i], downloads[i]))).Max();
-        return models.Select((m, i) => EmbeddedModelLabel(m, states[i], width, downloads[i], fit?.Invoke(m))).ToList();
+        return models.Select((m, i) => EmbeddedModelLabel(m, states[i], width, downloads[i], fit?.Invoke(m), cells[i], contextWidth)).ToList();
     }
 
     /// <summary>
@@ -10131,24 +10191,56 @@ internal sealed partial class SettingsMenu
     /// legend since 2026-11-20); all empty with no embedded service. Marks given carry no note since 2026-12-02 (the user's ask: "An estimate
     /// for this GPU's 31 GB, with nothing else on it." went); the marks follow <i>Embedded KV cache</i> (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedFit"/>).
     /// </summary>
-    private (Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? Fit, bool CanFit, string? Caption, string? Note) FitMarks()
+    private (Func<NeonSidekick.EmbeddedLlm.EmbeddedModel, NeonSidekick.EmbeddedLlm.FitMark?>? Fit, bool CanFit, string? Caption, string? Note, Func<LlmServer, string?>? Context) FitMarks()
     {
         if (EmbeddedLlm is not { } embedded)
         {
-            return (null, false, null, null);
+            return (null, false, null, null, null);
         }
 
         var effective = EffectiveNow();
         long? gpu = embedded.GpuBytes();
         var backend = embedded.Backend(effective).Backend;
+        var running = RunningContext?.Invoke();
         if (NeonSidekick.EmbeddedLlm.EmbeddedFit.WhyNone(effective, gpu, backend) is { } why)
         {
-            return (null, false, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitNoneCaption(why));
+            return (null, false, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitNoneCaption(why),
+                s => EmbeddedRowModel(s) is { } model ? ContextCell(embedded, model, effective, null, null, backend, running) : null);
         }
 
         return (m => NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(m, effective, gpu, backend), true,
             NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegend + "\n" + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegend,
-            null);
+            null,
+            s => EmbeddedRowModel(s) is { } model
+                ? ContextCell(embedded, model, effective, NeonSidekick.EmbeddedLlm.EmbeddedFit.Mark(model, effective, gpu, backend), gpu, backend, running)
+                : null);
+    }
+
+    /// <summary>
+    /// An embedded row's context cell (2026-12-06, the user's ask and answer: <c>/hf</c>'s estimate on <c>/server</c>, never the network): the
+    /// running model's real context (<c>132k ctx</c>, no <c>~</c>); else, for an installed model whose header on disk gives a KV shape, the
+    /// estimate by its fit mark (<see cref="NeonSidekick.HuggingFace.HfKv.ForMark"/>: 🚫 <c>—</c>, 🐢 nothing) in <c>/hf</c>'s words; else null
+    /// (not installed, no marks, a header that can't be read or a shape it doesn't know).
+    /// </summary>
+    private static string? ContextCell(NeonSidekick.EmbeddedLlm.IEmbeddedLlm embedded, NeonSidekick.EmbeddedLlm.EmbeddedModel model, AppSettingsData effective,
+        NeonSidekick.EmbeddedLlm.FitMark? mark, long? gpu, NeonSidekick.EmbeddedLlm.LlamaBackend backend, (string ModelId, long Tokens)? running)
+    {
+        if (running is { } live && string.Equals(live.ModelId, model.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return NeonSidekick.HuggingFace.HfRepo.ContextLabel(live.Tokens) + " ctx";
+        }
+
+        if (gpu is null || !embedded.State(model).IsInstalled || embedded.HeaderBytes(model) is not { } bytes
+            || NeonSidekick.HuggingFace.GgufHeader.Parse(bytes) is not { } header
+            || NeonSidekick.HuggingFace.HfKv.FromHeader(header) is not ({ } shape, var window))
+        {
+            return null;
+        }
+
+        var pick = NeonSidekick.HuggingFace.HfKv.ForMark(mark, () => NeonSidekick.EmbeddedLlm.EmbeddedFit.Room(model, effective, gpu, backend) is { } room
+            ? NeonSidekick.HuggingFace.HfKv.Pick(shape, room, window, effective)
+            : null);
+        return pick is null ? null : NeonSidekick.HuggingFace.HfReport.ContextWords(pick, effective);
     }
 
     /// <summary>

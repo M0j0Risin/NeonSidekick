@@ -197,9 +197,9 @@ public enum ProfileSection
 /// <summary>
 /// The parsed <c>/profile</c> argument; <paramref name="NewName"/> is set by <see cref="ProfileActionKind.Rename"/> alone, <paramref name="All"/> by
 /// <c>reset --all</c> alone (2026-09-27), <paramref name="Section"/> and <paramref name="Overwrite"/> by <c>push</c> and <c>pull</c> alone (2026-10-09),
-/// <paramref name="Fresh"/> by <c>add &lt;name&gt; --fresh</c> alone (2026-11-23).
+/// <paramref name="Seed"/> by <c>add &lt;name&gt; --default</c> (2026-11-23, <c>--fresh</c> until 2026-12-06) or <c>--root</c> (2026-12-06) alone.
 /// </summary>
-public readonly record struct ProfileAction(ProfileActionKind Kind, string Name, string NewName = "", bool All = false, ProfileSection Section = ProfileSection.All, bool Overwrite = false, bool Fresh = false);
+public readonly record struct ProfileAction(ProfileActionKind Kind, string Name, string NewName = "", bool All = false, ProfileSection Section = ProfileSection.All, bool Overwrite = false, ProfileSeed Seed = ProfileSeed.Copy);
 
 /// <summary>What a <c>/gituser</c> argument asks for (2026-09-21; <c>/git</c>'s until 2026-09-26). Top-level like <see cref="ProfileActionKind"/>, so the test project can pin the grammar.</summary>
 public enum GitActionKind
@@ -503,7 +503,7 @@ internal sealed partial class ChatScreen
     public const string FindNeedsPaneNotice = "/find needs the interactive screen.";
     /// <summary><c>/profile</c>'s usage line. The section words were listed in it until 2026-10-25, when five more made it too long for one line;
     /// the completion and <c>/help</c> name them (<see cref="ProfileSectionWords"/>).</summary>
-    public const string ProfileUsageError = "/profile takes nothing (pick), a name, add <name> [--fresh], delete <name>, rename <name> <new-name>, reset [name], push|pull [section] <name> [overwrite], edit or reload.";
+    public const string ProfileUsageError = "/profile takes nothing (pick), a name, add <name> [--default|--root], delete <name>, rename <name> <new-name>, reset [name], push|pull [section] <name> [overwrite], edit or reload.";
 
     // The /loop words and lines (2026-09-21, the user's ask). Pinned.
     public const string LoopInfiniteWord = "infinite";
@@ -2033,6 +2033,7 @@ internal sealed partial class ChatScreen
         _menu.TestDirectoryDomain = TestDirectoryDomainAsync;
         _menu.JoinedDomain = () => _directory.Joined;
         _menu.Effective = _effective;
+        _menu.RunningContext = () => RunningEmbeddedContext(_session);   // /server's running row reads its real context (2026-12-06)
         _menu.HoldsLearningBack = () => !LearnsNow(_effective());   // the Skills menu's notes (2026-11-30)
         _menu.SessionAllows = _allowList;   // the allowed-commands list's This session group (2026-11-23)
         // The shopping stores' manager (2026-10-11): /tools › Home › Shopping's row and the /shopping pane's store button.
@@ -2609,7 +2610,8 @@ internal sealed partial class ChatScreen
     /// latest reading of the checked ones in the look (<see cref="PerfBar.Render"/>), the sampler reading what they need
     /// alone (<see cref="PerfBarItems.Reads"/>). PROC (2026-10-05) is the registry's running count, read here at each tick, so a
     /// start or an exit shows without the sampler. CTX (2026-11-21) is the context share, <see cref="UsageText.ContextPercent"/>, read here too,
-    /// and TOKS (2026-12-05) the model's speed, <see cref="UsageText.TokensPerSecond"/>.
+    /// and TOKS (2026-12-05) the model's speed, <see cref="UsageText.TokensPerSecond"/>, and TTFT (2026-12-06) the latest request's wait for its
+    /// first token, <see cref="UsageText.FirstTokenWait"/>.
     /// </summary>
     private PerfRow? PerfBarRow(int cells)
     {
@@ -2630,9 +2632,10 @@ internal sealed partial class ChatScreen
         var live = _session.Meter.Read();
         int? context = items.Contains(PerfBarItems.Ctx) ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, mode, live) : null;
         double? speed = items.Contains(PerfBarItems.Toks) ? UsageText.TokensPerSecond(_session.Usage, mode, live) : null;   // 2026-12-05, the user's ask
+        TimeSpan? wait = items.Contains(PerfBarItems.Ttft) ? UsageText.FirstTokenWait(_session.Usage) : null;   // 2026-12-06, the user's ask
         var sides = PerfBarItems.Sides(shown.PerformanceBarOrder, shown.PerformanceBarLeft, shown.PerformanceBarRight);   // the groups, later on 2026-10-13
         return PerfBar.Render(PerfBarMode.Parse(shown.PerformanceBarLook), items, latest, cells, processes, sides.All,
-            sides.Left.ToHashSet(StringComparer.Ordinal), sides.Right.ToHashSet(StringComparer.Ordinal), context, speed);
+            sides.Left.ToHashSet(StringComparer.Ordinal), sides.Right.ToHashSet(StringComparer.Ordinal), context, speed, wait);
     }
 
     /// <summary>
@@ -3357,6 +3360,7 @@ internal sealed partial class ChatScreen
     /// The Mouse, Drag, Drop, <c>@</c>, <c>#</c> and <c>$</c> rows went and the Ctrl+Home / Ctrl+End rows came
     /// later on 2026-09-20, the user's list; six rows reworded shorter the same day, the user's words.
     /// Ctrl+Enter after Enter (2026-09-22): a line break in the draft (<see cref="Keys.IsLineBreak"/>).
+    /// Windows' row reads <c>Ctrl+Enter / Shift+Enter</c> since 2026-12-06 (the user's ask); a Mac's keeps <c>Ctrl+Enter</c> (its terminal sends Shift+Enter as Return).
     /// Ctrl+O after Ctrl+End (later that day): the tool runs unfolded or folded (<see cref="Keys.IsToolToggle"/>).
     /// Alt+V moved up ahead of Ctrl+Home on 2026-09-27 (the user's order; it sat after Ctrl+O until then).
     /// The Ctrl+Alt rows are one block sorted by the letter (later on 2026-09-30, the user's ask, when B, D, E, G, K, L, M, O,
@@ -3436,7 +3440,8 @@ internal sealed partial class ChatScreen
         var rows = new List<KeyRow>
         {
             new("Enter", "send the message · change a setting in a menu"),
-            new("Ctrl+Enter", "start a new line in the message"),
+            // Shift+Enter too on Windows (2026-12-06, the user's ask); a Mac terminal sends it as Return, so a Mac's row keeps Ctrl+Enter alone.
+            new(mac ? "Ctrl+Enter" : "Ctrl+Enter / Shift+Enter", "start a new line in the message"),
             new("Esc", "stop the speech · clear the line · cancel the reply · back out of a menu"),
             new(RewindText.KeyLabel, RewindText.KeyMeaning, "/rewind"),
             new("Up / Down", "recall earlier messages · move through a wrapped draft · move in menus"),
@@ -3724,6 +3729,8 @@ internal sealed partial class ChatScreen
             },
             // The stored conversations (2026-12-04, the user's ask: the /sessions picker as a tab, after Context): ChatScreen.UsageSessions.cs.
             UsageSessionsInfoTab(reply),
+            // The session database and each model across the saved sessions (2026-12-06, the user's ask): read-only, ChatScreen.UsageDatabase.cs.
+            new(UsageText.DatabaseTabTitle, UsageDatabaseTab),
             // The model scorecard (2026-11-21, feature idea #7): one grouped query when the tab is built, at the width of that build; the Bench tab
             // since 2026-11-27, with /bench's saved runs beside it; second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask).
             // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑️ delete all.
@@ -3737,7 +3744,8 @@ internal sealed partial class ChatScreen
                 HintPart = UsageText.BenchRunKeys,   // with no stop in view
             },
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
-            // are numbered on from Bench (Prompt 3 … since the Sessions tab, 2026-12-04), every caller reading them through UsageText's indices.
+            // are numbered on from Bench (Prompt 3 … since the Sessions tab, 2026-12-04; Prompt 4 … since the Database tab, 2026-12-06), every caller
+            // reading them through UsageText's indices.
             InfoTab.Group(UsageText.AutomataTabTitle,
             [
                 // Rendered as Markdown, the exact text on the s toggle (2026-11-29, the user's pick).
@@ -3793,7 +3801,8 @@ internal sealed partial class ChatScreen
             UsageText.SkillsTabIndex => SystemPromptSummary.SkillsLines(SystemPromptFacts()),
             UsageText.MemoryTabIndex => SystemPromptSummary.MemoryLines(MemoryTabFacts()),
             UsageText.ProjectTabIndex => SystemPromptSummary.ProjectLines(ProjectTabFacts()),
-            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth(), UsageModelsFacts(_sessions.ModelStats())),
+            UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth()),
+            UsageText.DatabaseTabIndex => UsageDatabaseLines(),   // 2026-12-06
             UsageText.SessionsTabIndex => UsageSessionsLines(sessionsHere),
             _ when contextOnly => UsageText.ContextLines(ContextFacts()),
             _ => UsageLinesInOrder(),
@@ -3806,7 +3815,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Sessions tab without the pane (2026-12-04; the bare <c>/sessions</c>' numbered list until then): the empty notice, or under
-    /// <c>here</c> the folder's title then its sessions, then the Session database section after a blank line, as Bench printed it.
+    /// <c>here</c> the folder's title then its sessions (the Session database section followed until 2026-12-06, <c>/usage database</c>'s since).
     /// </summary>
     private IEnumerable<string> UsageSessionsLines(bool here)
     {
@@ -3828,12 +3837,6 @@ internal sealed partial class ChatScreen
             {
                 yield return line;
             }
-        }
-
-        yield return "";
-        foreach (string line in UsageText.SessionsDatabaseLines(UsageDatabaseStats(), UsageBodyWidth()))
-        {
-            yield return line;
         }
     }
 
@@ -6030,7 +6033,7 @@ internal sealed partial class ChatScreen
     /// <summary>The <c>/profile</c> verbs on its list, each with its note (<c>edit</c> and <c>reload</c> since 2026-09-21). Pinned.</summary>
     public static readonly IReadOnlyList<CompletionItem> ProfileVerbs =
     [
-        new("add", "add a profile: /profile add <name> [--fresh]"),
+        new("add", "add a profile: /profile add <name> [--default|--root]"),
         new("delete", "delete a profile: /profile delete <name>"),
         new("edit", "open this profile's profile.json in your editor: /profile edit"),
         new(PullWord, "copy another profile's settings, or one section, into this one: /profile pull [section] <name>"),
@@ -6405,6 +6408,7 @@ internal sealed partial class ChatScreen
                 [
                     new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
                     new CompletionItem(UsageText.SessionsWord, UsageText.SessionsWordNote),   // 2026-12-04, the Sessions tab
+                    new CompletionItem(UsageText.DatabaseWord, UsageText.DatabaseWordNote),   // 2026-12-06, the Database tab
                     new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27 (the Models tab's models since 2026-11-21, feature idea #7); second since 2026-11-28
                     new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // 2026-11-28, Item #19
                     new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),
@@ -6432,8 +6436,10 @@ internal sealed partial class ChatScreen
                     if (verb.Text == "add" && argText.StartsWith("add ", StringComparison.OrdinalIgnoreCase)
                         && argText.Split(' ') is [_, { Length: > 0 } name, var partial] && !name.StartsWith('-') && !partial.Contains(' ', StringComparison.Ordinal))
                     {
-                        // add <name> --fresh (2026-11-23): once the free name is typed with its space.
-                        return MentionCompleter.Matches([new CompletionItem("add " + name + " " + ProfileText.FreshFlag, ProfileText.FreshNote)], argText);
+                        // add <name> --default (2026-11-23, --fresh until 2026-12-06) or --root (2026-12-06): once the free name is typed with its space.
+                        return MentionCompleter.Matches(
+                            [new CompletionItem("add " + name + " " + ProfileText.DefaultFlag, ProfileText.DefaultNote), new CompletionItem("add " + name + " " + ProfileText.RootFlag, ProfileText.RootNote)],
+                            argText);
                     }
 
                     if (verb.Text is "add" or "edit" or "reload")
@@ -13024,25 +13030,29 @@ internal sealed partial class ChatScreen
     /// anything else ⇒ invalid. The names are not validated here (the handler says
     /// why one is refused). <see cref="ResetAllFlag"/> (any case, before or after the name) belongs to
     /// <c>reset</c> alone (2026-09-27): it sets <see cref="ProfileAction.All"/>; after any other verb,
-    /// or twice, the line is invalid. <see cref="ProfileText.FreshFlag"/> (2026-11-23, the same way) belongs to <c>add &lt;name&gt;</c> alone and sets
-    /// <see cref="ProfileAction.Fresh"/>; with <c>--all</c>, twice, or after any other verb, invalid.
+    /// or twice, the line is invalid. <see cref="ProfileText.DefaultFlag"/> (2026-11-23, the same way; <c>--fresh</c> until 2026-12-06, no alias) and
+    /// <see cref="ProfileText.RootFlag"/> (2026-12-06) belong to <c>add &lt;name&gt;</c> alone and set <see cref="ProfileAction.Seed"/>; exactly one,
+    /// once: both, either twice, with <c>--all</c>, or after any other verb, invalid.
     /// </summary>
     public static ProfileAction ParseProfileArgs(string args)
     {
+        static bool IsSeedFlag(string token) =>
+            token.Equals(ProfileText.DefaultFlag, StringComparison.OrdinalIgnoreCase) || token.Equals(ProfileText.RootFlag, StringComparison.OrdinalIgnoreCase);
+
         var tokens = (args ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length >= 2 && !tokens.Any(token => token.Equals(ResetAllFlag, StringComparison.OrdinalIgnoreCase) || token.Equals(ProfileText.FreshFlag, StringComparison.OrdinalIgnoreCase))
+        if (tokens.Length >= 2 && !tokens.Any(token => token.Equals(ResetAllFlag, StringComparison.OrdinalIgnoreCase) || IsSeedFlag(token))
             && (tokens[0].Equals(PushWord, StringComparison.OrdinalIgnoreCase) || tokens[0].Equals(PullWord, StringComparison.OrdinalIgnoreCase)))
         {
             return ParsePushPull(tokens[0].Equals(PullWord, StringComparison.OrdinalIgnoreCase) ? ProfileActionKind.Pull : ProfileActionKind.Push, tokens[1..]);
         }
 
-        int fresh = tokens.Count(token => token.Equals(ProfileText.FreshFlag, StringComparison.OrdinalIgnoreCase));
-        if (fresh > 0)
+        var seeds = tokens.Where(IsSeedFlag).ToArray();
+        if (seeds.Length > 0)
         {
-            // add <name> --fresh (2026-11-23), the flag before or after the name, as reset's --all.
-            var rest = tokens.Where(token => !token.Equals(ProfileText.FreshFlag, StringComparison.OrdinalIgnoreCase)).ToArray();
-            return fresh == 1 && rest.Length == 2 && rest[0].Equals("add", StringComparison.OrdinalIgnoreCase) && !rest[1].Equals(ResetAllFlag, StringComparison.OrdinalIgnoreCase)
-                ? new(ProfileActionKind.Add, rest[1], Fresh: true)
+            // add <name> --default or --root (2026-11-23, 2026-12-06), the flag before or after the name, as reset's --all.
+            var rest = tokens.Where(token => !IsSeedFlag(token)).ToArray();
+            return seeds.Length == 1 && rest.Length == 2 && rest[0].Equals("add", StringComparison.OrdinalIgnoreCase) && !rest[1].Equals(ResetAllFlag, StringComparison.OrdinalIgnoreCase)
+                ? new(ProfileActionKind.Add, rest[1], Seed: seeds[0].Equals(ProfileText.RootFlag, StringComparison.OrdinalIgnoreCase) ? ProfileSeed.Root : ProfileSeed.Default)
                 : new(ProfileActionKind.Invalid, "");
         }
 
@@ -17239,8 +17249,9 @@ internal sealed partial class ChatScreen
                 case ProfileActionKind.Add:
                 {
                     // One create path with the profile picker's add row (2026-11-24, SettingsMenu.CreateProfile): the name checks, the seed
-                    // (this profile's saved settings and basic files, or --fresh's compiled defaults, 2026-11-23) and the created notice.
-                    var (error, created) = _menu.CreateProfile(action.Name, action.Fresh);
+                    // (this profile's saved settings and basic files, --default's compiled defaults, 2026-11-23, or --root's everything off,
+                    // 2026-12-06) and the created notice.
+                    var (error, created) = _menu.CreateProfile(action.Name, action.Seed);
                     if (error is not null)
                     {
                         _transcript.Error(error);

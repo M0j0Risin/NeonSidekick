@@ -121,7 +121,7 @@ public abstract record InputResult
 /// a row instead (2026-09-21, the user's ask; <see cref="ScreenPane.TryStepInputRow"/>), keeping
 /// the column of the first press as a goal across the run, Shift extending the selection, and a line
 /// just recalled from the history walks on until it is edited; Enter submits, and on the chat line
-/// (<c>multiline</c>) Ctrl+Enter types a line break instead (2026-09-22, <see cref="Keys.IsLineBreak"/>;
+/// (<c>multiline</c>) Ctrl+Enter or Shift+Enter types a line break instead (2026-09-22, 2026-12-06; <see cref="Keys.IsLineBreak"/>;
 /// a field takes it as Enter); <b>ESC clears the line, and on an
 /// empty line reports <see cref="InputResult.Cancelled"/> — it never quits</b>; no single key does (the
 /// chat line's <c>softEscape</c> hook is asked first, so a spoken tail is stopped ahead of both).

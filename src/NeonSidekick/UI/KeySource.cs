@@ -166,7 +166,7 @@ public sealed class KeySource : IAnsiConsoleInput
     /// The text a run of typed-ahead events reads as, as one line: printable characters in order,
     /// Backspace taking the last one back; null when the run holds a paste (a pasted line is
     /// never a mid-turn command — it is type-ahead for the input line, which lays a paste out) or a
-    /// typed line break (Ctrl+Enter, 2026-09-22: a message of several lines is no command either).
+    /// typed line break (Ctrl+Enter, 2026-09-22, or Shift+Enter, 2026-12-06: a message of several lines is no command either).
     /// The Enter that ends the run is not part of it. Pinned.
     /// A run holding the line's undo or redo (Ctrl+Z, Ctrl+Y; 2026-11-29) is null too: it is replayed whole at the idle line, where
     /// the editor applies it, so "/clear", Ctrl+Z, "help" is never run as "/clearhelp".
@@ -320,7 +320,7 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <summary>
     /// What a run of typed-ahead events reads as: printable characters in order, Backspace taking
     /// the last one back, and only the text after the last Enter (the lines before it are sent
-    /// first, one per read); a Ctrl+Enter is a <c>'\n'</c> in the line, never its end (2026-09-22). A paste is its normalised text when the line will show it as text,
+    /// first, one per read); a Ctrl+Enter or Shift+Enter is a <c>'\n'</c> in the line, never its end (2026-09-22, 2026-12-06). A paste is its normalised text when the line will show it as text,
     /// else <see cref="PastePreview"/>-shaped (<c>[Pasted text +49 lines]</c>: the line numbers it
     /// when it lands), unbreakable as on the line (<paramref name="labels"/> says where those
     /// stand); Backspace takes a whole paste back. Pinned.

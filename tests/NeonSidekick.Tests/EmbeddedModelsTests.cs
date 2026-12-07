@@ -407,6 +407,27 @@ public class EmbeddedModelsTests : IDisposable
     private static BackendChoice Cuda(string? _) => new(LlamaBackend.Cuda, "test driver");
 
     [Fact]
+    public async Task HeaderBytes_ReadTheWeightsHead_OncePerFile_NullWhenNotInstalled()
+    {
+        // 2026-12-06 (/server's context cell, the user's ask): from disk, never the network; read again only when the file changes.
+        await using var service = new EmbeddedLlmService(_files, new FakeLlamaServerHost(), Cuda);
+        Assert.Null(service.HeaderBytes(_model));
+
+        InstallByHand();
+        string path = _files.WeightsPath(_model);
+        var first = service.HeaderBytes(_model);
+        Assert.Equal(_weights[..Math.Min(EmbeddedLlmService.HeaderReadBytes, _weights.Length)], first);   // a short file: all of it
+
+        var stamp = File.GetLastWriteTimeUtc(path);
+        File.WriteAllBytes(path, new byte[_weights.Length]);      // garbage, the same size and stamp: the cached bytes
+        File.SetLastWriteTimeUtc(path, stamp);
+        Assert.Same(first, service.HeaderBytes(_model));
+        File.SetLastWriteTimeUtc(path, stamp.AddMinutes(1));      // a new stamp: read again
+        Assert.Equal(new byte[_weights.Length], service.HeaderBytes(_model));
+        Assert.Equal(64 * 1024, EmbeddedLlmService.HeaderReadBytes);
+    }
+
+    [Fact]
     public async Task Start_InstallsTheRuntime_AndLaunchesUnderTheSettings()
     {
         InstallByHand();

@@ -6,8 +6,8 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>/hf</c> on the screen (2026-12-05, the Hugging Face plan): the list from a stubbed API, the repo page and its keys (copy the quant,
-/// copy the id, open, ask), the tab's <c>filter=gguf</c>, F5, the no-pane notices and the cut search.
+/// <c>/hf</c> on the screen (2026-12-05, the Hugging Face plan): the list from a stubbed API, the repo page and its keys (Enter copies the quant,
+/// open, ask; the id's copy went 2026-12-06), the tab's <c>filter=gguf</c>, F5, the no-pane notices and the cut search.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -57,18 +57,22 @@ public partial class ChatScreenTests
     private int HfSearches => _http.Requests.Count(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal));
 
     [Fact]
-    public async Task HuggingFace_ThePane_ListsTheRepos_EnterOpens_QCopiesTheQuant_CCopiesTheId_OOpens()
+    public async Task HuggingFace_ThePane_ListsTheRepos_EnterOpens_EnterCopiesTheQuant_OOpens()
     {
+        // 2026-12-06, the user's ask: Enter is the copy, q and c retired (typed, they start a find; Enter then steps it, copying nothing).
         HfFixture();
         HfSteps(
             (null, Line("/hf qwen")),
             (HfRepoId + " ", Key(Keys.Enter)),
-            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Char('q'))),
-            (HfText.CopiedQuant(HfRepoId + ":Q4_K_M"), Key(Keys.Char('c'))),
-            (HfText.CopiedId(HfRepoId), Key(Keys.Char('o'))),
-            (null, Key(Keys.Escape)),
-            (null, Key(Keys.Escape)),
-            (null, Key(Keys.Escape)),
+            ("Qwen3-8B-Q4_K_M.gguf", Key(Keys.Enter)),
+            (HfText.CopiedQuant(HfRepoId + ":Q4_K_M", ollama: true), Key(Keys.Char('o'))),
+            (null, Key(Keys.Char('q'))),
+            (null, Key(Keys.Char('c'))),
+            (null, Key(Keys.Enter)),
+            (null, Key(Keys.Escape)),   // the find
+            (null, Key(Keys.Escape)),   // the page
+            (null, Key(Keys.Escape)),   // the search
+            (null, Key(Keys.Escape)),   // the list
             (null, Line("/exit")));
 
         string output = await RunAsync();
@@ -77,11 +81,92 @@ public partial class ChatScreenTests
         Assert.Contains("bartowski/gemma-3-12b-GGUF", output);
         Assert.Contains(HfText.Opening(HfRepoId), output);
         Assert.Contains("Qwen3-8B-Q8_0.gguf", output);
-        Assert.Equal([HfRepoId + ":Q4_K_M", HfRepoId], _copied);
+        Assert.Equal([HfRepoId + ":Q4_K_M"], _copied);
         Assert.Equal([HfHub.PageUrl(HfRepoId).AbsoluteUri], _openedUrls);
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?search=qwen&filter=gguf", StringComparison.Ordinal));
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri == HfApi + "/" + HfRepoId + "?blobs=true");
         Assert.Empty(_chat.Requests);
+    }
+
+    [Fact]
+    public async Task HuggingFace_ATieredQuant_EnterCopiesItsOwnTag()
+    {
+        // 2026-12-06, the user's pick: two NVFP4 files; the copy names HIGH's alone, with no Ollama hint.
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        const string id = "esatapedico/X-NVFP4-GGUF";
+        _http.Map(HfApi + "/" + id, HttpStatusCode.OK, "{\"id\":\"" + id + "\",\"downloads\":10,\"likes\":1,\"siblings\":["
+            + "{\"rfilename\":\"X-NVFP4-MTP-HIGH.gguf\",\"size\":8000000000},{\"rfilename\":\"X-NVFP4-MTP-VERY-HIGH.gguf\",\"size\":9000000000}]}");
+        _http.Map("https://huggingface.co/" + id + "/resolve/", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, HfTestData.Qwen35().Bytes())));
+        _http.Map(HfApi + "?search=nvfp", HttpStatusCode.OK, "[" + HfTestData.RepoJson(id, ["X-NVFP4-MTP-HIGH.gguf", "X-NVFP4-MTP-VERY-HIGH.gguf"]) + "]");
+        string reference = id + ":NVFP4-MTP-HIGH";
+        HfSteps(
+            (null, Line("/hf nvfp")),
+            (id + " ", Key(Keys.Enter)),
+            ("NVFP4 VERY-HIGH", Key(Keys.Enter)),
+            (HfText.CopiedQuant(reference, ollama: false), Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Equal([reference], _copied);
+        Assert.Contains("NVFP4 HIGH ", output);
+        Assert.DoesNotContain(reference + " (Ollama", output);
+    }
+
+    [Fact]
+    public async Task HuggingFace_ArrowsMoveTheCaret_F6StepsTheSort_FiveTimesBackToTrending()
+    {
+        // 2026-12-06, the user's asks: ←/→ move in the search (no longer the sort), F6 steps the sort and wraps.
+        HfFixture();
+        HfSteps(
+            (null, Line("/hf qwen")),
+            (HfRepoId + " ", Key(Keys.Left)),
+            (null, Key(Keys.Left)),
+            ("Search: qw▏en", Key(Keys.Char('x'))),
+            ("Search: qwx▏en", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by downloads", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by likes", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by new", Key(Keys.Key(ConsoleKey.F6))),
+            ("sorted by updated", Key(Keys.Key(ConsoleKey.F6))),
+            (null, Key(Keys.Escape)),   // the search
+            (null, Key(Keys.Escape)),   // the list
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.HintTyped, output);
+        var sorts = _http.Requests.Select(r => r.Uri.AbsoluteUri).Where(u => u.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
+        Assert.Contains(sorts, u => u.Contains("sort=downloads", StringComparison.Ordinal) && u.Contains("qwxen", StringComparison.Ordinal));
+        Assert.Contains(sorts, u => u.Contains("sort=createdAt", StringComparison.Ordinal));
+        Assert.Contains(sorts, u => u.Contains("sort=lastModified", StringComparison.Ordinal));
+        Assert.Contains("sort=trendingScore", sorts.Last(u => u.Contains("qwxen", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task HuggingFace_WithFitMarks_OpensOnFits_AndNofitOpensOnWontFit()
+    {
+        // 2026-12-06, the user's ask: every /hf opens on fits (the server asked under the ceiling); /hf nofit on won't fit, its word out of the box.
+        HfFixture();
+        UseEmbedded(new FakeEmbeddedLlm { Gpu = 32L << 30 });
+        HfSteps(
+            (null, Line("/hf")),
+            (HfRepoId + " ", Key(Keys.Escape)),
+            (null, Line("/hf nofit")),
+            (HfText.NothingMatches(HfText.FitCycleTitle(HfFitChoice.NoFit)), Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        var searches = _http.Requests.Where(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
+        Assert.Contains("num_parameters=max%3A", searches[0].Uri.AbsoluteUri);
+        Assert.DoesNotContain("num_parameters", searches[^1].Uri.AbsoluteUri);
+        Assert.Contains("✅ fits (", output);
+        Assert.DoesNotContain("Search: nofit", output);
     }
 
     [Fact]

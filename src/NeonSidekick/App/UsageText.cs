@@ -396,32 +396,33 @@ public static partial class UsageText
     /// <summary>
     /// The Prompt tab's index among <c>/usage</c>'s tabs (2026-11-07): the system message, <c>/sys</c>' first tab until then. The third from
     /// 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: the two usage tabs together, Bench second), 1 until then; the fourth since
-    /// 2026-12-04 (the Sessions tab after Context), as every Automata leaf moved one on.
+    /// 2026-12-04 (the Sessions tab after Context), as every Automata leaf moved one on; the fifth since 2026-12-06, the Database tab before it.
     /// </summary>
-    public const int PromptTabIndex = 3;
+    public const int PromptTabIndex = 4;
 
-    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then; the fifth since 2026-12-04.</summary>
-    public const int ToolsTabIndex = 4;
+    /// <summary>The Tools tab's index (2026-11-07): the tools the next turn offers, <c>/sys</c>' second tab until then; the sixth since 2026-12-06 (the Database tab).</summary>
+    public const int ToolsTabIndex = 5;
 
-    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then; the sixth since 2026-12-04.</summary>
-    public const int SkillsTabIndex = 5;
+    /// <summary>The Skills tab's index (2026-11-07): the skills catalog, a section of <c>/sys</c>' Prompt tab until then; the seventh since 2026-12-06 (the Database tab).</summary>
+    public const int SkillsTabIndex = 6;
 
     /// <summary>
     /// The Memory tab's index (2026-11-28, Item #9 of the /usage cleanup, the user's call): what memory sends and costs, read-only; a section of
-    /// the Prompt tab until then. Automata's fourth sub-tab.
+    /// the Prompt tab until then. Automata's fourth sub-tab; one on since 2026-12-06 (the Database tab).
     /// </summary>
-    public const int MemoryTabIndex = 6;
+    public const int MemoryTabIndex = 7;
 
     /// <summary>
     /// The Project tab's index (2026-11-28, Item #18 of the /usage cleanup, the user's ask): the working folder's notes file, read-only; a
-    /// section of the Prompt tab until then. Automata's fifth sub-tab.
+    /// section of the Prompt tab until then. Automata's fifth sub-tab; one on since 2026-12-06 (the Database tab).
     /// </summary>
-    public const int ProjectTabIndex = 7;
+    public const int ProjectTabIndex = 8;
 
     /// <summary>
     /// The root tab that holds Prompt, Tools, Skills, Memory and Project as sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's
     /// call): the root strip reads <c>Context · Bench · Automata</c>, what this conversation uses, what each model scored, and what makes up the
-    /// request the model gets (<c>Context · Sessions · Bench · Automata</c> since 2026-12-04). Pinned.
+    /// request the model gets (<c>Context · Sessions · Bench · Automata</c> since 2026-12-04, <c>Context · Sessions · Database · Bench · Automata</c>
+    /// since 2026-12-06). Pinned.
     /// </summary>
     public const string AutomataTabTitle = "Automata";
 
@@ -481,7 +482,7 @@ public static partial class UsageText
     public const string ProjectHint = "/project-init to draft";
 
     /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07). Pinned.</summary>
-    public const string UsageError = "/usage takes context, sessions, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04
+    public const string UsageError = "/usage takes context, sessions, database, bench, automata (or its prompt, tools, skills, memory or project), sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
 
     // ── /usage sysprompt (2026-11-23, the user's ask: the word theirs, over "export") ─────────────
 
@@ -1833,6 +1834,17 @@ public static partial class UsageText
         }
 
         return tally.HintHidden ? null : tally.LastKnownSpeed;
+    }
+
+    /// <summary>
+    /// The performance bar's TTFT figure (2026-12-06, the user's ask): the latest request's wait for its first token, <see cref="TokenTally.LastKnownWait"/>;
+    /// null while <see cref="TokenTally.HintHidden"/> (after a connect, until the new model's first report), as <see cref="TokensPerSecond"/> is. It
+    /// changes when the first token arrives, never counting up while a request waits. Pure.
+    /// </summary>
+    public static TimeSpan? FirstTokenWait(TokenTally tally)
+    {
+        ArgumentNullException.ThrowIfNull(tally);
+        return tally.HintHidden ? null : tally.LastKnownWait;
     }
 
     /// <summary>

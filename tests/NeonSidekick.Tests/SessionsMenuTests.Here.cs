@@ -27,8 +27,8 @@ public partial class SessionsMenuTests
         return _console.Output;
     }
 
-    private UsageText.SessionsLayoutResult Layout(IReadOnlyList<SessionSummary> sessions, string filter = "", bool here = false, string? root = null, SessionDbStats? database = null) =>
-        UsageText.SessionsLayout(sessions, _current, root, here, filter, ManualTimeProvider.DefaultZone, database, 96, _ => 1);
+    private UsageText.SessionsLayoutResult Layout(IReadOnlyList<SessionSummary> sessions, string filter = "", bool here = false, string? root = null) =>
+        UsageText.SessionsLayout(sessions, _current, root, here, filter, ManualTimeProvider.DefaultZone, _ => 1);
 
     [Fact]
     public void ARowOfThisFolder_IsMarked_AndTheFooterNamesTheFolder()
@@ -108,28 +108,20 @@ public partial class SessionsMenuTests
     }
 
     /// <summary>
-    /// The Session database section (Bench's until 2026-12-04) follows the list after a blank row, its biggest sessions stops for their own
-    /// sessions; a filter typed hides it; the unreadable store says so; with no pane its lines print under its heading.
+    /// The tab is the list alone since 2026-12-06 (the user's ask): the Session database section, after it from 2026-12-04, is the Database
+    /// tab's, so the stops are the rows alone, filtered or not.
     /// </summary>
     [Fact]
-    public void Layout_TheDatabaseFollowsTheList_ABiggestSessionAStop_AndAFilterHidesIt()
+    public void Layout_IsTheListAlone()
     {
         long a = Seed("first", 3);
-        var stats = _store.DatabaseStats(_time.GetUtcNow(), 0, ManualTimeProvider.DefaultZone)!;
 
-        var layout = Layout(_store.List(0), database: stats);
+        var layout = Layout(_store.List(0));
         string drawn = Drawn(layout.Content);
-        Assert.Contains(UsageText.SessionsDatabaseHeading, drawn);
-        Assert.True(drawn.IndexOf(UsageText.SessionsDatabaseHeading, StringComparison.Ordinal) > drawn.IndexOf("first", StringComparison.Ordinal));
-        Assert.Equal(a, layout.Targets[0]);   // the row first, then any biggest-session row, standing for the same session
-        Assert.All(layout.Targets, t => Assert.Equal(a, t));
+        Assert.Contains("first", drawn);
+        Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, drawn);
+        Assert.Equal([a], layout.Targets);
         Assert.Equal(layout.Targets.Count, layout.Stops.Count);
-
-        var filtered = Layout(_store.List(0), "fir", database: stats);
-        Assert.Equal([a], filtered.Targets);
-        Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, Drawn(filtered.Content)[drawn.Length..]);
-
-        Assert.Contains(UsageText.BenchDatabaseUnreadable, UsageText.SessionsDatabaseLines(SessionDbStats.Unreadable, 96));
-        Assert.Equal(SectionRule.Lead + " " + UsageText.SessionsDatabaseHeading, UsageText.SessionsDatabaseLines(stats, 96).First());
+        Assert.Equal([a], Layout(_store.List(0), "fir").Targets);
     }
 }

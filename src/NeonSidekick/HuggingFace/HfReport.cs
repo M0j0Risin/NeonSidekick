@@ -15,39 +15,39 @@ public static class HfReport
     /// <summary>The most rows <c>hf_search</c> lists.</summary>
     public const int MaxToolRows = 20;
 
-    /// <summary>A row's size column: <c>35B · A3B · 1M</c>, <c>9B · 256k</c>, <c>27B</c>; empty when nothing is known.</summary>
-    public static string Sizes(HfRepo repo)
+    /// <summary>
+    /// The sizes' three parts (2026-12-06, the user's ask: the pane draws each right-aligned in its own column): the parameters (<c>35B</c>), the
+    /// active ones (<c>A3B</c>, empty for a dense model) and the context (<c>256k</c>), each empty when unknown. <see cref="Sizes"/> joins them for
+    /// the text lines (<c>hf_search</c>, <c>/hf</c> without the pane). Pure.
+    /// </summary>
+    public static (string Params, string Active, string Context) SizeParts(HfRepo repo)
     {
         ArgumentNullException.ThrowIfNull(repo);
-        var parts = new List<string>();
-        if (repo.Params is { } p)
-        {
-            parts.Add(HfRepo.ParamsLabel(p));
-        }
-
-        if (repo.ActiveParams is { } a)
-        {
-            parts.Add("A" + HfRepo.ParamsLabel(a));
-        }
-
-        if (repo.Context is { } c)
-        {
-            parts.Add(HfRepo.ContextLabel(c));
-        }
-
-        return string.Join(" · ", parts);
+        return (repo.Params is { } p ? HfRepo.ParamsLabel(p) : "",
+            repo.ActiveParams is { } a ? "A" + HfRepo.ParamsLabel(a) : "",
+            repo.Context is { } c ? HfRepo.ContextLabel(c) : "");
     }
 
-    /// <summary>A row's best-fit column: <c>✅ Q4_K_M ~21 GB</c> (the mark left out without marks; <c>~</c> for an estimate).</summary>
+    /// <summary>A row's size line: <c>35B · A3B · 1M</c>, <c>9B · 256k</c>, <c>27B</c>; empty when nothing is known. The text lines' form.</summary>
+    public static string Sizes(HfRepo repo)
+    {
+        var (p, a, c) = SizeParts(repo);
+        return string.Join(" · ", new[] { p, a, c }.Where(s => s.Length > 0));
+    }
+
+    /// <summary>
+    /// The best fit's two parts (2026-12-06, the user's ask: the pane draws the size right-aligned in a column of its own): the mark and quant
+    /// (<c>✅ Q4_K_M</c>, the mark left out without marks) and the size (<c>~21 GB</c>, <c>~</c> for an estimate); both empty for none. Pure.
+    /// </summary>
+    public static (string Quant, string Size) BestParts(HfQuantFit? best) =>
+        best is null ? ("", "")
+            : ((best.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + best.Quant.Label, (best.Exact ? "" : "~") + Rounded(best.Bytes));
+
+    /// <summary>A row's best fit in one: <c>✅ Q4_K_M ~21 GB</c>. The <c>hf_search</c> line's form.</summary>
     public static string BestFit(HfQuantFit? best)
     {
-        if (best is null)
-        {
-            return "";
-        }
-
-        string size = (best.Exact ? "" : "~") + Rounded(best.Bytes);
-        return (best.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + best.Quant.Label + " " + size;
+        var (quant, size) = BestParts(best);
+        return best is null ? "" : quant + " " + size;
     }
 
     /// <summary>A list size: whole GB from 10 up (<c>~21 GB</c>), one decimal under (<c>~9.6 GB</c>).</summary>
@@ -61,13 +61,12 @@ public static class HfReport
     public static string Capabilities(HfRepo repo) =>
         EmbeddedLlmText.CapabilitySlots(repo.Drafter, repo.Vision, repo.Tools, repo.Uncensored);
 
-    /// <summary>The license and gate marks: <c>⚖️</c>, <c>🔒</c>, both, or blanks of the same width.</summary>
-    public static string Marks(HfRepo repo) =>
-        Slot(!repo.OpenLicense, HfText.LicenseGlyph) + Slot(repo.Gated, HfText.GatedGlyph);
+    /// <summary>The gate mark: <c>🔒</c> or blanks of its width (⚖️'s slot went 2026-12-06, the user's ask).</summary>
+    public static string Marks(HfRepo repo) => Slot(repo.Gated, HfText.GatedGlyph);
 
-    /// <summary>The already-here marks: 📦, ✔, ●.</summary>
+    /// <summary>The already-here marks: 📦, ✓ (● went on 2026-12-06, the user's ask: the running model needs no column).</summary>
     public static string Here(HfRepo repo, HfLocal local) =>
-        Slot(local.InCatalog(repo), HfText.CatalogGlyph) + Slot(local.IsInstalled(repo), HfText.InstalledGlyph) + Slot(local.IsRunning(repo), HfText.RunningGlyph);
+        Slot(local.InCatalog(repo), HfText.CatalogGlyph) + Slot(local.IsInstalled(repo), HfText.InstalledGlyph);
 
     private static string Slot(bool on, string glyph) => " " + (on ? glyph + new string(' ', Math.Max(0, 2 - UI.TextCells.Width(glyph))) : "  ");
 
@@ -172,7 +171,7 @@ public static class HfReport
                 parts.Add(words);
             }
 
-            parts.Add(repo.OpenLicense ? "open license" : HfText.LicenseGlyph + " " + (repo.License is null ? "no license given" : "license terms"));
+            parts.Add(repo.OpenLicense ? "open license" : repo.License is null ? "no license given" : "license terms");
             if (repo.Gated)
             {
                 parts.Add(HfText.GatedGlyph + " gated");
@@ -318,16 +317,16 @@ public static class HfReport
         ArgumentNullException.ThrowIfNull(owned);
         var parts = new List<string>
         {
-            (q.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + q.Quant.Label + " " + (q.Exact ? HfText.Gb(q.Bytes) : "~" + HfText.Gb(q.Bytes)),
+            (q.Mark is { } mark ? EmbeddedLlmText.FitGlyph(mark) + " " : "") + q.Quant.Title + " " + (q.Exact ? HfText.Gb(q.Bytes) : "~" + HfText.Gb(q.Bytes)),
         };
-        if (shape is not null && fit.Context(repo, q.Bytes, shape, modelContext) is { } pick)
+        if (shape is not null && fit.ContextFor(repo, q, shape, modelContext) is { } pick)
         {
             parts.Add(ContextWords(pick, fit));
         }
 
         if (fit.Local.Running is { } running && fit.Local.EntryFor(repo, q.Quant) is { } entry && entry.Id == running.Id)
         {
-            parts.Add(HfText.RunningRow);
+            parts.Add(HfText.RunningCell);
         }
         else if (fit.Local.Running is { } other)
         {
@@ -357,17 +356,67 @@ public static class HfReport
     /// <summary>A pick's words: <c>~110k ctx</c>, with the precision under <c>fit</c> (<c>~110k ctx 8-bit</c>), <c>—</c> when none fits.</summary>
     public static string ContextWords(HfContextPick pick, HfFit fit)
     {
-        ArgumentNullException.ThrowIfNull(pick);
         ArgumentNullException.ThrowIfNull(fit);
+        return ContextWords(pick, fit.Effective);
+    }
+
+    /// <summary><see cref="ContextWords(HfContextPick, HfFit)"/> under <paramref name="effective"/> alone (2026-12-06, <c>/server</c>'s rows, which have no <see cref="HfFit"/>).</summary>
+    public static string ContextWords(HfContextPick pick, Settings.AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(pick);
+        ArgumentNullException.ThrowIfNull(effective);
         if (pick.Context is not { } context)
         {
             return "—";
         }
 
-        bool fitWalk = EmbeddedKvCache.Fixed(fit.Effective.EmbeddedKvCache) is null;
+        bool fitWalk = EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is null;
         return "~" + HfRepo.ContextLabel(context) + " ctx" + (fitWalk ? " " + EmbeddedKvCache.Word(pick.Precision) : "");
     }
 
-    /// <summary>The <c>q</c> copy's reference: <c>owner/repo:QUANT</c>, the plain name llama.cpp's <c>-hf</c> takes.</summary>
-    public static string QuantReference(string id, string label) => id + ":" + label;
+    /// <summary>The Files tab's copy (Enter, <c>⧉  copy</c>): <c>owner/repo:TAG</c>, <see cref="QuantTag"/>'s tag for <paramref name="quant"/>.</summary>
+    public static string QuantReference(string id, HfQuant quant, IReadOnlyList<string> repoPaths) => id + ":" + QuantTag(quant, repoPaths);
+
+    /// <summary>
+    /// The tag llama.cpp's <c>-hf owner/repo:TAG</c> resolves to exactly <paramref name="quant"/>'s file (2026-12-06, the user's pick: nine
+    /// <c>NVFP4</c> files, and <c>:NVFP4</c> took whichever the listing gave first). llama.cpp's <c>find_best_model</c> (common/download.cpp)
+    /// lists the repo's files and takes the first model file the tag matches (<see cref="TagMatches"/>), with no fallback; so the tag is the
+    /// first of these that matches this quant's file alone among <see cref="TagCandidates"/>: the label (<c>Q4_K_M</c>, as always, Ollama's
+    /// form too); the label to the end of the stem (<c>NVFP4-MTP-HIGH</c>); the whole stem. None unique (the same name in two folders): the stem.
+    /// </summary>
+    public static string QuantTag(HfQuant quant, IReadOnlyList<string> repoPaths)
+    {
+        ArgumentNullException.ThrowIfNull(quant);
+        ArgumentNullException.ThrowIfNull(repoPaths);
+        string first = quant.Paths[0];
+        string stem = HfQuants.Stem(first);
+        int at = stem.LastIndexOf(quant.Label, StringComparison.OrdinalIgnoreCase);
+        var candidates = TagCandidates(repoPaths).ToList();
+        foreach (string tag in new[] { quant.Label, at >= 0 ? stem[at..] : stem, stem }.Distinct(StringComparer.Ordinal))
+        {
+            var matched = candidates.Where(p => TagMatches(tag, p)).ToList();
+            if (matched.Count == 1 && string.Equals(matched[0], first, StringComparison.Ordinal))
+            {
+                return tag;
+            }
+        }
+
+        return stem;
+    }
+
+    /// <summary>
+    /// The files llama.cpp's <c>-hf</c> weighs a tag against: <c>.gguf</c>, no <c>imatrix</c>, none of its sidecar names (<c>mmproj</c>,
+    /// <c>mtp-</c>, <c>dflash-</c>, <c>eagle3-</c>, <c>dspark-</c>, case-sensitive as its own check), and of a split file its first part alone.
+    /// </summary>
+    public static IEnumerable<string> TagCandidates(IEnumerable<string> paths) =>
+        paths.Where(p => p.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)
+            && !p.Contains("imatrix", StringComparison.OrdinalIgnoreCase)
+            && !new[] { "mmproj", "mtp-", "dflash-", "eagle3-", "dspark-" }.Any(s => p.Contains(s, StringComparison.Ordinal))
+            && (!System.Text.RegularExpressions.Regex.IsMatch(p, @"-\d{5}-of-\d{5}\.gguf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                || System.Text.RegularExpressions.Regex.IsMatch(p, @"-0*1-of-\d{5}\.gguf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)));
+
+    /// <summary>Whether llama.cpp's <c>-hf</c> reads <paramref name="tag"/> as naming <paramref name="path"/>: <c>(^|[-./])TAG[.-]</c>, case-insensitive.</summary>
+    public static bool TagMatches(string tag, string path) =>
+        System.Text.RegularExpressions.Regex.IsMatch(path, "(^|[-./])" + System.Text.RegularExpressions.Regex.Escape(tag) + "[.-]",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 }

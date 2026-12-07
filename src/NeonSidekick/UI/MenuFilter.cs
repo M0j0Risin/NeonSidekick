@@ -61,6 +61,106 @@ public static class MenuFilter
     }
 
     /// <summary>
+    /// <see cref="Edit"/> at a caret (2026-12-06, <c>/hf</c>'s search, the user's ask: ←/→ move in it): Backspace takes the text element before
+    /// <paramref name="caret"/>, Del the one after it, a character that types goes in at it (a space never first, never where Space flips, the
+    /// length cap) and the caret after it. The filter and the caret after the key, or null when it is no edit (the caret at an end for
+    /// Backspace or Del, a key that doesn't type). <paramref name="caret"/> is clamped to the text. Pure.
+    /// </summary>
+    public static (string Filter, int Caret)? EditAt(string filter, int caret, ConsoleKeyInfo key, bool spaceToggles, int maxLength = MaxLength)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        caret = Math.Clamp(caret, 0, filter.Length);
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            if (caret == 0)
+            {
+                return null;
+            }
+
+            int start = CaretStep(filter, caret, -1);
+            return (filter[..start] + filter[caret..], start);
+        }
+
+        if (key.Key == ConsoleKey.Delete)
+        {
+            if (caret == filter.Length)
+            {
+                return null;
+            }
+
+            int end = CaretStep(filter, caret, 1);
+            return (filter[..caret] + filter[end..], caret);
+        }
+
+        char c = key.KeyChar;
+        if (c == '\0' || char.IsControl(c) || (c == ' ' && (spaceToggles || caret == 0)) || filter.Length >= maxLength)
+        {
+            return null;
+        }
+
+        return (filter[..caret] + c + filter[caret..], caret + 1);
+    }
+
+    /// <summary>
+    /// The caret one text element to the left (<paramref name="step"/> −1) or right (+1) of <paramref name="caret"/>, clamped to the ends, so an emoji
+    /// (a surrogate pair, a ZWJ sequence) is stepped over whole (2026-12-06). Pure.
+    /// </summary>
+    public static int CaretStep(string filter, int caret, int step)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        caret = Math.Clamp(caret, 0, filter.Length);
+        int[] starts = System.Globalization.StringInfo.ParseCombiningCharacters(filter);
+        if (step < 0)
+        {
+            int before = 0;
+            foreach (int s in starts)
+            {
+                if (s < caret)
+                {
+                    before = s;
+                }
+            }
+
+            return before;
+        }
+
+        foreach (int s in starts)
+        {
+            if (s > caret)
+            {
+                return s;
+            }
+        }
+
+        return filter.Length;
+    }
+
+    /// <summary>
+    /// <see cref="Pasted"/> at a caret (2026-12-06): the paste's first line, flattened as there, goes in at <paramref name="caret"/> (its leading
+    /// blanks dropped at the start), cut between text elements to the length cap; the filter and the caret after the paste, or null when nothing
+    /// of it went in. Pure.
+    /// </summary>
+    public static (string Filter, int Caret)? PastedAt(string filter, int caret, string text, int maxLength = MaxLength)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(text);
+        caret = Math.Clamp(caret, 0, filter.Length);
+        string line = text.ReplaceLineEndings("\n").Split('\n').FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) ?? "";
+        string piece = string.Concat(line.Select(c => char.IsControl(c) ? ' ' : c));
+        if (caret == 0)
+        {
+            piece = piece.TrimStart();
+        }
+
+        while (piece.Length > 0 && filter.Length + piece.Length > maxLength)
+        {
+            piece = piece[..^LastElementLength(piece)];
+        }
+
+        return piece.Length == 0 ? null : (filter[..caret] + piece + filter[caret..], caret + piece.Length);
+    }
+
+    /// <summary>
     /// The filter after <paramref name="text"/> is pasted onto it (2026-10-10, the avatar picker: an emoji from Windows' emoji panel or the
     /// clipboard): its first line that is not blank alone (2026-10-14, the user's call, when the finds took a paste too: a copied paragraph
     /// searches for its opening words; every line joined by spaces until then), any other control character a space, the blanks leading an

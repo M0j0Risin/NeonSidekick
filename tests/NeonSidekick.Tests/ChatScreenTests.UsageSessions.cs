@@ -19,21 +19,32 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
     }
 
+    /// <summary>
+    /// The Sessions tab is the list alone since 2026-12-06 (the user's ask); <c>/usage database</c> opens the Database tab, the Session database
+    /// section then Models, with no Biggest rows; Bench has neither.
+    /// </summary>
     [Fact]
-    public async Task UsageSessions_OpensTheTab_WithTheDatabaseSection_AndBenchHasItNoMore()
+    public async Task UsageSessions_IsTheListAlone_AndUsageDatabase_DrawsTheSectionThenModels()
     {
         SessionsPane();
         long id = SeedSession();
-        StepsWhenIdle(Line("/usage sessions"), Key(Keys.Escape), Line("/usage bench"), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/usage sessions"), Key(Keys.Escape), Line("/usage database"), Key(Keys.Escape), Line("/usage bench"), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
         int tab = output.IndexOf(Titled(UsageSessionsPaneTitle), StringComparison.Ordinal);
         Assert.True(tab >= 0, output);
-        Assert.Contains("#" + id + "  ", output[tab..], StringComparison.Ordinal);
-        Assert.Contains(SectionRule.Lead + " " + UsageText.SessionsDatabaseHeading, output[tab..], StringComparison.Ordinal);
-        int bench = output.IndexOf("/usage bench", tab, StringComparison.Ordinal);
+        int database = output.IndexOf("/usage database", tab, StringComparison.Ordinal);
+        int bench = output.IndexOf("/usage bench", database, StringComparison.Ordinal);
+        Assert.Contains("#" + id + "  ", output[tab..database], StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, output[tab..database], StringComparison.Ordinal);
+        int section = output.IndexOf(SectionRule.Lead + " " + UsageText.SessionsDatabaseHeading, database, StringComparison.Ordinal);
+        int models = output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, database, StringComparison.Ordinal);
+        Assert.True(section > database && models > section && models < bench, output[database..bench]);
+        Assert.Contains(UsageText.DbFileLabel + "  ", output[section..models], StringComparison.Ordinal);
+        Assert.DoesNotContain("Biggest", output[database..bench], StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, output[bench..], StringComparison.Ordinal);
+        Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, output[bench..], StringComparison.Ordinal);
         Assert.Empty(_chat.Requests);
     }
 
@@ -130,18 +141,22 @@ public partial class ChatScreenTests
         Assert.Contains(SessionText.NoneHere, output, StringComparison.Ordinal);
     }
 
-    /// <summary>With no pane the tab prints: the list, then the database section.</summary>
+    /// <summary>With no pane the Sessions tab prints its list alone (2026-12-06); <c>/usage database</c> the section, a blank line, then Models.</summary>
     [Fact]
-    public async Task UsageSessions_WithoutThePane_PrintsTheList_AndTheSection()
+    public async Task UsageSessions_WithoutThePane_PrintsTheListAlone_AndUsageDatabase_TheSectionThenModels()
     {
         _settings.Update(d => d.TtsOutput = false);
         long id = SeedSession();
-        StepsWhenIdle(Line("/usage sessions"), Line("/exit"));
+        StepsWhenIdle(Line("/usage sessions"), Line("/usage database"), Line("/exit"));
 
         string output = await RunAsync();
 
         int row = output.IndexOf("#" + id + " · ", StringComparison.Ordinal);
         Assert.True(row >= 0, output);
-        Assert.True(output.IndexOf(UsageText.SessionsDatabaseHeading, row, StringComparison.Ordinal) > row);
+        int database = output.IndexOf("/usage database", row, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.SessionsDatabaseHeading, output[row..database], StringComparison.Ordinal);
+        int section = output.IndexOf(UsageText.SessionsDatabaseHeading, database, StringComparison.Ordinal);
+        Assert.True(section > database);
+        Assert.True(output.IndexOf(SectionRule.Lead + " " + UsageText.ModelsHeading, section, StringComparison.Ordinal) > section);
     }
 }

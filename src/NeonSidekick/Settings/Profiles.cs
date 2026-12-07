@@ -4,6 +4,17 @@ using NeonSidekick.Diagnostics;
 namespace NeonSidekick.Settings;
 
 /// <summary>
+/// What a new profile starts from (2026-12-06, the user's ask): this profile's saved settings and basic files (<c>/profile add &lt;name&gt;</c>),
+/// the compiled defaults (<c>--default</c>, <c>--fresh</c> until then), or everything off (<c>--root</c>). <see cref="Profiles.Seed"/> picks between them.
+/// </summary>
+public enum ProfileSeed
+{
+    Copy,
+    Default,
+    Root,
+}
+
+/// <summary>
 /// The profile directory layout and its rules, as pure statics over a home directory:
 /// <c>&lt;home&gt;\profiles\&lt;name&gt;\</c> holds one sidekick's <c>profile.json</c>, <c>persona.md</c>,
 /// <c>operata.md</c> and <c>vocalia.md</c>, and every other settings file in <c>configs\</c> (<see cref="ConfigPath"/>:
@@ -269,11 +280,41 @@ public static class Profiles
     }
 
     /// <summary>
-    /// A fresh profile's settings (2026-11-23, the user's ask: <c>/profile add &lt;name&gt; --fresh</c>): the compiled defaults, as
+    /// A default profile's settings (2026-11-23, the user's ask: <c>/profile add &lt;name&gt; --default</c>, <c>--fresh</c> until 2026-12-06): the compiled defaults, as
     /// <c>/profile reset --all</c> leaves one; no URL, model or keys. They already keep <see cref="NewProfileSeed"/>'s rules (an empty working
     /// folder, the default avatar, no shortcut offered, no Web UI token), held by a test.
     /// </summary>
-    public static AppSettingsData FreshProfileSeed() => new();
+    public static AppSettingsData DefaultProfileSeed() => new();
+
+    /// <summary>
+    /// A root profile's settings (2026-12-06, the user's ask: <c>/profile add &lt;name&gt; --root</c>, "start from new settings, everything
+    /// disabled", the user's hand-made <c>root</c> profile built in): <see cref="DefaultProfileSeed"/> with the switches that default to on turned
+    /// off (memory, the session tool, ask_user, the clock and help tools, agent skills, global commands, Reflection's auto-learn); every other
+    /// family already defaults to off. Keys, URLs, limits and taste stay at the defaults. Its own avatars (<see cref="Emojis.AvatarRules.RootModelAvatar"/>,
+    /// <see cref="Emojis.AvatarRules.RootUserAvatar"/>) are the one deliberate exception to <see cref="NewProfileSeed"/>'s default-avatar rule,
+    /// so a root profile is plain at a glance; its other rules (an empty working folder, no shortcut offered, no Web UI token) hold.
+    /// </summary>
+    public static AppSettingsData RootProfileSeed() => new()
+    {
+        MemoryMode = App.MemoryMode.Off,
+        SessionTool = false,
+        AskUser = false,
+        ClockTools = false,
+        HelpTools = false,
+        AgentSkills = false,
+        GlobalCommands = false,
+        ReflectionAutoLearn = false,
+        ModelAvatar = Emojis.AvatarRules.RootModelAvatar,
+        UserAvatar = Emojis.AvatarRules.RootUserAvatar,
+    };
+
+    /// <summary>A new profile's seed (2026-12-06): this profile's saved settings copied, the compiled defaults, or a root profile's everything-off settings.</summary>
+    public static AppSettingsData Seed(ProfileSeed seed, AppSettingsData saved) => seed switch
+    {
+        ProfileSeed.Default => DefaultProfileSeed(),
+        ProfileSeed.Root => RootProfileSeed(),
+        _ => NewProfileSeed(saved),
+    };
 
     /// <summary>
     /// Creates the directory and writes <paramref name="seed"/> as its <c>profile.json</c> (a temp

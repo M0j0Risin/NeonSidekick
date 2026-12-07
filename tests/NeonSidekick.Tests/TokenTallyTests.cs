@@ -70,6 +70,34 @@ public class TokenTallyTests
         Assert.Equal(30, tally.LastKnownSpeed);
     }
 
+    /// <summary>
+    /// TTFT's figure (2026-12-06, the user's ask): the latest request's known wait; an unknown one leaves it, a turn and a /clear keep it, a
+    /// connect forgets it.
+    /// </summary>
+    [Fact]
+    public void LastKnownWait_IsTheLatestKnown_KeptByATurnAndAClear_ForgottenByAConnect()
+    {
+        var tally = new TokenTally();
+        Assert.Null(tally.LastKnownWait);
+        tally.BeginTurn();
+        tally.Add(One(100, 40));   // a 500 ms wait
+        Assert.Equal(TimeSpan.FromMilliseconds(500), tally.LastKnownWait);
+        tally.Add(new TokenUsage(120, 10, 130, 1, TimeSpan.Zero, TimeSpan.FromSeconds(1), UnknownWaits: 1));   // a burst: wait unknown
+        Assert.Equal(TimeSpan.FromMilliseconds(500), tally.LastKnownWait);
+        tally.Add(new TokenUsage(150, 10, 160, 1, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1)));
+        Assert.Equal(TimeSpan.FromSeconds(2), tally.LastKnownWait);
+        tally.EndTurn();
+
+        tally.BeginTurn();
+        Assert.Equal(TimeSpan.FromSeconds(2), tally.LastKnownWait);
+        tally.ResetConversation();
+        Assert.Equal(TimeSpan.FromSeconds(2), tally.LastKnownWait);
+        tally.HideFromHint();
+        Assert.Null(tally.LastKnownWait);
+        tally.Add(One(10, 5));
+        Assert.Equal(TimeSpan.FromMilliseconds(500), tally.LastKnownWait);
+    }
+
     [Fact]
     public void AConnect_ThenATurn_NeverBringsTheOldModelsReplyBack()
     {

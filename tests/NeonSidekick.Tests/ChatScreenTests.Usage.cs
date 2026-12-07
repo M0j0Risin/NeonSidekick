@@ -16,9 +16,9 @@ public partial class ChatScreenTests
     /// The <c>/usage</c> pane's title row: its label, then the five tabs (one tab, the label alone, until the Context tab on 2026-11-01; two until
     /// /sys' Prompt and Tools tabs and the new Skills tab came on 2026-11-07; five until the Models tab on 2026-11-21; six until Statistics and
     /// Context merged on 2026-11-27; Context, Bench and Automata since 2026-11-28, Items #6 and #19 of the /usage cleanup, the prompt's tabs
-    /// Automata's sub-tabs).
+    /// Automata's sub-tabs; Sessions since 2026-12-04; Database between Sessions and Bench since 2026-12-06).
     /// </summary>
-    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.SessionsTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
+    private static string UsagePaneTitle => UsageText.Label + " │ " + UsageText.ContextTabTitle + " · " + UsageText.SessionsTabTitle + " · " + UsageText.DatabaseTabTitle + " · " + UsageText.BenchTabTitle + " · " + UsageText.AutomataTabTitle + " ";
 
     /// <summary>The root strip on Prompt or Project, whose source toggle (2026-11-29, Item #25) follows the titles.</summary>
     private static string UsagePaneTitleWithSource => UsagePaneTitle + InfoPane.ToggleSeparator + " " + UsageText.SourceToggleTitle + " ";
@@ -190,6 +190,7 @@ public partial class ChatScreenTests
         [
             new CompletionItem(UsageText.ContextWord, UsageText.ContextWordNote),
             new CompletionItem(UsageText.SessionsWord, UsageText.SessionsWordNote),   // 2026-12-04, /sessions folded in
+            new CompletionItem(UsageText.DatabaseWord, UsageText.DatabaseWordNote),   // 2026-12-06, the Database tab
             new CompletionItem(UsageText.BenchWord, UsageText.BenchWordNote),   // 2026-11-27; second since 2026-11-28
             new CompletionItem(UsageText.AutomataWord, UsageText.AutomataWordNote),   // the root over the prompt's tabs (2026-11-28)
             new CompletionItem(UsageText.PromptWord, UsageText.PromptWordNote),   // the three from /sys in tab order (2026-11-07)
@@ -200,6 +201,8 @@ public partial class ChatScreenTests
             new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
         ], ChatScreen.ArgumentItems("/usage", "", sources));
         Assert.Single(ChatScreen.ArgumentItems("/usage", "co", sources));
+        Assert.Equal([UsageText.DatabaseWord], ChatScreen.ArgumentItems("/usage", "d", sources).Select(i => i.Text));
+        Assert.Equal(UsageText.DatabaseTabIndex, ChatScreen.UsageTab("database"));
         Assert.Equal([UsageText.SessionsWord, UsageText.SkillsWord, UsageText.SyspromptWord], ChatScreen.ArgumentItems("/usage", "s", sources).Select(i => i.Text));
         // After sessions, /sessions' own words, the line kept as typed (2026-12-04).
         Assert.Contains(ChatScreen.ArgumentItems("/usage", "sessions h", sources), i => i.Text == UsageText.SessionsWord + " here");

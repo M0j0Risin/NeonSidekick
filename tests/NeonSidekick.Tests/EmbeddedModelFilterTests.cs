@@ -1,5 +1,6 @@
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Settings;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
@@ -20,12 +21,19 @@ public class EmbeddedModelFilterTests
     public void TheButtons_ArePinned_AndStartDark()
     {
         // Uncensored last on X since later on 2026-09-30 (the user's ask); one size button on S and sort on O since later on 2026-10-13.
+        // /server's since 2026-12-06 (the user's asks): 📏 and ⛓️‍💥, no drafter, uncensored only while one is listed.
         var buttons = EmbeddedModelFilter.None.Buttons();
-        Assert.Equal(["size: any", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"], buttons.Select(b => b.Title));   // sort before drafter (2026-12-06)
-        Assert.Equal(new char?[] { 's', 'o', 'd', 'x' }, buttons.Select(b => b.Key));
+        Assert.Equal(["📏 size: any", "⇅ sort (name)", "⛓️‍💥 uncensored"], buttons.Select(b => b.Title));
+        Assert.Equal(new char?[] { 's', 'o', 'x' }, buttons.Select(b => b.Key));
         Assert.All(buttons, b => Assert.False(b.On));
         Assert.False(EmbeddedModelFilter.None.Active);
-        Assert.Equal("s = size · o = sort · d = drafter · x = unc", EmbeddedModelFilter.Keys);
+        Assert.Equal("s = size · o = sort · x = unc", EmbeddedModelFilter.Keys);
+        Assert.Equal("s = size · o = sort", EmbeddedModelFilter.KeysNoUncensored);
+        Assert.Equal(2, TextCells.Width(EmbeddedModelFilter.SizeGlyph));
+        Assert.Equal(["📏 size: any", "⇅ sort (name)"], EmbeddedModelFilter.None.Buttons(uncensored: false).Select(b => b.Title));
+        Assert.Equal(new char?[] { 's', 'o' }, EmbeddedModelFilter.None.Buttons(uncensored: false).Select(b => b.Key));
+        Assert.Equal(EmbeddedModelFilter.None.Buttons(withInstalled: true).Select(b => b.Title), EmbeddedModelFilter.None.Buttons(withInstalled: true, uncensored: false).Select(b => b.Title));
+        Assert.DoesNotContain(buttons, b => b.Key == 'd');
         Assert.Equal("no model matches the filter", EmbeddedLlmText.NoFilterMatch);
     }
 
@@ -39,18 +47,18 @@ public class EmbeddedModelFilterTests
 
         var eight = EmbeddedModelFilter.None.Press(0, false);
         Assert.Equal(new EmbeddedModelFilter(8, false), eight);
-        Assert.Equal([true, false, false, false], eight.Buttons().Select(b => b.On));
-        Assert.Equal("size: 8GB", eight.Buttons()[0].Title);
+        Assert.Equal([true, false, false], eight.Buttons().Select(b => b.On));
+        Assert.Equal("📏 size: 8GB", eight.Buttons()[0].Title);
         Assert.Equal(new EmbeddedModelFilter(16, false), eight.Press(0, false));
         Assert.Equal(EmbeddedModelFilter.None, eight.Press(0, false).Press(0, false));   // round to any
 
-        Assert.Equal(3, EmbeddedModelFilter.UncensoredIndex());
+        Assert.Equal(2, EmbeddedModelFilter.UncensoredIndex());
         Assert.Equal(4, EmbeddedModelFilter.UncensoredIndex(withInstalled: true));
-        var both = eight.Press(3, false);
+        var both = eight.Press(2, false);
         Assert.Equal(new EmbeddedModelFilter(8, true), both);
-        Assert.Equal([true, false, false, true], both.Buttons().Select(b => b.On));
+        Assert.Equal([true, false, true], both.Buttons().Select(b => b.On));
         Assert.Equal(new EmbeddedModelFilter(16, true), both.Press(0, false));     // the size moves, uncensored stays
-        Assert.Equal(new EmbeddedModelFilter(8, false), both.Press(3, false));
+        Assert.Equal(new EmbeddedModelFilter(8, false), both.Press(2, false));
         Assert.Equal(both, both.Press(8, false));                                  // no such button
         Assert.True(both.Active);
     }
@@ -72,7 +80,7 @@ public class EmbeddedModelFilterTests
         var fits = EmbeddedModelFilter.None.Press(0, true);
         Assert.Equal(new EmbeddedModelFilter(null, false, Fits: true), fits);
         Assert.True(fits.Active);
-        Assert.Equal(("size: fits", true), (fits.Buttons()[0].Title, fits.Buttons()[0].On));
+        Assert.Equal(("📏 size: fits", true), (fits.Buttons()[0].Title, fits.Buttons()[0].On));
         Assert.Equal(new EmbeddedModelFilter(8, false), fits.Press(0, true));
         Assert.Equal(new EmbeddedModelFilter(8, false), EmbeddedModelFilter.None.Press(0, false));
 
@@ -89,7 +97,7 @@ public class EmbeddedModelFilterTests
         var buttons = EmbeddedModelFilter.None.Buttons(withInstalled: true);
         Assert.Equal(["size: any", "show: all", "⇅ sort (name)", "⇉ drafter", "◌ uncensored"], buttons.Select(b => b.Title));
         Assert.Equal(new char?[] { 's', 'i', 'o', 'd', 'x' }, buttons.Select(b => b.Key));
-        Assert.Equal(4, EmbeddedModelFilter.None.Buttons().Count);
+        Assert.Equal(3, EmbeddedModelFilter.None.Buttons().Count);
         Assert.Equal("s = size · i = show · o = sort · d = drafter · x = unc", EmbeddedModelFilter.CatalogKeys);
         Assert.Equal([true, false, null], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.NextInstalled));
         Assert.Equal(["show: all", "show: installed", "show: uninstalled"], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.ShowButton));
@@ -195,7 +203,7 @@ public class EmbeddedModelFilterTests
         Assert.Equal(("⇅ sort (size)", "⇅ sort (name)"), (EmbeddedModelFilter.SortSizeButton, EmbeddedModelFilter.SortNameButton));
         Assert.False(sorted.Active);                                          // it thins nothing
         Assert.Equal(EmbeddedModelFilter.None, sorted.Press(1, false));              // pressed again: name order
-        Assert.Equal(new EmbeddedModelFilter(8, true, null, true), sorted.Press(0, false).Press(3, false));   // the filters left be
+        Assert.Equal(new EmbeddedModelFilter(8, true, null, true), sorted.Press(0, false).Press(2, false));   // the filters left be
 
         var catalog = EmbeddedModelFilter.None.Press(2, false, withInstalled: true);
         Assert.True(catalog.SortSize);
@@ -207,17 +215,20 @@ public class EmbeddedModelFilterTests
     [Fact]
     public void Drafter_IsItsOwnSwitch_AfterSortSize_AndKeepsTheModelsThatDraft()
     {
-        // Later on 2026-09-30 (the user's ask): a drafter file (MTP or DFlash) or a head built into the weights; after sort since 2026-12-06.
-        Assert.Equal(2, EmbeddedModelFilter.DrafterIndex());
+        // Later on 2026-09-30 (the user's ask): a drafter file (MTP or DFlash) or a head built into the weights; after sort since 2026-12-06,
+        // and the catalog's alone since later that day (the user's ask: not important on /server).
+        Assert.Null(EmbeddedModelFilter.DrafterIndex());
         Assert.Equal(3, EmbeddedModelFilter.DrafterIndex(withInstalled: true));
 
-        var drafter = EmbeddedModelFilter.None.Press(2, false);
+        var drafter = EmbeddedModelFilter.None.Press(3, false, withInstalled: true);
         Assert.Equal(new EmbeddedModelFilter(null, false, null, false, true), drafter);
-        Assert.Equal([false, false, true, false], drafter.Buttons().Select(b => b.On));
+        Assert.Equal([false, false, false, true, false], drafter.Buttons(withInstalled: true).Select(b => b.On));
         Assert.True(drafter.Active);
-        Assert.Equal(EmbeddedModelFilter.None, drafter.Press(2, false));             // pressed again: dark
-        Assert.True(drafter.Press(0, false).Press(3, false).Press(1, false) is { MaxGb: 8, Uncensored: true, SortSize: true, Drafter: true });   // the others left be
+        Assert.Equal(EmbeddedModelFilter.None, drafter.Press(3, false, withInstalled: true));             // pressed again: dark
+        Assert.True(drafter.Press(0, false, withInstalled: true).Press(4, false, withInstalled: true).Press(2, false, withInstalled: true)
+            is { MaxGb: 8, Uncensored: true, SortSize: true, Drafter: true });   // the others left be
         Assert.True(EmbeddedModelFilter.None.Press(3, false, withInstalled: true).Press(1, false, withInstalled: true) is { Drafter: true, Installed: true });
+        Assert.True(EmbeddedModelFilter.None.Press(2, false) is { Uncensored: true, Drafter: false });   // /server's 2 is uncensored, never drafter
 
         Assert.True(drafter.Matches(Model("A", 5_000_000_000, 500_000_000)));   // its own drafter file
         Assert.True(drafter.Matches(Model("A", 5_000_000_000, mtpHead: true)));  // built in

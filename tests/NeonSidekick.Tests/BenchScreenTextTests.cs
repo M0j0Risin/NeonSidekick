@@ -290,5 +290,46 @@ public class BenchScreenTextTests
         var tab = UsageText.BenchLines(runs, null, 120).ToList();
         Assert.All(lines, l => Assert.Contains(l.Plain, tab));
         Assert.Empty(UsageText.RecentLines([], 120));
+        Assert.All(lines, l => Assert.Matches(@"—\s+—\s+—\s+—$", l.Plain));   // no usage reported: the four a dash each (2026-12-06)
+    }
+
+    /// <summary>
+    /// Recent runs' four figures (2026-12-06, the user's ask and pick): the run's input speed, input tokens, output speed and output tokens,
+    /// each right-aligned under the heading row's word; no heading with no runs; narrow (the model under its floor) the four and the heading go.
+    /// </summary>
+    [Fact]
+    public void RecentLines_EndWithTheRunsFigures_UnderTheHeading()
+    {
+        var t0 = new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
+        var full = new BenchRun
+        {
+            At = t0, Model = "qwen3.8-27b-nvfp4-very-high", Reasoning = "xhigh",
+            Results = [Timed("grid", 1000, 100, prompt: 500, seconds: 11), Timed("needle", 800, 80, prompt: 74_600, seconds: 30)],
+        };
+        var bare = new BenchRun { At = t0.AddHours(1), Model = "sonnet", Reasoning = "low", Results = [new BenchResult { Test = "grid", Verdict = BenchVerdict.Pass, Seconds = 3 }] };
+        var figures = BenchText.RunFigures(full);
+        Assert.Equal("75.1k", figures.InTokens);
+        Assert.Equal("1.8k", figures.OutTokens);
+        Assert.Equal(BenchText.GridSpeeds(full.Results), (figures.In, figures.Out));
+        Assert.DoesNotContain("~", figures.In, StringComparison.Ordinal);
+        Assert.Equal((BenchText.NoFigure, BenchText.NoFigure, BenchText.NoFigure, BenchText.NoFigure), BenchText.RunFigures(bare));
+
+        var runs = new List<BenchRun> { full, bare };
+        var lines = UsageText.RecentLines(runs, 160);
+        string heading = UsageText.RecentHeading(runs, 160)!;
+        string mine = lines[1].Plain;
+        Assert.EndsWith("  " + figures.OutTokens, mine);
+        int RightEdge(string line, string word, int from = 0) => line.IndexOf(word, from, StringComparison.Ordinal) + word.Length;
+        Assert.Equal(heading.Length, mine.Length);   // out tok's right edge
+        Assert.Equal(RightEdge(heading, "in tok"), RightEdge(mine, figures.InTokens));
+        Assert.EndsWith(figures.Out + "  " + figures.OutTokens.PadLeft(UsageText.BenchOutTokensHeading.Length), mine);   // out right-aligned under its word
+        Assert.Matches(@"^\s{20,}in  in tok  out  out tok$", heading);
+        Assert.Null(UsageText.RecentHeading([], 160));
+
+        var narrow = UsageText.RecentLines(runs, 70);
+        Assert.Null(UsageText.RecentHeading(runs, 70));
+        Assert.DoesNotContain(figures.InTokens, narrow[1].Plain, StringComparison.Ordinal);
+        Assert.EndsWith(BenchText.Elapsed(41), narrow[1].Plain);   // the line as it was: the time last
+        Assert.Equal(("in tok", "out tok"), (UsageText.BenchInTokensHeading, UsageText.BenchOutTokensHeading));
     }
 }

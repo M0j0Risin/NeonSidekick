@@ -26,25 +26,52 @@ internal sealed record HfListView(
     HfFit Fit,
     HfOffer? Offer,
     string? Ghost,
-    int Width);
+    int Width,
+    HfFitChoice FitChoice = HfFitChoice.Any,
+    int? Caret = null);
 
 /// <summary>
-/// The list's measured columns (2026-12-06, the user's ask: every column straight down): the sizes and the best fit, each as wide as its
-/// widest text among the rows shown, never under its floor, so a short list doesn't jump narrow. Pure.
+/// The list's measured columns (2026-12-06, the user's asks: every column straight down): the sizes in three parts (parameters, active,
+/// context, each right-aligned) and the best fit in two (the mark and quant left-aligned, the size right-aligned), each as wide as its widest
+/// text among the rows shown, never under its floor, so a short list doesn't jump narrow and the active part keeps its place with no MoE row
+/// in view. Pure.
 /// </summary>
-internal sealed record HfColumns(int Sizes, int Best)
+internal sealed record HfColumns(int Params, int Active, int Context, int BestQuant, int BestSize)
 {
-    public const int SizesFloor = 16;
+    /// <summary>The parameters' floor: <c>1049B</c>.</summary>
+    public const int ParamsFloor = 5;
 
-    public const int BestFloor = 21;
+    /// <summary>The active parameters' floor: <c>A52B</c>.</summary>
+    public const int ActiveFloor = 4;
+
+    /// <summary>The context's floor: <c>256k</c>.</summary>
+    public const int ContextFloor = 4;
+
+    /// <summary>The best quant's floor: <c>✅ UD-Q8_K_XL</c>.</summary>
+    public const int BestQuantFloor = 13;
+
+    /// <summary>The best size's floor: <c>~116 GB</c>.</summary>
+    public const int BestSizeFloor = 7;
+
+    /// <summary>The sizes' cells, two spaces between the parts.</summary>
+    public int Sizes => Params + 2 + Active + 2 + Context;
+
+    /// <summary>The best fit's cells, two spaces between the parts.</summary>
+    public int Best => BestQuant + 2 + BestSize;
 
     public static HfColumns Of(IReadOnlyList<HfRepo> shown, HfFit fit)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(fit);
-        int sizes = shown.Select(r => TextCells.Width(HfReport.Sizes(r))).DefaultIfEmpty(0).Max();
-        int best = shown.Select(r => TextCells.Width(HfReport.BestFit(fit.Best(r)))).DefaultIfEmpty(0).Max();
-        return new HfColumns(Math.Max(SizesFloor, sizes), Math.Max(BestFloor, best));
+        var sizes = shown.Select(HfReport.SizeParts).ToList();
+        var best = shown.Select(r => HfReport.BestParts(fit.Best(r))).ToList();
+        static int Widest(IEnumerable<string> texts, int floor) => Math.Max(floor, texts.Select(TextCells.Width).DefaultIfEmpty(0).Max());
+        return new HfColumns(
+            Widest(sizes.Select(s => s.Params), ParamsFloor),
+            Widest(sizes.Select(s => s.Active), ActiveFloor),
+            Widest(sizes.Select(s => s.Context), ContextFloor),
+            Widest(best.Select(b => b.Quant), BestQuantFloor),
+            Widest(best.Select(b => b.Size), BestSizeFloor));
     }
 }
 
@@ -57,8 +84,8 @@ internal sealed record HfQuantColumns(int Label, int Context, bool Running)
     /// <summary>The size column's cells: <c>~54.7 GB</c> right-aligned.</summary>
     public const int SizeCells = 8;
 
-    /// <summary>The marks column's cells: <c>📦 ✔ ●</c>.</summary>
-    public const int MarksCells = 6;
+    /// <summary>The marks column's cells: <c>📦 ✓</c> (6 with ● until 2026-12-06).</summary>
+    public const int MarksCells = 4;
 
     /// <summary>The <c>vs running</c> column's cells.</summary>
     public const int RunningCells = 10;
@@ -71,8 +98,8 @@ internal sealed record HfQuantColumns(int Label, int Context, bool Running)
 /// <c>/hf</c>'s pane (2026-12-05, the user's idea): Hugging Face browsed and searched, nothing downloaded. The list (one tab of five sorts, GGUF
 /// chat models alone since 2026-12-06) where typing is the search: the loaded rows filter at once, Hugging Face is asked again after a pause; Tab
 /// completes the last word while a ghost shows; the legend's items are filters, a click toggling their word in the search (2026-12-06). Enter
-/// opens a repo's page (Files │ Card; the Quants tab went 2026-12-06) on the info pane: ↑/↓ a quant, Enter or <c>q</c> copies its reference,
-/// <c>a</c> drafts a question, <c>o</c> opens it on huggingface.co, <c>c</c> copies the id. The ask's draft is handed back; the host places it.
+/// opens a repo's page (Files │ Card; the Quants tab went 2026-12-06) on the info pane: ↑/↓ a quant, Enter copies its reference,
+/// <c>a</c> drafts a question, <c>o</c> opens it on huggingface.co. The ask's draft is handed back; the host places it.
 /// </summary>
 internal sealed class HfMenu
 {
@@ -90,11 +117,18 @@ internal sealed class HfMenu
 
     public const int F5Index = 1;
 
-    public const int LegendIndex = 2;
+    /// <summary>
+    /// The hidden sort button (2026-12-06, the user's asks): F6 presses it and so does a click on the counts row's <c>sorted by …</c>
+    /// (<see cref="MenuPage.CaptionLink"/>); it steps to the next sort. The sorts were hidden sub-tabs on ←/→ until then; the arrows now move
+    /// the search's caret.
+    /// </summary>
+    public const int SortIndex = 2;
 
-    // The page's pane-wide actions: o opens the repo on huggingface.co, c copies its id (its title ⧉  id, its hint word "copy id": 2026-12-06).
+    /// <summary>The first legend button's index: after ⟳, F5 and the sort button (3 since 2026-12-06, the sort button before it).</summary>
+    public const int LegendIndex = 3;
+
+    // The page's pane-wide action: o opens the repo on huggingface.co (c's ⧉  id went on 2026-12-06, the user's ask).
     private static readonly InfoAction OpenAction = new(HfText.OpenAction, 'o', HfText.OpenAction);
-    private static readonly InfoAction CopyIdAction = new(HfText.CopyIdAction, 'c', HfText.CopyIdWord);
 
     private readonly HfHub _hub;
     private readonly Func<AppSettingsData> _effective;
@@ -109,7 +143,14 @@ internal sealed class HfMenu
     // The list's state, written by the loop and by a search's landing (under the gate).
     private readonly Lock _gate = new();
     private string _text = "";
+
+    // The search's caret (2026-12-06, the user's ask: ←/→ move in the search): set by the pane's picks, at the end after any change the host
+    // makes to the text (a legend word, a completion, the opening argument).
+    private int _caret;
     private int _sort;
+
+    // The fit cycle's choice (2026-12-06, the user's ask): every open starts on fits when the rows carry marks; kept out of the search box.
+    private HfFitChoice _fitChoice = HfFitChoice.Any;
     private IReadOnlyList<HfRepo>? _loaded;
     private string? _failure;
     private string? _loadedKey;
@@ -140,18 +181,18 @@ internal sealed class HfMenu
     // ── The list page, pure ─────────────────────────────────────────────────
 
     /// <summary>
-    /// The list page for <paramref name="view"/>, and the repos behind its rows (none while a placeholder shows). Every sort carries the same rows,
-    /// caption, hint and search (the pane takes them from the shown leaf); the legend, the ghost and the buttons sit on the page. The caption
-    /// (2026-12-06, the user's layout): the fit legend and the capability legend as the note, each item a button lit while its word is in the
-    /// search, then a blank, <c>Search:</c>, a blank and the counts. Pure.
+    /// The list page for <paramref name="view"/>, and the repos behind its rows (none while a placeholder shows). One tab; the legend, the ghost,
+    /// the buttons (⟳, the hidden F5 and F6) and the search's caret sit on the page. The caption (2026-12-06, the user's layout): the legends as
+    /// the note, each item a button, then a rule, <c>Search:</c> with its caret, a rule (the blanks drawn as rules, the user's ask) and the
+    /// counts, whose <c>sorted by …</c> a click steps. Pure.
     /// </summary>
     public static (MenuPage Page, IReadOnlyList<HfRepo> Shown) ListPage(HfListView view)
     {
         ArgumentNullException.ThrowIfNull(view);
-        var query = HfSearch.Parse(view.Text);
+        var query = HfSearch.Parse(view.Text).WithFit(view.FitChoice);
         var fit = view.Fit;
         Func<HfRepo, FitMark?>? mark = fit.HasMarks ? fit.BestMark : null;
-        var shown = view.Loaded is { } loaded ? loaded.Where(r => HfSearch.Matches(query, r, mark)).ToList() : [];
+        var shown = view.Loaded is { } loaded ? loaded.Where(r => HfSearch.Matches(query, r, mark, fit.Service ? fit.Local : null)).ToList() : [];
         int width = Math.Max(MinIdCells + 20, view.Width);
         var columns = HfColumns.Of(shown, fit);
         var rows = shown.Select(r => RowMarkup(r, fit, width, columns)).ToList();
@@ -160,18 +201,28 @@ internal sealed class HfMenu
         {
             string line = view.Loaded is null ? view.Failure ?? HfText.Searching
                 : view.Pending ? HfText.NoLoadedMatch
-                : HfText.NothingMatches(view.Text.Trim());
+                : HfText.NothingMatches(view.Text.Trim() is { Length: > 0 } typed || view.FitChoice == HfFitChoice.Any ? view.Text.Trim() : HfText.FitCycleTitle(view.FitChoice));
             rows.Add(Theme.DimMarkup(line));
         }
 
-        string caption = "\n" + HfText.SearchRow(view.Text) + "\n\n" + SecondRow(view, query, shown.Count);
+        int caret = Math.Clamp(view.Caret ?? view.Text.Length, 0, view.Text.Length);
+        string caption = "\n" + HfText.SearchRow(view.Text, caret) + "\n\n" + SecondRow(view, query, shown.Count);
         string hint = HfText.ListHint(view.Text.Length > 0, view.Ghost is { Length: > 0 });
-        var leaves = HfText.Sorts.Select(s => Leaf(new MenuTab(s.Title, rows), caption, hint, view.Text, placeholder)).ToList();
-        var tab = Leaf(new MenuTab(HfText.ListTab, rows), caption, hint, view.Text, placeholder) with { SubTabs = leaves, Sub = Math.Clamp(view.Sort, 0, leaves.Count - 1) };
-        var (note, legend) = Legend(fit, HfSearch.Lit(query));
+        // One tab, no sub-tabs (2026-12-06): the sort is the hidden button's, so ←/→ are the caret's.
+        var tab = Leaf(new MenuTab(HfText.ListTab, rows), caption, hint, view.Text, placeholder);
+        var (note, legend) = Legend(fit, HfSearch.Lit(query), view.FitChoice);
+        string sortTitle = HfText.Sorts[Math.Clamp(view.Sort, 0, HfText.Sorts.Count - 1)].Title;
         var page = MenuPage.Tabbed(HfText.Title, [tab], 0, hint) with
         {
-            Buttons = [new MenuButton(HfText.RefreshButton, null), new MenuButton("F5", null) { Hidden = true, NamedKey = ConsoleKey.F5, OnAnyPage = true }],
+            Buttons =
+            [
+                new MenuButton(HfText.RefreshButton, null),
+                new MenuButton("F5", null) { Hidden = true, NamedKey = ConsoleKey.F5, OnAnyPage = true },
+                new MenuButton("F6", null) { Hidden = true, NamedKey = ConsoleKey.F6, OnAnyPage = true },
+            ],
+            CaptionBlanksRuled = true,   // rules above and below Search: (2026-12-06, the user's ask)
+            CaptionLink = (HfText.SortedBy(sortTitle), SortIndex),
+            FilterCaret = caret,
             TabButtons = true,
             HideLoneTab = true,
             CaptionKeepLines = true,
@@ -185,22 +236,38 @@ internal sealed class HfMenu
         return (page, shown);
     }
 
+    /// <summary>The word that stands for the fit cycle among <see cref="LegendWords"/> (a press of it steps the choice, never toggles a word).</summary>
+    public const string FitCycleWord = "fits";
+
     /// <summary>
-    /// The legend's words in button order (2026-12-06): the fit row's when marks are given, then the capability row's. A press at
-    /// <see cref="LegendIndex"/> + i toggles word i. Pure.
+    /// The legend's words in button order (2026-12-06): with the embedded service the "this PC" row's (the fit cycle's <see cref="FitCycleWord"/>
+    /// first when marks are given, then <c>catalog</c> and <c>installed</c>), then the capability row's. A press at <see cref="LegendIndex"/> + i
+    /// is word i. Pure.
     /// </summary>
     public static IReadOnlyList<string> LegendWords(HfFit fit)
     {
         ArgumentNullException.ThrowIfNull(fit);
-        var items = fit.HasMarks ? HfText.FitLegendItems.Concat(HfText.CapabilityLegendItems) : HfText.CapabilityLegendItems;
-        return [.. items.Select(i => i.Word)];
+        var words = new List<string>();
+        if (fit.Service)
+        {
+            if (fit.HasMarks)
+            {
+                words.Add(FitCycleWord);
+            }
+
+            words.AddRange(HfText.HereLegendItems.Select(i => i.Word));
+        }
+
+        words.AddRange(HfText.CapabilityLegendItems.Select(i => i.Word));
+        return words;
     }
 
     /// <summary>
-    /// The note's lines and their buttons: the fit row (its items as buttons with marks; <see cref="EmbeddedLlmText.FitNoneCaption"/>'s reason as
-    /// a plain line without; left out with no embedded service), then the capability row, always buttons.
+    /// The note's lines and their buttons (2026-12-06, the user's layout): the fit marks' legend as a plain line (<see cref="EmbeddedLlmText.FitNoneCaption"/>'s
+    /// reason without marks); the "this PC" row, the fit cycle (titled for <paramref name="choice"/>, lit unless any) then 📦 catalog and ✓ installed;
+    /// the capability row. Without the embedded service the capability row alone (no catalog, no marks).
     /// </summary>
-    private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit)
+    private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, HfFitChoice choice)
     {
         IReadOnlyList<MenuButton> Row(IEnumerable<(string Title, string Word)> items) =>
             [.. items.Select(i => new MenuButton(i.Title, null, lit.Contains(i.Word)))];
@@ -211,13 +278,24 @@ internal sealed class HfMenu
             return (HfText.ListLegendTail, [capability]);
         }
 
+        var here = Row(HfText.HereLegendItems);
         if (fit.WhyNone is { } why)
         {
-            return (EmbeddedLlmText.FitNoneCaption(why) + "\n" + HfText.ListLegendTail, [null, capability]);
+            return (EmbeddedLlmText.FitNoneCaption(why) + "\n" + HfText.HereLegend(null) + "\n" + HfText.ListLegendTail, [null, here, capability]);
         }
 
-        return (EmbeddedLlmText.FitMarksLegend + "\n" + HfText.ListLegendTail, [Row(HfText.FitLegendItems), capability]);
+        string cycle = HfText.FitCycleTitle(choice);
+        IReadOnlyList<MenuButton> thisPc = [new MenuButton(cycle, null, choice != HfFitChoice.Any), .. here];
+        return (EmbeddedLlmText.FitMarksLegend + "\n" + HfText.HereLegend(cycle) + "\n" + HfText.ListLegendTail, [null, thisPc, capability]);
     }
+
+    /// <summary>The cycle's next step: fits → won't fit → any → fits.</summary>
+    public static HfFitChoice NextFit(HfFitChoice choice) => choice switch
+    {
+        HfFitChoice.Fits => HfFitChoice.NoFit,
+        HfFitChoice.NoFit => HfFitChoice.Any,
+        _ => HfFitChoice.Fits,
+    };
 
     private static MenuTab Leaf(MenuTab tab, string caption, string hint, string filter, bool placeholder) =>
         tab with { Caption = caption, Hint = hint, Filter = filter, Placeholder = placeholder };
@@ -232,7 +310,8 @@ internal sealed class HfMenu
     }
 
     /// <summary>
-    /// One list row: the id, sizes, the best fit, the capability columns, the license and here marks, downloads and likes. Every column is set to
+    /// One list row: the id, the sizes (parameters, active, context), the best fit (quant, size), the capability columns, the gate and here
+    /// marks, downloads and likes. Every column is set to
     /// its exact width (<see cref="TextCells.Cell"/>, 2026-12-06, the user's ask: a cut id pushed the rest a cell right), the gaps two spaces. On a
     /// narrow window ♥ goes first, then ⬇, then the capability columns; the id is cut last, with an ellipsis. Every part escaped. Pure.
     /// </summary>
@@ -241,8 +320,11 @@ internal sealed class HfMenu
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(fit);
         ArgumentNullException.ThrowIfNull(columns);
-        string sizes = TextCells.Cell(HfReport.Sizes(repo), columns.Sizes) + "  ";
-        string best = TextCells.Cell(HfReport.BestFit(fit.Best(repo)), columns.Best) + "  ";
+        // The parts in their own columns (2026-12-06, the user's asks): the sizes right-aligned, the quant left and its size right.
+        var (p, a, c) = HfReport.SizeParts(repo);
+        string sizes = Right(p, columns.Params) + "  " + Right(a, columns.Active) + "  " + Right(c, columns.Context) + "  ";
+        var (quant, size) = HfReport.BestParts(fit.Best(repo));
+        string best = TextCells.Cell(quant, columns.BestQuant) + "  " + Right(size, columns.BestSize) + "  ";
         string caps = HfReport.Capabilities(repo);
         string marks = HfReport.Marks(repo) + HfReport.Here(repo, fit.Local);
         string downloads = "  ⬇ " + HfRepo.CountLabel(repo.Downloads).PadLeft(7);
@@ -261,6 +343,9 @@ internal sealed class HfMenu
         return Markup.Escape(id) + Markup.Escape(sizes) + Markup.Escape(best) + Markup.Escape(capsShown) + Markup.Escape(marks) + Theme.DimMarkup(rest);
     }
 
+    // A text right-aligned in its cells (the sizes' parts, ASCII).
+    private static string Right(string text, int cells) => new string(' ', Math.Max(0, cells - TextCells.Width(text))) + text;
+
     // ── The loop ────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -270,7 +355,11 @@ internal sealed class HfMenu
     public async Task<string?> ShowAsync(string initial, CancellationToken cancellationToken)
     {
         _outer = cancellationToken;
-        _text = initial ?? "";
+        // fits/nofit in the opening argument set the choice and leave the box (the last wins); else fits when the rows carry marks (2026-12-06).
+        var (rest, choice) = HfSearch.TakeFitChoice(initial);
+        _text = rest;
+        _caret = rest.Length;
+        _fitChoice = choice ?? (_fit().HasMarks ? HfFitChoice.Fits : HfFitChoice.Any);
         try
         {
             Search(TimeSpan.Zero);
@@ -288,9 +377,9 @@ internal sealed class HfMenu
         }
     }
 
-    // The key of what Hugging Face was (or is being) asked: the search's server part and the sort.
-    private static string KeyOf(string text, int sort) =>
-        HfSearch.ServerKey(HfSearch.Parse(text)) + "|" + sort.ToString(CultureInfo.InvariantCulture);
+    // The key of what Hugging Face was (or is being) asked: the search's server part (with the fit choice) and the sort.
+    private static string KeyOf(string text, int sort, HfFitChoice choice) =>
+        HfSearch.ServerKey(HfSearch.Parse(text).WithFit(choice)) + "|" + sort.ToString(CultureInfo.InvariantCulture);
 
     private async Task<string?> BrowseAsync(CancellationToken cancellationToken)
     {
@@ -301,15 +390,15 @@ internal sealed class HfMenu
             HfListView view;
             lock (_gate)
             {
-                HfOffer? offer = _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? [], fit.FitsNote ?? HfText.FitsNoteFixed);
-                string? ghost = _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
-                view = new HfListView(_text, _sort, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4);
+                // The completion only with the caret at the end (2026-12-06): the word being completed is the last one.
+                bool atEnd = _caret >= _text.Length;
+                HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? [], fit.FitsNote ?? HfText.FitsNoteFixed);
+                string? ghost = !atEnd ? null : _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
+                view = new HfListView(_text, _sort, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _fitChoice, _caret);
             }
 
-            var (built, shown) = ListPage(view);
+            var (page, shown) = ListPage(view);
             using var redraw = new CancellationTokenSource();
-            // A switch of sort shows the page again at once, searched for it (EventLogMenu's way).
-            var page = built with { TabShown = _ => Cancel(redraw) };
             lock (_gate)
             {
                 _redraw = redraw;
@@ -326,19 +415,6 @@ internal sealed class HfMenu
                 return null;
             }
 
-            int sort = pick.Sub >= 0 ? pick.Sub : _sort;
-            if (sort != _sort)
-            {
-                _sort = Math.Clamp(sort, 0, HfText.Sorts.Count - 1);
-                _cycle = null;
-                cursor = 0;
-                Search(TimeSpan.Zero);
-                if (pick.Refresh)
-                {
-                    continue;
-                }
-            }
-
             if (pick.Refresh)
             {
                 continue;
@@ -353,9 +429,16 @@ internal sealed class HfMenu
             }
 
             _cycle = null;
+            if (pick.Filter is null && pick.FilterCaret is int moved)
+            {
+                _caret = moved;   // ←/→ in the search (2026-12-06): the text, the cursor and the search as they were
+                continue;
+            }
+
             if (pick.Filter is { } typed)
             {
                 _text = typed;
+                _caret = pick.FilterCaret ?? typed.Length;
                 cursor = 0;
                 if (typed.Length == 0)
                 {
@@ -375,8 +458,30 @@ internal sealed class HfMenu
                 continue;
             }
 
-            // A legend item's click (2026-12-06): its word toggled in the search, which stays the one source of truth (typing it does the same).
+            if (pick.Button == SortIndex)
+            {
+                // F6 or a click on "sorted by …" (2026-12-06, the user's asks): the next sort, wrapping, searched at once from the top row.
+                _sort = (_sort + 1) % HfText.Sorts.Count;
+                cursor = 0;
+                Search(TimeSpan.Zero);
+                continue;
+            }
+
+            // A legend item's click (2026-12-06): its word toggled in the search, which stays the one source of truth (typing it does the same);
+            // the fit cycle's steps the choice instead, kept out of the box (the user's ask).
             var words = LegendWords(fit);
+            if (pick.Button >= LegendIndex && pick.Button - LegendIndex < words.Count && fit.HasMarks && words[pick.Button - LegendIndex] == FitCycleWord)
+            {
+                lock (_gate)
+                {
+                    _fitChoice = NextFit(_fitChoice);
+                }
+
+                cursor = 0;
+                SearchIfChanged();
+                continue;
+            }
+
             if (pick.Button >= LegendIndex && pick.Button - LegendIndex < words.Count)
             {
                 string toggled = HfSearch.Toggle(_text, words[pick.Button - LegendIndex]);
@@ -387,6 +492,7 @@ internal sealed class HfMenu
                 }
 
                 _text = toggled;
+                _caret = _text.Length;
                 cursor = 0;
                 if (_text.Length == 0)
                 {
@@ -420,6 +526,7 @@ internal sealed class HfMenu
         {
             int next = (c.Index + 1) % c.Offer.Matches.Count;
             _text = Cut(c.Before + c.Offer.Matches[next].Word + " ");
+            _caret = _text.Length;
             _cycle = (c.Before, c.Offer, next);
             return;
         }
@@ -431,6 +538,7 @@ internal sealed class HfMenu
 
         string before = _text[..^o.Typed.Length];
         _text = Cut(before + o.Matches[0].Word + " ");
+        _caret = _text.Length;
         _cycle = o.Matches.Count > 1 ? (before, o, 0) : null;
     }
 
@@ -439,7 +547,7 @@ internal sealed class HfMenu
     // A search after the pause when the server part changed; none (and a waiting one dropped) when it is what is loaded.
     private void SearchIfChanged()
     {
-        string key = KeyOf(_text, _sort);
+        string key = KeyOf(_text, _sort, _fitChoice);
         lock (_gate)
         {
             if (key == _loadedKey && _failure is null)
@@ -464,7 +572,13 @@ internal sealed class HfMenu
     {
         string text = _text;
         int sort = _sort;
-        string key = KeyOf(text, sort);
+        HfFitChoice choice;
+        lock (_gate)
+        {
+            choice = _fitChoice;   // captured with the text, so a press while a search waits never mixes the two
+        }
+
+        string key = KeyOf(text, sort, choice);
         CancellationTokenSource cts;
         lock (_gate)
         {
@@ -474,10 +588,10 @@ internal sealed class HfMenu
             _pendingKey = key;
         }
 
-        _ = RunSearchAsync(text, sort, key, delay, cts);
+        _ = RunSearchAsync(text, sort, choice, key, delay, cts);
     }
 
-    private async Task RunSearchAsync(string text, int sort, string key, TimeSpan delay, CancellationTokenSource cts)
+    private async Task RunSearchAsync(string text, int sort, HfFitChoice choice, string key, TimeSpan delay, CancellationTokenSource cts)
     {
         var token = cts.Token;
         try
@@ -487,7 +601,7 @@ internal sealed class HfMenu
                 await Task.Delay(delay, _time, token).ConfigureAwait(false);
             }
 
-            var query = HfSearch.Parse(text);
+            var query = HfSearch.Parse(text).WithFit(choice);
             var fit = _fit();
             var outcome = await _hub.SearchAsync(query, HfText.Sorts[sort].Wire, ggufOnly: true, query.WantsCeiling ? fit.FitsCeiling : null, token).ConfigureAwait(false);
             Land(cts, key, outcome.Ok ? [.. outcome.Value!.Where(r => r.IsChat)] : null, outcome.Ok ? null : _hub.Sentence(outcome));
@@ -592,7 +706,7 @@ internal sealed class HfMenu
 
         var state = new RepoPage(read.Value!);
         var loads = Task.WhenAll(LoadHeaderAsync(state, cancellationToken), LoadCardAsync(state, cancellationToken));
-        var query = HfSearch.Parse(_text);
+        var query = HfSearch.Parse(_text).WithFit(_fitChoice);
         var tabs = Tabs(state, query);
         int tab = 0, stop = -1;
         while (true)
@@ -604,7 +718,7 @@ internal sealed class HfMenu
                 _ = loads.ContinueWith(_ => Cancel(stale), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
 
-            await _info.ShowAsync(HfText.Title + " · " + state.Repo.Id, tabs, tab, cancellationToken, [OpenAction, CopyIdAction], initialStop: stop,
+            await _info.ShowAsync(HfText.Title + " · " + state.Repo.Id, tabs, tab, cancellationToken, [OpenAction], initialStop: stop,
                 stale: loads.IsCompleted ? default : stale.Token).ConfigureAwait(false);
             tab = _info.LastTab;
             stop = _info.LastStop;
@@ -613,11 +727,6 @@ internal sealed class HfMenu
                 if (action.Key == OpenAction.Key)
                 {
                     _info.Status(MenuPane.NoticeKind.Notice, _open(HfHub.PageUrl(state.Repo.Id)));
-                }
-                else if (action.Key == CopyIdAction.Key)
-                {
-                    bool copied = _copy(state.Repo.Id);
-                    _info.Status(copied ? MenuPane.NoticeKind.Notice : MenuPane.NoticeKind.Error, copied ? HfText.CopiedId(state.Repo.Id) : HfText.CopyFailed);
                 }
 
                 continue;
@@ -639,7 +748,9 @@ internal sealed class HfMenu
             StopKeys = _ => HfText.FileStopKeys,
             Buttons =
             [
-                new InfoButton(HfText.CopyQuantButton, new InfoKey('q'), () => state.FileStops.Count > 0, stop => CopyQuant(state, stop)),
+                // No key (2026-12-06, the user's ask: Enter is the copy, q retired): Enter reaches the copy through StopKey only while the cursor's
+                // row is in view; keyed to Enter, the button would be checked first and copy a row scrolled out of sight.
+                new InfoButton(HfText.CopyButton, new InfoKey(null), () => state.FileStops.Count > 0, stop => CopyQuant(state, stop)),
                 new InfoButton(HfText.AskButton, new InfoKey('a'), () => state.FileStops.Count > 0, _ => Ask(HfText.AskQuant(state.Repo.Id))),
             ],
         };
@@ -657,9 +768,12 @@ internal sealed class HfMenu
             return InfoStopResult.Ignored;
         }
 
-        string reference = HfReport.QuantReference(state.Repo.Id, state.FileQuants[stop].Label);
+        // The tag that names this quant's file alone (2026-12-06, the user's pick), the Ollama hint only for a bare label.
+        var quant = state.FileQuants[stop];
+        string tag = HfReport.QuantTag(quant, state.Repo.Files.Select(f => f.Path).ToList());
+        string reference = state.Repo.Id + ":" + tag;
         bool copied = _copy(reference);
-        _info.Status(copied ? MenuPane.NoticeKind.Notice : MenuPane.NoticeKind.Error, copied ? HfText.CopiedQuant(reference) : HfText.CopyFailed);
+        _info.Status(copied ? MenuPane.NoticeKind.Notice : MenuPane.NoticeKind.Error, copied ? HfText.CopiedQuant(reference, tag == quant.Label) : HfText.CopyFailed);
         return InfoStopResult.Stay;
     }
 
@@ -738,8 +852,8 @@ internal sealed class HfMenu
     private int BodyWidth => Math.Max(40, _width() - 4);
 
     /// <summary>
-    /// The Files tab (2026-12-06, the user's layout): the header in two rows (what the model is, how it does here) and the running line, wrapped
-    /// and never cut; the legend row; the headed quant table (the stops); the side files in the table's columns; the estimate's note when some
+    /// The Files tab (2026-12-06, the user's layout): the header in two rows (what the model is, how it does here), wrapped and never cut (the
+    /// running line went later that day, the user's ask: the grid's <c>running</c> cell and vs-running column say it); the legend row; the headed quant table (the stops); the side files in the table's columns; the estimate's note when some
     /// size is one. Blank rows between. One renderable a drawn row, so a stop's line index is the drawn row the cursor goes on.
     /// </summary>
     private IRenderable FilesContent(RepoPage state, HfQuery query)
@@ -761,11 +875,6 @@ internal sealed class HfMenu
         var (what, here) = HeadLines(state, fit);
         Wrapped(what);
         Wrapped(here);
-        if (fit.Local.RunningLine(UntrustedText.OneLine) is { } running)
-        {
-            Wrapped(running);
-        }
-
         Blank();
         Wrapped(HfReport.LegendRow(fit), dim: true);
         Blank();
@@ -803,17 +912,17 @@ internal sealed class HfMenu
 
         foreach (var m in repo.Quants.Mmproj)
         {
-            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, HfText.MmprojName, m.Bytes is { } b ? HfText.Size(b) : "", fit.Effective.EmbeddedVision ? HfText.ProjectorCounted : "", UntrustedText.OneLine(m.Path), width))));
+            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, EmbeddedLlmText.VisionGlyph, HfText.MmprojName, m.Bytes is { } b ? HfText.Size(b) : "", ProjectorNote(fit.Effective), UntrustedText.OneLine(m.Path), width))));
         }
 
         foreach (var d in repo.Quants.Drafters)
         {
-            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, HfText.DrafterName, d.Bytes is { } b ? HfText.Size(b) : "", "", UntrustedText.OneLine(d.Path), width))));
+            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, EmbeddedLlmText.DrafterGlyph, HfText.DrafterName, d.Bytes is { } b ? HfText.Size(b) : "", DrafterNote(fit.Effective), UntrustedText.OneLine(d.Path), width))));
         }
 
         if (repo.Quants.Other.Count > 0)
         {
-            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, HfText.OtherName, HfText.Size(repo.Quants.Other.Sum(f => f.Bytes ?? 0)), HfText.FileCount(repo.Quants.Other.Count), "", width))));
+            lines.Add(new Markup(Theme.DimMarkup(SideRow(columns, "", HfText.OtherName, HfText.Size(repo.Quants.Other.Sum(f => f.Bytes ?? 0)), HfText.FileCount(repo.Quants.Other.Count), "", width))));
         }
 
         if (estimate)
@@ -884,7 +993,7 @@ internal sealed class HfMenu
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(quants);
         ArgumentNullException.ThrowIfNull(fit);
-        var names = quants.Select(q => q.Quant.Label).Concat([HfText.QuantHeading(null, false)[0], HfText.MmprojName, HfText.DrafterName, HfText.OtherName]);
+        var names = quants.Select(q => q.Quant.Title).Concat([HfText.QuantHeading(null, false)[0], HfText.MmprojName, HfText.DrafterName, HfText.OtherName]);
         int label = names.Max(TextCells.Width);
         int context = 0;
         if (shape is not null)
@@ -896,7 +1005,7 @@ internal sealed class HfMenu
     }
 
     private static string ContextOf(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext) =>
-        shape is not null && fit.Context(repo, q.Bytes, shape, modelContext) is { } pick ? HfReport.ContextWords(pick, fit) : "";
+        shape is not null && fit.ContextFor(repo, q, shape, modelContext) is { } pick ? HfReport.ContextWords(pick, fit) : "";
 
     /// <summary>The table's heading, its cells set to <see cref="QuantRow"/>'s widths. Pure.</summary>
     public static string HeadingRow(HfQuantColumns columns, string? context)
@@ -924,8 +1033,9 @@ internal sealed class HfMenu
 
     /// <summary>
     /// A quant's row on the Files tab (2026-12-06, the user's layout): two blanks for the cursor's pointer, the mark, the label (in the accent color
-    /// when the search <paramref name="named"/> it: the ▸ went, the pointer replacing only blanks), the size, the context, the catalog marks
-    /// (📦 ✔ ●), the size difference from the running model while one runs, the file; each cell set to its exact width, escaped, the row cut to
+    /// when the search <paramref name="named"/> it: the ▸ went, the pointer replacing only blanks; a shared label with its tier), the size, the
+    /// context, the catalog marks (📦 ✓; ● went 2026-12-06), the size difference from the running model while one runs (<c>running</c> on its own
+    /// row), the file; each cell set to its exact width, escaped, the row cut to
     /// <paramref name="width"/>. Markup. Pure.
     /// </summary>
     public static string QuantRow(HfRepo repo, HfQuantFit q, HfFit fit, HfKvShape? shape, long? modelContext, HfQuantColumns columns, bool named = false, int width = int.MaxValue)
@@ -937,7 +1047,7 @@ internal sealed class HfMenu
         var cells = new List<(string Text, bool Accent)>
         {
             ("  " + TextCells.Cell(q.Mark is { } m ? EmbeddedLlmText.FitGlyph(m) : "", 2) + " ", false),
-            (TextCells.Cell(q.Quant.Label, columns.Label), named),
+            (TextCells.Cell(q.Quant.Title, columns.Label), named),
         };
         string size = (q.Exact ? "" : "~") + HfText.Gb(q.Bytes);
         cells.Add((" " + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  ", false));
@@ -949,13 +1059,12 @@ internal sealed class HfMenu
         var entry = fit.Local.EntryFor(repo, q.Quant);
         bool runningEntry = entry is not null && fit.Local.Running is { } r && entry.Id == r.Id;
         string marks = TextCells.Cell(entry is not null ? HfText.CatalogGlyph : "", 2) + " "
-            + TextCells.Cell(entry is not null && fit.Local.Installed(entry) ? HfText.InstalledGlyph : "", 1) + " "
-            + TextCells.Cell(runningEntry ? HfText.RunningGlyph : "", 1);
+            + TextCells.Cell(entry is not null && fit.Local.Installed(entry) ? HfText.InstalledGlyph : "", 1);
         cells.Add((TextCells.Cell(marks, HfQuantColumns.MarksCells) + "  ", false));
         if (columns.Running)
         {
-            string versus = fit.Local.Running is { } running && !runningEntry
-                ? (q.Bytes - running.Model.Bytes >= 0 ? "+" : "−") + HfText.Gb(Math.Abs(q.Bytes - running.Model.Bytes))
+            string versus = runningEntry ? HfText.RunningCell
+                : fit.Local.Running is { } running ? (q.Bytes - running.Model.Bytes >= 0 ? "+" : "−") + HfText.Gb(Math.Abs(q.Bytes - running.Model.Bytes))
                 : "";
             cells.Add((TextCells.Cell(versus, HfQuantColumns.RunningCells) + " ", false));
         }
@@ -978,11 +1087,20 @@ internal sealed class HfMenu
         return markup.ToString();
     }
 
-    /// <summary>A side file's row in the table's columns: its name under Quant, its size under Size, a note from Context on, its path under File. Plain text.</summary>
-    private static string SideRow(HfQuantColumns columns, string name, string size, string note, string path, int width)
+    /// <summary>The projector row's note: <see cref="HfText.ProjectorCounted"/> while a start would load it (<see cref="EmbeddedFit.CountsProjector"/>), else none.</summary>
+    public static string ProjectorNote(AppSettingsData effective) => EmbeddedFit.CountsProjector(effective) ? HfText.ProjectorCounted : "";
+
+    /// <summary>The drafter row's note (2026-12-06, the user's ask): <see cref="HfText.DrafterCounted"/> while <see cref="EmbeddedFit.CountsDrafter"/>, else none.</summary>
+    public static string DrafterNote(AppSettingsData effective) => EmbeddedFit.CountsDrafter(effective) ? HfText.DrafterCounted : "";
+
+    /// <summary>
+    /// A side file's row in the table's columns: its glyph in the fit mark's place (👁️ a projector, ⚡ a drafter, the list's own; 2026-12-06,
+    /// the user's ask; blank for <c>other</c>), its name under Quant, its size under Size, a note from Context on, its path under File. Plain text.
+    /// </summary>
+    public static string SideRow(HfQuantColumns columns, string glyph, string name, string size, string note, string path, int width = int.MaxValue)
     {
         int noteCells = (columns.Context > 0 ? columns.Context + 1 : 0) + HfQuantColumns.MarksCells + 2 + (columns.Running ? HfQuantColumns.RunningCells + 1 : 0);
-        string row = new string(' ', HfQuantColumns.Lead) + TextCells.Cell(name, columns.Label) + " "
+        string row = "  " + TextCells.Cell(glyph, 2) + " " + TextCells.Cell(name, columns.Label) + " "
             + new string(' ', Math.Max(0, HfQuantColumns.SizeCells - TextCells.Width(size))) + size + "  "
             + (TextCells.Width(note) < noteCells ? TextCells.Cell(note, noteCells) : note + "  ")
             + path;

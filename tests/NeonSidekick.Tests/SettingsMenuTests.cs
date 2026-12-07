@@ -3142,11 +3142,12 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Same(network[0], await menu.PickServerAsync(network, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.DoesNotContain("size: ", Output);
 
-        var servers = new[] { Server(1234, "LM Studio", "lm"), Embedded("gemma-4-31b"), Embedded("gemma-4-e2b") };
+        var servers = new[] { Server(1234, "LM Studio", "lm"), Embedded("gemma-4-31b"), Embedded("gemma-4-e2b"), Embedded("gemma-4-31b-qat-uncensored") };
         Push(Keys.Char('s'));                   // 8GB (S since later on 2026-10-13): the 31B goes, LM Studio stays
-        Push(Keys.Up, Keys.Enter);              // opened on LM Studio (Self-hosted, 2026-12-06): up to E2B, Embedded's one row left
+        Push(Keys.Up, Keys.Enter);              // opened on LM Studio (Self-hosted, 2026-12-06): up to E2B, Embedded's one row left (the uncensored one hidden)
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.StartupServerTitle, CancellationToken.None));
-        Assert.Contains(" size: 8GB · ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // uncensored last (later on 2026-09-30); the glyphs since 2026-10-03; 32GB gone since 2026-10-05
+        // Uncensored last (later on 2026-09-30); the glyphs since 2026-10-03; 32GB gone since 2026-10-05; 📏 and ⛓️‍💥, no drafter, since 2026-12-06.
+        Assert.Contains(" 📏 size: 8GB · ⇅ sort (name) · ⛓️‍💥 uncensored ", Output);
         Assert.Contains("Esc = the first server found", Output);   // the first listed until 2026-12-06
 
         Push(Keys.Char('x'), Keys.Enter);       // uncensored (X since later on 2026-09-30): no embedded row passes, LM Studio is still there to pick
@@ -3377,25 +3378,47 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Empty(menu.TakeProfileCreatedNotices());
         Assert.Contains("+ Add a profile…", Output);
         Assert.Contains(ProfileText.CopySettingsRow(Profiles.DefaultName), Output);
-        Assert.Contains("Start fresh (defaults)", Output);
+        Assert.Contains("Start from the default settings", Output);
+        Assert.Contains("Start from new settings, everything disabled", Output);   // 2026-12-06
         pane.Dispose();
     }
 
     [Fact]
-    public async Task PickProfile_TheAddRow_StartFresh_MakesItFromTheDefaults()
+    public async Task PickProfile_TheAddRow_StartDefault_MakesItFromTheDefaults()
     {
         _settings.Update(d => d.TtsSpeed = 1.5);
         var (menu, pane) = PaneMenu();
         Push(Keys.Char('+'), Keys.Enter);
         PushText("clean");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);                             // Start fresh
+        Push(Keys.Down, Keys.Enter);                             // Start from the default settings
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
         Assert.Equal("clean", _settings.ProfileName);
         Assert.Equal(new AppSettingsData().TtsSpeed, _settings.Current.TtsSpeed);
-        Assert.Equal([ProfileText.ProfileCreatedFreshNotice("clean")], menu.TakeProfileCreatedNotices());
+        Assert.Equal([ProfileText.ProfileCreatedDefaultNotice("clean")], menu.TakeProfileCreatedNotices());
+        pane.Dispose();
+    }
+
+    /// <summary>The add row's third seed (2026-12-06, the user's ask): everything off and the root avatars, as <c>/profile add --root</c>.</summary>
+    [Fact]
+    public async Task PickProfile_TheAddRow_StartRoot_MakesItWithEverythingOff()
+    {
+        _settings.Update(d => d.TtsSpeed = 1.5);
+        var (menu, pane) = PaneMenu();
+        Push(Keys.Char('+'), Keys.Enter);
+        PushText("bare");
+        Push(Keys.Enter);
+        Push(Keys.Down, Keys.Down, Keys.Enter);                  // Start from new settings, everything disabled
+
+        Assert.True(await menu.PickProfileAsync(CancellationToken.None));
+
+        Assert.Equal("bare", _settings.ProfileName);
+        Assert.Equal(new AppSettingsData().TtsSpeed, _settings.Current.TtsSpeed);
+        Assert.Equal((App.MemoryMode.Off, false, false), (_settings.Current.MemoryMode, _settings.Current.AskUser, _settings.Current.AgentSkills));
+        Assert.Equal((Emojis.AvatarRules.RootModelAvatar, Emojis.AvatarRules.RootUserAvatar), (_settings.Current.ModelAvatar, _settings.Current.UserAvatar));
+        Assert.Equal([ProfileText.ProfileCreatedRootNotice("bare")], menu.TakeProfileCreatedNotices());
         pane.Dispose();
     }
 
@@ -3482,13 +3505,13 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Enter, Keys.Enter);                            // Copy
         Push(Keys.Enter, Keys.Char('+'), Keys.Enter);            // again from the list
         PushText("two");
-        Push(Keys.Enter, Keys.Down, Keys.Enter);                 // Start fresh
+        Push(Keys.Enter, Keys.Down, Keys.Enter);                 // Start from the default settings
         Push(Keys.Escape);
 
         Assert.True((await menu.ShowAsync(CancellationToken.None)).HasFlag(SettingsChanges.Profile));
 
         Assert.Equal("two", _settings.ProfileName);
-        Assert.Equal([ChatScreen.ProfileCreatedNotice("one"), ProfileText.ProfileCreatedFreshNotice("two")], menu.TakeProfileCreatedNotices());
+        Assert.Equal([ChatScreen.ProfileCreatedNotice("one"), ProfileText.ProfileCreatedDefaultNotice("two")], menu.TakeProfileCreatedNotices());
         pane.Dispose();
     }
 

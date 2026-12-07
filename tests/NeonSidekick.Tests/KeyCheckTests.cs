@@ -86,9 +86,13 @@ public class KeyCheckTests
         Assert.Contains("Alt+V", mac);
         Assert.Contains("Ctrl+Up", mac);   // the message jumps (2026-11-01): Mission Control's by default, so the probe can say it is held
         Assert.Contains("Ctrl+Down", mac);
+        Assert.Contains("Ctrl+Enter", mac);
+        Assert.DoesNotContain("Shift+Enter", mac);   // a Mac terminal sends it as Return (2026-12-06)
         var windows = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "", mac: false).Select(r => r.Pair), null).Select(c => c.Label).ToList();
         Assert.Contains("Ctrl+Right", windows);
         Assert.Contains("Ctrl+Delete", windows);
+        Assert.Contains("Ctrl+Enter", windows);
+        Assert.Contains("Shift+Enter", windows);   // the new line's second key (2026-12-06)
     }
 
     /// <summary>The message jumps' rows (2026-11-01): <c>Ctrl+Up / Down</c> is two chords to probe; <c>Option+Up / Down</c> none, as Option+Delete.</summary>

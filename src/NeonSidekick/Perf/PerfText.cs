@@ -52,20 +52,28 @@ public static class PerfText
     /// <summary>The model's tokens per second (2026-12-05, the user's ask): the Status bar's tok/s figure, a number alone as PROC's is. Pinned.</summary>
     public const string ToksLabel = "TOKS";
 
+    /// <summary>
+    /// The wait for the model's first token on the latest request (2026-12-06, the user's ask), in seconds (<see cref="Seconds"/>); TOKS' partner,
+    /// passed in by the screen as TOKS' figure is. Pinned.
+    /// </summary>
+    public const string TtftLabel = "TTFT";
+
     /// <summary>The model's background processes still running (2026-10-05, the user's ask): a count, not a share. Pinned.</summary>
     public const string ProcLabel = "PROC";
 
-    // The checklist's notes beside each meter (2026-09-30, App.PerfBarItems.Describe).
+    // The checklist's notes beside each meter (2026-09-30, App.PerfBarItems.Describe). GPU's, NET's, TOKS' and PROC's reworded on 2026-12-06
+    // (the user's picks): no internals ("NVIDIA, else Windows counters"), PROC's the model's background runs, not the machine's processes.
     public const string CpuNote = "processor load";
     public const string RamNote = "memory in use";
-    public static string GpuNote => OperatingSystem.IsMacOS() ? "GPU load" : "GPU load (NVIDIA, else Windows counters)";   // the Mac's, 2026-10-06; read since 2026-10-07
+    public const string GpuNote = "GPU load";
     public static string VramNote => OperatingSystem.IsMacOS() ? "GPU's share of unified memory" : "GPU memory in use";   // the Mac's GMEM, 2026-10-07
-    public const string NetNote = "network use, % of the link";
+    public const string NetNote = "network use, share of link speed";
     public const string NetDownNote = "download rate (bits/s)";
     public const string NetUpNote = "upload rate (bits/s)";
     public const string CtxNote = "context window in use";
-    public const string ToksNote = "the model's tokens per second";
-    public const string ProcNote = "background processes";
+    public const string ToksNote = "tokens per second";
+    public const string TtftNote = "time to first token";
+    public const string ProcNote = "background commands running";
 
     /// <summary>The <c>Performance bar</c> row's value with no meter checked (App.PerfBarItems.Value).</summary>
     public const string NoMeters = "off";
@@ -111,6 +119,19 @@ public static class PerfText
     public const string LedOn = "▰";
 
     public const string LedOff = "▱";
+
+    /// <summary>
+    /// TTFT's value (2026-12-06, the user's ask), four cells wide as a count's: one decimal under 10 s (<c>0.4s</c>, <c>3.1s</c>), whole seconds
+    /// from where the value rounds to 10 (<c> 10s</c>, <c> 95s</c>), capped at <c>999s</c> so it stays four cells. Pinned.
+    /// </summary>
+    public static string Seconds(TimeSpan wait)
+    {
+        double seconds = Math.Clamp(wait.TotalSeconds, 0, 999);
+        string text = seconds < 9.95
+            ? seconds.ToString("0.0", CultureInfo.InvariantCulture)
+            : Math.Round(seconds, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
+        return (text + "s").PadLeft(4);
+    }
 
     /// <summary>A count's value (2026-10-05, PROC), four cells wide as a share's: <c>   0</c>, <c>  12</c>. Pinned.</summary>
     public static string Count(int value) => value.ToString(CultureInfo.InvariantCulture).PadLeft(4);

@@ -74,6 +74,33 @@ public partial class ChatScreenTests
         Assert.True(shown);
     }
 
+    /// <summary>TTFT on the screen (2026-12-06, the user's ask): after a reply whose first piece came 500 ms in, the bar reads its wait.</summary>
+    [Fact]
+    public async Task ShowPerformanceBar_Ttft_ShowsTheWait_AfterAReply()
+    {
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 120;
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        _settings.Update(d => { d.TtsOutput = false; d.PerformanceBarItems = ["cpu", "ttft"]; d.PerformanceBarLook = "text"; });
+        _perfSource.Next = new PerfSnapshot(34, 62, null, null);
+        ReplyWithUsage();
+        var input = Scripted();
+        PushLine(input, "hello");
+        bool shown = false;
+        input.OnWait = () =>
+        {
+            input.OnWait = null;
+            _time.Advance(ScreenPane.Tick);
+            _time.Advance(ScreenPane.Tick);
+            shown = Output.Contains("CPU  34% · " + PerfText.TtftLabel + " 0.5s", StringComparison.Ordinal);
+            PushLine(input, "/exit");
+        };
+
+        await RunAsync();
+
+        Assert.True(shown);
+    }
+
     /// <summary>The bar's groups on the screen (later on 2026-10-13, the user's ask): CPU pinned left starts the row, VRAM pinned right ends it.</summary>
     [Fact]
     public async Task ShowPerformanceBar_DrawsThePinnedGroups_LeftAndRight()

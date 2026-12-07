@@ -50,6 +50,13 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// </summary>
     long? GpuBytes();
 
+    /// <summary>
+    /// The first bytes of <paramref name="model"/>'s weights file on disk (a split model's first part), up to the GGUF header's read, for
+    /// <c>/server</c>'s context cell (2026-12-06, the user's ask); null for a model not installed or a file that can't be read. Read once per
+    /// file per run (by path, size and write time); never the network.
+    /// </summary>
+    byte[]? HeaderBytes(EmbeddedModel model);
+
     /// <summary>What a start under <paramref name="effective"/> would download for the llama.cpp runtime first: 0 when it is installed.</summary>
     long RuntimeBytesToDownload(AppSettingsData effective);
 
@@ -169,6 +176,16 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     private readonly Lock _startingLock = new();
     private int _kills;
 
+    /// <summary>
+    /// How much of a weights file <see cref="HeaderBytes"/> reads: the GGUF header's own read (<c>HuggingFace.GgufHeader.ReadBytes</c>, 64 KB),
+    /// mirrored here so nothing under <c>EmbeddedLlm/</c> references <c>HuggingFace</c> (2026-12-06).
+    /// </summary>
+    public const int HeaderReadBytes = 64 * 1024;
+
+    // HeaderBytes' reads, by path, size and write time (2026-12-06): a replaced file is read again.
+    private readonly Dictionary<(string Path, long Length, DateTime Written), byte[]> _headers = [];
+    private readonly Lock _headersLock = new();
+
     /// <param name="files">The files: catalog, installs, runtimes.</param>
     /// <param name="host">The process host.</param>
     /// <param name="choose">The backend for a <c>Embedded backend</c> setting; <see cref="LlamaBackendDetect.Choose(string?)"/> when null.</param>
@@ -215,6 +232,53 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     public EmbeddedServerInfo? Running => _host.Running;
 
     public EmbeddedModelState State(EmbeddedModel model) => _files.State(model);
+
+    public byte[]? HeaderBytes(EmbeddedModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!_files.State(model).IsInstalled)
+        {
+            return null;
+        }
+
+        string path = _files.WeightsPath(model);
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists)
+            {
+                return null;
+            }
+
+            var key = (path, file.Length, file.LastWriteTimeUtc);
+            lock (_headersLock)
+            {
+                if (_headers.TryGetValue(key, out var held))
+                {
+                    return held;
+                }
+            }
+
+            byte[] bytes;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                bytes = new byte[(int)Math.Min(HeaderReadBytes, stream.Length)];
+                stream.ReadExactly(bytes);
+            }
+
+            lock (_headersLock)
+            {
+                _headers[key] = bytes;
+            }
+
+            return bytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Debug(Category, "Couldn't read " + model.Id + "'s header: " + ex.Message);
+            return null;
+        }
+    }
 
     public long BytesToDownload(EmbeddedModel model) => _files.BytesToDownload(model);
 

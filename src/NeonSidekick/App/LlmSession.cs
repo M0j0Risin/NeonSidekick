@@ -1095,7 +1095,8 @@ internal sealed partial class LlmSession : IDisposable
     /// The <c>/server</c> rows of the embedded model (2026-09-29): one per installed catalog model, asked nothing — every
     /// catalog model, installed or not, until later that day, when the user asked for the installed ones alone: a download
     /// starts from the catalog on <c>/settings</c>' Embedded tab. None when no embedded model is offered — no service, not
-    /// Windows x64, or <paramref name="effective"/>'s <c>Embedded servers enabled</c> off (2026-09-29) — or none is installed.
+    /// Windows x64, or <paramref name="effective"/>'s <c>Embedded servers enabled</c> off (2026-09-29) — or none is installed. A row's detail is
+    /// its size alone (<see cref="EmbeddedLlmText.InstalledDetail"/>, 2026-12-06, the user's ask: every row is installed).
     /// </summary>
     public IReadOnlyList<LlmServer> EmbeddedRows(AppSettingsData effective)
     {
@@ -1108,7 +1109,7 @@ internal sealed partial class LlmSession : IDisposable
         return embedded.Catalog.Where(model => embedded.State(model).IsInstalled).Select(model =>
         {
             var state = embedded.State(model);
-            var result = new ProbeResult(state.IsInstalled, [model.Id], EmbeddedLlmText.ModelDetail(model, state));
+            var result = new ProbeResult(state.IsInstalled, [model.Id], EmbeddedLlmText.InstalledDetail(model));
             return new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, result);
         }).ToList();
     }

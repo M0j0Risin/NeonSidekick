@@ -323,7 +323,7 @@ public class LlmSessionEmbeddedTests
         Assert.Equal(["LM Studio", "Embedded", "Embedded"], servers.Select(s => s.Name));
         Assert.All(servers.Skip(1), s => Assert.Equal(EmbeddedEndpoint.BaseUrl, s.BaseUrl));
         Assert.Equal(["gemma-4-12b", "gemma-4-e2b"], servers.Skip(1).Select(s => s.Result.ModelIds.Single()));
-        Assert.Equal(["installed · 8 GB", "installed · 4.3 GB"], servers.Skip(1).Select(s => s.Result.Detail));
+        Assert.Equal(["8 GB", "4.3 GB"], servers.Skip(1).Select(s => s.Result.Detail));   // the size alone (2026-12-06, the user's ask: every row is installed)
         Assert.All(servers.Skip(1), s => Assert.True(s.Result.Exists));
         Assert.Equal(
             ["installed · 8 GB", "download  · 9.2 GB", "download  · 11.3 GB", "download  · 24.5 GB", "download  · 7.1 GB", "download  · 7.8 GB",

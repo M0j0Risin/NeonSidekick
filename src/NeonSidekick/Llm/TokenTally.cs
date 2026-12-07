@@ -39,6 +39,7 @@ public sealed class TokenTally
     // The last reply is the model's before a connect (HideFromHint), until the next report: never promoted to the turn before.
     private bool _lastReplyStale;
     private TokenUsage _previousReply;
+    private TimeSpan? _lastKnownWait;
     private TokenUsage _conversation;
     private TokenUsage _session;
     private TokenUsage _lastRequest;
@@ -168,6 +169,14 @@ public sealed class TokenTally
     /// </summary>
     public double? LastKnownSpeed { get { lock (_gate) { return _lastReply.TokensPerSecond ?? _previousReply.TokensPerSecond; } } }
 
+    /// <summary>
+    /// The latest model request's wait for its first token (2026-12-06, the user's ask: the performance bar's TTFT): set by <see cref="Add"/>
+    /// from a request whose wait is known, so a burst or a reply sent whole leaves the one before showing, as <see cref="LastKnownSpeed"/>
+    /// does. Kept across <see cref="BeginTurn"/> and <see cref="ResetConversation"/> (still that model's), forgotten at <see cref="HideFromHint"/>.
+    /// Null until a request with a known wait.
+    /// </summary>
+    public TimeSpan? LastKnownWait { get { lock (_gate) { return _lastKnownWait; } } }
+
     /// <summary>Since launch or the last <see cref="ResetConversation"/>.</summary>
     public TokenUsage Conversation { get { lock (_gate) { return _conversation; } } }
 
@@ -223,6 +232,7 @@ public sealed class TokenTally
             _hintHidden = true;
             _previousReply = TokenUsage.Zero;
             _lastReplyStale = true;
+            _lastKnownWait = null;   // the old model's wait never reads as the new one's (2026-12-06)
         }
     }
 
@@ -234,6 +244,11 @@ public sealed class TokenTally
             _hintHidden = false;
             _lastReplyStale = false;
             _lastRequest = usage;
+            if (usage.AverageToFirstToken is { } wait)
+            {
+                _lastKnownWait = wait;
+            }
+
             _lastReply += usage;
             _conversation += usage;
             _session += usage;

@@ -213,7 +213,7 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 * **Switch:** needs *Embedded servers enabled*; Connect a model's *Download an embedded model* turns it on once your model is ready.
 * **Use:** `/server` and the startup picker list an **Embedded** row per installed model; `/model` picks between them.
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
-* **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored.
+* **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`), the context it would get (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored.
 * **Buttons** filter by size (any, `fits` when the GPU is read, up to 8 GB, up to 16 GB) and installed or not, sort by name or size, and filter by drafter; uncensored builds show only under **uncensored** (`x`). Keys: [Pane keys](INTERFACE.md#pane-keys).
 * **The catalog opens on `fits`** when the GPU is read, or on `any` when the model in use isn't marked ✅ or ⚠️, so its row shows. The marks follow *Embedded KV cache*.
 

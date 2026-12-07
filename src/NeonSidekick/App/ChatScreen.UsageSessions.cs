@@ -6,19 +6,18 @@ using Spectre.Console.Rendering;
 namespace NeonSidekick.App;
 
 // ── /usage › Sessions (2026-12-04, the user's ask: the /sessions picker as a /usage tab, after Context and before Bench) ─────────────────────
-// The stored conversations, one stop a row, typing filtering them (the user's pick), the cursor's session in the box under the list, and the
-// Session database section after it while no filter is typed (Bench's until then). Enter closes the pane for the row page (restore, rename,
+// The stored conversations, one stop a row, typing filtering them (the user's pick), the cursor's session in the box under the list (the
+// Session database section followed it until 2026-12-06, the Database tab's since). Enter closes the pane for the row page (restore, rename,
 // export, purge), then the tab opens again on the same row; Del closes it for the purge's yes/no, as Bench's delete does. 📁 here (Alt+H) keeps
-// to the working folder's sessions. The list and the section's figures are read once a visit and again only after a change.
+// to the working folder's sessions. The list is read once a visit and again only after a change.
 
 internal sealed partial class ChatScreen
 {
-    // The visit's state: the filter typed and the here switch (both kept across the pane's close and reopen), the store's list and the
-    // database's figures as read (the tab rebuilds on every filter key), the last build (its stops' sessions), and the row to come back to.
+    // The visit's state: the filter typed and the here switch (both kept across the pane's close and reopen), the store's list as read (the tab
+    // rebuilds on every filter key), the last build (its stops' sessions), and the row to come back to.
     private string _usageSessionsFilter = "";
     private bool _usageSessionsHere;
     private IReadOnlyList<SessionSummary>? _usageSessionsAll;
-    private SessionDbStats? _usageSessionsStats;
     private UsageText.SessionsLayoutResult? _sessionsLayout;
     private long? _usageSessionsReturn;
     private int _usageSessionsReturnIndex = -1;
@@ -29,7 +28,7 @@ internal sealed partial class ChatScreen
         _usageSessionsFilter = "";
         _usageSessionsHere = here;
         _usageSessionsAll = null;
-        _usageSessionsStats = null;
+        _usageDatabaseStats = null;
         _sessionsLayout = null;
         _usageSessionsReturn = null;
         _usageSessionsReturnIndex = -1;
@@ -51,39 +50,25 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The Sessions tab's content, its stops kept for the keys: the store's list (all, or the working folder's under 📁 here) under the filter,
-    /// then the database's section while no filter hides it. Both read once a visit (<see cref="UsageSessionsChanged"/> reads them again).
+    /// read once a visit (<see cref="UsageSessionsChanged"/> reads it again).
     /// </summary>
     private IRenderable UsageSessionsTab()
     {
         var all = _usageSessionsAll ??= _sessions.List(0);
         string? root = _files.Root;
         var listed = _usageSessionsHere ? all.Where(s => FolderMatch.Same(s.Cwd, root)).ToList() : all;
-        string filter = _usageSessionsFilter;
-        var stats = filter.Length == 0 ? _usageSessionsStats ??= UsageDatabaseStats() : null;
         int width = Math.Max(1, _pane.Profile.Width);
-        var layout = UsageText.SessionsLayout(listed, _sessionId, root, _usageSessionsHere, filter, _time.LocalTimeZone, stats, UsageBodyWidth(),
+        var layout = UsageText.SessionsLayout(listed, _sessionId, root, _usageSessionsHere, _usageSessionsFilter, _time.LocalTimeZone,
             r => ScreenPane.RenderLines(r, _pane, width).Count);
         _sessionsLayout = layout;
         return layout.Content;
     }
 
-    /// <summary>
-    /// The Session database section's figures (2026-11-29, the user's ask), read when the tab is built: the unreadable sentinel while the
-    /// store can't be read, so the section says so rather than vanishing.
-    /// </summary>
-    private SessionDbStats UsageDatabaseStats()
-    {
-        var effective = _effective();
-        return _sessions.DatabaseStats(_time.GetUtcNow(), effective.SessionRetentionDays, _time.LocalTimeZone) is { } stats
-            ? stats with { Logging = effective.SessionLogging }
-            : SessionDbStats.Unreadable;
-    }
-
-    /// <summary>The session a Sessions stop stands for in the build the user saw (a list row's, a biggest session's); null out of range.</summary>
+    /// <summary>The session a Sessions stop stands for in the build the user saw (a list row's); null out of range.</summary>
     private long? UsageSessionAt(int stop) =>
         _sessionsLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop] : null;
 
-    /// <summary>The box under the list (2026-12-04, the picker's footer): the cursor's session in full, a biggest one's looked up by id.</summary>
+    /// <summary>The box under the list (2026-12-04, the picker's footer): the cursor's session in full, looked up by id when the list lacks it.</summary>
     private MenuFooter? UsageSessionFooter(int stop)
     {
         if (UsageSessionAt(stop) is not { } id)
@@ -228,13 +213,15 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A rename or a purge from the tab (2026-12-04): the list and the figures read again at the next build, and the session's name on the upper
-    /// rule read again (the old picker's close did it, "the pane may have renamed this conversation"), on the turn's task under a reply.
+    /// A rename or a purge from the tab (2026-12-04): the list and the Database tab's figures (2026-12-06) read again at the next build, and the
+    /// session's name on the upper rule read again (the old picker's close did it, "the pane may have renamed this conversation"), on the turn's
+    /// task under a reply.
     /// </summary>
     private void UsageSessionsChanged()
     {
         _usageSessionsAll = null;
-        _usageSessionsStats = null;
+        _usageDatabaseStats = null;
+        _usageModelStats = null;
         if (_turnRunning)
         {
             Post(RefreshSessionTitle);

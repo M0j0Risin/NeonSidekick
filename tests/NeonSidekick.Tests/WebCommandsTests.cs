@@ -220,6 +220,7 @@ public sealed class WebCommandsTests
     [InlineData("/usage sessions 12", WebCommandKind.Run)]
     [InlineData("/usage sessions purge 3", WebCommandKind.Refused)]
     [InlineData("/usage bench", WebCommandKind.Refused)]
+    [InlineData("/usage database", WebCommandKind.Refused)]   // 2026-12-06: the Database tab, the pane's as /usage is
     [InlineData("/skills", WebCommandKind.Refused)]
     [InlineData("/youtube", WebCommandKind.Refused)]
     [InlineData("/queue clear", WebCommandKind.Refused)]

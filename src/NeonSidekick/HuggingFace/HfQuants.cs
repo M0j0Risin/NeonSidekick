@@ -12,6 +12,15 @@ public sealed record HfQuant(string Label, IReadOnlyList<string> Paths, long? By
 {
     /// <summary>The label with <c>UD-</c> looked past, as the search's quant words match it.</summary>
     public string Bare => HfQuants.Bare(Label);
+
+    /// <summary>
+    /// What tells this quant from others of the same label in its repo (2026-12-06, the user's ask: nine files read <c>NVFP4</c>): <c>VERY-LOW</c>,
+    /// <c>ORIG</c>, <c>Instruct</c>; null when its label is alone in the repo or nothing tells them apart (<see cref="HfQuants.Group"/>).
+    /// </summary>
+    public string? Tier { get; init; }
+
+    /// <summary>The Quant column's text: the label, then the tier when there is one (<c>NVFP4 VERY-LOW</c>).</summary>
+    public string Title => Tier is null ? Label : Label + " " + Tier;
 }
 
 /// <summary>A repo's files sorted out: the weight quants (smallest first), the projectors, the drafters, and everything else.</summary>
@@ -58,6 +67,9 @@ public static partial class HfQuants
 
     [GeneratedRegex(@"^Q(\d)_K", RegexOptions.CultureInvariant)]
     private static partial Regex KFamily();
+
+    [GeneratedRegex(@"[^-_.]+", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenPattern();
 
     /// <summary>The quant label in a file name, upper-cased (<c>UD-</c> kept), or null for none. The last match wins: <c>X-Q4_K_M.gguf</c>.</summary>
     public static string? Label(string path)
@@ -175,28 +187,86 @@ public static partial class HfQuants
             .OrderBy(q => q.Bytes ?? (long)((Bits(q.Label) ?? 99) * 1e9))
             .ThenBy(q => q.Label, StringComparer.Ordinal)
             .ToList();
+
+        // A label two or more quants share gets each a tier (2026-12-06, the user's ask), worked on each one's file name.
+        var tiers = new Dictionary<HfQuant, string?>(ReferenceEqualityComparer.Instance);
+        foreach (var shared in list.GroupBy(q => q.Label, StringComparer.Ordinal).Where(g => g.Count() > 1))
+        {
+            var members = shared.ToList();
+            var found = Tiers(members.Select(m => Stem(m.Paths[0])).ToList());
+            for (int i = 0; i < members.Count; i++)
+            {
+                tiers[members[i]] = found[i];
+            }
+        }
+
+        list = list.Select(q => tiers.TryGetValue(q, out string? tier) && tier is not null ? q with { Tier = tier } : q).ToList();
         return new HfQuantSet(list, mmproj, drafters, other);
 
         static string Parts(int n) => n.ToString(CultureInfo.InvariantCulture) + " parts";
     }
 
+    /// <summary>
+    /// A file's stem: the file name alone (its folder off, so a split quant's <c>Q4_K_M/</c> never reads as a tier), a shard's
+    /// <c>-00001-of-00003</c> and <c>.gguf</c> cut.
+    /// </summary>
+    public static string Stem(string path)
+    {
+        string name = SplitPattern().Replace(FileName(path), "");
+        return name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? name[..^5] : name;
+    }
+
+    /// <summary>
+    /// The tiers of quants that share a label, from their <see cref="Stem"/>s (2026-12-06): (1) the text after the label's last match, its leading
+    /// separator and a leading <c>MTP</c> token dropped (<c>VERY-LOW</c>), when every member has one and no two share it; else (2) the text before
+    /// the label with the group's common whole-token prefix trimmed (<c>Instruct</c> beside none), when no two share it; else (3) none. Never a
+    /// character-level trim: <c>LOW</c> beside <c>VERY-LOW</c> would cut to nothing and <c>VERY</c>.
+    /// </summary>
+    private static string?[] Tiers(IReadOnlyList<string> stems)
+    {
+        var cut = stems.Select(s => LabelPattern().Matches(s) is { Count: > 0 } m ? (Before: s[..m[^1].Index], After: s[(m[^1].Index + m[^1].Length)..]) : (Before: s, After: "")).ToList();
+        var after = cut.Select(c => DropMtp(c.After.TrimStart('-', '_', '.'))).ToList();
+        if (after.All(a => a.Length > 0) && after.Distinct(StringComparer.OrdinalIgnoreCase).Count() == after.Count)
+        {
+            return [.. after];
+        }
+
+        var tokens = cut.Select(c => TokenPattern().Matches(c.Before)).ToList();
+        int common = 0;
+        while (tokens.All(t => t.Count > common) && tokens.All(t => string.Equals(t[common].Value, tokens[0][common].Value, StringComparison.OrdinalIgnoreCase)))
+        {
+            common++;
+        }
+
+        var before = cut.Select((c, i) => tokens[i].Count > common ? c.Before[tokens[i][common].Index..].TrimEnd('-', '_', '.') : "").ToList();
+        return before.Distinct(StringComparer.OrdinalIgnoreCase).Count() == before.Count
+            ? [.. before.Select(b => b.Length == 0 ? null : b)]
+            : new string?[stems.Count];
+
+        static string DropMtp(string text) =>
+            text.StartsWith("MTP", StringComparison.OrdinalIgnoreCase) && (text.Length == 3 || text[3] is '-' or '_' or '.') ? text[3..].TrimStart('-', '_', '.') : text;
+    }
+
     /// <summary>The labels a repo's files carry, as the completion counts them (bare, <c>UD-</c> kept apart).</summary>
     public static IEnumerable<string> Labels(HfRepo repo) => repo.Quants.Quants.Select(q => q.Label).Distinct(StringComparer.Ordinal);
 
-    /// <summary>The range a footer shows: <c>Q2_K–Q8_0 · BF16</c> (the low and high weight quants, then the full-precision ones).</summary>
+    /// <summary>
+    /// The range a footer shows: <c>Q2_K–Q8_0 · BF16</c> (the low and high weight quants, then the full-precision ones). The low labels are taken
+    /// distinct (2026-12-06), so a repo of one shared label reads <c>NVFP4</c>, not <c>NVFP4–NVFP4</c>.
+    /// </summary>
     public static string Range(HfQuantSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
-        var low = set.Quants.Where(q => !IsFull(q.Label)).ToList();
+        var low = set.Quants.Where(q => !IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
         var full = set.Quants.Where(q => IsFull(q.Label)).Select(q => q.Label).Distinct(StringComparer.Ordinal).ToList();
         var parts = new List<string>();
         if (low.Count == 1)
         {
-            parts.Add(low[0].Label);
+            parts.Add(low[0]);
         }
         else if (low.Count > 1)
         {
-            parts.Add(low[0].Label + "–" + low[^1].Label);
+            parts.Add(low[0] + "–" + low[^1]);
         }
 
         parts.AddRange(full);

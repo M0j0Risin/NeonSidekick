@@ -145,6 +145,30 @@ public class InputLineTests : IDisposable
         Assert.Equal("a", await SubmitAsync());
     }
 
+    /// <summary>Shift+Enter on the chat line (2026-12-06, the user's ask) types a line break, as Ctrl+Enter does; the next Enter sends both lines.</summary>
+    [Fact]
+    public async Task ShiftEnter_OnTheChatLine_BreaksTheLine_AndEnterSendsIt()
+    {
+        Type("a");
+        Push(Keys.ShiftEnter);
+        Type("b");
+        Push(Keys.Enter);
+
+        var submitted = Assert.IsType<InputResult.Submitted>(await _line.ReadAsync(multiline: true));
+        Assert.Equal("a\nb", submitted.Text);
+        Assert.Equal(new[] { "a\nb" }, _line.History);
+    }
+
+    /// <summary>A field that is not multi-line takes Shift+Enter as Enter, as it takes Ctrl+Enter.</summary>
+    [Fact]
+    public async Task ShiftEnter_OnAField_Submits()
+    {
+        Type("a");
+        Push(Keys.ShiftEnter);
+
+        Assert.Equal("a", await SubmitAsync());
+    }
+
     [Fact]
     public async Task Escape_WithText_ClearsAndKeepsReading()
     {

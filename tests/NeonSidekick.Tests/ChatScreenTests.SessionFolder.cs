@@ -162,13 +162,13 @@ public partial class ChatScreenTests
 }
 
 /// <summary>
-/// <c>/usage bench</c> with no pane prints the Models table first (2026-11-30, the user's ask; <c>/usage models</c> printed it alone from
-/// 2026-11-21 until the word went).
+/// <c>/usage database</c> with no pane prints the Models table after the Session database (2026-12-06, the user's ask; <c>/usage bench</c>
+/// printed it first from 2026-11-30, <c>/usage models</c> alone from 2026-11-21 until the word went).
 /// </summary>
 public partial class ChatScreenTests
 {
     [Fact]
-    public async Task UsageBench_WithoutThePane_PrintsTheModelRowsFirst()
+    public async Task UsageDatabase_WithoutThePane_PrintsTheModelRows_AfterTheSection()
     {
         _settings.Update(d => d.TtsOutput = false);
         using (var store = OpenSessions())
@@ -177,7 +177,7 @@ public partial class ChatScreenTests
             store.AppendTurn(id, "q", "r", 2, [], [], 0, 3, 40, false, model: "qwen3-scorecard");
         }
 
-        PushLine("/usage bench");
+        PushLine("/usage database");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -187,7 +187,8 @@ public partial class ChatScreenTests
         Assert.Contains("Turns", output);
         Assert.Contains("qwen3-scorecard", output);
         Assert.DoesNotContain(UsageText.NothingCounted, output);
-        Assert.True(output.IndexOf(UsageText.BenchTestsHeading, StringComparison.Ordinal) > models, "Models above Tests");
+        int section = output.IndexOf(UsageText.SessionsDatabaseHeading, StringComparison.Ordinal);
+        Assert.True(section >= 0 && section < models, "the section above Models");
     }
 }
 

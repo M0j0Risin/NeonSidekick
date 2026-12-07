@@ -7,14 +7,27 @@ using Spectre.Console.Rendering;
 
 namespace NeonSidekick.App;
 
-// ── The Session database section (2026-11-29, the user's ask and picks: layout C, the file and free space, how much is measured, retention
-// and logging, the turns a week and the biggest sessions) ───────────────────────────────────────────────────────────────────────────────
-// The profile's sessions.db itself. The Bench tab's, below Recent runs, until 2026-12-04 (the user's ask); since then the Sessions tab's, after
-// the list, while no filter is typed (UsageText.Sessions.cs). The biggest sessions are stops, as a list row is: Enter opens one, Del purges it.
+// ── The Database tab (2026-12-06, the user's asks and picks: the Session database section, then Models, between Sessions and Bench) ────────
+// The Session database section (2026-11-29, the user's ask and picks: layout C, the file and free space, how much is measured, retention and
+// logging, the turns a week) is the profile's sessions.db itself: the Bench tab's, below Recent runs, until 2026-12-04; the Sessions tab's,
+// after the list, until 2026-12-06. Its three biggest sessions (stops that opened or purged one) went on 2026-12-06 ("we don't need it here").
+// Models (every model across the saved sessions, the one in use marked) was the Bench tab's top until then. A read-only tab: no stops.
 
 public static partial class UsageText
 {
-    /// <summary>The section's heading (Bench's until 2026-12-04, the Sessions tab's since).</summary>
+    /// <summary>The tab's title (2026-12-06, the user's ask). Pinned.</summary>
+    public const string DatabaseTabTitle = "Database";
+
+    /// <summary>The Database tab's index among <c>/usage</c>' leaves: the third (2026-12-06), after Sessions and before Bench.</summary>
+    public const int DatabaseTabIndex = 2;
+
+    /// <summary>The word <c>/usage database</c> takes (2026-12-06). Pinned.</summary>
+    public const string DatabaseWord = "database";
+
+    /// <summary>The argument list's note beside <see cref="DatabaseWord"/>.</summary>
+    public const string DatabaseWordNote = "the session database and each model's use";
+
+    /// <summary>The section's heading (Bench's until 2026-12-04, the Sessions tab's until 2026-12-06, the Database tab's since).</summary>
     public const string SessionsDatabaseHeading = "Session database";
 
     /// <summary>The one dim line while the store can't be read.</summary>
@@ -30,8 +43,6 @@ public static partial class UsageText
     public const string DbMeasuredLabel = "Measured";
 
     public const string DbWeeksLabel = "Turns/week";
-
-    public const string DbBiggestLabel = "Biggest";
 
     /// <summary>A share whose column this run hasn't got.</summary>
     public const string DbNotRecorded = "not recorded";
@@ -119,57 +130,38 @@ public static partial class UsageText
         return (plain + tail, markup + "[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(tail) + "[/]");
     }
 
+    /// <summary>A row of the tab (2026-12-04, a Bench row until then): its plain text and what the pane draws.</summary>
+    private sealed record DatabaseRow(string Plain, IRenderable Shown);
+
     /// <summary>
-    /// The Biggest rows as (plain, markup), one a session: <c>#id</c> right-aligned to the widest, the title cut in the middle, the size, the
-    /// turns and the last update; narrow, the date goes first, then the turns.
+    /// The Database tab (2026-12-06, the user's ask): the Session database section, a blank row, then Models (every model across the saved
+    /// sessions, the one in use marked), each row indented as Bench's and Sessions' are. No stops: the info pane's own keys scroll and find.
     /// </summary>
-    public static IReadOnlyList<(string Plain, string Markup)> DbBiggestRows(IReadOnlyList<BigSession> biggest, int room, TimeZoneInfo? zone = null)
+    public static IRenderable DatabaseTab(SessionDbStats stats, ModelsFacts models, int width) =>
+        new Rows(DatabaseTabRows(stats, models, Math.Max(1, width)).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+
+    /// <summary>The tab's lines with no pane (2026-12-06; the Session database section the Sessions tab's, Models Bench's, until then).</summary>
+    public static IEnumerable<string> DatabaseLines(SessionDbStats stats, ModelsFacts models, int width) =>
+        DatabaseTabRows(stats, models, Math.Max(1, width)).Select(r => r.Plain);
+
+    private static IEnumerable<DatabaseRow> DatabaseTabRows(SessionDbStats stats, ModelsFacts models, int width)
     {
-        zone ??= TimeZoneInfo.Local;   // the figures' zone (2026-12-03, the review's #26), as the weeks read them
-        ArgumentNullException.ThrowIfNull(biggest);
-        if (biggest.Count == 0)
+        ArgumentNullException.ThrowIfNull(stats);
+        ArgumentNullException.ThrowIfNull(models);
+        foreach (var row in DatabaseRows(stats, width))
         {
-            return [];
+            yield return row;
         }
 
-        var ids = biggest.Select(b => SessionText.Id(b.Id)).ToList();
-        var sizes = biggest.Select(b => FileText.Size(b.Bytes)).ToList();
-        var turns = biggest.Select(b => SessionText.Turns(b.Turns)).ToList();
-        var dates = biggest.Select(b => TimeZoneInfo.ConvertTime(b.Updated, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
-        int idW = ids.Max(TextCells.Width), sizeW = sizes.Max(TextCells.Width), turnsW = turns.Max(TextCells.Width), dateW = 10;
-        bool showTurns = true, showDate = true;
-        int TitleRoom() => room - idW - BenchGap - BenchGap - sizeW - (showTurns ? BenchGap + turnsW : 0) - (showDate ? BenchGap + dateW : 0);
-        if (TitleRoom() < ModelsModelMin)
+        yield return new DatabaseRow("", new Text(""));
+        yield return new DatabaseRow(SectionRule.Lead + " " + ModelsHeading, new SectionRule(SectionRule.Markup(ModelsHeading)));
+        foreach (var row in ModelsRows(models.Stats, models.Logging, width, models.IsPrivate, models.Current))
         {
-            showDate = false;
+            yield return new DatabaseRow(row.Text, ModelsRowShown(row));
         }
-
-        if (TitleRoom() < ModelsModelMin)
-        {
-            showTurns = false;
-        }
-
-        int titleW = Math.Max(1, Math.Min(biggest.Max(b => TextCells.Width(b.Title)), TitleRoom()));
-        static string Pad(string text, int cells) => text + new string(' ', Math.Max(0, cells - TextCells.Width(text)));
-        static string Right(string text, int cells) => new string(' ', Math.Max(0, cells - TextCells.Width(text))) + text;
-        string gap = new(' ', BenchGap);
-        var rows = new List<(string, string)>();
-        for (int i = 0; i < biggest.Count; i++)
-        {
-            string id = Right(ids[i], idW);
-            string title = Pad(CutMiddle(biggest[i].Title, titleW), titleW);
-            string rest = gap + Right(sizes[i], sizeW) + (showTurns ? gap + Right(turns[i], turnsW) : "") + (showDate ? gap + dates[i] : "");
-            string plain = (id + gap + title + rest).TrimEnd();
-            rows.Add((plain, "[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(id) + "[/]" + gap + Markup.Escape(title) + Markup.Escape(rest.TrimEnd())));
-        }
-
-        return rows;
     }
 
-    /// <summary>A row of the section (2026-12-04, a Bench row until then): its plain text, what the pane draws, and the session it stands for (a biggest session's).</summary>
-    private sealed record DatabaseRow(string Plain, IRenderable Shown, long? Session = null);
-
-    /// <summary>The section's rows (2026-11-29): the heading, then its lines; a biggest session's row a stop.</summary>
+    /// <summary>The section's rows (2026-11-29): the heading, then its lines.</summary>
     private static IEnumerable<DatabaseRow> DatabaseRows(SessionDbStats stats, int width)
     {
         yield return new DatabaseRow(SectionRule.Lead + " " + SessionsDatabaseHeading, new SectionRule(SectionRule.Markup(SessionsDatabaseHeading)));
@@ -182,10 +174,10 @@ public static partial class UsageText
         string gap = new(' ', BenchGap);
         int room = Math.Max(1, width - DbLabelCells - BenchGap);
         static string Label(string label) => label + new string(' ', Math.Max(0, DbLabelCells - TextCells.Width(label)));
-        DatabaseRow Line(string label, string plainValue, string markupValue, long? session = null)
+        DatabaseRow Line(string label, string plainValue, string markupValue)
         {
             string plain = (Label(label) + gap + plainValue).TrimEnd();
-            return new DatabaseRow(plain, new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(Label(label)) + "[/]" + gap + markupValue), session);
+            return new DatabaseRow(plain, new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(Label(label)) + "[/]" + gap + markupValue));
         }
 
         DatabaseRow Plain(string label, string value) => Line(label, value, Markup.Escape(value));
@@ -200,16 +192,6 @@ public static partial class UsageText
             {
                 yield return new DatabaseRow("", new Text(""));
                 yield return Line(DbWeeksLabel, weeks.Plain, weeks.Markup);
-            }
-        }
-
-        if (stats.Sessions > 0 && stats.Biggest.Count > 0)
-        {
-            yield return new DatabaseRow("", new Text(""));
-            var rows = DbBiggestRows(stats.Biggest, room, stats.Zone);
-            for (int i = 0; i < rows.Count; i++)
-            {
-                yield return Line(i == 0 ? DbBiggestLabel : "", rows[i].Plain, rows[i].Markup, stats.Biggest[i].Id);
             }
         }
     }

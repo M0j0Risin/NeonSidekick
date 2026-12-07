@@ -31,9 +31,11 @@ public static class Keys
     /// record carries, not looked at); a plain Enter sends. The type-ahead under a reply
     /// (<see cref="KeySource"/>) ends a line only on a plain Enter for the same reason, and a field
     /// that is not multi-line (a settings slot) takes Ctrl+Enter as Enter.
+    /// Shift+Enter too since 2026-12-06 (the user's ask; the Web UI's box already worked so). A Mac
+    /// terminal sends Shift+Enter as a plain Return, so there it still sends and Ctrl+Enter stays the line break.
     /// </summary>
     public static bool IsLineBreak(ConsoleKeyInfo key) =>
-        key.Key == ConsoleKey.Enter && (key.Modifiers & ConsoleModifiers.Control) != 0;
+        key.Key == ConsoleKey.Enter && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Shift)) != 0;
 
     /// <summary>
     /// Ctrl+O: every tool run in the transcript unfolded, or folded again (2026-09-22, the user's
@@ -330,7 +332,7 @@ public static class Keys
     /// <summary>The Ctrl+Alt chord for <paramref name="key"/> as a US layout delivers it (later on 2026-09-30): no character, Control and Alt.</summary>
     public static ConsoleKeyInfo CtrlAlt(ConsoleKey key) => new('\0', key, false, true, true);
 
-    /// <summary>A plain Enter (or Shift+Enter, Alt+Enter): the key that sends a line and ends a type-ahead line; Ctrl+Enter is <see cref="IsLineBreak"/>.</summary>
+    /// <summary>A plain Enter (or Alt+Enter): the key that sends a line and ends a type-ahead line; Ctrl+Enter and Shift+Enter are <see cref="IsLineBreak"/> (2026-12-06).</summary>
     public static bool IsSend(ConsoleKeyInfo key) => key.Key == ConsoleKey.Enter && !IsLineBreak(key);
 
     /// <summary>A printable character with no <see cref="ConsoleKey"/> (what a pasted or typed glyph looks like).</summary>
@@ -349,6 +351,9 @@ public static class Keys
 
     /// <summary>Ctrl+Enter as the console delivers it: the LF character with the key and Control (a line break in the draft).</summary>
     public static ConsoleKeyInfo CtrlEnter => new('\n', ConsoleKey.Enter, false, false, true);
+
+    /// <summary>Shift+Enter as the console delivers it: the CR character with the key and Shift (a line break in the draft since 2026-12-06).</summary>
+    public static ConsoleKeyInfo ShiftEnter => new('\r', ConsoleKey.Enter, true, false, false);
     public static ConsoleKeyInfo Escape => Key(ConsoleKey.Escape);
     public static ConsoleKeyInfo Backspace => Key(ConsoleKey.Backspace);
     public static ConsoleKeyInfo Delete => Key(ConsoleKey.Delete);

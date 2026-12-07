@@ -13,7 +13,8 @@ namespace NeonSidekick.App;
 // /bench history (/usage bench opens the same tab). Since 2026-11-29 (the user's ask and picks) In use is the Context tab's Models section
 // (UsageText.Models.cs), so the tab is Tests, Recent runs and the Session database. Since 2026-11-30 (the user's ask and pick) In use is
 // back at the tab's top as Models, the model in use marked; Context keeps a one-model copy. /usage models (2026-11-21 to 2026-11-30) is gone.
-// Since 2026-12-04 (the user's ask) the Session database is the Sessions tab's.
+// Since 2026-12-04 (the user's ask) the Session database is the Sessions tab's. Since 2026-12-06 (the user's ask) Models is the Database tab's:
+// the tab opens on Tests.
 
 public static partial class UsageText
 {
@@ -21,16 +22,17 @@ public static partial class UsageText
     public const string BenchTabTitle = "Bench";
 
     /// <summary>
-    /// The Bench tab's index: the third since 2026-12-04 (the Sessions tab before it); the second from 2026-11-28 (Item #6 of the /usage cleanup,
-    /// the user's ask: <c>Context · Bench · Prompt …</c>, the two usage tabs together); after Skills until then (2026-11-27, the last-3 review's #4).
+    /// The Bench tab's index: the fourth since 2026-12-06 (the Database tab before it); the third from 2026-12-04 (the Sessions tab before it);
+    /// the second from 2026-11-28 (Item #6 of the /usage cleanup, the user's ask: <c>Context · Bench · Prompt …</c>, the two usage tabs together);
+    /// after Skills until then (2026-11-27, the last-3 review's #4).
     /// </summary>
-    public const int BenchTabIndex = 2;
+    public const int BenchTabIndex = 3;
 
     /// <summary>The word <c>/usage bench</c> takes (2026-11-27).</summary>
     public const string BenchWord = "bench";
 
     /// <summary>The argument list's note beside <see cref="BenchWord"/>.</summary>
-    public const string BenchWordNote = "each model in use and on /bench";   // without "in use and" 2026-11-29 to 2026-11-30, while Models sat on Context
+    public const string BenchWordNote = "each model's /bench results";   // 2026-12-06, Models the Database tab's; "each model in use and on /bench" until then
 
     /// <summary>The tab's section headings (In use's went to Context as Models on 2026-11-29, and came back as <see cref="ModelsHeading"/> on 2026-11-30).</summary>
     public const string BenchTestsHeading = "Tests";
@@ -40,10 +42,17 @@ public static partial class UsageText
     /// <summary>A grid row's level for a run saved before the level was.</summary>
     public const string BenchNoLevel = "—";
 
-    /// <summary>The grid's two last columns' headings.</summary>
+    /// <summary>The grid's last columns' headings: the score, then (2026-12-06, the user's ask, instead of <c>last run</c>) the input and output speeds.</summary>
     public const string BenchScoreHeading = "score";
 
-    public const string BenchLastRunHeading = "last run";
+    public const string BenchInHeading = "in";
+
+    public const string BenchOutHeading = "out";
+
+    /// <summary>Recent runs' token columns' headings (2026-12-06, the user's ask and pick), beside <see cref="BenchInHeading"/> and <see cref="BenchOutHeading"/>. Pinned.</summary>
+    public const string BenchInTokensHeading = "in tok";
+
+    public const string BenchOutTokensHeading = "out tok";
 
     /// <summary>The legend under the grid: the marks (the short headings' meanings left out since 2026-11-28, the user's ask).</summary>
     public const string BenchLegend = "✓ pass · ✗ fail · ! error";
@@ -137,12 +146,12 @@ public static partial class UsageText
     public const string BenchDeleteAllButton = "🗑️ delete all";
 
     /// <summary>
-    /// The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none. <paramref name="models"/> puts the
-    /// Models table at the top (2026-11-30); null leaves it out.
+    /// The pane's tab (2026-11-27). <paramref name="current"/> marks your setup's grid row; null marks none. The Models table at its top
+    /// (2026-11-30) is the Database tab's since 2026-12-06.
     /// </summary>
     public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        ModelsFacts? models = null, IReadOnlySet<string>? openTests = null) =>
-        new Rows(BenchRows(runs, current, width, models, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+        IReadOnlySet<string>? openTests = null) =>
+        new Rows(BenchRows(runs, current, width, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
 
     /// <summary>
     /// The tab with its row cursor's stops (2026-11-28, Item #8 of the /usage cleanup): every grid row and every Recent runs line, nothing
@@ -150,10 +159,10 @@ public static partial class UsageText
     /// the rows before it draw (review 5, pass 5): a blank row draws none and a dim note may wrap, so rows are not lines.
     /// </summary>
     public static BenchLayoutResult BenchLayout(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        Func<IRenderable, int> lines, ModelsFacts? models = null, IReadOnlySet<string>? openTests = null)
+        Func<IRenderable, int> lines, IReadOnlySet<string>? openTests = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var rows = BenchRows(runs, current, width, models, openTests);
+        var rows = BenchRows(runs, current, width, openTests);
         var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
@@ -179,15 +188,15 @@ public static partial class UsageText
     /// its rows open on the pane's keys, so here they were only closed headings. <paramref name="about"/> puts it back (the tests read the pane's rows so).
     /// </summary>
     public static IEnumerable<string> BenchLines(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        ModelsFacts? models = null, bool about = false) =>
-        BenchRows(runs, current, width, models, about: about).Select(r => r.Plain);
+        bool about = false) =>
+        BenchRows(runs, current, width, about: about).Select(r => r.Plain);
 
     /// <remarks>About the tests (2026-12-02) last, after a blank row, each test open when <paramref name="openTests"/> holds its id. The Session
     /// database section came before it from 2026-11-29 to 2026-12-04, the Sessions tab's since.</remarks>
     private static List<BenchRow> BenchRows(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
-        ModelsFacts? models, IReadOnlySet<string>? openTests = null, bool about = true)
+        IReadOnlySet<string>? openTests = null, bool about = true)
     {
-        var rows = BenchRowsAbove(runs, current, width, models);
+        var rows = BenchRowsAbove(runs, current, width);
         if (about)
         {
             rows.Add(new BenchRow("", new Text("")));
@@ -247,9 +256,9 @@ public static partial class UsageText
     }
 
     /// <remarks>From 2026-11-29 (the user's ask) without In use, which was the Context tab's Models: the Tests rule first, over
-    /// <see cref="BenchText.NoRuns"/> while no run is saved. Since 2026-11-30 (the user's ask and pick) <paramref name="models"/> puts Models
-    /// first again (every model, the one in use marked), rows with no stop, then a blank row.</remarks>
-    private static List<BenchRow> BenchRowsAbove(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width, ModelsFacts? models)
+    /// <see cref="BenchText.NoRuns"/> while no run is saved. From 2026-11-30 (the user's ask and pick) Models came first again; the Database
+    /// tab's since 2026-12-06 (the user's ask), so the tab opens on Tests.</remarks>
+    private static List<BenchRow> BenchRowsAbove(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width)
     {
         ArgumentNullException.ThrowIfNull(runs);
         width = Math.Max(1, width);
@@ -258,17 +267,6 @@ public static partial class UsageText
         void Blank() => rows.Add(new BenchRow("", new Text("")));
         void Heading(string heading) =>
             rows.Add(new BenchRow(SectionRule.Lead + " " + heading, new SectionRule(SectionRule.Markup(heading))));
-
-        if (models is not null)
-        {
-            Heading(ModelsHeading);
-            foreach (var row in ModelsRows(models.Stats, models.Logging, width, models.IsPrivate, models.Current))
-            {
-                rows.Add(new BenchRow(row.Text, ModelsRowShown(row)));
-            }
-
-            Blank();
-        }
 
         Heading(BenchTestsHeading);
         if (runs.Count == 0)
@@ -280,6 +278,12 @@ public static partial class UsageText
         rows.AddRange(GridRows(BenchGrid.Rows(runs), current, width));
         Blank();
         Heading(BenchRecentHeading);
+        if (RecentHeading(runs, width) is { } head)
+        {
+            // The four figures' words over their columns (2026-12-06, the user's pick), dim, no stop.
+            rows.Add(new BenchRow(head, new FittedMarkup("[" + Theme.DimText.ToMarkup() + "]" + Markup.Escape(head) + "[/]")));
+        }
+
         rows.AddRange(RecentRows(runs, width));
         Dim(BenchRunsSaved(runs.Count));
         return rows;
@@ -287,8 +291,12 @@ public static partial class UsageText
 
     /// <summary>
     /// The grid: a dim heading row, a row per model and level (yours, the connected model at the current level, its model and level bold in
-    /// the accent color, <see cref="Theme.MarkedMarkup"/>), then the legend; narrow, only the score and last run.
+    /// the accent color, <see cref="Theme.MarkedMarkup"/>), then the legend; narrow, only the score, in and out.
     /// </summary>
+    /// <para>
+    /// Since 2026-12-06 (the user's asks) <c>in</c> and <c>out</c> end each row instead of <c>last run</c>: the row's own latest results'
+    /// prompt and decode speeds (<see cref="BenchText.GridSpeeds"/>), right-aligned, <see cref="BenchText.NoFigure"/> dim where there's none.
+    /// </para>
     /// <remarks>
     /// Since 2026-11-28 (Item #7 of the /usage cleanup, the user's asks): the model and the level are two columns, Recent runs' shape (one
     /// <c>model · level</c> string cut in the middle until then, so the levels landed wherever each name ended), the level whole and only the
@@ -302,8 +310,10 @@ public static partial class UsageText
         var headings = tests.Select(t => BenchGridHeading(t.Id)).ToList();
         var scores = grid.Select(r => string.Create(CultureInfo.InvariantCulture, $"{r.Passed}/{r.Counted}")).ToList();
         int scoreWidth = Math.Max(BenchScoreHeading.Length, scores.Max(s => s.Length));
-        int lastWidth = Math.Max(BenchLastRunHeading.Length, "yyyy-MM-dd".Length);
-        int tail = BenchGap + scoreWidth + BenchGap + lastWidth;
+        var speeds = grid.Select(r => BenchText.GridSpeeds(r.Latest.Values.Select(v => v.Result))).ToList();
+        int inWidth = Math.Max(BenchInHeading.Length, speeds.Max(s => TextCells.Width(s.In ?? BenchText.NoFigure)));
+        int outWidth = Math.Max(BenchOutHeading.Length, speeds.Max(s => TextCells.Width(s.Out ?? BenchText.NoFigure)));
+        int tail = BenchGap + scoreWidth + BenchGap + inWidth + BenchGap + outWidth;
         int testsWidth = headings.Sum(h => BenchGap + TextCells.Width(h));
         var yours = grid.Select(row => current is { Model: { } model } you
             && row.Model.Equals(model, StringComparison.OrdinalIgnoreCase)
@@ -318,7 +328,7 @@ public static partial class UsageText
         string gap = new(' ', BenchGap);
 
         string headPlain = Pad("", modelWidth) + gap + Pad("", levelWidth) + (narrow ? "" : string.Concat(headings.Select(h => gap + h)))
-            + gap + Right(BenchScoreHeading, scoreWidth) + gap + Pad(BenchLastRunHeading, lastWidth);
+            + gap + Right(BenchScoreHeading, scoreWidth) + gap + Right(BenchInHeading, inWidth) + gap + Right(BenchOutHeading, outWidth);
         yield return new BenchRow(headPlain, new FittedMarkup(Markup.Escape(headPlain).Insert(0, "[" + Theme.DimText.ToMarkup() + "]") + "[/]"));
 
         for (int i = 0; i < grid.Count; i++)
@@ -346,10 +356,15 @@ public static partial class UsageText
                 }
             }
 
-            string lastRun = row.LastRun.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            string rest = gap + Right(scores[i], scoreWidth) + gap + Pad(lastRun, lastWidth);
-            plain.Append(rest);
-            markup.Append(Markup.Escape(rest));
+            string score = gap + Right(scores[i], scoreWidth);
+            plain.Append(score);
+            markup.Append(Markup.Escape(score));
+            foreach (var (figure, cells) in new[] { (speeds[i].In, inWidth), (speeds[i].Out, outWidth) })
+            {
+                string shown = Right(figure ?? BenchText.NoFigure, cells);
+                plain.Append(gap).Append(shown);
+                markup.Append(gap).Append(figure is null ? Theme.StyleMarkup(Theme.DimText, shown) : Markup.Escape(shown));
+            }
             yield return new BenchRow(plain.ToString(), new FittedMarkup(markup.ToString()), new BenchStop(row.Model, row.Reasoning));
         }
 
@@ -371,42 +386,99 @@ public static partial class UsageText
     }
 
     /// <summary>
-    /// The newest <see cref="BenchRecentShown"/> runs, a line each: when, the model, the reasoning, what ran, the tally and the time. Shared
-    /// with the end of a <c>/bench</c> run (2026-11-29, the user's ask: the last 10 runs under the facts), so the two can't drift; the run
-    /// whose <see cref="BenchRun.At"/> equals <paramref name="mark"/> in <see cref="Theme.MarkedMarkup"/>, your setup's row style. Pure.
+    /// The newest <see cref="BenchRecentShown"/> runs, a line each: when, the model, the reasoning, what ran, the tally and the time, then
+    /// (2026-12-06, the user's ask) the run's input speed, input tokens, output speed and output tokens (<see cref="BenchText.RunFigures"/>),
+    /// each right-aligned under <see cref="RecentHeading"/>'s words. Shared with the end of a <c>/bench</c> run (2026-11-29, the user's ask: the
+    /// last 10 runs under the facts), so the two can't drift; the run whose <see cref="BenchRun.At"/> equals <paramref name="mark"/> in
+    /// <see cref="Theme.MarkedMarkup"/>, your setup's row style. Narrow, the model column shrinks first; where it would fall under
+    /// <see cref="ModelsModelMin"/> the four go and the line is as it was. Pure.
     /// </summary>
     internal static IReadOnlyList<(string Plain, string Markup)> RecentLines(IReadOnlyList<BenchRun> runs, int width, DateTimeOffset? mark = null)
     {
         ArgumentNullException.ThrowIfNull(runs);
-        var shown = runs.Reverse().Take(BenchRecentShown).ToList();
-        if (shown.Count == 0)
+        if (RecentLayout(runs, width) is not { } layout)
         {
             return [];
         }
 
-        var cells = shown.Select(run => (
-            Run: run,
-            When: run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-            run.Model,
-            Reasoning: run.Reasoning ?? "",
-            What: BenchGrid.WhatRan(run),
-            Score: string.Create(CultureInfo.InvariantCulture, $"{run.Passed}/{run.Counted}"),
-            Time: BenchText.Elapsed(run.Results.Sum(r => r.Seconds)))).ToList();
-        int reasoningWidth = cells.Max(c => TextCells.Width(c.Reasoning));
-        int whatWidth = cells.Max(c => TextCells.Width(c.What));
-        int scoreWidth = cells.Max(c => c.Score.Length);
-        int fixedWidth = 16 + BenchGap + BenchGap + reasoningWidth + BenchGap + whatWidth + BenchGap + scoreWidth + BenchGap + cells.Max(c => c.Time.Length);
-        int modelWidth = Math.Max(ModelsModelMin, Math.Min(cells.Max(c => TextCells.Width(c.Model)), width - fixedWidth));
-        static string Pad(string text, int n) => text + new string(' ', Math.Max(0, n - TextCells.Width(text)));
         string gap = new(' ', BenchGap);
-        var lines = new List<(string, string)>(cells.Count);
-        foreach (var c in cells)
+        var lines = new List<(string, string)>(layout.Cells.Count);
+        foreach (var c in layout.Cells)
         {
-            string line = (c.When + gap + Pad(CutMiddle(c.Model, modelWidth), modelWidth) + gap + Pad(c.Reasoning, reasoningWidth) + gap
-                + Pad(c.What, whatWidth) + gap + new string(' ', scoreWidth - c.Score.Length) + c.Score + gap + c.Time).TrimEnd();
+            string line = c.When + gap + Pad(CutMiddle(c.Model, layout.Model), layout.Model) + gap + Pad(c.Reasoning, layout.Reasoning) + gap
+                + Pad(c.What, layout.What) + gap + Right(c.Score, layout.Score) + gap + Pad(c.Time, layout.Time);
+            if (layout.Figures)
+            {
+                line += gap + Right(c.Figures.In, layout.In) + gap + Right(c.Figures.InTokens, layout.InTokens)
+                    + gap + Right(c.Figures.Out, layout.Out) + gap + Right(c.Figures.OutTokens, layout.OutTokens);
+            }
+
+            line = line.TrimEnd();
             lines.Add((line, mark is { } at && c.Run.At == at ? Theme.MarkedMarkup(line) : Markup.Escape(line)));
         }
 
         return lines;
     }
+
+    /// <summary>
+    /// The plain heading row over Recent runs (2026-12-06, the user's pick: the four figures can't be told apart without it): blank over the
+    /// first six columns, then <c>in  in tok  out  out tok</c>, each word's right edge on its column's; null with no runs, or where
+    /// <see cref="RecentLines"/> leaves the four out. Drawn dim, no stop.
+    /// </summary>
+    internal static string? RecentHeading(IReadOnlyList<BenchRun> runs, int width)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        if (RecentLayout(runs, width) is not { Figures: true } layout)
+        {
+            return null;
+        }
+
+        string gap = new(' ', BenchGap);
+        int lead = 16 + BenchGap + layout.Model + BenchGap + layout.Reasoning + BenchGap + layout.What + BenchGap + layout.Score + BenchGap + layout.Time;
+        return new string(' ', lead) + gap + Right(BenchInHeading, layout.In) + gap + Right(BenchInTokensHeading, layout.InTokens)
+            + gap + Right(BenchOutHeading, layout.Out) + gap + Right(BenchOutTokensHeading, layout.OutTokens);
+    }
+
+    private sealed record RecentCells(BenchRun Run, string When, string Model, string Reasoning, string What, string Score, string Time,
+        (string In, string InTokens, string Out, string OutTokens) Figures);
+
+    /// <summary>Recent runs' cells and column widths, read by the lines and the heading alike so the two can't drift (2026-12-06).</summary>
+    private sealed record RecentColumns(IReadOnlyList<RecentCells> Cells, int Model, int Reasoning, int What, int Score, int Time, bool Figures,
+        int In, int InTokens, int Out, int OutTokens);
+
+    private static RecentColumns? RecentLayout(IReadOnlyList<BenchRun> runs, int width)
+    {
+        var shown = runs.Reverse().Take(BenchRecentShown).ToList();
+        if (shown.Count == 0)
+        {
+            return null;
+        }
+
+        var cells = shown.Select(run => new RecentCells(run,
+            run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            run.Model,
+            run.Reasoning ?? "",
+            BenchGrid.WhatRan(run),
+            string.Create(CultureInfo.InvariantCulture, $"{run.Passed}/{run.Counted}"),
+            BenchText.Elapsed(run.Results.Sum(r => r.Seconds)),
+            BenchText.RunFigures(run))).ToList();
+        int reasoningWidth = cells.Max(c => TextCells.Width(c.Reasoning));
+        int whatWidth = cells.Max(c => TextCells.Width(c.What));
+        int scoreWidth = cells.Max(c => c.Score.Length);
+        int timeWidth = cells.Max(c => TextCells.Width(c.Time));
+        int inWidth = Math.Max(BenchInHeading.Length, cells.Max(c => TextCells.Width(c.Figures.In)));
+        int inTokensWidth = Math.Max(BenchInTokensHeading.Length, cells.Max(c => TextCells.Width(c.Figures.InTokens)));
+        int outWidth = Math.Max(BenchOutHeading.Length, cells.Max(c => TextCells.Width(c.Figures.Out)));
+        int outTokensWidth = Math.Max(BenchOutTokensHeading.Length, cells.Max(c => TextCells.Width(c.Figures.OutTokens)));
+        int fixedWidth = 16 + BenchGap + BenchGap + reasoningWidth + BenchGap + whatWidth + BenchGap + scoreWidth + BenchGap + timeWidth;
+        int figuresWidth = BenchGap + inWidth + BenchGap + inTokensWidth + BenchGap + outWidth + BenchGap + outTokensWidth;
+        int widest = cells.Max(c => TextCells.Width(c.Model));
+        bool figures = width - fixedWidth - figuresWidth >= Math.Min(ModelsModelMin, widest);
+        int modelWidth = Math.Max(ModelsModelMin, Math.Min(widest, width - fixedWidth - (figures ? figuresWidth : 0)));
+        return new RecentColumns(cells, modelWidth, reasoningWidth, whatWidth, scoreWidth, timeWidth, figures, inWidth, inTokensWidth, outWidth, outTokensWidth);
+    }
+
+    private static string Pad(string text, int cells) => text + new string(' ', Math.Max(0, cells - TextCells.Width(text)));
+
+    private static string Right(string text, int cells) => new string(' ', Math.Max(0, cells - TextCells.Width(text))) + text;
 }

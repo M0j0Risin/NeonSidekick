@@ -64,9 +64,11 @@ public static class PerfBar
     /// writes it; null while the window is unknown, which draws CTX as a dim dash (<see cref="PerfText.CtxUnknown"/>, a review), not left out.
     /// <paramref name="speed"/> is TOKS' figure (2026-12-05, the user's ask): the model's tokens per second, a whole number alone as PROC's
     /// count, a dim dash while null (no reply yet, or another model's).
+    /// <paramref name="wait"/> is TTFT's figure (2026-12-06, the user's ask): the latest request's wait for its first token, in seconds
+    /// (<see cref="PerfText.Seconds"/>), a dim dash while null.
     /// </summary>
     public static PerfRow? Render(PerfBarStyle style, IReadOnlySet<string> items, PerfSnapshot latest, int cells, int processes = 0, IReadOnlyList<string>? order = null,
-        IReadOnlySet<string>? left = null, IReadOnlySet<string>? right = null, double? context = null, double? speed = null)
+        IReadOnlySet<string>? left = null, IReadOnlySet<string>? right = null, double? context = null, double? speed = null, TimeSpan? wait = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0)
@@ -76,7 +78,7 @@ public static class PerfBar
 
         var none = new HashSet<string>(StringComparer.Ordinal);
         var sides = ItemOrder.SplitCentered(order ?? PerfBarItems.Names, left ?? none, right ?? none);
-        var groups = new[] { sides.Left, sides.Center!, sides.Right }.Select(g => Meters(items, latest, processes, context, speed, g)).ToArray();
+        var groups = new[] { sides.Left, sides.Center!, sides.Right }.Select(g => Meters(items, latest, processes, context, speed, wait, g)).ToArray();
         if (style != PerfBarStyle.Text)
         {
             foreach (int width in MeterWidths)
@@ -159,7 +161,7 @@ public static class PerfBar
     /// <summary>The colour a meter's value takes: a count's own, else the load's.</summary>
     private static Style ValueStyle(Meter meter) => new(meter.Count ?? LoadColor(meter.Value));
 
-    private static List<Meter> Meters(IReadOnlySet<string> items, PerfSnapshot latest, int processes, double? context, double? speed, IReadOnlyList<string> order)
+    private static List<Meter> Meters(IReadOnlySet<string> items, PerfSnapshot latest, int processes, double? context, double? speed, TimeSpan? wait, IReadOnlyList<string> order)
     {
         var meters = new List<Meter>(PerfBarItems.Names.Length);
         foreach (string id in order.Where(items.Contains))
@@ -186,6 +188,12 @@ public static class PerfBar
                     meters.Add(speed is { } rate
                         ? new Meter(PerfText.ToksLabel, 0, PerfText.Count((int)Math.Round(rate)), Theme.Good)
                         : new Meter(PerfText.ToksLabel, 0, PerfText.CtxUnknown, Theme.Dim));
+                    break;
+                case PerfBarItems.Ttft:
+                    // 2026-12-06: the latest request's wait, in TOKS' color, a dim dash until one is known.
+                    meters.Add(wait is { } seconds
+                        ? new Meter(PerfText.TtftLabel, 0, PerfText.Seconds(seconds), Theme.Good)
+                        : new Meter(PerfText.TtftLabel, 0, PerfText.CtxUnknown, Theme.Dim));
                     break;
                 case PerfBarItems.Proc:
                     meters.Add(new Meter(PerfText.ProcLabel, 0, PerfText.Count(processes), processes > 0 ? Theme.Good : Theme.Dim));

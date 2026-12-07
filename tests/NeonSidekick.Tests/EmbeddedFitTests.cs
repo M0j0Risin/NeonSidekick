@@ -154,11 +154,33 @@ public class EmbeddedFitTests
     }
 
     [Fact]
+    public void Room_IsUsableLessTheLoadTheProjectorsComputeAndTheWorkingBuffer_NullWithoutMarks()
+    {
+        // 2026-12-06 (/server's context cell): HfFit.Room's rule over a catalog model, the load as Mark reads it.
+        var model = Model(8 * GiB);
+        var plain = Plain();
+        Assert.Equal(EmbeddedFit.Usable(Gpu, plain) - 8 * GiB - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda), EmbeddedFit.Room(model, plain, Gpu, LlamaBackend.Cuda));
+        Assert.Null(EmbeddedFit.Room(model, plain, null, LlamaBackend.Cuda));
+        var vision = Plain();
+        vision.EmbeddedVision = true;
+        long? counted = EmbeddedFit.Room(model, vision, Gpu, LlamaBackend.Cuda);
+        Assert.Equal(EmbeddedFit.Usable(Gpu, vision) - EmbeddedFit.WeightBytes(model, vision) - KvFitPicker.ProjectorComputeBytes - EmbeddedFit.ComputeBytes(LlamaBackend.Cuda), counted);
+        Assert.Equal(NeonSidekick.Files.ImageCodecs.Available, EmbeddedFit.CountsProjector(vision));
+        Assert.False(EmbeddedFit.CountsDrafter(plain));
+    }
+
+    [Fact]
     public void TheLegends()
     {
         // The legend in the user's two lines (2026-11-20, the user's ask; one sentence until then); the estimate's note under them went 2026-12-02.
         Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit · 🐢 partly on the CPU", EmbeddedLlmText.FitMarksLegend);
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools · ⛓️‍💥 uncensored", EmbeddedLlmText.CapabilityLegend);
+        // /server's (2026-12-06, the user's asks): no 🐢 while none can show, no ⛓️‍💥 (its lit button says it).
+        Assert.Equal("✅ fits · ⚠️ small context only · 🚫 won't fit", EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false));
+        Assert.Equal(EmbeddedLlmText.FitMarksLegend, EmbeddedLlmText.FitMarksLegendFor(partlyCpu: true));
+        Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools", EmbeddedLlmText.CapabilityLegendFor(uncensored: false));
+        Assert.False(EmbeddedFit.CanBePartlyCpu(Plain(vramOnly: true, layers: EmbeddedGpuLayers.Auto)));
+        Assert.True(EmbeddedFit.CanBePartlyCpu(Plain(vramOnly: false, layers: EmbeddedGpuLayers.Auto)));
 
         Assert.All(Enum.GetValues<FitNone>(), why => Assert.StartsWith("No fit marks: ", EmbeddedLlmText.FitNoneCaption(why)));
         Assert.All(Enum.GetValues<FitMark>(), mark => Assert.Equal(2, TextCells.Width(EmbeddedLlmText.FitGlyph(mark))));   // every mark two cells since 🚫

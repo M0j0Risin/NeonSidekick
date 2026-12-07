@@ -17,7 +17,10 @@ public static class HfText
     /// </summary>
     public const string ListTab = "Models";
 
-    /// <summary>The sort sub-tabs, in strip order (the user's OK, 2026-12-05), and their names on the wire. Pinned.</summary>
+    /// <summary>
+    /// The sorts, in the order F6 and a click on <c>sorted by …</c> step them (the user's OK, 2026-12-05; hidden sub-tabs on ←/→ until
+    /// 2026-12-06), and their names on the wire. Pinned.
+    /// </summary>
     public static readonly IReadOnlyList<(string Title, string Wire)> Sorts =
     [
         ("trending", "trendingScore"),
@@ -51,29 +54,37 @@ public static class HfText
         "mpl-2.0", "gpl", "gpl-2.0", "gpl-3.0", "lgpl", "lgpl-2.1", "lgpl-3.0", "agpl-3.0",
     };
 
-    /// <summary>The license mark: terms to read before use.</summary>
-    public const string LicenseGlyph = "⚖️";
-
     /// <summary>A gated repo: accept its terms on huggingface.co first (the app's lock glyph, as <c>HomeChips.LockedGlyph</c> uses it).</summary>
     public const string GatedGlyph = "🔒";
 
     /// <summary>In the embedded catalog.</summary>
     public const string CatalogGlyph = "📦";
 
-    /// <summary>Its catalog model is installed.</summary>
-    public const string InstalledGlyph = "✔";
+    /// <summary>
+    /// Its catalog model is installed: ✓ (U+2713) since 2026-12-06, the user's pick. ✔ (U+2714) came from the emoji font in Windows Terminal, two
+    /// cells where the width math counts one, so the blank after it was eaten (<c>✔installed</c>); ✓ is text, one cell everywhere.
+    /// </summary>
+    public const string InstalledGlyph = "✓";
 
-    /// <summary>The running embedded model's repo, or its quant row.</summary>
-    public const string RunningGlyph = "●";
-
-    /// <summary>The caption's last line: the capability legend, then the two marks this pane adds. Pinned.</summary>
-    public static string ListLegendTail => EmbeddedLlm.EmbeddedLlmText.CapabilityLegend + " · " + LicenseGlyph + " license terms · " + GatedGlyph + " gated";
+    /// <summary>The caption's last line: the capability legend, then the gate mark this pane adds (⚖️ license terms went 2026-12-06, the user's ask). Pinned.</summary>
+    public static string ListLegendTail => EmbeddedLlm.EmbeddedLlmText.CapabilityLegend + " · " + GatedGlyph + " gated";
 
     /// <summary>The search box's caret, which ends its caption row so the completion's ghost can follow it.</summary>
     public const string Caret = "▏";
 
-    /// <summary>The caption's search row.</summary>
+    /// <summary>The caption's search row, the caret at the end.</summary>
     public static string SearchRow(string typed) => "Search: " + typed + Caret;
+
+    /// <summary>
+    /// The caption's search row with the caret at <paramref name="caret"/> (2026-12-06, the user's ask: ←/→ move in the search), clamped to the
+    /// text: <c>Search: qwen▏ 27b</c>. At the end it is <see cref="SearchRow(string)"/>, the row the completion's ghost follows. Pure.
+    /// </summary>
+    public static string SearchRow(string typed, int caret)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        caret = Math.Clamp(caret, 0, typed.Length);
+        return "Search: " + typed[..caret] + Caret + typed[caret..];
+    }
 
     /// <summary>The counts: <c>14 of 100</c> or <c>50 found</c>, then the sort (2026-12-06: no hidden non-chat count, the user's call).</summary>
     public static string Counts(int shown, int loaded, bool filtered, string sort)
@@ -81,10 +92,12 @@ public static class HfText
         string count = filtered
             ? shown.ToString(CultureInfo.InvariantCulture) + " of " + loaded.ToString(CultureInfo.InvariantCulture)
             : loaded.ToString(CultureInfo.InvariantCulture) + " found";
-        return count + " · sorted by " + sort;
+        return count + " · " + SortedBy(sort);   // one text with the caption's link (2026-12-06)
     }
 
-    /// <summary>The counts row before any answer.</summary>
+    /// <summary>
+    /// The counts row before any answer, and the counts' tail: the words a click steps the sort on (2026-12-06, <see cref="App.HfMenu.SortIndex"/>).
+    /// </summary>
     public static string SortedBy(string sort) => "sorted by " + sort;
 
     // ── Placeholder rows ────────────────────────────────────────────────────
@@ -108,8 +121,11 @@ public static class HfText
     /// <summary>A repo with no GGUF (the All tab): its files, unmarked.</summary>
     public const string NoGguf = "No GGUF files here; every file:";
 
-    /// <summary>The Files tab's stop keys, for the cursor's hint (2026-12-06: Enter copies too, the quant cursor drawn at last). Pinned.</summary>
-    public const string FileStopKeys = "Enter/q = copy quant · a = ask";
+    /// <summary>
+    /// The Files tab's stop keys, for the cursor's hint (2026-12-06: the quant cursor drawn at last; later that day Enter is the copy's one key,
+    /// <c>q</c> retired, the user's ask, the word the button's). Pinned.
+    /// </summary>
+    public const string FileStopKeys = "Enter = copy · a = ask";
 
     /// <summary>The list's status line while a repo page loads.</summary>
     public static string Opening(string id) => "Opening " + id + "…";
@@ -200,33 +216,44 @@ public static class HfText
         ("uncensored", "abliterated or uncensored"),
         ("drafter", "drafts for itself"),
         ("open", "an open license"),
-        ("smallctx", "best quant ⚠️ small context only"),
         ("nofit", "best quant 🚫 won't fit"),
-        ("cpu", "best quant 🐢 partly on the CPU"),
-        ("terms", "⚖️ license terms to read"),
         ("gated", "🔒 gated repos"),
+        ("catalog", "📦 in the embedded catalog"),
+        ("installed", "✓ installed here"),
     ];
 
     /// <summary>
-    /// The legend's items as filters (2026-12-06, the user's ask: a click toggles the item's word in the search), each row's titles as the legend
-    /// reads them and the word each puts in: the fit row, then the capability row with the license and gated marks. Pinned.
+    /// The fit cycle's title for <paramref name="choice"/> (2026-12-06, the user's ask: one button stepping fits → won't fit → any): <c>✅ fits</c>,
+    /// <c>🚫 won't fit</c>, <c>✅/🚫 any fit</c>. Pinned.
     /// </summary>
-    public static IReadOnlyList<(string Title, string Word)> FitLegendItems =>
+    public static string FitCycleTitle(HfFitChoice choice) => choice switch
+    {
+        HfFitChoice.Fits => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + " fits",
+        HfFitChoice.NoFit => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " won't fit",
+        _ => EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + "/" + EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " any fit",
+    };
+
+    /// <summary>The "this PC" row's filters (2026-12-06, the user's ask): 📦 catalog and ✓ installed, with the word each puts in. Pinned.</summary>
+    public static IReadOnlyList<(string Title, string Word)> HereLegendItems =>
     [
-        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.Fits) + " fits", "fits"),
-        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.SmallContext) + " small context only", "smallctx"),
-        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.WontFit) + " won't fit", "nofit"),
-        (EmbeddedLlm.EmbeddedLlmText.FitGlyph(EmbeddedLlm.FitMark.PartlyCpu) + " partly on the CPU", "cpu"),
+        (CatalogGlyph + " catalog", "catalog"),
+        (InstalledGlyph + " installed", "installed"),
     ];
 
-    /// <summary>The capability row's items and words, as <see cref="ListLegendTail"/> reads, in its order. Pinned.</summary>
+    /// <summary>
+    /// The "this PC" row's text: the fit cycle's title when the rows carry marks (<paramref name="cycle"/>), then <see cref="HereLegendItems"/>, so
+    /// the note's text and the button row's titles stay one layout.
+    /// </summary>
+    public static string HereLegend(string? cycle) =>
+        string.Join(" · ", (cycle is null ? [] : new[] { cycle }).Concat(HereLegendItems.Select(i => i.Title)));
+
+    /// <summary>The capability row's items and words, as <see cref="ListLegendTail"/> reads, in its order (⚖️ out since 2026-12-06). Pinned.</summary>
     public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems =>
     [
         (EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " drafter", "drafter"),
         (EmbeddedLlm.EmbeddedLlmText.VisionGlyph + " vision", "vision"),
         (EmbeddedLlm.EmbeddedLlmText.ToolsGlyph + " tools", "tools"),
         (EmbeddedLlm.EmbeddedLlmText.UncensoredGlyph + " uncensored", "uncensored"),
-        (LicenseGlyph + " license terms", "terms"),
         (GatedGlyph + " gated", "gated"),
     ];
 
@@ -234,9 +261,14 @@ public static class HfText
     public static string SearchFull(int max) =>
         "The search is at its " + max.ToString(CultureInfo.InvariantCulture) + " characters: take a word out first.";
 
-    /// <summary>The owners the completion offers before any rows are loaded: the big quantizers and labs.</summary>
+    /// <summary>
+    /// The owners the completion offers before any rows are loaded: the big quantizers and labs, and three the user follows (HauhauCS's and
+    /// TrevorJS's uncensored quants, esatapedico's NVFP4 ones; 2026-12-06), each spelled as the Hub spells it: its owner filter is
+    /// case-sensitive (<c>author=hauhaucs</c> finds nothing, checked 2026-12-06).
+    /// </summary>
     public static readonly IReadOnlyList<string> Owners =
-        ["unsloth", "bartowski", "mradermacher", "lmstudio-community", "ggml-org", "Qwen", "google", "meta-llama", "mistralai", "microsoft", "nvidia", "openai"];
+        ["unsloth", "bartowski", "mradermacher", "lmstudio-community", "ggml-org", "HauhauCS", "esatapedico", "TrevorJS", "Qwen", "google", "meta-llama",
+         "mistralai", "microsoft", "nvidia", "openai"];
 
     /// <summary>The context forms a digit and <c>k</c>/<c>m</c> complete to.</summary>
     public static readonly IReadOnlyList<string> ContextForms = ["32k+", "64k+", "128k+", "256k+", "1m+"];
@@ -247,13 +279,13 @@ public static class HfText
     // ── The hints ──────────────────────────────────────────────────────────
 
     /// <summary>The list's hint with nothing typed. Pinned.</summary>
-    public const string HintIdle = "Enter = open · type = search · ←/→ sort · F5 = refresh · Esc = close";
+    public const string HintIdle = "Enter = open · type = search · F6 = sort · F5 = refresh · Esc = close";
 
     /// <summary>The list's hint with a search typed. Pinned.</summary>
-    public const string HintTyped = "Enter = open · ←/→ sort · F5 = refresh · Backspace = erase · Esc = clear search";
+    public const string HintTyped = "Enter = open · F6 = sort · F5 = refresh · Backspace = erase · Esc = clear search";
 
     /// <summary>The list's hint while a completion is offered. Pinned.</summary>
-    public const string HintOffer = "Enter = open · Tab = complete · ←/→ sort · F5 = refresh · Backspace = erase · Esc = clear search";
+    public const string HintOffer = "Enter = open · Tab = complete · F6 = sort · F5 = refresh · Backspace = erase · Esc = clear search";
 
     /// <summary>The list's hint in its state.</summary>
     public static string ListHint(bool typed, bool offer) => offer ? HintOffer : typed ? HintTyped : HintIdle;
@@ -267,23 +299,18 @@ public static class HfText
     public const string OpenAction = "open";
 
     /// <summary>
-    /// The copy-id action's title (2026-12-06, the user's ask: shorter; two spaces after ⧉, which Windows Terminal draws over one). Its hint word
-    /// is <see cref="CopyIdWord"/>. Pinned.
+    /// The Files tab's copy button (2026-12-06, the user's ask: <c>⧉  quant</c> renamed, <c>⧉  id</c> gone): copies the quant under the cursor,
+    /// as Enter does. Two spaces after ⧉, which Windows Terminal draws over one. Pinned.
     /// </summary>
-    public const string CopyIdAction = "⧉  id";
-
-    /// <summary>The copy-id action's word in the hint (<c>c = copy id</c>), apart from its title. Pinned.</summary>
-    public const string CopyIdWord = "copy id";
-
-    /// <summary>The copy-quant button's title (2026-12-06, shorter as <see cref="CopyIdAction"/>). Pinned.</summary>
-    public const string CopyQuantButton = "⧉  quant";
+    public const string CopyButton = "⧉  copy";
 
     public const string AskButton = "? ask";
 
-    /// <summary>The <c>q</c> copy's notice.</summary>
-    public static string CopiedQuant(string reference) => "Copied " + reference + " (Ollama: put hf.co/ before it)";
-
-    public static string CopiedId(string id) => "Copied " + id;
+    /// <summary>
+    /// The copy's notice (Enter, or <see cref="CopyButton"/>). The Ollama hint only for a bare-label tag (<paramref name="ollama"/>), Ollama's
+    /// documented quant form; a longer tag's resolution there is unverified (2026-12-06).
+    /// </summary>
+    public static string CopiedQuant(string reference, bool ollama) => "Copied " + reference + (ollama ? " (Ollama: put hf.co/ before it)" : "");
 
     /// <summary>A copy the clipboard refused.</summary>
     public const string CopyFailed = "Could not copy to the clipboard";
@@ -327,7 +354,11 @@ public static class HfText
     /// <summary>A self-hosted model: its id only, since its size can't be known.</summary>
     public static string RunningOther(string model, string server) => "Running: " + model + " on " + server;
 
-    public const string RunningRow = "● running";
+    /// <summary>
+    /// The running model's quant: its row's "vs running" cell (blank there before) and the <c>hf_repo</c> line (2026-12-06, the user's ask: no ●,
+    /// nothing added to a column). Pinned.
+    /// </summary>
+    public const string RunningCell = "running";
 
     /// <summary>The running line's server when none is known.</summary>
     public const string TheServer = "the server";
@@ -356,8 +387,14 @@ public static class HfText
 
     public const string OtherName = "other";
 
-    /// <summary>The mmproj row's note while the projector is counted.</summary>
+    /// <summary>The mmproj row's note while the projector is counted (<see cref="EmbeddedLlm.EmbeddedFit.CountsProjector"/>).</summary>
     public const string ProjectorCounted = "counted: Embedded vision is on";
+
+    /// <summary>
+    /// The drafter row's note while the drafter is counted (2026-12-06, the user's ask: the fit counts it as it counts the projector;
+    /// <see cref="EmbeddedLlm.EmbeddedFit.CountsDrafter"/>), the setting named as <c>/settings</c> spells it. Pinned.
+    /// </summary>
+    public const string DrafterCounted = "counted: Embedded drafter is on";
 
     /// <summary>The row under the table when some size is an estimate (2026-12-06; the end of the legend's line until then). Pinned.</summary>
     public const string EstimateNote = "~ is an estimate from the parameters";
@@ -381,13 +418,16 @@ public static class HfText
     /// <summary>The page's gated part, with the header read's note when the context needs the key.</summary>
     public static string GatedPart(bool contextGated) => GatedGlyph + " gated" + (contextGated ? ": " + GatedContext : "");
 
-    /// <summary>A license as the page names it: <c>apache-2.0 (open)</c>, <c>⚖️ qwen-community-1.0</c>, <c>⚖️ no license given</c>.</summary>
+    /// <summary>
+    /// A license as the page names it: <c>license apache-2.0 (open)</c>, <c>license qwen-community-1.0</c>, <c>no license given</c> (no ⚖️ since
+    /// 2026-12-06, the user's ask).
+    /// </summary>
     public static string LicenseWords(HfRepo repo, Func<string, string> owned)
     {
         ArgumentNullException.ThrowIfNull(repo);
         if (repo.License is null)
         {
-            return LicenseGlyph + " no license given";
+            return "no license given";
         }
 
         if (repo.OpenLicense)
@@ -396,7 +436,7 @@ public static class HfText
         }
 
         // The license as the owner wrote it, either field, through `owned` (2026-12-06, review #52: a bare license id went out unfenced).
-        return LicenseGlyph + " license " + owned(repo.LicenseName is { Length: > 0 } name ? name : repo.License);
+        return "license " + owned(repo.LicenseName is { Length: > 0 } name ? name : repo.License);
     }
 
     /// <summary>The group's sentence in the system prompt's tool descriptions.</summary>

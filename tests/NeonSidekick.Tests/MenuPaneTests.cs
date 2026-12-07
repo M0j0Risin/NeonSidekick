@@ -2163,6 +2163,28 @@ public class MenuPaneTests : IDisposable
         Assert.False(MenuFilter.Matches("sonnet", "write_haiku", "Writes a short poem"));
 
         Assert.Equal("ab", MenuFilter.Edit("a", Keys.Char('b'), spaceToggles: false));
+
+        // At a caret (2026-12-06, /hf's search): typed in, Backspace before it, Del after it, the ends no edit, emoji whole, the old rules.
+        Assert.Equal(("axb", 2), MenuFilter.EditAt("ab", 1, Keys.Char('x'), spaceToggles: false));
+        Assert.Equal(("b", 0), MenuFilter.EditAt("ab", 1, Keys.Backspace, spaceToggles: false));
+        Assert.Equal(("a", 1), MenuFilter.EditAt("ab", 1, Keys.Delete, spaceToggles: false));
+        Assert.Null(MenuFilter.EditAt("ab", 0, Keys.Backspace, spaceToggles: false));
+        Assert.Null(MenuFilter.EditAt("ab", 2, Keys.Delete, spaceToggles: false));
+        Assert.Null(MenuFilter.EditAt("ab", 0, Keys.Char(' '), spaceToggles: false));
+        Assert.Equal(("a b", 2), MenuFilter.EditAt("ab", 1, Keys.Char(' '), spaceToggles: false));
+        Assert.Null(MenuFilter.EditAt("ab", 1, Keys.Char(' '), spaceToggles: true));
+        Assert.Null(MenuFilter.EditAt("ab", 1, Keys.Char('x'), spaceToggles: false, maxLength: 2));
+        Assert.Equal(("a👍b", 3), MenuFilter.EditAt("a👍👍b", 5, Keys.Backspace, spaceToggles: false));
+        Assert.Equal(("ab", 1), MenuFilter.EditAt("a👍b", 1, Keys.Delete, spaceToggles: false));
+        Assert.Equal(("ab", 2), MenuFilter.EditAt("ab", 9, Keys.Char('x'), spaceToggles: false) is { } clamped ? ("ab", clamped.Caret - 1) : ("", 0));
+        Assert.Equal(3, MenuFilter.CaretStep("a👍b", 1, 1));
+        Assert.Equal(1, MenuFilter.CaretStep("a👍b", 3, -1));
+        Assert.Equal(0, MenuFilter.CaretStep("ab", 0, -1));
+        Assert.Equal(2, MenuFilter.CaretStep("ab", 2, 1));
+        Assert.Equal(("a12b", 3), MenuFilter.PastedAt("ab", 1, "12\r\nmore"));
+        Assert.Equal(("xab", 1), MenuFilter.PastedAt("ab", 0, "  x"));
+        Assert.Equal(("a1b", 2), MenuFilter.PastedAt("ab", 1, "123", maxLength: 3));
+        Assert.Null(MenuFilter.PastedAt("ab", 1, "123", maxLength: 2));
         Assert.Equal("a", MenuFilter.Edit("ab", Keys.Backspace, spaceToggles: false));
         Assert.Null(MenuFilter.Edit("", Keys.Backspace, spaceToggles: false));
         Assert.Null(MenuFilter.Edit("", Keys.Char(' '), spaceToggles: false));
@@ -2265,6 +2287,106 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(MenuPane.ButtonRowText(caps), rows[2].Text);
         Assert.Equal(" 👁️ vision · 🔒 gated ", MenuPane.ButtonRowText(caps));
         Assert.Null(rows[3].Buttons);
+    }
+
+    [Fact]
+    public void CaptionLayout_BlanksRuled_TheCaptionsBlanksAreRules_TheNotesLeadingBlankIsNot()
+    {
+        // 2026-12-06 (/hf's search line, the user's ask): the blanks around Search: draw as rules, no row added; a short room drops them alike.
+        var plain = new MenuPage("t", ["a"], "h") { CaptionKeepLines = true, Caption = "\nSearch: x\n\n2 found", CaptionNote = "fit\ncaps" };
+        var ruled = plain with { CaptionBlanksRuled = true };
+        var rows = MenuPane.CaptionLayout(ruled, 40, 7);
+        Assert.Equal(MenuPane.CaptionLayout(plain, 40, 7).Select(r => r.Text), rows.Select(r => r.Text));
+        Assert.Equal([false, false, false, true, false, true, false], rows.Select(r => r.Rule));
+        Assert.All(MenuPane.CaptionLayout(plain, 40, 7), r => Assert.False(r.Rule));
+        Assert.Equal(["Search: x", "2 found"], MenuPane.CaptionLayout(ruled, 40, 3).Select(r => r.Text));
+        Assert.All(MenuPane.CaptionLayout(ruled, 40, 3), r => Assert.False(r.Rule));
+    }
+
+    [Fact]
+    public void CaptionLayout_TheLink_OnTheLastRowHoldingIt_DrawnAsAButton_ClickedOnItsCells()
+    {
+        // 2026-12-06 (/hf's "sorted by …", the user's ask): a search typed with the same words above never takes it.
+        var page = new MenuPage("t", ["a"], "h")
+        {
+            CaptionKeepLines = true,
+            Caption = "Search: sorted by name\n2 found · sorted by name",
+            CaptionLink = ("sorted by name", 4),
+        };
+        var rows = MenuPane.CaptionLayout(page, 60, 4);
+        Assert.Equal(-1, rows[0].LinkStart);
+        Assert.Equal("2 found · ".Length, rows[1].LinkStart);
+        Assert.False(MenuPane.OnLink(rows[1], "sorted by name", 9));
+        Assert.True(MenuPane.OnLink(rows[1], "sorted by name", 10));
+        Assert.True(MenuPane.OnLink(rows[1], "sorted by name", 23));
+        Assert.False(MenuPane.OnLink(rows[1], "sorted by name", 24));
+        Assert.False(MenuPane.OnLink(rows[0], "sorted by name", 12));
+        Assert.Equal("2 found · " + Theme.StyleMarkup(Theme.TabIdle, "sorted by name"), MenuPane.CaptionRowMarkup(rows[1], "sorted by name"));
+        Assert.Equal("Search: sorted by name", MenuPane.CaptionRowMarkup(rows[0], "sorted by name"));
+        Assert.All(MenuPane.CaptionLayout(page with { CaptionLink = ("sorted by size", 4) }, 60, 4), r => Assert.Equal(-1, r.LinkStart));
+    }
+
+    [Fact]
+    public async Task AFilterCaret_ArrowsMoveIt_KeysDelAndAPasteActAtIt_WithoutItTheFilterAppends()
+    {
+        // 2026-12-06 (/hf's search, the user's ask: ←/→ move in it).
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        var page = Page("one", "two") with { Filter = "qwen", FilterCaret = 4 };
+
+        input.Push(Keys.Left);
+        Assert.Equal(new MenuPick(0, 0, FilterCaret: 3), await menu.PickAsync(page, 0, CancellationToken.None));
+        input.Push(Keys.Right, Keys.Escape);   // at the end already: nothing, then Esc clears the filter
+        Assert.NotEqual(4, (await menu.PickAsync(page, 0, CancellationToken.None))?.FilterCaret);
+        input.Push(Keys.Char('x'));
+        Assert.Equal(new MenuPick(0, 0, Filter: "qwxen", FilterCaret: 3), await menu.PickAsync(page with { FilterCaret = 2 }, 0, CancellationToken.None));
+        input.Push(Keys.Delete);
+        Assert.Equal(new MenuPick(0, 0, Filter: "qwn", FilterCaret: 2), await menu.PickAsync(page with { FilterCaret = 2 }, 0, CancellationToken.None));
+        input.Push(Keys.Backspace);
+        Assert.Equal(new MenuPick(0, 0, Filter: "qen", FilterCaret: 1), await menu.PickAsync(page with { FilterCaret = 2 }, 0, CancellationToken.None));
+        input.PushPaste("3 ");
+        Assert.Equal(new MenuPick(0, 0, Filter: "q3 wen", FilterCaret: 3), await menu.PickAsync(page with { FilterCaret = 1 }, 0, CancellationToken.None));
+
+        // Without a caret: the arrows aren't the filter's, a key goes on the end.
+        input.Push(Keys.Char('x'));
+        Assert.Equal(new MenuPick(0, 0, Filter: "qwenx"), await menu.PickAsync(page with { FilterCaret = null }, 0, CancellationToken.None));
+        menu.Close();
+    }
+
+    [Fact]
+    public async Task AClickOnTheCaptionLink_PressesItsButton_ElsewhereOnTheRowNothing()
+    {
+        // 2026-12-06 (/hf's "sorted by …"): the link's cells press its hidden button.
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        var page = Page("one", "two") with
+        {
+            CaptionKeepLines = true,
+            Caption = "2 found · sorted by name",
+            CaptionLink = ("sorted by name", 0),
+            Buttons = [new MenuButton("sort", null) { Hidden = true }],
+        };
+        int row = -1;
+        for (int y = 100; y < 106 && row < 0; y++)
+        {
+            input.PushClick(12, y);
+            input.Push(Keys.Escape);
+            if (await menu.PickAsync(page, 0, CancellationToken.None) is { Button: 0 })
+            {
+                row = y;
+            }
+        }
+
+        Assert.True(row > 100, "the link's row");
+        input.PushClick(3, row);   // "found": nothing
+        input.Push(Keys.Escape);
+        Assert.Null(await menu.PickAsync(page, 0, CancellationToken.None));
+        Assert.Contains(Theme.StyleMarkup(Theme.TabIdle, "sorted by name"), MenuPane.CaptionRowMarkup(MenuPane.CaptionLayout(page, 40, 3)[0], "sorted by name"));
+        menu.Close();
     }
 
     [Fact]

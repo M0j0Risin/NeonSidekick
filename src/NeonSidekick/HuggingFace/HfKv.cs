@@ -41,6 +41,16 @@ public static class HfKv
     /// <summary>The sliding layers' bytes at their window at f16 (0 with none), or null for a shape this can't count.</summary>
     public static long? SlidingBytes(GgufHeader header) => Of(header)?.SlidingBytes;
 
+    /// <summary>
+    /// The cache's shape and the model's window from one header (2026-12-06, one reading for <c>hf_repo</c>'s and <c>/server</c>'s): <see cref="Of"/>
+    /// and its <c>context_length</c>; both null for a header with no architecture.
+    /// </summary>
+    public static (HfKvShape? Shape, long? Window) FromHeader(GgufHeader header)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        return (Of(header), header.ArchNumber("context_length"));
+    }
+
     /// <summary>The cache's shape for <paramref name="header"/>, or null.</summary>
     public static HfKvShape? Of(GgufHeader header)
     {
@@ -153,8 +163,15 @@ public static class HfKv
     }
 
     /// <summary>
+    /// The least context a row promises (2026-12-06, the user's ask: a 🚫 row read <c>~1k ctx</c>): llama.cpp's fit never starts under 4,096 tokens
+    /// (<c>--fit-ctx</c>), so an estimate under it reads as none. A model whose own window is smaller keeps its window as the floor.
+    /// </summary>
+    public const long MinContext = 4096;
+
+    /// <summary>
     /// The context <paramref name="roomBytes"/> holds at <paramref name="precision"/>: (room − sliding) ÷ per token, both at the precision's factor,
-    /// capped at <paramref name="modelContext"/> and rounded down to a 1k step; null when it holds less than 1k.
+    /// capped at <paramref name="modelContext"/> and rounded down to a 1k step; null when it holds less than <see cref="MinContext"/> (or the
+    /// model's own window, when that is smaller), so no row promises a context the server wouldn't start with (1k until 2026-12-06).
     /// </summary>
     public static long? Context(HfKvShape shape, long roomBytes, KvPrecision precision, long? modelContext)
     {
@@ -169,7 +186,25 @@ public static class HfKv
         double tokens = left / (shape.FullBytesPerToken * factor);
         long context = (long)Math.Min(tokens, modelContext is > 0 ? modelContext.Value : long.MaxValue / 2);
         context = context / 1024 * 1024;
-        return context >= 1024 ? context : null;
+        long floor = modelContext is > 0 ? Math.Min(MinContext, Math.Max(1024, modelContext.Value / 1024 * 1024)) : MinContext;
+        return context >= floor ? context : null;
+    }
+
+    /// <summary>
+    /// The context a row shows, following its fit mark (2026-12-06, the user's ask: the mark and the column used two sums and could disagree):
+    /// 🚫 <see cref="FitMark.WontFit"/> a pick with no context (<c>—</c>); 🐢 <see cref="FitMark.PartlyCpu"/> null (blank: llama.cpp moves layers
+    /// to the CPU and keeps a context, so a GPU-room estimate means nothing there); ✅/⚠️ or no mark, <paramref name="pick"/>'s own. Shared by
+    /// <c>/hf</c>'s Files tab, the <c>hf_repo</c> tool and <c>/server</c>'s embedded rows.
+    /// </summary>
+    public static HfContextPick? ForMark(FitMark? mark, Func<HfContextPick?> pick)
+    {
+        ArgumentNullException.ThrowIfNull(pick);
+        return mark switch
+        {
+            FitMark.PartlyCpu => null,
+            FitMark.WontFit => pick() is { } got ? got with { Context = null } : null,
+            _ => pick(),
+        };
     }
 
     /// <summary>

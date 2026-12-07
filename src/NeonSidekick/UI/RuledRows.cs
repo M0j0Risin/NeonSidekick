@@ -86,9 +86,12 @@ internal sealed class RuledRows
     /// <paramref name="leads"/>[g] are group g's blocks, each a list of rows, drawn after its heading: a blank row above the first (none at the list's
     /// top), one between two, and one after the last when the group has rows; an empty block is left out with its blank. A group with no rows but a
     /// block is still drawn. <paramref name="gap"/> puts a blank row before every heading after the list's first row. A null heading draws nothing
-    /// here, no bare rule: the blank rows set the groups apart. The blocks and blanks are <see cref="Notes"/>, never items.
+    /// here, no bare rule: the blank rows set the groups apart. <paramref name="tails"/>[g] (2026-12-06, the user's ask: <c>/server</c>'s legend
+    /// under the grid) are group g's blocks drawn after its rows, each with one blank row above it; a tail never makes a group show by itself. The
+    /// blocks, tails and blanks are <see cref="Notes"/>, never items.
     /// </summary>
-    public static RuledRows Of(IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string?>? headings, IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? leads, bool gap)
+    public static RuledRows Of(IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string?>? headings, IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? leads, bool gap,
+        IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>?>? tails = null)
     {
         ArgumentNullException.ThrowIfNull(groups);
         var rows = new List<string>();
@@ -147,6 +150,22 @@ internal sealed class RuledRows
             }
 
             rows.AddRange(group);
+            var ends = tails is not null && g < tails.Count && tails[g] is { } after ? after : [];
+            foreach (var tail in ends)
+            {
+                if (tail is not { Count: > 0 })
+                {
+                    continue;
+                }
+
+                notes.Add(rows.Count);
+                rows.Add("");
+                foreach (string line in tail)
+                {
+                    notes.Add(rows.Count);
+                    rows.Add(line);
+                }
+            }
         }
 
         return new RuledRows(rows, rules, notes, blockRows);

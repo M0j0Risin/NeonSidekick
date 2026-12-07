@@ -25,19 +25,17 @@ public sealed record HfLocal(
     /// <summary>📦: any catalog entry names the repo.</summary>
     public bool InCatalog(HfRepo repo) => CatalogFor(repo).Count > 0;
 
-    /// <summary>✔: any of those entries is installed.</summary>
+    /// <summary>✓: any of those entries is installed.</summary>
     public bool IsInstalled(HfRepo repo) => CatalogFor(repo).Any(Installed);
-
-    /// <summary>●: the running embedded model is one of the repo's.</summary>
-    public bool IsRunning(HfRepo repo) => Running is { } running && string.Equals(running.Repository, repo.Id, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The catalog entry whose weight file is <paramref name="quant"/>'s (matched by file name, not label), or null.</summary>
     public EmbeddedModel? EntryFor(HfRepo repo, HfQuant quant) =>
         CatalogFor(repo).FirstOrDefault(m => quant.Paths.Any(p => string.Equals(p[(p.LastIndexOf('/') + 1)..], m.Model.Name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
-    /// The running line, or null with nothing running. <paramref name="model"/> shapes the other server's model id, the one part a server
-    /// reports (2026-12-06, review #57): the tool fences it, the pane keeps it to one line. The embedded line's words are the catalog's own.
+    /// The running line, or null with nothing running: the <c>hf_repo</c> tool's (the Files tab's went on 2026-12-06, the user's ask: the grid
+    /// says it). <paramref name="model"/> shapes the other server's model id, the one part a server reports (2026-12-06, review #57): the tool
+    /// fences it. The embedded line's words are the catalog's own.
     /// </summary>
     public string? RunningLine(Func<string, string> model) =>
         Running is { } running ? HfText.RunningEmbedded(running.Display, running.Quant, running.Model.Bytes, RunningContext)
@@ -170,13 +168,23 @@ public sealed class HfFit
             return null;
         }
 
-        bool projector = Effective.EmbeddedVision && Files.ImageCodecs.Available && repo.Vision;
+        bool projector = EmbeddedFit.CountsProjector(Effective) && repo.Vision;
         return usable - LoadBytes(repo, quantBytes) - (projector ? KvFitPicker.ProjectorComputeBytes : 0) - EmbeddedFit.ComputeBytes(Backend);
     }
 
     /// <summary>The context a start would get for one quant, or null without marks.</summary>
     public HfContextPick? Context(HfRepo repo, long quantBytes, HfKvShape shape, long? modelContext) =>
         Room(repo, quantBytes) is { } room ? HfKv.Pick(shape, room, modelContext, Effective) : null;
+
+    /// <summary>
+    /// The context a quant's row shows (2026-12-06): <see cref="Context"/> by the quant's fit mark (<see cref="HfKv.ForMark"/>), so a 🚫 row reads
+    /// <c>—</c> and a 🐢 row nothing. The Files tab and the <c>hf_repo</c> tool both read it, so the pane and the model say the same.
+    /// </summary>
+    public HfContextPick? ContextFor(HfRepo repo, HfQuantFit quant, HfKvShape shape, long? modelContext)
+    {
+        ArgumentNullException.ThrowIfNull(quant);
+        return HfKv.ForMark(quant.Mark, () => Context(repo, quant.Bytes, shape, modelContext));
+    }
 
     /// <summary>
     /// The Files tab's Context column heading (2026-12-06), <see cref="ContextHeader"/>'s short form: <c>Context (8-bit KV)</c>,

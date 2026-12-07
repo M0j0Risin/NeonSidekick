@@ -406,7 +406,7 @@ internal sealed partial class ChatScreen
     /// The tab <c>/usage</c>'s argument names: 0 for none (Context since the merge, 2026-11-27), <see cref="UsageText.ContextTabIndex"/> (0 too) for <c>context</c>, and since
     /// 2026-11-07 (the user's ask: /sys' tabs folded in) the Prompt, Tools and Skills tabs for <c>prompt</c>, <c>tools</c> and <c>skills</c>;
     /// null for anything else. <c>sessions</c> (2026-12-04) the Sessions tab, though a typed <c>/usage sessions …</c> never reaches here:
-    /// <see cref="SlashCommands.Parse"/> reads it as <c>/sessions …</c>.
+    /// <see cref="SlashCommands.Parse"/> reads it as <c>/sessions …</c>. <c>database</c> (2026-12-06) the Database tab.
     /// </summary>
     internal static int? UsageTab(string args)
     {
@@ -421,6 +421,7 @@ internal sealed partial class ChatScreen
             : string.Equals(word, UsageText.ProjectWord, StringComparison.OrdinalIgnoreCase) ? UsageText.ProjectTabIndex   // 2026-11-28, Item #18
             : string.Equals(word, UsageText.BenchWord, StringComparison.OrdinalIgnoreCase) ? UsageText.BenchTabIndex   // 2026-11-27
             : string.Equals(word, UsageText.SessionsWord, StringComparison.OrdinalIgnoreCase) ? UsageText.SessionsTabIndex   // 2026-12-04; the parser reads a typed one as /sessions
+            : string.Equals(word, UsageText.DatabaseWord, StringComparison.OrdinalIgnoreCase) ? UsageText.DatabaseTabIndex   // 2026-12-06
             : null;
     }
 }

@@ -23,7 +23,7 @@ internal sealed partial class ChatScreen
     private IReadOnlyList<ContextRow> _usageStopRows = [];
     private UsageText.StatisticsLayoutResult? _usageLayout;
 
-    /// <summary>The Models section's figures for this visit (2026-11-29), read at its first build.</summary>
+    /// <summary>The Models section's figures for this visit (2026-11-29), read at its first build: the Database tab's since 2026-12-06.</summary>
     private IReadOnlyList<Sessions.ModelStat>? _usageModelStats;
     private (ContextRowKind Kind, string Label, string? Parent)? _usageReturnRow;
     private SettingsChanges _usageChanges;
@@ -229,6 +229,7 @@ internal sealed partial class ChatScreen
         _usageSwitchedOff.Clear();
         _usageSkillsOff.Clear();
         _usageModelStats = null;
+        _usageDatabaseStats = null;
         _usageChanges = SettingsChanges.None;
         _usageReturnRow = null;
         _usageExpanded.Clear();
@@ -312,6 +313,7 @@ internal sealed partial class ChatScreen
             UsageSessionsReset();
             _usageFacts = null;
             _usageModelStats = null;
+            _usageDatabaseStats = null;
             _usageLayout = null;
             _usageStopRows = [];
             _usageReturnRow = null;

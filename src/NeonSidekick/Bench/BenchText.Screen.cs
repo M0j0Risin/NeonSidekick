@@ -269,11 +269,12 @@ public static partial class BenchText
         return rates.Count < 2 ? null : "(" + Whole(rates.Min()) + "–" + Whole(rates.Max()) + ")";
     }
 
-    // The long tests' prompt speeds: their prompt tokens over their wall time less their decode time, a positive remainder only.
-    private static List<(long Tokens, double Seconds)> PromptRates(BenchRun run)
+    // The long tests' prompt speeds: their prompt tokens over their wall time less their decode time, a positive remainder only. Over any
+    // results since 2026-12-06 (the Bench grid's row reads its own latest results, Item #28).
+    private static List<(long Tokens, double Seconds)> PromptRates(IEnumerable<BenchResult> results)
     {
         var rates = new List<(long, double)>();
-        foreach (var r in run.Results)
+        foreach (var r in results)
         {
             if (BenchCatalog.Find(r.Test) is not { SizedToWindow: true } || r.PromptTokens is not > 0 || r.Seconds <= 0)
             {
@@ -298,16 +299,53 @@ public static partial class BenchText
     public static double? PromptSpeed(BenchRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var rates = PromptRates(run);
+        return PromptSpeed(run.Results);
+    }
+
+    /// <summary><see cref="PromptSpeed(BenchRun)"/> over any results (2026-12-06, the grid's row: the latest result per test it shows).</summary>
+    public static double? PromptSpeed(IEnumerable<BenchResult> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        var rates = PromptRates(results);
         double seconds = rates.Sum(r => r.Seconds);
         return rates.Count == 0 || seconds <= 0 ? null : rates.Sum(r => r.Tokens) / seconds;
+    }
+
+    /// <summary>A figure the results hold none of, in the grid and on Recent runs (2026-12-06), dim in the grid. Pinned.</summary>
+    public const string NoFigure = "—";
+
+    /// <summary>
+    /// The Bench grid's <c>in</c> and <c>out</c> cells (2026-12-06, the user's asks: the speeds a run reports, instead of the last run's date):
+    /// the prompt speed (<see cref="PromptSpeed(IEnumerable{BenchResult})"/>) compact and the decode speed (<see cref="OutputSpeed"/>) whole, as
+    /// bare figures (no <c>tok/s</c>, no <c>~</c>: one column of figures, where <see cref="InputValue"/>'s stands alone and keeps its <c>~</c>);
+    /// null for a figure the results hold none of.
+    /// </summary>
+    public static (string? In, string? Out) GridSpeeds(IEnumerable<BenchResult> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        var list = results as IReadOnlyCollection<BenchResult> ?? results.ToList();
+        return (PromptSpeed(list) is { } prompt ? Compact(prompt) : null, OutputSpeed(list) is { } decode ? Whole(decode) : null);
+    }
+
+    /// <summary>
+    /// A Recent runs line's last four cells (2026-12-06, the user's ask and pick): the run's prompt speed compact, its prompt tokens compact, its
+    /// decode speed whole and its completion tokens compact, as the Input and Output rows count them; <see cref="NoFigure"/> for each missing.
+    /// </summary>
+    public static (string In, string InTokens, string Out, string OutTokens) RunFigures(BenchRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var (input, output) = GridSpeeds(run.Results);
+        return (input ?? NoFigure,
+            run.Results.Any(r => r.PromptTokens is not null) ? App.UsageText.CompactNumber(run.Results.Sum(r => r.PromptTokens ?? 0)) : NoFigure,
+            output ?? NoFigure,
+            run.Results.Any(r => r.CompletionTokens is not null) ? App.UsageText.CompactNumber(run.Results.Sum(r => r.CompletionTokens ?? 0)) : NoFigure);
     }
 
     /// <summary>The slowest and fastest long test's prompt speed, <c>(2.1k–2.8k)</c>; null with fewer than two.</summary>
     public static string? PromptSpeedRange(BenchRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var rates = PromptRates(run).Select(r => r.Tokens / r.Seconds).ToList();
+        var rates = PromptRates(run.Results).Select(r => r.Tokens / r.Seconds).ToList();
         return rates.Count < 2 ? null : "(" + Compact(rates.Min()) + "–" + Compact(rates.Max()) + ")";
     }
 

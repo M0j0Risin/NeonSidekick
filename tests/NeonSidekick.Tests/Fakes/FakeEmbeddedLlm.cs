@@ -122,6 +122,11 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
 
     public long? GpuBytes() => Gpu;
 
+    /// <summary>The weights' header bytes by model id (2026-12-06, <c>/server</c>'s context cell); a model not here reads null.</summary>
+    public Dictionary<string, byte[]> Headers { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public byte[]? HeaderBytes(EmbeddedModel model) => Headers.TryGetValue(model.Id, out var bytes) ? bytes : null;
+
     public event Action<EmbeddedServerInfo>? MainExited;
 
     public bool RestartsAfterCrash { get; set; }

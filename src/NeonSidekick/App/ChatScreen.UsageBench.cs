@@ -36,7 +36,7 @@ internal sealed partial class ChatScreen
     {
         int width = Math.Max(1, _pane.Profile.Width);
         var layout = UsageText.BenchLayout(BenchRuns(), BenchCurrent(), UsageBodyWidth(), r => ScreenPane.RenderLines(r, _pane, width).Count,
-            UsageModelsFacts(_usageModelStats ??= _sessions.ModelStats()), _benchOpen);   // Models at the top again (2026-11-30, the user's ask); the database is the Sessions tab's since 2026-12-04
+            _benchOpen);
         _benchLayout = layout;
         return layout.Content;
     }

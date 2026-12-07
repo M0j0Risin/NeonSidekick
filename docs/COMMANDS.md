@@ -83,8 +83,9 @@ Elsewhere:
 | `/msgclear` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/usage` | The Context tab: the model with its server and KV precision, what fills the window (the prompt, each tool group, the history, pictures, thinking), the replies' trend, the token table with its cache split, records and side runs. `~` marks an estimate. Its keys are in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
-| `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them, then the session database's size, coverage and biggest sessions. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
-| `/usage bench` | The Bench tab: each model across saved sessions, its latest `/bench` verdict per test, the recent runs, and what each test checks. |
+| `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
+| `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
+| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. |
 | `/usage automata\|prompt\|tools\|skills\|memory\|project` | The Automata tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered (`s` shows the source). |
 | `/usage sysprompt [conversation] [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. `conversation` adds this conversation's messages: mind it before a commit. |
 
@@ -115,7 +116,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | Command | What it does |
 |---|---|
 | `/profile [<name>]` | Switches profiles for this run: a picker (its top row adds one), or the one named. See [Profiles](#profiles). |
-| `/profile add\|delete <name>`, `/profile add <name> --fresh`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts, or with `--fresh` from the default settings, copying nothing; deletes one, or renames one. |
+| `/profile add\|delete <name>`, `/profile add <name> --default\|--root`, `/profile rename <name> <new-name>` | Creates a profile from this one's settings, memories and prompts; `--default` starts from the defaults, `--root` with everything off and its own avatars, both copying nothing. Deletes or renames one. |
 | `/profile reset [<name>] [--all]` | Resets a profile to the defaults, keeping its URLs, paths, keys, avatars and session retention (and *Embedded servers enabled* with an embedded URL, *Docker servers enabled* with a chosen container's) unless `--all`. |
 | `/profile push\|pull <name>` | Copies every setting but the working directory; a pull clears the conversation. |
 | `/profile push\|pull keys <name>` | Copies the seven API keys; one the source lacks is cleared in the target, one set only by a variable isn't copied. |
@@ -567,18 +568,17 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `-word` | whose id lacks the word |
 | `@owner` | of one owner |
 | `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |
-| `fits` | whose best quant fits this GPU (✅); with `smallctx`, `nofit`, `cpu`, any of those marks |
-| `smallctx` | whose best quant fits with a small context only (⚠️) |
+| `fits` | whose best quant fits this GPU (✅); the pane opens on it, and its first filter button cycles fits, won't fit and any |
 | `nofit` | whose best quant won't fit (🚫) |
-| `cpu` | whose best quant runs partly on the CPU (🐢) |
+| `catalog` | in the embedded catalog (📦), among the loaded results |
+| `installed` | installed here (✓) |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
 | `vision`, `tools`, `uncensored`, `drafter` | with that capability |
 | `128k+`, `32k+`, `1m+` | with at least that context |
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
-| `terms` | not under an open license (⚖️) |
 | `gated` | gated: accept the terms on huggingface.co first (🔒) |
 
-* **On a repo's page,** Enter or `q` on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes; Ollama wants `hf.co/` before it.
+* **On a repo's page,** Enter on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes (a longer tag when quants share a label); Ollama wants `hf.co/` before the short form.
 * **Keys and glyphs:** [INTERFACE.md](INTERFACE.md#the-hugging-face-pane).
 
 ### Your own shell line
@@ -642,7 +642,7 @@ Style: $style
 
 `/bench <id>` runs one of nine benchmark tests, each one request graded in code.
 A heading names the model, level, tests and window first.
-A run ends with a table by group, the time it took, the run's tokens and speed, what changed since the model's last run at the same level, and your recent runs.
+A run ends with a table by group, the time it took, the run's tokens and speed, what changed since the model's last run at the same level, and your recent runs with each one's tokens and speeds.
 
 | Id | Test | Passes when |
 |---|---|---|

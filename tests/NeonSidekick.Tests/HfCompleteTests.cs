@@ -40,6 +40,17 @@ public sealed class HfCompleteTests
         Assert.Equal("@unsloth", offer.Matches[0].Word);
         Assert.Equal("in 2 rows", offer.Matches[0].Note);
         Assert.Equal("@bartowski", HfComplete.For("@ba", [], "")!.Matches[0].Word);
+
+        // 2026-12-06: three the user follows, each in the Hub's own case (its owner filter is case-sensitive).
+        Assert.Equal("@HauhauCS", HfComplete.For("@h", [], "")!.Matches[0].Word);
+        Assert.Equal("@esatapedico", HfComplete.For("@e", [], "")!.Matches[0].Word);
+        Assert.Equal("@TrevorJS", HfComplete.For("@trev", [], "")!.Matches[0].Word);
+        var hau = HfComplete.For("@hau", [], "")!;
+        Assert.Equal("@HauhauCS", hau.Matches[0].Word);
+        Assert.Equal("hauCS", hau.Ghost);
+        Assert.Equal("@Qwen", HfComplete.For("@qw", [HfTestData.Repo("Qwen/Qwen3-8B")], "")!.Matches[0].Word);
+        // A word that isn't an owner keeps the typed case.
+        Assert.Equal("VISion", HfComplete.For("VIS", [], "")!.Matches[0].Word);
     }
 
     [Fact]
@@ -87,5 +98,6 @@ public sealed class HfCompleteTests
         Assert.Equal("unsloth qwen fits", items[0].Text);
         Assert.Equal(HfText.FitsNoteFixed, items[0].Note);
         Assert.Empty(ChatScreen.HfArgumentItems("unsloth qwen "));
+        Assert.Contains(ChatScreen.HfArgumentItems("@hau"), i => i.Text == "@HauhauCS");
     }
 }

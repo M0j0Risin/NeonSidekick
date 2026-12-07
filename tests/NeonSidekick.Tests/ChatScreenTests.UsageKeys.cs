@@ -225,7 +225,8 @@ public partial class ChatScreenTests
         _console.Input.PushKey(Keys.Enter);
         _console.Input.PushKey(Keys.Left);
         _console.Input.PushKey(Keys.Left);
-        _console.Input.PushKey(Keys.Left);   // Prompt under Automata since 2026-11-28 (Item #19): ← walks every leaf, Bench, Sessions (2026-12-04), then Context
+        _console.Input.PushKey(Keys.Left);
+        _console.Input.PushKey(Keys.Left);   // Prompt under Automata since 2026-11-28 (Item #19): ← walks every leaf, Bench, Database (2026-12-06), Sessions (2026-12-04), then Context
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 

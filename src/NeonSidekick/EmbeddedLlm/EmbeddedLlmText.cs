@@ -50,6 +50,16 @@ public static class EmbeddedLlmText
         RowDetail(state, state.IsInstalled ? EmbeddedModelCatalog.TotalBytes(model) : download ?? EmbeddedModelCatalog.TotalBytes(model));
 
     /// <summary>
+    /// <c>/server</c>'s embedded row's detail: the size alone, <c>20.6 GB</c> (2026-12-06, the user's ask: the list holds installed models
+    /// alone, so <c>installed · </c> said nothing). The catalog keeps <see cref="ModelDetail"/>'s state. Pinned.
+    /// </summary>
+    public static string InstalledDetail(EmbeddedModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return ModelStore.SizeLabel(EmbeddedModelCatalog.TotalBytes(model));
+    }
+
+    /// <summary>
     /// The drafter column's mark (2026-09-29, the user's ask): the right-most column of the catalog and of <c>/server</c>'s
     /// embedded rows shows it for a model that can draft for itself (<see cref="EmbeddedModel.HasMtp"/> — a drafter file or
     /// the head in its weights), whatever <c>Embedded drafter</c> says; a model without one leaves the column blank. Two cells.
@@ -83,16 +93,18 @@ public static class EmbeddedLlmText
     /// <see cref="UI.TextCells.Width"/> (the ✗ it began with took one; every mark is two cells since 🚫, 2026-11-20), so each row's
     /// marks keep their columns; null leaves the row as it was.
     /// </remarks>
-    public static string CapabilityColumns(EmbeddedModel? model, string detail, int detailWidth, FitMark? fit = null)
+    /// <para><paramref name="context"/> (2026-12-06, the user's ask: <c>/server</c>'s rows say the context each would get) is a cell of
+    /// <paramref name="contextWidth"/> cells, two blanks before it, between the detail's padding and the fit slot; a width of 0 draws none.</para>
+    public static string CapabilityColumns(EmbeddedModel? model, string detail, int detailWidth, FitMark? fit = null, string? context = null, int contextWidth = 0)
     {
         if (model is null)
         {
             return "";
         }
 
-        string slots = (fit is { } mark ? "  " + Two(FitGlyph(mark)) : "")
-            + CapabilitySlots(model.HasMtp, model.Vision, model.ToolCalls, model.Uncensored);
-        slots = slots.TrimEnd(' ');
+        string cell = contextWidth > 0 ? "  " + UI.TextCells.Cell(context ?? "", contextWidth) : "";
+        string slots = (cell + (fit is { } mark ? "  " + Two(FitGlyph(mark)) : "")
+            + CapabilitySlots(model.HasMtp, model.Vision, model.ToolCalls, model.Uncensored)).TrimEnd(' ');
         return slots.Length == 0 ? "" : new string(' ', Math.Max(0, detailWidth - UI.TextCells.Width(detail ?? ""))) + slots;
     }
 
@@ -167,16 +179,29 @@ public static class EmbeddedLlmText
     /// estimate's note until then, wrapping mid-phrase; the note itself went on 2026-12-02, the user's ask), built from <see cref="FitGlyph"/>
     /// so the marks and their legend can't drift. Pinned.
     /// </summary>
-    public static string FitMarksLegend =>
-        FitGlyph(FitMark.Fits) + " fits · " + FitGlyph(FitMark.SmallContext) + " small context only · " + FitGlyph(FitMark.WontFit) + " won't fit · "
-        + FitGlyph(FitMark.PartlyCpu) + " partly on the CPU";
+    public static string FitMarksLegend => FitMarksLegendFor(partlyCpu: true);
+
+    /// <summary>
+    /// <see cref="FitMarksLegend"/>, with <c>🐢 partly on the CPU</c> only when <paramref name="partlyCpu"/> (2026-12-06, the user's ask:
+    /// <c>/server</c> under <c>Embedded VRAM only</c>, where no row can be 🐢, doesn't explain a mark that can't show;
+    /// <see cref="EmbeddedFit.CanBePartlyCpu"/>). Pinned.
+    /// </summary>
+    public static string FitMarksLegendFor(bool partlyCpu) =>
+        FitGlyph(FitMark.Fits) + " fits · " + FitGlyph(FitMark.SmallContext) + " small context only · " + FitGlyph(FitMark.WontFit) + " won't fit"
+        + (partlyCpu ? " · " + FitGlyph(FitMark.PartlyCpu) + " partly on the CPU" : "");
 
     /// <summary>
     /// The capability columns' legend, the line under <see cref="FitMarksLegend"/> (2026-11-20, the user's ask: the columns had none),
     /// built from the columns' own glyphs. Shown over every embedded list, marked or not. Pinned.
     /// </summary>
-    public static string CapabilityLegend =>
-        DrafterGlyph + " drafter · " + VisionGlyph + " vision · " + ToolsGlyph + " tools · " + UncensoredGlyph + " uncensored";
+    public static string CapabilityLegend => CapabilityLegendFor(uncensored: true);
+
+    /// <summary>
+    /// <see cref="CapabilityLegend"/>, with <c>⛓️‍💥 uncensored</c> only when <paramref name="uncensored"/> (2026-12-06, the user's ask:
+    /// <c>/server</c>'s lit <c>⛓️‍💥 uncensored</c> button says what the mark means, the only time its rows show). Pinned.
+    /// </summary>
+    public static string CapabilityLegendFor(bool uncensored) =>
+        DrafterGlyph + " drafter · " + VisionGlyph + " vision · " + ToolsGlyph + " tools" + (uncensored ? " · " + UncensoredGlyph + " uncensored" : "");
 
     /// <summary>The catalog's caption when no mark is given, saying why (2026-11-16, #43). Pinned.</summary>
     public static string FitNoneCaption(FitNone why) => why switch

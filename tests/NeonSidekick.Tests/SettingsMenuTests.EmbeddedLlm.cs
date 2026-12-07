@@ -118,11 +118,26 @@ public partial class SettingsMenuTests
 
         // The name padded as the catalog pads it, the quantisation dim after it (2026-09-29: the 12B's builds share a name).
         Assert.Equal("Embedded       " + Theme.ColorMarkup(Theme.Ink, "Gemma 4 E2B".PadRight(SettingsMenu.EmbeddedModelNameWidth)) + Theme.DimMarkup("UD-Q4_K_XL  download  · 4.2 GB") + Marks, SettingsMenu.ServerLabel(row));
-        // In a list the details are padded to the widest, the drafter column after; a scanned server's row has none.
+        // In a list each section's details are padded to its widest (2026-12-06: the embedded rows among themselves), the drafter column
+        // after; a scanned server's row has none.
         var lm = new Llm.LlmServer(new Uri("http://127.0.0.1:1234/v1"), "LM Studio", new Llm.ProbeResult(true, ["m"], "1 chat model, and more"));
         var labels = SettingsMenu.ServerLabels([lm, row]);
         Assert.EndsWith("  1 chat model, and more[/]", labels[0], StringComparison.Ordinal);
-        Assert.EndsWith("download  · 4.2 GB[/]    " + Marks, labels[1], StringComparison.Ordinal);
+        Assert.EndsWith("download  · 4.2 GB[/]" + Marks, labels[1], StringComparison.Ordinal);
+        Assert.StartsWith("Embedded       ", labels[1], StringComparison.Ordinal);   // no heading: the name stays
+
+        // Under the Embedded heading (2026-12-06, the user's asks): no Embedded name, the sizes right-aligned; the others keep theirs.
+        var big = new Llm.LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new Llm.ProbeResult(true, ["gemma-4-12b"], "11.3 GB"));
+        var small = new Llm.LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new Llm.ProbeResult(true, ["gemma-4-e2b"], "4.3 GB"));
+        var headed = SettingsMenu.ServerLabels([lm, big, small], headed: true);
+        Assert.StartsWith("LM Studio      ", headed[0], StringComparison.Ordinal);
+        Assert.StartsWith(Theme.ColorMarkup(Theme.Ink, "Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameWidth)), headed[1], StringComparison.Ordinal);
+        string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+        int EndOf(string label, string size) => Plain(label).IndexOf(size, StringComparison.Ordinal) + size.Length;
+        Assert.Equal(EndOf(headed[1], "11.3 GB"), EndOf(headed[2], "4.3 GB"));
+        Assert.Contains("   4.3 GB", Plain(headed[2]));
+        var marked = SettingsMenu.ServerLabels([lm, big], headed: true, inUse: 1);
+        Assert.StartsWith(Theme.MarkedMarkup("") + Theme.MarkedMarkup("Gemma 4 12B".PadRight(SettingsMenu.EmbeddedModelNameWidth)), marked[1], StringComparison.Ordinal);   // the mark covers the model's name alone
         Assert.Equal("LLM servers: Embedded Gemma 4 E2B UD-Q4_K_XL", SettingsMenu.ServerListLine([row]));
     }
 

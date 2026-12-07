@@ -125,6 +125,77 @@ public sealed class HfToolsTests
     }
 
     [Fact]
+    public void Repo_AWontFitQuant_NamesNoContext()
+    {
+        // 2026-12-06: the hf_repo line follows the mark as the pane does, "—" for a 🚫 quant.
+        var shape = new HfKvShape(4096, 0);
+        var fit = HfTestData.Fit();
+        long bytes = fit.Usable!.Value - EmbeddedLlm.EmbeddedFit.ComputeBytes(EmbeddedLlm.LlamaBackend.Cuda) - (100L << 20);
+        var repo = HfTestData.Repo("a/b-GGUF", files: [new HfFile("b-Q8_0.gguf", bytes), new HfFile("b-Q2_K.gguf", bytes / 3)]);
+        var quants = fit.Quants(repo);
+        string big = HfReport.QuantLine(repo, quants.Single(q => q.Quant.Label == "Q8_0"), fit, shape, 262_144, s => s);
+        string small = HfReport.QuantLine(repo, quants.Single(q => q.Quant.Label == "Q2_K"), fit, shape, 262_144, s => s);
+        Assert.Contains("—", big);
+        Assert.DoesNotContain(" ctx", big);
+        Assert.Contains(" ctx", small);
+    }
+
+    [Fact]
+    public void QuantReference_NamesThisQuantsFileAlone_UnderLlamaCppsRule()
+    {
+        // 2026-12-06, the user's pick: :NVFP4 named nine files; llama.cpp's -hf takes the first it lists.
+        var files = HfQuantsTests.NvfpFiles();
+        var paths = files.Select(f => f.Path).ToList();
+        var set = HfQuants.Group(files);
+        string Tag(string tier) => HfReport.QuantReference("e/X-GGUF", set.Quants.Single(q => q.Tier == tier), paths);
+        Assert.Equal("e/X-GGUF:NVFP4-MTP-HIGH", Tag("HIGH"));
+        Assert.Equal("e/X-GGUF:NVFP4-MTP-VERY-HIGH", Tag("VERY-HIGH"));
+        Assert.Equal("e/X-GGUF:NVFP4-MTP-VERY-LOW", Tag("VERY-LOW"));
+        foreach (var q in set.Quants)
+        {
+            string tag = HfReport.QuantTag(q, paths);
+            Assert.Equal([q.Paths[0]], HfReport.TagCandidates(paths).Where(p => HfReport.TagMatches(tag, p)));
+        }
+
+        // An ordinary repo keeps the bare label; a split quant too.
+        var plain = HfQuants.Group([new HfFile("X-Q4_K_M.gguf", 1), new HfFile("X-Q8_0-00001-of-00002.gguf", 2), new HfFile("X-Q8_0-00002-of-00002.gguf", 2)]);
+        var plainPaths = new[] { "X-Q4_K_M.gguf", "X-Q8_0-00001-of-00002.gguf", "X-Q8_0-00002-of-00002.gguf", "mmproj-Q8_0.gguf" };
+        Assert.Equal("u/X:Q4_K_M", HfReport.QuantReference("u/X", plain.Quants[0], plainPaths));
+        Assert.Equal("u/X:Q8_0", HfReport.QuantReference("u/X", plain.Quants[1], plainPaths));
+
+        // Label-to-end still shared (two folders): the stem.
+        var twice = HfQuants.Group([new HfFile("X-Q4_K_M.gguf", 1), new HfFile("old/Y-Q4_K_M.gguf", 2)]);
+        string[] twicePaths = ["X-Q4_K_M.gguf", "old/Y-Q4_K_M.gguf"];
+        Assert.Equal("X-Q4_K_M", HfReport.QuantTag(twice.Quants[0], twicePaths));
+    }
+
+    [Fact]
+    public void TagMatches_IsLlamaCppsPattern_AndTheCandidatesLeaveSidecarsOut()
+    {
+        Assert.True(HfReport.TagMatches("Q4_K_M", "X-Q4_K_M.gguf"));
+        Assert.True(HfReport.TagMatches("q4_k_m", "X-Q4_K_M.gguf"));
+        Assert.False(HfReport.TagMatches("F16", "X-BF16.gguf"));
+        Assert.True(HfReport.TagMatches("BF16", "X-BF16.gguf"));
+        Assert.False(HfReport.TagMatches("X-Q4_K_M.gguf", "X-Q4_K_M.gguf"));   // the tag needs a . or - after it
+        Assert.True(HfReport.TagMatches("X-Q4_K_M", "X-Q4_K_M.gguf"));
+        Assert.Equal(["X-Q4_K_M.gguf", "X-Q8_0-00001-of-00002.gguf"], HfReport.TagCandidates([
+            "X-Q4_K_M.gguf", "X-Q8_0-00001-of-00002.gguf", "X-Q8_0-00002-of-00002.gguf", "mmproj-F16.gguf", "MTP/mtp-X-Q8_0.gguf",
+            "imatrix_unsloth.gguf", "dflash-X.gguf", "eagle3-X.gguf", "dspark-X.gguf", "README.md"]));
+        Assert.Equal("Copied a:Q4_K_M (Ollama: put hf.co/ before it)", HfText.CopiedQuant("a:Q4_K_M", ollama: true));
+        Assert.Equal("Copied a:NVFP4-MTP-HIGH", HfText.CopiedQuant("a:NVFP4-MTP-HIGH", ollama: false));
+    }
+
+    [Fact]
+    public void Repo_ATieredQuant_IsNamedWithItsTier_AndTheRunningOne_Running()
+    {
+        var fit = HfTestData.Fit();
+        var repo = HfTestData.Repo("e/X-GGUF", files: HfQuantsTests.NvfpFiles());
+        string line = HfReport.QuantLine(repo, fit.Quants(repo)[0], fit, null, null, s => s);
+        Assert.Contains("NVFP4 VERY-LOW ", line);
+        Assert.Equal("running", HfText.RunningCell);
+    }
+
+    [Fact]
     public void TheRunningLine_FencesTheOtherServersModel_OnOneLine()
     {
         // Review #57: the server-reported model id went into hf_repo's answer unfenced.
@@ -153,6 +224,7 @@ public sealed class HfToolsTests
     {
         // Review #52: a not-open license with no license_name went out raw.
         var repo = HfTestData.Repo("a/b") with { License = "evil-license", LicenseName = null };
-        Assert.Equal(HfText.LicenseGlyph + " license [evil-license]", HfText.LicenseWords(repo, n => "[" + n + "]"));
+        Assert.Equal("license [evil-license]", HfText.LicenseWords(repo, n => "[" + n + "]"));   // no ⚖️ since 2026-12-06
+        Assert.Equal("no license given", HfText.LicenseWords(repo with { License = null }, n => n));
     }
 }

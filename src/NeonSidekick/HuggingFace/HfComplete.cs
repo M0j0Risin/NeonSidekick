@@ -8,7 +8,7 @@ public sealed record HfCompletion(string Word, string Note);
 /// <summary>What the last typed word completes to: the word as typed, and the matches, best first.</summary>
 public sealed record HfOffer(string Typed, IReadOnlyList<HfCompletion> Matches)
 {
-    /// <summary>The ghost after the caret: the first match's rest.</summary>
+    /// <summary>The ghost after the caret: the first match's rest (an owner's in its own case, <c>@hau</c> → <c>hauCS</c>).</summary>
     public string Ghost => Matches.Count == 0 ? "" : Matches[0].Word[Typed.Length..];
 }
 
@@ -51,7 +51,7 @@ public static class HfComplete
             .Where(c => c.Word.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && c.Word.Length > stem.Length)
             .DistinctBy(c => c.Word, StringComparer.OrdinalIgnoreCase)
             .Take(MaxMatches)
-            .Select(c => c with { Word = sign + Cased(stem, c.Word) })
+            .Select(c => c with { Word = sign + (stem[0] == '@' ? c.Word : Cased(stem, c.Word)) })
             .ToList();
 
         // A word typed in full offers nothing.
@@ -75,7 +75,8 @@ public static class HfComplete
 
     private static bool IsKeyword(string word) => HfText.Keywords.Any(k => string.Equals(k.Word, word, StringComparison.OrdinalIgnoreCase));
 
-    // Keeps what was typed as typed: the ghost only adds.
+    // Keeps what was typed as typed: the ghost only adds. Owners aside (2026-12-06): the Hub's owner filter is case-sensitive, so an owner
+    // completes to its own spelling (@hau → @HauhauCS).
     private static string Cased(string stem, string word) => stem + word[stem.Length..];
 
     private static IEnumerable<HfCompletion> Candidates(string stem, IReadOnlyList<HfRepo> rows, string fitsNote)

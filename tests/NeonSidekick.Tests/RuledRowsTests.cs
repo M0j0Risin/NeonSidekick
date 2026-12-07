@@ -125,6 +125,18 @@ public sealed class RuledRowsTests
         Assert.Equal(0, alone.Items);
         Assert.Equal(0, alone.BlockRow(1, 0));
 
+        // Tails (2026-12-06, /server's legend under the grid): after a group's rows, a blank above each, all notes; an empty one adds nothing;
+        // a group with no rows but a lead still draws both; a tail alone never shows a group.
+        var tailed = RuledRows.Of([["e1", "e2"], ["s1"]], ["Embedded", "Self-hosted"], [[["buttons"]], null], gap: true, tails: [[["legend 1", "legend 2"], []], null]);
+        Assert.Equal([SectionRule.Markup("Embedded"), "", "buttons", "", "e1", "e2", "", "legend 1", "legend 2", "", SectionRule.Markup("Self-hosted"), "s1"], tailed.Rows);
+        Assert.Equal([1, 2, 3, 6, 7, 8, 9], tailed.Notes!.Order());
+        Assert.Equal(1, tailed.ItemOf(5));
+        Assert.Equal(2, tailed.ItemOf(11));
+        Assert.Equal(-1, tailed.ItemOf(7));
+        var empty = RuledRows.Of([[], ["s1"]], ["Embedded", "Self-hosted"], [[["buttons"], ["no match"]], null], gap: true, tails: [[["legend"]], null]);
+        Assert.Equal([SectionRule.Markup("Embedded"), "", "buttons", "", "no match", "", "legend", "", SectionRule.Markup("Self-hosted"), "s1"], empty.Rows);
+        Assert.Equal(["s1"], RuledRows.Of([[], ["s1"]], [null, null], null, gap: true, tails: [[["legend"]], null]).Rows);
+
         // The older forms are as they were: a bare rule between two groups.
         Assert.Equal(["a", SectionRule.Bare, "b"], RuledRows.Of([["a"], ["b"]]).Rows);
         Assert.Null(RuledRows.Of([["a"], ["b"]]).Notes);

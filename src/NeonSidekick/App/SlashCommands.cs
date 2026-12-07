@@ -631,7 +631,7 @@ public static class SlashCommands
             new("/tree", "browse the working directory's files"),
             new("/tts", "toggle speech output"),
             new(Updates.UpdateText.Word, "update the app from its GitHub releases"),
-            new("/usage", "context, sessions, bench, automata"),   // sessions since 2026-12-04; the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
+            new("/usage", "context, sessions, database, bench…"),   // database since 2026-12-06, the list cut so it fits 40 cells; sessions since 2026-12-04; the root tabs since 2026-11-28 (Item #19); "context, bench, prompt, tools, skills" earlier that day   // "token usage and what fills the context" until 2026-11-07 (/sys' tabs folded in); "usage, …" dropped for models (2026-11-21) to stay in 40 cells
             new("/vault", "browse the Obsidian vault"),
             new("/view", "view images, folders, PDFs or videos"),
             new(Viewer.VideoFileCommand.Word, "play a video file, or control it"),

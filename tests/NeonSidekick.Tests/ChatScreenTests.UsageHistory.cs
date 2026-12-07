@@ -95,19 +95,19 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Context draws the model line over its meter (2026-12-05; the one-model copy, <c>── Model </c>, above Trend 2026-11-30..12-05), and Bench
-    /// draws the full table (<c>── Models</c>) first.
+    /// Context draws the model line over its meter (2026-12-05; the one-model copy, <c>── Model </c>, above Trend 2026-11-30..12-05), and the
+    /// Database tab draws the full table (<c>── Models</c>; Bench's first from 2026-11-30 to 2026-12-06).
     /// </summary>
     [Fact]
-    public async Task UsagePane_TheContextTab_DrawsTheModelLine_AndBenchTheModels()
+    public async Task UsagePane_TheContextTab_DrawsTheModelLine_AndDatabaseTheModels()
     {
         UsagePane();
         ReplyWithUsage();
-        StepsWhenIdle(Line("a"), Line("/usage"), Key(Keys.Escape), Line("/usage bench"), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("a"), Line("/usage"), Key(Keys.Escape), Line("/usage database"), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
-        int bench = output.IndexOf("/usage bench", StringComparison.Ordinal);
+        int bench = output.IndexOf("/usage database", StringComparison.Ordinal);
         string context = output[..bench];
         Assert.DoesNotContain(SectionRule.Lead + " Model ", context, StringComparison.Ordinal);   // the copy is gone
         string modelLine = "\n" + new string(' ', SystemPromptSummary.BodyIndent) + _session.ShownModelId;

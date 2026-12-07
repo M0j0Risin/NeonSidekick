@@ -627,6 +627,20 @@ public class UsageTextTests
     }
 
     [Fact]
+    public void FirstTokenWait_IsTheLastKnownWait_NullWhileHidden()
+    {
+        // TTFT (2026-12-06, the user's ask): the tally's last known wait, none while a connect hides the figures, none before any request.
+        var tally = new TokenTally();
+        Assert.Null(UsageText.FirstTokenWait(tally));
+        tally.Add(new TokenUsage(10, 5, 15, 1, TimeSpan.FromMilliseconds(700), TimeSpan.FromSeconds(1)));
+        Assert.Equal(TimeSpan.FromMilliseconds(700), UsageText.FirstTokenWait(tally));
+        tally.HideFromHint();
+        Assert.Null(UsageText.FirstTokenWait(tally));
+        tally.Add(new TokenUsage(10, 5, 15, 1, TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(1)));
+        Assert.Equal(TimeSpan.FromMilliseconds(300), UsageText.FirstTokenWait(tally));
+    }
+
+    [Fact]
     public void UsageParts_Without_DropsWhatThePerfBarShows_NeverTheTokens()
     {
         // 2026-12-05, the user's ask: no figure twice.

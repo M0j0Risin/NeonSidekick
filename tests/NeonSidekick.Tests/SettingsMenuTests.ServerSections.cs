@@ -67,14 +67,15 @@ public partial class SettingsMenuTests
         Push(Keys.Enter);                       // nothing in use: opened on LM Studio, not the model listed first
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         int embedded = Output.IndexOf("── Embedded", StringComparison.Ordinal);
-        int buttons = Output.IndexOf(" size: any · ", StringComparison.Ordinal);
-        int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegend, StringComparison.Ordinal);
+        int buttons = Output.IndexOf("📏 size: any · ", StringComparison.Ordinal);
+        int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegendFor(false), StringComparison.Ordinal);
         int model = Output.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);   // the row shows the display name
         int selfHosted = Output.IndexOf("── Self-hosted", StringComparison.Ordinal);
         int studio = Output.IndexOf("LM Studio", StringComparison.Ordinal);
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int frontier = Output.IndexOf("── Frontier", StringComparison.Ordinal);
-        Assert.True(embedded >= 0 && embedded < buttons && buttons < legend && legend < model && model < selfHosted, Output);
+        Assert.True(embedded >= 0 && embedded < buttons && buttons < model && model < legend && legend < selfHosted, Output);   // the legend under the grid (2026-12-06)
+        Assert.DoesNotContain("Embedded       Gemma", Output);   // under its heading the row has no Embedded name (2026-12-06)
         Assert.True(selfHosted < studio && studio < docker && docker < frontier, Output);
         Assert.True(Output.IndexOf("Claude Code", frontier, StringComparison.Ordinal) > frontier);
 
@@ -82,8 +83,24 @@ public partial class SettingsMenuTests
         Assert.Same(claude, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(ClaudeCliText.BandDetail, Output);   // on the band under its row
 
-        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading, the blank and the legend: the model
+        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading, the blanks and the legend: the model
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task Server_OnThePane_DAndXType_IntoTheFilter_WithNoDrafterButton_AndNoUncensoredBuildListed()
+    {
+        // 2026-12-06 (the user's asks): /server's drafter button went; uncensored's only while an uncensored build is listed.
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 40;
+        var (menu, pane) = PaneMenu();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+        Push(Keys.Char('d'), Keys.Char('x'), Keys.Escape, Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Contains("Filter: dx · ", Output);   // the two keys may fold into one rebuild: the caption holds both, no filter lit
+        Assert.DoesNotContain("⇉ drafter", Output);
+        Assert.DoesNotContain("uncensored", Output);
         pane.Dispose();
     }
 
@@ -93,14 +110,18 @@ public partial class SettingsMenuTests
         _console.Profile.Width = 240;
         _console.Profile.Height = 40;
         var (menu, pane) = PaneMenu();
-        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-31b") };
 
-        Push(Keys.Char('x'), Keys.Enter);       // uncensored: no model passes, the section and its buttons stay to press it off
+        Push(Keys.Char('s'), Keys.Enter);       // 8GB (no GPU read): no model passes, the section and its buttons stay to press it off
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(EmbeddedLlmText.NoFilterMatch, Output);
         string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
-        Assert.Contains("◌ uncensored", last);
+        Assert.Contains("📏 size: 8GB · ⇅ sort (name) ", last);
+        Assert.DoesNotContain("uncensored", last);   // no uncensored build listed: no button (2026-12-06)
+        Assert.True(last.IndexOf(EmbeddedLlmText.NoFilterMatch, StringComparison.Ordinal) < last.IndexOf(EmbeddedLlmText.CapabilityLegendFor(false), StringComparison.Ordinal));   // the no-match row, then the legend
         Assert.Contains("── Self-hosted", last);
+        Assert.Contains(EmbeddedModelFilter.KeysNoUncensored, Output);
+        Assert.DoesNotContain("x = unc", Output);
 
         int mark = Output.Length;
         var docker = new[] { DockerRow("a"), DockerRow("b") };
